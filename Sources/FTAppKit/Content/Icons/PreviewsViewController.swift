@@ -651,6 +651,19 @@ final class PreviewsViewController: IconViewController {
             y: place.minY + name.minY, width: CGFloat(layout.labelWidth), height: CGFloat(style.renameHeight))
     }
 
+    /// The name's place is already as wide as the picture's: the field wraps there.
+    override func renameMaxWidth(base: NSRect) -> CGFloat { base.width }
+
+    /// At 1 at a time the field stays on the picture shown, moving up over it rather than below the pane's edge.
+    override func renamePlacement(at index: Int) -> RenamePlacement {
+        var placement = super.renamePlacement(at: index)
+        if count == 1 {
+            let bottom = itemFrame(at: index, viewport: viewport).maxY - CGFloat(SelectionLayout.Rename.roomMargin)
+            placement.room.size.height = max(0, min(placement.room.maxY, bottom) - placement.room.minY)
+        }
+        return placement
+    }
+
     /// The name, and how big the file is.
     override func toolTip(for entry: DirectoryEntry) -> String {
         guard !entry.isDirectoryLike, let bytes = host?.sizeBytes(of: entry) else { return entry.name }

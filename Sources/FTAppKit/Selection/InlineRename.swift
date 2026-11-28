@@ -45,14 +45,64 @@ enum RenameDrafts {
     }
 }
 
+/// Where a rename field goes, and how it grows with the name typed into it so the whole name is in view.
+struct RenamePlacement: Equatable {
+    enum Growth: Equatable {
+        /// One line, longer to the right as the name needs (the List); moved left when there is no room to the right.
+        case right
+        /// Centered on the name's place and wider as the name needs up to `maxWidth`, then onto more lines (the Icons,
+        /// Previews and Compact List views), up to `maxLines` or as many as the room has before it scrolls; moved up
+        /// when there is no room below.
+        case wrap(maxWidth: CGFloat, maxLines: Int)
+    }
+
+    /// The field for a short name: where the name is.
+    var base: NSRect
+    var growth: Growth
+    /// What the field stays inside, in the same coordinates (the part of the list in view, less a margin).
+    var room: NSRect
+}
+
+/// How much room a name takes in the rename field, laid out as the field's editor lays it out.
+@MainActor
+enum RenameText {
+    /// The size of `text` laid out `width` wide (lines wrapped at words, or at letters in a word too long for a line).
+    static func size(_ text: String, font: NSFont, width: CGFloat) -> NSSize {
+        let storage = NSTextStorage(string: text, attributes: [.font: font])
+        let manager = NSLayoutManager()
+        let container = NSTextContainer(size: NSSize(width: max(1, width), height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        manager.addTextContainer(container)
+        storage.addLayoutManager(manager)
+        manager.ensureLayout(for: container)
+        let used = manager.usedRect(for: container)
+        return NSSize(width: ceil(used.width), height: max(lineHeight(font), ceil(used.height)))
+    }
+
+    static func lineHeight(_ font: NSFont) -> CGFloat { ceil(NSLayoutManager().defaultLineHeight(for: font)) }
+}
+
 /// The cell of the rename field: the text starts 5 pt in from the field's edge, and is centered in its height.
 final class RenameFieldCell: NSTextFieldCell {
-    private func area(_ rect: NSRect) -> NSRect {
-        // The cell draws its text 2 pt in from this rectangle on each side; the rectangle is made narrower to leave 5.
-        var area = rect.insetBy(dx: CGFloat(SelectionLayout.Rename.paddingInline) - 2, dy: 0)
-        let height = ceil(
-            attributedStringValue.boundingRect(with: NSSize(width: 10_000, height: 10_000), options: [.usesFontLeading])
-                .height)
+    /// The name is wrapped onto lines (the Icons, Previews and Compact List views) rather than kept on one.
+    var wrapsLines = false
+    /// The name in the field, typed or not: what the text area is measured with.
+    var currentText: () -> String = { "" }
+
+    /// Where the text goes in a field of `rect`: 5 in from the sides (the editor adds 2 of its own to the 3 left here),
+    /// centered in the height the text takes; in a field too short for it, as many whole lines as fit, so no part of a
+    /// line shows under the last.
+    func area(_ rect: NSRect) -> NSRect {
+        let inset = CGFloat(SelectionLayout.Rename.paddingInline) - 2
+        var area = rect.insetBy(dx: inset, dy: 0)
+        guard let font else { return area }
+        let textWidth = wrapsLines ? rect.width - CGFloat(SelectionLayout.Rename.paddingInline) * 2 : 10_000
+        let text = RenameText.size(currentText(), font: font, width: textWidth).height
+        var height = min(rect.height, text)
+        if wrapsLines, text > rect.height {
+            let line = RenameText.lineHeight(font)
+            height = max(line, (rect.height / line).rounded(.down) * line)
+        }
         area.origin.y += ((area.height - height) / 2).rounded()
         area.size.height = height
         return area
@@ -60,6 +110,14 @@ final class RenameFieldCell: NSTextFieldCell {
 
     override func drawingRect(forBounds rect: NSRect) -> NSRect { area(rect) }
     override func titleRect(forBounds rect: NSRect) -> NSRect { area(rect) }
+
+    /// The editor keeps 2 pt at the sides of its lines, wrapped or not (the system gives a field that wraps 4), so the
+    /// name breaks into lines where `RenameText` measured it to.
+    override func setUpFieldEditorAttributes(_ textObj: NSText) -> NSText {
+        let editor = super.setUpFieldEditorAttributes(textObj)
+        (editor as? NSTextView)?.textContainer?.lineFragmentPadding = 2
+        return editor
+    }
 
     override func edit(
         withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?, event: NSEvent?
@@ -170,11 +228,17 @@ final class InlineRenameField: NSTextField, NSTextFieldDelegate {
         didSet { updateRing() }
     }
 
+    /// Where the field goes and how it grows; set by `place(_:)`.
+    private(set) var placement: RenamePlacement?
+
     private(set) var error: String?
     var onSubmit: (String) -> Void = { _ in }
     var onCancel: () -> Void = {}
 
-    init(name: String, fileExtension: String, isFolder: Bool, draftKey: Int?, font: NSFont, theme: Theme) {
+    init(
+        name: String, fileExtension: String, isFolder: Bool, draftKey: Int?, font: NSFont, theme: Theme,
+        wrapsLines: Bool = false
+    ) {
         originalName = name
         self.draftKey = draftKey
         self.isFolder = isFolder
@@ -186,10 +250,24 @@ final class InlineRenameField: NSTextField, NSTextFieldDelegate {
         isBordered = false
         drawsBackground = false
         focusRingType = .none
-        usesSingleLineMode = true
-        cell?.isScrollable = true
-        cell?.wraps = false
-        lineBreakMode = .byClipping
+        if wrapsLines {
+            usesSingleLineMode = false
+            cell?.isScrollable = false
+            cell?.wraps = true
+            lineBreakMode = .byWordWrapping
+            maximumNumberOfLines = 0
+        } else {
+            usesSingleLineMode = true
+            cell?.isScrollable = true
+            cell?.wraps = false
+            lineBreakMode = .byClipping
+        }
+        if let cell = cell as? RenameFieldCell {
+            cell.wrapsLines = wrapsLines
+            cell.currentText = { [weak self, weak cell] in
+                (self?.currentEditor() as? NSTextView)?.string ?? cell?.stringValue ?? ""
+            }
+        }
         self.font = font
         stringValue = RenameDrafts.draft(for: draftKey)?.value ?? name
         delegate = self
@@ -250,6 +328,79 @@ final class InlineRenameField: NSTextField, NSTextFieldDelegate {
         updateRing()
     }
 
+    // MARK: Size
+
+    /// Puts the field where `placement` says, as big as the name in it needs.
+    func place(_ placement: RenamePlacement) {
+        self.placement = placement
+        fitName()
+    }
+
+    /// The frame for `text` in `placement`. Kept inside the room only while the name's place is in it: an item
+    /// scrolled out of view takes its field with it, rather than leaving it at the edge over another item.
+    static func frame(for text: String, font: NSFont, in placement: RenamePlacement) -> NSRect {
+        let layout = SelectionLayout.Rename.self
+        let padding = CGFloat(layout.paddingInline) * 2
+        let base = placement.base
+        let inView = base.intersects(placement.room)
+        let room = inView ? placement.room : .infinite
+        let measured = RenameText.size(text, font: font, width: .greatestFiniteMagnitude).width
+        let needed = measured + padding + CGFloat(layout.caretRoom)
+        switch placement.growth {
+        case .right:
+            let width = min(max(base.width, needed), max(base.width, room.width))
+            var x = base.minX
+            if width > base.width, x + width > room.maxX { x = min(base.minX, max(room.minX, room.maxX - width)) }
+            return NSRect(x: x, y: base.minY, width: width, height: base.height)
+        case .wrap(let maxWidth, let maxLines):
+            let widest = max(base.width, min(maxWidth, room.width))
+            let width = min(max(base.width, needed), widest)
+            let line = RenameText.lineHeight(font)
+            let textHeight = RenameText.size(text, font: font, width: width - padding).height
+            // No more lines than the room has: a field taller than what is in view would be cut off.
+            let fitting = max(1, ((room.height - base.height) / line).rounded(.down) + 1)
+            let lines = min(CGFloat(maxLines), fitting, max(1, (textHeight / line).rounded()))
+            let height = base.height + (lines - 1) * line
+            var x = (base.midX - width / 2).rounded()
+            if width <= room.width { x = min(max(x, room.minX), room.maxX - width) }
+            var y = base.minY
+            if y + height > room.maxY { y = max(room.minY, room.maxY - height) }
+            return NSRect(x: x, y: y, width: width, height: height)
+        }
+    }
+
+    /// Sizes the field to the name in it, and lays its editor out in it.
+    private func fitName() {
+        guard let placement, let font else { return }
+        let frame = Self.frame(for: stringValue, font: font, in: placement)
+        // Laid out again only when the field changes size: the editor keeps its own scroll as the list scrolls.
+        guard self.frame != frame else { return }
+        self.frame = frame
+        fitEditor()
+        repositionError()
+    }
+
+    /// The editor goes exactly where the text is drawn: the system places it a few points off that, wider than the
+    /// text area and taller than the field, and leaves it there as the field grows, so the end of a long name was cut
+    /// off. It is laid out again whenever the field changes size.
+    private func fitEditor() {
+        guard let editor = currentEditor() as? NSTextView, let clip = editor.superview as? NSClipView,
+            clip.superview === self, let cell = cell as? RenameFieldCell
+        else { return }
+        let area = cell.area(bounds)
+        if clip.frame != area { clip.frame = area }
+        editor.minSize = area.size
+        editor.frame.origin = .zero
+        if cell.wrapsLines {
+            editor.maxSize = NSSize(width: area.width, height: .greatestFiniteMagnitude)
+            editor.frame.size.width = area.width
+            editor.textContainer?.containerSize = NSSize(width: area.width, height: .greatestFiniteMagnitude)
+        }
+        editor.sizeToFit()
+        clip.scroll(to: .zero)
+        editor.scrollRangeToVisible(editor.selectedRange())
+    }
+
     // MARK: Editing
 
     /// Takes the keyboard and selects the name without its extension (a folder's whole name), or carries on where a
@@ -257,6 +408,7 @@ final class InlineRenameField: NSTextField, NSTextFieldDelegate {
     func beginEditing() {
         guard let window else { return }
         window.makeFirstResponder(self)
+        fitEditor()
         guard let editor = currentEditor() else { return }
         if let kept = RenameDrafts.draft(for: draftKey) {
             editor.selectedRange = NSRange(
@@ -274,8 +426,22 @@ final class InlineRenameField: NSTextField, NSTextFieldDelegate {
     }
 
     func controlTextDidChange(_ notification: Notification) {
+        keepOnOneLine()
         rememberDraft()
         hideError()
+        fitName()
+    }
+
+    /// A name has no line breaks: one pasted into a field that wraps becomes a space, as a field of one line has it.
+    private func keepOnOneLine() {
+        guard let editor = currentEditor() as? NSTextView,
+            editor.string.unicodeScalars.contains(where: { CharacterSet.newlines.contains($0) })
+        else { return }
+        let selection = editor.selectedRange()
+        editor.string = String(
+            String.UnicodeScalarView(
+                editor.string.unicodeScalars.map { CharacterSet.newlines.contains($0) ? " " : $0 }))
+        editor.setSelectedRange(selection)
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {

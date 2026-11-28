@@ -243,8 +243,8 @@ extension ItemGridPane {
 
     func positionRenameField() {
         guard let field = renameField, let path = renamingPath, let index = indexByPath[path] else { return }
-        let frame = renameFrame(at: index)
-        if field.frame != frame { field.frame = frame }
+        let placement = renamePlacement(at: index)
+        if field.placement != placement { field.place(placement) }
         field.repositionError()
     }
 
@@ -263,7 +263,7 @@ extension ItemGridPane {
             endRenameField()
             let field = InlineRenameField(
                 name: entry.name, fileExtension: entry.fileExtension, isFolder: entry.isDirectoryLike,
-                draftKey: state.sessionID, font: renameFont(), theme: host.theme)
+                draftKey: state.sessionID, font: renameFont(), theme: host.theme, wrapsLines: true)
             field.alignment = renameAlignment
             field.onSubmit = { [weak self] name in self?.host?.renameSubmitted(name) }
             field.onCancel = { [weak self] in self?.host?.renameCancelled() }
@@ -275,7 +275,7 @@ extension ItemGridPane {
             placeItems()
             refreshItem(at: index)
             collection.addSubview(field, positioned: .above, relativeTo: nil)
-            field.frame = renameFrame(at: index)
+            field.place(renamePlacement(at: index))
             keepInView(.ask)
             field.beginEditing()
         } else {

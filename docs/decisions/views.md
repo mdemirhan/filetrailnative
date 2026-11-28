@@ -121,6 +121,15 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 - **A folder opened afresh in the List starts at its top and its left**;
   Back and Forward put back where it was scrolled.
   A rename with Name scrolled out of view scrolls back to the left first.
+- **The rename field shows the whole name, growing as it is typed** (the owner, 2026-11-29).
+  In the Icons, Previews and Compact List views it wraps the name onto lines over the items under it:
+  centered under the icon and wider than the label up to 1¾ times its width (at most 320 unless the label is wider) in the Icons view, as wide as the picture's place in the Previews view, and as wide as its column, lined up with the name, in the Compact List, up to 8 lines before it scrolls,
+  inside what is in view: moved up over the item where it would go below it, with no more lines than there is room for (at 1 at a time, on the picture shown).
+  In the List it stays one line and grows to the right over the columns after Name, as far as the list in view goes, moved left where there is no room to the right.
+  A name never had line breaks and still has none: one pasted in becomes a space.
+  Finder's List view keeps the field in the Name column; here it grows past it, as a field the width of a column was too small to edit a long name in.
+  Dropped: the Compact List's field growing to the right as the List's does (the owner, 2026-11-29: across other columns it ran over other items' names and was too busy).
+  Replaced a field of one line the width of the label, which scrolled a long name out of view and cut off its last letter.
 - **A size step keeps the place being looked at** (inferred).
   A new icon size or column width keeps the item at the top left (Icons) or the column at the left (Compact List) in place.
   The selection's lead stays in view if it was in view just before the step;

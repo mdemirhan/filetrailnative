@@ -301,7 +301,7 @@ final class CompactListViewController: ItemGridPane {
     // MARK: Rename
 
     /// The rename field in the item's name cell: 5 to the left of the name it replaces, 3 short of the item's right
-    /// edge, 20 tall, in the middle of the row.
+    /// edge, 20 tall, in the middle of the row. A long name wraps in the column, over the items under it.
     override func renameFrame(at index: Int) -> NSRect {
         let item = itemFrame(at: index, viewport: viewport)
         let rename = SelectionLayout.Rename.self

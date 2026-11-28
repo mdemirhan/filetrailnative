@@ -442,6 +442,12 @@ class IconViewController: ItemGridPane {
 
     override var renameAlignment: NSTextAlignment { .center }
 
+    /// The field is wider than the label, up to 1¾ times its width, over the items beside it.
+    override func renameMaxWidth(base: NSRect) -> CGFloat {
+        let rename = SelectionLayout.Rename.self
+        return max(base.width, min(base.width * CGFloat(rename.wrapWidthFactor), CGFloat(rename.wrapMaxWidth)))
+    }
+
     // MARK: The Info panel's glide
 
     /// The Info panel opening or closing changes the pane's width in one step: where the items were is kept, to move each

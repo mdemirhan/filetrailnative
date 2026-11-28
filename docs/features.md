@@ -132,7 +132,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   <img src="screenshots/batch-rename.png" alt="The Rename sheet numbering 21 photos as Road trip 1, Road trip 2 and so on, with a preview of each new name" width="900">
 </p>
 
-- **Rename one item** in place with F2, or with Return if you choose that in Settings.
+- **Rename one item** in place with F2, or with Return if you choose that in Settings; the field grows to show the whole of a long name as you type.
 - **Rename many at once**: replace or add text, number items or add their date, or change their case, with every new name shown before anything is renamed.
 - **Find and replace can use regular expressions**, photos can be named by the date they were taken, and renames you repeat can be saved as presets.
 - **When a new name is already taken**, you choose: add a number, skip those items, or rename nothing.

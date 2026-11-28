@@ -273,10 +273,17 @@ extension ListViewController {
             height: layout.height)
     }
 
+    /// The field grows to the right as the name needs, over the columns after Name, as far as the list in view goes.
+    private func renamePlacement(row: Int) -> RenamePlacement {
+        let margin = CGFloat(SelectionLayout.Rename.roomMargin)
+        return RenamePlacement(
+            base: renameFrame(row: row), growth: .right, room: table.visibleRect.insetBy(dx: margin, dy: 0))
+    }
+
     func positionRenameField() {
         guard let field = renameField, let path = renamingPath, let row = rowByPath[path] else { return }
-        let frame = renameFrame(row: row)
-        if field.frame != frame { field.frame = frame }
+        let placement = renamePlacement(row: row)
+        if field.placement != placement { field.place(placement) }
         field.repositionError()
     }
 
@@ -303,11 +310,11 @@ extension ListViewController {
             renameField = field
             renamingPath = state.key
             table.addSubview(field)
-            field.frame = renameFrame(row: row)
             // Name scrolled out of view to the left: the list goes back to it, so the field opens where it is seen.
-            if field.frame.minX < scroll.contentView.bounds.minX {
+            if renameFrame(row: row).minX < scroll.contentView.bounds.minX {
                 scrollPosition = (top: scrollPosition.top, left: 0)
             }
+            field.place(renamePlacement(row: row))
             setRenaming(true, row: row)
             keepInView(.ask)
             field.beginEditing()

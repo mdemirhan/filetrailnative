@@ -110,6 +110,18 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     func renameFrame(at index: Int) -> NSRect { .zero }
     func renameFont() -> NSFont { NSFont.systemFont(ofSize: NSFont.systemFontSize) }
     var renameAlignment: NSTextAlignment { .left }
+    /// Where the rename field goes and how it grows: it wraps a long name onto lines over the items under it, at most
+    /// `renameMaxWidth` wide and inside what is in view, moved up over the item where it would go below it.
+    func renamePlacement(at index: Int) -> RenamePlacement {
+        let base = renameFrame(at: index)
+        return RenamePlacement(
+            base: base, growth: .wrap(maxWidth: renameMaxWidth(base: base), maxLines: SelectionLayout.Rename.maxLines),
+            room: collection.visibleRect.insetBy(
+                dx: CGFloat(SelectionLayout.Rename.roomMargin), dy: CGFloat(SelectionLayout.Rename.roomMargin)))
+    }
+
+    /// How wide the field may grow: the name's own place (the Compact List's column), unless a view gives it more.
+    func renameMaxWidth(base: NSRect) -> CGFloat { base.width }
     /// The pane's width is about to change (the Icons view moves its items when the Info panel slides).
     func paneWidthWillChange() {}
     /// The items were placed again after a change of the pane's size.

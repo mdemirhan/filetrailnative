@@ -50,6 +50,16 @@ public enum SelectionLayout {
         /// A refused name is ringed in the `danger` colour at 40%.
         public static let invalidRingAlpha = 0.4
 
+        /// A field that grows with its name keeps this far in from the edges of what is in view, its ring with it.
+        public static let roomMargin = 6.0
+        /// Room after the name for the caret, so a field grown to fit a name shows its last letter whole.
+        public static let caretRoom = 2.0
+        /// The Icons view's field wraps a long name at up to 1¾ times the label's width, never wider than 320 unless
+        /// the label is, and is at most 8 lines tall before it scrolls.
+        public static let wrapWidthFactor = 1.75
+        public static let wrapMaxWidth = 320.0
+        public static let maxLines = 8
+
         /// The reason box: 4 pt under the field, at most 320 wide.
         public static let errorMaxWidth = 320.0
         public static let errorGap = 4.0
