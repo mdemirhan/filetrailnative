@@ -157,7 +157,6 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 ## Views
 
 - **Icons** shows Quick Look previews of photos, PDFs and other documents, at the size you set.
-  Settings → Previews turns the previews of each kind of file on or off, so code or text can show their icons instead.
 - **List** has columns for date, size and kind, and optionally date created, date added, date last opened and permissions.
   Right-click a column heading, or choose View ▸ Columns, to show or hide columns, and drag a heading to move its column.
   Each column keeps the width you give it, in each pane apart.
