@@ -10,9 +10,11 @@ import Foundation
 public final class ThumbnailLoadQueue {
     public nonisolated static let maxConcurrentLoads = 4
     /// The Icons view's previews are small (64 to 256 pixels) and a screen at its smallest size shows hundreds: this
-    /// many load at once, so a folder's previews arrive about a third sooner when Quick Look makes them anew. The
-    /// Previews view's large pictures keep `maxConcurrentLoads`.
-    public nonisolated static let iconLoads = 12
+    /// many are asked at once, so a folder's previews arrive sooner when Quick Look makes them anew (up to a fifth
+    /// sooner at 32 points than at 12, none at 64). Quick Look limits its own work to a few cores however many are
+    /// asked, so more costs no more CPU; past 16 the gain was within the runs' spread. The Previews view's large
+    /// pictures keep `maxConcurrentLoads`.
+    public nonisolated static let iconLoads = 16
 
     private struct Job {
         let id: Int
