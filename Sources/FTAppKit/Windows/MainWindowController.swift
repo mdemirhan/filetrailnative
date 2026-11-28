@@ -1438,6 +1438,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         content.shortcutsProvider = { [weak self] in
             ShortcutCommands.resolve(self?.preferences.shortcutOverrides ?? [:])
         }
+        content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
         // The list that has the keyboard is the one acted on: after a right-click in the other pane, which gives it
         // the keyboard without making it the active one, Return opens or renames what is selected there.
         content.onReturn = { [weak self, weak pane] in
@@ -2033,6 +2034,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         if areas.contains(.columns) { refreshColumns() }
         if areas.contains(.notifications) { notificationsSettingChanged() }
         if areas.contains(.clipboardMarks) { clipboardMarksChanged() }
+        if areas.contains(.previews) {
+            for pane in panes { pane.content.previewKindsOff = Set(preferences.iconPreviewKindsOff) }
+        }
         if areas.contains(.commands) {
             viewerSettingsChanged()
             notify(.preferences)

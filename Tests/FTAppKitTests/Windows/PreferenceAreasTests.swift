@@ -21,10 +21,11 @@ import Testing
             .searchColumnWidths, .compactListWidths, .iconSizes, .previewCounts, .density, .shortcutOverrides,
             .searchCompactListWidths, .searchIconSizes, .searchPreviewCounts,
         ]
-        // Only the lists read the widths and sizes: the toolbar, the Info panel and the menus read every other key.
+        // Only the lists read the widths, the sizes and the kinds whose previews show: the toolbar, the Info panel and
+        // the menus read every other key.
         let listsOnly: Set<PreferenceKey> = [
             .detailColumnWidths, .searchColumnWidths, .compactListWidths, .iconSizes, .previewCounts,
-            .searchCompactListWidths, .searchIconSizes, .searchPreviewCounts,
+            .searchCompactListWidths, .searchIconSizes, .searchPreviewCounts, .iconPreviewKindsOff,
         ]
         func keys(of area: PreferenceAreas) -> Set<PreferenceKey> {
             Set(PreferenceKey.allCases.filter { $0.areas.contains(area) })
@@ -33,6 +34,7 @@ import Testing
         #expect(keys(of: .columns) == columns)
         #expect(keys(of: .notifications) == [.notificationsEnabled])
         #expect(keys(of: .clipboardMarks) == [.markClipboardItems])
+        #expect(keys(of: .previews) == [.iconPreviewKindsOff])
         #expect(keys(of: .commands) == Set(PreferenceKey.allCases).subtracting(listsOnly))
     }
 

@@ -8,13 +8,13 @@ public enum PreferencesSanitizer {
         record[key]?.bool ?? fallback
     }
 
-    /// The Info panel's folded sections: the names of sections there are, each once; the default when it isn't a list.
-    private static func infoSections(_ node: JSONNode?, _ fallback: [InfoSection.ID]) -> [InfoSection.ID] {
+    /// The values of a list of choices that are known, each once, in the order saved; `fallback` when it isn't a list.
+    private static func choices<Choice: RawRepresentable & Hashable>(
+        _ node: JSONNode?, _ fallback: [Choice]
+    ) -> [Choice] where Choice.RawValue == String {
         guard let items = node?.array else { return fallback }
-        var seen = Set<InfoSection.ID>()
-        return items.compactMap { $0.string.flatMap(InfoSection.ID.init(rawValue:)) }.filter {
-            seen.insert($0).inserted
-        }
+        var seen = Set<Choice>()
+        return items.compactMap { $0.string.flatMap(Choice.init(rawValue:)) }.filter { seen.insert($0).inserted }
     }
 
     private static func choice<Choice: RawRepresentable>(
@@ -347,13 +347,14 @@ public enum PreferencesSanitizer {
             },
             notificationsEnabled: bool(record, "notificationsEnabled", defaults.notificationsEnabled),
             markClipboardItems: bool(record, "markClipboardItems", defaults.markClipboardItems),
+            iconPreviewKindsOff: choices(record["iconPreviewKindsOff"], defaults.iconPreviewKindsOff),
             autoCalculateFolderSizes: bool(record, "autoCalculateFolderSizes", defaults.autoCalculateFolderSizes),
             folderTreeOpen: bool(record, "folderTreeOpen", defaults.folderTreeOpen),
             propertiesOpen: bool(record, "propertiesOpen", defaults.propertiesOpen),
             detailRowOpen: bool(record, "detailRowOpen", defaults.detailRowOpen),
             infoPanelPoppedOut: bool(record, "infoPanelPoppedOut", defaults.infoPanelPoppedOut),
             infoPanelPopOutShown: bool(record, "infoPanelPopOutShown", defaults.infoPanelPopOutShown),
-            infoFoldedSections: infoSections(record["infoFoldedSections"], defaults.infoFoldedSections),
+            infoFoldedSections: choices(record["infoFoldedSections"], defaults.infoFoldedSections),
             topToolbarItems: record["topToolbarItems"]?.array != nil
                 ? ToolbarItems.sanitizeTopItems(record["topToolbarItems"]) : defaults.topToolbarItems,
             terminalApp: application(record["terminalApp"]),

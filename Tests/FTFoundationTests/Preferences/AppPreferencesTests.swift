@@ -156,7 +156,21 @@ struct AppPreferencesTests {
         // Every preference key is listed.
         let preferenceKeys = (try? JSONNode.of(AppPreferences.defaults()))?.object ?? [:]
         #expect(Set(preferenceKeys.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 68)
+        #expect(PreferenceKey.allCases.count == 69)
+    }
+
+    // Every kind shows its previews at first, as in Finder; the kinds turned off are read back known ones only, each
+    // once, and a value that isn't a list is none.
+    @Test func theKindsWithoutPreviewsAreReadKnownOnesOnce() throws {
+        #expect(AppPreferences.defaults().iconPreviewKindsOff.isEmpty)
+        let read = PreferencesSanitizer.sanitize(
+            try JSONNode.parse(Data(#"{"iconPreviewKindsOff": ["text", "comics", "sourceCode", "text", 4]}"#.utf8)),
+            defaults: .defaults())
+        #expect(read.iconPreviewKindsOff == [.text, .sourceCode])
+        let wrong = PreferencesSanitizer.sanitize(
+            try JSONNode.parse(Data(#"{"iconPreviewKindsOff": "text"}"#.utf8)), defaults: .defaults())
+        #expect(wrong.iconPreviewKindsOff.isEmpty)
+        #expect(!PreferenceKey.iconPreviewKindsOff.isWindowSessionKey)
     }
 
     // The Compact List keeps a width for each density; a saved one is kept within 160…600, a missing one is the

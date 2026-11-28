@@ -34,6 +34,9 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var notificationsEnabled: Bool
     /// Items that were copied or cut flash and keep a mark, in the folder tree and the file list.
     public var markClipboardItems: Bool
+    /// The kinds of file whose previews the Icons view doesn't show, each file showing its kind's icon instead
+    /// (Settings → Previews); none at first, as in Finder.
+    public var iconPreviewKindsOff: [PreviewKind]
     /// With the Info panel open, the one folder selected in the home folder is measured by itself.
     public var autoCalculateFolderSizes: Bool
     /// The folder tree on the left (View > Hide Folder Tree).
@@ -110,7 +113,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             previewCounts: .previewCountDefaults, searchCompactListWidths: .compactListDefaults,
             searchIconSizes: .iconDefaults, searchPreviewCounts: .previewCountDefaults,
             notificationsEnabled: true,
-            markClipboardItems: true,
+            markClipboardItems: true, iconPreviewKindsOff: [],
             autoCalculateFolderSizes: true, folderTreeOpen: true, propertiesOpen: false, detailRowOpen: false,
             infoPanelPoppedOut: false, infoPanelPopOutShown: false, infoFoldedSections: [.more],
             topToolbarItems: ToolbarItems.defaultTopItems, terminalApp: nil,

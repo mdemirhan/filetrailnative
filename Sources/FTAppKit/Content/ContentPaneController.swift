@@ -1800,6 +1800,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         clipboardMarks?.mark(for: path).map { $0.isCut ? .cut : .copy }
     }
 
+    /// The kinds of file whose previews the Icons view doesn't show, from the preferences.
+    var previewKindsOff: Set<PreviewKind> = [] {
+        didSet { if previewKindsOff != oldValue { pane?.previewKindsChanged() } }
+    }
+
     /// The columns and the density, from the preferences.
     func setColumns(_ state: ListColumnState) {
         guard state != columnState else { return }

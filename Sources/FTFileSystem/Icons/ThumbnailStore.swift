@@ -269,6 +269,12 @@ public final class ThumbnailStore {
         cache.peek(DiskPath(path)) != nil
     }
 
+    /// Whether the file's preview was asked for: it is being loaded, or kept.
+    public func wasAsked(path: String) -> Bool {
+        let key = DiskPath(path)
+        return pending[key] != nil || cache.peek(key) != nil
+    }
+
     private func load(
         path: String, kind: IconEntryKind, size: Int, listing: AnyObject, ahead: Bool, standInAtLeast: Int = 0,
         completion: @escaping @MainActor (ThumbnailPicture?) -> Void

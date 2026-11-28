@@ -26,19 +26,19 @@ import Testing
     @Test func namesTheSectionOnScreenAboveItWithTheShortcutsSearchBesideTheName() throws {
         let (controller, _) = Kit.make()
         let view = controller.settingsView
-        #expect(view.sectionTitles == ["General", "Browsing", "Files", "Shortcuts"])
+        #expect(view.sectionTitles == ["General", "Browsing", "Previews", "Files", "Shortcuts"])
         #expect(texts("settings.title", in: view) == ["General"])
         #expect(views("settings.shortcuts.search", in: view).isEmpty)
         var told: [SettingsTab] = []
         controller.onTabChange = { told.append($0) }
-        Kit.click(view.items[3])
+        Kit.click(view.items[4])
         Kit.layout(controller)
         #expect(texts("settings.title", in: view) == ["Shortcuts"])
         #expect(told == [.shortcuts])
         let field = try #require(views("settings.shortcuts.search", in: view).first)
         #expect(field.isDescendant(of: view.header))
         #expect(field.frame.width == 200)
-        #expect(view.items.map(\.isCurrent) == [false, false, false, true])
+        #expect(view.items.map(\.isCurrent) == [false, false, false, false, true])
         // Sidebar 196 wide: items 10 in, 52 down, 30 tall and 2 apart; the header is 52 tall.
         #expect(view.sidebar.frame.width == 196)
         #expect(view.items[0].frame == NSRect(x: 10, y: 52, width: 175, height: 30))
@@ -95,7 +95,7 @@ import Testing
         let (controller, _) = Kit.make(loads: false)
         let view = controller.settingsView
         #expect(view.page == nil)
-        #expect(texts("settings.section", in: view).count == 4)
+        #expect(texts("settings.section", in: view).count == 5)
         let notice = try #require(view.noticeText)
         #expect(notice.stringValue == "Couldn’t load the settings.")
         Kit.click(view.noticeButton)
@@ -339,6 +339,36 @@ import Testing
         #expect(density.frame.height == 24)
     }
 
+    // MARK: Previews
+
+    // Every kind shows its previews at first; a switch turns its kind off or on, the kinds kept in their own order,
+    // and Restore Defaults turns every kind on again.
+    @Test func eachKindsPreviewsHaveASwitch() throws {
+        let (controller, recorder) = Kit.make(tab: .previews)
+        let switches = PreviewKind.allCases.compactMap {
+            try? Kit.control($0.label, SettingsSwitch.self, in: controller)
+        }
+        // What the switches do is said first, under the title, above them.
+        Kit.layout(controller)
+        let note = try #require(views("settings.sectionNote", in: controller.settingsView).first)
+        let section = try #require(note.superview as? SettingsSectionView)
+        #expect(note.frame.maxY <= section.card.frame.minY)
+        #expect(section.titleText.map { $0.frame.maxY <= note.frame.minY } == true)
+        let allOn = { switches.allSatisfy { $0.isOn } }
+        #expect(switches.count == PreviewKind.allCases.count)
+        #expect(allOn())
+        Kit.click(try Kit.control("Source code", SettingsSwitch.self, in: controller))
+        Kit.click(try Kit.control("Text", SettingsSwitch.self, in: controller))
+        #expect(recorder.saved["iconPreviewKindsOff"] == .array([.string("text"), .string("sourceCode")]))
+        Kit.click(try Kit.control("Text", SettingsSwitch.self, in: controller))
+        #expect(recorder.saved["iconPreviewKindsOff"] == .array([.string("sourceCode")]))
+        let restore = try #require(
+            Kit.button("Show the previews of every kind", in: controller.settingsView) as? SystemButton)
+        Kit.click(restore)
+        #expect(recorder.saved["iconPreviewKindsOff"] == .array([]))
+        #expect(allOn())
+    }
+
     @Test func listsFavoritesInTheFolderTreeFirst() throws {
         let (controller, recorder) = Kit.make(tab: .browsing)
         let placement = try Kit.control("Show favorites", SettingsPopup.self, in: controller)
@@ -525,7 +555,7 @@ import Testing
     // Browsing has no columns (the List's header chooses them) and no row sets the options searches start with, which are
     // the ones last chosen in a search field.
     @Test func browsingHasNoColumnsNorSearchOptions() throws {
-        #expect(SettingsTab.allCases == [.general, .browsing, .files, .shortcuts])
+        #expect(SettingsTab.allCases == [.general, .browsing, .previews, .files, .shortcuts])
         let (controller, recorder) = Kit.make(tab: .browsing)
         let titles = views("settings.row.title", in: controller.settingsView).compactMap {
             ($0 as? NSTextField)?.stringValue

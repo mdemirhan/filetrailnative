@@ -135,7 +135,7 @@ import Testing
         let (controller, _) = Kit.make(tab: .browsing)
         Kit.layout(controller)
         let sections = controller.settingsView.items
-        #expect(sections.count == 4)
+        #expect(sections.count == 5)
         let stops = try walk(controller)
         #expect(stops.count > sections.count)
         for (index, section) in sections.enumerated() {

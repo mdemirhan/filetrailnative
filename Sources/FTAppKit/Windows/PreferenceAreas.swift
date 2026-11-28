@@ -19,8 +19,10 @@ struct PreferenceAreas: OptionSet, Sendable {
     static let clipboardMarks = PreferenceAreas(rawValue: 1 << 3)
     /// What hears `ExplorerWindowChange.preferences`: the toolbar, the Info panel and the menus.
     static let commands = PreferenceAreas(rawValue: 1 << 4)
+    /// The kinds of file whose previews the Icons view shows.
+    static let previews = PreferenceAreas(rawValue: 1 << 5)
 
-    static let all: PreferenceAreas = [.sidebar, .columns, .notifications, .clipboardMarks, .commands]
+    static let all: PreferenceAreas = [.sidebar, .columns, .notifications, .clipboardMarks, .commands, .previews]
 
     /// What of a tab is done again for `change`. The tab of the window that made the change goes by every key it set,
     /// also one set to the value it had, as what it changed of its own (a pane's sizes) may show only now, and its
@@ -38,7 +40,7 @@ struct PreferenceAreas: OptionSet, Sendable {
 extension PreferenceKey {
     /// The parts of a tab that read this preference. Every key is listed, so a new one has to be given its parts. A
     /// key is left out of `commands` only where nothing of the toolbar, the Info panel or the menus reads it: the
-    /// widths and sizes, which only the lists read.
+    /// widths and sizes, and the kinds whose previews show, which only the lists read.
     var areas: PreferenceAreas {
         switch self {
         case .density:
@@ -59,6 +61,9 @@ extension PreferenceKey {
             [.notifications, .commands]
         case .markClipboardItems:
             [.clipboardMarks, .commands]
+        case .iconPreviewKindsOff:
+            // Nothing of the toolbar or the menus reads it.
+            .previews
         case .theme, .accent, .viewMode, .searchViewMode, .sortBy, .sortDirection, .foldersFirst,
             .autoCalculateFolderSizes, .folderTreeOpen, .propertiesOpen, .detailRowOpen, .infoPanelPoppedOut,
             .infoPanelPopOutShown, .infoFoldedSections, .topToolbarItems,

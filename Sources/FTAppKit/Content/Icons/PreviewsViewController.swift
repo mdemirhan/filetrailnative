@@ -559,6 +559,14 @@ final class PreviewsViewController: IconViewController {
     override var iconWait: TimeInterval { Self.iconWait }
     override var thumbnailStore: ThumbnailStore { PreviewThumbnails.store }
 
+    /// Every file's preview, whatever kinds the Icons view leaves without: previews are what the view is for.
+    override func showsPreview(of entry: DirectoryEntry) -> Bool {
+        thumbnailStore.mayHaveThumbnail(entry.iconEntry.kind)
+    }
+
+    /// The kinds the Icons view shows change nothing here.
+    override func previewKindsChanged() {}
+
     /// A screen's scale and longer side in points, in place of the window's own: a test's.
     static var screenForTests: (scale: Double, longestSide: Double)?
 

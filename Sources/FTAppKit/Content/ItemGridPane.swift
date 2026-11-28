@@ -307,6 +307,9 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     /// Only the Icons and the Previews views draw previews.
     func filesChanged(paths: Set<DiskPath>?) {}
 
+    /// Only the Icons view leaves kinds of file without previews.
+    func previewKindsChanged() {}
+
     func refresh(paths: Set<DiskPath>?) {
         forEachVisibleIndex { item, index in
             if paths == nil || paths?.contains(self.keys[index]) == true { self.refreshLook(of: item, at: index) }

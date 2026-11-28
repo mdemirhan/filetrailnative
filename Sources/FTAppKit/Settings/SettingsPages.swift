@@ -36,6 +36,7 @@ final class SettingsPageView: NSView {
         switch tab {
         case .general: buildGeneral()
         case .browsing: buildBrowsing()
+        case .previews: buildPreviews()
         case .files: buildFiles()
         case .shortcuts: buildShortcuts()
         }
@@ -79,8 +80,11 @@ final class SettingsPageView: NSView {
 
     // MARK: Building blocks
 
-    private func section(_ title: String?, note: String? = nil, footer: SystemButton? = nil) -> SettingsSectionView {
-        let view = SettingsSectionView(title: title, note: note, footer: footer, theme: theme)
+    private func section(
+        _ title: String?, note: String? = nil, notePlace: SettingsSectionView.NotePlace = .belowCard,
+        footer: SystemButton? = nil
+    ) -> SettingsSectionView {
+        let view = SettingsSectionView(title: title, note: note, notePlace: notePlace, footer: footer, theme: theme)
         add(view)
         return view
     }
@@ -338,6 +342,38 @@ final class SettingsPageView: NSView {
             host.showNotice(failure)
             return nil
         }
+    }
+
+    // MARK: Previews
+
+    private func buildPreviews() {
+        let restore = SystemButton(title: "Restore Defaults", theme: theme)
+        restore.setAccessibilityLabel("Show the previews of every kind")
+        restore.target = self
+        restore.action = #selector(restorePreviewKinds(_:))
+        let kinds = section(
+            "Icon previews",
+            note: "In the Icons view, each file shows a preview of what’s in it, or the icon of its kind. Turn off "
+                + "the kinds whose previews you don’t need, and their icons show at once. The Previews view always "
+                + "shows previews.",
+            notePlace: .aboveCard, footer: restore)
+        for kind in PreviewKind.allCases {
+            let control = SettingsSwitch(
+                label: kind.label, isOn: !preferences.iconPreviewKindsOff.contains(kind), theme: theme)
+            control.onChange = { [weak self] shown in
+                self?.update { preferences in
+                    var off = Set(preferences.iconPreviewKindsOff)
+                    if shown { off.remove(kind) } else { off.insert(kind) }
+                    preferences.iconPreviewKindsOff = PreviewKind.allCases.filter(off.contains)
+                }
+            }
+            kinds.card.add(row(kind.label, kind.detail, control))
+            onRefresh { control.isOn = !$0.iconPreviewKindsOff.contains(kind) }
+        }
+    }
+
+    @objc private func restorePreviewKinds(_ sender: Any?) {
+        update { $0.iconPreviewKindsOff = [] }
     }
 
     // MARK: Files

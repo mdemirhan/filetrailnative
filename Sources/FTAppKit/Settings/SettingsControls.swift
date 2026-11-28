@@ -585,17 +585,26 @@ final class SettingsCardEdge: ThemedView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-/// An optional title over a card of rows, an optional note under it, and a button below at the right.
+/// An optional title over a card of rows, an optional note above the card or under it, and a button below at the
+/// right.
 final class SettingsSectionView: ThemedView, SettingsBlock {
+    /// Where a section's note goes: under its title, to be read before the rows, or under the card.
+    enum NotePlace { case aboveCard, belowCard }
+
     let titleText: ThemedText?
     let card: SettingsCardView
     let noteText: ThemedText?
+    let notePlace: NotePlace
     let footer: NSView?
 
-    init(title: String?, note: String? = nil, footer: SystemButton? = nil, theme: Theme) {
+    init(
+        title: String?, note: String? = nil, notePlace: NotePlace = .belowCard, footer: SystemButton? = nil,
+        theme: Theme
+    ) {
         titleText = title.map { ThemedText($0, style: SettingsStyle.sectionTitle) }
         card = SettingsCardView(theme: theme)
         noteText = note.map { ThemedText($0, style: SettingsStyle.note, wrapping: true) }
+        self.notePlace = notePlace
         self.footer = footer
         super.init(theme: theme)
         titleText?.setAccessibilityIdentifier("settings.sectionTitle")
@@ -621,15 +630,15 @@ final class SettingsSectionView: ThemedView, SettingsBlock {
             titleText.frame = NSRect(x: side, y: top, width: titleText.naturalWidth, height: textHeight)
             y = header
         }
+        if let noteText, notePlace == .aboveCard {
+            y += place(noteText, at: y, width: width) + SettingsMetrics.sectionNoteMarginTop
+        }
         let cardHeight = card.arrange(width: width)
         card.frame = NSRect(x: 0, y: y, width: width, height: cardHeight)
         y += cardHeight
-        if let noteText {
-            let side = SettingsMetrics.sectionNoteMarginSide
+        if let noteText, notePlace == .belowCard {
             y += SettingsMetrics.sectionNoteMarginTop
-            let height = noteText.height(forWidth: width - 2 * side)
-            noteText.frame = NSRect(x: side, y: y, width: width - 2 * side, height: height)
-            y += height
+            y += place(noteText, at: y, width: width)
         }
         if let footer = footer as? SystemButton {
             y += SettingsMetrics.sectionFooterGap
@@ -638,5 +647,13 @@ final class SettingsSectionView: ThemedView, SettingsBlock {
             y += size.height
         }
         return y
+    }
+
+    /// Places the note at `y`, inset at the sides as a note is; its height.
+    private func place(_ note: ThemedText, at y: CGFloat, width: CGFloat) -> CGFloat {
+        let side = SettingsMetrics.sectionNoteMarginSide
+        let height = note.height(forWidth: width - 2 * side)
+        note.frame = NSRect(x: side, y: y, width: width - 2 * side, height: height)
+        return height
     }
 }

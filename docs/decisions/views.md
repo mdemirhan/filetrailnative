@@ -78,6 +78,14 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   the List has none.
   An Icons item's column is its icon plus 40 pt, never below 80, so a name keeps a 78 pt label for its two lines.
   Dropped: dragging the gaps between columns, as nothing on screen shows they can be dragged.
+- **Settings → Previews turns the Icons view's previews on or off by kind of file** (the owner, 2026-11-28).
+  A section of its own in Settings, with one switch for each kind: Pictures, Movies, Music, Presentations, PDFs, Documents, Fonts and 3D models, Spreadsheets, Text, Source code, and Everything else for the rest (often an app's own documents, whose app may draw their previews).
+  A note under the section's title, above the switches, says what they do. Every kind is on at first, as Finder shows icon previews; Restore Defaults turns them all on again.
+  Files with no extension, archives, disk images, links and email stay in Everything else (the owner, 2026-11-28).
+  A file of a kind turned off shows its kind's icon at once and is never asked of Quick Look; the items on screen change as the switch does, in every window.
+  The Previews view shows every preview whatever the switches say, as previews are what it is for; the List and the Compact List show icons only, as before.
+  A file's kind is found from its extension: its type where macOS knows one, and the app's own lists for the code and text macOS doesn't know (Rust, Go, Kotlin…) or takes for something else (`.ts` is TypeScript, not a video stream).
+  Measured: with only pictures, movies, PDFs and presentations on, a folder's previews came in 2 to 5 times sooner the first time and Quick Look did 60 to 90% less work; the same once its cache had them (`docs/records/preview-kinds.md`).
 - **The Icons view's previews, and the app's other caches, keep what this Mac's memory allows** (the owner, 2026-11-28).
   The Icons view's previews take a sixty-fourth of the Mac's memory, no less than 128 MB and no more than 512 MB, counting the pictures' bytes only: 512 MB keeps all of a folder of 10,000 files at 64 pt, so going back into one asks Quick Look for nothing again.
   The answers that a file has no preview cost nothing and are kept apart, 50,000 at most, so they never push a picture out.

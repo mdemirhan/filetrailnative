@@ -23,6 +23,34 @@ class IconViewController: ItemGridPane {
     var thumbnailStore: ThumbnailStore { IconThumbnails.store }
     var thumbnailPixelSize: Int { ThumbnailStore.pixelSize(forIconSize: layout.iconSize) }
 
+    /// Whether the item shows a preview of its file, or its icon: a file's, of a kind whose previews are shown.
+    func showsPreview(of entry: DirectoryEntry) -> Bool {
+        guard thumbnailStore.mayHaveThumbnail(entry.iconEntry.kind) else { return false }
+        guard let off = host?.previewKindsOff, !off.isEmpty else { return true }
+        return !off.contains(previewKind(of: entry.fileExtension))
+    }
+
+    /// Each extension's kind, found once: it is asked of every item as it comes on screen.
+    private var previewKinds: [String: PreviewKind] = [:]
+
+    private func previewKind(of fileExtension: String) -> PreviewKind {
+        if let known = previewKinds[fileExtension] { return known }
+        let kind = PreviewKind.of(fileExtension: fileExtension)
+        previewKinds[fileExtension] = kind
+        return kind
+    }
+
+    /// The items on screen show their previews or their icons as the kinds now say, and the page ahead is asked for
+    /// again: a kind turned on is asked of Quick Look, a kind turned off shows its icon at once.
+    override func previewKindsChanged() {
+        for handle in aheadOfScreen.values { handle.cancel() }
+        aheadOfScreen = [:]
+        forEachVisibleIndex { item, index in
+            (item as? IconItem)?.loadThumbnail(entries[index], key: keys[index], pane: self)
+        }
+        askForThePageAhead()
+    }
+
     /// Each item's picture fills its place, whatever its shape, with the name right under it (the Previews view);
     /// otherwise it sits in a square box of the icon's size.
     var picturesFillTheirPlace: Bool { false }
@@ -82,7 +110,7 @@ class IconViewController: ItemGridPane {
         let size = thumbnailPixelSize
         for index in wanted where aheadOfScreen[keys[index]] == nil {
             let entry = entries[index]
-            guard thumbnailStore.mayHaveThumbnail(entry.iconEntry.kind) else { continue }
+            guard showsPreview(of: entry) else { continue }
             aheadOfScreen[keys[index]] = thumbnailStore.prefetch(
                 path: entry.path, kind: entry.iconEntry.kind, size: size, listing: listing)
         }

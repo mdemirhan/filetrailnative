@@ -385,10 +385,15 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         }
         let theme = pane.host?.theme ?? AppearanceModel.shared.theme
         let style = pane.style
+        // A kind whose previews aren't shown shows its icon, and nothing is asked.
+        guard pane.showsPreview(of: entry) else {
+            showIcon()
+            return
+        }
         let store = pane.thumbnailStore
         let kind = entry.iconEntry.kind
         // Not known yet: the store is asking for it, and answers again once it has it.
-        let unknown = store.mayHaveThumbnail(kind) && !store.isKept(path: entry.path)
+        let unknown = !store.isKept(path: entry.path)
         let keepsPicture = unknown && hasThumbnail && thumbnailPath == key
         let wait = unknown ? pane.iconWait : 0
         let atOnce = Flag(true)

@@ -67,6 +67,8 @@ protocol ContentPaneHost: AnyObject {
     var sortDirection: SortDirectionPreference { get }
     var columnState: ListColumnState { get }
     var iconStore: FileIconStore? { get }
+    /// The kinds of file whose previews the Icons view doesn't show (Settings → Previews).
+    var previewKindsOff: Set<PreviewKind> { get }
 
     /// Whether the view of the pane has the keyboard, and whether the window is the one in front (selections turn
     /// grey otherwise).
@@ -207,6 +209,8 @@ protocol FolderPane: NSViewController {
     func refreshLook()
     /// The columns or the density changed.
     func columnsChanged()
+    /// The kinds of file whose previews are shown changed: the items on screen show their previews or their icons.
+    func previewKindsChanged()
     /// Where the view is scrolled (a folder left remembers it, Back puts it back).
     var scrollPosition: (top: Double, left: Double) { get set }
     /// The rename the host is told of began, changed or ended.
@@ -234,6 +238,7 @@ extension FolderPane {
     func syncSelection() {}
     func refreshLook() {}
     func columnsChanged() {}
+    func previewKindsChanged() {}
     var scrollPosition: (top: Double, left: Double) {
         get { (0, 0) }
         set {}
