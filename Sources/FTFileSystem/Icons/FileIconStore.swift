@@ -73,7 +73,9 @@ public struct LoadHandle {
 
 /// The icons macOS draws, most recently used last. The cache is large enough for every row of a big folder
 /// whose items each have their own icon (apps, files without an extension); a cache smaller than what is
-/// on screen drops icons still in use, and they are then asked for again.
+/// on screen drops icons still in use, and they are then asked for again. An icon's memory can't be counted (macOS
+/// draws its sizes as they are wanted), so the cache keeps a number of them; told that macOS is short of memory, it
+/// lets go of its oldest half, or of every icon when very short.
 @MainActor
 public final class FileIconStore {
     public nonisolated static let maxEntries = 2048
@@ -96,11 +98,18 @@ public final class FileIconStore {
 
     public init(
         source: any IconSource = WorkspaceIconSource(), samples: IconSamples = IconSamples(),
-        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        pressure: MemoryPressure = .shared
     ) {
         self.source = source
         self.samples = samples
         self.sleep = sleep
+        pressure.subscribe(self) { [weak self] level in self?.relieve(level) }
+    }
+
+    /// Gives memory back as macOS asks: the oldest half of the icons, or all of them when very short.
+    private func relieve(_ level: MemoryPressureLevel) {
+        cache.keepNewest(level == .critical ? 0 : cache.count / 2)
     }
 
     public var cachedCount: Int { cache.count }

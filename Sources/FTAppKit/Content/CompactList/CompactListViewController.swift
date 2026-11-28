@@ -10,8 +10,8 @@ final class CompactListViewController: ItemGridPane {
     private(set) var layout = DesignTokens.flowList(density: .standard)
     let style = FlowItemStyle.make()
     private(set) var nameFont = ThemeFonts.sans(DesignTokens.flowList(density: .standard).fontSize)
-    /// Names measured in the list's font, by name.
-    private var nameWidths: [String: Double] = [:]
+    /// The widths of names measured in the list's font.
+    private let nameWidths = NameWidths()
 
     override var navigationViewMode: ExplorerViewMode { .list }
     override var itemIdentifier: NSUserInterfaceItemIdentifier { CompactListItem.identifier }
@@ -34,7 +34,7 @@ final class CompactListViewController: ItemGridPane {
         guard next != density || width != layout.itemWidth else { return false }
         if next != density {
             density = next
-            nameWidths = [:]
+            nameWidths.removeAll()
         }
         layout = DesignTokens.flowList(density: next)
         layout.itemWidth = width
@@ -116,12 +116,9 @@ final class CompactListViewController: ItemGridPane {
             return Double(SplitName.width(entry.name, extension: entry.fileExtension, marks: marks, font: nameFont))
         }
         let key = entry.fileExtension.isEmpty ? entry.name : entry.name + "\u{0}" + entry.fileExtension
-        if let known = nameWidths[key] { return known }
-        // Names of folders left behind are let go once there are many more than this folder has.
-        if nameWidths.count >= max(2 * entries.count, 10_000) { nameWidths.removeAll(keepingCapacity: true) }
-        let width = Double(SplitName.width(entry.name, extension: entry.fileExtension, marks: [], font: nameFont))
-        nameWidths[key] = width
-        return width
+        return nameWidths.width(key, folderCount: entries.count) {
+            Double(SplitName.width(entry.name, extension: entry.fileExtension, marks: [], font: nameFont))
+        }
     }
 
     override func contentSize(viewport: NSSize) -> NSSize {
@@ -317,4 +314,34 @@ final class CompactListViewController: ItemGridPane {
 
     /// The name's font size in both densities.
     override func renameFont() -> NSFont { ThemeFonts.sans(DesignTokens.typeScale.name) }
+}
+
+/// The widths of names measured, by name: room for a folder's names twice over or 10,000, so those of folders left
+/// behind go first, the least recently used let go first; half go when macOS is short of memory, as they are small.
+@MainActor
+final class NameWidths {
+    private var widths = LRUCache<String, Double>(capacity: 10_000)
+
+    init(pressure: MemoryPressure = .shared) {
+        pressure.subscribe(self) { [weak self] _ in self?.keepNewestHalf() }
+    }
+
+    var count: Int { widths.count }
+
+    /// The width for `key`, measured by `measure` the first time, with room kept for `folderCount` names twice over.
+    func width(_ key: String, folderCount: Int, measure: () -> Double) -> Double {
+        if let known = widths.read(key) { return known }
+        widths.capacity = max(2 * folderCount, 10_000)
+        let width = measure()
+        widths.write(width, for: key)
+        return width
+    }
+
+    func removeAll() {
+        widths.removeAll()
+    }
+
+    private func keepNewestHalf() {
+        widths.keepNewest(widths.count / 2)
+    }
 }

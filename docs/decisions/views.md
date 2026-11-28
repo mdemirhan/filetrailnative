@@ -78,6 +78,17 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   the List has none.
   An Icons item's column is its icon plus 40 pt, never below 80, so a name keeps a 78 pt label for its two lines.
   Dropped: dragging the gaps between columns, as nothing on screen shows they can be dragged.
+- **The Icons view's previews, and the app's other caches, keep what this Mac's memory allows** (the owner, 2026-11-28).
+  The Icons view's previews take a sixty-fourth of the Mac's memory, no less than 128 MB and no more than 512 MB, counting the pictures' bytes only: 512 MB keeps all of a folder of 10,000 files at 64 pt, so going back into one asks Quick Look for nothing again.
+  The answers that a file has no preview cost nothing and are kept apart, 50,000 at most, so they never push a picture out.
+  Sixteen previews are asked of Quick Look at once: Quick Look limits itself to about three cores however many are asked, so more costs no more, and past sixteen nothing came sooner.
+  The icons drawn for the views take a five-hundred-and-twelfth of the memory, from 48 to 128 MB, so no Mac keeps fewer than before; macOS's own icons are kept by number, 2,048, as their memory can't be counted;
+  the names laid out, the Compact List's name widths and Open With's answers keep their numbers and let the least recently used go first.
+  When macOS says memory is short, one listener tells every cache, and each lets go of its oldest half; when very short, the pictures go whole and the names by half.
+  Open With's answers are not told: they are few, and all go each time a window comes forward.
+  No setting and no time-out: the share follows the Mac, and a cache lets go of what it no longer needs only when memory is wanted.
+  Before: 2,000 previews and at most 96 MB, the answers of no preview counted in the 2,000 (a third of a large folder's files), twelve asked at once, the drawn icons at 48 MB, the name caches emptied whole when full, and everything dropped when memory was short.
+  The measurements are in `docs/records/preview-loads-and-cache/`.
 - **Each pane has its own columns** (the owner, 2026-11-22).
   The columns a folder's List shows and their order belong to the pane, as their widths do: a change in one pane reaches no other, and two panes can show different columns.
   The ones set last in any pane are the app's, which a pane with none to copy starts from;
@@ -206,7 +217,10 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - Previews are asked of Quick Look at their place's size, again once a resize has rested a quarter of a second;
     a picture too large for Quick Look (about 3.5 million pixels) is read by the app, two at most at once.
     The pages after and before load ahead.
-    Their cache is apart from the Icons view's: at most 1 GB or a sixteenth of the Mac's memory, least recently used first, 8 bits a color, all dropped when macOS says memory is short.
+    Their cache is apart from the Icons view's: a thirty-second of the Mac's memory, no less than 128 MB and no more than 1 GB, counting the pictures' bytes only, least recently used first, 8 bits a color;
+    the oldest half is let go when macOS says memory is short, all of it when very short, and all of it ten seconds after the last Previews pane goes.
+    Before (until 2026-11-28): a sixteenth of the memory, at most 1 GB, 500 previews at most, and all of it dropped whenever memory was short.
+    The share was halved on purpose (the owner, 2026-11-28): a 16 GB Mac keeps 512 MB instead of 1 GB, and those let go come back from Quick Look's cache on disk.
     Quick Look's own disk cache is left alone.
   - Dropped: a triage mode with single-letter keys, kind chips in the filter, Trash Others on Page, retake groups, copying an image or its text, renaming from the text in a picture, live previews, a magnifier while ⌥ is held.
 

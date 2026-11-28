@@ -73,7 +73,8 @@ private final class DropCounter {
             let center = NotificationCenter()
             let source = FreshSource()
             let store = FileIconStore(
-                source: source, samples: IconSamples(root: directory.appending("samples")), sleep: { _ in })
+                source: source, samples: IconSamples(root: directory.appending("samples")), sleep: { _ in },
+                pressure: MemoryPressure())
             store.followSystemColors(center: center)
             let drops = DropCounter(center, store)
 
@@ -106,7 +107,8 @@ private final class DropCounter {
         try await withTemporaryDirectory { directory in
             let center = NotificationCenter()
             let store = FileIconStore(
-                source: FreshSource(), samples: IconSamples(root: directory.appending("samples")), sleep: { _ in })
+                source: FreshSource(), samples: IconSamples(root: directory.appending("samples")), sleep: { _ in },
+                pressure: MemoryPressure())
             store.followSystemColors(center: center)
             store.followSystemColors(center: center)
             let drops = DropCounter(center, store)

@@ -2,27 +2,13 @@ import AppKit
 import FTFileSystem
 import FTFoundation
 
-/// The previews of icon view, one cache for the app. They load `ThumbnailLoadQueue.iconLoads` at a time, and all go
-/// when macOS says memory is short, as the Previews view's do, with the names laid out (`IconLabelText`).
+/// The previews of icon view, one cache for the app, asked of Quick Look `ThumbnailLoadQueue.iconLoads` at a time and
+/// kept under the Icons view's budget of memory on this Mac (`ThumbnailStore.iconMemoryLimit`).
 @MainActor
 enum IconThumbnails {
-    static let store: ThumbnailStore = {
-        let store = ThumbnailStore(
-            queue: ThumbnailLoadQueue(maxConcurrent: ThumbnailLoadQueue.iconLoads),
-            maxEntries: ThumbnailStore.iconEntries, memoryLimit: ThumbnailStore.iconMemoryLimit)
-        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
-        source.setEventHandler {
-            MainActor.assumeIsolated {
-                store.dropCached()
-                IconLabelText.forgetNames()
-            }
-        }
-        source.resume()
-        memoryPressure = source
-        return store
-    }()
-    /// Tells of macOS running short of memory, for as long as the app runs.
-    private static var memoryPressure: (any DispatchSourceMemoryPressure)?
+    static let store = ThumbnailStore(
+        queue: ThumbnailLoadQueue(maxConcurrent: ThumbnailLoadQueue.iconLoads),
+        memoryLimit: ThumbnailStore.iconMemoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory))
 }
 
 /// The name under an icon: centred lines, at most two, on the selection's pill when the item is selected. It holds the

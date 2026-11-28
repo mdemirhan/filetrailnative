@@ -14,7 +14,7 @@ import Testing
 @MainActor
 enum TestServices {
     /// The one icon store of the tests' windows.
-    static let icons = FileIconStore()
+    static let icons = FileIconStore(pressure: MemoryPressure())
 
     static func install() {
         guard ExplorerServices.installed == nil else { return }

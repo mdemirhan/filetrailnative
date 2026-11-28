@@ -11,7 +11,7 @@ import os
 /// open it and its kind name; for each app path, its name, version and bundle id (or that there is no app there).
 /// Asked every time: each file's type, and the app it opens in, which Finder's Get Info can set for one file alone.
 public final class OpenWithCatalog: @unchecked Sendable {
-    /// Past this many entries a cache starts again empty rather than growing.
+    /// Each cache keeps this many, the least recently used let go first.
     static let cacheMax = 1024
     /// How long setting a default app may take before it is given up on.
     static let setDefaultTimeout: Duration = .seconds(10)
@@ -22,8 +22,8 @@ public final class OpenWithCatalog: @unchecked Sendable {
     }
 
     private let lock = NSLock()
-    private var typeCache: [String: TypeEntry] = [:]
-    private var appCache: [String: ApplicationInfo?] = [:]
+    private var typeCache = LRUCache<String, TypeEntry>(capacity: OpenWithCatalog.cacheMax)
+    private var appCache = LRUCache<String, ApplicationInfo?>(capacity: OpenWithCatalog.cacheMax)
     private nonisolated(unsafe) var windowFocusObserver: (any NSObjectProtocol)?
     private nonisolated(unsafe) var observedCenter = NotificationCenter.default
     /// Sets what a type opens in: the system's, replaced in tests by one that doesn't answer.
@@ -170,13 +170,12 @@ public final class OpenWithCatalog: @unchecked Sendable {
     private func cachedAppInfo(_ url: URL) -> ApplicationInfo? {
         let key = Self.appKey(url)
         lock.lock()
-        let cached = appCache[key]
+        let cached = appCache.read(key)
         lock.unlock()
         if let cached { return cached }
         let info = Self.appInfo(at: url)
         lock.lock()
-        if appCache.count >= Self.cacheMax { appCache.removeAll() }
-        appCache[key] = .some(info)
+        appCache.write(info, for: key)
         lock.unlock()
         return info
     }
@@ -185,7 +184,7 @@ public final class OpenWithCatalog: @unchecked Sendable {
     /// the type and remembered by the type.
     private func typeEntry(_ workspace: NSWorkspace, url: URL, path: String, type: UTType) -> TypeEntry {
         lock.lock()
-        let cached = typeCache[type.identifier]
+        let cached = typeCache.read(type.identifier)
         lock.unlock()
         if let cached { return cached }
         var apps: [URL] = []
@@ -199,8 +198,7 @@ public final class OpenWithCatalog: @unchecked Sendable {
                 isFolder: type.conforms(to: .directory)),
             apps: apps)
         lock.lock()
-        if typeCache.count >= Self.cacheMax { typeCache.removeAll() }
-        typeCache[type.identifier] = entry
+        typeCache.write(entry, for: type.identifier)
         lock.unlock()
         return entry
     }

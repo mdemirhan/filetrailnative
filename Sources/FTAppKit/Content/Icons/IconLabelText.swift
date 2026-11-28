@@ -52,7 +52,6 @@ enum IconLabelText {
     }
 
     private static var wrappers: [WrapperKey: Wrapper] = [:]
-    private static var fitted: [String: String] = [:]
 
     private static func wrapper(_ layout: IconGridLayout) -> Wrapper {
         let key = WrapperKey(fontSize: layout.labelFontSize, textWidth: layout.labelTextWidth)
@@ -62,38 +61,57 @@ enum IconLabelText {
         return made
     }
 
-    /// The lines and the widths of names laid out before, by font size (and width and indent for lines) and name:
-    /// laying a name out is most of what an item costs as it comes on screen, and the same names come back on every
-    /// filter, scroll back, Back and Forward. They start over past `IconLabel.fittedLabelCacheMax` names, more than
-    /// a folder of ten thousand items needs.
-    private static var linesCache: [String: [String]] = [:]
-    private static var widthCache: [String: Double] = [:]
+    /// The names fitted, their lines and their widths, by font size (and width and indent for the fitted name and its
+    /// lines) and name: laying a name out is most of what an item costs as it comes on screen, and the same names come
+    /// back on every filter, scroll back, Back and Forward. Each keeps `IconLabel.fittedLabelCacheMax`, more than a
+    /// folder of ten thousand items needs, the least recently used let go first; half go when macOS is short of memory.
+    @MainActor
+    final class Remembered {
+        var fitted = LRUCache<String, String>(capacity: IconLabel.fittedLabelCacheMax)
+        var lines = LRUCache<String, [String]>(capacity: IconLabel.fittedLabelCacheMax)
+        var widths = LRUCache<String, Double>(capacity: IconLabel.fittedLabelCacheMax)
 
-    /// Lets go of every name remembered: when macOS says memory is short.
+        /// Gives back the oldest half of the names whatever the level, as they are small.
+        init(pressure: MemoryPressure = .shared) {
+            pressure.subscribe(self) { [weak self] _ in self?.keepNewestHalf() }
+        }
+
+        private func keepNewestHalf() {
+            fitted.keepNewest(fitted.count / 2)
+            lines.keepNewest(lines.count / 2)
+            widths.keepNewest(widths.count / 2)
+        }
+
+        func forget() {
+            fitted.removeAll()
+            lines.removeAll()
+            widths.removeAll()
+        }
+    }
+
+    private static let remembered = Remembered()
+
+    /// Lets go of every name remembered: for tests, which start from none.
     static func forgetNames() {
-        fitted = [:]
-        linesCache = [:]
-        widthCache = [:]
+        remembered.forget()
     }
 
     /// The lines `text` wraps into under an icon.
     static func lines(_ text: String, layout: IconGridLayout, firstLineIndent: CGFloat = 0) -> [String] {
         let key = "\(layout.labelFontSize):\(layout.labelTextWidth):\(firstLineIndent)\0\(text)"
-        if let cached = linesCache[key] { return cached }
+        if let cached = remembered.lines.read(key) { return cached }
         let string = text as NSString
         let result = wrapper(layout).lines(text, firstLineIndent: firstLineIndent).map { string.substring(with: $0) }
-        if linesCache.count >= IconLabel.fittedLabelCacheMax { linesCache.removeAll() }
-        linesCache[key] = result
+        remembered.lines.write(result, for: key)
         return result
     }
 
     /// The width `text` takes on one line.
     static func width(_ text: String, layout: IconGridLayout) -> Double {
         let key = "\(layout.labelFontSize)\0\(text)"
-        if let cached = widthCache[key] { return cached }
+        if let cached = remembered.widths.read(key) { return cached }
         let result = measure(text, layout: layout)
-        if widthCache.count >= IconLabel.fittedLabelCacheMax { widthCache.removeAll() }
-        widthCache[key] = result
+        remembered.widths.write(result, for: key)
         return result
     }
 
@@ -110,11 +128,10 @@ enum IconLabelText {
         name: String, extension fileExtension: String, layout: IconGridLayout, firstLineIndent: CGFloat = 0
     ) -> String {
         let key = "\(layout.labelFontSize):\(layout.labelTextWidth):\(firstLineIndent)\0\(name)"
-        if let cached = fitted[key] { return cached }
+        if let cached = remembered.fitted.read(key) { return cached }
         let result = fitNow(
             name: name, extension: fileExtension, layout: layout, firstLineIndent: firstLineIndent)
-        if fitted.count >= IconLabel.fittedLabelCacheMax { fitted.removeAll() }
-        fitted[key] = result
+        remembered.fitted.write(result, for: key)
         return result
     }
 

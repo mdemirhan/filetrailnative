@@ -84,7 +84,7 @@ private final class HeldIcons: IconSource, @unchecked Sendable {
     @Test func eachFileHasItsOwnPreview() async throws {
         let provider = HeldProvider()
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let first = Receiver()
         let second = Receiver()
@@ -130,7 +130,8 @@ private final class HeldIcons: IconSource, @unchecked Sendable {
     @Test func eachItemHasItsOwnIcon() async throws {
         try await withTemporaryDirectory { samples in
             let source = HeldIcons()
-            let store = FileIconStore(source: source, samples: IconSamples(root: samples.appending("samples")))
+            let store = FileIconStore(
+                source: source, samples: IconSamples(root: samples.appending("samples")), pressure: MemoryPressure())
             let first = IconRequest(entry: IconEntry(path: "/x/caf\u{E9}", name: "caf\u{E9}", kind: .symlinkFile))
             let second = IconRequest(
                 entry: IconEntry(path: "/x/cafe\u{301}", name: "cafe\u{301}", kind: .symlinkFile))

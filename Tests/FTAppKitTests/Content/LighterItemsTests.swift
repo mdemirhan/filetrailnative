@@ -38,6 +38,28 @@ struct LighterItemsTests {
         IconPictures.forget()
     }
 
+    // Told macOS is short of memory, the drawings let go of their oldest half of bytes, or of every one when very short.
+    @Test func memoryPressureLetsGoOfTheOldestHalfOrEveryDrawing() throws {
+        let pressure = MemoryPressure()
+        let drawings = IconPictures.Drawings(pressure: pressure)
+        let image = NSImage()
+        for side in [64, 48, 32, 16] {
+            let key = IconPictures.Key(image: ObjectIdentifier(image), width: side, height: side, appearance: "aqua")
+            let context = try #require(
+                CGContext(
+                    data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue))
+            let picture = try #require(context.makeImage())
+            drawings.cache.write(IconPictures.Drawn(key: key, picture: picture, image: image), for: key)
+        }
+        #expect(drawings.cache.count == 4)
+        // 64², 48², 32² and 16² are 16, 9, 4 and 1 parts of 30: the largest, drawn first, goes to leave half or less.
+        pressure.tell(.warning)
+        #expect(drawings.cache.count == 3)
+        pressure.tell(.critical)
+        #expect(drawings.cache.count == 0 && drawings.cache.totalCost == 0)
+    }
+
     // A picture in another's proportions is fitted into the view and centred, as an image view scales it.
     @Test func anIconOfAnotherShapeIsFittedInTheMiddle() throws {
         let wide = NSImage(size: NSSize(width: 64, height: 32))

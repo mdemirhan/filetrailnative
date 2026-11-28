@@ -487,7 +487,7 @@ struct InfoPanelViewTests {
                 current: NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1),
             ],
             held: [old])
-        let store = FileIconStore(source: source)
+        let store = FileIconStore(source: source, pressure: MemoryPressure())
         let view = InfoPanelView()
         view.iconStore = store
         view.show(display(app: InfoOpenApp(path: old, name: "Old")))

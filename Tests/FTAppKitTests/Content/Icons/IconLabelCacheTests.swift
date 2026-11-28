@@ -41,4 +41,23 @@ struct IconLabelCacheTests {
             }
         }
     }
+
+    // Told macOS is short of memory, whatever the level, the oldest half of the names, their lines and their widths
+    // is let go.
+    @Test func memoryPressureLetsGoOfTheOldestHalfOfTheNames() {
+        let pressure = MemoryPressure()
+        let remembered = IconLabelText.Remembered(pressure: pressure)
+        for index in 0..<10 {
+            remembered.fitted.write("name \(index)", for: "\(index)")
+            remembered.lines.write(["name", "\(index)"], for: "\(index)")
+            remembered.widths.write(Double(index), for: "\(index)")
+        }
+        pressure.tell(.warning)
+        #expect(remembered.fitted.count == 5 && remembered.lines.count == 5 && remembered.widths.count == 5)
+        #expect(remembered.fitted.peek("9") == "name 9" && remembered.fitted.peek("4") == nil)
+        pressure.tell(.critical)
+        #expect(remembered.fitted.count == 2 && remembered.lines.count == 2 && remembered.widths.count == 2)
+        remembered.forget()
+        #expect(remembered.fitted.count == 0)
+    }
 }

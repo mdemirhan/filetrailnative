@@ -134,9 +134,8 @@ class IconViewController: ItemGridPane {
     /// follows the pane's, and fitting the rest would be work thrown away at each width.
     var fitsNamesAhead: Bool { true }
 
-    /// How many names are fitted ahead: half of what `IconLabelText` keeps before it starts over, so that one large
-    /// folder, fitted from nothing kept, never makes it start over itself. Names kept from other folders may still
-    /// bring it there; the names of the items on screen are then fitted again as they are drawn.
+    /// How many names are fitted ahead: half of what `IconLabelText` keeps, so that fitting a large folder ahead never
+    /// pushes out more than the oldest half of the names it keeps, those of other folders seen before.
     private var namesToFitAhead: Int { fitsNamesAhead ? min(entries.count, IconLabel.fittedLabelCacheMax / 2) : 0 }
 
     private func fitSomeNames() {

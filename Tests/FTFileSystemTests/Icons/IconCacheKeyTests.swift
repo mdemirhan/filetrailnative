@@ -89,33 +89,6 @@ import Testing
     }
 }
 
-@Suite struct LRUCacheTests {
-    @Test func dropsTheLeastRecentlyUsedEntryWhenFull() {
-        var cache = LRUCache<String, Int>(capacity: 3)
-        cache.write(1, for: "a")
-        cache.write(2, for: "b")
-        cache.write(3, for: "c")
-        // Reading makes "a" the most recently used.
-        #expect(cache.read("a") == 1)
-        cache.write(4, for: "d")
-        #expect(!cache.contains("b"))
-        #expect(cache.contains("a") && cache.contains("c") && cache.contains("d"))
-        #expect(cache.count == 3)
-    }
-
-    @Test func writingAnExistingKeyReplacesItWithoutEvicting() {
-        var cache = LRUCache<String, Int>(capacity: 2)
-        cache.write(1, for: "a")
-        cache.write(2, for: "b")
-        cache.write(3, for: "a")
-        #expect(cache.count == 2)
-        #expect(cache.peek("a") == 3 && cache.peek("b") == 2)
-        // "a" was written last, so "b" goes first.
-        cache.write(4, for: "c")
-        #expect(!cache.contains("b"))
-    }
-}
-
 @Suite struct CustomFolderIconTests {
     @Test func aCustomizedFolderHasItsOwnKeyAndOthersShareOne() {
         let plain = IconEntry(path: "/a/b", name: "b", kind: .directory)

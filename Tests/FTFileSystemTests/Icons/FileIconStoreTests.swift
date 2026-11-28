@@ -1,4 +1,5 @@
 import AppKit
+import FTFoundation
 import FTTestSupport
 import Foundation
 import Testing
@@ -84,7 +85,7 @@ private func fetch(_ store: FileIconStore, _ request: IconRequest, deferLoad: Bo
 
 @MainActor
 private func makeStore(source: RecordingSource, samples: TemporaryDirectory) -> FileIconStore {
-    FileIconStore(source: source, samples: IconSamples(root: samples.appending("samples")))
+    FileIconStore(source: source, samples: IconSamples(root: samples.appending("samples")), pressure: MemoryPressure())
 }
 
 private func entry(
@@ -121,7 +122,8 @@ private func entry(
     @Test func aFilesTypeIconIsThereAtOnceWithoutReadingTheFile() async throws {
         try await withTemporaryDirectory { directory in
             let source = TypeIconSource()
-            let store = FileIconStore(source: source, samples: IconSamples(root: directory.appending("samples")))
+            let store = FileIconStore(
+                source: source, samples: IconSamples(root: directory.appending("samples")), pressure: MemoryPressure())
             let photo = IconRequest(entry: entry("/Volumes/Slow/photo.JPG", extension: "JPG"))
             guard case .image(let first) = store.lookup(photo) else {
                 Issue.record("not there at once")
@@ -176,7 +178,8 @@ private func entry(
     @Test func anIconForgottenWhileItIsDrawnIsDrawnAgain() async throws {
         try await withTemporaryDirectory { directory in
             let source = HeldSource()
-            let store = FileIconStore(source: source, samples: IconSamples(root: directory.appending("samples")))
+            let store = FileIconStore(
+                source: source, samples: IconSamples(root: directory.appending("samples")), pressure: MemoryPressure())
             let request = IconRequest(entry: entry("/a/custom-icon"))
             store.load(request) { _ in }
             await pollUntil { source.images.count == 1 }
@@ -265,7 +268,8 @@ private func entry(
             try Data().write(to: blocker)
             let source = RecordingSource()
             let store = FileIconStore(
-                source: source, samples: IconSamples(root: blocker.appendingPathComponent("samples")))
+                source: source, samples: IconSamples(root: blocker.appendingPathComponent("samples")),
+                pressure: MemoryPressure())
 
             store.preloadGenericIcons()
             await pollUntil { store.cachedCount == 3 + FinderTagColor.allCases.count * 2 }
@@ -302,7 +306,7 @@ private func entry(
                 sleep: { delay in
                     asked.withLock { $0.append(delay) }
                     try Task.checkCancellation()
-                })
+                }, pressure: MemoryPressure())
 
             // The selection moves on before the delay is up: each earlier request is taken back.
             var handle: LoadHandle?
@@ -337,6 +341,30 @@ private func entry(
                 Issue.record("not cached")
                 return
             }
+        }
+    }
+
+    // Told macOS is short of memory, the store lets go of its oldest half of icons, the newest kept; when very short,
+    // of every icon.
+    @Test func memoryPressureLetsGoOfTheOldestHalfOrEveryIcon() throws {
+        try withTemporaryDirectory { directory in
+            let source = TypeIconSource()
+            let pressure = MemoryPressure()
+            let store = FileIconStore(
+                source: source, samples: IconSamples(root: directory.appending("samples")), pressure: pressure)
+            let kinds = (0..<8).map { "kind\($0)" }
+            for kind in kinds { _ = store.lookup(IconRequest(entry: entry("/a/file.\(kind)", extension: kind))) }
+            #expect(store.cachedCount == 8)
+
+            pressure.tell(.warning)
+            #expect(store.cachedCount == 4)
+            _ = store.lookup(IconRequest(entry: entry("/a/file.kind7", extension: "kind7")))
+            #expect(source.types == kinds, "the newest let go")
+            _ = store.lookup(IconRequest(entry: entry("/a/file.kind0", extension: "kind0")))
+            #expect(source.types.last == "kind0", "the oldest not let go")
+
+            pressure.tell(.critical)
+            #expect(store.cachedCount == 0)
         }
     }
 }

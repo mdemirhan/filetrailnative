@@ -52,9 +52,11 @@ On the branch `claude/perf-phase1`.
 
 - **1. Previews: 12 at once, at the size shown** (built).
   The Icons view's store loads 12 at a time (the Previews view keeps 4 for its large pictures), asks 64 pixels for 32 pt icons, keeps 2,000 under 96 MB and lets them go when macOS says memory is short.
+  Since replaced (2026-11-28): 16 at a time, and a share of the Mac's memory (`docs/decisions/views.md`, `docs/records/preview-loads-and-cache/`).
   Measured, first entry into `1000-files` with Quick Look's cache empty, median of three: all previews in **1.10 s instead of 1.70 s (−36%)**, the main thread unchanged.
 - **2. Name layout remembered** (built).
   The lines a name wraps into and its width are kept as its shortened form was, and all three keep 60,000 names (4,000 emptied the cache in any larger folder).
+  Since then (2026-11-28) each lets its least recently used go instead of emptying when full.
   Measured: going back in and Forward **10–15% quicker**, a filter key 5–10%.
 - **4. A filter's list drawn once for the keys typed ahead** (built).
   From 500 items, a key typed while more keys already wait still narrows the list, orders it and selects at once, but leaves the drawing to the last key waiting; a key that isn't the filter's, a click, a context menu or a selection made from outside draws it first, any other full redraw (another folder, a view switch, a sort) takes its place, and a timer draws it within 150 ms if nothing else does.

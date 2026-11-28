@@ -52,7 +52,7 @@ Other repeating timers run only while something is going on, and stop when it en
   It asks Quick Look for the page past the one on screen and the page before it, ahead of need: those kept already cost nothing, and the others are asked for once.
 - **A filter typed in a folder of 500 items or more**, while keys wait to be handled, leaves the list undrawn for the last of them, and a timer draws it 0.15 s later if nothing else has;
   it fires once.
-  The Icons view's previews and the names it has laid out are let go when macOS says memory is short, as the Previews view's previews are.
+  When macOS says memory is short, one listener tells every cache of previews, icons and names, and each lets go of its oldest half; when very short, the pictures go whole.
 - **A copy** updates its progress while it runs;
   **an open menu** that changes with Option checks the key 20 times a second;
   **animations** (a tree row's arrow turning, the Info Row sliding) run at 60 frames a second while they last.

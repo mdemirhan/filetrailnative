@@ -26,7 +26,8 @@ private final class CountingIcons: IconSource, @unchecked Sendable {
     @Test func aFoldersIconIsAskedForAgainOnceDropped() async throws {
         try await withTemporaryDirectory { directory in
             let source = CountingIcons()
-            let store = FileIconStore(source: source, samples: IconSamples(root: directory.appending("samples")))
+            let store = FileIconStore(
+                source: source, samples: IconSamples(root: directory.appending("samples")), pressure: MemoryPressure())
             let view = InfoIconView()
             let users = IconEntry(path: "/Users", name: "Users", kind: .directory)
             view.show(users, store: store, deferLoad: false)
@@ -44,7 +45,7 @@ private final class CountingIcons: IconSource, @unchecked Sendable {
         try await withTemporaryDirectory { directory in
             let source = CountingIcons()
             let samples = IconSamples(root: directory.appending("samples"))
-            let store = FileIconStore(source: source, samples: samples)
+            let store = FileIconStore(source: source, samples: samples, pressure: MemoryPressure())
             let view = InfoIconView()
             let tagged = IconEntry(path: "/a/Photos", name: "Photos", kind: .directory, tagColor: .green)
             view.show(tagged, store: store, deferLoad: false)
@@ -52,14 +53,14 @@ private final class CountingIcons: IconSource, @unchecked Sendable {
             #expect(await waitUntil { source.count(of: sample) == 1 })
 
             store.dropAccentDrawnIcons()
-            FileIconStore(source: source, samples: samples).dropAccentDrawnIcons()
+            FileIconStore(source: source, samples: samples, pressure: MemoryPressure()).dropAccentDrawnIcons()
             try await Task.sleep(for: .milliseconds(100))
             #expect(source.count(of: sample) == 1)
 
             let users = IconEntry(path: "/Users", name: "Users", kind: .directory)
             view.show(users, store: store, deferLoad: false)
             #expect(await waitUntil { source.count(of: "/Users") == 1 })
-            FileIconStore(source: source, samples: samples).dropAccentDrawnIcons()
+            FileIconStore(source: source, samples: samples, pressure: MemoryPressure()).dropAccentDrawnIcons()
             try await Task.sleep(for: .milliseconds(100))
             #expect(source.count(of: "/Users") == 1)
         }

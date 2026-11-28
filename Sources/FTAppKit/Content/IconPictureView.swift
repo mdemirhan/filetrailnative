@@ -90,9 +90,9 @@ final class IconPictureView: PassThroughView {
     }
 }
 
-/// The icons drawn for `IconPictureView`, up to `memoryLimit` bytes, the least recently used let go first, and all of
-/// them when macOS is short of memory. A drawing is found by its image's identity, and used only while that image is
-/// still the one it was drawn from.
+/// The icons drawn for `IconPictureView`, under a budget of memory on this Mac (`memoryLimit`), the least recently used
+/// let go first, and half or all of them when macOS is short of memory. A drawing is found by its image's identity,
+/// and used only while that image is still the one it was drawn from.
 @MainActor
 enum IconPictures {
     struct Key: Hashable {
@@ -108,65 +108,46 @@ enum IconPictures {
         /// The image drawn, not kept: the icon store keeps its icons as long as it wants them, and a drawing whose image
         /// is gone is no one's (`key.image` may be another's by then).
         weak var image: NSImage?
-        /// When it was last asked for.
-        var used = 0
         var bytes: Int { picture.bytesPerRow * picture.height }
     }
 
-    /// Enough for every kind of icon of a large folder at the largest sizes; 32 pt on a Retina screen is 16 KB.
-    static let memoryLimit = 48 * 1024 * 1024
+    /// A five-hundred-and-twelfth of the Mac's memory, from 48 to 128 MB: every kind of icon of a large folder at the
+    /// largest sizes; 32 pt on a Retina screen is 16 KB.
+    nonisolated static let memoryLimit = MemoryBudget.share(
+        of: ProcessInfo.processInfo.physicalMemory, divisor: 512, floor: 48 * MemoryBudget.megabyte,
+        cap: 128 * MemoryBudget.megabyte)
 
-    private static var drawings: [Key: Drawn] = [:]
-    private static var bytes = 0
-    private static var uses = 0
+    /// The drawings kept: the oldest half of their bytes given back when macOS is short of memory, every one when
+    /// very short.
+    @MainActor
+    final class Drawings {
+        var cache = CostLimitedCache<Key, Drawn>(costLimit: IconPictures.memoryLimit, freeLimit: 0) { $0.bytes }
 
-    static var count: Int { drawings.count }
+        init(pressure: MemoryPressure = .shared) {
+            pressure.subscribe(self) { [weak self] level in self?.cache.relieve(level) }
+        }
+    }
+
+    private static let drawings = Drawings()
+
+    static var count: Int { drawings.cache.count }
 
     static func picture(of image: NSImage, key: Key, scale: CGFloat, appearance: NSAppearance) -> Drawn? {
-        uses += 1
-        watchMemory()
-        if let kept = drawings[key] {
-            if kept.image === image {
-                drawings[key]?.used = uses
-                return drawings[key]
-            }
+        if let kept = drawings.cache.read(key) {
+            if kept.image === image { return kept }
             // Its image is gone, and this one took its identity.
-            drawings[key] = nil
-            bytes -= kept.bytes
+            drawings.cache.remove(key)
         }
         guard let picture = draw(image, width: key.width, height: key.height, scale: scale, appearance: appearance)
         else { return nil }
-        let drawn = Drawn(key: key, picture: picture, image: image, used: uses)
-        drawings[key] = drawn
-        bytes += drawn.bytes
-        if bytes > memoryLimit { trim() }
+        let drawn = Drawn(key: key, picture: picture, image: image)
+        drawings.cache.write(drawn, for: key)
         return drawn
     }
 
-    /// Lets the least recently used go down to three quarters of the limit, so that trimming is rare.
-    private static func trim() {
-        for drawn in drawings.values.sorted(by: { $0.used < $1.used }) {
-            guard bytes > memoryLimit * 3 / 4 else { break }
-            drawings[drawn.key] = nil
-            bytes -= drawn.bytes
-        }
-    }
-
-    /// Tells of macOS running short of memory, for as long as the app runs.
-    private static var memoryPressure: (any DispatchSourceMemoryPressure)?
-
-    private static func watchMemory() {
-        guard memoryPressure == nil else { return }
-        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
-        source.setEventHandler { MainActor.assumeIsolated { forget() } }
-        source.resume()
-        memoryPressure = source
-    }
-
-    /// Lets every drawing go; the views showing one keep theirs.
+    /// Lets every drawing go, the views showing one keeping theirs: for tests, which start from none.
     static func forget() {
-        drawings = [:]
-        bytes = 0
+        drawings.cache.removeAll()
     }
 
     /// A picture of `size` fitted into `room` in its own proportions, in the middle.

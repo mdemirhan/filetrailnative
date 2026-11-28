@@ -6,9 +6,10 @@ import Foundation
 /// load.
 ///
 /// Previews are asked for at `pixelSize(forIconSize:)` on their longest side: twice the icon, for a Retina display,
-/// in three steps. Previews are kept in memory only (Quick Look has its own cache on disk), most recently used last,
-/// and older ones are asked for again. A store can also keep under a memory limit, counting each preview by the bytes
-/// of its picture.
+/// in three steps. Previews are kept in memory only (Quick Look has its own cache on disk), under a budget of memory
+/// counted in their pictures' bytes, the least recently used let go first and asked for again when wanted. The answer
+/// that a file has no preview costs nothing and is kept apart, so it never takes a picture's place. Told that macOS is
+/// short of memory, a store gives back half of what it keeps, or every picture when very short (`MemoryPressure`).
 @MainActor
 public final class ThumbnailStore {
     /// Previews for icons up to 32 points, the smallest: a quarter of the pixels of the next step, quicker to make and
@@ -25,14 +26,23 @@ public final class ThumbnailStore {
         return iconSize <= Double(pixelSize) / 2 ? pixelSize : largePixelSize
     }
 
-    /// The previews a store keeps by default: several screens of the Previews view.
-    public nonisolated static let maxEntries = 500
-    /// The Icons view's store: a maximized window at 32 points shows about 600 items, so 500 didn't keep one screen
-    /// for a scroll back. Its memory limit keeps it bounded at the larger sizes.
-    public nonisolated static let iconEntries = 2000
-    /// At most this many bytes of previews in the Icons view's store: 2,000 previews of 64 pixels, or about 400 of
-    /// 256.
-    public nonisolated static let iconMemoryLimit = 96 * 1024 * 1024
+    /// The answers that a file has no preview kept at most: a few hundred bytes each, so many large folders' worth.
+    public nonisolated static let noPreviewEntries = 50_000
+
+    /// The memory the Icons view's previews may take on a Mac with `physicalMemory` bytes: a sixty-fourth of it, from
+    /// 128 to 512 MB. 512 MB keeps all of a folder of 10,000 files at 64 points; a 16 GB Mac keeps one of 5,000. The
+    /// app's memory grows by about twice what is counted.
+    public nonisolated static func iconMemoryLimit(physicalMemory: UInt64) -> Int {
+        MemoryBudget.share(
+            of: physicalMemory, divisor: 64, floor: 128 * MemoryBudget.megabyte, cap: 512 * MemoryBudget.megabyte)
+    }
+
+    /// The memory the Previews view's large previews may take on a Mac with `physicalMemory` bytes: a thirty-second
+    /// of it, from 128 MB to 1 GB.
+    public nonisolated static func previewMemoryLimit(physicalMemory: UInt64) -> Int {
+        MemoryBudget.share(
+            of: physicalMemory, divisor: 32, floor: 128 * MemoryBudget.megabyte, cap: 1024 * MemoryBudget.megabyte)
+    }
 
     private struct Cached {
         /// The file's state the preview was made from; nil when the file could not be read.
@@ -120,37 +130,39 @@ public final class ThumbnailStore {
     /// An alias of a file shows its original's preview, as the Previews view's large pictures do in Finder; elsewhere
     /// an alias keeps its icon, as Finder's icons and lists show one.
     public let previewsAliasesOriginals: Bool
-    private var cache: LRUCache<DiskPath, Cached>
-    /// The bytes the previews kept may take at most (nil: only the count is limited), and what they take now.
-    private let memoryLimit: Int?
-    public private(set) var memoryUsed = 0
+    private var cache: CostLimitedCache<DiskPath, Cached>
+    /// The bytes the previews kept take now.
+    public var memoryUsed: Int { cache.totalCost }
     /// How many loads were asked for: each load's number.
     private var loadCount = 0
     /// The loads under way of each file. One dropped from the queue before it started goes with its work, and the
     /// emptied lists are swept now and then.
     private var pending: [DiskPath: [WeakLoad]] = [:]
 
+    /// A store keeping its previews' pictures under `memoryLimit` bytes, the Icons view's budget on this Mac unless
+    /// another is given, and at most `noPreviewLimit` answers that a file has none.
     public init(
         provider: any ThumbnailProviding = FileThumbnailService(),
-        queue: ThumbnailLoadQueue = ThumbnailLoadQueue(), maxEntries: Int = ThumbnailStore.maxEntries,
-        memoryLimit: Int? = nil, previewsAliasesOriginals: Bool = false
+        queue: ThumbnailLoadQueue = ThumbnailLoadQueue(),
+        memoryLimit: Int = ThumbnailStore.iconMemoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory),
+        noPreviewLimit: Int = ThumbnailStore.noPreviewEntries, previewsAliasesOriginals: Bool = false,
+        pressure: MemoryPressure = .shared
     ) {
         self.previewsAliasesOriginals = previewsAliasesOriginals
         self.provider = provider
         self.queue = queue
-        self.cache = LRUCache(capacity: maxEntries)
-        self.memoryLimit = memoryLimit
+        self.cache = CostLimitedCache(costLimit: memoryLimit, freeLimit: noPreviewLimit, cost: Self.cost)
+        pressure.subscribe(self) { [weak self] level in self?.relieve(level) }
     }
 
-    /// How many previews are kept.
+    /// Gives memory back as macOS asks: half of the pictures' bytes, or every picture when very short, and the oldest
+    /// half of the answers that a file has none. Loads under way still answer.
+    private func relieve(_ level: MemoryPressureLevel) {
+        cache.relieve(level)
+    }
+
+    /// How many previews are kept, and answers that a file has none.
     public var count: Int { cache.count }
-
-    /// The memory the Previews view's previews may take on a Mac with `physicalMemory` bytes: 1 GB, or a sixteenth of
-    /// the Mac's memory when that is less.
-    public nonisolated static func previewMemoryLimit(physicalMemory: UInt64) -> Int {
-        let gigabyte = 1 << 30
-        return Int(min(UInt64(gigabyte), physicalMemory / 16))
-    }
 
     /// What a preview takes: the bytes of its picture's pixels, at most four a pixel
     /// (`QuickLookThumbnailRenderer.eightBitImage`).
@@ -159,13 +171,7 @@ public final class ThumbnailStore {
     }
 
     private func keep(_ cached: Cached, for path: DiskPath) {
-        if let old = cache.peek(path) { memoryUsed -= Self.cost(old) }
-        if let dropped = cache.write(cached, for: path) { memoryUsed -= Self.cost(dropped) }
-        memoryUsed += Self.cost(cached)
-        guard let memoryLimit else { return }
-        while memoryUsed > memoryLimit, cache.count > 1, let dropped = cache.removeOldest() {
-            memoryUsed -= Self.cost(dropped)
-        }
+        cache.write(cached, for: path)
     }
 
     /// Only files have previews of their content; folders, apps and other bundles keep the icons macOS
@@ -185,11 +191,10 @@ public final class ThumbnailStore {
         cache.peek(DiskPath(path))?.picture
     }
 
-    /// Lets go of every preview kept (macOS is short of memory); loads under way still answer, and the pictures on
+    /// Lets go of every preview kept (no pane shows them any more); loads under way still answer, and the pictures on
     /// screen stay where they are drawn.
     public func dropCached() {
         cache.removeAll()
-        memoryUsed = 0
     }
 
     /// The files at `paths` (nil: any file) may have changed on disk, though the listing may not show it (an edit
@@ -210,8 +215,11 @@ public final class ThumbnailStore {
         }
     }
 
+    /// How many files may have loads listed before the list of those finished is swept.
+    private static let pendingSweep = 500
+
     private func started(_ load: PendingLoad, path: DiskPath) {
-        if pending.count > Self.maxEntries {
+        if pending.count > Self.pendingSweep {
             pending = pending.filter { $0.value.contains { $0.load != nil } }
         }
         pending[path, default: []].append(WeakLoad(load: load))
@@ -225,7 +233,6 @@ public final class ThumbnailStore {
     /// Forgets every cached preview and queued request.
     public func reset() {
         cache.removeAll()
-        memoryUsed = 0
         queue.removeAll()
     }
 

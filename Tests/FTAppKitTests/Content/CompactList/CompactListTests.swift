@@ -41,6 +41,27 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // A name's width is measured once and kept; told macOS is short of memory, whatever the level, the oldest
+        // half is let go.
+        @Test func memoryPressureLetsGoOfTheOldestHalfOfTheNamesWidths() {
+            let pressure = MemoryPressure()
+            let widths = NameWidths(pressure: pressure)
+            var measured = 0
+            for index in 0..<40 {
+                _ = widths.width("name \(index)", folderCount: 40) {
+                    measured += 1
+                    return Double(index)
+                }
+            }
+            #expect(widths.width("name 39", folderCount: 40) { -1 } == 39)
+            #expect(measured == 40 && widths.count == 40)
+            pressure.tell(.warning)
+            #expect(widths.count == 20)
+            #expect(widths.width("name 0", folderCount: 40) { -1 } == -1, "the oldest let go")
+            pressure.tell(.critical)
+            #expect(widths.count == 10)
+        }
+
         // A tagged item grows by its dots, so its name keeps all its room, and shrinks back when they go.
         @Test func anItemIsWiderByItsTagDotsAndItsNameKeepsItsRoom() async throws {
             let harness = try ExplorerHarness.windowless()

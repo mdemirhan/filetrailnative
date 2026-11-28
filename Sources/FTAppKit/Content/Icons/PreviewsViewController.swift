@@ -5,26 +5,14 @@ import FTFileSystem
 import FTFoundation
 
 /// The previews of the Previews view: large ones, so they are kept apart from the Icons view's (List and Compact List
-/// show only icons) and under a memory limit of their own: 1 GB, less on a Mac with under 16 GB. When macOS is short
-/// of memory they all go, and so they do a little after the last pane that shows the Previews view is gone. Those
-/// scrolled far away, or let go, are asked of Quick Look again, whose cache on disk makes that cheap.
+/// show only icons) under a budget of memory of their own on this Mac (`ThumbnailStore.previewMemoryLimit`). They go a
+/// little after the last pane that shows the Previews view is gone, and half or all of them when macOS is short of
+/// memory. Those scrolled far away, or let go, are asked of Quick Look again, whose cache on disk makes that cheap.
 @MainActor
 enum PreviewThumbnails {
     static let memoryLimit = ThumbnailStore.previewMemoryLimit(
         physicalMemory: ProcessInfo.processInfo.physicalMemory)
-    static let store: ThumbnailStore = {
-        let store = ThumbnailStore(
-            maxEntries: ThumbnailStore.maxEntries, memoryLimit: memoryLimit, previewsAliasesOriginals: true)
-        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
-        source.setEventHandler {
-            MainActor.assumeIsolated { store.dropCached() }
-        }
-        source.resume()
-        memoryPressure = source
-        return store
-    }()
-    /// Tells of macOS running short of memory, for as long as the app runs.
-    private static var memoryPressure: (any DispatchSourceMemoryPressure)?
+    static let store = ThumbnailStore(memoryLimit: memoryLimit, previewsAliasesOriginals: true)
 
     /// The panes that show the Previews view now: the previews go once there are none.
     static let panes = PreviewPanes { store.dropCached() }

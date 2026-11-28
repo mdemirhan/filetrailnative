@@ -107,8 +107,8 @@ private func request(
         try Data([1]).write(to: URL(fileURLWithPath: original))
         try Links.writeAlias(of: original, at: folder.path + "/photo.png alias")
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1", unchanged: false, picture: nil) }
-        let previews = ThumbnailStore(provider: provider, previewsAliasesOriginals: true)
-        let icons = ThumbnailStore(provider: provider)
+        let previews = ThumbnailStore(provider: provider, previewsAliasesOriginals: true, pressure: MemoryPressure())
+        let icons = ThumbnailStore(provider: provider, pressure: MemoryPressure())
         #expect(previews.mayHaveThumbnail(.alias))
         #expect(!icons.mayHaveThumbnail(.alias))
         #expect(!previews.mayHaveThumbnail(.aliasDirectory))
@@ -140,13 +140,13 @@ private func request(
         #expect(ThumbnailStore.pixelSize(forPreviewSize: 900, scale: 1, limit: 1920) == 1024)
     }
 
-    // A store with a memory limit drops the least recently used previews once those it keeps would take more; one
-    // without keeps as many as it may count.
+    // A store drops the least recently used previews once those it keeps would take more than its budget.
     @Test func aMemoryLimitDropsTheOldestPreviewsFirst() async {
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1", unchanged: false, picture: picture()) }
         let queue = ThumbnailLoadQueue()
         // Room for two pictures of 4 by 4 pixels (64 bytes each) and not three.
-        let store = ThumbnailStore(provider: provider, queue: queue, memoryLimit: 2 * 4 * 4 * 4 + 1)
+        let store = ThumbnailStore(
+            provider: provider, queue: queue, memoryLimit: 2 * 4 * 4 * 4 + 1, pressure: MemoryPressure())
         let listing = Listing()
         for name in ["a", "b", "c"] {
             _ = store.load(path: "/\(name).png", kind: .file, size: 512, listing: listing) { _ in }
@@ -171,25 +171,27 @@ private func request(
         #expect(made.bytes == image.bytesPerRow * 20)
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1", unchanged: false, picture: made) }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue, memoryLimit: 1 << 20)
+        let store = ThumbnailStore(provider: provider, queue: queue, memoryLimit: 1 << 20, pressure: MemoryPressure())
         _ = store.load(path: "/a.png", kind: .file, size: 512, listing: Listing()) { _ in }
         await idle(queue)
         #expect(store.memoryUsed == image.bytesPerRow * 20)
     }
 
-    // The Previews view's previews may take 1 GB, or a sixteenth of a Mac's memory when that is less.
-    @Test func previewsMayTakeAGigabyteOrASixteenthOfTheMacsMemory() {
-        let gigabyte = 1 << 30
-        #expect(ThumbnailStore.previewMemoryLimit(physicalMemory: 128 << 30) == gigabyte)
-        #expect(ThumbnailStore.previewMemoryLimit(physicalMemory: 16 << 30) == gigabyte)
-        #expect(ThumbnailStore.previewMemoryLimit(physicalMemory: 8 << 30) == gigabyte / 2)
+    // The Icons view's previews may take a sixty-fourth of a Mac's memory, from 128 to 512 MB; the Previews view's a
+    // thirty-second, from 128 MB to 1 GB.
+    @Test func eachViewsPreviewsTakeAShareOfTheMacsMemory() {
+        let megabyte = 1 << 20
+        let icons = [8, 16, 32, 64, 128].map { ThumbnailStore.iconMemoryLimit(physicalMemory: UInt64($0) << 30) }
+        #expect(icons == [128, 256, 512, 512, 512].map { $0 * megabyte })
+        let previews = [2, 8, 16, 32, 128].map { ThumbnailStore.previewMemoryLimit(physicalMemory: UInt64($0) << 30) }
+        #expect(previews == [128, 256, 512, 1024, 1024].map { $0 * megabyte })
     }
 
-    // Short of memory, every preview kept goes at once; a load under way still answers.
-    @Test func memoryPressureLetsGoOfEveryPreview() async {
+    // Let go of once no pane shows them, every preview kept goes at once; a load under way still answers.
+    @Test func droppingTheCacheLetsGoOfEveryPreview() async {
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1", unchanged: false, picture: picture()) }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue, memoryLimit: 1 << 20)
+        let store = ThumbnailStore(provider: provider, queue: queue, memoryLimit: 1 << 20, pressure: MemoryPressure())
         let listing = Listing()
         for name in ["a", "b"] {
             _ = store.load(path: "/\(name).png", kind: .file, size: 512, listing: listing) { _ in }
@@ -209,7 +211,7 @@ private func request(
     @Test func aStandInTooSmallForTheAskerIsNotGiven() async {
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1:1", unchanged: false, picture: picture()) }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         store.load(path: "/p/a.png", kind: .file, size: 64, listing: listing) { _ in }
         await idle(queue)
@@ -222,7 +224,7 @@ private func request(
         #expect(answers.count == 1 && answers[0] != nil)
 
         // With no floor, the 64-pixel one is given at once, as before.
-        let other = ThumbnailStore(provider: provider, queue: queue)
+        let other = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         other.load(path: "/p/b.png", kind: .file, size: 64, listing: listing) { _ in }
         await idle(queue)
         var given: [ThumbnailPicture?] = []
@@ -237,7 +239,7 @@ private func request(
             ThumbnailResponse(version: "1", unchanged: false, picture: picture(side: call.size == 256 ? 4 : 8))
         }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue, memoryLimit: 1 << 20)
+        let store = ThumbnailStore(provider: provider, queue: queue, memoryLimit: 1 << 20, pressure: MemoryPressure())
         let listing = Listing()
         _ = store.load(path: "/a.png", kind: .file, size: 256, listing: listing) { _ in }
         await idle(queue)
@@ -252,32 +254,45 @@ private func request(
         #expect(store.count == 1 && store.memoryUsed == 8 * 8 * 4)
     }
 
-    // One preview can push another out by the count and a second by the memory it takes: what is counted is what
-    // is left.
-    @Test func theCountAndTheMemoryLimitDropPreviewsTogether() async {
+    // The answer that a file has no preview takes no picture's place: such answers are kept apart, the oldest let go
+    // past their own count, and every picture stays within the budget.
+    @Test func answersOfNoPreviewAreKeptApartAndCounted() async {
         let provider = ScriptedProvider { call in
-            ThumbnailResponse(
-                version: "1", unchanged: false, picture: picture(side: call.path == "/large.png" ? 8 : 4))
+            ThumbnailResponse(version: "1", unchanged: false, picture: call.path.hasPrefix("/none") ? nil : picture())
         }
         let queue = ThumbnailLoadQueue()
-        // Two previews at most, and room for a large one (256 bytes) and not a small one (64) beside it.
-        let store = ThumbnailStore(provider: provider, queue: queue, maxEntries: 2, memoryLimit: 300)
+        let store = ThumbnailStore(
+            provider: provider, queue: queue, memoryLimit: 2 * 4 * 4 * 4, noPreviewLimit: 2, pressure: MemoryPressure())
         let listing = Listing()
-        for name in ["a", "b", "large"] {
+        for name in ["a", "b", "none1", "none2", "none3"] {
             _ = store.load(path: "/\(name).png", kind: .file, size: 512, listing: listing) { _ in }
             await idle(queue)
         }
-        #expect(store.count == 1)
-        #expect(store.memoryUsed == 8 * 8 * 4)
-        #expect(store.loadedPicture(forPath: "/large.png") != nil)
-        // Small ones again: the count alone drops the oldest.
-        for name in ["c", "d"] {
+        #expect(store.loadedPicture(forPath: "/a.png") != nil && store.loadedPicture(forPath: "/b.png") != nil)
+        #expect(!store.isKept(path: "/none1.png") && store.isKept(path: "/none3.png"))
+        #expect(store.count == 4 && store.memoryUsed == 2 * 4 * 4 * 4)
+    }
+
+    // Short of memory, a store gives back half of what its pictures take, and the oldest half of the answers that a
+    // file has none; very short, every picture.
+    @Test func memoryPressureGivesBackHalfOrEveryPicture() async {
+        let provider = ScriptedProvider { call in
+            ThumbnailResponse(version: "1", unchanged: false, picture: call.path.hasPrefix("/none") ? nil : picture())
+        }
+        let queue = ThumbnailLoadQueue()
+        let pressure = MemoryPressure()
+        let store = ThumbnailStore(provider: provider, queue: queue, memoryLimit: 1 << 20, pressure: pressure)
+        let listing = Listing()
+        for name in ["a", "b", "c", "d", "none1", "none2"] {
             _ = store.load(path: "/\(name).png", kind: .file, size: 512, listing: listing) { _ in }
             await idle(queue)
         }
-        #expect(store.count == 2)
+        pressure.tell(.warning)
         #expect(store.memoryUsed == 2 * 4 * 4 * 4)
-        #expect(store.loadedPicture(forPath: "/large.png") == nil)
+        #expect(store.loadedPicture(forPath: "/a.png") == nil && store.loadedPicture(forPath: "/d.png") != nil)
+        #expect(!store.isKept(path: "/none1.png") && store.isKept(path: "/none2.png"))
+        pressure.tell(.critical)
+        #expect(store.memoryUsed == 0 && store.count == 0)
     }
 
     // Every preview let go while one is being checked against its file, which is as it was: the check gives the
@@ -285,7 +300,7 @@ private func request(
     @Test func aCheckUnderWayWhenThePreviewsAreLetGoKeepsItsPicture() async {
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue, memoryLimit: 1 << 20)
+        let store = ThumbnailStore(provider: provider, queue: queue, memoryLimit: 1 << 20, pressure: MemoryPressure())
         let first = picture()
         _ = store.load(path: "/a.png", kind: .file, size: 512, listing: Listing()) { _ in }
         await pollUntil { provider.calls.count == 1 }
@@ -312,7 +327,7 @@ private func request(
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "10:20", unchanged: false, picture: picture())
         }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let path = "/Users/demo/photo.jpeg"
         _ = store.load(path: path, kind: .file, size: 128, listing: listing) { _ in }
@@ -338,7 +353,7 @@ private func request(
             ThumbnailResponse(version: "10:20", unchanged: false, picture: call.size > 128 ? nil : picture())
         }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let path = "/Users/demo/photo.jpeg"
         _ = store.load(path: path, kind: .file, size: 128, listing: listing) { _ in }
@@ -360,7 +375,7 @@ private func request(
             ThumbnailResponse(version: "10:20", unchanged: false, picture: call.size > 1024 ? nil : picture())
         }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let path = "/Users/demo/clip.mov"
         _ = store.load(path: path, kind: .file, size: 4096, listing: listing) { _ in }
@@ -373,7 +388,7 @@ private func request(
         #expect(provider.calls.map(\.size) == [4096, 768])
 
         let none = ScriptedProvider { _ in ThumbnailResponse(version: "10:20", unchanged: false, picture: nil) }
-        let other = ThumbnailStore(provider: none, queue: queue)
+        let other = ThumbnailStore(provider: none, queue: queue, pressure: MemoryPressure())
         _ = other.load(path: path, kind: .file, size: 256, listing: listing) { _ in }
         await idle(queue)
         _ = other.load(path: path, kind: .file, size: 4096, listing: listing) { _ in }
@@ -386,7 +401,7 @@ private func request(
     @Test func neverReplacesALargerPreviewWithASmallerOne() async {
         let provider = SizedProvider()
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let path = "/Users/demo/photo.jpeg"
         let small = Receiver()
@@ -410,7 +425,7 @@ private func request(
     @Test func givesNothingUntilThePreviewArrivesThenThePreview() async {
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let receiver = Receiver()
         _ = request(store, "/Users/demo/photo.jpeg", listing: Listing(), into: receiver)
         await pollUntil { provider.calls.count == 1 }
@@ -428,7 +443,7 @@ private func request(
     @Test func keepsTheIconForAFileQuickLookHasNoPreviewFor() async {
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "10:20", unchanged: false, picture: nil) }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let receiver = Receiver()
         _ = request(store, "/Users/demo/archive.zip", listing: Listing(), into: receiver)
         await idle(queue)
@@ -442,7 +457,7 @@ private func request(
             ThumbnailResponse(version: "1:1", unchanged: false, picture: picture(opaque: call.path.hasSuffix(".jpeg")))
         }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let photo = Receiver()
         let page = Receiver()
         let listing = Listing()
@@ -458,7 +473,7 @@ private func request(
     @Test func asksForPreviewsOfFilesOnly() async {
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1:1", unchanged: false, picture: picture()) }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let receiver = Receiver()
         _ = request(store, "/Users/demo/Folder", kind: .directory, listing: listing, into: receiver)
@@ -474,7 +489,7 @@ private func request(
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "10:20", unchanged: false, picture: picture())
         }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let first = Receiver()
         let handle = request(store, "/Users/demo/photo.jpeg", listing: listing, into: first)
@@ -497,7 +512,7 @@ private func request(
         ])
         let provider = ScriptedProvider { _ in responses.next() }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let receiver = Receiver()
         _ = request(store, "/Users/demo/photo.jpeg", listing: Listing(), into: receiver)
         await idle(queue)
@@ -520,7 +535,7 @@ private func request(
     @Test func loadsAFewPreviewsAtATimeAndDropsQueuedOnesThatAreNoLongerShown() async {
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let receiver = Receiver()
         let names = (0..<6).map { "/Users/demo/photo-\($0).jpeg" }
@@ -543,7 +558,7 @@ private func request(
     @Test func aCancelledRequestStillRemembersWhatItLoaded() async {
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let receiver = Receiver()
         let handle = request(store, "/Users/demo/photo.jpeg", listing: Listing(), into: receiver)
         await pollUntil { provider.calls.count == 1 }
@@ -560,7 +575,8 @@ private func request(
         let renderer = SteppedRenderer(steps: 3)
         let queue = ThumbnailLoadQueue(maxConcurrent: 1)
         let store = ThumbnailStore(
-            provider: FileThumbnailService(renderer: renderer, version: { _ in "1:1" }), queue: queue)
+            provider: FileThumbnailService(renderer: renderer, version: { _ in "1:1" }), queue: queue,
+            pressure: MemoryPressure())
         let listing = Listing()
         let passed = Receiver()
         let shown = Receiver()
@@ -604,7 +620,8 @@ private func request(
         let renderer = SteppedRenderer(steps: 2)
         let queue = ThumbnailLoadQueue(maxConcurrent: 1)
         let store = ThumbnailStore(
-            provider: FileThumbnailService(renderer: renderer, version: { _ in "1:1" }), queue: queue)
+            provider: FileThumbnailService(renderer: renderer, version: { _ in "1:1" }), queue: queue,
+            pressure: MemoryPressure())
         var handle = request(store, "/a.mov", listing: Listing(), into: Receiver())
         await pollUntil { renderer.waiting == 1 }
         var last = Receiver()
@@ -633,7 +650,8 @@ private func request(
         let renderer = SteppedRenderer(steps: 2)
         let queue = ThumbnailLoadQueue(maxConcurrent: 2)
         let store = ThumbnailStore(
-            provider: FileThumbnailService(renderer: renderer, version: { _ in "1:1" }), queue: queue)
+            provider: FileThumbnailService(renderer: renderer, version: { _ in "1:1" }), queue: queue,
+            pressure: MemoryPressure())
         var handle = store.prefetch(path: "/a.mov", kind: .file, size: 256, listing: Listing())
         await pollUntil { renderer.waiting == 1 }
         for _ in 0..<3 {
@@ -658,7 +676,8 @@ private func request(
         let renderer = SteppedRenderer(steps: 2)
         let queue = ThumbnailLoadQueue(maxConcurrent: 1)
         let store = ThumbnailStore(
-            provider: FileThumbnailService(renderer: renderer, version: { _ in "1:1" }), queue: queue)
+            provider: FileThumbnailService(renderer: renderer, version: { _ in "1:1" }), queue: queue,
+            pressure: MemoryPressure())
         let handle = request(store, "/a.mov", listing: Listing(), into: Receiver())
         await pollUntil { renderer.waiting == 1 }
         handle.cancel()
@@ -674,7 +693,7 @@ private func request(
     @Test func aLoadOfAFileSinceChangedDoesntAnswerALaterListing() async {
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue(maxConcurrent: 1)
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         _ = request(store, "/Users/demo/photo.jpeg", listing: Listing(), into: Receiver())
         await pollUntil { provider.calls.count == 1 }
         store.markChanged(["/Users/demo/photo.jpeg"])
@@ -735,7 +754,7 @@ private func request(
         ])
         let provider = ScriptedProvider { _ in responses.next() }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let edited = Receiver()
         let other = Receiver()
@@ -764,7 +783,8 @@ private func request(
     @Test func aFileNamedAsChangedThatIsAsItWasIsNotDrawnAgain() async {
         let renderer = CountingRenderer()
         let store = ThumbnailStore(
-            provider: FileThumbnailService(renderer: renderer, version: { _ in "10:20" }), queue: ThumbnailLoadQueue())
+            provider: FileThumbnailService(renderer: renderer, version: { _ in "10:20" }), queue: ThumbnailLoadQueue(),
+            pressure: MemoryPressure())
         let listing = Listing()
         let receiver = Receiver()
         _ = request(store, "/Users/demo/photo.jpeg", listing: listing, into: receiver)
@@ -782,7 +802,7 @@ private func request(
     @Test func anyFileMayHaveChangedChecksEveryPreviewAgain() async {
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1:1", unchanged: false, picture: picture()) }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let receiver = Receiver()
         let paths = ["/Users/demo/a.png", "/Users/demo/b.png"]
@@ -801,7 +821,7 @@ private func request(
     @Test func aLoadUnderWayWhenItsFileChangesIsCheckedAgain() async {
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let receiver = Receiver()
         _ = request(store, "/Users/demo/photo.jpeg", listing: listing, into: receiver)
@@ -823,7 +843,7 @@ private func request(
     @Test func anEarlierLoadEndingLastNeverReplacesALaterOne() async {
         let provider = OrderedProvider()
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let first = Receiver()
         let second = Receiver()
@@ -849,7 +869,7 @@ private func request(
     @Test func aRequestForAFileBeingLoadedWaitsForThatLoad() async {
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let first = Receiver()
         let second = Receiver()
@@ -875,7 +895,7 @@ private func request(
         let provider = ScriptedProvider()
         // One load at a time: the second file's waits in the queue.
         let queue = ThumbnailLoadQueue(maxConcurrent: 1)
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         _ = store.load(path: "/a.png", kind: .file, size: 256, listing: listing) { _ in }
         let shown = Receiver()
@@ -913,7 +933,7 @@ private func request(
     @Test func aPrefetchWaitsBehindPreviewsWantedNow() async {
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue(maxConcurrent: 2)
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         for name in ["n1", "n2", "n3"] {
             store.prefetch(path: "/\(name).png", kind: .file, size: 256, listing: listing)
@@ -947,18 +967,22 @@ private func request(
         #expect(provider.calls.count == 4)
     }
 
-    @Test func keepsTheMostRecentlyUsedFiveHundred() async {
+    // The most recently used previews stay within the budget, however many are asked for: those first asked for go.
+    @Test func keepsTheMostRecentlyUsedWithinTheBudget() async {
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1:1", unchanged: false, picture: picture()) }
         let queue = ThumbnailLoadQueue()
-        let store = ThumbnailStore(provider: provider, queue: queue)
+        // Room for 500 pictures of 4 by 4 pixels.
+        let store = ThumbnailStore(
+            provider: provider, queue: queue, memoryLimit: 500 * 4 * 4 * 4, pressure: MemoryPressure())
         let listing = Listing()
         let receiver = Receiver()
-        for index in 0..<(ThumbnailStore.maxEntries + 1) {
+        for index in 0...500 {
             _ = request(store, "/p/\(index).png", listing: listing, into: receiver)
         }
         await idle(queue)
-        let paths = (0...ThumbnailStore.maxEntries).map { "/p/\($0).png" }
-        #expect(paths.filter { store.loadedPicture(forPath: $0) != nil }.count == ThumbnailStore.maxEntries)
+        let paths = (0...500).map { "/p/\($0).png" }
+        #expect(paths.filter { store.loadedPicture(forPath: $0) != nil }.count == 500)
+        #expect(store.loadedPicture(forPath: "/p/0.png") == nil)
         store.reset()
         #expect(paths.allSatisfy { store.loadedPicture(forPath: $0) == nil })
     }
