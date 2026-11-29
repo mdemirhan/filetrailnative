@@ -6,7 +6,7 @@ import os
 
 /// The facts read of pictures and PDFs (their shape, exposure, pages), for the app: kept by path with the file's
 /// modification time and size as the folder read gave them, so a file changed since is read again. Fifty thousand at
-/// most, the least recently used let go first; what a file has none of is kept too, so it isn't read again. A file in
+/// most, or a quarter more than the largest folder shown, up to 200,000; the least recently used let go first; what a file has none of is kept too, so it isn't read again. A file in
 /// iCloud only has none for now, and is read again by the next list of files to read that holds it.
 @MainActor
 final class PreviewFactsCache {
@@ -29,7 +29,20 @@ final class PreviewFactsCache {
     }
 
     static let capacity = 50_000
+    /// The most it grows to for a folder of more files: a few hundred bytes each, path and all, so 60 MB at most,
+    /// and only while such a folder was shown since launch.
+    static let largestCapacity = 200_000
     private var kept = LRUCache<DiskPath, Kept>(capacity: PreviewFactsCache.capacity)
+
+    /// How many files' facts it keeps at most now.
+    var capacity: Int { kept.capacity }
+
+    /// A pane takes in a folder of `count` files: the facts of all of them, and a quarter more of other folders', are
+    /// kept, up to `largestCapacity`, so that a folder of more than 50,000 isn't read again whole each time it is read.
+    func makeRoom(for count: Int) {
+        let wanted = min(Self.largestCapacity, count + count / 4)
+        if wanted > kept.capacity { kept.capacity = wanted }
+    }
 
     init() {
         // A few bytes each: half go when macOS is short of memory, however short.

@@ -196,4 +196,25 @@ import Testing
         entry.modifiedMs = (entry.modifiedMs ?? 0) + 1000
         #expect(cache.facts(of: DiskPath(entry.path), entry)??.height == 3)
     }
+
+    // The facts of a folder of more than 50,000 files all stay, as the cache makes room for a quarter more than the
+    // folder, up to 200,000: a folder read again isn't read again whole.
+    @Test func aFolderOfMoreThanFiftyThousandKeepsAllItsFacts() {
+        let cache = PreviewFactsCache()
+        #expect(cache.capacity == 50_000)
+        cache.makeRoom(for: 60_000)
+        #expect(cache.capacity == 75_000)
+        let entries = (0..<60_000).map { ContentModelTests.entry(String(format: "%06d.jpg", $0)) }
+        for entry in entries {
+            cache.keep(
+                .facts(PreviewFacts(width: 3, height: 2)), of: DiskPath(entry.path),
+                stamp: PreviewFactsCache.Stamp(entry))
+        }
+        #expect(cache.count == 60_000)
+        #expect(cache.facts(of: DiskPath(entries[0].path), entries[0])??.width == 3)
+        cache.makeRoom(for: 10)
+        #expect(cache.capacity == 75_000)
+        cache.makeRoom(for: 1_000_000)
+        #expect(cache.capacity == PreviewFactsCache.largestCapacity)
+    }
 }

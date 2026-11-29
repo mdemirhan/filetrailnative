@@ -233,6 +233,7 @@ final class PreviewsViewController: IconViewController {
         placesCache = nil
         unplacedShapes = IndexSet()
         let cache = PreviewFactsCache.shared
+        cache.makeRoom(for: entries.count)
         var slots: [String: Int] = [:]
         var found: [ExtensionFacts] = []
         var shapes: [Double?] = []
