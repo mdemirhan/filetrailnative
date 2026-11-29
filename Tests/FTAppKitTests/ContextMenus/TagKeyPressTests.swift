@@ -183,6 +183,31 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // In a folder of files only, showing those without tags: every one tagged at once leaves nothing shown after
+        // or before them, and the list lets go of them, so nothing out of sight is left for ⌘⌫ or another key.
+        @Test func everyItemTheFiltersComeToHideIsLetGo() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = try harness.makeFolder(named: "Cull", files: 0)
+            for name in ["a.txt", "b.txt", "c.txt"] {
+                try "x".write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8)
+            }
+            let tab = try await harness.open(folder.path)
+            try harness.keepWriteOperations()
+            tab.content.focusList()
+            #expect(await waitUntil { tab.content.entries.count == 3 })
+            setKeys(tab)
+            tab.perform(.toggleFilterBar)
+            #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
+            tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
+            let paths = tab.content.entries.map(\.path)
+            tab.content.select(paths: paths)
+            #expect(tab.windowKeyDown(try option(1, tab)))
+            await written(tab)
+            #expect(paths.allSatisfy { read($0) == [FinderTag(name: "Green", color: .green)] })
+            #expect(tab.content.selection.isEmpty)
+            await harness.close()
+        }
+
         // The command palette runs a tag key that has a tag, by its tag's name.
         @Test func thePaletteRunsATagKey() async throws {
             let harness = try ExplorerHarness.windowless()

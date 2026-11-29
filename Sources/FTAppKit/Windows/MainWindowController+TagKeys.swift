@@ -111,21 +111,29 @@ extension MainWindowController {
     }
 
     /// Shows the item after what was tagged: selected in the list, or in the viewer in place of the folder. With
-    /// nothing after it and `orBefore`, the item before it, for what the filters are to hide.
-    private func showNext(after target: TagKeyTarget, orBefore: Bool) {
-        guard let pane = target.pane, let next = target.after ?? (orBefore ? target.before : nil) else { return }
+    /// nothing after it and `orBefore`, the item before it, for what the filters are to hide. False when there was none
+    /// to show.
+    @discardableResult
+    private func showNext(after target: TagKeyTarget, orBefore: Bool) -> Bool {
+        guard let pane = target.pane, let next = target.after ?? (orBefore ? target.before : nil) else { return false }
         if let viewer = target.viewer {
-            guard pane.viewer === viewer, let path = viewer.targetPath else { return }
+            guard pane.viewer === viewer, let path = viewer.targetPath else { return false }
             // Compare's candidate steps through the pictures, past the select.
-            if viewer.isComparing { return stepFile(by: target.after != nil ? 1 : -1) }
+            if viewer.isComparing {
+                stepFile(by: target.after != nil ? 1 : -1)
+                return true
+            }
             let files = viewableFiles(of: pane)
             guard let from = files.firstIndex(where: { samePath($0, path) }),
                 let to = files.firstIndex(where: { samePath($0, next) })
-            else { return }
+            else { return false }
             stepFile(by: to - from)
+            return true
         } else if pane.content.position(of: next) != nil {
             pane.content.select(paths: [next])
+            return true
         }
+        return false
     }
 
     /// After a tag key that didn't move on: when the bar's filters are to hide what it tagged, the next item is shown
@@ -140,7 +148,11 @@ extension MainWindowController {
         } else {
             guard Set(pane.content.selection.paths.map(DiskPath.init)) == tagged else { return }
         }
-        showNext(after: target, orBefore: true)
+        // Nothing shown after or before it (every item tagged, or the last one left): the list lets go of what the
+        // filters hide, so ⌘⌫, a drag or another key never acts on items out of sight.
+        if !showNext(after: target, orBefore: true), target.viewer == nil {
+            pane.content.select(paths: [])
+        }
     }
 
     /// Settings → Shortcuts, at its Tags group: the line that ends the Tags menus opens it.
