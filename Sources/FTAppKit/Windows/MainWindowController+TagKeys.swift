@@ -55,11 +55,12 @@ extension MainWindowController {
         var before: String?
     }
 
-    /// The file the viewer with the keyboard shows; otherwise the items selected in the active pane's list, where
-    /// Tags… could act on them (a folder's items or search results, not the Trash's). Nil for nothing to tag.
+    /// The file the viewer with the keyboard shows (Compare's candidate while it compares); otherwise the items
+    /// selected in the active pane's list, where Tags… could act on them (a folder's items or search results, not the
+    /// Trash's). Nil for nothing to tag.
     private func tagKeyTarget() -> TagKeyTarget? {
         if let pane = panes.first(where: { $0.viewer?.hasKeyboard == true }), let viewer = pane.viewer {
-            guard let path = viewer.path, !Paths.isInsideTrash(path, homePath: trashHomePath) else { return nil }
+            guard let path = viewer.targetPath, !Paths.isInsideTrash(path, homePath: trashHomePath) else { return nil }
             if viewer.mode == .inPlace {
                 let files = viewableFiles(of: pane)
                 let neighbors = Self.neighbors(of: [path], in: files)
@@ -92,7 +93,9 @@ extension MainWindowController {
     private func showNext(after target: TagKeyTarget, orBefore: Bool) {
         guard let pane = target.pane, let next = target.after ?? (orBefore ? target.before : nil) else { return }
         if let viewer = target.viewer {
-            guard pane.viewer === viewer, let path = viewer.path else { return }
+            guard pane.viewer === viewer, let path = viewer.targetPath else { return }
+            // Compare's candidate steps through the pictures, past the select.
+            if viewer.isComparing { return stepFile(by: target.after != nil ? 1 : -1) }
             let files = viewableFiles(of: pane)
             guard let from = files.firstIndex(where: { samePath($0, path) }),
                 let to = files.firstIndex(where: { samePath($0, next) })
@@ -111,7 +114,7 @@ extension MainWindowController {
         else { return }
         let tagged = Set(target.paths.map(DiskPath.init))
         if let viewer = target.viewer {
-            guard pane.viewer === viewer, let path = viewer.path, tagged.contains(DiskPath(path)) else { return }
+            guard pane.viewer === viewer, let path = viewer.targetPath, tagged.contains(DiskPath(path)) else { return }
         } else {
             guard Set(pane.content.selection.paths.map(DiskPath.init)) == tagged else { return }
         }
