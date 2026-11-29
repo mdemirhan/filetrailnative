@@ -1115,7 +1115,8 @@ extension HelpContent {
             group: .views, .command(.previewCaptionDetails), "Show each preview’s name and its exposure or size"),
         HelpShortcutItem(group: .views, .command(.previewCaptionsUnder), "Put the previews’ captions below them"),
         HelpShortcutItem(
-            group: .views, .command(.previewCaptionsOver), "Put the pictures’ captions on top of their foot, on a dark fade"),
+            group: .views, .command(.previewCaptionsOver),
+            "Put the pictures’ captions on top of their foot, on a dark fade"),
         HelpShortcutItem(
             group: .views, .command(.pictureBackgroundWindow), "Show pictures on the window’s own background"),
         HelpShortcutItem(

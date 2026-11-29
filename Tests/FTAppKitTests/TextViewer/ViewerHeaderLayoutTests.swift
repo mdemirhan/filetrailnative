@@ -89,7 +89,9 @@ struct ViewerHeaderLayoutTests {
         let tools = try PictureTool.allCases.map { try frame("textViewer.tool.\($0.rawValue)", in: header) }
         // Histogram, Warnings and Info together; Compare and Filmstrip together, a group's gap apart.
         let style = ViewerBarStyle.current
-        #expect(near(tools[0].maxX + style.inGroupGap, tools[1].minX) && near(tools[1].maxX + style.inGroupGap, tools[2].minX))
+        #expect(
+            near(tools[0].maxX + style.inGroupGap, tools[1].minX)
+                && near(tools[1].maxX + style.inGroupGap, tools[2].minX))
         #expect(near(tools[2].maxX + style.groupGap, tools[3].minX))
         #expect(near(tools[3].maxX + style.inGroupGap, tools[4].minX))
         #expect(try tools.last!.maxX <= frame("textViewer.menu", in: header).minX)

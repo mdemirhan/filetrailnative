@@ -329,7 +329,8 @@ full_tests() {
         # Opened to be added to, after being emptied: `watch_stalls` writes its note into the same log, and a process
         # that wrote from where it had got to would write over the note.
         : >"$dir/$name.log"
-        run_bundle "$@" --xunit-output "$dir/$name.xml" >>"$dir/$name.log" 2>&1 &
+        # The calls that ended the process (tools/silent-alerts), named below for one that stopped before its summary.
+        FILETRAIL_EXIT_LOG="$dir/$name.exit.txt" run_bundle "$@" --xunit-output "$dir/$name.xml" >>"$dir/$name.log" 2>&1 &
         pids+=($!)
         watch_stalls "$dir/$name.log" "$!" &
         disown $!
@@ -451,6 +452,18 @@ elif [ "$summaries" -lt "$expected_summaries" ] && grep -q '^PASS test ' "$out";
     failed=1
     sed -i '' 's/^PASS test /FAIL test /' "$out"
     echo "the test processes ended with $summaries \"Test run with\" summaries, $expected_summaries expected: one stopped silently" >>"$out"
+    # Which one, and what ended it.
+    if [ -z "$scope" ] && [ -d "$logs/bundles" ]; then
+        for bundle_log in "$logs"/bundles/*.log; do
+            sed $'s/\x1b\\[[0-9;]*m//g' "$bundle_log" | grep -qE '^(✔|✘) Test run with' && continue
+            exit_log="${bundle_log%.log}.exit.txt"
+            if [ -s "$exit_log" ]; then
+                echo "$(basename "${bundle_log%.log}") stopped before its summary; the calls that ended it: bundles/$(basename "$exit_log") in the kept logs" >>"$out"
+            else
+                echo "$(basename "${bundle_log%.log}") stopped before its summary, without exiting (a crash or a signal)" >>"$out"
+            fi
+        done
+    fi
 fi
 # The next run clears these logs, so a failed run's are kept, and the crash reports of the test processes named.
 if grep -q '^FAIL test ' "$out"; then

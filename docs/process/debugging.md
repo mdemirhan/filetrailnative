@@ -11,6 +11,9 @@ Look once and find the cause:
   Many unrelated tests that took the same time waited on one shared thing, not on themselves.
 - `scripts/ci.sh` samples a test process whose log stops for 10 s into `build/logs/bundles/<bundle>.stall-N.txt`: where every thread waits.
   By hand, `sample` the `swiftpm-testing-helper`.
+- A test process that ends with no "Test run with" summary fails the run, and `scripts/ci.sh` names it: if it exited, the calls that ended it are in `bundles/<bundle>.exit.txt` (written as it exits by `tools/silent-alerts`, which every test process loads; `FILETRAIL_EXIT_LOG=<file>` by hand).
+  One exited at 0 six seconds in on 2026-11-29, in the middle of the app bundle's tests, with its main thread just past an AppKit `sendAction:`: `NSApp.terminate` with no delegate exits so.
+  The cause wasn't found from the logs alone, which is why the exit's calls are now kept.
 - A full run of more than about a minute, with nothing else running, means something is wrong.
 - Only one test run goes on at a time on one Mac;
   several at once stall each other.

@@ -5,6 +5,10 @@
 // Only the test process keeps it: the variable is taken out of the environment as the process starts, so what a test
 // launches doesn't load it. With FILETRAIL_ALERTS_LOG set to a file, each sound that would have played is written there
 // with the calls that led to it.
+//
+// With FILETRAIL_EXIT_LOG set to a file, the calls that led to the process's exit are written there as it exits: a test
+// process that ends before Swift Testing's summary (something in a test quit the app, as `NSApp.terminate` does with no
+// delegate to ask) then says what ended it.
 
 #include <AudioToolbox/AudioToolbox.h>
 #include <execinfo.h>
@@ -53,9 +57,24 @@ __attribute__((used)) static const Interpose interposed[] __attribute__((section
     {(const void *)playSystemSoundWithCompletion, (const void *)AudioServicesPlaySystemSoundWithCompletion},
 };
 
+static void noteExit(void) {
+    const char *path = getenv("FILETRAIL_EXIT_LOG");
+    if (path == NULL || path[0] == '\0') return;
+    int fd = open(path, O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd < 0) return;
+    char head[64];
+    int length = snprintf(head, sizeof head, "=== exit in process %d\n", getpid());
+    if (length > 0) write(fd, head, (size_t)length);
+    void *frames[128];
+    backtrace_symbols_fd(frames, backtrace(frames, 128), fd);
+    close(fd);
+}
+
 // `swift test` passes the variable down through the toolchain's own processes to the one that runs the tests: that one
 // takes it out.
 __attribute__((constructor)) static void keepToTheTestProcess(void) {
     const char *name = getprogname();
-    if (strcmp(name, "swiftpm-testing-helper") == 0 || strcmp(name, "xctest") == 0) unsetenv("DYLD_INSERT_LIBRARIES");
+    if (strcmp(name, "swiftpm-testing-helper") != 0 && strcmp(name, "xctest") != 0) return;
+    unsetenv("DYLD_INSERT_LIBRARIES");
+    atexit(noteExit);
 }
