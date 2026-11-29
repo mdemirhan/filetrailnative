@@ -80,7 +80,7 @@ final class ViewerPictures {
     /// Makes `paths` ready ahead, the files on either side of the one shown, both kinds a RAW has; the work for any
     /// other file not begun is taken back.
     func prepareAhead(_ paths: [String]) {
-        ahead = paths.filter { PictureReader.isPicture(extension: String(NodePath.extname($0).dropFirst())) }
+        ahead = paths.filter(PictureReader.isPicture(path:))
         loader.keep(only: wantedPaths)
         let wants = main.wantsAhead(settings.rawFiles)
         for path in ahead { loader.load(path, wants: wants, ahead: true) }

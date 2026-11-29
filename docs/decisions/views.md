@@ -381,6 +381,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       R and ⇧R turn the picture right and left (⌘R is Refresh, so Preview's keys can't be used).
       The Filmstrip has no key until one is set.
       Each is a row of the shortcut table under Viewer, so Settings → Shortcuts changes it; a viewer's command may be given a letter or an arrow on its own, which is the viewer's only while it has the keyboard, so the list still filters by it, and no other command may.
+      Whichever viewer command has such a key, Save File's too, text being edited and the find bar type it (2026-11-29: Save File given S took the letter from the text in Edit).
       The same keys for every file: a tool that doesn't apply is dimmed in the ⋯ menu and its key beeps.
     - **Where the tools are** (the owner, 2026-11-29): the bar shows the symbols of Histogram, Exposure Warnings, Info, Compare and Filmstrip only while a picture shows, each key in its tooltip, so text, PDFs and documents keep their quiet bar;
       the ⋯ menu lists every tool with its key for every file, dimmed where it doesn't apply, then Pictures (Background Behind Pictures, RAW Files Show) and "Set Keys in Settings → Shortcuts → Viewer…", which opens Settings there.
@@ -403,6 +404,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       the file after and the one before are made ahead, both kinds of a RAW, the way the last step went first, so → and ← show a picture at once.
       Two are made at a time, the file shown's first; a step takes back the work not begun for the files left behind, while work begun runs to its end (ImageIO and Core Image can't be stopped part way) and is kept, so a step back finds it.
       Zoomed past the size it was made at, the part shown is made at its own pixels and drawn over it once the zoom and the place have rested a moment: a RAW's part rendered from its data, any other picture decoded whole once, as a JPEG's part costs what the whole does.
+      One part is made at a time for each picture, and the last asked for waits in place of any before it, so a pan with pauses renders two parts at most, not one for each pause side by side; the histogram and the warnings likewise.
+      What the folder's files are, and which are pictures, is worked out once for each list the pane shows, and a step finds the next file beside the last: a step and Compare's step cost the same in a folder of thousands, and the filmstrip moves its ring without being given its files again.
       They are kept under a thirty-second of the Mac's memory, from 256 MB to 1 GB, the least recently used first out, half let go when macOS says memory is short and all when very short, as the other caches do.
       An animation (a GIF) plays; a kind ImageIO can't read is Quick Look's.
     - **Compare (C)**: the picture shown stays on the left as the select, and the next picture shows on the right as the candidate (the owner, 2026-11-29);

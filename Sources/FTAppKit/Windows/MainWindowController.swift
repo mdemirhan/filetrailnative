@@ -304,6 +304,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var keptViewers: [ViewerPreference?] = []
     /// The viewer beside the list is asking whether to save its edits before it follows.
     var viewerAsking = false
+    /// The keys resolved from the overrides Settings → Shortcuts saved, with those overrides: resolved again only
+    /// once they change (`windowShortcuts`).
+    var keptShortcuts: (overrides: ShortcutOverrides, shortcuts: ResolvedShortcuts, display: ShortcutDisplay)?
     /// The file the second pane showed when ⌘\ closed it, for ⌘\ to bring back with it.
     var closedSecondViewer: ViewerPreference?
     var activePane: BrowserPane { panes[activePaneIndex] }

@@ -978,6 +978,44 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.isDirty)
         }
 
+        // Save File given a letter on its own: text being edited types the letter, as it does every viewer command's
+        // key; in Read the letter saves. The bar's keys follow each change made in Settings → Shortcuts.
+        @Test func saveFileOnALetterLeavesTheLetterToTextBeingEdited() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            tab.updatePreferences { $0.shortcutOverrides = ["saveViewerFile": ["S"]] }
+            let pane = tab.activePane
+            select(real(harness, "a.swift"), in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.isText })
+            tab.focusPane(pane)
+            #expect(viewer.keyLabel(.saveViewerFile) == "S")
+            let window = try #require(tab.window)
+            // As the app hands a key over: the window's key equivalents first, then the key to what has the keyboard.
+            func press(_ key: String, _ keyCode: UInt16) throws {
+                let event = try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                        windowNumber: window.windowNumber, context: nil, characters: key,
+                        charactersIgnoringModifiers: key, isARepeat: false, keyCode: keyCode))
+                if !window.performKeyEquivalent(with: event) { window.sendEvent(event) }
+            }
+            viewer.setEditing(true)
+            viewer.textView.setSelectedRange(NSRange(location: 0, length: 0))
+            try press("s", 1)
+            #expect(viewer.textView.string == "slet a = 1\n")
+            #expect(viewer.isDirty)
+            viewer.setEditing(false)
+            #expect(viewer.isDirty)
+            try press("s", 1)
+            #expect(!viewer.isDirty)
+            #expect(try String(contentsOfFile: real(harness, "a.swift"), encoding: .utf8) == "slet a = 1\n")
+            tab.updatePreferences { $0.shortcutOverrides = ["saveViewerFile": ["Cmd+Shift+S"]] }
+            #expect(viewer.keyLabel(.saveViewerFile) == "⇧⌘S")
+        }
+
         // → and ← step through the folder's files in Read, from the text and from a file Quick Look shows, before
         // the view with the keyboard can take them; in Edit they move the caret, and ⌥→ moves it by a word.
         @Test func arrowsStepTheFilesInReadAndMoveTheCaretInEdit() async throws {

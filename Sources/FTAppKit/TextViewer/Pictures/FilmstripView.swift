@@ -54,11 +54,23 @@ final class FilmstripView: NSView {
     /// Shows `items`, `current` ringed and brought on screen.
     func show(_ items: [FilmstripItem], current: Int?) {
         let changed = items != strip.items
-        if changed { strip.items = items }
+        if changed {
+            strip.items = items
+            listsShown += 1
+        }
         let moved = current != strip.current
         strip.current = current
         if changed { layoutStrip() }
         if changed || moved { bringCurrentOnScreen() }
+        strip.askForShown()
+    }
+
+    /// Rings `current` among the files shown already, brought on screen: a step costs the same in a folder of
+    /// thousands.
+    func ring(_ current: Int?) {
+        guard current != strip.current else { return }
+        strip.current = current
+        bringCurrentOnScreen()
         strip.askForShown()
     }
 
@@ -95,6 +107,8 @@ final class FilmstripView: NSView {
 
     /// The previews drawn, for a test.
     var previewCount: Int { strip.previews.count }
+    /// How many lists of files it was given, for a test: a step among the same files gives none.
+    private(set) var listsShown = 0
 }
 
 /// The strip itself: the places it shows, drawn in one pass, with their previews as they come.
@@ -112,6 +126,8 @@ private final class FilmstripStrip: NSView {
     }
     var onChoose: (Int) -> Void = { _ in }
     private(set) var previews: [String: NSImage] = [:]
+    /// The icons of the kinds of file in the strip, by extension.
+    private var icons: [String: NSImage] = [:]
     private var loads: [String: LoadHandle] = [:]
     /// Stands for this list of files in the previews' cache, which checks a preview against its file once for it.
     private var listing = NSObject()
@@ -164,10 +180,7 @@ private final class FilmstripStrip: NSView {
             let place = rect(of: index)
             guard place.intersects(dirtyRect) else { continue }
             let item = items[index]
-            let picture =
-                previews[item.path]
-                ?? NSWorkspace.shared.icon(
-                    for: UTType(filenameExtension: String(NodePath.extname(item.path).dropFirst())) ?? .data)
+            let picture = previews[item.path] ?? icon(of: item.path)
             let drawn = Self.fitted(picture.size, in: place.insetBy(dx: 3, dy: 3))
             picture.draw(in: drawn, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             if index == current {
@@ -187,6 +200,16 @@ private final class FilmstripStrip: NSView {
                 NSGraphicsContext.current?.cgContext.draw(dots, in: at)
             }
         }
+    }
+
+    /// The icon of a file's kind, drawn until its preview comes: looked up once for each extension, not for each place
+    /// each time the strip is drawn.
+    private func icon(of path: String) -> NSImage {
+        let fileExtension = String(NodePath.extname(path).dropFirst()).lowercased()
+        if let known = icons[fileExtension] { return known }
+        let icon = NSWorkspace.shared.icon(for: UTType(filenameExtension: fileExtension) ?? .data)
+        icons[fileExtension] = icon
+        return icon
     }
 
     /// `size` shrunk or grown to fit `rect`, in its middle.

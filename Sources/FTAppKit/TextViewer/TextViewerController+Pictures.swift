@@ -96,10 +96,16 @@ extension TextViewerController {
         pictures.prepareAhead(paths)
     }
 
-    /// The folder's files in the filmstrip, `current` ringed; none beside the list, where the list shows them.
-    func showFilmstrip(_ items: [FilmstripItem], current: Int?) {
-        pictures.filmstripApplies = mode == .inPlace && !items.isEmpty
-        pictures.showFilmstrip(items, current: current)
+    /// The folder's files in the filmstrip, `current` ringed; none beside the list, where the list shows them. A step
+    /// among the files it shows already moves its ring alone.
+    func showFilmstrip(_ folder: ViewerFolderFiles, current: Int?) {
+        pictures.filmstripApplies = mode == .inPlace && !folder.files.isEmpty
+        if filmstripFiles === folder {
+            pictures.stage.filmstrip.ring(current)
+        } else {
+            filmstripFiles = folder
+            pictures.showFilmstrip(folder.filmstripItems, current: current)
+        }
     }
 
     // MARK: The bar

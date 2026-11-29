@@ -367,12 +367,19 @@ extension ExplorerWindowlessTests {
                 strip.items.map(\.path) == ["a.jpg", "b.jpg", "c.jpg", "note.txt"].map { real(harness, $0) },
                 "\(strip.items.map { NodePath.basename($0.path) })")
             #expect(strip.current == 0)
+            let lists = strip.listsShown
             strip.onChoose(2)
             #expect(
                 await waitUntil {
                     viewer.path == real(harness, "c.jpg") && strip.current == 2 && viewer.pictures.main.drawn != nil
                 })
             #expect(tab.activePane.content.selection.paths == [real(harness, "c.jpg")])
+            // A step among the same files moves the ring alone; another list of files is shown anew.
+            #expect(strip.listsShown == lists)
+            try TestPictures.writeJPEG(width: 200, height: 150, color: .blue, to: harness.folder.appending("b2.jpg"))
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await waitUntil { strip.items.contains { $0.path == real(harness, "b2.jpg") } })
+            #expect(strip.listsShown > lists && strip.current == 3)
             try press("f", 3, in: tab)
             #expect(strip.isHidden && !tab.preferences.textViewerSettings.pictureTools.filmstrip)
             try press("f", 3, in: tab)

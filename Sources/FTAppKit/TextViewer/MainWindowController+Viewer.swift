@@ -54,12 +54,11 @@ extension MainWindowController {
         guard let pane = panes.first(where: { $0.viewer?.mode == .inPlace && $0.viewer === commandViewer }),
             let viewer = pane.viewer, let path = viewer.path
         else { return }
+        let folder = folderFiles(of: pane)
         // In Compare the candidate steps through the folder's pictures; the select stays.
         if let candidate = viewer.comparePath {
-            let pictures = pictureFiles(of: pane)
-            guard let index = pictures.firstIndex(where: { samePath($0, candidate) }), pictures.count > 1 else {
-                return
-            }
+            let pictures = folder.pictures
+            guard let index = folder.place(of: candidate, amongPictures: true), pictures.count > 1 else { return }
             var next = pictures[(index + step + pictures.count) % pictures.count]
             // Past the select, which is on the left already.
             if samePath(next, path), pictures.count > 2 {
@@ -68,8 +67,8 @@ extension MainWindowController {
             showCandidate(next, in: viewer, of: pane, forward: step > 0)
             return
         }
-        let files = viewableFiles(of: pane)
-        guard let index = files.firstIndex(where: { samePath($0, path) }), files.count > 1 else { return }
+        let files = folder.files
+        guard let index = folder.place(of: path), files.count > 1 else { return }
         showInPlace(files[(index + step + files.count) % files.count], in: viewer, of: pane, forward: step > 0)
     }
 
@@ -94,37 +93,33 @@ extension MainWindowController {
     }
 
     func viewableFiles(of pane: BrowserPane) -> [String] {
-        viewableEntries(of: pane).map(\.path)
+        folderFiles(of: pane).files
     }
 
-    private func viewableEntries(of pane: BrowserPane) -> [DirectoryEntry] {
-        // What the list shows, in its order: a file the filter hides would be selected, and selecting it takes the
-        // filter away. An alias not looked up yet is stepped to as well: the viewer says so if it leads to a folder.
-        pane.content.entries.filter { $0.kind.isViewableFile || $0.kind == .alias }
-    }
-
-    /// The folder's pictures, as the list shows them: what Compare steps through.
-    private func pictureFiles(of pane: BrowserPane) -> [String] {
-        viewableFiles(of: pane).filter { PictureReader.isPicture(extension: String(NodePath.extname($0).dropFirst())) }
+    /// The files of the folder `pane` lists that a viewer steps through, and its pictures among them: kept by the
+    /// pane's viewer, and worked out again only once the list is another, so a step costs the same in a folder of
+    /// thousands as in one of ten.
+    private func folderFiles(of pane: BrowserPane) -> ViewerFolderFiles {
+        let list = pane.content.entries
+        if let kept = pane.viewer?.folderFiles, kept.isOf(list) { return kept }
+        let made = ViewerFolderFiles(list)
+        pane.viewer?.folderFiles = made
+        return made
     }
 
     /// The file's place among the folder's files, the files on either side made ahead, and the filmstrip: of
     /// Compare's candidate while it compares. `forward`: the last step went to the next file, whose next is made
     /// first.
     private func updatePosition(of viewer: TextViewerController, in pane: BrowserPane, forward: Bool = true) {
-        let entries = viewableEntries(of: pane)
-        let files = entries.map(\.path)
-        let shown = viewer.comparePath ?? viewer.path
-        let index = shown.flatMap { shown in files.firstIndex { samePath($0, shown) } }
+        let folder = folderFiles(of: pane)
+        let files = folder.files
+        let index = (viewer.comparePath ?? viewer.path).flatMap { folder.place(of: $0) }
         viewer.position = index.map { ($0, files.count) }
         guard viewer.mode == .inPlace else { return }
         viewer.prepareAhead(
             index.map { PictureNeighbours.around($0, count: files.count, forward: forward) }?
                 .map { files[$0] } ?? [])
-        viewer.showFilmstrip(
-            entries.map {
-                FilmstripItem(path: $0.path, kind: $0.iconEntry.kind, tagColors: $0.tagColors ?? [])
-            }, current: index)
+        viewer.showFilmstrip(folder, current: index)
         viewer.labelPicture()
     }
 
@@ -134,9 +129,7 @@ extension MainWindowController {
         guard files.indices.contains(index), let path = viewer.path else { return }
         let chosen = files[index]
         if viewer.isComparing {
-            guard PictureReader.isPicture(extension: String(NodePath.extname(chosen).dropFirst())),
-                !samePath(chosen, path)
-            else { return NSSound.beep() }
+            guard PictureReader.isPicture(path: chosen), !samePath(chosen, path) else { return NSSound.beep() }
             showCandidate(chosen, in: viewer, of: pane, forward: true)
         } else if !samePath(chosen, path) {
             showInPlace(chosen, in: viewer, of: pane, forward: true)
@@ -152,9 +145,10 @@ extension MainWindowController {
             updatePosition(of: viewer, in: pane)
             return
         }
-        let pictures = pictureFiles(of: pane)
+        let folder = folderFiles(of: pane)
+        let pictures = folder.pictures
         guard pictures.count > 1 else { return NSSound.beep() }
-        let index = pictures.firstIndex { samePath($0, path) } ?? -1
+        let index = folder.place(of: path, amongPictures: true) ?? -1
         let candidate = pictures[(index + 1) % pictures.count]
         viewer.beginCompare(candidate: candidate)
         pane.content.select(paths: [candidate])
@@ -182,14 +176,15 @@ extension MainWindowController {
             guard await viewer.confirmLeave(), let self, pane.viewer === viewer else { return }
             if viewer.isComparing {
                 // The candidate goes; the next picture takes its place, or Compare ends with none left to compare.
-                if self.pictureFiles(of: pane).count > 2 {
+                if self.folderFiles(of: pane).pictures.count > 2 {
                     self.stepFile(by: 1)
                 } else {
                     viewer.endCompare()
                 }
             } else {
-                let files = self.viewableFiles(of: pane)
-                if let index = files.firstIndex(where: { samePath($0, target) }), files.count > 1 {
+                let folder = self.folderFiles(of: pane)
+                let files = folder.files
+                if let index = folder.place(of: target), files.count > 1 {
                     let next = files[(index + 1) % files.count]
                     pane.content.select(paths: [next])
                     pane.navigationHistory.record(next, mode: .replace)
@@ -581,7 +576,7 @@ extension MainWindowController {
                 return nil
             }
             // The viewer's own letters and arrows too, which are no other command's.
-            return ShortcutCommands.resolve(self.preferences.shortcutOverrides).viewerCommand(pressed: pressed)
+            return self.windowShortcuts.shortcuts.viewerCommand(pressed: pressed)
         }
         viewer.pictureBackground = preferences.pictureBackground
         viewer.onBackgroundChange = { [weak self] background in
@@ -594,7 +589,7 @@ extension MainWindowController {
         }
         viewer.canCompare = { [weak self, weak pane] in
             guard let self, let pane else { return false }
-            return self.pictureFiles(of: pane).count > 1
+            return self.folderFiles(of: pane).pictures.count > 1
         }
         viewer.onFilmstripChoice = { [weak self, weak pane, weak viewer] index in
             guard let self, let pane, let viewer, pane.viewer === viewer else { return }
@@ -606,7 +601,7 @@ extension MainWindowController {
         }
         viewer.keyLabel = { [weak self] id in
             guard let self else { return nil }
-            return ShortcutDisplay(shortcuts: ShortcutCommands.resolve(self.preferences.shortcutOverrides)).label(id)
+            return self.windowShortcuts.display.label(id)
         }
         pane.viewer = viewer
         pane.content.showViewer(viewer.view) { [weak viewer] in viewer?.keyboardView }
@@ -674,6 +669,18 @@ extension MainWindowController {
 
     var activePaneShowsFile: Bool { activePane.viewer != nil }
 
+    /// The keys every command has, as Settings → Shortcuts sets them, and as the menus write them: resolved once for
+    /// each change of what was set, as every key pressed while a viewer is on screen asks for them, and its bar and
+    /// its menu for each of their keys.
+    var windowShortcuts: (shortcuts: ResolvedShortcuts, display: ShortcutDisplay) {
+        let overrides = preferences.shortcutOverrides
+        if let kept = keptShortcuts, kept.overrides == overrides { return (kept.shortcuts, kept.display) }
+        let shortcuts = ShortcutCommands.resolve(overrides)
+        let display = ShortcutDisplay(shortcuts: shortcuts)
+        keptShortcuts = (overrides, shortcuts, display)
+        return (shortcuts, display)
+    }
+
     /// A key for a PDF or Quick Look's preview a viewer shows with the keyboard in it, taken before the view with the
     /// keyboard sees it (`TextViewerController.pagesKey`).
     func viewerPagesKey(_ event: NSEvent) -> Bool {
@@ -687,8 +694,7 @@ extension MainWindowController {
     private func viewerTagKey(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown, let viewer = panes.first(where: { $0.viewer?.hasKeyboard == true })?.viewer,
             let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
-            let command = ShortcutCommands.resolve(preferences.shortcutOverrides).command(pressed: pressed),
-            TagKeys.slot(of: command) != nil
+            let command = windowShortcuts.shortcuts.command(pressed: pressed), TagKeys.slot(of: command) != nil
         else { return false }
         if let text = viewer.view.window?.firstResponder as? NSTextView, text.isEditable,
             event.modifierFlags.intersection([.command, .control]).isEmpty
@@ -726,7 +732,7 @@ extension MainWindowController {
     func saveViewerKey(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown, !isDialogOpen,
             let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
-            ShortcutCommands.resolve(preferences.shortcutOverrides).command(pressed: pressed) == .saveViewerFile
+            windowShortcuts.shortcuts.command(pressed: pressed) == .saveViewerFile
         else { return false }
         guard let viewer = activePane.viewer, viewer.isDirty else { return false }
         viewer.save()
@@ -895,6 +901,64 @@ extension MainWindowController {
         case (let path?, let shown?): samePath(path, shown)
         default: false
         }
+    }
+}
+
+/// The files of a folder a viewer in place steps through, as its list shows them, and the pictures among them, which
+/// Compare steps through: worked out once for each list, so that a step, Compare's step and the bar's state cost the
+/// same in a folder of thousands as in one of ten.
+@MainActor
+final class ViewerFolderFiles {
+    /// The list they were worked out from, kept so that a list made anew is told apart from it (`isOf`).
+    private let list: [DirectoryEntry]
+    /// What the list shows, in its order, but folders: a file the filter hides would be selected, and selecting it
+    /// takes the filter away. An alias not looked up yet is stepped to as well: the viewer says so if it leads to a
+    /// folder.
+    let entries: [DirectoryEntry]
+    let files: [String]
+    /// The pictures among `files`, in their order.
+    private(set) lazy var pictures: [String] = files.filter(PictureReader.isPicture(path:))
+    /// What the filmstrip shows of each file.
+    private(set) lazy var filmstripItems: [FilmstripItem] = entries.map {
+        FilmstripItem(path: $0.path, kind: $0.iconEntry.kind, tagColors: $0.tagColors ?? [])
+    }
+    /// Where the last file and the last picture looked for were: a step finds the next one beside it.
+    private var lastFile: Int?
+    private var lastPicture: Int?
+
+    init(_ list: [DirectoryEntry]) {
+        self.list = list
+        entries = list.filter { $0.kind.isViewableFile || $0.kind == .alias }
+        files = entries.map(\.path)
+    }
+
+    /// Whether these were worked out from `other`: the same array, not merely an equal one, which takes no longer to
+    /// tell for thousands of files than for one. A list changed in any way is another array, since this one holds on
+    /// to the one it was made from, and an array shared can't be changed in place.
+    func isOf(_ other: [DirectoryEntry]) -> Bool {
+        list.count == other.count
+            && list.withUnsafeBufferPointer { kept in
+                other.withUnsafeBufferPointer { kept.baseAddress == $0.baseAddress }
+            }
+    }
+
+    /// The place of `path` among the files, or among the pictures: looked for first where the last one found was and
+    /// two places either side of it, where a step goes, then through them all.
+    func place(of path: String, amongPictures: Bool = false) -> Int? {
+        let found = Self.place(
+            of: path, in: amongPictures ? pictures : files, near: amongPictures ? lastPicture : lastFile)
+        if amongPictures { lastPicture = found } else { lastFile = found }
+        return found
+    }
+
+    private static func place(of path: String, in paths: [String], near: Int?) -> Int? {
+        if let near, !paths.isEmpty {
+            for offset in [0, 1, -1, 2, -2] {
+                let index = ((near + offset) % paths.count + paths.count) % paths.count
+                if samePath(paths[index], path) { return index }
+            }
+        }
+        return paths.firstIndex { samePath($0, path) }
     }
 }
 

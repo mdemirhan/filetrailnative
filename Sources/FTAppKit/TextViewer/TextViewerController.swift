@@ -37,6 +37,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var position: (index: Int, count: Int)? {
         didSet { refreshChrome() }
     }
+    /// The folder's files this viewer steps through, kept for the list they were worked out from (`ViewerFolderFiles`).
+    var folderFiles: ViewerFolderFiles?
+    /// The folder's files the filmstrip shows: a step among the same files moves its ring only.
+    weak var filmstripFiles: ViewerFolderFiles?
     var settings: TextViewerSettings {
         didSet {
             guard settings != oldValue else { return }
@@ -103,6 +107,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private var indentation: Indentation?
     private var knownModified: Date?
     private var loadNumber = 0
+    /// Counts what `changedOnDisk` asked of the disk: only the last answer is taken.
+    private var diskChecks = 0
     private var stopWatching: (@Sendable () -> Void)?
     private var themeObservation: AppearanceModel.Observation?
 
@@ -1237,12 +1243,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return keyStaysWithText(event) ? nil : step
     }
 
-    /// ⌘S, ⌘F, and for a file in place Next File and Previous File, while the keyboard is in the viewer.
+    /// ⌘S, ⌘F, and for a file in place Next File and Previous File, while the keyboard is in the viewer. Save File's
+    /// key, which may be a letter on its own, stays with text being edited that types it, as every viewer command's
+    /// does.
     private func handleKey(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
         let command = commandForKey(event)
-        if command == .saveViewerFile {
+        if command == .saveViewerFile, !keyStaysWithText(event) {
             if isDirty { save() } else { NSSound.beep() }
             return true
         }
@@ -1402,18 +1410,72 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         name.precomposedStringWithCanonicalMapping.lowercased()
     }
 
-    /// Something changed in the file's folder: the file changed where it is, was moved or renamed, or went.
+    /// Something changed in the file's folder, or its watch began, as it does for each file shown: the file changed
+    /// where it is, was moved or renamed, or went. The disk is asked off the main thread, as a step through a
+    /// folder on a slow disk or a server would otherwise wait for it; only the last answer asked for is taken.
     private func changedOnDisk() {
         guard let path = filePath else { return }
-        guard access(path, F_OK) == 0 else {
-            fileLeft(path)
+        diskChecks += 1
+        let number = diskChecks
+        let identity = file?.identity
+        let wasGone = gone != nil
+        let trash = Self.trash
+        Task { [weak self] in
+            let check = await BlockingWork.run {
+                DiskCheck(path, identity: identity, wasGone: wasGone, trash: trash)
+            }
+            guard let self, number == self.diskChecks, self.filePath.map({ samePath($0, path) }) == true else {
+                return
+            }
+            // Gone or back meanwhile, by a write of this app's (`follow`): asked again as it stands now.
+            guard (self.gone != nil) == wasGone else { return self.changedOnDisk() }
+            self.changedOnDisk(path, check)
+        }
+    }
+
+    /// What the disk says of the file shown, read off the main thread for `changedOnDisk`.
+    private struct DiskCheck: Sendable {
+        var exists: Bool
+        /// The name the disk has for it now, for one that is there.
+        var named: String?
+        var modified: Date?
+        /// For one no longer there, where it is found by what it is, and whether that is in the Trash.
+        var found: String?
+        var foundInTrash = false
+        /// For one there again after it went, what it is now.
+        var identity: ViewerFileIdentity?
+
+        nonisolated init(_ path: String, identity: ViewerFileIdentity?, wasGone: Bool, trash: TrashFolders) {
+            exists = access(path, F_OK) == 0
+            guard exists else {
+                found = identity?.currentPath
+                foundInTrash = found.map(trash.holds) == true
+                return
+            }
+            if wasGone {
+                self.identity = ViewerFileIdentity(path: path)
+                return
+            }
+            // Renamed to another spelling of its name (its letter case, the way its accents are stored): the path
+            // still opens it on a disk that ignores those, so the disk is asked how it names the file now.
+            named = DiskPath(path).namedAsOnDisk().string
+            modified =
+                (try? DiskPath(path).url(isDirectory: false).resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate
+        }
+    }
+
+    /// What `changedOnDisk` found of the file shown at `path`.
+    private func changedOnDisk(_ path: String, _ check: DiskCheck) {
+        guard check.exists else {
+            fileLeft(path, found: check.found, inTrash: check.foundInTrash)
             return
         }
         if gone != nil {
             // A file is there again (Undo of Move to Trash, another app writing it anew): it is the file shown, as
             // the disk has it now.
             gone = nil
-            file?.identity = ViewerFileIdentity(path: path)
+            file?.identity = check.identity
             refreshChrome()
             if isDirty {
                 knownModified = nil
@@ -1424,18 +1486,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             }
             return
         }
-        // Renamed to another spelling of its name (its letter case, the way its accents are stored): the path still
-        // opens it on a disk that ignores those, so the disk is asked how it names the file now.
-        let named = DiskPath(path).namedAsOnDisk().string
-        if !samePath(named, path) {
+        if let named = check.named, !samePath(named, path) {
             fileMoved(from: path, to: named)
             return
         }
-        let url = DiskPath(path).url(isDirectory: false)
-        let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-        guard modified != knownModified else { return }
+        guard check.modified != knownModified else { return }
         if isDirty {
-            knownModified = modified
+            knownModified = check.modified
             conflictBar.show(.changed)
             view.needsLayout = true
         } else {
@@ -1446,15 +1503,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// The Trash folders, to tell a file moved to the Trash from one moved elsewhere.
     private static let trash = TrashFolders()
 
-    /// Nothing is at the file's path any more: it is found where it was moved or renamed to, or it went. One that went
-    /// keeps its edits on screen, if it has any; without, the viewer says so.
-    private func fileLeft(_ path: String) {
-        let found = file?.identity?.currentPath
-        if let found, !samePath(found, path), !Self.trash.holds(found) {
+    /// Nothing is at the file's path any more: it is found where it was moved or renamed to (`found`, by what it is),
+    /// or it went. One that went keeps its edits on screen, if it has any; without, the viewer says so.
+    private func fileLeft(_ path: String, found: String?, inTrash: Bool) {
+        if let found, !samePath(found, path), !inTrash {
             fileMoved(from: path, to: found)
             return
         }
-        let how: GoneFile = found.map(Self.trash.holds) == true ? .trashed : .missing
+        let how: GoneFile = inTrash ? .trashed : .missing
         guard gone != how else { return }
         gone = how
         let title = Self.goneTitle(how, fileName ?? "")

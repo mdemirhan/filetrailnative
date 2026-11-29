@@ -20,6 +20,28 @@ struct PictureVersions: @unchecked Sendable {
     /// Neither the picture nor the embedded JPEG could be made: not a picture the viewer reads.
     var isUnreadable: Bool { headerTried && header == nil }
 
+    /// What `made`, the work of one job begun from an earlier copy of these, adds to them: each part it tried that
+    /// these haven't. Two jobs for one file (its embedded JPEG asked for while the RAW renders) each start from what
+    /// was kept when they began, and the one that ends last would otherwise drop what the other made.
+    func adding(_ made: PictureVersions) -> PictureVersions {
+        var merged = self
+        if made.headerTried, !headerTried {
+            merged.header = made.header
+            merged.headerTried = true
+            merged.modified = made.modified
+            merged.longestSide = made.longestSide
+        }
+        if made.embeddedTried, !embeddedTried {
+            merged.embedded = made.embedded
+            merged.embeddedTried = true
+        }
+        if made.renderTried, !renderTried {
+            merged.rendered = made.rendered
+            merged.renderTried = true
+        }
+        return merged
+    }
+
     /// What it costs in memory.
     var bytes: Int { (embedded?.bytes ?? 0) + (rendered?.bytes ?? 0) }
 }
@@ -33,6 +55,57 @@ enum PictureWork {
     {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: qos).async { continuation.resume(returning: work()) }
+        }
+    }
+}
+
+/// Work for one picture shown of which only the latest asked for matters (the part shown at its own pixels, the
+/// histogram and the warnings): one runs at a time, and one asked for while it runs waits in place of any that waited
+/// before it. Work begun can't be stopped part way (Core Image's rendering of a RAW, a picture decoded whole), so a
+/// pan with pauses at 100% renders one part and the last asked for, not one for each pause side by side.
+@MainActor
+final class LatestWork {
+    /// The work: run off the main thread by `PictureWork`, then `isCurrent` says whether its answer is still wanted:
+    /// false once `cancel` was called after it was asked for.
+    typealias Work = @MainActor (_ isCurrent: @escaping @MainActor () -> Bool) async -> Void
+
+    private var running = false
+    private var waiting: Work?
+    /// Counts the cancels: work asked for before the last is no longer wanted.
+    private var era = 0
+    /// How many have been started, for a test.
+    private(set) var startedCount = 0
+
+    /// Whether work runs or waits, for a test.
+    var isBusy: Bool { running || waiting != nil }
+
+    /// Runs `work` now, or once what runs ends, in place of any waiting.
+    func run(_ work: @escaping Work) {
+        if running {
+            waiting = work
+        } else {
+            start(work)
+        }
+    }
+
+    /// What waits is dropped, and what runs is no longer wanted.
+    func cancel() {
+        waiting = nil
+        era += 1
+    }
+
+    private func start(_ work: @escaping Work) {
+        running = true
+        startedCount += 1
+        let era = self.era
+        Task { [weak self] in
+            await work { [weak self] in self?.era == era }
+            guard let self else { return }
+            self.running = false
+            if let next = self.waiting {
+                self.waiting = nil
+                self.start(next)
+            }
         }
     }
 }
@@ -89,12 +162,21 @@ final class PictureLoader {
         let generation: Int
     }
 
-    private enum Step: Equatable { case first, render }
+    /// The two steps of a picture's work: its header with a RAW's embedded JPEG or any other picture decoded; a RAW
+    /// rendered.
+    enum Step: Equatable, Sendable { case first, render }
+
+    /// Does a step of the work, off the main thread (`PictureLoader.work`; a test's own).
+    typealias Work =
+        @Sendable (_ step: Step, _ path: String, _ wants: PictureWants, _ kept: PictureVersions) ->
+        PictureVersions
+    private let work: Work
 
     init(
         memoryLimit: Int = PictureLoader.memoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory),
-        pressure: MemoryPressure = .shared
+        pressure: MemoryPressure = .shared, work: @escaping Work = PictureLoader.work
     ) {
+        self.work = work
         cache = CostLimitedCache(costLimit: memoryLimit, freeLimit: 256) { $0.bytes }
         pressure.subscribe(self) { [weak self] level in self?.cache.relieve(level) }
     }
@@ -207,9 +289,10 @@ final class PictureLoader {
             pending.remove(at: index)
             running.append(job)
             let kept = cache.peek(job.path) ?? PictureVersions()
+            let work = work
             Task { [weak self] in
                 let made = await PictureWork.run(qos: job.ahead ? .utility : .userInitiated) {
-                    Self.work(job.step, path: job.path, wants: job.wants, kept: kept)
+                    work(job.step, job.path, job.wants, kept)
                 }
                 self?.finished(job, made)
             }
@@ -229,6 +312,8 @@ final class PictureLoader {
             pump()
             return
         }
+        // Another job for the file may have ended while this one ran: what each made is kept.
+        let made = cache.peek(job.path)?.adding(made) ?? made
         cache.write(made, for: job.path)
         for listener in (listeners[job.path] ?? [:]).values { listener(made) }
         // The RAW's own rendering, after the embedded JPEG has been shown.
@@ -240,7 +325,7 @@ final class PictureLoader {
 
     /// One step of the work, off the main thread: the header with a RAW's embedded JPEG or any other picture
     /// decoded; or a RAW rendered.
-    nonisolated private static func work(
+    @Sendable nonisolated static func work(
         _ step: Step, path: String, wants: PictureWants, kept: PictureVersions
     ) -> PictureVersions {
         var made = kept

@@ -8,6 +8,14 @@ import Testing
 
 @testable import FTAppKit
 
+/// Holds back work off the main thread until opened.
+private final class Gate: @unchecked Sendable {
+    private let semaphore = DispatchSemaphore(value: 0)
+
+    func wait() { semaphore.wait() }
+    func open() { semaphore.signal() }
+}
+
 @MainActor
 @Suite struct PictureLoaderTests {
     private static let screen = CGSize(width: 1600, height: 1000)
@@ -155,6 +163,142 @@ import Testing
         #expect(made.header?.pixelSize == CGSize(width: 640, height: 480))
         #expect(near(color(made.embedded), .red))
         #expect(made.rendered == nil)
+    }
+
+    // A RAW's embedded JPEG asked for while the RAW renders: the two run side by side, each from what was kept when it
+    // began, and whichever ends last keeps what the other made.
+    @Test func twoJobsForOneFileKeepWhatEachMade() async throws {
+        let image = try #require(TestPictures.image(width: 8, height: 8, color: .red))
+        let picture = DecodedPicture(image: image, isHDR: false)
+        let rendering = Gate()
+        let work: PictureLoader.Work = { step, _, wants, kept in
+            var made = kept
+            switch step {
+            case .first:
+                let header = PictureHeader(pixelSize: CGSize(width: 8, height: 8), isRaw: true)
+                made.header = header
+                made.headerTried = true
+                made.longestSide = PictureLoader.longestSide(header, room: wants.room)
+                if wants.embedded {
+                    made.embedded = picture
+                    made.embeddedTried = true
+                }
+            case .render:
+                rendering.wait()
+                made.rendered = picture
+                made.renderTried = true
+            }
+            return made
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        let path = "/shot.dng"
+        // RAW Only: the header, then the RAW rendered, which is held back.
+        loader.load(path, wants: wants(embedded: false), ahead: false)
+        #expect(await waitUntil { loader.versions(of: path)?.headerTried == true && loader.workCount == 1 })
+        // J: the embedded JPEG, made while the RAW still renders.
+        loader.load(path, wants: wants(), ahead: false)
+        #expect(await waitUntil { loader.versions(of: path)?.embedded != nil })
+        rendering.open()
+        #expect(await waitUntil { loader.versions(of: path)?.renderTried == true })
+        let kept = try #require(loader.versions(of: path))
+        #expect(kept.embedded != nil && kept.embeddedTried)
+        #expect(kept.rendered != nil)
+    }
+
+    // Work of which only the latest matters: one runs at a time, the last asked for waits in place of the others, and
+    // what was asked before a cancel is no longer wanted.
+    @Test func latestWorkRunsOneAtATimeAndTheLastAskedFor() async throws {
+        let work = LatestWork()
+        let first = Gate()
+        var ran: [Int] = []
+        var taken: [Int] = []
+        func ask(_ number: Int, _ gate: Gate? = nil) {
+            work.run { isCurrent in
+                ran.append(number)
+                await PictureWork.run { gate?.wait() }
+                if isCurrent() { taken.append(number) }
+            }
+        }
+        ask(1, first)
+        for number in 2...5 { ask(number) }
+        #expect(work.startedCount == 1)
+        first.open()
+        #expect(await waitUntil { !work.isBusy })
+        // The first, which had begun, and the last asked for; none of those between.
+        #expect(ran == [1, 5] && taken == [1, 5])
+        let second = Gate()
+        ask(6, second)
+        ask(7)
+        work.cancel()
+        second.open()
+        #expect(await waitUntil { !work.isBusy })
+        // Asked before the cancel: what ran is dropped, and what waited never runs.
+        #expect(ran == [1, 5, 6] && taken == [1, 5])
+    }
+
+    // The folder's files a viewer steps through: worked out from a list, kept for that list only, its pictures among
+    // them, each file found beside the last one found and anywhere else.
+    @Test func theFolderFilesAreKeptForTheirListAndFoundBesideTheLast() {
+        var list = ["a.jpg", "notes.txt", "b.dng", "c.png", "Sub"].map { name in
+            ContentModelTests.entry(name, kind: name == "Sub" ? .directory : .file)
+        }
+        let folder = ViewerFolderFiles(list)
+        #expect(folder.files == ["/f/a.jpg", "/f/notes.txt", "/f/b.dng", "/f/c.png"])
+        #expect(folder.pictures == ["/f/a.jpg", "/f/b.dng", "/f/c.png"])
+        #expect(folder.isOf(list))
+        let copy = list
+        #expect(folder.isOf(copy))
+        // A list changed, even to one equal to it, is another.
+        list[0] = ContentModelTests.entry("a.jpg")
+        #expect(!folder.isOf(list))
+        #expect(!folder.isOf(Array(copy.reversed())))
+        #expect(folder.place(of: "/f/c.png") == 3)
+        #expect(folder.place(of: "/f/a.jpg") == 0)
+        #expect(folder.place(of: "/f/b.dng", amongPictures: true) == 1)
+        #expect(folder.place(of: "/f/notes.txt", amongPictures: true) == nil)
+        #expect(folder.place(of: "/f/gone.jpg") == nil)
+        // Told apart by its bytes, as two spellings of an accent are two files.
+        let accented = ViewerFolderFiles([ContentModelTests.entry("e\u{301}.jpg")])
+        #expect(accented.place(of: "/f/\u{E9}.jpg") == nil)
+    }
+
+    // A step through a folder of thousands finds the next file beside the last, the list told apart without going
+    // through it: a thousand steps cost less than working the files out once, which a step did before.
+    @Test func aStepCostsTheSameInAFolderOfThousands() {
+        let list = (0..<5_000).map { ContentModelTests.entry("IMG_\($0).\($0 % 3 == 0 ? "dng" : "jpg")") }
+        let (folder, once) = CPUTime.measureThread { () -> ViewerFolderFiles in
+            let folder = ViewerFolderFiles(list)
+            _ = folder.pictures
+            return folder
+        }
+        let (found, steps) = CPUTime.measureThread { () -> Int in
+            var found = 0
+            for step in 0..<1_000 where folder.isOf(list) {
+                if folder.place(of: folder.files[step]) == step { found += 1 }
+                if folder.place(of: folder.pictures[step], amongPictures: true) == step { found += 1 }
+            }
+            return found
+        }
+        #expect(found == 2_000)
+        #expect(steps < once, "a thousand steps \(steps) s, once \(once) s")
+    }
+
+    // The lens: trimmed, and a blank one in EXIF gives way to the one in EXIF's auxiliary dictionary.
+    @Test func aBlankLensGivesWayToTheAuxiliaryOne() {
+        let blank = PictureReader.facts([
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifLensModel: "  "] as [CFString: Any],
+            kCGImagePropertyExifAuxDictionary: [kCGImagePropertyExifAuxLensModel: " NIKKOR Z 24-70mm f/4 S "]
+                as [CFString: Any],
+        ])
+        #expect(blank.lens == "NIKKOR Z 24-70mm f/4 S")
+        let named = PictureReader.facts([
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifLensModel: "XF35mmF1.4 R\n"] as [CFString: Any]
+        ])
+        #expect(named.lens == "XF35mmF1.4 R")
+        let none = PictureReader.facts([
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifLensModel: ""] as [CFString: Any]
+        ])
+        #expect(none.lens == nil)
     }
 
     // The histogram and the warnings read the picture as it is drawn.

@@ -38,8 +38,12 @@ final class PictureSlot {
     private var opening: (fit: ViewerImageView.Fit, scale: CGFloat)?
     /// The version drawn now.
     private(set) var drawn: DecodedPicture?
-    private var detailTask: Task<Void, Never>?
-    private var analysisTask: Task<Void, Never>?
+    /// The part at its own pixels, and the histogram and the warnings: one of each made at a time, the latest asked
+    /// for waiting (`LatestWork`).
+    private let detailWork = LatestWork()
+    private let analysisWork = LatestWork()
+    /// The part last asked for at its own pixels, and of which version drawn.
+    private var detailAsked: (rect: CGRect, image: CGImage)?
     /// What the tools read of the version drawn, and which version that was.
     private(set) var analysis: PictureAnalysis?
     private var analysed: (image: ObjectIdentifier, marks: Bool)?
@@ -74,8 +78,9 @@ final class PictureSlot {
     ) {
         if let old = self.path { loader.stopListening(old, token) }
         token = nil
-        detailTask?.cancel()
-        analysisTask?.cancel()
+        detailWork.cancel()
+        detailAsked = nil
+        analysisWork.cancel()
         analysis = nil
         analysed = nil
         self.rawFiles = rawFiles
@@ -206,6 +211,8 @@ final class PictureSlot {
         let visible = imageView.visiblePixelRect
         guard !visible.isEmpty else { return }
         if let detail = imageView.detailRect, detail.contains(visible) { return }
+        // Asked for already, of the picture drawn: it is on its way.
+        if let asked = detailAsked, asked.image === drawn.image, asked.rect.contains(visible) { return }
         let whole = CGRect(origin: .zero, size: header.pixelSize)
         // A quarter of the part shown more on each side, so a small move needs nothing new.
         let wanted =
@@ -213,12 +220,10 @@ final class PictureSlot {
             ? visible.insetBy(dx: -visible.width / 4, dy: -visible.height / 4).intersection(whole) : whole
         let url = DiskPath(path).url(isDirectory: false)
         let hdr = drawn.isHDR
-        detailTask?.cancel()
-        detailTask = Task { [weak self] in
+        detailAsked = (wanted, drawn.image)
+        detailWork.run { [weak self] isCurrent in
             let part = await PictureWork.run { PictureReader.part(url, header: header, rect: wanted, hdr: hdr) }
-            guard !Task.isCancelled, let self, self.path == path, self.drawn?.image === drawn.image, let part else {
-                return
-            }
+            guard isCurrent(), let self, self.path == path, self.drawn?.image === drawn.image, let part else { return }
             self.imageView.setDetail(part, rect: wanted.integral)
         }
     }
@@ -241,10 +246,9 @@ final class PictureSlot {
         let withMarks = tools.exposureWarnings
         let image = drawn.image
         let picture = drawn
-        analysisTask?.cancel()
-        analysisTask = Task { [weak self] in
+        analysisWork.run { [weak self] isCurrent in
             let made = await PictureWork.run { PictureAnalysis.of(picture.image, withMarks: withMarks) }
-            guard !Task.isCancelled, let self, self.drawn?.image === image else { return }
+            guard isCurrent(), let self, self.drawn?.image === image else { return }
             self.analysis = made
             self.analysed = (id, withMarks)
             self.showAnalysis()

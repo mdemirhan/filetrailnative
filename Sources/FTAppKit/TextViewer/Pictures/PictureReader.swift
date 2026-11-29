@@ -2,6 +2,7 @@
 // screen's size, and a part of it at its own pixels
 import AppKit
 import CoreImage
+import FTFileSystem
 import FTFoundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -45,9 +46,15 @@ enum PictureReader {
 
     private static var sourceOptions: CFDictionary { [kCGImageSourceShouldCache: false] as CFDictionary }
 
-    /// Whether a file of this extension is a picture the viewer shows.
+    /// Whether a file of this extension is a picture the viewer shows: the system is asked once for each extension
+    /// (`PreviewFacts.kind`), as Compare and the files made ahead ask for every file of a folder.
     static func isPicture(extension ext: String) -> Bool {
-        UTType(filenameExtension: ext)?.conforms(to: .image) == true
+        PreviewFacts.kind(ofExtension: ext) == .picture
+    }
+
+    /// Whether the file at `path` is a picture the viewer shows, by its extension.
+    static func isPicture(path: String) -> Bool {
+        isPicture(extension: String(NodePath.extname(path).dropFirst()))
     }
 
     /// Whether a file of this extension is a camera's RAW file.
@@ -109,10 +116,16 @@ enum PictureReader {
         let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
         let aux = properties[kCGImagePropertyExifAuxDictionary] as? [CFString: Any] ?? [:]
         func number(_ value: Any?) -> Double? { (value as? NSNumber)?.doubleValue }
+        // Trimmed, and nil where it is empty, as the Info panel reads it: a camera that writes the field empty or
+        // blank names its lens only in EXIF's auxiliary dictionary.
+        func text(_ value: Any?) -> String? {
+            let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text?.isEmpty == false ? text : nil
+        }
         let iso = (exif[kCGImagePropertyExifISOSpeedRatings] as? [NSNumber])?.first?.intValue
         return PictureFacts(
             make: tiff[kCGImagePropertyTIFFMake] as? String, model: tiff[kCGImagePropertyTIFFModel] as? String,
-            lens: exif[kCGImagePropertyExifLensModel] as? String ?? aux[kCGImagePropertyExifAuxLensModel] as? String,
+            lens: text(exif[kCGImagePropertyExifLensModel]) ?? text(aux[kCGImagePropertyExifAuxLensModel]),
             exposureTime: number(exif[kCGImagePropertyExifExposureTime]),
             fNumber: number(exif[kCGImagePropertyExifFNumber]), iso: iso,
             focalLength: number(exif[kCGImagePropertyExifFocalLength]),
