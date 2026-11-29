@@ -19,6 +19,7 @@ Look once and find the cause:
   several at once stall each other.
   `scripts/ci.sh` and a release wait for each other by one lock every checkout shares (`scripts/lib/test-lock.sh`), and `scripts/with-test-lock.sh` puts a `swift test` behind it (see `CLAUDE.md`).
   Every process of a failed run stalled at the same moment points here first: a run of something else beside it.
+  A build beside a run counts too, though it takes no lock: with two other checkouts compiling (2026-11-29), WebKit's network process took 17 s to start in the app bundle's tests, so every web view test waited out its 30 s, and the tests waiting on low-priority reads (facts of pictures, the sidebar's icons) with them; the system log (`log show --predicate 'processID == <pid>'`) shows WebKit's process launches.
 
 Six causes found so far, worth a look first:
 
