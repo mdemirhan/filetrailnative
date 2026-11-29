@@ -179,7 +179,7 @@ final class PreviewFactsReading {
     var isReading: Bool { task != nil }
 
     /// Reads `wanted`, in their order, in the place of what was left to read: those read before for this list are
-    /// passed over.
+    /// passed over. Held (`pause`), it waits for `resume`: a new list doesn't start a pane out of sight reading.
     func read(_ wanted: [Wanted]) {
         task = nil
         queue.state.withLock { state in
@@ -189,7 +189,6 @@ final class PreviewFactsReading {
             state.first = []
             state.nextFirst = 0
             state.taken = []
-            state.paused = false
         }
         start()
     }

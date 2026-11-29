@@ -445,6 +445,8 @@ final class PreviewsViewController: IconViewController {
     /// folder, off the main thread ("What the folder on screen needs is read for it, ahead of the scroll"); the files
     /// coming into view are read first as the pane scrolls.
     private let factsReading = PreviewFactsReading()
+    /// Whether the files' headers are being read now, for a test.
+    var isReadingFacts: Bool { factsReading.isReading }
     /// The files whose facts are to be read, in the entries' order, until they are sent to be read.
     private var factsWanted: [(index: Int, wanted: PreviewFactsReading.Wanted)] = []
     private var factsToSend = false
@@ -453,7 +455,7 @@ final class PreviewsViewController: IconViewController {
     /// nearest first. Once the pane is in a window, where what is in view is known.
     private func readFactsAhead() {
         takeEntriesIfNeeded()
-        guard factsToSend, view.window != nil else { return }
+        guard factsToSend, mayReadAhead else { return }
         factsToSend = false
         let wanted = factsWanted
         factsWanted = []
@@ -490,7 +492,7 @@ final class PreviewsViewController: IconViewController {
     /// The files in view whose facts aren't known, and those of the next screen the way the pane scrolls, are read
     /// before the rest.
     private func readFactsFirst() {
-        guard view.window != nil, factsReading.isReading else { return }
+        guard mayReadAhead, factsReading.isReading else { return }
         let clip = scroll.contentView.bounds
         guard clip.height > 0 else { return }
         let shown = items(in: clip, viewport: clip.size)
@@ -887,7 +889,7 @@ final class PreviewsViewController: IconViewController {
     func prefetchNextPages() {
         let clip = scroll.contentView.bounds
         var wanted: [Int] = []
-        if view.window != nil, !entries.isEmpty, clip.height > 0 {
+        if mayReadAhead, !entries.isEmpty, clip.height > 0 {
             let shown = items(in: clip, viewport: clip.size)
             // As many pages the way the pane goes as the setting says, and fewer the other way.
             let (ahead, behind) = Self.pages(
@@ -938,16 +940,32 @@ final class PreviewsViewController: IconViewController {
 
     override func viewDidAppear() {
         super.viewDidAppear()
+        outOfSight = false
+        factsReading.resume()
         prefetchSoon()
-        if factsToSend { readFactsAhead() } else { factsReading.resume() }
+        if factsToSend { readFactsAhead() }
     }
 
     /// Out of sight, its tab in the background: the pages ahead are taken back, and the facts' reading is held where
     /// it is until the pane shows again.
     override func viewDidDisappear() {
         super.viewDidDisappear()
+        outOfSight = true
         dropPrefetches()
         factsReading.pause()
+    }
+
+    /// Gone from the screen since it showed (`viewDidDisappear`), until it shows again.
+    private var outOfSight = false
+
+    /// Whether the pane reads ahead now (the pages of previews past the screen, the files' headers): in a window, and
+    /// not out of sight, its tab behind another (AppKit takes the window off the screen and the pane hears of it) or
+    /// its window minimized ("Reading ahead stops when … its tab or window is hidden"). A settings change or a folder
+    /// read again doesn't start it in a pane out of sight; it starts once the pane shows. The window's tab group isn't
+    /// asked: asking makes one, which changed the window's layout.
+    var mayReadAhead: Bool {
+        guard let window = view.window, !outOfSight, !window.isMiniaturized else { return false }
+        return true
     }
 
     /// The folder was read again, or files in it changed: the previews a page away are asked for again, for the

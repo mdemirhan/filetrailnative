@@ -267,6 +267,32 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // Out of sight (its tab in the background), a pane reads nothing ahead: a settings change that reaches every
+        // pane asks for no page of previews, and its folder read again reads no headers; once it shows again, both go on.
+        @Test func aPaneOutOfSightReadsNothingAhead() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let names = (0..<60).map { String(format: "%02d.png", $0) }
+            let (tab, _, previews) = try await openPictures(harness, names, width: 300, height: 200, shown: 2)
+            defer {
+                tab.updatePreferences { $0.memoryForSpeed = .standard }
+                PreviewThumbnails.apply(.standard)
+            }
+            #expect(await waitUntil { !previews.prefetchedPaths.isEmpty })
+            #expect(await waitUntil { !previews.isReadingFacts })
+            previews.viewDidDisappear()
+            #expect(previews.prefetchedPaths.isEmpty && !previews.mayReadAhead)
+            tab.updatePreferences { $0.memoryForSpeed = .more }
+            PreviewFactsCache.shared.removeAll()
+            previews.reload(scrollToTop: false)
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(previews.prefetchedPaths.isEmpty)
+            #expect(!previews.isReadingFacts && PreviewFactsCache.shared.count == 0)
+            previews.viewDidAppear()
+            #expect(await waitUntil { !previews.prefetchedPaths.isEmpty })
+            #expect(await waitUntil { PreviewFactsCache.shared.count >= names.count })
+            await harness.close()
+        }
+
         // A preview not known yet is waited for with its place showing a faint fill, its average color once one was
         // kept, and the icon never; the picture fades in over it when it comes.
         @Test func aPreviewNotKnownYetShowsItsPlacesColorAndFadesIn() async throws {
