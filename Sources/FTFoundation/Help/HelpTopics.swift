@@ -132,7 +132,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Tab views",
                             description:
-                                "Layout > Save Tab View… keeps what you check of this tab by name: one or two panes, the divider, hidden files, and for each pane its folder, the view it starts in, its grouping, order and Folders First, each view’s own options (the List’s columns, the icon size, the Compact List’s column width, the previews at a time), its viewer’s Read or Edit and Follow, and its Search View, how it shows search results (all of it, with one checkbox). What isn’t checked comes from the tab you apply it to, its folders included. With one pane, Forget the Second Pane has the tab forget the second pane it had, the divider’s place included, so Two Panes then opens a new one at half the width. Any pane can open the viewer over its own list, which keeps the rest: with Follow on and a list in the other pane it shows the file that list selects as the selection moves, and otherwise the file selected in its own list; Read or Edit says how it opens. Choose the tab view in Layout to apply it to this tab; the first five can have keys, {applyTabView1} to {applyTabView5} to begin with, and the rest are in More Tab Views. Up to 20 are kept. A folder with a view of its own still shows it, as in any pane. The Views window can set a tab view that every new tab and window opens with."
+                                "Layout > Save Tab View… keeps what you check of this tab by name: one or two panes, the divider, hidden files, and for each pane its folder, the view it starts in, its grouping, order and Folders First, each view’s own options (the List’s columns, the icon size, the Compact List’s column width, the Previews view’s size, layout and captions), its viewer’s Read or Edit and Follow, and its Search View, how it shows search results (all of it, with one checkbox). What isn’t checked comes from the tab you apply it to, its folders included. With one pane, Forget the Second Pane has the tab forget the second pane it had, the divider’s place included, so Two Panes then opens a new one at half the width. Any pane can open the viewer over its own list, which keeps the rest: with Follow on and a list in the other pane it shows the file that list selects as the selection moves, and otherwise the file selected in its own list; Read or Edit says how it opens. Choose the tab view in Layout to apply it to this tab; the first five can have keys, {applyTabView1} to {applyTabView5} to begin with, and the rest are in More Tab Views. Up to 20 are kept. A folder with a view of its own still shows it, as in any pane. The Views window can set a tab view that every new tab and window opens with."
                         ),
                         HelpRow(
                             label: "Window views",
@@ -738,7 +738,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Previews",
                             description:
-                                "Shows 9, 4, 2 or 1 files at a time as large Quick Look previews, each in its own proportions with its name under it. The View menu, {increaseSize} and {decreaseSize}, or the slider in the status bar choose how many, and a scroll settles on a whole row. View → Show Previews, or holding the toolbar’s Previews button, switches to Previews at 9, 4, 2 or 1 at a time from any view, with the selected file on screen; Settings → Shortcuts gives each a key. At 1 at a time, the file a scroll rests on is selected; everything else works as in the Icons view."
+                                "Shows the files as large previews, from 64 to 512 points: the slider in the status bar, {increaseSize} and {decreaseSize}, or a pinch on the trackpad choose the size. In Rows every picture is the row’s height and keeps its own shape, each row filling the pane; in Grid each picture sits whole in a square place. The captions show nothing, the name, or the name and the exposure (a document’s size and pages), under the picture or over its foot. The status bar and View → Layout and View → Captions choose them, and the pane keeps them as it keeps its size. A picture’s format shows at its top left where the folder has more than one, and its tags as dots at its top right. View → Background Behind Pictures puts the pictures, here and in the viewer, on the window’s background, a neutral grey or black. Everything else works as in the Icons view."
                         ),
                         HelpRow(
                             label: "Columns in List view",
@@ -1102,16 +1102,27 @@ extension HelpContent {
         HelpShortcutItem(group: .views, .command(.viewAsDetails), "View as a list, with columns"),
         HelpShortcutItem(group: .views, .command(.viewAsList), "View as a compact list of names"),
         HelpShortcutItem(group: .views, .command(.viewAsPreviews), "View as large previews of the files"),
-        HelpShortcutItem(group: .views, .command(.showPreviews9), "View as previews, 9 at a time"),
-        HelpShortcutItem(group: .views, .command(.showPreviews4), "View as previews, 4 at a time"),
-        HelpShortcutItem(group: .views, .command(.showPreviews2), "View as previews, 2 at a time"),
-        HelpShortcutItem(group: .views, .command(.showPreviews1), "View as previews, one file at a time"),
+        HelpShortcutItem(group: .views, .command(.previewLayoutGrid), "Lay out previews in square places of one size"),
+        HelpShortcutItem(
+            group: .views, .command(.previewLayoutRows), "Lay out previews in rows, each picture in its own shape"),
+        HelpShortcutItem(group: .views, .command(.previewCaptionNone), "Show the previews without captions"),
+        HelpShortcutItem(group: .views, .command(.previewCaptionName), "Show each preview’s name as its caption"),
+        HelpShortcutItem(
+            group: .views, .command(.previewCaptionDetails), "Show each preview’s name and its exposure or size"),
+        HelpShortcutItem(group: .views, .command(.previewCaptionsUnder), "Put the previews’ captions under them"),
+        HelpShortcutItem(
+            group: .views, .command(.previewCaptionsOver), "Put the previews’ captions over their foot, on a dark fade"),
+        HelpShortcutItem(
+            group: .views, .command(.pictureBackgroundWindow), "Show pictures on the window’s own background"),
+        HelpShortcutItem(
+            group: .views, .command(.pictureBackgroundNeutralGrey), "Show pictures on 18% grey, to judge them by"),
+        HelpShortcutItem(group: .views, .command(.pictureBackgroundBlack), "Show pictures on black"),
         HelpShortcutItem(
             group: .views, .command(.increaseSize),
-            "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown"),
+            "Bigger icons, wider columns, larger previews, or zoom in on a file shown"),
         HelpShortcutItem(
             group: .views, .command(.decreaseSize),
-            "Smaller icons, narrower columns, more smaller previews, or zoom out of a file"),
+            "Smaller icons, narrower columns, smaller previews, or zoom out of a file"),
         HelpShortcutItem(
             group: .views, .command(.resetSize),
             "Icons, columns or previews at their default size, a file at actual size"),

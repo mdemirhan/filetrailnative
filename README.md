@@ -141,15 +141,15 @@ The Info panel (⌘I) shows all an item has, in sections you fold: its size to t
   <img src="docs/screenshots/folder-view.png" alt="A project folder in List view grouped by date modified, under Today, Yesterday, Previous 7 Days and earlier months, with the Folder View Options popover open" width="900">
 </p>
 
-- **Four views:** List, Icons, Compact List and Previews, which fills the pane with large previews of pictures and documents.
+- **Four views:** List, Icons, Compact List and Previews, which browses large previews of pictures and documents.
 - **Grouping in every view** by name, date, size, kind or tag.
 - **Views that stay with their folders.** Give a folder its own view, sort order, columns and grouping, for itself or everything inside it (⌘J). Changes are kept only when you save them, and nothing is ever written into your folders.
 
 <p align="center">
-  <img src="docs/screenshots/previews.png" alt="A folder of photos in Previews view, one photo of Mount Fuji filling the pane with its name under it" width="900">
+  <img src="docs/screenshots/previews.png" alt="A folder of photos in Previews view, in rows where each photo keeps its own shape, with names under them" width="900">
 </p>
 
-Previews (⌘4) fills the pane with 9, 4, 2 or 1 large previews, each in its own proportions. It is still a folder: select, rename, drag, cut and paste as in any other view.
+Previews (⌘4) shows a folder's pictures at any size, in rows where each keeps its own shape or in a grid, with their names or their exposure under them or over them, on the window, a neutral grey or black. It is still a folder: select, rename, drag, cut and paste as in any other view.
 
 ## Fast, private and open source
 

@@ -37,6 +37,18 @@ struct GridProbe {
         return found
     }
 
+    /// The Previews view's items on screen, by name.
+    var previewItems: [String: PreviewItem] {
+        guard let grid else { return [:] }
+        var found: [String: PreviewItem] = [:]
+        for path in grid.indexPathsForVisibleItems() {
+            if let item = grid.item(at: path) as? PreviewItem, let name = item.textField?.stringValue {
+                found[name] = item
+            }
+        }
+        return found
+    }
+
     var compactItems: [String: CompactListItem] {
         guard let grid else { return [:] }
         var found: [String: CompactListItem] = [:]

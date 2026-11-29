@@ -104,11 +104,11 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   A folder's view that keeps columns shows them in every pane, as before.
   Replaced columns shown for the whole app, which a change in one pane changed in every window.
 - **Each pane has its own sizes** (2026-11-15).
-  The icon size, the Compact List's column width, the Previews count and the List's column widths (a folder's and search results' apart, the owner, 2026-11-22) belong to the pane, at each density, as its view and order do, and are saved with it in a saved tab, and kept by a tab view that keeps the size.
+  The icon size, the Compact List's column width, the Previews view's size (with its layout and captions) and the List's column widths (a folder's and search results' apart, the owner, 2026-11-22) belong to the pane, at each density, as its view and order do, and are saved with it in a saved tab, and kept by a tab view that keeps the size.
   The size set last in any pane is the app's: a pane with none of its own starts from it, and a pane opened from another takes that pane's.
   Replaced one size for the app and column widths for the window, so a workspace could not bring its sizes back and a size set for one folder's photos changed every other pane.
   Panes saved before start from the app's sizes and their window's widths.
-- **A pane's search results have a view of their own** (the owner, 2026-11-22): the view, the order, the grouping, the List's columns shown, their order and widths, the icon size, the Compact List's column width and the Previews count, kept apart from the pane's folders'.
+- **A pane's search results have a view of their own** (the owner, 2026-11-22): the view, the order, the grouping, the List's columns shown, their order and widths, the icon size, the Compact List's column width and the Previews view's size, layout and captions, kept apart from the pane's folders'.
   A change made over results is the pane's and is saved with it, every search the pane opens after shows it, and a folder's view never touches it.
   As with sizes, the one set last in any pane is the app's, which a pane with none to copy starts from;
   a pane opened from another (New Tab, Duplicate Pane, Duplicate Tab, Reopen Closed Tab, Swap Panes, Move Tab to New Window) takes that pane's, and a launch brings each pane's back.
@@ -123,8 +123,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   A rename with Name scrolled out of view scrolls back to the left first.
 - **The rename field shows the whole name, growing as it is typed** (the owner, 2026-11-29).
   In the Icons, Previews and Compact List views it wraps the name onto lines over the items under it:
-  centered under the icon and wider than the label up to 1¾ times its width (at most 320 unless the label is wider) in the Icons view, as wide as the picture's place in the Previews view, and as wide as its column, lined up with the name, in the Compact List, up to 8 lines before it scrolls,
-  inside what is in view: moved up over the item where it would go below it, with no more lines than there is room for (at 1 at a time, on the picture shown).
+  centered under the icon and wider than the label up to 1¾ times its width (at most 320 unless the label is wider) in the Icons view, as wide as the picture's place in the Previews view, at its caption, and as wide as its column, lined up with the name, in the Compact List, up to 8 lines before it scrolls,
+  inside what is in view: moved up over the item where it would go below it, with no more lines than there is room for.
   In the List it stays one line and grows to the right over the columns after Name, as far as the list in view goes, moved left where there is no room to the right.
   A name never had line breaks and still has none: one pasted in becomes a space.
   Finder's List view keeps the field in the Name column; here it grows past it, as a field the width of a column was too small to edit a long name in.
@@ -215,23 +215,38 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 
 ## Previews
 
-- **Previews is the fourth view.**
-  View ▸ as Previews (⌘4) shows a pane's files as large Quick Look previews in a grid that scrolls down, 9, 4 (the default), 2 or 1 at a time, set by the slider and Make Bigger and Make Smaller;
-  the count is the pane's own.
-  Everything else is the Icons view's: selection, keys, drags, rename, every command.
-  - View ▸ Show Previews has 9, 4, 2 and 1 at a Time, each switching to Previews at that count with the selected file brought on screen.
-    Pressed again an item changes nothing, so its key and checkmark mean one thing.
-    The toolbar's Previews segment shows the same four on a press held, as Back and Forward's do.
-    Dropped: the system's arrow on the segment (it made the segment wider, and a click on it didn't open the menu).
-  - The places share the pane's width and height exactly, so a row shows whole;
-    a scroll settles on a whole row.
-    Each picture keeps its own proportions.
-  - At 1 at a time the file a scroll rests on is selected, so Space, the Info panel and Move to Trash act on the file on screen;
-    a selection of several, one made by a drag, or one being renamed is kept. Arriving at 1 at a time by Show Previews selects the file shown unless several are selected;
-    when the selected file is removed the one in its place is selected;
-    and a view put back at 1 at a time with one file selected shows that file, not the place saved, which in a pane of another height is another file's row.
-    At 2, 4 and 9 scrolling leaves the selection alone, as moving it would put Move to Trash on a file never picked.
-  - Previews are asked of Quick Look at their place's size, again once a resize has rested a quarter of a second;
+- **Previews is the fourth view, a browser of pictures that scrolls as the other views do** (the owner, 2026-11-29, from the page "File Trail Previews and Viewer").
+  View ▸ as Previews (⌘4) shows a pane's files as large previews.
+  Everything else is the Icons view's: selection, keys, drags, rename, every command; it scrolls, selects and keeps its place as the other views do.
+  The plan is [plans/previews-and-viewer.md](../plans/previews-and-viewer.md).
+  - **Any size from 64 to 512 pt**, in steps of 8, by the status bar's slider, Make Bigger and Make Smaller (⌘+, ⌘-) and a pinch on the trackpad; Default Size gives 160.
+    The size is a row's height in Rows and a place's side in Grid.
+    It is kept at each density, as the Icons view's is.
+  - **Two layouts: Rows at first, and Grid.**
+    Rows lays every picture at the row's height and its width by its own shape, and fills each row to the pane's width by growing its height a little, or shrinking it where that is the nearer to the size chosen (taking the next picture in), as Photos and Lightroom lay out;
+    the last row of each group keeps the size chosen.
+    A file without a picture (a document Quick Look draws, a folder) takes its preview's shape, or a square;
+    a shape past eight times as wide as high, or as high as wide, is laid out at that and drawn whole inside its place, so a panorama doesn't make a row a few points high.
+    Grid has square places of the size, the columns sharing the pane's width, each picture whole and in the middle of its square.
+    The pictures' shapes are read from their files' headers (ImageIO's properties, never the pixels) ahead of their previews, the files in view first and then the rest of the folder, off the main thread ("What the folder on screen needs is read for it, ahead of the scroll" in decisions.md), so a row is laid out once;
+    a document's shape comes with its preview.
+    A file in iCloud only is not read.
+  - **Captions: what they show, None, Name or Details, and where, Under the picture or Over its foot on a dark fade.**
+    Name under at first.
+    Details is the name and a second line: the exposure for a picture with EXIF ("1/250 · f/8 · ISO 100"), otherwise the file's size and, for a PDF, its pages.
+    Under is below the picture in both layouts: in Grid the picture and its caption sit together in the middle of the place, so the caption is right under the picture whatever its shape (the owner, 2026-11-29: the mock had it beside the picture in Grid, which it isn't).
+    A caption over the picture is white on a fade from clear to dark at the picture's foot, over the icon or page of a file without a picture too.
+    The name keeps its extension and loses the middle of its stem where it doesn't fit, with what a search matched marked.
+  - The status bar has the layout (two segments) and the captions (a pull-down) left of the slider, small as the slider is; View ▸ Layout and View ▸ Captions have the same, under as Previews, dimmed in the other views, and the captions' place is dimmed while they show nothing.
+  - **The layout, the captions and their place are kept with the size** (the owner, 2026-11-29: "persist them like any other view options"): the pane's own, the app's as set last, kept with its tab, by a tab view that keeps the Previews size and by a folder's view that keeps the size (Folder View Options' Size row has the size, the layout and the captions), and at quit.
+    Search results have their own, as their size.
+  - **On the pictures: the format at the top left, only where the folder has files of more than one format** (RAW for a camera's RAW, JPG for a JPEG, the extension in capitals for the rest), **the tags at the top right as dots** on a dark backdrop, and the selection as a ring in the accent around the picture (grey where the pane hasn't the keyboard).
+  - **Groups** have their titles over their rows, held at the top as the group scrolls, as in the Icons view; each group starts a row of its own.
+    The titles, and the captions under the pictures, are light over grey or black ("Background behind pictures").
+  - **Each place shows its picture's average color at once, and the picture fades in over it in a tenth of a second**; no fade with Reduce Motion.
+    The color is three bytes, worked out from a copy of the preview 16 pixels a side when it is made, and kept apart from the previews, fifty thousand at most, after the preview itself is let go: a place scrolled back to, or a folder gone back into, shows its color while Quick Look gives the picture again.
+    The first time, before a color is known, a place shows a faint grey; a page or a cut-out, which has transparency, has no color behind it, and a file that isn't a picture shows its icon if its preview hasn't come in a fifth of a second.
+  - Previews are asked of Quick Look at a square twice the size in Rows (which a picture up to twice as wide as high fills at the row's height) and the size in Grid, at most the screen's longer side, again once a new size has rested a quarter of a second;
     a picture too large for Quick Look (about 3.5 million pixels) is read by the app, two at most at once.
     The pages after and before load ahead.
     Their cache is apart from the Icons view's: a thirty-second of the Mac's memory, no less than 128 MB and no more than 1 GB, counting the pictures' bytes only, least recently used first, 8 bits a color;
@@ -239,7 +254,13 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Before (until 2026-11-28): a sixteenth of the memory, at most 1 GB, 500 previews at most, and all of it dropped whenever memory was short.
     The share was halved on purpose (the owner, 2026-11-28): a 16 GB Mac keeps 512 MB instead of 1 GB, and those let go come back from Quick Look's cache on disk.
     Quick Look's own disk cache is left alone.
-  - Dropped: a triage mode with single-letter keys (tag keys with ⌥ do it, in every view), kind chips in the filter (back as the filter bar's Kind, in every view: "The filter bar is across the top of the pane"), Trash Others on Page, retake groups, copying an image or its text, renaming from the text in a picture, live previews, a magnifier while ⌥ is held.
+  - The count of 9, 4, 2 or 1 at a time an earlier build kept (in each pane, the app's, search results', tab views and folder views) is read once as a size, 9 as 160, 4 as 256, 2 and 1 as 512, and goes at the next write.
+  - Replaced (the owner, 2026-11-29) 9, 4, 2 or 1 previews at a time sharing the pane's width and height exactly, with a scroll that settled on a whole row, View ▸ Show Previews' four items with their keys and the toolbar segment's menu on a press held, and 1 at a time, whose file a scroll rested on was selected: made when there was no viewer, they went once the viewer became where one picture is looked at.
+  - Dropped: a triage mode with single-letter keys (tag keys with ⌥ do it, in every view), kind chips in the filter (back as the filter bar's Kind, in every view: "The filter bar is across the top of the pane"), Trash Others on Page, retake groups, copying an image or its text, renaming from the text in a picture, live previews, a magnifier while ⌥ is held, one at a time and its rules (the viewer shows one picture).
+- **Background behind pictures: Window, Neutral Grey or Black** (the owner, 2026-11-29).
+  View ▸ Background Behind Pictures, and the toolbar's View Options, choose it for the app: one setting for the Previews view and the viewer.
+  Window is the pane's own background, at first; Neutral Grey is 18% grey, a photographer's grey card, 118 of 255 in sRGB, the same in light and dark, so a picture is judged against the same grey; Black is black.
+  Over grey and black the captions and the group titles are light.
 
 ## The viewer
 

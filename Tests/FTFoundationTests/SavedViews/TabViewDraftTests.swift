@@ -177,10 +177,12 @@ struct TabViewDraftTests {
                     "Two panes", "Left: Icons", "Left: viewer", "Left: viewer stays on its file", "Left: read",
                     "Folders from the tab",
                 ])
-        let sizes = ViewSizesKeeps(iconSizes: .iconDefaults, previewCounts: .previewCountDefaults)
+        let sizes = ViewSizesKeeps(iconSizes: .iconDefaults, previewSizes: .previewSizeDefaults)
         #expect(
             SavedViewText.parts(TabViewKeeps(pane: PaneKeeps(sizes: sizes)))
-                == ["Active pane: icon size", "Active pane: previews at a time", "Folders from the tab"])
+                == [
+                    "Active pane: icon size", "Active pane: previews size, layout and captions", "Folders from the tab",
+                ])
     }
 
     // The pane groups are called by the pane they set, plainly.

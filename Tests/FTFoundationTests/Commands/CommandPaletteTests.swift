@@ -230,10 +230,16 @@ struct CommandPaletteTests {
         #expect(onePane.filter { $0.title == "Close Tab" }.count == 1)
     }
 
-    @Test func thePreviewCountsHaveThePreviewsSymbol() {
+    // Show Previews' counts are gone; the layout, the captions and the background are listed under View.
+    @Test func thePreviewsOptionsAreListedAndTheCountsAreGone() {
         for id in ["showPreviews9", "showPreviews4", "showPreviews2", "showPreviews1"] {
-            #expect(Self.entry(id)?.icon == .previews, "\(id)")
+            #expect(Self.entry(id) == nil, "\(id)")
         }
+        for id in ["previewLayoutGrid", "previewCaptionDetails", "previewCaptionsOver", "pictureBackgroundNeutralGrey"]
+        {
+            #expect(Self.entry(id) != nil, "\(id)")
+        }
+        #expect(Self.entry("viewAsPreviews")?.icon == .previews)
     }
 
     // Folder View Options has the symbol its toolbar button has.

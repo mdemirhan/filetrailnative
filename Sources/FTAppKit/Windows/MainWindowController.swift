@@ -1459,6 +1459,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         content.tagKeyLabels = { [weak self] in self.map { TagKeyLabel.labels($0.preferences) } ?? [:] }
         content.onOpenTagKeySettings = { [weak self] in self?.openTagKeySettings() }
         content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
+        content.pictureBackground = preferences.pictureBackground
         // The list that has the keyboard is the one acted on: after a right-click in the other pane, which gives it
         // the keyboard without making it the active one, Return opens or renames what is selected there.
         content.onReturn = { [weak self, weak pane] in
@@ -1544,15 +1545,28 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             }
             if let self { self.group?.tabChanged(self) }
         }
-        content.onPreviewCountChanged = { [weak self, weak pane] density, count in
+        content.onPreviewSizeChanged = { [weak self, weak pane] density, size in
             guard let pane else { return }
             if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
-                pane.changeShownFolderView { $0.size?.previewCounts[density] = count }
+                pane.changeShownFolderView { $0.size?.previewSizes[density] = size }
                 return
             }
             let results = pane.showsSearchResults
             pane.changeOwnSettings {
-                if results { $0.searchPreviewCounts[density] = count } else { $0.previewCounts[density] = count }
+                if results { $0.searchPreviewSizes[density] = size } else { $0.previewSizes[density] = size }
+            }
+            if let self { self.group?.tabChanged(self) }
+        }
+        // The Previews view's layout and captions go with its size: a folder's view that keeps the size keeps them.
+        content.onPreviewLookChanged = { [weak self, weak pane] look in
+            guard let pane else { return }
+            if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
+                pane.changeShownFolderView { $0.size?.previewLook = look }
+                return
+            }
+            let results = pane.showsSearchResults
+            pane.changeOwnSettings {
+                if results { $0.searchPreviewLook = look } else { $0.previewLook = look }
             }
             if let self { self.group?.tabChanged(self) }
         }
@@ -1777,7 +1791,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let context = commandContext
         let panels = group?.session.panels
         return ApplicationMenuState.build(
-            viewMode: shownViewMode, previewCount: content.previewCount, sortBy: activePane.shownSortBy,
+            viewMode: shownViewMode, previewLook: content.previewLook,
+            pictureBackground: preferences.pictureBackground, sortBy: activePane.shownSortBy,
             resultsSortBy: activePane.resultsSortBy, groupBy: activePane.activeGroupBy,
             groupReversed: activePane.activeGroupReversed,
             foldersFirst: activePane.shownFoldersFirst,
@@ -2066,7 +2081,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         if areas.contains(.notifications) { notificationsSettingChanged() }
         if areas.contains(.clipboardMarks) { clipboardMarksChanged() }
         if areas.contains(.previews) {
-            for pane in panes { pane.content.previewKindsOff = Set(preferences.iconPreviewKindsOff) }
+            for pane in panes {
+                pane.content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
+                pane.content.pictureBackground = preferences.pictureBackground
+            }
         }
         if areas.contains(.commands) {
             viewerSettingsChanged()
@@ -2139,11 +2157,14 @@ extension MainWindowController: ExplorerWindowHandle {
         case .viewAsDetails: setMode(.details)
         case .viewAsList: setMode(.list)
         case .viewAsPreviews: setMode(.previews)
-        case .showPreviews9, .showPreviews4, .showPreviews2, .showPreviews1:
-            guard let count = PreviewGrid.count(of: command) else { return }
-            content.showPreviews(count: count)
-            if shownViewMode != .previews { setMode(.previews) }
-            content.flashViewSize()
+        case .previewLayoutGrid, .previewLayoutRows, .previewCaptionNone, .previewCaptionName, .previewCaptionDetails,
+            .previewCaptionsUnder, .previewCaptionsOver:
+            var look = content.previewLook
+            PreviewLook.apply(command, to: &look)
+            content.previewLookChanged(look)
+        case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
+            guard let background = PictureBackground.allCases.first(where: { $0.command == command }) else { return }
+            updatePreferences { $0.pictureBackground = background }
         case .increaseSize, .decreaseSize, .resetSize, .zoomToFit:
             // A file the pane shows zooms; the folder's view isn't on screen.
             if activePane.viewer != nil {
@@ -2482,6 +2503,8 @@ extension MainWindowController: ExplorerWindowContext {
                 own: activePane.shownFolderView?.isOwnSaved == true,
                 unsaved: activePane.shownFolderView?.hasUnsavedChanges == true))
         context.listIsGrouped = activePane.activeGroupBy != .none
+        context.previewsShown = shownViewMode == .previews
+        context.previewCaptionsShown = content.previewLook.caption != .none
         context.paneShowsFile = activePane.viewer != nil
         context.fileShownCanGoToTrash = fileInPlaceToTrash != nil
         context.fileZoom = Set(

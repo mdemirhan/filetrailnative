@@ -408,12 +408,12 @@
           {
             "group": "views",
             "shortcut": "Cmd+Plus",
-            "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+            "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
           },
           {
             "group": "views",
             "shortcut": "Cmd+-",
-            "description": "Smaller icons, narrower columns, more smaller previews, or zoom out of a file"
+            "description": "Smaller icons, narrower columns, smaller previews, or zoom out of a file"
           },
           {
             "group": "views",
@@ -745,7 +745,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+Plus",
-                  "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+                  "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
                 }
               ],
               "topic": "views",
@@ -997,6 +997,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -1343,8 +1344,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -1833,12 +1833,12 @@
           {
             "group": "views",
             "shortcut": "Cmd+Plus",
-            "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+            "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
           },
           {
             "group": "views",
             "shortcut": "Cmd+-",
-            "description": "Smaller icons, narrower columns, more smaller previews, or zoom out of a file"
+            "description": "Smaller icons, narrower columns, smaller previews, or zoom out of a file"
           },
           {
             "group": "views",
@@ -2178,7 +2178,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+Plus",
-                  "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+                  "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
                 }
               ],
               "topic": "views",
@@ -2430,6 +2430,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -2761,8 +2762,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -3227,7 +3227,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+Plus",
-                  "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+                  "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
                 }
               ],
               "topic": "views",
@@ -3479,6 +3479,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -3819,8 +3820,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -3984,7 +3984,7 @@
             {
               "group": "views",
               "shortcut": "Cmd+Plus",
-              "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+              "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
             }
           ],
           "$insert": [
@@ -4569,6 +4569,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -4914,8 +4915,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -5383,7 +5383,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+Plus",
-                  "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+                  "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
                 }
               ],
               "topic": "views",
@@ -5635,6 +5635,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -5968,8 +5969,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -6590,7 +6590,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+Plus",
-                  "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+                  "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
                 }
               ],
               "topic": "views",
@@ -6763,6 +6763,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -7038,8 +7039,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -7205,7 +7205,7 @@
             {
               "group": "views",
               "shortcut": "Cmd+Plus",
-              "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+              "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
             }
           ],
           "$insert": [
@@ -7230,7 +7230,7 @@
               {
                 "group": "views",
                 "shortcut": "Cmd+=",
-                "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown"
+                "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown"
               }
             ]
           ]
@@ -7761,6 +7761,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -8093,8 +8094,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -8587,7 +8587,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+Plus",
-                  "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+                  "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
                 }
               ],
               "topic": "views",
@@ -8839,6 +8839,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -9179,8 +9180,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -9715,7 +9715,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+Plus",
-                  "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+                  "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
                 }
               ],
               "topic": "views",
@@ -9966,6 +9966,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -10278,8 +10279,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -10760,7 +10760,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+Plus",
-                  "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+                  "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
                 }
               ],
               "topic": "views",
@@ -11012,6 +11012,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -11352,8 +11353,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -11530,7 +11530,7 @@
             {
               "group": "views",
               "shortcut": "Cmd+Plus",
-              "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+              "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
             }
           ],
           "$insert": [
@@ -11563,7 +11563,7 @@
               {
                 "group": "views",
                 "shortcut": "Cmd+=",
-                "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown"
+                "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown"
               }
             ],
             [
@@ -12124,6 +12124,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -12449,8 +12450,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -12636,7 +12636,7 @@
             {
               "group": "views",
               "shortcut": "Cmd+Plus",
-              "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+              "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
             }
           ],
           "$insert": [
@@ -12689,7 +12689,7 @@
               {
                 "group": "views",
                 "shortcut": "Cmd+Plus",
-                "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown"
+                "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown"
               }
             ],
             [
@@ -12985,7 +12985,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+Plus",
-                  "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown"
+                  "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown"
                 }
               ],
               "topic": "views",
@@ -13227,6 +13227,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -13573,8 +13574,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -14070,7 +14070,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+Plus",
-                  "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+                  "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
                 }
               ],
               "topic": "views",
@@ -14322,6 +14322,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -14662,8 +14663,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -15170,7 +15170,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+Plus",
-                  "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+                  "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
                 }
               ],
               "topic": "views",
@@ -15412,6 +15412,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -15752,8 +15753,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {
@@ -16188,7 +16188,7 @@
             {
               "group": "views",
               "shortcut": "Cmd+Plus",
-              "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown (Cmd+= also works)"
+              "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
             }
           ],
           "$insert": [
@@ -16249,7 +16249,7 @@
               {
                 "group": "views",
                 "shortcut": "Cmd+=",
-                "description": "Bigger icons, wider columns, fewer larger previews, or zoom in on a file shown"
+                "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown"
               }
             ]
           ]
@@ -16829,6 +16829,7 @@
               "rows": [
                 ["The list", "Icons, List, Compact List and Previews"],
                 ["The list", "Icon size and column width"],
+                ["The list", "Previews"],
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
@@ -17173,8 +17174,7 @@
                 ["Opening", "Open in Viewer"],
                 ["Changing", "Aliases and symbolic links"]
               ]
-            },
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Previews"]]}
+            }
           ],
           [
             {

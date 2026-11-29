@@ -150,7 +150,7 @@ extension ExplorerWindowlessTests {
                     "tabViewOptions.name", "tabViewOptions.parts", "tabViewOptions.keep.Starts In",
                     "tabViewOptions.view", "tabViewOptions.keep.Group By", "tabViewOptions.keep.Sort By",
                     "tabViewOptions.keep.Folders First", "tabViewOptions.keep.Icon Size", "tabViewOptions.keep.Columns",
-                    "tabViewOptions.keep.Column Width", "tabViewOptions.keep.Previews at a Time",
+                    "tabViewOptions.keep.Column Width", "tabViewOptions.keep.Previews",
                     "tabViewOptions.reset", "tabViewOptions.manage", "tabViewOptions.cancel", "tabViewOptions.save",
                 ])
             // Every view's options show, whatever view the pane starts in.
@@ -436,7 +436,7 @@ extension ExplorerWindowlessTests {
                 #expect(sheet.bounds.contains(button.convert(button.bounds, to: sheet)))
             }
             // The View part's last row, at the sheet's foot.
-            let last = try #require(SheetInput.control("tabViewOptions.keep.Previews at a Time", in: sheet))
+            let last = try #require(SheetInput.control("tabViewOptions.keep.Previews", in: sheet))
             let scroll = try #require(last.enclosingScrollView)
             let document = try #require(scroll.documentView)
             #expect(document.frame.height > scroll.contentView.bounds.height)

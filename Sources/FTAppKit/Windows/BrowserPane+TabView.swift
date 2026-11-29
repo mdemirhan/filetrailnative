@@ -92,7 +92,8 @@ extension BrowserPane {
             changeOwnSettings {
                 if let icons = sizes.iconSizes { $0.iconSizes = icons }
                 if let widths = sizes.compactListWidths { $0.compactListWidths = widths }
-                if let counts = sizes.previewCounts { $0.previewCounts = counts }
+                if let previews = sizes.previewSizes { $0.previewSizes = previews }
+                if let look = sizes.previewLook { $0.previewLook = look }
             }
         }
     }

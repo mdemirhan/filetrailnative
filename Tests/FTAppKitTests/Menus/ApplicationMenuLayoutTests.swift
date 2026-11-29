@@ -51,7 +51,8 @@ import Testing
             ])
         #expect(
             titles(submenu(main, "View")) == [
-                "as Icons", "as List", "as Compact List", "as Previews", "Show Previews", "-", "Make Bigger",
+                "as Icons", "as List", "as Compact List", "as Previews", "Layout", "Captions",
+                "Background Behind Pictures", "-", "Make Bigger",
                 "Make Smaller",
                 "Default Size", "Zoom to Fit", "-", "Group By", "Sort By", "Folders First", "Hidden Files", "Columns",
                 "-",
@@ -400,22 +401,44 @@ import Testing
         }
     }
 
-    @Test func showsPreviewsAtEachCountFromTheShowPreviewsSubmenuWithNoKeysUntilOneIsChosen() {
+    // The Previews view's layout and captions, and what is behind pictures, each a submenu of View under as Previews,
+    // with no keys until one is chosen.
+    @Test func choosesThePreviewsLayoutCaptionsAndBackgroundFromTheirSubmenus() {
         let (built, _) = build()
-        guard let previewsMenu = item(submenu(built.menu, "View"), "Show Previews").submenu else {
-            Issue.record("Show Previews has no submenu")
-            return
-        }
-        let expected: [(String, AppCommand)] = [
-            ("9 at a Time", .showPreviews9), ("4 at a Time", .showPreviews4), ("2 at a Time", .showPreviews2),
-            ("1 at a Time", .showPreviews1),
+        let view = submenu(built.menu, "View")
+        let submenus: [(String, [(String, AppCommand)])] = [
+            ("Layout", [("Grid", .previewLayoutGrid), ("Rows", .previewLayoutRows)]),
+            (
+                "Captions",
+                [
+                    ("None", .previewCaptionNone), ("Name", .previewCaptionName), ("Details", .previewCaptionDetails),
+                    ("Under the Picture", .previewCaptionsUnder), ("Over the Picture", .previewCaptionsOver),
+                ]
+            ),
+            (
+                "Background Behind Pictures",
+                [
+                    ("Window", .pictureBackgroundWindow), ("Neutral Grey", .pictureBackgroundNeutralGrey),
+                    ("Black", .pictureBackgroundBlack),
+                ]
+            ),
         ]
-        #expect(titles(previewsMenu) == expected.map(\.0))
-        for (title, command) in expected {
-            let found = item(previewsMenu, title)
-            #expect(found.identifier?.rawValue == command.rawValue)
-            #expect(accelerator(found) == nil)
+        for (name, expected) in submenus {
+            guard let menu = item(view, name).submenu else {
+                Issue.record("\(name) has no submenu")
+                continue
+            }
+            #expect(titles(menu).filter { $0 != "-" && !$0.isEmpty } == expected.map(\.0))
+            for (title, command) in expected {
+                let found = item(menu, title)
+                #expect(found.identifier?.rawValue == command.rawValue)
+                #expect(accelerator(found) == nil)
+            }
         }
+        // Right under the four views.
+        let viewTitles = titles(view)
+        let previews = viewTitles.firstIndex(of: "as Previews") ?? 0
+        #expect(Array(viewTitles[(previews + 1)...].prefix(3)) == ["Layout", "Captions", "Background Behind Pictures"])
     }
 
     @Test func givesEveryItemThatSendsACommandAnIDOfItsOwn() {

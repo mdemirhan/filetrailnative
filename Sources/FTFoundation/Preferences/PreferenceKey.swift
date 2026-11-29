@@ -4,7 +4,8 @@ import Foundation
 public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     case theme, accent, viewMode, searchViewMode, sortBy, sortDirection, foldersFirst, density, detailColumns
     case detailColumnOrder, detailColumnWidths, searchColumns, searchColumnOrder, searchColumnWidths
-    case compactListWidths, iconSizes, previewCounts, searchCompactListWidths, searchIconSizes, searchPreviewCounts
+    case compactListWidths, iconSizes, previewSizes, previewLook, searchCompactListWidths, searchIconSizes,
+        searchPreviewSizes, searchPreviewLook, pictureBackground
     case notificationsEnabled, markClipboardItems, iconPreviewKindsOff, autoCalculateFolderSizes, folderTreeOpen,
         propertiesOpen
     case detailRowOpen, infoPanelPoppedOut, infoPanelPopOutShown, infoFoldedSections, topToolbarItems, terminalApp,
@@ -22,7 +23,10 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
 
     /// Preferences this app had and took away: a file's are dropped at the next write, not kept as a newer version's
     /// settings would be (`AppState.unknownPreferences`).
-    public static let retired: Set<String> = ["workspaces", "fileActivationAction", "previewSizes"]
+    /// `previewCounts` and `searchPreviewCounts` were how many previews filled the pane: read once as sizes.
+    public static let retired: Set<String> = [
+        "workspaces", "fileActivationAction", "previewCounts", "searchPreviewCounts",
+    ]
 
     /// The field of `AppPreferences` this key names. Every key has one: the switch is the one place that pairs them.
     fileprivate var makeField: PreferenceField {
@@ -43,10 +47,13 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .searchColumnWidths: .of(\.searchColumnWidths)
         case .compactListWidths: .of(\.compactListWidths)
         case .iconSizes: .of(\.iconSizes)
-        case .previewCounts: .of(\.previewCounts)
+        case .previewSizes: .of(\.previewSizes)
+        case .previewLook: .of(\.previewLook)
         case .searchCompactListWidths: .of(\.searchCompactListWidths)
         case .searchIconSizes: .of(\.searchIconSizes)
-        case .searchPreviewCounts: .of(\.searchPreviewCounts)
+        case .searchPreviewSizes: .of(\.searchPreviewSizes)
+        case .searchPreviewLook: .of(\.searchPreviewLook)
+        case .pictureBackground: .of(\.pictureBackground)
         case .notificationsEnabled: .of(\.notificationsEnabled)
         case .markClipboardItems: .of(\.markClipboardItems)
         case .iconPreviewKindsOff: .of(\.iconPreviewKindsOff)

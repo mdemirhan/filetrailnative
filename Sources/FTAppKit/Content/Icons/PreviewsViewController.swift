@@ -1,5 +1,5 @@
-// The Previews view: the Icons view's grid at the size of large previews, with a store of previews of its own that
-// keeps under a memory limit
+// The Previews view: the folder's pictures as large previews, in a grid of squares or in rows that keep each
+// picture's shape, with captions, over a background of its own; a store of previews that keeps under a memory limit
 import AppKit
 import FTFileSystem
 import FTFoundation
@@ -58,92 +58,394 @@ final class PreviewPanes {
     }
 }
 
-/// Large previews of the files' content in a grid that scrolls down: 9, 4, 2 or 1 of them fill the pane at a time
-/// (`PreviewGrid`), as large as that many fit, so a narrower pane shows as many, smaller. Everything else is the Icons
-/// view's: selection, keys, drags, rename.
+/// The folder's files as large previews that scroll down as the other views do (`PreviewPlaces`): in Grid, square
+/// places of the pane's size, each picture whole in its own; in Rows, every picture at the row's height in its own
+/// shape, the rows filling the pane's width. Each place shows its picture's average color at once and the picture
+/// fades in over it. The caption, the picture's format and its tags are drawn on or under it. Everything else is the
+/// Icons view's: selection, keys, drags, rename, every command.
 final class PreviewsViewController: IconViewController {
-    /// The pane's size the grid was last fitted to.
-    private var fittedTo = NSSize.zero
-
     override var navigationViewMode: ExplorerViewMode { .previews }
     override var gridIdentifier: String { "previews.grid" }
+    override var itemIdentifier: NSUserInterfaceItemIdentifier { PreviewItem.identifier }
 
-    /// How many previews fill the pane, as the preferences have it.
-    var count: Int {
-        let density = host?.columnState.density ?? .standard
-        return PreviewGrid.valid(host?.columnState.previewCounts[density] ?? PreviewGrid.defaultCount)
-    }
+    /// The size, the layout and the captions, as the pane has them.
+    private(set) var metrics = PreviewPlaces.Metrics(
+        size: AppPreferenceLimits.previewSizeDefault, look: .defaults,
+        headerExtent: Double(GroupHeaderView.gridHeight))
 
-    /// The grid that fits the count in the pane as it is now.
     override func metricsChanged() -> Bool {
-        let next = host?.columnState.density ?? .standard
-        let size = viewport
-        let fitted = PreviewGrid.layout(
-            base: DesignTokens.iconGrid(density: next), count: count, width: Double(size.width),
-            height: Double(size.height))
-        fittedTo = size
-        guard next != density || fitted != layout else { return false }
-        // A scroll under way was in rows of the old height: the row kept at the top (`scrollAnchor`) is where it ends.
-        settle?.cancel()
-        settle = nil
-        scrollStart = nil
-        scrolledByDrag = false
-        gridColumns = PreviewGrid.shape(count).columns
-        gridCount = count
-        setGrid(density: next, layout: fitted)
+        let density = host?.columnState.density ?? .standard
+        let size = host?.columnState.previewSizes[density] ?? AppPreferenceLimits.previewSizeDefault
+        let next = PreviewPlaces.Metrics(
+            size: size, look: host?.columnState.previewLook ?? .defaults,
+            headerExtent: Double(GroupHeaderView.gridHeight))
+        let densityChanged = density != self.density
+        guard densityChanged || next != metrics else { return false }
+        let resized = next.size != metrics.size || next.layout != metrics.layout
+        metrics = next
+        if densityChanged { setGrid(density: density, layout: DesignTokens.iconGrid(density: density)) }
+        placesCache = nil
         collection.collectionViewLayout?.invalidateLayout()
+        // The previews on screen keep their pictures, drawn at each size on the way, and are asked for at the new one
+        // once the slider or the pinch rests, rather than made again at every step.
+        if resized { sharpenOnceTheSizeRests() }
         return true
     }
 
-    /// Any change of the pane's size gives the previews another size: they are made again at it, and the row that was
-    /// at the top stays there.
-    override func fitGrid(to new: NSSize) {
-        guard new != fittedTo else { return }
-        let hadASize = fittedTo.width > 0 && fittedTo.height > 0
-        let anchor = scrollAnchor()
-        guard metricsChanged() else { return }
-        collection.reloadData()
-        dropPrefetches()
-        // The row goes back to the top as soon as the items are placed, in the same layout and before the selection
-        // is brought into view (`keepInView`), which then has the last word: put back a turn of the main loop later,
-        // the row was drawn out of place in between, and undid a place the pane was scrolled to right after the
-        // layout (a tab brought back, search results shown again, the selected item of a view just switched to).
-        anchorOncePlaced = anchor
-        if hadASize {
-            // A window growing to full size, or dragged by its edge, changes the pane's size many times a second:
-            // the previews keep the pictures they have, drawn at each size, and are asked for at the new one only
-            // once the size rests, rather than made again at every step on the way.
-            sharpenOnceTheSizeRests()
-        } else {
-            pixelSizeInUse = nil
+    // MARK: The places
+
+    private struct PlacesKey: Equatable {
+        var count: Int
+        var groups: [Int]
+        var width: Double
+        var metrics: PreviewPlaces.Metrics
+        var shapes: Int
+    }
+    private var placesCache: (key: PlacesKey, places: PreviewPlaces)?
+    /// The listing the places were made for: another (the folder read again) makes them again.
+    private weak var placesListing: NSObject?
+
+    /// The shapes of the pictures known, width over height, by path: read from the files' headers ahead of their
+    /// previews, or learned from the previews of what has no header to read (a document Quick Look draws).
+    private var shapes: [DiskPath: Double] = [:]
+    /// Counts the changes to `shapes`, which lay the places out again.
+    private var shapesVersion = 0
+
+    /// The places at a pane this wide.
+    func places(width: CGFloat) -> PreviewPlaces {
+        let grouped = groups.isEmpty ? nil : groups.map(\.range.count)
+        let key = PlacesKey(
+            count: entries.count, groups: grouped ?? [], width: Double(width), metrics: metrics,
+            shapes: shapesVersion)
+        if let cached = placesCache, cached.key == key, placesListing === listing { return cached.places }
+        let made = PreviewPlaces(
+            metrics: metrics, width: Double(width), aspects: keys.map { shapes[$0] }, groupCounts: grouped)
+        placesCache = (key, made)
+        placesListing = listing
+        return made
+    }
+
+    var places: PreviewPlaces { places(width: viewport.width) }
+
+    override func contentSize(viewport: NSSize) -> NSSize {
+        NSSize(width: viewport.width, height: places(width: viewport.width).contentHeight)
+    }
+
+    override func itemFrame(at index: Int, viewport: NSSize) -> NSRect {
+        places(width: viewport.width).place(ofItem: index).map(NSRect.init) ?? .zero
+    }
+
+    override func items(in rect: NSRect, viewport: NSSize) -> Range<Int> {
+        places(width: viewport.width).items(from: Double(rect.minY), to: Double(rect.maxY))
+    }
+
+    /// What an item draws where: its picture's room and its caption, from its own top left corner.
+    func itemLook(for entry: DirectoryEntry, key: DiskPath) -> PreviewItemLook? {
+        guard let index = indexByPath[key] else { return nil }
+        let places = self.places
+        guard let place = places.place(ofItem: index), let room = places.picture(ofItem: index) else { return nil }
+        func inItem(_ rect: GridRect) -> NSRect {
+            NSRect(x: rect.x - place.x, y: rect.y - place.y, width: rect.width, height: rect.height)
         }
-        prefetchSoon()
+        let aspect = shapes[key]
+        let fills = metrics.layout == .rows && (aspect.map(PreviewPlaces.aspectRange.contains) ?? true)
+        let facts = PictureFactsCache.shared.facts(of: key, entry) ?? nil
+        let details =
+            metrics.caption == .details
+            ? PreviewCaptionText.details(
+                exposure: facts?.exposure, sizeBytes: entry.isDirectoryLike ? nil : host?.sizeBytes(of: entry),
+                pages: facts?.pages) : nil
+        let badge =
+            showsFormats && !entry.isDirectoryLike ? PreviewCaptionText.format(ofExtension: entry.fileExtension) : nil
+        return PreviewItemLook(
+            picture: inItem(room), captionFrame: places.caption(ofItem: index).map(inItem),
+            captionPlace: metrics.captionPlace, captions: metrics.caption, fills: fills,
+            centred: metrics.layout == .grid, details: details, badge: badge, lightText: background.wantsLightText)
     }
 
-    /// What puts the top row back once the items are placed for the pane's new size.
-    private var anchorOncePlaced: (() -> Void)?
+    // MARK: Shapes
 
-    private func putTopRowBack() {
-        let anchor = anchorOncePlaced
-        anchorOncePlaced = nil
+    /// A preview came, and with it the shape of a file whose header said none: the places are laid out again for it,
+    /// once the main loop turns, all the shapes learned meanwhile together.
+    func pictureShapeKnown(of key: DiskPath, size: NSSize) {
+        guard size.width > 0, size.height > 0, shapes[key] == nil else { return }
+        shapes[key] = Double(size.width / size.height)
+        shapesChanged()
+    }
+
+    /// The facts of these files were read: their shapes are taken in, and the places laid out again where one changed.
+    private func factsRead(_ read: [DiskPath]) {
+        let listed = indexByPath
+        var changed = false
+        for key in read {
+            guard let index = listed[key],
+                let aspect = (PictureFactsCache.shared.facts(of: key, entries[index]) ?? nil)?.aspect
+            else { continue }
+            if let known = shapes[key], abs(known - aspect) < 0.01 { continue }
+            shapes[key] = aspect
+            changed = true
+        }
+        if changed { shapesChanged() }
+        // The details shown come with the facts.
+        if metrics.caption == .details {
+            let keys = Set(read)
+            forEachVisibleIndex { item, index in
+                if keys.contains(self.keys[index]) { self.refreshLook(of: item, at: index) }
+            }
+        }
+    }
+
+    private var shapesWait = false
+
+    private func shapesChanged() {
+        guard !shapesWait else { return }
+        shapesWait = true
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.shapesWait = false
+                self.layOutAgainKeepingPlace()
+            }
+        }
+    }
+
+    /// The places are laid out again where they are on screen now: the item at the top left stays where it is.
+    private func layOutAgainKeepingPlace() {
+        let anchor = scrollAnchor()
+        shapesVersion += 1
+        gridLayout.invalidateLayout()
+        placeItems()
         anchor?()
+        forEachVisibleIndex { item, index in self.refreshLook(of: item, at: index) }
+        positionRenameField()
     }
 
-    override func keepInView(_ change: RevealKeeper.Change) {
-        putTopRowBack()
-        super.keepInView(change)
+    /// The facts of the folder's pictures and PDFs, read for the files in view first and then for the rest of the
+    /// folder in order, off the main thread ("What the folder on screen needs is read for it, ahead of the scroll").
+    private let factsReading = PictureFactsReading()
+
+    private func readFactsAhead() {
+        guard view.window != nil, !entries.isEmpty else {
+            factsReading.stop()
+            return
+        }
+        let clip = scroll.contentView.bounds
+        let shown = items(in: clip, viewport: clip.size)
+        let order = Array(shown) + Array(0..<shown.lowerBound) + Array(shown.upperBound..<entries.count)
+        let cache = PictureFactsCache.shared
+        var wanted: [PictureFactsReading.Wanted] = []
+        var known: [DiskPath] = []
+        for index in order {
+            let entry = entries[index]
+            guard !entry.isDirectoryLike, PictureFacts.kind(ofExtension: entry.fileExtension) != nil else { continue }
+            if cache.facts(of: keys[index], entry) != nil {
+                known.append(keys[index])
+            } else {
+                wanted.append(.init(key: keys[index], path: entry.path, stamp: PictureFactsCache.Stamp(entry)))
+            }
+        }
+        // What was read before, in this pane or another, is taken in at once.
+        if !known.isEmpty { factsRead(known) }
+        factsReading.read(wanted)
     }
 
-    override func didPlaceItems() {
-        super.didPlaceItems()
-        putTopRowBack()
+    // MARK: Formats
+
+    /// The listing whether the folder has more than one format was found for.
+    private weak var formatsListing: NSObject?
+    private var formatsShown = false
+
+    /// Whether the pictures carry their format's badge: only where the folder has files of more than one format.
+    private var showsFormats: Bool {
+        if formatsListing === listing { return formatsShown }
+        var formats = Set<String>()
+        for entry in entries where !entry.isDirectoryLike {
+            if let format = PreviewCaptionText.format(ofExtension: entry.fileExtension) { formats.insert(format) }
+            if formats.count > 1 { break }
+        }
+        formatsListing = listing
+        formatsShown = formats.count > 1
+        return formatsShown
     }
 
-    /// How long the pane's size rests before its previews are asked for at it.
+    // MARK: The background
+
+    /// What is behind the pictures.
+    var background: PictureBackground { host?.pictureBackground ?? .window }
+
+    override func pictureBackgroundChanged() {
+        applyBackground()
+        refreshLook()
+        placeGroupHeaders()
+    }
+
+    private func applyBackground() {
+        root.wantsLayer = true
+        root.layer?.backgroundColor = backgroundColor?.cgColor
+    }
+
+    /// The background's color; nil for the window's own.
+    var backgroundColor: NSColor? { background.white.map { NSColor(srgbRed: $0, green: $0, blue: $0, alpha: 1) } }
+
+    override var groupHeaderBackground: NSColor? { backgroundColor }
+    override var groupHeaderLightText: Bool { background.wantsLightText }
+
+    // MARK: Groups
+
+    override func headerFrames(viewport: NSSize) -> [NSRect] {
+        guard !groups.isEmpty else { return [] }
+        return places(width: viewport.width).groups.map {
+            NSRect(x: 0, y: $0.headerTop, width: viewport.width, height: CGFloat(metrics.headerExtent))
+        }
+    }
+
+    override var groupsEnd: Double { places.contentHeight }
+    override var groupedLines: GroupedLines? { nil }
+    /// The arrow keys go by the places, grouped or not: in Rows a row holds as many as fit.
+    override var groupNavigation: (any GroupNavigation)? { entries.isEmpty ? nil : places }
+
+    // MARK: Keeping the place
+
+    /// A new size or layout, or shapes come in, keeps the item at the top left where it is on screen.
+    override func scrollAnchor() -> (() -> Void)? {
+        guard !entries.isEmpty else { return nil }
+        let clip = scroll.contentView
+        let top = Double(clip.bounds.origin.y)
+        let before = places
+        let shown = before.items(from: top, to: top + Double(clip.bounds.height))
+        guard let index = shown.first(where: { (before.place(ofItem: $0)?.maxY ?? 0) > top }),
+            let place = before.place(ofItem: index)
+        else { return nil }
+        let offset = place.y - top
+        return { [self] in
+            guard let now = places.place(ofItem: index) else { return }
+            scrollClamped(to: NSPoint(x: 0, y: now.y - offset))
+        }
+    }
+
+    /// An item is brought into view by as little a scroll as shows it whole, under the group's title held at the top.
+    override func revealOffset(for index: Int) -> NSPoint? {
+        let clip = scroll.contentView.bounds
+        guard clip.height > 0, let place = places.place(ofItem: index) else { return nil }
+        let held = groups.isEmpty ? 0 : metrics.headerExtent
+        let top = place.y - held - PreviewPlaces.gap
+        let bottom = place.maxY + PreviewPlaces.gap
+        var y = Double(clip.origin.y)
+        if top < y { y = top } else if bottom > y + Double(clip.height) { y = bottom - Double(clip.height) }
+        return NSPoint(x: clip.origin.x, y: max(0, min(y, Double(collection.frame.height - clip.height))))
+    }
+
+    override func isWhollyInView(index: Int) -> Bool {
+        guard let offset = revealOffset(for: index) else { return false }
+        return abs(offset.y - scroll.contentView.bounds.origin.y) <= 1
+    }
+
+    // MARK: Keys
+
+    /// The places in a row: Grid's columns; in Rows, as many as the first row holds, which is what a key with nothing
+    /// selected starts from.
+    override var itemsPerLine: Int {
+        metrics.layout == .grid ? places.gridColumns : max(1, places.rows.first?.items.count ?? 1)
+    }
+
+    override var pageGeometry: (viewportSize: Double, lineExtent: Double) {
+        (Double(scroll.contentView.bounds.height), metrics.size + metrics.captionExtent + PreviewPlaces.gap)
+    }
+
+    /// A page key goes by rows, to the item nearest across in the row as far on as a page is.
+    override func item(lines: Int, from index: Int, forward: Bool) -> Int? {
+        places.item(rows: lines, from: index, forward: forward)
+    }
+
+    // MARK: Drag-to-select
+
+    override func marqueeHits(box: DragSelectionBox, sizes: [DiskPath: DragSelectionSize]) -> [DragSelectionHit] {
+        places.hits(box: box, entryPaths: entryPaths)
+    }
+
+    // MARK: A pinch
+
+    /// The size at the start of a pinch.
+    private var pinchStart: Double?
+
+    /// A pinch on the trackpad makes the previews bigger or smaller as the fingers spread or close, as the slider does,
+    /// and the size is kept once it ends.
+    override func magnify(_ event: NSEvent) -> Bool {
+        guard let host else { return false }
+        switch event.phase {
+        case .began:
+            pinchStart = metrics.size
+        case .changed:
+            let start = pinchStart ?? metrics.size
+            pinchStart = start
+            host.previewSizePinched(to: start * (1 + Double(event.magnification)), done: false)
+        case .ended, .cancelled:
+            host.previewSizePinched(to: metrics.size, done: true)
+            pinchStart = nil
+        default:
+            break
+        }
+        return true
+    }
+
+    // MARK: Items
+
+    override func configure(_ item: NSCollectionViewItem, entry: DirectoryEntry, index: Int) {
+        (item as? PreviewItem)?.configure(entry: entry, key: keys[index], pane: self)
+    }
+
+    override func refreshLook(of item: NSCollectionViewItem, at index: Int) {
+        (item as? PreviewItem)?.relook(pane: self, entry: entries[index], key: keys[index])
+    }
+
+    /// Most previews come within this; a file that isn't a picture shows its icon if its preview hasn't come by then.
+    static var iconWait: TimeInterval = 0.2
+    override var iconWait: TimeInterval { Self.iconWait }
+    override var thumbnailStore: ThumbnailStore { PreviewThumbnails.store }
+
+    /// Every file's preview, whatever kinds the Icons view leaves without: previews are what the view is for.
+    override func showsPreview(of entry: DirectoryEntry) -> Bool {
+        thumbnailStore.mayHaveThumbnail(entry.iconEntry.kind)
+    }
+
+    /// The kinds the Icons view shows change nothing here.
+    override func previewKindsChanged() {}
+
+    // MARK: The pixels asked for
+
+    /// A screen's scale and longer side in points, in place of the window's own: a test's.
+    static var screenForTests: (scale: Double, longestSide: Double)?
+
+    /// The pixels a preview is asked for at: a square twice the rows' height in Rows, which a picture up to twice as
+    /// wide as it is high fills at the row's height; the place's side in Grid. At most the screen's longer side.
+    override var thumbnailPixelSize: Int {
+        if let pixelSizeInUse { return pixelSizeInUse }
+        // Not kept while the pane is in no window: its screen is not known yet.
+        guard view.window != nil else { return pixelSizeForThePane }
+        let size = pixelSizeForThePane
+        pixelSizeInUse = size
+        return size
+    }
+
+    /// The size the previews are asked for at now: the pane's, as it was when its size last rested.
+    private var pixelSizeInUse: Int?
+
+    private var pixelSizeForThePane: Int {
+        let screen = view.window?.screen ?? NSScreen.main
+        let scale = Self.screenForTests?.scale ?? Double(screen?.backingScaleFactor ?? 2)
+        let side = Self.screenForTests?.longestSide ?? screen.map { Double(max($0.frame.width, $0.frame.height)) }
+        let longest = side.map { $0 * scale } ?? 4096
+        let box = metrics.layout == .rows ? metrics.size * 2 : metrics.size
+        return ThumbnailStore.pixelSize(forPreviewSize: box, scale: scale, limit: Int(longest))
+    }
+
+    /// How long a new size rests before its previews are asked for at it.
     static var sizeRest: TimeInterval = 0.25
     private var sharpen: DispatchWorkItem?
 
     private func sharpenOnceTheSizeRests() {
+        // The first size of all is asked for at once.
+        guard pixelSizeInUse != nil else { return }
         sharpen?.cancel()
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
@@ -157,312 +459,26 @@ final class PreviewsViewController: IconViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.sizeRest, execute: work)
     }
 
-    /// A name being edited stays under its picture when the picture comes or changes.
-    override func pictureShapeChanged(of path: DiskPath) {
-        if renamingPath == path { positionRenameField() }
-    }
-
-    /// The places follow the pane's width and its height.
-    override func placesChange(from old: NSSize, to new: NSSize) -> Bool { old != new }
-
-    /// Another count keeps the row that was mostly at the top, now at the top: the pane shows whole rows.
-    override func scrollAnchor() -> (() -> Void)? {
-        guard !entries.isEmpty else { return nil }
-        let top = Double(scroll.contentView.bounds.origin.y)
-        // By the columns the grid on screen was fitted with: counted from the pane's width, which has changed by
-        // now, the old places give another number (2 across a pane a little narrower count as 1), and the row kept
-        // was another row.
-        let index = min(firstItem(onRow: layout.row(atScrollTop: top + layout.rowHeight / 2)), entries.count - 1)
-        return { [self] in
-            placing {
-                scrollClamped(to: NSPoint(x: 0, y: Double(row(ofItem: index)) * layout.rowHeight))
-            }
-        }
-    }
-
-    /// The first file of a row: grouped, each group starts a row of its own, so rows aren't all full.
-    private func firstItem(onRow row: Int) -> Int {
-        guard let lines = groupedLines else { return row * max(1, gridColumns) }
-        let items = lines.items(onLine: row)
-        return items.isEmpty ? entries.count - 1 : items.lowerBound
-    }
-
-    /// The row a file is on.
-    private func row(ofItem index: Int) -> Int {
-        groupedLines?.place(ofItem: index)?.line ?? index / max(1, gridColumns)
-    }
-
-    // MARK: Groups
-
-    /// No header rows: a row stays exactly the pane's height, which every rule of the file on screen at 1 at a time
-    /// stands on. Each group starts on a row of its own, and a label over the pane names the group on screen.
-    override var groupHeaderExtent: Double { 0 }
-
-    /// The group of the row at the top, over the pane's top left corner on glass; made the first time it shows.
-    private var groupLabelView: GroupLabelView?
-
-    override func placeGroupHeaders() {
-        super.placeGroupHeaders()
-        guard let lines = groupedLines, let host, !entries.isEmpty, layout.rowHeight > 0 else {
-            groupLabelView?.isHidden = true
-            return
-        }
-        let groupLabel = groupLabelView ?? GroupLabelView()
-        groupLabelView = groupLabel
-        let top = Double(scroll.contentView.bounds.origin.y)
-        let row = layout.row(atScrollTop: top + layout.rowHeight / 2)
-        let first = lines.items(onLine: row).lowerBound
-        guard let number = lines.group(ofItem: min(first, entries.count - 1)), groups.indices.contains(number) else {
-            groupLabel.isHidden = true
-            return
-        }
-        let group = groups[number]
-        // At 1 at a time, which of the group's files this is.
-        let place =
-            count == 1
-            ? "\(FormatLocale.count(first - group.range.lowerBound + 1)) of \(FormatLocale.count(group.range.count))"
-            : nil
-        groupLabel.show(title: group.group.title, place: place, theme: host.theme)
-        groupLabel.isHidden = false
-        let size = groupLabel.fittingSize
-        groupLabel.frame = NSRect(x: 12, y: root.roomAboveRows + 10, width: size.width, height: size.height)
-        root.addSubview(groupLabel, positioned: .above, relativeTo: nil)
-    }
-
-    /// The columns of the grid as it was last fitted (`PreviewGrid.shape`).
-    private var gridColumns = PreviewGrid.shape(PreviewGrid.defaultCount).columns
-    /// The count the grid was last fitted for.
-    private var gridCount = PreviewGrid.defaultCount
-
-    override func layoutPane() {
-        placing { super.layoutPane() }
-    }
-
-    override func columnsChanged() { countChanged(showsSelected: false) }
-
-    /// Another count, or another density. Arriving at 1 at a time from more (the slider, Make Bigger, a folder's
-    /// view), the file now on screen is selected, as a scroll that came to rest on it would select it: the selected
-    /// file stays on screen when it was (`keepInViewAfterStep`), and one scrolled away from would leave Space, the
-    /// Info panel and Move to Trash acting on a file not shown. `showsSelected` is View ▸ Show Previews ▸ 1 at a
-    /// Time, which brings the selected file on screen itself and so leaves the selection as it is.
-    func countChanged(showsSelected: Bool) {
-        let before = gridCount
-        // Another count is asked for at its size at once.
+    /// The window moved to a screen with other pixels, or the previews' size rested at another: those on screen are
+    /// asked for again at it, each keeping its picture until a sharper one comes, and the others as they come into
+    /// view.
+    func screenChanged() {
         pixelSizeInUse = nil
-        placing { super.columnsChanged() }
-        if !showsSelected, before != 1, count == 1 {
-            selectFileOnScreen(unlessDragged: false)
+        forEachVisibleIndex { item, index in
+            (item as? ThumbnailItem)?.loadThumbnail(entries[index], key: keys[index], pane: self)
         }
-        // The previews come at another size now: those asked for ahead at the old one are asked for again.
         dropPrefetches()
         prefetchSoon()
     }
 
-    // MARK: Whole rows
-
-    /// The furthest down the pane scrolls.
-    private var maxScrollTop: Double {
-        Double(max(0, collection.frame.height - scroll.contentView.bounds.height))
-    }
-
-    /// The top of the row nearest to `top`, within the content.
-    private func rowTop(nearest top: Double) -> Double {
-        guard layout.rowHeight > 0 else { return top }
-        return min(maxScrollTop, max(0, (top / layout.rowHeight).rounded() * layout.rowHeight))
-    }
-
-    /// An item is brought into view by its whole row, at the top of the pane or a whole number of rows down it.
-    override func revealOffset(for index: Int) -> NSPoint? {
-        guard let offset = super.revealOffset(for: index) else { return nil }
-        return NSPoint(x: offset.x, y: rowTop(nearest: Double(offset.y)))
-    }
-
-    /// Bringing a file into view (one selected, a listing's selection kept on screen) is the pane's own scroll, to a
-    /// whole row: none to settle. Taken as a scroll to settle, it selected the file on screen a moment later at 1 at a
-    /// time, whatever had happened since: a selection cleared and its file removed in that moment left the next file
-    /// selected.
-    override func reveal(index: Int) {
-        placing { super.reveal(index: index) }
-    }
-
-    /// A place to scroll to from outside (the one a folder was left at, which Back returns to) is taken to the row
-    /// nearest to it: the pane may have had another size then, with rows of another height. While the mouse button
-    /// is held the place is taken as it is, as a drag-to-select past the pane's edge scrolls by a few points at a
-    /// time; the pane settles on a row when it ends. At 1 at a time with one file selected the pane goes to that
-    /// file instead (`selectedFileTop`).
-    override var scrollPosition: (top: Double, left: Double) {
-        get { super.scrollPosition }
-        set {
-            guard !Self.mouseButtonHeld() else {
-                super.scrollPosition = newValue
-                return
-            }
-            placing {
-                placeItems()
-                super.scrollPosition = (selectedFileTop ?? rowTop(nearest: newValue.top), newValue.left)
-            }
-        }
-    }
-
-    /// At 1 at a time, the top of the one selected file's row: where a view put back from outside rests, whatever
-    /// place was saved with it. A row is as high as the pane, so a place saved at another height of the pane is
-    /// another file's row now, and the pane would show a file that isn't the selected one, which Space, the Info
-    /// panel and Move to Trash act on. Nil at any other count, and with several files selected or none, where the
-    /// saved place is the one to go to.
-    private var selectedFileTop: Double? {
-        guard count == 1, layout.rowHeight > 0, let paths = host?.selection.paths, paths.count == 1,
-            let index = indexByPath[DiskPath(paths[0])]
-        else { return nil }
-        return min(maxScrollTop, Double(row(ofItem: index)) * layout.rowHeight)
-    }
-
-    /// A scroll that ends between rows settles on the next row the way it went, or back where it started when it went
-    /// less than `share` of a row, so the pane shows whole previews.
-    private func snapToRow(share: Double = PreviewGrid.swipeShare) {
-        let clip = scroll.contentView
-        let top = PreviewGrid.snappedScrollTop(
-            from: scrollStart ?? Double(clip.bounds.origin.y), to: Double(clip.bounds.origin.y),
-            rowHeight: layout.rowHeight, maxScrollTop: maxScrollTop, share: share)
-        scrollStart = nil
-        let byDrag = scrolledByDrag
-        scrolledByDrag = false
-        guard abs(top - Double(clip.bounds.origin.y)) >= 0.5 else {
-            selectFileOnScreen(unlessDragged: byDrag)
-            return
-        }
-        isSnapping = true
-        // A window that isn't on screen draws no frames to move over: the pane goes there at once.
-        guard scroll.window?.isVisible == true else {
-            scrollClamped(to: NSPoint(x: clip.bounds.origin.x, y: top))
-            isSnapping = false
-            lastTop = Double(clip.bounds.origin.y)
-            selectFileOnScreen(unlessDragged: byDrag)
-            return
-        }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = DesignTokens.motion.fast / 1000
-            clip.animator().setBoundsOrigin(NSPoint(x: clip.bounds.origin.x, y: top))
-        } completionHandler: { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.isSnapping = false
-                self.lastTop = Double(clip.bounds.origin.y)
-                self.scroll.reflectScrolledClipView(clip)
-                self.selectFileOnScreen(unlessDragged: byDrag)
-            }
-        }
-    }
-
-    /// At 1 at a time a scroll goes from file to file, as ↓ does, and the file it rests on is the one selected, so
-    /// Space, the Info panel and Move to Trash act on the file on screen. A selection of several files is kept, and so
-    /// is one made by a drag that scrolled the pane (a drag-to-select or a drag of files held at the edge), and one
-    /// being renamed. With more than one on screen, scrolling leaves the selection alone, as in the Icons view.
-    private func selectFileOnScreen(unlessDragged byDrag: Bool) {
-        guard count == 1, !byDrag, renamingPath == nil, !entries.isEmpty, layout.rowHeight > 0, let host,
-            host.selection.paths.count <= 1
-        else { return }
-        let top = Double(scroll.contentView.bounds.origin.y)
-        // At 1 at a time a row is a file; grouped, rows are numbered across the groups as well.
-        let row = layout.row(atScrollTop: top + layout.rowHeight / 2)
-        let index = min(groupedLines == nil ? row : firstItem(onRow: row), entries.count - 1)
-        let selected = host.selection.paths
-        guard !(selected.count == 1 && DiskPath(selected[0]) == keys[index]) else { return }
-        host.selectionChanged(.single(entries[index].path))
-    }
-
-    /// At 1 at a time, a listing that took the selected file away (Move to Trash, a move, a delete in Finder) leaves
-    /// another file in its place on screen, and that file is selected, as a scroll to it would select it: Move to Trash
-    /// pressed again acts on the file shown, not on nothing. Only when the selection is empty because its files left
-    /// (`gapIndex`) and this listing is the one that took the file at that place away: a folder just opened, a
-    /// selection cleared by hand, a listing that took away some other file, and a place left empty long before (in
-    /// another view, or at another count) change nothing. A listing that comes in while the mouse button is held
-    /// counts as a drag's.
-    private func selectFileInPlaceOfOneRemoved(listedBefore: [String]) {
-        guard count == 1, let host, host.selection.isEmpty, let gap = host.selection.gapIndex,
-            listedBefore.indices.contains(gap), indexByPath[DiskPath(listedBefore[gap])] == nil
-        else { return }
-        selectFileOnScreen(unlessDragged: Self.mouseButtonHeld())
-    }
-
-    private var observers: [any NSObjectProtocol] = []
-    /// Where the scroll under way started.
-    private var scrollStart: Double?
-    /// A swipe, or a drag of the scroller, is under way: the system says when it ends.
-    private var isLiveScrolling = false
-    /// The scroll under way moved while the mouse button was held outside the scroller: a drag scrolled the pane.
-    private var scrolledByDrag = false
-    /// The pane is moving to a row's top by itself.
-    private var isSnapping = false
-    /// Where the pane was scrolled to when it last moved.
-    private var lastTop = 0.0
-    /// The pane is placing its items again (for another count, another size of the pane, another listing) and moves
-    /// itself to keep a row at the top: none of that is a scroll to settle.
-    private var placingDepth = 0
-
-    /// Runs `body`, whose scrolls are the pane's own; the pane rests where it is then.
-    private func placing(_ body: () -> Void) {
-        placingDepth += 1
-        body()
-        placingDepth -= 1
-        if placingDepth == 0 { lastTop = Double(scroll.contentView.bounds.origin.y) }
-    }
-    /// Waits for a scroll the system doesn't say the end of (a mouse wheel's notches, a drag-to-select past the edge)
-    /// to rest; nothing waits while the pane is still.
-    private var settle: DispatchWorkItem?
-    /// How long such a scroll rests before the pane settles on a row.
-    var settleDelay: TimeInterval = 0.15
-
-    /// Whether the pane is waiting to settle on a row, or moving to it.
-    var isSettling: Bool { settle != nil || isSnapping }
-
-    /// Whether the mouse's main button is held now: a drag-to-select or a drag of files that scrolls the pane, whose
-    /// scroll is taken as it is and whose listing selects nothing. The mouse's own state, replaceable so a test doesn't
-    /// go by a button someone is holding while it runs.
-    static var mouseButtonHeld: @MainActor @Sendable () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
-
-    /// The pane scrolled. A swipe says when it ends, and its end settles the pane; a mouse wheel turned a notch at a
-    /// time and a drag-to-select that scrolls say nothing, so the pane settles once they rest.
-    private func scrolled() {
-        let top = Double(scroll.contentView.bounds.origin.y)
-        defer { lastTop = top }
-        if top != lastTop {
-            wentUp = top < lastTop
-            prefetchSoon()
-        }
-        guard placingDepth == 0, !isLiveScrolling, !isSnapping, top != lastTop else { return }
-        if scrollStart == nil { scrollStart = lastTop }
-        if Self.mouseButtonHeld() { scrolledByDrag = true }
-        settleAfterRest()
-    }
-
-    private func settleAfterRest() {
-        settle?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated { self?.settleNow() }
-        }
-        settle = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + settleDelay, execute: work)
-    }
-
-    private func settleNow() {
-        settle = nil
-        guard !isLiveScrolling else { return }
-        // A drag-to-select still holds the button: it may scroll on.
-        guard !Self.mouseButtonHeld() else {
-            settleAfterRest()
-            return
-        }
-        // One notch of a wheel moves the pane a little: any of it goes on to the next row.
-        snapToRow(share: PreviewGrid.wheelShare)
-    }
-
-    // MARK: The next page
+    // MARK: The next pages
 
     /// The previews asked for ahead of need, by path.
     private var prefetched: [DiskPath: LoadHandle] = [:]
     private var prefetchWaits = false
     /// Whether the pane last scrolled up: the page above is then asked for first.
     private var wentUp = false
+    private var lastTop = 0.0
 
     /// The paths whose previews are asked for ahead of need, for a test.
     var prefetchedPaths: Set<String> { Set(prefetched.keys.lazy.map(\.string)) }
@@ -486,13 +502,16 @@ final class PreviewsViewController: IconViewController {
     func prefetchNextPages() {
         let clip = scroll.contentView.bounds
         var wanted: [Int] = []
-        if view.window != nil, !entries.isEmpty, clip.height > 0, layout.rowHeight > 0 {
+        if view.window != nil, !entries.isEmpty, clip.height > 0 {
             let shown = items(in: clip, viewport: clip.size)
-            let rows = max(1, Int((Double(clip.height) / layout.rowHeight).rounded()))
-            let page = rows * max(1, columns)
-            let below = Array(shown.upperBound..<min(entries.count, shown.upperBound + page))
-            let above = Array(max(0, shown.lowerBound - page)..<shown.lowerBound).reversed()
-            wanted = wentUp ? Array(above) + below : below + Array(above)
+            let below = items(
+                in: NSRect(x: 0, y: clip.maxY, width: clip.width, height: clip.height), viewport: clip.size)
+            let above = items(
+                in: NSRect(x: 0, y: clip.minY - clip.height, width: clip.width, height: clip.height),
+                viewport: clip.size)
+            let after = below.filter { !shown.contains($0) }
+            let before = above.filter { !shown.contains($0) }.reversed()
+            wanted = wentUp ? before + after : after + before
         }
         let paths = Set(wanted.lazy.map { self.keys[$0] })
         for (path, handle) in prefetched where !paths.contains(path) { handle.cancel() }
@@ -507,6 +526,15 @@ final class PreviewsViewController: IconViewController {
         outdated = [:]
     }
 
+    /// The pane scrolled: the next page is asked for the way it went.
+    private func scrolled() {
+        let top = Double(scroll.contentView.bounds.origin.y)
+        guard top != lastTop else { return }
+        wentUp = top < lastTop
+        lastTop = top
+        prefetchSoon()
+    }
+
     /// The next pages' previews are checked again too.
     override func filesChanged(paths: Set<DiskPath>?) {
         super.filesChanged(paths: paths)
@@ -516,6 +544,12 @@ final class PreviewsViewController: IconViewController {
     override func viewDidAppear() {
         super.viewDidAppear()
         prefetchSoon()
+        readFactsAhead()
+    }
+
+    override func viewDidDisappear() {
+        super.viewDidDisappear()
+        factsReading.stop()
     }
 
     /// The folder was read again, or files in it changed: the previews a page away are asked for again, for the
@@ -544,85 +578,13 @@ final class PreviewsViewController: IconViewController {
 
     isolated deinit {
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
-        settle?.cancel()
         sharpen?.cancel()
         for handle in prefetched.values { handle.cancel() }
         for handle in outdated.values { handle.cancel() }
         if isCounted { PreviewThumbnails.panes.disappeared() }
     }
 
-    override var picturesFillTheirPlace: Bool { true }
-
-    /// Most previews come within this; one that does is drawn in a place left empty until then, rather than over the
-    /// icon a moment after it.
-    static var iconWait: TimeInterval = 0.2
-    override var iconWait: TimeInterval { Self.iconWait }
-    override var thumbnailStore: ThumbnailStore { PreviewThumbnails.store }
-
-    /// Every file's preview, whatever kinds the Icons view leaves without: previews are what the view is for.
-    override func showsPreview(of entry: DirectoryEntry) -> Bool {
-        thumbnailStore.mayHaveThumbnail(entry.iconEntry.kind)
-    }
-
-    /// The kinds the Icons view shows change nothing here.
-    override func previewKindsChanged() {}
-
-    /// A screen's scale and longer side in points, in place of the window's own: a test's.
-    static var screenForTests: (scale: Double, longestSide: Double)?
-
-    /// The pixels a picture is asked for at: its place's longer side on this screen, at most the screen's own longer
-    /// side, so a preview filling a large screen is as sharp as the screen.
-    override var thumbnailPixelSize: Int {
-        if let pixelSizeInUse { return pixelSizeInUse }
-        // Not kept while the pane is in no window: its screen is not known yet.
-        guard view.window != nil else { return pixelSizeForThePane }
-        let size = pixelSizeForThePane
-        pixelSizeInUse = size
-        return size
-    }
-
-    /// The size the previews are asked for at now: the pane's, as it was when its size last rested.
-    private var pixelSizeInUse: Int?
-
-    private var pixelSizeForThePane: Int {
-        let box = PreviewGrid.pictureBox(layout)
-        let screen = view.window?.screen ?? NSScreen.main
-        let scale = Self.screenForTests?.scale ?? Double(screen?.backingScaleFactor ?? 2)
-        let side = Self.screenForTests?.longestSide ?? screen.map { Double(max($0.frame.width, $0.frame.height)) }
-        let longest = side.map { $0 * scale } ?? 4096
-        return ThumbnailStore.pixelSize(forPreviewSize: max(box.width, box.height), scale: scale, limit: Int(longest))
-    }
-
-    /// The window moved to a screen with other pixels (a sharper one, a larger one): the previews on screen are asked
-    /// for again at its size, each keeping its picture until a sharper one comes. Those kept sharp enough are given
-    /// as they are, and the others are asked for as they come into view.
-    func screenChanged() {
-        pixelSizeInUse = nil
-        forEachVisibleIndex { item, index in
-            (item as? IconItem)?.loadThumbnail(entries[index], key: keys[index], pane: self)
-        }
-        dropPrefetches()
-        prefetchSoon()
-    }
-
-    /// The shapes of the pictures seen, by path: a drag-to-select goes by where each picture really is, for those
-    /// scrolled out of view since too.
-    private var pictureShapes: [DiskPath: DragSelectionSize] = [:]
-
-    /// A drag-to-select touches a preview on its picture, whatever its shape, or on its name.
-    override func gridHits(
-        box: DragSelectionBox, paths: [String], sizes: [DiskPath: DragSelectionSize]
-    ) -> [DragSelectionHit] {
-        forEachVisibleIndex { item, index in
-            pictureShapes[keys[index]] = (item as? IconItem)?.pictureShape
-        }
-        return DragSelection.previewGridItems(
-            box: box, entryPaths: paths, columns: columns,
-            gridWidth: layout.gridWidth(containerWidth: Double(viewport.width)), layout: layout,
-            heightInset: style.heightInset, pictures: pictureShapes, sizes: sizes)
-    }
-
-    /// Drawn again whole: a file taken away from the one shown is replaced by the one in its place (`reload`).
+    /// Drawn again whole: the places of every item after one put in or taken out move.
     override func apply(_ change: ListChange) -> Bool { false }
 
     /// Its pages ahead are its own (`prefetchNextPages`).
@@ -630,39 +592,37 @@ final class PreviewsViewController: IconViewController {
     override var fitsNamesAhead: Bool { false }
 
     override func reload(scrollToTop: Bool) {
-        // What was listed, for telling whether this listing took the selected file away; only 1 at a time asks.
-        let listedBefore = count == 1 && !scrollToTop ? entryPaths : []
-        placing {
-            super.reload(scrollToTop: scrollToTop)
-            selectFileInPlaceOfOneRemoved(listedBefore: listedBefore)
-        }
-        askAgainForPrefetches()
+        super.reload(scrollToTop: scrollToTop)
         let listed = indexByPath
-        pictureShapes = pictureShapes.filter { listed[$0.key] != nil }
+        shapes = shapes.filter { listed[$0.key] != nil }
+        askAgainForPrefetches()
+        readFactsAhead()
     }
 
-    /// The rename field goes where the name is: right under the picture.
+    override func columnsChanged() {
+        super.columnsChanged()
+        // The previews come at another size now: those asked for ahead at the old one are asked for again.
+        dropPrefetches()
+        prefetchSoon()
+    }
+
+    // MARK: Rename
+
+    /// The rename field goes where the caption is, or over the picture's foot with no caption: as wide as the place.
     override func renameFrame(at index: Int) -> NSRect {
-        let place = itemFrame(at: index, viewport: viewport)
-        guard let item = visibleItem(at: index) as? IconItem else { return super.renameFrame(at: index) }
-        let name = item.nameFrame
-        return NSRect(
-            x: place.minX + (place.width - CGFloat(layout.labelWidth)) / 2,
-            y: place.minY + name.minY, width: CGFloat(layout.labelWidth), height: CGFloat(style.renameHeight))
-    }
-
-    /// The name's place is already as wide as the picture's: the field wraps there.
-    override func renameMaxWidth(base: NSRect) -> CGFloat { base.width }
-
-    /// At 1 at a time the field stays on the picture shown, moving up over it rather than below the pane's edge.
-    override func renamePlacement(at index: Int) -> RenamePlacement {
-        var placement = super.renamePlacement(at: index)
-        if count == 1 {
-            let bottom = itemFrame(at: index, viewport: viewport).maxY - CGFloat(SelectionLayout.Rename.roomMargin)
-            placement.room.size.height = max(0, min(placement.room.maxY, bottom) - placement.room.minY)
+        let places = self.places
+        guard let place = places.place(ofItem: index), let picture = places.picture(ofItem: index) else {
+            return super.renameFrame(at: index)
         }
-        return placement
+        let height = CGFloat(style.renameHeight)
+        let top =
+            places.caption(ofItem: index).map { CGFloat($0.y) - 2 }
+            ?? CGFloat(picture.maxY) - height - CGFloat(PreviewPlaces.overInset)
+        return NSRect(x: CGFloat(place.x), y: top, width: CGFloat(place.width), height: height)
     }
+
+    /// The caption's place is as wide as the picture's: the field wraps there.
+    override func renameMaxWidth(base: NSRect) -> CGFloat { base.width }
 
     /// The name, and how big the file is.
     override func toolTip(for entry: DirectoryEntry) -> String {
@@ -670,34 +630,24 @@ final class PreviewsViewController: IconViewController {
         return "\(entry.name)\n\(SizeText.size(bytes))"
     }
 
+    // MARK: View
+
+    private var observers: [any NSObjectProtocol] = []
+
     override func loadView() {
         super.loadView()
+        collection.register(PreviewItem.self, forItemWithIdentifier: PreviewItem.identifier)
         isCounted = true
         PreviewThumbnails.panes.appeared()
+        applyBackground()
+        factsReading.onRead = { [weak self] read in self?.factsRead(read) }
         let center = NotificationCenter.default
-        let clip = scroll.contentView
         observers = [
-            center.addObserver(forName: NSScrollView.willStartLiveScrollNotification, object: scroll, queue: .main) {
-                [weak self] _ in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.isLiveScrolling = true
-                    self.settle?.cancel()
-                    self.settle = nil
-                    if self.scrollStart == nil { self.scrollStart = Double(self.scroll.contentView.bounds.origin.y) }
-                }
-            },
-            center.addObserver(forName: NSScrollView.didEndLiveScrollNotification, object: scroll, queue: .main) {
-                [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.isLiveScrolling = false
-                    self?.snapToRow()
-                }
-            },
-            center.addObserver(forName: NSView.boundsDidChangeNotification, object: clip, queue: .main) {
-                [weak self] _ in
+            center.addObserver(
+                forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main
+            ) { [weak self] _ in
                 MainActor.assumeIsolated { self?.scrolled() }
-            },
+            }
         ]
         // The window's screen: its scale, or another screen altogether.
         for name in [NSWindow.didChangeBackingPropertiesNotification, NSWindow.didChangeScreenNotification] {

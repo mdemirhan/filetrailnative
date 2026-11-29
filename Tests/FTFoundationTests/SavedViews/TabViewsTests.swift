@@ -161,7 +161,7 @@ struct TabViewsTests {
         let before = tab.panes[0].settings.size
         #expect(applied.tab.panes[0].settings.size?.iconSizes == DensitySizes(standard: 112, finder: 96))
         #expect(applied.tab.panes[0].settings.size?.compactListWidths == before?.compactListWidths)
-        #expect(applied.tab.panes[0].settings.size?.previewCounts == before?.previewCounts)
+        #expect(applied.tab.panes[0].settings.size?.previewSizes == before?.previewSizes)
     }
 
     @Test func aDividerIsKeptWithinWhatADragAllows() {

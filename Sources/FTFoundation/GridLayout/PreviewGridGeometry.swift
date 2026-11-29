@@ -1,144 +1,388 @@
+// Where the Previews view puts its pictures and their captions, in Grid and in Rows, with the groups' headers
 import Foundation
 
-/// The Previews view's grid: 9, 4, 2 or 1 previews fill the pane at a time, in 3 by 3, 2 by 2, 2 by 1 or 1 by 1, and
-/// the pane scrolls down by rows of them. The previews take the size that fits that many in the pane, so a pane half as
-/// wide shows as many, smaller.
-public enum PreviewGrid {
-    /// How many previews fill the pane, from the smallest previews to the largest: Make Bigger goes along it.
-    public static let counts = [9, 4, 2, 1]
-    public static let defaultCount = 4
+/// The places of the Previews view's items, worked out for the whole list at once from numbers alone: what a scroll,
+/// the arrow keys, a drag-to-select and the items themselves all go by.
+///
+/// - Grid: square places of the chosen size, the columns sharing the pane's width; each picture whole inside its
+///   square, in the middle of it, its caption right under it.
+/// - Rows: every picture at the row's height, its width by its own shape; each row is filled to the pane's width by
+///   growing its height a little (or, where that would grow it more than taking the next picture in would shrink it,
+///   by shrinking it), and the last row of each group keeps the height chosen. A file whose shape isn't known yet is
+///   a square.
+///
+/// A caption under the picture takes room below it in both layouts; one over its foot takes none. Each group starts
+/// on a row of its own after its header. Positions are in the scrolling content, from its top left corner.
+public struct PreviewPlaces: Equatable, Sendable {
+    /// What the places are made from, besides the pictures' shapes.
+    public struct Metrics: Equatable, Sendable {
+        /// The height of a row in Rows, the side of a place in Grid.
+        public var size: Double
+        public var layout: PreviewsLayout
+        public var caption: PreviewCaption
+        public var captionPlace: PreviewCaptionPlace
+        /// The room a group's header takes above its rows.
+        public var headerExtent: Double
 
-    /// The columns and rows `count` previews take: 3 by 3, 2 by 2, 2 by 1, 1 by 1.
-    public static func shape(_ count: Int) -> (columns: Int, rows: Int) {
-        switch count {
-        case 9: (3, 3)
-        case 2: (2, 1)
-        case 1: (1, 1)
-        default: (2, 2)
+        public init(
+            size: Double, layout: PreviewsLayout, caption: PreviewCaption, captionPlace: PreviewCaptionPlace,
+            headerExtent: Double = 0
+        ) {
+            self.size = size
+            self.layout = layout
+            self.caption = caption
+            self.captionPlace = captionPlace
+            self.headerExtent = headerExtent
+        }
+
+        public init(size: Int, look: PreviewLook, headerExtent: Double = 0) {
+            self.init(
+                size: Double(size), layout: look.layout, caption: look.caption, captionPlace: look.captionPlace,
+                headerExtent: headerExtent)
+        }
+
+        /// The room a caption under the picture takes below it: none over it, or with none.
+        public var captionExtent: Double {
+            guard captionPlace == .under, caption != .none else { return 0 }
+            return PreviewPlaces.captionGap + PreviewPlaces.captionHeight(caption)
         }
     }
 
-    /// `count` when it is one of the counts, the default otherwise (a size saved some other way).
-    public static func valid(_ count: Int) -> Int { counts.contains(count) ? count : defaultCount }
+    /// The space between two places, across and down, and at the pane's sides, top and bottom.
+    public static let gap = 6.0
+    public static let paddingInline = 12.0
+    public static let paddingTop = 6.0
+    public static let paddingBottom = 12.0
+    /// Between the picture and the caption under it.
+    public static let captionGap = 4.0
+    /// A caption's lines: the name, and the details under it.
+    public static let nameLineHeight = 16.0
+    public static let detailLineHeight = 14.0
+    /// Where a caption over the picture sits in its fade: the fade's room above the text, and the text's from the
+    /// picture's sides and foot.
+    public static let overFadeRise = 14.0
+    public static let overInset = 6.0
+    /// The shapes a picture is laid out at in Rows, widest and tallest: one beyond is drawn whole inside a place of
+    /// this shape, so a panorama or a strip doesn't make a row a few points tall.
+    public static let aspectRange = 0.2...8.0
 
-    /// A count read from a file, where a number of any size can stand: one that is no count gives the default.
-    public static func valid(read count: Double) -> Int {
-        Int(exactly: count.rounded()).map(valid) ?? defaultCount
-    }
-
-    /// Where `count` is in `counts`.
-    public static func index(of count: Int) -> Int { counts.firstIndex(of: valid(count)) ?? 1 }
-
-    /// The count View ▸ Show Previews' item puts the pane in Previews at; nil for any other command.
-    public static func count(of command: AppCommand) -> Int? {
-        switch command {
-        case .showPreviews9: 9
-        case .showPreviews4: 4
-        case .showPreviews2: 2
-        case .showPreviews1: 1
-        default: nil
+    /// The height of a caption's text.
+    public static func captionHeight(_ caption: PreviewCaption) -> Double {
+        switch caption {
+        case .none: 0
+        case .name: nameLineHeight
+        case .details: nameLineHeight + detailLineHeight
         }
     }
 
-    /// What the status bar shows of the size.
-    public static func label(_ count: Int) -> String { count == 1 ? "1 at a time" : "\(count) at a time" }
-
-    /// The space between a preview's place and the next one's, and at the pane's sides.
-    public static let margin = 6.0
-    public static let paddingInline = 8.0
-
-    /// The icon grid that fits `count` previews in a pane `width` by `height` points: exactly the shape's columns
-    /// across and rows down, with no padding above or below, so a row scrolled to the top shows the shape's rows whole
-    /// and nothing of another.
-    public static func layout(base: IconGridLayout, count: Int, width: Double, height: Double) -> IconGridLayout {
-        let (columns, rows) = shape(valid(count))
-        var grid = base
-        grid.paddingInline = paddingInline
-        grid.paddingTop = 0
-        grid.paddingBottom = 0
-        let columnWidth = max(1, (max(0, width - paddingInline * 2) / Double(columns)).rounded(.down))
-        grid.cellMinWidth = columnWidth
-        grid.labelWidth = max(1, columnWidth - margin * 2)
-        grid.rowHeight = max(1, max(0, height) / Double(rows))
-        let box = pictureBox(grid)
-        // The side the Icons view's parts would take; the picture itself fills `pictureBox`.
-        grid.iconSize = max(16, min(box.width, box.height))
-        grid.iconBoxSize = grid.iconSize
-        grid.itemPaddingTop = margin
-        return grid
+    /// A row of places.
+    public struct Row: Equatable, Sendable {
+        public var top: Double
+        /// The pictures' height in it.
+        public var pictureHeight: Double
+        public var items: Range<Int>
+        /// The group it is in; 0 when nothing is grouped.
+        public var group: Int
     }
 
-    /// The room a preview's picture has in its place: the place less the margins and the two lines of name under it.
-    public static func pictureBox(_ grid: IconGridLayout) -> (width: Double, height: Double) {
-        let name = Double(IconLabel.lineCount) * grid.labelLineHeight + grid.labelPaddingVertical * 2
-        return (
-            max(16, grid.cellMinWidth - margin * 2),
-            max(16, grid.rowHeight - 2 - margin * 2 - grid.labelGap - name)
-        )
+    /// A group: where its header is, and its rows.
+    public struct Group: Equatable, Sendable {
+        public var headerTop: Double
+        public var rows: Range<Int>
+        public var items: Range<Int>
     }
 
-    /// A picture `size` fitted into `box`, as large as fits and never stretched.
-    public static func fitted(_ size: (width: Double, height: Double), in box: (width: Double, height: Double)) -> (
-        width: Double, height: Double
-    ) {
-        guard size.width > 0, size.height > 0 else { return box }
-        let scale = min(box.width / size.width, box.height / size.height)
-        return (size.width * scale, size.height * scale)
+    public let metrics: Metrics
+    /// The width the places fill, the pane's.
+    public let width: Double
+    public private(set) var rows: [Row] = []
+    public private(set) var groups: [Group] = []
+    /// Each item's place across: its left edge and width, and its row.
+    private var lefts: [Double] = []
+    private var widths: [Double] = []
+    private var rowOf: [Int32] = []
+    /// Each item's shape (width over height) where known, held to `aspectRange` for Rows.
+    private let aspects: [Double?]
+    public private(set) var contentHeight = 0.0
+
+    /// `aspects`: each item's picture's shape, width over height, nil where it isn't known. `groupCounts`: how many
+    /// items each group holds, in order; nil when nothing is grouped.
+    public init(metrics: Metrics, width: Double, aspects: [Double?], groupCounts: [Int]? = nil) {
+        self.metrics = metrics
+        self.width = max(1, width)
+        self.aspects = aspects
+        let count = aspects.count
+        lefts = Array(repeating: 0, count: count)
+        widths = Array(repeating: 0, count: count)
+        rowOf = Array(repeating: 0, count: count)
+        let counts = groupCounts ?? [count]
+        let grouped = groupCounts != nil
+        var top = Self.paddingTop
+        var first = 0
+        for (number, groupCount) in counts.enumerated() {
+            let items = first..<min(count, first + max(0, groupCount))
+            first = items.upperBound
+            let headerTop = top
+            if grouped { top += metrics.headerExtent }
+            let firstRow = rows.count
+            switch metrics.layout {
+            case .grid: top = placeGrid(items, group: number, top: top)
+            case .rows: top = placeRows(items, group: number, top: top)
+            }
+            groups.append(Group(headerTop: headerTop, rows: firstRow..<rows.count, items: items))
+        }
+        contentHeight = top - (rows.isEmpty ? 0 : Self.gap) + Self.paddingBottom
     }
 
-    /// The tile around a picture reaches this far past it on every side.
-    public static let tileInset = 4.0
+    /// The room inside the pane's padding.
+    private var room: Double { max(1, width - Self.paddingInline * 2) }
 
-    /// The size a preview is drawn at in its place: its picture (`shape`, in any unit) as large as the place allows,
-    /// or an icon two thirds of the place's shorter side when it has no picture.
-    public static func pictureSize(_ grid: IconGridLayout, shape: (width: Double, height: Double)?) -> (
-        width: Double, height: Double
-    ) {
-        let box = pictureBox(grid)
-        if let shape, shape.width > 0, shape.height > 0 { return fitted(shape, in: box) }
-        let side = min(box.width, box.height) * 2 / 3
-        return (side, side)
+    /// The row's height with its caption under it.
+    private func extent(_ pictureHeight: Double) -> Double { pictureHeight + metrics.captionExtent }
+
+    // MARK: Grid
+
+    /// How many places a row of the grid holds.
+    public var gridColumns: Int { max(1, Int(((room + Self.gap) / (metrics.size + Self.gap)).rounded(.down))) }
+
+    private mutating func placeGrid(_ items: Range<Int>, group: Int, top start: Double) -> Double {
+        let columns = gridColumns
+        // The columns share the pane's width, each place in the middle of its column.
+        let pitch = (room + Self.gap) / Double(columns)
+        let side = min(metrics.size, room)
+        var top = start
+        var index = items.lowerBound
+        while index < items.upperBound {
+            let end = min(items.upperBound, index + columns)
+            for item in index..<end {
+                let column = Double(item - index)
+                lefts[item] = (Self.paddingInline + column * pitch + (pitch - Self.gap - side) / 2).rounded()
+                widths[item] = side
+                rowOf[item] = Int32(rows.count)
+            }
+            rows.append(Row(top: top, pictureHeight: side, items: index..<end, group: group))
+            top += extent(side) + Self.gap
+            index = end
+        }
+        return top
     }
 
-    /// The name's size when it isn't known: as wide as a name may be and two lines tall.
-    public static func largestName(_ grid: IconGridLayout) -> (width: Double, height: Double) {
-        (grid.labelWidth, Double(IconLabel.lineCount) * grid.labelLineHeight + grid.labelPaddingVertical * 2)
+    // MARK: Rows
+
+    /// An item's shape as Rows lays it out: a square where it isn't known.
+    private func rowAspect(_ index: Int) -> Double {
+        let aspect = aspects[index] ?? 1
+        guard aspect.isFinite, aspect > 0 else { return 1 }
+        return min(Self.aspectRange.upperBound, max(Self.aspectRange.lowerBound, aspect))
     }
 
-    /// Where a preview's tile and name are in its place, from the place's top left corner: the tile hugs the picture,
-    /// the name is right under it, and the two together sit in the middle of the place, which is `heightInset`
-    /// shorter than its row. What draws a preview and what a drag-to-select touches both come from here.
-    public static func parts(
-        _ grid: IconGridLayout, picture: (width: Double, height: Double), name: (width: Double, height: Double),
-        heightInset: Double
-    ) -> (tile: GridRect, name: GridRect) {
-        let placeHeight = grid.rowHeight - heightInset
-        let together = picture.height + tileInset * 2 + grid.labelGap + name.height
-        let top = max(0, (placeHeight - together) / 2)
-        let tile = GridRect(
-            x: (grid.cellMinWidth - picture.width) / 2 - tileInset, y: top, width: picture.width + tileInset * 2,
-            height: picture.height + tileInset * 2)
-        let label = GridRect(
-            x: (grid.cellMinWidth - name.width) / 2, y: tile.maxY + grid.labelGap, width: name.width,
-            height: name.height)
-        return (tile, label)
+    private mutating func placeRows(_ items: Range<Int>, group: Int, top start: Double) -> Double {
+        let target = metrics.size
+        let room = self.room
+        var top = start
+        var rowStart = items.lowerBound
+        var shapes = 0.0
+        var index = items.lowerBound
+        while index < items.upperBound {
+            let aspect = rowAspect(index)
+            let count = index - rowStart + 1
+            let natural = (shapes + aspect) * target + Self.gap * Double(count - 1)
+            guard natural >= room else {
+                shapes += aspect
+                index += 1
+                continue
+            }
+            // The row is full with this picture in it: it shrinks to take it, or grows to fill without it, whichever
+            // is the nearer to the height chosen.
+            let shrunk = (room - Self.gap * Double(count - 1)) / (shapes + aspect)
+            let grown = count > 1 ? (room - Self.gap * Double(count - 2)) / shapes : .infinity
+            if grown / target < target / shrunk {
+                top = closeRow(rowStart..<index, height: grown, fills: true, group: group, top: top)
+                rowStart = index
+                shapes = 0
+            } else {
+                top = closeRow(rowStart..<(index + 1), height: shrunk, fills: true, group: group, top: top)
+                rowStart = index + 1
+                shapes = 0
+                index += 1
+            }
+        }
+        if rowStart < items.upperBound {
+            top = closeRow(rowStart..<items.upperBound, height: target, fills: false, group: group, top: top)
+        }
+        return top
     }
 
-    /// How far of a row a swipe goes before it settles on the next row and not back.
-    public static let swipeShare = 1.0 / 6
-    /// The same for a mouse wheel, whose one notch moves the view only a little: any notch goes on to the next row.
-    public static let wheelShare = 1.0 / 100
+    /// Places a row's pictures at `height`, on whole points, each as wide as its shape says; a row that `fills` ends
+    /// exactly at the pane's right padding, the points lost to rounding shared out along it.
+    private mutating func closeRow(_ items: Range<Int>, height: Double, fills: Bool, group: Int, top: Double)
+        -> Double
+    {
+        let pictureHeight = max(1, height.rounded(.down))
+        let gaps = Self.gap * Double(items.count - 1)
+        let natural = items.reduce(0.0) { $0 + rowAspect($1) * pictureHeight }
+        // Rounding the height down left the row a little short of the pane's width: the widths make it up.
+        let scale = fills && natural > 0 ? (room - gaps) / natural : 1
+        var along = 0.0
+        var left = Self.paddingInline
+        for item in items {
+            along += rowAspect(item) * pictureHeight * scale
+            let right = (Self.paddingInline + along + Self.gap * Double(item - items.lowerBound)).rounded()
+            lefts[item] = left
+            widths[item] = max(1, right - left)
+            rowOf[item] = Int32(rows.count)
+            left = right + Self.gap
+        }
+        rows.append(Row(top: top, pictureHeight: pictureHeight, items: items, group: group))
+        return top + extent(pictureHeight) + Self.gap
+    }
 
-    /// Where a scroll from `start` that ended at `end` settles: the top of a row, the next one along in the direction
-    /// it went once it went `share` of a row (a sixth), otherwise back where it started.
-    public static func snappedScrollTop(
-        from start: Double, to end: Double, rowHeight: Double, maxScrollTop: Double, share: Double = swipeShare
-    ) -> Double {
-        guard rowHeight > 0 else { return end }
-        let startRow = (start / rowHeight).rounded()
-        let moved = (end - start) / rowHeight
-        let rows = moved > 0 ? (moved - share).rounded(.up) : (moved + share).rounded(.down)
-        let snapped = (startRow + rows) * rowHeight
-        return min(max(0, maxScrollTop), max(0, snapped))
+    // MARK: Places
+
+    public var itemCount: Int { lefts.count }
+
+    /// The row an item is on.
+    public func row(ofItem index: Int) -> Int? {
+        guard lefts.indices.contains(index) else { return nil }
+        return Int(rowOf[index])
+    }
+
+    /// The whole of an item's place: its picture's room and the caption under it.
+    public func place(ofItem index: Int) -> GridRect? {
+        guard let number = row(ofItem: index) else { return nil }
+        let row = rows[number]
+        return GridRect(x: lefts[index], y: row.top, width: widths[index], height: extent(row.pictureHeight))
+    }
+
+    /// Where an item's picture is drawn: its place's picture room in Rows (the picture filling it, or whole inside it
+    /// when its shape is beyond `aspectRange`); in Grid, the picture whole inside its square, in the middle of it with
+    /// the caption under it. A picture whose shape isn't known yet takes the whole room.
+    public func picture(ofItem index: Int) -> GridRect? {
+        guard let number = row(ofItem: index) else { return nil }
+        let row = rows[number]
+        let room = GridRect(x: lefts[index], y: row.top, width: widths[index], height: row.pictureHeight)
+        guard let aspect = aspects[index], aspect.isFinite, aspect > 0 else { return room }
+        if metrics.layout == .rows, Self.aspectRange.contains(aspect) { return room }
+        let fitted = Self.fitted(aspect: aspect, in: room)
+        guard metrics.layout == .grid else { return fitted }
+        // The picture and the caption under it together in the middle of the place, so the caption is right under
+        // the picture whatever its shape.
+        let together = fitted.height + metrics.captionExtent
+        var picture = fitted
+        picture.y = (row.top + (row.pictureHeight + metrics.captionExtent - together) / 2).rounded()
+        return picture
+    }
+
+    /// Where an item's caption is: under its picture, as wide as the place, or over the picture's foot, as wide as
+    /// the picture. Nil with no captions.
+    public func caption(ofItem index: Int) -> GridRect? {
+        guard metrics.caption != .none, let place = place(ofItem: index), let picture = picture(ofItem: index) else {
+            return nil
+        }
+        let height = Self.captionHeight(metrics.caption)
+        switch metrics.captionPlace {
+        case .under:
+            return GridRect(x: place.x, y: picture.maxY + Self.captionGap, width: place.width, height: height)
+        case .over:
+            let inset = Self.overInset
+            return GridRect(
+                x: picture.x + inset, y: picture.maxY - inset - height, width: max(0, picture.width - inset * 2),
+                height: height)
+        }
+    }
+
+    /// `room` with a picture of `aspect` whole inside it, in its middle.
+    public static func fitted(aspect: Double, in room: GridRect) -> GridRect {
+        let width = min(room.width, room.height * aspect)
+        let height = min(room.height, room.width / aspect)
+        return GridRect(
+            x: (room.x + (room.width - width) / 2).rounded(), y: (room.y + (room.height - height) / 2).rounded(),
+            width: width.rounded(), height: height.rounded())
+    }
+
+    // MARK: Finding
+
+    /// The rows that meet the stretch from `top` to `bottom`.
+    public func rows(from top: Double, to bottom: Double) -> Range<Int> {
+        guard !rows.isEmpty, bottom > top else { return 0..<0 }
+        var low = 0
+        var high = rows.count
+        // The first row that ends below `top`.
+        while low < high {
+            let middle = (low + high) / 2
+            if rows[middle].top + extent(rows[middle].pictureHeight) <= top { low = middle + 1 } else { high = middle }
+        }
+        var end = low
+        while end < rows.count, rows[end].top < bottom { end += 1 }
+        return low..<end
+    }
+
+    /// The items whose places may meet the stretch from `top` to `bottom`.
+    public func items(from top: Double, to bottom: Double) -> Range<Int> {
+        let found = rows(from: top, to: bottom)
+        guard let first = found.first, let last = found.last else { return 0..<0 }
+        return rows[first].items.lowerBound..<rows[last].items.upperBound
+    }
+
+    /// The group whose header or rows meet `top` first: the one whose title is held at the top of the pane.
+    public func group(at top: Double) -> Int? {
+        guard !groups.isEmpty else { return nil }
+        return groups.lastIndex { $0.headerTop <= top } ?? 0
+    }
+
+    /// Where a group's rows end, its last caption included.
+    public func groupEnd(_ number: Int) -> Double {
+        guard groups.indices.contains(number) else { return contentHeight }
+        let group = groups[number]
+        guard let last = group.rows.last else { return group.headerTop + metrics.headerExtent }
+        return rows[last].top + extent(rows[last].pictureHeight)
+    }
+
+    /// What a drag-to-select's box touches: an item is touched on its picture or on its caption under it. `box` is in
+    /// the scrolling content.
+    public func hits(box: DragSelectionBox, entryPaths: [String]) -> [DragSelectionHit] {
+        var hits: [DragSelectionHit] = []
+        for index in items(from: box.top, to: box.bottom) where entryPaths.indices.contains(index) {
+            guard let picture = picture(ofItem: index) else { continue }
+            var touched = picture
+            if metrics.captionPlace == .under, let caption = caption(ofItem: index) {
+                touched = GridRect(
+                    x: min(picture.x, caption.x), y: picture.y,
+                    width: max(picture.maxX, caption.maxX) - min(picture.x, caption.x), height: caption.maxY - picture.y
+                )
+            }
+            let rect = DragSelectionBox(left: touched.x, top: touched.y, right: touched.maxX, bottom: touched.maxY)
+            if box.intersects(rect) { hits.append(DragSelectionHit(path: entryPaths[index], rect: rect)) }
+        }
+        return hits
+    }
+}
+
+extension PreviewPlaces: GroupNavigation {
+    /// The item an arrow key moves to: across, the next or the previous item; by a row (↑ ↓), the item of the next or
+    /// the previous row, which may be another group's, whose middle is nearest across to this one's. Nil where there
+    /// is none, so the key does nothing.
+    public func neighbor(of index: Int, byLine: Bool, forward: Bool) -> Int? {
+        guard let number = row(ofItem: index) else { return nil }
+        if !byLine {
+            let next = index + (forward ? 1 : -1)
+            return next >= 0 && next < itemCount ? next : nil
+        }
+        return item(rows: 1, from: index, forward: forward, row: number)
+    }
+
+    /// The item `count` rows on from `index`, the way `forward` says, nearest across to it: where a page key goes.
+    /// The first or the last row when there are fewer rows that way; nil from the first row up or the last down.
+    public func item(rows count: Int, from index: Int, forward: Bool) -> Int? {
+        guard let number = row(ofItem: index) else { return nil }
+        return item(rows: count, from: index, forward: forward, row: number)
+    }
+
+    private func item(rows count: Int, from index: Int, forward: Bool, row number: Int) -> Int? {
+        let target = forward ? min(rows.count - 1, number + count) : max(0, number - count)
+        guard target != number else { return nil }
+        let middle = lefts[index] + widths[index] / 2
+        let candidates = rows[target].items
+        return candidates.min { abs(lefts[$0] + widths[$0] / 2 - middle) < abs(lefts[$1] + widths[$1] / 2 - middle) }
     }
 }

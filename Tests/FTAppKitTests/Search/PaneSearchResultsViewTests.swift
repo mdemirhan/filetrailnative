@@ -170,10 +170,10 @@ extension ExplorerWindowlessTests {
             #expect(pane.showsSearchResults)
             pane.content.onIconSizeChanged?(.standard, 48)
             pane.content.onCompactListWidthChanged?(.standard, 400)
-            pane.content.onPreviewCountChanged?(.standard, 9)
+            pane.content.onPreviewSizeChanged?(.standard, 9)
             let own = pane.shownPreferences(tab.preferences)
             #expect(own.searchIconSizes.standard == 48 && own.iconSizes.standard == 96)
-            #expect(own.searchCompactListWidths.standard == 400 && own.searchPreviewCounts.standard == 9)
+            #expect(own.searchCompactListWidths.standard == 400 && own.searchPreviewSizes.standard == 9)
             await opened.harness.close()
         }
 

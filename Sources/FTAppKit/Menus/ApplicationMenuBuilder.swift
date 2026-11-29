@@ -191,15 +191,31 @@ enum ApplicationMenuBuilder {
             menu.addItem(context.command(.viewAsDetails, "as List"))
             menu.addItem(context.command(.viewAsList, "as Compact List"))
             menu.addItem(context.command(.viewAsPreviews, "as Previews"))
-            // Previews at a count, from any view, each with a key of its own once one is chosen in Settings.
-            let showPreviews = NSMenuItem(title: "Show Previews", action: nil, keyEquivalent: "")
-            let previewsMenu = NSMenu(title: "Show Previews")
-            previewsMenu.addItem(context.command(.showPreviews9, "9 at a Time"))
-            previewsMenu.addItem(context.command(.showPreviews4, "4 at a Time"))
-            previewsMenu.addItem(context.command(.showPreviews2, "2 at a Time"))
-            previewsMenu.addItem(context.command(.showPreviews1, "1 at a Time"))
-            showPreviews.submenu = previewsMenu
-            menu.addItem(showPreviews)
+            // The Previews view's own options under it, dimmed in the other views, as the status bar has them; then
+            // what is behind pictures there and in the viewer.
+            let layout = NSMenuItem(title: "Layout", action: nil, keyEquivalent: "")
+            let layoutMenu = NSMenu(title: "Layout")
+            for choice in PreviewsLayout.allCases { layoutMenu.addItem(context.command(choice.command, choice.title)) }
+            layout.submenu = layoutMenu
+            menu.addItem(layout)
+            let captions = NSMenuItem(title: "Captions", action: nil, keyEquivalent: "")
+            let captionsMenu = NSMenu(title: "Captions")
+            for choice in PreviewCaption.allCases {
+                captionsMenu.addItem(context.command(choice.command, choice.title))
+            }
+            captionsMenu.addItem(.separator())
+            for place in PreviewCaptionPlace.allCases {
+                captionsMenu.addItem(context.command(place.command, place.title))
+            }
+            captions.submenu = captionsMenu
+            menu.addItem(captions)
+            let background = NSMenuItem(title: "Background Behind Pictures", action: nil, keyEquivalent: "")
+            let backgroundMenu = NSMenu(title: "Background Behind Pictures")
+            for choice in PictureBackground.allCases {
+                backgroundMenu.addItem(context.command(choice.command, choice.title))
+            }
+            background.submenu = backgroundMenu
+            menu.addItem(background)
             menu.addItem(.separator())
             // Named for the view on screen once the menu is synced: "Make Icons Bigger", "Make Columns Wider"; "Zoom In"
             // while the pane shows a file.

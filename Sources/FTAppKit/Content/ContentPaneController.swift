@@ -102,7 +102,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onColumnMoved: ((DetailColumn, DetailColumn?) -> Void)?
     var onCompactListWidthChanged: ((Density, Int) -> Void)?
     var onIconSizeChanged: ((Density, Int) -> Void)?
-    var onPreviewCountChanged: ((Density, Int) -> Void)?
+    var onPreviewSizeChanged: ((Density, Int) -> Void)?
+    var onPreviewLookChanged: ((PreviewLook) -> Void)?
     /// The keys the size slider's tooltip names, as chosen in Settings.
     var sizeShortcuts = ShortcutDisplay.defaults {
         didSet { if sizeShortcuts != oldValue { syncSizeSlider() } }
@@ -343,6 +344,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         container.stateView.onSearchSubfolders = onSearchSubfolders
         shell.onMovedToWindow = { [weak self] window in self?.observeWindow(window) }
         shell.pathBarRow.onSizeSlide = { [weak self] value, done in self?.sizeSlid(to: value, save: done) }
+        shell.pathBarRow.onPreviewLook = { [weak self] look in self?.previewLookChanged(look) }
         // The date formatters take a few milliseconds to make: they are made off the main thread, before a row needs them.
         Task.detached(priority: .utility) {
             _ = DateText.shared
@@ -1842,45 +1844,42 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
     }
 
-    /// The status bar's slider set how many previews fill the pane, at one of its four stops (`PreviewGrid.counts`):
-    /// the previews follow it while it moves, and the count is saved once it is let go (or set by a click or a key).
-    func previewStopChanged(_ stop: Double, save: Bool) {
+    /// The status bar's slider, or a pinch, set the Previews view's size, in steps of 8 points: the previews follow
+    /// it while it moves, and the size is saved once it is let go (or set by a click or a key).
+    func previewSizeChanged(_ size: Double, save: Bool) {
         let density = columnState.density
-        let index = min(PreviewGrid.counts.count - 1, max(0, Int(stop.rounded())))
-        let count = PreviewGrid.counts[index]
-        shell.pathBarRow.sizeValue = count
-        if count != columnState.previewCounts[density] {
-            columnState.previewCounts[density] = count
+        let stepped = AppPreferenceLimits.clampPreviewSize(size)
+        shell.pathBarRow.sizeValue = stepped
+        if stepped != columnState.previewSizes[density] {
+            columnState.previewSizes[density] = stepped
             pane?.columnsChanged()
         }
         if save {
             syncSizeSlider()
-            onPreviewCountChanged?(density, count)
+            onPreviewSizeChanged?(density, stepped)
         }
     }
 
-    /// How many previews the pane shows at a time in Previews, at the density on screen.
-    var previewCount: Int { PreviewGrid.valid(columnState.previewCounts[columnState.density]) }
+    /// The Previews view's size at the density on screen.
+    var previewSize: Int { columnState.previewSizes[columnState.density] }
 
-    /// View ▸ Show Previews: the pane shows `count` previews at a time in Previews, saved as the slider's count is.
-    /// The window switches the pane to Previews after, so a pane in another view lays them out once, at this count.
-    /// In Previews already, the selected item comes on screen wherever the pane was scrolled to: these commands
-    /// show that item at a size, where the slider and Make Bigger keep the pane's place.
-    func showPreviews(count: Int) {
-        let density = columnState.density
-        if count != columnState.previewCounts[density] {
-            columnState.previewCounts[density] = count
-            if mode == .previews {
-                if let previews = pane as? PreviewsViewController {
-                    previews.countChanged(showsSelected: true)
-                } else {
-                    pane?.columnsChanged()
-                }
-            }
-        }
-        if mode == .previews { (pane as? ItemGridPane)?.revealLead() }
+    func previewSizePinched(to size: Double, done: Bool) {
+        guard mode == .previews else { return }
+        previewSizeChanged(size, save: done)
+        shell.pathBarRow.flashSizeValue()
+    }
+
+    /// The Previews view's layout and captions, as the pane keeps them.
+    var previewLook: PreviewLook { columnState.previewLook }
+
+    /// View ▸ Layout or Captions, or the status bar's controls, gave the Previews view another layout or captions: it
+    /// lays its items out again, keeping its place, and the pane keeps them as it keeps its size.
+    func previewLookChanged(_ look: PreviewLook) {
+        guard look != columnState.previewLook else { return }
+        columnState.previewLook = look
+        pane?.columnsChanged()
         syncSizeSlider()
-        onPreviewCountChanged?(density, count)
+        onPreviewLookChanged?(look)
     }
 
     /// The size shows over the status text for a moment, as it does after Make Bigger.
@@ -1893,7 +1892,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var viewSize: ViewSize? {
         ViewSize.of(
             mode, density: columnState.density, iconSizes: columnState.iconSizes,
-            compactListWidths: columnState.compactListWidths, previewCounts: columnState.previewCounts)
+            compactListWidths: columnState.compactListWidths, previewSizes: columnState.previewSizes)
     }
 
     /// View ▸ Make Bigger, Make Smaller or Default Size: the icons or the columns go a step bigger or smaller, or back
@@ -1905,7 +1904,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         switch mode {
         case .icons: iconSizeChanged(next, save: true)
         case .list: compactListWidthChanged(next, save: true)
-        case .previews: previewStopChanged(next, save: true)
+        case .previews: previewSizeChanged(next, save: true)
         case .details: return
         }
         syncSizeSlider()
@@ -1920,7 +1919,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         case .list:
             compactListWidthChanged(Double(AppPreferenceLimits.stepCompactListWidth(value)), save: save)
             if save { syncSizeSlider() }
-        case .previews: previewStopChanged(value, save: save)
+        case .previews: previewSizeChanged(value, save: save)
         case .details: break
         }
     }
@@ -1931,11 +1930,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let bar = shell.pathBarRow
         let slider = bar.sizeSlider
         let density = columnState.density
-        if mode != .previews {
-            slider.numberOfTickMarks = 0
-            slider.allowsTickMarkValuesOnly = false
-            bar.sizeText = { "\($0) pt" }
-        }
+        bar.previewLook = mode == .previews ? columnState.previewLook : nil
         switch mode {
         case .icons:
             let range = AppPreferenceLimits.iconSizeRange
@@ -1954,14 +1949,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             slider.toolTip = Tooltips.sizeSliderTooltip(.list, shortcuts: sizeShortcuts)
             bar.showsSizeSlider = true
         case .previews:
-            // Four stops, from nine previews at a time to one.
-            slider.minValue = 0
-            slider.maxValue = Double(PreviewGrid.counts.count - 1)
-            slider.numberOfTickMarks = PreviewGrid.counts.count
-            slider.allowsTickMarkValuesOnly = true
-            slider.doubleValue = Double(PreviewGrid.index(of: columnState.previewCounts[density]))
-            bar.sizeText = PreviewGrid.label
-            bar.sizeValue = PreviewGrid.valid(columnState.previewCounts[density])
+            let range = AppPreferenceLimits.previewSizeRange
+            slider.minValue = Double(range.lowerBound)
+            slider.maxValue = Double(range.upperBound)
+            slider.doubleValue = Double(columnState.previewSizes[density])
+            bar.sizeValue = columnState.previewSizes[density]
             slider.toolTip = Tooltips.sizeSliderTooltip(.previews, shortcuts: sizeShortcuts)
             bar.showsSizeSlider = true
         case .details:
@@ -1980,6 +1972,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The kinds of file whose previews the Icons view doesn't show, from the preferences.
     var previewKindsOff: Set<PreviewKind> = [] {
         didSet { if previewKindsOff != oldValue { pane?.previewKindsChanged() } }
+    }
+
+    /// What is behind the Previews view's pictures, from the preferences.
+    var pictureBackground = PictureBackground.window {
+        didSet { if pictureBackground != oldValue { pane?.pictureBackgroundChanged() } }
     }
 
     /// The columns and the density, from the preferences.

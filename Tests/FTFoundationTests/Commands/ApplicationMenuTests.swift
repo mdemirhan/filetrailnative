@@ -96,8 +96,10 @@ struct ApplicationMenuTests {
                 "sortByKind": false, "sortByTags": false,
                 "toggleFoldersFirst": false,
                 "toggleHiddenFiles": true, "toggleInfoPanel": true, "toggleInfoRow": false, "toggleTwoPanes": false,
-                "viewAsPreviews": false, "showPreviews9": false, "showPreviews4": false,
-                "showPreviews2": false, "showPreviews1": false, "rememberFolderView": false,
+                "viewAsPreviews": false, "previewLayoutGrid": false, "previewLayoutRows": true,
+                "previewCaptionNone": false, "previewCaptionName": true, "previewCaptionDetails": false,
+                "previewCaptionsUnder": true, "previewCaptionsOver": false, "pictureBackgroundWindow": true,
+                "pictureBackgroundNeutralGrey": false, "pictureBackgroundBlack": false, "rememberFolderView": false,
                 "showFolderColumn": false, "showModifiedColumn": false, "showSizeColumn": false,
                 "showKindColumn": false,
                 "showCreatedColumn": false, "showAddedColumn": false, "showLastOpenedColumn": false,
@@ -105,20 +107,27 @@ struct ApplicationMenuTests {
             ])
     }
 
-    @Test func checksTheCountOfPreviewsOnlyWhileThePaneShowsPreviews() {
-        func checked(_ viewMode: ExplorerViewMode, _ count: Int) -> [String] {
+    @Test func checksThePreviewsLayoutCaptionsAndTheBackgroundBehindPictures() {
+        func checked(_ look: PreviewLook, _ background: PictureBackground) -> [String] {
             var state = Self.initial
-            state.viewMode = viewMode
-            state.previewCount = count
+            state.viewMode = .previews
+            state.previewLook = look
+            state.pictureBackground = background
             return ApplicationMenu.itemStates(state, window: Self.explorerWindow)
-                .filter { $0.id.hasPrefix("showPreviews") && $0.checked == true }.map(\.id)
+                .filter { ($0.id.hasPrefix("preview") || $0.id.hasPrefix("picture")) && $0.checked == true }
+                .map(\.id)
         }
-        #expect(checked(.previews, 9) == ["showPreviews9"])
-        #expect(checked(.previews, 1) == ["showPreviews1"])
-        // A count saved some other way is the default's.
-        #expect(checked(.previews, 3) == ["showPreviews4"])
-        #expect(checked(.details, 1).isEmpty)
-        #expect(checked(.icons, 4).isEmpty)
+        #expect(
+            checked(.defaults, .window) == [
+                "previewLayoutRows", "previewCaptionName", "previewCaptionsUnder", "pictureBackgroundWindow",
+            ])
+        #expect(
+            checked(PreviewLook(layout: .grid, caption: .details, captionPlace: .over), .neutralGrey) == [
+                "previewLayoutGrid", "previewCaptionDetails", "previewCaptionsOver", "pictureBackgroundNeutralGrey",
+            ])
+        #expect(
+            checked(PreviewLook(layout: .grid, caption: .none, captionPlace: .under), .black).contains(
+                "previewCaptionNone"))
     }
 
     @Test func offersToAddTheFolderToTheFavoritesOrToRemoveItOnceItIsOne() {

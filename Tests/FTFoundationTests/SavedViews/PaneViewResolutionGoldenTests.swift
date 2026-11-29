@@ -21,7 +21,7 @@ struct PaneViewResolutionGoldenTests {
         columns: FolderViewColumns(
             visibility: .defaults, order: OptionalDetailColumnKey.menuOrder, widths: .defaults),
         size: FolderViewSizes(
-            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewCounts: .previewCountDefaults))
+            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .previewSizeDefaults))
 
     /// Each setting as "value · source": the folder's view's value where it decides the setting, else the pane's.
     static func output(onScreen: FolderViewOnScreen?) -> [String: String] {

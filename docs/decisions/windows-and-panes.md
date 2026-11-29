@@ -89,7 +89,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   Saved Views, its first name, was dropped.
   The plan, with the tests behind it, is [plans/tab-and-window-views.md](../plans/tab-and-window-views.md).
   - **A tab view keeps only what is checked, and applies once to the tab you are in** (Layout ▸ Save Tab View…, the Tab View Options sheet).
-    One or two panes, the divider (even, a share between 20% and 80% as now or typed, or the left pane's width now), hidden files, and for each pane its folder, the view it starts in, its grouping, order and Folders First (one each for the pane, in every view, as a pane carries them), each view's own options apart (the List's columns, their order and widths; the icon size; the Compact List's column width; the Previews at a time; the owner, 2026-11-23: before, one Size kept the three sizes together, and the sheet showed only the size of the view chosen), its viewer's Read or Edit and Follow, and its search results' view, all of it under one Search View checkbox (the owner, 2026-11-22: no setting of it apart; named Search View, as Search Results read as the results themselves).
+    One or two panes, the divider (even, a share between 20% and 80% as now or typed, or the left pane's width now), hidden files, and for each pane its folder, the view it starts in, its grouping, order and Folders First (one each for the pane, in every view, as a pane carries them), each view's own options apart (the List's columns, their order and widths; the icon size; the Compact List's column width; the Previews view's size, layout and captions; the owner, 2026-11-23: before, one Size kept the three sizes together, and the sheet showed only the size of the view chosen), its viewer's Read or Edit and Follow, and its search results' view, all of it under one Search View checkbox (the owner, 2026-11-22: no setting of it apart; named Search View, as Search Results read as the results themselves).
     What isn't checked comes from the tab, its folders included.
     Panes not kept: it is for the active pane.
     With one pane kept, Forget the Second Pane (the owner, 2026-11-22) has the tab forget everything it keeps of the second pane closed (its folder, history, view, selection and filters, the file its viewer showed, and where the divider was), so Two Panes opens a new one, the room shared evenly, instead of bringing back the one a two-pane tab had.
@@ -140,7 +140,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     the sidebar lists the parts (for a tab view: Tab, then each pane's Folder, View, Viewer and Search Results, under Left Pane and Right Pane, The Pane or The Active Pane; for a window view: Tabs and Window), and one part's rows show beside it, as Xcode's scheme editor does.
     A pane's View has Starts In;
     In Every View (Group By, Sort By, Folders First);
-    and Each View's Options (Icon Size, Columns, Column Width, Previews at a Time, all of them whatever the view it starts in).
+    and Each View's Options (Icon Size, Columns, Column Width, Previews, all of them whatever the view it starts in).
     Its Viewer has Opens the Viewer, Read or Edit and Follow, a part of its own so the View isn't the one long page (the owner, 2026-11-23).
     Its Folder has the folder and Filters, the pane's filter bar kept whole: shown or hidden and what is chosen in it, an empty bar taking a pane's filters off.
     Every value starts at what the pane has now, or at what the tab view being edited keeps;
@@ -210,7 +210,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 - **The toolbar's title is in the label's color** (2026-11-20), dimmed only while the window isn't key.
   Replaced Finder's grey, which read as disabled beside the toolbar's black symbols.
 - **The View Mode Menu is the view switch in one button** (2026-11-17), for a toolbar short of room: 36 pt where the four-segment switch is about 136.
-  It shows the symbol of the view on screen, and its menu has the four views and the Previews counts.
+  It shows the symbol of the view on screen, and its menu has the four views.
   It is in the default toolbar;
   the switch stays in Customize Toolbar, and both can be in a toolbar at once.
   Dropped: a switch that folds itself into the button, as Finder's does (the owner asked for two items to choose from).

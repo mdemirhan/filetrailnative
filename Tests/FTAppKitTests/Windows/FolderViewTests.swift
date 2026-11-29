@@ -1059,24 +1059,23 @@ extension ExplorerWindowlessTests {
 
         @Test func aChangedSizeSaysWhichOfItsSizesIsSaved() {
             let saved = FolderViewSizes(
-                iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewCounts: .previewCountDefaults)
+                iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .previewSizeDefaults)
             var shown = saved
-            shown.previewCounts[.standard] = 9
+            shown.previewSizes[.standard] = 320
+            shown.previewLook.layout = .grid
             var view = FolderViewOnScreen(
                 FolderViewUse(view: FolderView(path: "/a", keeps: FolderViewKeeps(size: saved)), own: true))
             view.shown.size = shown
-            // In Icons, the icon size is the same: the Previews count is what changed.
+            // In Icons, the icon size is the same: the Previews view's size and look are what changed.
             let text = FolderViewText.saved(.size, of: view, mode: .icons, density: .standard)
-            #expect(text == "Saved: Previews \(saved.previewCounts[.standard]) at a time")
+            #expect(text == "Saved: Previews 160 pt, Rows, name under")
         }
 
-        @Test func theSizeIsChosenFromEveryStepAndPreviewsByHowManyFit() {
-            let previews = FolderViewPopover.sizeChoices(.previews, current: 4)
-            #expect(
-                previews.map(\.title) == [
-                    "9 at a time (3 \u{00D7} 3)", "4 at a time (2 \u{00D7} 2)", "2 at a time (2 \u{00D7} 1)",
-                    "1 at a time",
-                ])
+        @Test func theSizeIsChosenFromEveryStepAndPreviewsFromEveryFourthStep() {
+            // The Previews view's, every fourth step, and the size on screen between them.
+            let previews = FolderViewPopover.sizeChoices(.previews, current: 168).map(\.value)
+            #expect(previews == [64, 96, 128, 160, 168, 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512])
+            #expect(FolderViewPopover.sizeChoices(.previews, current: 160).first?.title == "64 pt")
             let icons = FolderViewPopover.sizeChoices(.icons, current: 64)
             #expect(icons.first?.value == 32 && icons.last?.value == 128 && icons.count == 13)
             // A width between two steps (the Compact List's default) is among them.

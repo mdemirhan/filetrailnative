@@ -1,102 +1,248 @@
-// The Previews view's grid: 9, 4, 2 or 1 previews fill the pane, each picture as large as its place allows
+// The Previews view's places: Grid's squares and Rows' rows filled to the pane's width, captions under and over,
+// groups, the keys and drag-to-select
+import FTTestSupport
 import Testing
 
 @testable import FTFoundation
 
 struct PreviewGridTests {
-    private let base = DesignTokens.iconGrid(density: .standard)
-
-    @Test func theCountsGoFromNineToOneInTheirShapes() {
-        #expect(PreviewGrid.counts == [9, 4, 2, 1])
-        #expect(PreviewGrid.shape(9) == (3, 3))
-        #expect(PreviewGrid.shape(4) == (2, 2))
-        #expect(PreviewGrid.shape(2) == (2, 1))
-        #expect(PreviewGrid.shape(1) == (1, 1))
-        #expect(PreviewGrid.valid(3) == 4)
-        #expect(PreviewGrid.index(of: 9) == 0 && PreviewGrid.index(of: 1) == 3)
-        #expect(PreviewGrid.label(4) == "4 at a time" && PreviewGrid.label(1) == "1 at a time")
+    private func metrics(
+        _ layout: PreviewsLayout, size: Double = 160, caption: PreviewCaption = .name,
+        place: PreviewCaptionPlace = .under, header: Double = 40
+    ) -> PreviewPlaces.Metrics {
+        PreviewPlaces.Metrics(size: size, layout: layout, caption: caption, captionPlace: place, headerExtent: header)
     }
 
-    @Test func thePlacesShareThePaneExactly() {
-        for count in PreviewGrid.counts {
-            let (columns, rows) = PreviewGrid.shape(count)
-            let grid = PreviewGrid.layout(base: base, count: count, width: 1216, height: 800)
-            #expect(grid.columns(containerWidth: 1216) == columns)
-            #expect(grid.cellMinWidth == 1200 / Double(columns))
-            // Nothing of the next row shows.
-            #expect(grid.paddingTop == 0 && grid.paddingBottom == 0)
-            #expect(Double(rows) * grid.rowHeight == 800)
+    private let padding = PreviewPlaces.paddingInline
+    private let gap = PreviewPlaces.gap
+
+    // MARK: Grid
+
+    // A pane 1000 wide holds five places of 160 a row; the columns share the width, each place in the middle of its
+    // own, and a row is the place and the caption under it.
+    @Test func gridPlacesAreSquaresOfTheSizeInColumnsThatShareThePanesWidth() throws {
+        let places = PreviewPlaces(metrics: metrics(.grid), width: 1000, aspects: Array(repeating: nil, count: 12))
+        #expect(places.gridColumns == 5)
+        #expect(places.rows.map(\.items) == [0..<5, 5..<10, 10..<12])
+        let pitch = (1000 - padding * 2 + gap) / 5
+        for index in 0..<12 {
+            let place = try #require(places.place(ofItem: index))
+            #expect(place.width == 160)
+            let column = Double(index % 5)
+            #expect(place.x == (padding + column * pitch + (pitch - gap - 160) / 2).rounded())
+        }
+        let extent = 160 + PreviewPlaces.captionGap + PreviewPlaces.nameLineHeight
+        #expect(places.place(ofItem: 0)?.height == extent)
+        #expect(places.rows[1].top == PreviewPlaces.paddingTop + extent + gap)
+        #expect(places.contentHeight == PreviewPlaces.paddingTop + 3 * extent + 2 * gap + PreviewPlaces.paddingBottom)
+    }
+
+    // A picture sits whole inside its square, and the picture and its caption together in the middle of the place, so
+    // the caption is right under the picture whatever its shape: under means under in Grid too.
+    @Test func gridPicturesAreWholeAndCentredWithTheirCaptionRightUnderThem() throws {
+        let places = PreviewPlaces(metrics: metrics(.grid), width: 1000, aspects: [2, 0.5, nil])
+        let place = try #require(places.place(ofItem: 0))
+        let wide = try #require(places.picture(ofItem: 0))
+        #expect(wide.width == 160 && wide.height == 80)
+        #expect(wide.x == place.x)
+        let caption = try #require(places.caption(ofItem: 0))
+        #expect(caption.y == wide.maxY + PreviewPlaces.captionGap)
+        #expect(caption.x == place.x && caption.width == place.width)
+        // The two together are in the middle of the place.
+        let together = wide.height + PreviewPlaces.captionGap + PreviewPlaces.nameLineHeight
+        #expect(wide.y == (place.y + (place.height - together) / 2).rounded())
+        let tall = try #require(places.picture(ofItem: 1))
+        #expect(tall.width == 80 && tall.height == 160 && tall.x == (places.place(ofItem: 1)?.x ?? 0) + 40)
+        #expect(try #require(places.caption(ofItem: 1)).y == tall.maxY + PreviewPlaces.captionGap)
+        // A shape not known yet is the whole square.
+        let unknown = try #require(places.picture(ofItem: 2))
+        #expect(unknown.width == 160 && unknown.height == 160)
+    }
+
+    // A caption over the picture takes no room of its own: it is over the picture's foot, as wide as the picture.
+    @Test func aCaptionOverThePictureTakesNoRoomAndSitsOnItsFoot() throws {
+        let places = PreviewPlaces(
+            metrics: metrics(.grid, caption: .details, place: .over), width: 1000, aspects: [1.5, 1.5])
+        #expect(places.place(ofItem: 0)?.height == 160)
+        let picture = try #require(places.picture(ofItem: 0))
+        let caption = try #require(places.caption(ofItem: 0))
+        #expect(caption.maxY == picture.maxY - PreviewPlaces.overInset)
+        #expect(caption.x == picture.x + PreviewPlaces.overInset)
+        #expect(caption.width == picture.width - 2 * PreviewPlaces.overInset)
+        #expect(caption.height == PreviewPlaces.nameLineHeight + PreviewPlaces.detailLineHeight)
+        // No captions at all: none, and the place is the square.
+        let none = PreviewPlaces(metrics: metrics(.grid, caption: .none), width: 1000, aspects: [1.5])
+        #expect(none.caption(ofItem: 0) == nil && none.place(ofItem: 0)?.height == 160)
+    }
+
+    // A pane narrower than the size has one column, its place as wide as there is room.
+    @Test func aPaneNarrowerThanTheSizeHasOnePlaceAsWideAsItsRoom() {
+        let places = PreviewPlaces(metrics: metrics(.grid, size: 512), width: 300, aspects: [1, 1])
+        #expect(places.gridColumns == 1)
+        #expect(places.place(ofItem: 0)?.width == 300 - padding * 2)
+        #expect(places.rows.count == 2)
+    }
+
+    // MARK: Rows
+
+    /// Every full row ends at the pane's right padding, its pictures one gap apart, in the list's order.
+    private func checkFills(_ places: PreviewPlaces, full rows: Range<Int>) throws {
+        for number in rows {
+            let row = places.rows[number]
+            var left = padding
+            for index in row.items {
+                let place = try #require(places.place(ofItem: index))
+                #expect(place.x == left)
+                left = place.maxX + gap
+            }
+            #expect(left - gap == places.width - padding)
         }
     }
 
-    // The tile hugs the picture, the name is right under it, and the two sit in the middle of the place.
-    @Test func thePictureAndItsNameSitInTheMiddleOfThePlace() {
-        let grid = PreviewGrid.layout(base: base, count: 4, width: 1216, height: 800)
-        let box = PreviewGrid.pictureBox(grid)
-        let name = (width: 80.0, height: grid.labelLineHeight + 2 * grid.labelPaddingVertical)
-        // A wide photo: as wide as its place allows, and lower than it.
-        let wide = PreviewGrid.pictureSize(grid, shape: (3000, 1000))
-        #expect(wide.width == box.width && wide.height == box.width / 3)
-        let parts = PreviewGrid.parts(grid, picture: wide, name: name, heightInset: 2)
-        #expect(parts.tile.width == wide.width + 2 * PreviewGrid.tileInset)
-        #expect(parts.tile.height == wide.height + 2 * PreviewGrid.tileInset)
-        #expect(parts.tile.x == (grid.cellMinWidth - parts.tile.width) / 2)
-        #expect(parts.name.y == parts.tile.maxY + grid.labelGap)
-        #expect(parts.name.x == (grid.cellMinWidth - 80) / 2)
-        // As much room above the tile as under the name.
-        #expect(abs(parts.tile.y - (grid.rowHeight - 2 - parts.name.maxY)) < 0.001)
-        #expect(parts.tile.y > 50)
-        // A tall one: as tall as its place allows, and narrower.
-        let tall = PreviewGrid.pictureSize(grid, shape: (1000, 4000))
-        #expect(tall.height == box.height && tall.width == box.height / 4)
-        // No picture: an icon two thirds of the shorter side.
-        let icon = PreviewGrid.pictureSize(grid, shape: nil)
-        #expect(icon.width == min(box.width, box.height) * 2 / 3 && icon.height == icon.width)
+    // Photos of three by two at 160 in a pane 1000 wide: four fit with a row a point lower, three would make it a
+    // third higher. Each row is filled to the pane's width, and the last keeps the height chosen.
+    @Test func rowsAreFilledToThePanesWidthAndTheLastKeepsTheSize() throws {
+        let places = PreviewPlaces(metrics: metrics(.rows), width: 1000, aspects: Array(repeating: 1.5, count: 10))
+        #expect(places.rows.map(\.items) == [0..<4, 4..<8, 8..<10])
+        #expect(places.rows[0].pictureHeight == 159)
+        try checkFills(places, full: 0..<2)
+        // The last row: 160 high, each picture its own width, from the left.
+        #expect(places.rows[2].pictureHeight == 160)
+        #expect(places.place(ofItem: 8)?.width == 240 && places.place(ofItem: 9)?.x == padding + 240 + gap)
+        // In Rows a picture fills its place, as its place has its shape.
+        #expect(
+            places.picture(ofItem: 0)
+                == GridRect(x: padding, y: places.rows[0].top, width: places.place(ofItem: 0)!.width, height: 159))
     }
 
-    @Test func thePictureTakesItsPlaceLessTheMarginsAndTheName() {
-        let grid = PreviewGrid.layout(base: base, count: 1, width: 1216, height: 800)
-        let box = PreviewGrid.pictureBox(grid)
-        #expect(box.width == 1200 - 12)
-        #expect(box.height == 800 - 2 - 12 - grid.labelGap - (2 * grid.labelLineHeight + 2 * grid.labelPaddingVertical))
-        // A wide photo fills the width, a tall one the height; neither is stretched.
-        let wide = PreviewGrid.fitted((4000, 2000), in: box)
-        #expect(wide.width == box.width && wide.height < box.height)
-        let tall = PreviewGrid.fitted((1000, 3000), in: box)
-        #expect(tall.height == box.height && tall.width < box.width)
-        // Fewer previews are larger.
-        let sides = PreviewGrid.counts.map {
-            PreviewGrid.layout(base: base, count: $0, width: 1216, height: 800).iconSize
+    // Three pictures twice as wide as high nearly fill a pane 1000 wide at 160: the row grows a little to fill it,
+    // where taking the fourth would shrink it by a quarter.
+    @Test func aRowGrowsALittleWhereThatIsNearerThanShrinkingToTakeTheNextPicture() throws {
+        let places = PreviewPlaces(metrics: metrics(.rows), width: 1000, aspects: Array(repeating: 2, count: 4))
+        #expect(places.rows.map(\.items) == [0..<3, 3..<4])
+        #expect(places.rows[0].pictureHeight == 160)
+        try checkFills(places, full: 0..<1)
+    }
+
+    // Upright and wide pictures each take their own width in a row of one height.
+    @Test func eachPictureInARowIsAsWideAsItsShapeSays() throws {
+        let places = PreviewPlaces(
+            metrics: metrics(.rows, caption: .none), width: 1000, aspects: [0.75, 1.5, 1, 0.5, 2])
+        let row = places.rows[0]
+        for index in row.items {
+            let place = try #require(places.place(ofItem: index))
+            let aspect = [0.75, 1.5, 1, 0.5, 2][index]
+            // The widths make up what rounding the height to whole points left: within a point or two of the shape.
+            #expect(abs(place.width - aspect * row.pictureHeight) <= 2 + aspect)
         }
-        #expect(sides == sides.sorted())
     }
 
-    @Test func aSwipeSettlesOnTheNextRowTheWayItWentOrBack() {
-        // A sixth of a row along goes on to the next; less goes back.
-        #expect(PreviewGrid.snappedScrollTop(from: 0, to: 80, rowHeight: 400, maxScrollTop: 4000) == 400)
-        #expect(PreviewGrid.snappedScrollTop(from: 0, to: 50, rowHeight: 400, maxScrollTop: 4000) == 0)
-        #expect(PreviewGrid.snappedScrollTop(from: 800, to: 700, rowHeight: 400, maxScrollTop: 4000) == 400)
-        #expect(PreviewGrid.snappedScrollTop(from: 800, to: 760, rowHeight: 400, maxScrollTop: 4000) == 800)
-        // A long swipe goes as far as it went, within the content.
-        #expect(PreviewGrid.snappedScrollTop(from: 0, to: 1300, rowHeight: 400, maxScrollTop: 4000) == 1600)
-        #expect(PreviewGrid.snappedScrollTop(from: 3600, to: 3990, rowHeight: 400, maxScrollTop: 3900) == 3900)
+    // A file whose shape isn't known is a square; a panorama past the widest shape Rows lays out keeps a row of a
+    // sensible height and is drawn whole inside its place.
+    @Test func anUnknownShapeIsASquareAndAnExtremeOneIsDrawnWholeInsideItsPlace() throws {
+        let square = PreviewPlaces(metrics: metrics(.rows), width: 1000, aspects: [nil])
+        #expect(square.place(ofItem: 0)?.width == 160)
+        let panorama = PreviewPlaces(metrics: metrics(.rows), width: 1600, aspects: [20, 1])
+        let room = try #require(panorama.place(ofItem: 0))
+        let picture = try #require(panorama.picture(ofItem: 0))
+        // Laid out as eight times as wide as high, and the picture whole inside that.
+        #expect(abs(room.width / panorama.rows[0].pictureHeight - 8) < 0.1)
+        #expect(picture.width == room.width && picture.height < panorama.rows[0].pictureHeight)
     }
 
-    // A mouse wheel's notch moves the pane a few points: any notch goes on to the next row the way it went.
-    @Test func aWheelsNotchGoesOnToTheNextRow() {
-        func wheel(_ start: Double, _ end: Double) -> Double {
-            PreviewGrid.snappedScrollTop(
-                from: start, to: end, rowHeight: 400, maxScrollTop: 4000, share: PreviewGrid.wheelShare)
+    // A caption under takes room below the picture in Rows too, as wide as the picture.
+    @Test func aCaptionUnderIsBelowThePictureInRowsAsWideAsIt() throws {
+        let places = PreviewPlaces(
+            metrics: metrics(.rows, caption: .details), width: 1000, aspects: Array(repeating: 1.5, count: 5))
+        let picture = try #require(places.picture(ofItem: 0))
+        let caption = try #require(places.caption(ofItem: 0))
+        #expect(caption.y == picture.maxY + PreviewPlaces.captionGap)
+        #expect(caption.x == picture.x && caption.width == picture.width)
+        #expect(places.rows[1].top == caption.maxY + gap)
+    }
+
+    // Any shapes, any width, any size: rows hold the items in order, each full row fills the pane, rows never meet,
+    // and no picture goes past the pane's padding.
+    @Test func randomShapesAlwaysFillTheirRowsInOrder() throws {
+        var random = SeededGenerator(seed: 20_261_129)
+        for _ in 0..<200 {
+            let count = Int.random(in: 1...60, using: &random)
+            let aspects: [Double?] = (0..<count).map { _ in
+                Bool.random(using: &random) ? nil : Double.random(in: 0.1...12, using: &random)
+            }
+            let width = Double(Int.random(in: 200...2400, using: &random))
+            let size = Double(Int.random(in: 8...64, using: &random) * 8)
+            let places = PreviewPlaces(metrics: metrics(.rows, size: size), width: width, aspects: aspects)
+            #expect(places.rows.flatMap { Array($0.items) } == Array(0..<count))
+            try checkFills(places, full: 0..<(places.rows.count - 1))
+            for (first, second) in zip(places.rows, places.rows.dropFirst()) {
+                #expect(second.top >= first.top + first.pictureHeight + gap)
+            }
+            for index in 0..<count {
+                let place = try #require(places.place(ofItem: index))
+                #expect(place.x >= padding && place.maxX <= width - padding + 0.5)
+            }
         }
-        #expect(wheel(0, 10) == 400)
-        #expect(wheel(800, 790) == 400)
-        #expect(wheel(800, 800) == 800)
-        // A point or two is no notch.
-        #expect(wheel(800, 802) == 800)
-        // Several notches before it rests go as far as they went.
-        #expect(wheel(0, 950) == 1200)
-        // A place between rows that nothing scrolled to settles on the nearest row.
-        #expect(wheel(530, 530) == 400)
-        #expect(wheel(630, 630) == 800)
+    }
+
+    // MARK: Groups
+
+    // Each group has its header above its rows and starts a row of its own; the last row of each keeps the size.
+    @Test func eachGroupStartsOnARowOfItsOwnUnderItsHeader() throws {
+        let places = PreviewPlaces(
+            metrics: metrics(.rows), width: 1000, aspects: Array(repeating: 1.5, count: 7), groupCounts: [2, 5])
+        #expect(places.groups.map(\.items) == [0..<2, 2..<7])
+        #expect(places.rows.map(\.items) == [0..<2, 2..<6, 6..<7])
+        #expect(places.rows.map(\.group) == [0, 1, 1])
+        #expect(places.groups[0].headerTop == PreviewPlaces.paddingTop)
+        #expect(places.rows[0].top == PreviewPlaces.paddingTop + 40)
+        #expect(places.rows[0].pictureHeight == 160)
+        let second = places.groups[1]
+        #expect(second.headerTop == places.groupEnd(0) + gap)
+        #expect(places.rows[1].top == second.headerTop + 40)
+        #expect(places.group(at: second.headerTop + 1) == 1 && places.group(at: 0) == 0)
+        // What a stretch of the content shows.
+        #expect(places.items(from: places.rows[1].top + 1, to: places.rows[1].top + 2) == 2..<6)
+        #expect(places.items(from: 0, to: 1) == 0..<0 || places.items(from: 0, to: 1) == 0..<2)
+        #expect(places.items(from: places.contentHeight + 10, to: places.contentHeight + 20).isEmpty)
+    }
+
+    // MARK: Keys
+
+    // ↑ and ↓ go to the item of the row above or below whose middle is nearest across; ← and → to the next item.
+    @Test func theArrowKeysGoToTheNearestItemOfTheNextRow() {
+        // Row 0: three wide pictures; row 1: four upright ones.
+        let aspects: [Double?] = [2, 2, 2] + Array(repeating: 0.75, count: 6)
+        let places = PreviewPlaces(metrics: metrics(.rows), width: 1000, aspects: aspects)
+        #expect(places.rows[0].items == 0..<3)
+        // The middle wide picture is over the middle of the row below.
+        let below = places.neighbor(of: 1, byLine: true, forward: true)
+        let middle = places.place(ofItem: 1).map { $0.x + $0.width / 2 } ?? 0
+        let found = below.flatMap { places.place(ofItem: $0) }
+        #expect(found.map { $0.x <= middle && $0.maxX + gap >= middle } == true)
+        #expect(places.neighbor(of: 0, byLine: true, forward: false) == nil)
+        #expect(places.neighbor(of: 0, byLine: false, forward: true) == 1)
+        #expect(places.neighbor(of: 0, byLine: false, forward: false) == nil)
+        // A page goes as many rows on, stopping at the last.
+        #expect(places.item(rows: 10, from: 0, forward: true).map { places.row(ofItem: $0) } == places.rows.count - 1)
+    }
+
+    // MARK: Drag-to-select
+
+    // A box touches an item on its picture or on its caption under it; the gaps between touch none.
+    @Test func aDragTouchesAPictureOrItsCaptionNotTheGaps() throws {
+        let places = PreviewPlaces(metrics: metrics(.grid), width: 1000, aspects: [2, 2])
+        let paths = ["a", "b"]
+        let picture = try #require(places.picture(ofItem: 0))
+        let caption = try #require(places.caption(ofItem: 0))
+        func hit(_ left: Double, _ top: Double, _ right: Double, _ bottom: Double) -> [String] {
+            places.hits(box: DragSelectionBox(left: left, top: top, right: right, bottom: bottom), entryPaths: paths)
+                .map(\.path)
+        }
+        #expect(hit(picture.x + 2, picture.y + 2, picture.x + 4, picture.y + 4) == ["a"])
+        #expect(hit(caption.x + 2, caption.y + 2, caption.x + 4, caption.y + 4) == ["a"])
+        // Above the wide picture, in its square but where nothing is drawn.
+        #expect(hit(picture.x + 2, picture.y - 10, picture.x + 4, picture.y - 5) == [])
+        #expect(hit(0, 0, 1000, 400) == ["a", "b"])
     }
 }

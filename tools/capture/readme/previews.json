@@ -1,6 +1,6 @@
 {
   "name": "previews",
-  "description": "A photo filling the pane in the Previews view, one at a time",
+  "description": "A folder of photos in the Previews view, in rows",
   "root": "/Users/Shared/Lighthouse",
   "steps": [
     {
@@ -18,6 +18,7 @@
         "sortBy": "name",
         "sortDirection": "asc",
         "favoritesPlacement": "separate",
+        "previewSizes": {"standard": 200, "finder": 200},
         "notificationsEnabled": false
       }
     },
@@ -41,7 +42,7 @@
     },
     {
       "step": "command",
-      "id": "showPreviews1"
+      "id": "viewAsPreviews"
     },
     {
       "step": "wait",

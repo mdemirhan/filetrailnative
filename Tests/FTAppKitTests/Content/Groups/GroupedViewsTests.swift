@@ -292,37 +292,27 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.selection.paths == [tab.content.entries[secondColumn.firstItem].path])
         }
 
-        // Previews: no title rows, each group on a row of its own, and the label names the group on screen.
-        @Test func previewsStartEachGroupOnARowAndNameIt() async throws {
+        // Previews: each group's title over its rows, as in the Icons view, each group on a row of its own; ↓ from a
+        // group's last row goes into the next.
+        @Test func previewsPutEachGroupUnderItsTitleOnARowOfItsOwn() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness, view: .viewAsPreviews)
             let probe = GridProbe(tab: tab)
             probe.layout()
             let previews = try #require(probe.pane as? PreviewsViewController)
-            #expect(previews.groupHeaderExtent == 0)
-            #expect(previews.headerFrames(viewport: previews.viewport).isEmpty)
-            let lines = try #require(previews.groupedLines)
-            #expect(lines.items(onLine: 0).lowerBound == 0)
-            #expect(
-                previews.itemFrame(at: 3, viewport: previews.viewport).minY
-                    > previews.itemFrame(
-                        at: 2, viewport: previews.viewport
-                    ).minY)
-            let label = try #require(descendants(of: previews.root, GroupLabelView.self).first)
-            #expect(!label.isHidden && label.accessibilityLabel() == "Today")
-            // At 1 at a time the label says which of the group's files is on screen, and a scroll that rests on a
-            // file selects it, the rows counted across the groups.
-            tab.perform(.showPreviews1)
-            probe.layout()
-            previews.placeGroupHeaders()
-            #expect(label.accessibilityLabel() == "Today, 1 of 3")
-            tab.content.select(paths: [tab.content.entries[3].path])
-            #expect(await waitUntil { previews.scrollPosition.top > 0 })
-            previews.placeGroupHeaders()
-            #expect(label.accessibilityLabel() == "Yesterday, 1 of 1")
+            let headers = previews.headerFrames(viewport: previews.viewport)
+            #expect(headers.count == 3 && headers.allSatisfy { $0.height == GroupHeaderView.gridHeight })
+            let places = previews.places
+            #expect(places.groups.map(\.items) == [0..<3, 3..<4, 4..<places.itemCount])
+            #expect(places.rows.first { $0.items.contains(3) }?.items == 3..<4)
+            #expect(previews.itemFrame(at: 3, viewport: previews.viewport).minY > headers[1].maxY - 1)
+            let shown = descendants(of: probe.grid, GroupHeaderView.self)
+            #expect(shown.contains { $0.accessibilityLabel() == "Today" })
+            tab.content.select(paths: [tab.content.entries[2].path])
+            probe.key("ArrowDown")
+            #expect(tab.content.selection.paths == [tab.content.entries[3].path])
             await tab.group(by: .groupByNone, expecting: [])
-            previews.placeGroupHeaders()
-            #expect(label.isHidden)
+            #expect(previews.headerFrames(viewport: previews.viewport).isEmpty)
         }
 
         // A group's title is in the system's secondary label color in every view, so it is told from an item's name:
@@ -345,15 +335,17 @@ extension ExplorerWindowlessTests {
                 probe.layout()
                 #expect(titleColors().count == 3 && titleColors().allSatisfy { $0 == .secondaryLabelColor })
             }
-            // Previews' label keeps the label's own color: it is on glass over the pictures, where the fainter color
-            // could not be shown to read over a dark one.
+            // Previews' titles are the same over the window's background, and light over grey or black.
             tab.perform(.viewAsPreviews)
             let probe = GridProbe(tab: tab)
             probe.layout()
-            let previews = try #require(probe.pane as? PreviewsViewController)
-            let label = try #require(descendants(of: previews.root, GroupLabelView.self).first)
-            let text = try #require(descendants(of: label, NSTextField.self).first).attributedStringValue
-            #expect(text.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor != .secondaryLabelColor)
+            #expect(titleColors().count == 3 && titleColors().allSatisfy { $0 == .secondaryLabelColor })
+            tab.perform(.pictureBackgroundBlack)
+            probe.layout()
+            #expect(
+                titleColors().count == 3
+                    && titleColors().allSatisfy { ($0.usingColorSpace(.sRGB)?.redComponent ?? 0) > 0.9 })
+            tab.perform(.pictureBackgroundWindow)
 
             // Drawn on white in the light appearance, the title's darkest point is a medium gray, not a name's black.
             let drawn = GroupHeaderView(frame: NSRect(x: 0, y: 0, width: 200, height: GroupHeaderView.gridHeight))

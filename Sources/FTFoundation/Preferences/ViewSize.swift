@@ -1,5 +1,6 @@
 /// The size View ▸ Make Bigger, Make Smaller and Default Size change, and the status bar's slider sets: the Icons
-/// view's icon size, in steps of 8 points, and the Compact List's column width, in steps of 40. The List has none.
+/// view's icon size and the Previews view's size, in steps of 8 points, and the Compact List's column width, in steps
+/// of 40. The List has none.
 public struct ViewSize: Equatable, Sendable {
     public var value: Int
     public var range: ClosedRange<Int>
@@ -18,14 +19,13 @@ public struct ViewSize: Equatable, Sendable {
     /// The size of a view at a density; nil for the List.
     public static func of(
         _ mode: ExplorerViewMode, density: Density, iconSizes: DensitySizes, compactListWidths: DensitySizes,
-        previewCounts: DensitySizes = .previewCountDefaults
+        previewSizes: DensitySizes = .previewSizeDefaults
     ) -> ViewSize? {
         switch mode {
-        // Where the count is in `PreviewGrid.counts`: a step bigger is fewer, larger previews.
         case .previews:
             ViewSize(
-                value: PreviewGrid.index(of: previewCounts[density]), range: 0...(PreviewGrid.counts.count - 1),
-                step: 1, defaultValue: PreviewGrid.index(of: DensitySizes.previewCountDefaults[density]))
+                value: previewSizes[density], range: AppPreferenceLimits.previewSizeRange,
+                step: AppPreferenceLimits.previewSizeStep, defaultValue: DensitySizes.previewSizeDefaults[density])
         case .icons:
             ViewSize(
                 value: iconSizes[density], range: AppPreferenceLimits.iconSizeRange,

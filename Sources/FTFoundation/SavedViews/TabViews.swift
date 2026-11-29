@@ -34,7 +34,8 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
     public var columnWidths: SearchColumnWidths
     public var iconSizes: DensitySizes
     public var compactListWidths: DensitySizes
-    public var previewCounts: DensitySizes
+    public var previewSizes: DensitySizes
+    public var previewLook: PreviewLook
 
     /// As a pane with `preferences` (its own laid over the app's) and these view and groups shows results.
     public init(
@@ -50,7 +51,8 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
         columnWidths = preferences.searchColumnWidths
         iconSizes = preferences.searchIconSizes
         compactListWidths = preferences.searchCompactListWidths
-        previewCounts = preferences.searchPreviewCounts
+        previewSizes = preferences.searchPreviewSizes
+        previewLook = preferences.searchPreviewLook
     }
 
     /// Read part by part and checked, as a pane's own settings are (`PreferencesSanitizer.searchResultsKeeps`): a
@@ -81,7 +83,8 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
         next.searchColumnWidths = columnWidths
         next.searchIconSizes = iconSizes
         next.searchCompactListWidths = compactListWidths
-        next.searchPreviewCounts = previewCounts
+        next.searchPreviewSizes = previewSizes
+        next.searchPreviewLook = previewLook
         return next
     }
 

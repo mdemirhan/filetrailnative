@@ -12,8 +12,9 @@ struct ListColumnState: Equatable {
     var compactListWidths: DensitySizes = .compactListDefaults
     /// The Icons view's icon size at each density.
     var iconSizes: DensitySizes = .iconDefaults
-    /// How many previews fill the pane in the Previews view, at each density.
-    var previewCounts: DensitySizes = .previewCountDefaults
+    /// The Previews view's size at each density, and its layout and captions.
+    var previewSizes: DensitySizes = .previewSizeDefaults
+    var previewLook = PreviewLook.defaults
 
     /// A folder's columns, from Settings, at the widths and sizes in `preferences` (a pane puts its own there).
     init(preferences: AppPreferences) {
@@ -23,7 +24,8 @@ struct ListColumnState: Equatable {
         density = preferences.density
         compactListWidths = preferences.compactListWidths
         iconSizes = preferences.iconSizes
-        previewCounts = preferences.previewCounts
+        previewSizes = preferences.previewSizes
+        previewLook = preferences.previewLook
     }
 
     init(columns: [DetailColumn], widths: [DetailColumn: Double], density: Density) {
@@ -69,6 +71,10 @@ protocol ContentPaneHost: AnyObject {
     var iconStore: FileIconStore? { get }
     /// The kinds of file whose previews the Icons view doesn't show (Settings → Previews).
     var previewKindsOff: Set<PreviewKind> { get }
+    /// What is behind the Previews view's pictures (View ▸ Background Behind Pictures).
+    var pictureBackground: PictureBackground { get }
+    /// A pinch set the Previews view's size: followed as it goes, kept once it is `done`.
+    func previewSizePinched(to size: Double, done: Bool)
 
     /// Whether the view of the pane has the keyboard, and whether the window is the one in front (selections turn
     /// grey otherwise).
@@ -206,6 +212,8 @@ protocol FolderPane: NSViewController {
     func columnsChanged()
     /// The kinds of file whose previews are shown changed: the items on screen show their previews or their icons.
     func previewKindsChanged()
+    /// The background behind pictures changed.
+    func pictureBackgroundChanged()
     /// Where the view is scrolled (a folder left remembers it, Back puts it back).
     var scrollPosition: (top: Double, left: Double) { get set }
     /// The rename the host is told of began, changed or ended.
@@ -234,6 +242,7 @@ extension FolderPane {
     func refreshLook() {}
     func columnsChanged() {}
     func previewKindsChanged() {}
+    func pictureBackgroundChanged() {}
     var scrollPosition: (top: Double, left: Double) {
         get { (0, 0) }
         set {}

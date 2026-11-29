@@ -138,8 +138,7 @@ extension ExplorerToolbar {
             + [.separator, row("Reverse Group Order", .reverseGroupOrder, checked: reversed)]
     }
 
-    /// The View Mode Menu's menu: the four views, then the counts of the Previews segment's menu, checked while the pane
-    /// shows Previews at one of them.
+    /// The View Mode Menu's menu: the four views.
     func viewModeMenu(anchor: ToolbarButton) {
         guard let context else { return }
         let view = context.viewState
@@ -149,20 +148,11 @@ extension ExplorerToolbar {
         }
         // The view on screen: search results show in one of their own.
         let shown = context.searchRootPath != nil ? view.searchViewMode : view.viewMode
-        let previewCount = shown == .previews ? (context as? MainWindowController)?.content.previewCount : nil
-        var items = ExplorerViewMode.menuOrder.map { mode in
+        let items = ExplorerViewMode.menuOrder.map { mode in
             let command = Self.viewCommand(mode)
             return AppMenuItem(
                 title: mode.menuName, key: key(command), checked: shown == mode,
                 action: { [weak self] in self?.context?.perform(command) })
-        }
-        items += [.separator, .heading("Show Previews")]
-        for count in PreviewGrid.counts {
-            guard let command = Self.showPreviewsCommand(count) else { continue }
-            items.append(
-                AppMenuItem(
-                    title: "\(count) at a Time", key: key(command), checked: previewCount == count,
-                    action: { [weak self] in self?.context?.perform(command) }))
         }
         present(AppMenu(items: items, identifier: "toolbarMenu", rowIdentifier: "toolbarMenu.item"), from: anchor)
     }
@@ -205,6 +195,8 @@ extension ExplorerToolbar {
             // View ▸ Folder View, as the list's right-click menu has it.
             AppMenuItem(title: "Folder View", submenu: folderViewRows()),
             .separator,
+            AppMenuItem(title: "Background Behind Pictures", submenu: pictureBackgroundRows()),
+            .separator,
             toggle("Info Panel", .toggleInfoPanel, context.infoPanelShown, .toggleInfoPanel),
             toggle("Info Row", .toggleInfoRow, panels.detailRowOpen, .toggleInfoRow),
             .separator,
@@ -213,6 +205,19 @@ extension ExplorerToolbar {
                 action: { [weak self] in self?.context?.perform(.customizeToolbar) }),
         ]
         present(AppMenu(items: items, identifier: "toolbarMenu", rowIdentifier: "toolbarMenu.item"), from: anchor)
+    }
+
+    /// View ▸ Background Behind Pictures' items, the one in use checked.
+    func pictureBackgroundRows() -> [AppMenuItem] {
+        guard let context else { return [] }
+        let shown = context.preferences.pictureBackground
+        return PictureBackground.allCases.map { choice in
+            AppMenuItem(
+                title: choice.title,
+                key: ShortcutCommandID(rawValue: choice.command.rawValue).flatMap { shortcuts.written($0) }
+                    .flatMap(MenuKeyEquivalent.parse),
+                checked: choice == shown, action: { [weak self] in self?.context?.perform(choice.command) })
+        }
     }
 
     /// View ▸ Folder View's items, as the menu bar has them now.

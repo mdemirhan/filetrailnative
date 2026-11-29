@@ -76,16 +76,17 @@ struct SavedPanesTests {
     // the app's; one it doesn't say is the size before any is set, and one out of range is brought into it.
     @Test func readsEachPanesOwnSizes() throws {
         let read = try tabs(
-            #"[{"path": "/a", "viewSizes": {"iconSizes": {"standard": 96, "finder": 9999}, "previewCounts": {"standard": 9}}, "secondPane": {"path": "/b", "viewSizes": {"compactListWidths": {"standard": 400, "finder": 180}}}}, {"path": "/c"}]"#
+            #"[{"path": "/a", "viewSizes": {"iconSizes": {"standard": 96, "finder": 9999}, "previewCounts": {"standard": 4}}, "secondPane": {"path": "/b", "viewSizes": {"compactListWidths": {"standard": 400, "finder": 180}, "previewSizes": {"standard": 301, "finder": 9999}}}}, {"path": "/c"}]"#
         )
         let first = try #require(read[0].viewSizes)
         #expect(first.iconSizes == DensitySizes(standard: 96, finder: 128))
-        #expect(first.previewCounts.standard == 9)
-        #expect(first.previewCounts.finder == PreviewGrid.defaultCount)
+        // An earlier build's count of previews at a time is read as a size: four as 256.
+        #expect(first.previewSizes == DensitySizes(standard: 256, finder: AppPreferenceLimits.previewSizeDefault))
         #expect(first.compactListWidths == .compactListDefaults)
         let second = try #require(read[0].secondPane?.viewSizes)
         #expect(second.compactListWidths == DensitySizes(standard: 400, finder: 180))
         #expect(second.iconSizes == .iconDefaults)
+        #expect(second.previewSizes == DensitySizes(standard: 304, finder: 512))
         #expect(read[1].viewSizes == nil)
         // Written and read again, they are what they were.
         let data = try JSONEncoder().encode(read)

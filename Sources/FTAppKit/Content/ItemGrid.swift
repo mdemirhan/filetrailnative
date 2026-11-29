@@ -196,6 +196,10 @@ final class ItemGridView: NSCollectionView, NSUserInterfaceValidations {
         _ = pane?.handleKeyDown(event)
     }
 
+    override func magnify(with event: NSEvent) {
+        if pane?.magnify(event) != true { super.magnify(with: event) }
+    }
+
     override func selectAll(_ sender: Any?) {
         pane?.host?.selectAllEntries()
     }

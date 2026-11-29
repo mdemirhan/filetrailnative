@@ -223,11 +223,37 @@ final class TabViewOptionsSheet: SavedViewSheet {
         })
     private lazy var sizeRows: [ViewSizeKind: KeepRow] = Dictionary(
         uniqueKeysWithValues: ViewSizeKind.allCases.map { size in
-            let row = keepRow(Self.sizeTitle(size), sizePopUps[size]!) { [weak self] on in
+            // The Previews view's layout and captions go with its size, as a folder's view keeps them.
+            let control: NSView =
+                size == .previews
+                ? pair(sizePopUps[size]!, previewLayoutPopUp, previewCaptionsPopUp) : sizePopUps[size]!
+            let row = keepRow(Self.sizeTitle(size), control) { [weak self] on in
                 self?.changePane { $0.keep(size, on) }
             }
             return (size, row)
         })
+    private lazy var previewLayoutPopUp = popUp(
+        PreviewsLayout.allCases.map(\.title), label: "Previews Layout", width: FolderViewPopover.previewLayoutWidth,
+        id: "previewLayout"
+    ) { [weak self] index in
+        guard let self else { return }
+        var look = shownPreviewLook
+        look.layout = PreviewsLayout.allCases[index]
+        changePane { $0.set(previewLook: look) }
+    }
+    private lazy var previewCaptionsPopUp = popUp(
+        FolderViewPopover.captionChoices.map(\.title), label: "Previews Captions",
+        width: FolderViewPopover.previewCaptionsWidth, id: "previewCaptions"
+    ) { [weak self] index in
+        guard let self else { return }
+        let choice = FolderViewPopover.captionChoices[index]
+        var look = shownPreviewLook
+        look.caption = choice.caption
+        if choice.caption != .none { look.captionPlace = choice.place }
+        changePane { $0.set(previewLook: look) }
+    }
+    /// The Previews view's layout and captions as the pane's page shows them.
+    private var shownPreviewLook = PreviewLook.defaults
 
     /// The List's columns: which show, in order, as the pane has them now or as saved, under the checkbox's title.
     private lazy var columnsNames: NSTextField = {
@@ -580,6 +606,13 @@ final class TabViewOptionsSheet: SavedViewSheet {
             Self.show(popup, titles: choices.map(\.title), selected: choices.firstIndex { $0.value == now } ?? 0)
             row.show(kept: pane.sizesKept.contains(size))
         }
+        let look = pane.values.size?.previewLook ?? .defaults
+        shownPreviewLook = look
+        previewLayoutPopUp.selectItem(at: PreviewsLayout.allCases.firstIndex(of: look.layout) ?? 0)
+        previewCaptionsPopUp.selectItem(
+            at: FolderViewPopover.captionChoices.firstIndex {
+                $0.caption == look.caption && ($0.caption == .none || $0.place == look.captionPlace)
+            } ?? 0)
         let columns = pane.values.columns
         let names =
             ["Name"]
@@ -656,7 +689,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         switch size {
         case .icons: "Icon Size"
         case .compactList: "Column Width"
-        case .previews: "Previews at a Time"
+        case .previews: "Previews"
         }
     }
 

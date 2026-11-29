@@ -116,7 +116,7 @@ this file keeps why.
 - **A newer version's settings survive a save by an older one** (the owner, 2026-11-22).
   A preference or a top-level part of `app-state.json` this version doesn't know is written back as it was read, after the ones it writes, never in place of one (`AppState.unknown`, `unknownPreferences`).
   An older build opened after a newer one had dropped the newer one's tab views.
-  A preference the app retired (`PreferenceKey.retired`: `workspaces`, `fileActivationAction`, `previewSizes`) still goes at the next write.
+  A preference the app retired (`PreferenceKey.retired`: `workspaces`, `fileActivationAction`, and `previewCounts` and `searchPreviewCounts`, read once as the Previews view's sizes) still goes at the next write.
   Inside a setting this version knows, a field it doesn't know is not kept: that setting is read and written whole.
   Builds from before this keep nothing they don't know.
 - **The log's start line names the build** (2026-11-22): its full version (`FTVersion`, "1.5.2+dev.12": macOS's own number shows only the release before), the commit it was built from and where the app ran from, beside the data folder.

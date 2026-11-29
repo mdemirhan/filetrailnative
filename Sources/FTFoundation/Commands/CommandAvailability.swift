@@ -110,6 +110,11 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     public var filtersClearable: Bool?
     /// The folder's view (nil: every Folder View command can act).
     public var folderView: FolderViewCommandState?
+    /// The active pane shows the Previews view, whose layout and captions View ▸ Layout and Captions choose (nil:
+    /// they can act).
+    public var previewsShown: Bool?
+    /// The Previews view's captions show something, so where they go can be chosen (nil: they do).
+    public var previewCaptionsShown: Bool?
     /// The active pane shows a file in place of its folder (Open in Viewer): what acts on the folder or its items
     /// waits, as neither is on screen.
     public var paneShowsFile = false
@@ -389,8 +394,9 @@ public enum CommandAvailability {
     static func waitsWhileAFileShows(_ command: AppCommand) -> Bool {
         if ShortcutPolicy.treeFocusBucket(of: command) == .contentOnly { return true }
         switch command {
-        case .viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviews, .showPreviews9, .showPreviews4, .showPreviews2,
-            .showPreviews1, .groupByNone, .groupByName, .groupByModified,
+        case .viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviews, .previewLayoutGrid, .previewLayoutRows,
+            .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
+            .previewCaptionsOver, .groupByNone, .groupByName, .groupByModified,
             .groupByCreated, .groupByLastOpened, .groupByAdded, .groupBySize, .groupByKind, .groupByTags,
             .groupByFolder, .reverseGroupOrder, .sortByName, .sortByFolder, .sortByModified, .sortByCreated,
             .sortByAdded, .sortByLastOpened, .sortBySize, .sortByKind, .sortByTags, .toggleFoldersFirst,
@@ -660,6 +666,11 @@ public enum CommandAvailability {
             // The Icons view's icon size and the Compact List's column width, short of their ends; the List has none.
             guard let change = ViewSize.Change(command) else { return true }
             return context.viewSizeSteps?.allows(change) ?? true
+        // The Previews view's own: dimmed in the other views, and the captions' place while they show nothing.
+        case .previewLayoutGrid, .previewLayoutRows, .previewCaptionNone, .previewCaptionName, .previewCaptionDetails:
+            return context.previewsShown ?? true
+        case .previewCaptionsUnder, .previewCaptionsOver:
+            return (context.previewsShown ?? true) && (context.previewCaptionsShown ?? true)
         default:
             return true
         }

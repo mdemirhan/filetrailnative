@@ -99,10 +99,16 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case viewAsList
     case viewAsDetails
     case viewAsPreviews
-    case showPreviews9
-    case showPreviews4
-    case showPreviews2
-    case showPreviews1
+    case previewLayoutGrid
+    case previewLayoutRows
+    case previewCaptionNone
+    case previewCaptionName
+    case previewCaptionDetails
+    case previewCaptionsUnder
+    case previewCaptionsOver
+    case pictureBackgroundWindow
+    case pictureBackgroundNeutralGrey
+    case pictureBackgroundBlack
     case increaseSize
     case decreaseSize
     case resetSize

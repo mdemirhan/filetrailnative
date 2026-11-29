@@ -26,6 +26,7 @@ final class PathBarRowView: NSView {
             pathBar.isHidden = showsFile || isEditing
             status.isHidden = showsFile || isEditing
             sizeSlider.isHidden = showsFile || !showsSizeSlider || isEditing
+            previewControls.isHidden = showsFile || previewLook == nil || isEditing
             sizeLabel.isHidden = showsFile || sizeLabel.isHidden
             folderViewButton.isHidden = showsFile || folderViewMark == nil || isEditing
             fileStatusLabel.isHidden = !showsFile
@@ -48,6 +49,18 @@ final class PathBarRowView: NSView {
         }
     }
     static let sizeSliderWidth = 96.0
+    /// The Previews view's layout and captions, left of the slider while it shows; nil in the other views.
+    let previewControls = PreviewLookControls()
+    var previewLook: PreviewLook? {
+        didSet {
+            guard previewLook != oldValue else { return }
+            if let previewLook { previewControls.look = previewLook }
+            previewControls.isHidden = previewLook == nil || isEditing || fileStatus != nil
+            needsLayout = true
+        }
+    }
+    /// A layout or captions chosen in the bar.
+    var onPreviewLook: (PreviewLook) -> Void = { _ in }
     /// The size the slider sets, in points ("64 pt"): it shows over the status text while the slider moves, and fades
     /// shortly after it stops.
     let sizeLabel = TextBoxField(labelWithString: "")
@@ -202,6 +215,9 @@ final class PathBarRowView: NSView {
         addSubview(fileStatusLabel)
         addSubview(sizeSlider)
         addSubview(sizeLabel)
+        previewControls.isHidden = true
+        previewControls.onChange = { [weak self] look in self?.onPreviewLook(look) }
+        addSubview(previewControls)
         folderViewButton.isHidden = true
         folderViewButton.setAccessibilityIdentifier("statusBar.folderView")
         folderViewButton.target = self
@@ -272,6 +288,7 @@ final class PathBarRowView: NSView {
         pathBar.isHidden = true
         status.isHidden = true
         sizeSlider.isHidden = true
+        previewControls.isHidden = true
         folderViewButton.isHidden = true
         hideSizeValue(animated: false)
         editor.isHidden = false
@@ -288,6 +305,7 @@ final class PathBarRowView: NSView {
         pathBar.isHidden = false
         status.isHidden = false
         sizeSlider.isHidden = !showsSizeSlider
+        previewControls.isHidden = previewLook == nil
         folderViewButton.isHidden = folderViewMark == nil
         needsLayout = true
         if restoreFocus { onFocusContent() }
@@ -333,7 +351,8 @@ final class PathBarRowView: NSView {
         let left = Self.paddingInline
         if fileStatus != nil {
             // Whatever showed them again meanwhile, the folder's path and its controls stay hidden under a file.
-            for view in [pathBar, status, sizeSlider, sizeLabel, folderViewButton, editor] as [NSView] {
+            for view in [pathBar, status, sizeSlider, sizeLabel, previewControls, folderViewButton, editor] as [NSView]
+            {
                 view.isHidden = true
             }
             fileStatusLabel.isHidden = false
@@ -372,6 +391,12 @@ final class PathBarRowView: NSView {
             sizeLabel.frame = NSRect(
                 x: right - Self.sizeLabelGap - labelWidth, y: contentTop + ((contentHeight - labelHeight) / 2),
                 width: labelWidth, height: labelHeight)
+            right -= InfoMetrics.pathRowGap
+        }
+        if previewLook != nil && !isEditing {
+            let width = previewControls.fittingWidth
+            right -= width
+            previewControls.frame = NSRect(x: right, y: contentTop, width: width, height: contentHeight)
             right -= InfoMetrics.pathRowGap
         }
         let width = max(0, right - left)

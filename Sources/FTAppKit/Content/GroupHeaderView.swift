@@ -60,15 +60,20 @@ final class GroupHeaderView: NSView {
 
     /// `background` is what a grid's header, held at the top over the items scrolling under it, is filled with. A
     /// header that goes on with its group from the column before (`continued`, the Compact List's) is fainter.
+    /// `lightText`: the title is written light, over the Previews view's grey or black.
     func configure(
-        _ shown: ShownGroup, style: Style, theme: Theme, background: NSColor? = nil, continued: Bool = false
+        _ shown: ShownGroup, style: Style, theme: Theme, background: NSColor? = nil, lightText: Bool = false,
+        continued: Bool = false
     ) {
         self.style = style
         let palette = theme.palette
         title = shown.group.title
         titleFont = ChromeColors.font(size: DesignTokens.typeScale.small, weight: continued ? 400 : 600)
-        drawnColor = continued ? Self.continuedTitleColor : Self.titleColor
-        lineColor = NSColor(palette.borderLight)
+        drawnColor =
+            lightText
+            ? NSColor.white.withAlphaComponent(continued ? 0.6 : 0.85)
+            : continued ? Self.continuedTitleColor : Self.titleColor
+        lineColor = lightText ? NSColor.white.withAlphaComponent(0.2) : NSColor(palette.borderLight)
         backgroundColor = style == .grid ? background ?? NSColor(palette.bgBase) : .clear
         // The days of Previous 7 Days and Previous 30 Days, which the name alone doesn't say.
         toolTip = shown.group.detail

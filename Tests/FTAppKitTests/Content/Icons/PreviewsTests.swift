@@ -1,5 +1,5 @@
-// The Previews view: the Icons view's grid at the size of large previews, sized in steps of 40 points with the
-// commands that size the icons, in each pane on its own
+// The Previews view: any size from 64 to 512 points, Grid and Rows, captions under and over, kept as the pane's, the
+// background behind the pictures, and each pane its own
 import AppKit
 import FTFileSystem
 import FTFoundation
@@ -11,614 +11,243 @@ import Testing
 extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct PreviewsTests {
-        @Test func viewAsPreviewsFillsThePaneWithFourPreviews() async throws {
+        @Test func viewAsPreviewsShowsRowsAtTheDefaultSizeWithNamesUnder() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 12)
             let previews = try #require(probe.pane as? PreviewsViewController)
             #expect(tab.viewState.viewMode == .previews)
             #expect(tab.menuState.viewMode == .previews)
-            #expect(previews.count == 4)
-            #expect(previews.columns == 2)
+            #expect(previews.metrics.size == 160 && previews.metrics.layout == .rows)
+            #expect(previews.metrics.caption == .name && previews.metrics.captionPlace == .under)
             #expect(previews.thumbnailStore === PreviewThumbnails.store)
-            #expect(previews.picturesFillTheirPlace && previews.thumbnailPixelSize >= 256)
-            #expect(probe.iconItems.count > 0)
+            #expect(previews.thumbnailPixelSize >= 256)
+            #expect(probe.previewItems.count > 0 && probe.iconItems.isEmpty)
             #expect(tab.explorerToolbar.button(.viewMenu)?.iconName == .previews)
             #expect(ApplicationMenu.sizeTitle(.increaseSize, viewMode: .previews) == "Make Previews Bigger")
-            #expect(previews.itemsPerLine == 2)
             await harness.close()
         }
 
-        @Test func theSizeCommandsGoFromNineToOnePreviewAndSaveIt() async throws {
+        // Make Bigger, Make Smaller, Default Size and the slider set any size from 64 to 512 in steps of 8, which is
+        // the pane's and the app's, apart from the icons'.
+        @Test func theSizeGoesFrom64To512InStepsOf8AndIsSaved() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 12)
             let previews = try #require(probe.pane as? PreviewsViewController)
             let bar = tab.content.contentShell.pathBarRow
-            #expect(bar.showsSizeSlider && bar.sizeSlider.doubleValue == 1 && bar.sizeSlider.numberOfTickMarks == 4)
+            #expect(bar.showsSizeSlider && bar.sizeSlider.minValue == 64 && bar.sizeSlider.maxValue == 512)
+            #expect(bar.sizeSlider.doubleValue == 160 && bar.sizeSlider.numberOfTickMarks == 0)
             #expect(tab.menuState.disabledCommands.filter { ViewSize.Change($0) != nil } == [.resetSize])
-            let four = previews.layout.iconSize
             tab.perform(.increaseSize)
             probe.layout()
-            #expect(previews.count == 2 && previews.columns == 2)
-            #expect(tab.preferences.previewCounts == DensitySizes(standard: 2, finder: 4))
-            #expect(bar.sizeLabel.stringValue == "2 at a time")
-            tab.perform(.increaseSize)
+            #expect(previews.metrics.size == 168)
+            #expect(tab.preferences.previewSizes == DensitySizes(standard: 168, finder: 160))
+            #expect(bar.sizeLabel.stringValue == "168 pt")
+            // The slider: a size between steps goes to the nearest.
+            tab.content.previewSizeChanged(301, save: true)
             probe.layout()
-            #expect(previews.count == 1 && previews.columns == 1)
-            #expect(previews.layout.iconSize > four)
-            #expect(tab.menuState.disabledCommands.contains(.increaseSize))
-            for _ in 0..<5 { tab.perform(.decreaseSize) }
-            probe.layout()
-            #expect(previews.count == 9 && previews.columns == 3)
-            #expect(previews.layout.iconSize < four)
+            #expect(previews.metrics.size == 304 && tab.preferences.previewSizes.standard == 304)
+            for _ in 0..<40 { tab.perform(.increaseSize) }
+            #expect(previews.metrics.size == 512 && tab.menuState.disabledCommands.contains(.increaseSize))
+            for _ in 0..<80 { tab.perform(.decreaseSize) }
+            #expect(previews.metrics.size == 64 && tab.menuState.disabledCommands.contains(.decreaseSize))
+            tab.perform(.resetSize)
+            #expect(tab.preferences.previewSizes.standard == 160)
             // The icons keep their own size.
             #expect(tab.preferences.iconSizes == .iconDefaults)
-            tab.perform(.resetSize)
-            #expect(tab.preferences.previewCounts.standard == 4)
-            // Back in the Icons view the size reads in points again.
-            tab.perform(.viewAsIcons)
-            #expect(bar.sizeLabel.stringValue == "64 pt" && bar.sizeSlider.numberOfTickMarks == 0)
+            // A pinch follows the fingers, and keeps the size once it ends.
+            tab.content.previewSizePinched(to: 250, done: false)
+            #expect(previews.metrics.size == 248 && tab.preferences.previewSizes.standard == 160)
+            tab.content.previewSizePinched(to: 250, done: true)
+            #expect(tab.preferences.previewSizes.standard == 248)
             await harness.close()
         }
 
-        // View ▸ Show Previews: from another view the pane goes to Previews at the count chosen, with the selected
-        // file in view, alone at 1; in Previews only the count changes. The count is saved and checked in the menu,
-        // and shows over the status text as after Make Bigger, as wide as it reads.
-        @Test func showPreviewsGoesToPreviewsAtItsCountWithTheSelectedFileInView() async throws {
-            let harness = try ExplorerHarness.windowless()
-            let (tab, _) = try await harness.openGrid(.viewAsList, files: 12)
-            let chosen = tab.content.entries[7]
-            tab.content.select(paths: [chosen.path])
-            tab.perform(.showPreviews1)
-            let probe = GridProbe(tab: tab)
-            #expect(await waitUntil { probe.pane is PreviewsViewController })
-            harness.layout(tab)
-            probe.layout()
-            let previews = try #require(probe.pane as? PreviewsViewController)
-            previews.settleDelay = 0.02
-            try? await Task.sleep(for: .milliseconds(100))
-            _ = await waitUntil { !previews.isSettling }
-            #expect(tab.viewState.viewMode == .previews && previews.count == 1)
-            #expect(tab.content.selection.paths == [chosen.path])
-            #expect(previews.isWhollyInView(index: 7))
-            #expect(tab.preferences.previewCounts.standard == 1)
-            let bar = tab.content.contentShell.pathBarRow
-            #expect(bar.sizeLabel.stringValue == "1 at a time" && !bar.sizeLabel.isHidden)
-            #expect(bar.sizeSlider.doubleValue == 3)
-            func checked() -> [String] {
-                ApplicationMenu.itemStates(tab.menuState, window: .init(explorerFocused: true))
-                    .filter { $0.id.hasPrefix("showPreviews") && $0.checked == true }.map(\.id)
-            }
-            #expect(checked() == ["showPreviews1"])
-            tab.perform(.showPreviews9)
-            probe.layout()
-            #expect(probe.pane === previews && previews.count == 9 && previews.columns == 3)
-            #expect(checked() == ["showPreviews9"])
-            #expect(tab.preferences.previewCounts.standard == 9)
-            bar.needsLayout = true
-            bar.layoutSubtreeIfNeeded()
-            #expect(bar.sizeLabel.stringValue == "9 at a time")
-            #expect(bar.sizeLabel.frame.width >= bar.sizeLabel.attributedStringValue.size().width)
-            // The item checked already changes nothing.
-            tab.perform(.showPreviews9)
-            #expect(tab.viewState.viewMode == .previews && probe.pane === previews && previews.count == 9)
-            await harness.close()
-        }
-
-        // In Previews already, with the selected file scrolled out of sight: a count's command brings it on screen,
-        // at that count, where the slider would keep the pane's place. With nothing selected the pane stays put.
-        @Test func showPreviewsInPreviewsBringsTheSelectedFileOnScreen() async throws {
-            let harness = try ExplorerHarness.windowless()
-            let (tab, _) = try await harness.openGrid(.viewAsPreviews, files: 40)
-            let probe = GridProbe(tab: tab)
-            harness.layout(tab)
-            probe.layout()
-            let previews = try #require(probe.pane as? PreviewsViewController)
-            tab.perform(.showPreviews9)
-            probe.layout()
-            let chosen = tab.content.entries[2]
-            tab.content.select(paths: [chosen.path])
-            probe.layout()
-            // Scrolled to the end, the selected file far above.
-            previews.scrollClamped(to: NSPoint(x: 0, y: previews.collection.frame.height))
-            probe.layout()
-            #expect(!previews.isWhollyInView(index: 2))
-
-            tab.perform(.showPreviews1)
-            probe.layout()
-            #expect(previews.count == 1)
-            #expect(previews.isWhollyInView(index: 2))
-
-            // Checked already, it still shows the selected file.
-            previews.scrollClamped(to: NSPoint(x: 0, y: previews.collection.frame.height))
-            probe.layout()
-            #expect(!previews.isWhollyInView(index: 2))
-            tab.perform(.showPreviews1)
-            probe.layout()
-            #expect(previews.isWhollyInView(index: 2))
-            await harness.close()
-        }
-
-        // The slider and Make Bigger keep the pane's place. Arriving at 1 at a time with the selected file scrolled
-        // away from, the file now on screen is selected, as a scroll that came to rest on it would select it: Space,
-        // the Info panel and Move to Trash act on the file shown. A selected file that was on screen stays on screen
-        // and selected, several selected files are kept, and a step between 9, 4 and 2 leaves the selection alone.
-        @Test func aStepToOneAtATimeSelectsTheFileItShows() async throws {
-            let harness = try ExplorerHarness.windowless()
-            let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 40)
-            let previews = try #require(probe.pane as? PreviewsViewController)
-            let entries = tab.content.entries
-            func shown() -> Int {
-                Int((Double(previews.scroll.contentView.bounds.origin.y) / previews.layout.rowHeight).rounded())
-            }
-            func atFour(selecting paths: [String], row: Double) {
-                tab.perform(.showPreviews4)
-                probe.layout()
-                tab.content.select(paths: paths)
-                probe.layout()
-                previews.scrollClamped(to: NSPoint(x: 0, y: row * previews.layout.rowHeight))
-                probe.layout()
-            }
-            func stepToOne(_ command: AppCommand = .increaseSize) {
-                tab.perform(command)
-                probe.layout()
-                tab.perform(command)
-                probe.layout()
-            }
-
-            // The selected file six rows up: 4 to 2 leaves it selected, 2 to 1 selects the file that fills the pane.
-            atFour(selecting: [entries[0].path], row: 6)
-            #expect(!previews.isWhollyInView(index: 0))
-            tab.perform(.increaseSize)
-            probe.layout()
-            #expect(previews.count == 2 && tab.content.selection.paths == [entries[0].path])
-            tab.perform(.increaseSize)
-            probe.layout()
-            #expect(previews.count == 1)
-            let landed = shown()
-            #expect(landed > 0 && tab.content.selection.paths == [entries[landed].path])
-            #expect(previews.isWhollyInView(index: landed))
-
-            // The slider's last stop, the same.
-            atFour(selecting: [entries[0].path], row: 6)
-            tab.content.previewStopChanged(3, save: true)
-            probe.layout()
-            #expect(previews.count == 1 && shown() > 0)
-            #expect(tab.content.selection.paths == [entries[shown()].path])
-
-            // The selected file on screen, not the first of its row: it is the one shown, and stays selected.
-            atFour(selecting: [entries[13].path], row: 6)
-            #expect(previews.isWhollyInView(index: 13))
-            stepToOne()
-            #expect(previews.isWhollyInView(index: 13) && tab.content.selection.paths == [entries[13].path])
-
-            // Nothing selected: the file shown is.
-            atFour(selecting: [], row: 6)
-            stepToOne()
-            #expect(tab.content.selection.paths == [entries[shown()].path])
-
-            // Several selected: they stay.
-            let several = [entries[0].path, entries[1].path]
-            atFour(selecting: several, row: 6)
-            stepToOne()
-            #expect(previews.count == 1 && tab.content.selection.paths == several)
-            await harness.close()
-        }
-
-        // At 1 at a time a scroll goes from file to file, and the file it rests on is selected, as ↓ would select it;
-        // a selection of several files is kept. With more than one on screen, scrolling leaves the selection alone.
-        @Test func aScrollAtOneAtATimeSelectsTheFileItRestsOn() async throws {
+        // View ▸ Layout and Captions choose the layout and the captions, checked in the menu, kept as the pane's and
+        // the app's; where the captions go is dimmed while they show nothing, and all of them in the other views.
+        @Test func layoutAndCaptionsAreChosenFromTheMenuAndKept() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 12)
             let previews = try #require(probe.pane as? PreviewsViewController)
-            previews.settleDelay = 0.02
-            tab.perform(.showPreviews1)
+            func checked(_ command: AppCommand) -> Bool? {
+                ApplicationMenu.itemStates(tab.menuState, window: .init(explorerFocused: true))
+                    .first { $0.id == command.rawValue }?.checked
+            }
+            #expect(checked(.previewLayoutRows) == true && checked(.previewCaptionName) == true)
+            tab.perform(.previewLayoutGrid)
+            tab.perform(.previewCaptionDetails)
+            tab.perform(.previewCaptionsOver)
             probe.layout()
-            try? await Task.sleep(for: .milliseconds(50))
-            let clip = previews.scroll.contentView
-            let entries = tab.content.entries
-            func scroll(by rows: Double) async {
-                clip.scroll(to: NSPoint(x: 0, y: clip.bounds.origin.y + rows * previews.layout.rowHeight))
-                previews.scroll.reflectScrolledClipView(clip)
-                try? await Task.sleep(for: .milliseconds(60))
-                _ = await waitUntil { !previews.isSettling }
-            }
-            func onRow(_ row: Double) -> Bool {
-                abs(Double(clip.bounds.origin.y) - row * previews.layout.rowHeight) < 0.5
-            }
-            #expect(previews.count == 1)
-            tab.content.select(paths: [entries[0].path])
-            // A notch down: the next file, selected.
-            await scroll(by: 0.1)
-            #expect(onRow(1))
-            #expect(tab.content.selection.paths == [entries[1].path])
-            await scroll(by: 2)
-            #expect(tab.content.selection.paths == [entries[3].path])
-            await scroll(by: -0.1)
-            #expect(tab.content.selection.paths == [entries[2].path])
-            // Nothing selected: the file on screen is.
-            tab.content.select(paths: [])
-            await scroll(by: 0.1)
-            #expect(tab.content.selection.paths == [entries[3].path])
-            // Several selected, the last of them on screen: they stay.
-            let several = [entries[1].path, entries[3].path]
-            tab.content.select(paths: several)
-            await scroll(by: 0.1)
-            #expect(onRow(4))
-            #expect(tab.content.selection.paths == several)
+            let look = PreviewLook(layout: .grid, caption: .details, captionPlace: .over)
+            #expect(previews.metrics.layout == .grid && previews.metrics.caption == .details)
+            #expect(previews.metrics.captionPlace == .over)
+            #expect(tab.preferences.previewLook == look)
+            #expect(checked(.previewLayoutGrid) == true && checked(.previewLayoutRows) == false)
+            #expect(checked(.previewCaptionsOver) == true)
+            // The status bar shows the same.
+            let bar = tab.content.contentShell.pathBarRow
+            #expect(bar.previewLook == look && !bar.previewControls.isHidden)
+            #expect(bar.previewControls.layoutControl.selectedSegment == 0)
 
-            // 4 at a time: the selection stays where it was.
-            tab.perform(.showPreviews4)
-            probe.layout()
-            tab.content.select(paths: [entries[0].path])
-            previews.scrollClamped(to: .zero)
-            try? await Task.sleep(for: .milliseconds(60))
-            _ = await waitUntil { !previews.isSettling }
-            await scroll(by: 1.1)
-            #expect(onRow(2))
-            #expect(tab.content.selection.paths == [entries[0].path])
+            tab.perform(.previewCaptionNone)
+            #expect(tab.menuState.disabledCommands.contains(.previewCaptionsUnder))
+            #expect(tab.menuState.disabledCommands.contains(.previewCaptionsOver))
+            #expect(!tab.menuState.disabledCommands.contains(.previewLayoutRows))
+
+            tab.perform(.viewAsIcons)
+            #expect(bar.previewLook == nil && bar.previewControls.isHidden)
+            for command in [AppCommand.previewLayoutGrid, .previewCaptionName, .previewCaptionsUnder] {
+                #expect(tab.menuState.disabledCommands.contains(command))
+            }
+            // What is behind pictures is for the viewer too: it stays.
+            #expect(!tab.menuState.disabledCommands.contains(.pictureBackgroundBlack))
             await harness.close()
         }
 
-        /// The folder above is opened, the window made 100 pt shorter while it shows, and Back pressed: the folder
-        /// comes back as it was left, into a pane of another height.
-        private func leaveShortenAndComeBack(
-            _ harness: ExplorerHarness, _ tab: MainWindowController, _ probe: GridProbe
-        ) async throws {
-            let folder = tab.folderPath
-            let window = try #require(tab.window)
-            let size = window.contentLayoutRect.size
-            await tab.navigate(to: NodePath.dirname(folder))
-            window.setContentSize(NSSize(width: size.width, height: size.height - 100))
-            harness.layout(tab)
-            probe.layout()
-            tab.goBack(nil)
-            #expect(await waitUntil { tab.folderPath == folder && !tab.isNavigating })
-            harness.layout(tab)
-            probe.layout()
-        }
-
-        // At 1 at a time a row is as high as the pane, so the place a folder was left at is another file's row once
-        // the pane has another height: Back brings the one selected file on screen, the file Move to Trash acts on,
-        // and not the place saved. With nothing selected the saved place is gone to, at a whole row.
-        @Test func backAtOneAtATimeShowsTheSelectedFileInAPaneOfAnotherHeight() async throws {
-            let harness = try ExplorerHarness.windowless()
-            let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 40)
-            tab.perform(.showPreviews1)
-            harness.layout(tab)
-            probe.layout()
-            var previews = try #require(probe.pane as? PreviewsViewController)
-            // No scroll of this test settles by itself and selects the file it rests on.
-            previews.settleDelay = 3600
-            let paths = tab.content.entries.map(\.path)
-            /// The row at the top of the pane; nil between rows.
-            func rowOnScreen() -> Int? {
-                let rows = Double(previews.scroll.contentView.bounds.origin.y) / previews.layout.rowHeight
-                return abs(rows - rows.rounded()) * previews.layout.rowHeight < 0.5 ? Int(rows.rounded()) : nil
-            }
-            tab.content.select(paths: [paths[30]])
-            probe.layout()
-            #expect(rowOnScreen() == 30)
-            let before = previews.layout.rowHeight
-
-            try await leaveShortenAndComeBack(harness, tab, probe)
-            previews = try #require(probe.pane as? PreviewsViewController)
-            previews.settleDelay = 3600
-            let after = previews.layout.rowHeight
-            // The place saved is some rows further down in the shorter pane.
-            #expect(previews.count == 1 && after < before && (30 * before / after).rounded() > 30)
-            #expect(tab.content.selection.paths == [paths[30]])
-            #expect(rowOnScreen() == 30)
-
-            // Nothing selected, scrolled to the 20th row: the row nearest to the place saved, whole.
-            tab.content.select(paths: [])
-            previews.scrollClamped(to: NSPoint(x: 0, y: 20 * after))
-            #expect(tab.content.selection.isEmpty && rowOnScreen() == 20)
-            try await leaveShortenAndComeBack(harness, tab, probe)
-            previews = try #require(probe.pane as? PreviewsViewController)
-            let last = previews.layout.rowHeight
-            #expect(last < after && tab.content.selection.isEmpty)
-            #expect(rowOnScreen() == Int((20 * after / last).rounded()))
-            await harness.close()
-        }
-
-        // At 4 at a time the selection is a choice among the files on screen and may be scrolled away from: Back
-        // goes to the place saved, at a whole row, and leaves the selected file where it is.
-        @Test func backAtFourAtATimeGoesToThePlaceSavedWhateverIsSelected() async throws {
-            let harness = try ExplorerHarness.windowless()
-            let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 40)
-            var previews = try #require(probe.pane as? PreviewsViewController)
-            previews.settleDelay = 3600
-            let paths = tab.content.entries.map(\.path)
-            tab.content.select(paths: [paths[30]])
-            probe.layout()
-            let before = previews.layout.rowHeight
-            previews.scrollClamped(to: NSPoint(x: 0, y: 3 * before))
-            #expect(previews.count == 4 && !previews.isWhollyInView(index: 30))
-
-            try await leaveShortenAndComeBack(harness, tab, probe)
-            previews = try #require(probe.pane as? PreviewsViewController)
-            let after = previews.layout.rowHeight
-            #expect(previews.count == 4 && after < before)
-            #expect(tab.content.selection.paths == [paths[30]])
-            let top = Double(previews.scroll.contentView.bounds.origin.y)
-            #expect(abs(top - (3 * before / after).rounded() * after) < 0.5)
-            #expect(!previews.isWhollyInView(index: 30))
-            await harness.close()
-        }
-
-        /// The file leaves the disk and the folder is read again. `byThisWindow`: as a write of this window ends, its
-        /// selection letting go of the file before the read; otherwise as the read alone finds it gone.
-        private func remove(
-            _ path: String, from tab: MainWindowController, _ probe: GridProbe, byThisWindow: Bool
-        ) async throws {
-            try FileManager.default.removeItem(atPath: path)
-            if byThisWindow {
-                tab.content.keepOrderBeforeRemoval()
-                tab.content.dropFromSelection([path])
-            }
-            tab.refresh()
-            #expect(await waitUntil { !tab.content.entries.contains { $0.path == path } && !tab.isNavigating })
-            probe.layout()
-        }
-
-        // At 1 at a time, the file that takes the place of the selected one when it is removed is selected: the next
-        // one, or the one before when it was the last. Another file removed, or the file on screen removed with
-        // nothing selected, leaves the selection as it was. The pane's own scrolls, to bring a file selected into view
-        // and to keep its place in a listing, are none of them a scroll to settle: one that was would select the file
-        // it rests on a moment later, whatever had happened since.
-        @Test func atOneAtATimeTheFileInPlaceOfTheRemovedSelectedOneIsSelected() async throws {
+        // The status bar's controls set the layout and the captions as the menu does.
+        @Test func theStatusBarSetsTheLayoutAndTheCaptions() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 6)
             let previews = try #require(probe.pane as? PreviewsViewController)
-            tab.perform(.showPreviews1)
-            probe.layout()
-            let clip = previews.scroll.contentView
-            let paths = tab.content.entries.map(\.path)
-            /// The pane rests on the row: it is there, and not waiting to settle elsewhere.
-            func onRow(_ row: Double) -> Bool {
-                !previews.isSettling && abs(Double(clip.bounds.origin.y) - row * previews.layout.rowHeight) < 0.5
-            }
-            // Opening the folder selected nothing.
-            #expect(tab.content.selection.isEmpty)
-
-            tab.content.select(paths: [paths[1]])
-            probe.layout()
-            #expect(onRow(1))
-            try await remove(paths[1], from: tab, probe, byThisWindow: true)
-            #expect(tab.content.selection.paths == [paths[2]])
-            #expect(onRow(1))
-
-            // The last one: the one before it comes on screen, and is selected. Listed: 0, 2, 3, 4, 5.
-            tab.content.select(paths: [paths[5]])
-            probe.layout()
-            #expect(onRow(4))
-            try await remove(paths[5], from: tab, probe, byThisWindow: true)
-            #expect(tab.content.selection.paths == [paths[4]])
-            #expect(onRow(3))
-
-            // Found gone by the read alone, as in a tab the write wasn't started from. Listed: 0, 2, 3, 4.
-            try await remove(paths[4], from: tab, probe, byThisWindow: false)
-            #expect(tab.content.selection.paths == [paths[3]])
-            #expect(onRow(2))
-
-            // Another file removed: the selected one stays selected. Listed: 0, 2, 3.
-            try await remove(paths[0], from: tab, probe, byThisWindow: true)
-            #expect(tab.content.selection.paths == [paths[3]])
-            #expect(onRow(1))
-
-            // Nothing selected, and the file on screen removed: nothing is selected, then or once a settle would have
-            // come. Listed: 2, 3.
-            tab.content.selectionChanged(.empty)
-            try await remove(paths[3], from: tab, probe, byThisWindow: true)
-            #expect(tab.content.selection.isEmpty && onRow(0))
-            try await Task.sleep(for: .seconds(previews.settleDelay * 2))
-            #expect(tab.content.selection.isEmpty)
-            #expect(tab.content.entries.map(\.path) == [paths[2]])
+            let controls = tab.content.contentShell.pathBarRow.previewControls
+            controls.layoutControl.selectedSegment = 0
+            controls.layoutControl.sendAction(controls.layoutControl.action, to: controls.layoutControl.target)
+            #expect(previews.metrics.layout == .grid)
+            let menu = try #require(controls.captionsButton.menu)
+            let details = try #require(menu.items.first { $0.title == "Details" })
+            menu.performActionForItem(at: menu.index(of: details))
+            #expect(previews.metrics.caption == .details)
+            let over = try #require(controls.captionsButton.menu?.items.first { $0.title == "Over the Picture" })
+            #expect(over.isEnabled)
+            let none = try #require(controls.captionsButton.menu?.items.first { $0.title == "None" })
+            try #require(controls.captionsButton.menu).performActionForItem(
+                at: try #require(controls.captionsButton.menu).index(of: none))
+            #expect(previews.metrics.caption == .none)
+            #expect(controls.captionsButton.menu?.items.first { $0.title == "Over the Picture" }?.isEnabled == false)
+            #expect(tab.preferences.previewLook.layout == .grid && tab.preferences.previewLook.caption == .none)
             await harness.close()
         }
 
-        // With more than one on screen a removed selection leaves nothing selected, as in the Icons view.
-        @Test func atFourAtATimeARemovedSelectionLeavesNothingSelected() async throws {
+        // A caption under the picture is below it in both layouts, and over the picture it sits on the picture's foot
+        // over a fade: as the item draws them.
+        @Test func captionsAreUnderThePictureInBothLayoutsAndOverItsFoot() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 6)
-            let previews = try #require(probe.pane as? PreviewsViewController)
-            #expect(previews.count == 4)
-            let paths = tab.content.entries.map(\.path)
-            tab.content.select(paths: [paths[1]])
-            probe.layout()
-            try await remove(paths[1], from: tab, probe, byThisWindow: true)
-            #expect(tab.content.selection.isEmpty)
-            tab.content.select(paths: [paths[2]])
-            try await remove(paths[2], from: tab, probe, byThisWindow: false)
-            #expect(tab.content.selection.isEmpty)
-            await harness.close()
-        }
-
-        // A place left empty at 4 at a time is no reason to select anything later, at 1 at a time, when some other
-        // file goes.
-        @Test func aPlaceLeftEmptyAtAnotherCountSelectsNothingWhenAnotherFileGoes() async throws {
-            let harness = try ExplorerHarness.windowless()
-            let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 6)
-            let paths = tab.content.entries.map(\.path)
-            tab.content.select(paths: [paths[0]])
-            probe.layout()
-            try await remove(paths[0], from: tab, probe, byThisWindow: true)
-            #expect(tab.content.selection.isEmpty && tab.content.selection.gapIndex != nil)
-            tab.perform(.showPreviews1)
-            probe.layout()
-            try await remove(paths[4], from: tab, probe, byThisWindow: false)
-            #expect(tab.content.selection.isEmpty)
-            await harness.close()
-        }
-
-        // Move to Trash at 1 at a time, twice: each acts on the file on screen.
-        @Test func moveToTrashAtOneAtATimeGoesOnToTheFileThatComesOnScreen() async throws {
-            PreparingSheet.isEnabled = false
-            let harness = try ExplorerHarness.windowless()
-            let writes = try harness.writeOperations()
-            let notices = DialogRecorder()
-            writes.dialogs = notices.dialogs
-            defer { withExtendedLifetime(writes) {} }
-            let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 4)
-            tab.perform(.showPreviews1)
-            probe.layout()
-            let paths = tab.content.entries.map(\.path)
-            tab.content.select(paths: [paths[0]])
-            tab.content.focusList()
-            for index in 0..<2 {
-                #expect(tab.canPerform(.trashSelection))
-                tab.perform(.trashSelection)
-                let done = await waitUntil {
-                    !FileManager.default.fileExists(atPath: paths[index]) && !tab.isWriteLocked
-                        && tab.content.selection.paths == [paths[index + 1]]
-                }
-                let selection = tab.content.selection
-                #expect(
-                    done,
-                    """
-                    file \(index) trashed, the next one selected: still there \
-                    \(FileManager.default.fileExists(atPath: paths[index])), write locked \(tab.isWriteLocked), \
-                    selected \(selection.paths.map(NodePath.basename)), gap \(String(describing: selection.gapIndex)), \
-                    listed \(tab.content.entries.map(\.name)), notices \(notices.shown.map(\.title))
-                    """)
-            }
-            #expect(tab.content.entries.map(\.path) == [paths[2], paths[3]])
-            await harness.close()
-        }
-
-        // A listing that takes the selected file away while the mouse's button is held is a drag's, and selects
-        // nothing; once the button is up the next one does as above. Windowless tests have the button up whatever
-        // someone at the Mac holds (`WindowlessScope`): the one above failed in a release's run while it was held.
-        @Test func aListingWhileTheButtonIsHeldSelectsNothingInPlaceOfTheRemovedFile() async throws {
-            PreparingSheet.isEnabled = false
-            #expect(!PreviewsViewController.mouseButtonHeld(), "windowless tests have the button up")
-            let harness = try ExplorerHarness.windowless()
-            let writes = try harness.writeOperations()
-            defer { withExtendedLifetime(writes) {} }
-            let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 4)
-            tab.perform(.showPreviews1)
-            probe.layout()
-            let paths = tab.content.entries.map(\.path)
-            tab.content.select(paths: [paths[0]])
-            tab.content.focusList()
-            PreviewsViewController.mouseButtonHeld = { true }
-            tab.perform(.trashSelection)
-            #expect(
-                await waitUntil {
-                    !FileManager.default.fileExists(atPath: paths[0]) && !tab.isWriteLocked
-                        && tab.content.entries.map(\.path) == Array(paths[1...])
-                }, "file 0 trashed and listed without it")
-            #expect(tab.content.selection.paths.isEmpty, "held: nothing selected in its place")
-            PreviewsViewController.mouseButtonHeld = { false }
-            tab.content.select(paths: [paths[1]])
-            tab.perform(.trashSelection)
-            #expect(
-                await waitUntil {
-                    !FileManager.default.fileExists(atPath: paths[1]) && !tab.isWriteLocked
-                        && tab.content.selection.paths == [paths[2]]
-                }, "up: the file in its place selected")
-            await harness.close()
-        }
-
-        // At 1 at a time the selected file is the one on screen after the other ways a selection leaves the list too:
-        // several selected files moved to the Trash at once; the selected file renamed in another app, which is on
-        // screen under its new name where that sorts in its place, and gives its place to the next file where it
-        // doesn't; and a selected folder that a filter comes to hide as it is unpinned.
-        @Test func atOneAtATimeTheFileOnScreenIsSelectedHoweverTheSelectedOnesLeftTheList() async throws {
-            PreparingSheet.isEnabled = false
-            let harness = try ExplorerHarness.windowless()
-            let writes = try harness.writeOperations()
-            defer { withExtendedLifetime(writes) {} }
-            let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 6)
-            let previews = try #require(probe.pane as? PreviewsViewController)
-            tab.perform(.showPreviews1)
-            probe.layout()
-            let clip = previews.scroll.contentView
-            let folder = try #require(tab.content.entries.first).url.deletingLastPathComponent().path
-            /// The file the pane shows, by its name.
-            func onScreen() -> String? {
-                let row = Int((Double(clip.bounds.origin.y) / previews.layout.rowHeight).rounded())
-                let entries = tab.content.entries
-                return entries.indices.contains(row) ? entries[row].name : nil
-            }
-            /// The folder read again, as after a change another app made.
-            func readAgain(until changed: @escaping () -> Bool) async {
-                tab.refresh()
-                #expect(await waitUntil { changed() && !tab.isNavigating })
+            for layout in [AppCommand.previewLayoutGrid, .previewLayoutRows] {
+                tab.perform(layout)
+                tab.perform(.previewCaptionsUnder)
                 probe.layout()
+                for item in probe.previewItems.values {
+                    item.view.layoutSubtreeIfNeeded()
+                    #expect(!item.caption.isHidden && item.fade.isHidden)
+                    #expect(item.caption.frame.minY >= item.pictureFrame.maxY)
+                    #expect(item.caption.frame.minY - item.pictureFrame.maxY <= PreviewPlaces.captionGap + 1)
+                }
+                tab.perform(.previewCaptionsOver)
+                probe.layout()
+                for item in probe.previewItems.values {
+                    item.view.layoutSubtreeIfNeeded()
+                    #expect(!item.caption.isHidden && !item.fade.isHidden)
+                    let drawn = item.iconView.isHidden ? item.pictureFrame : item.iconView.frame
+                    #expect(item.caption.frame.maxY <= drawn.maxY && item.caption.frame.minY >= drawn.minY)
+                    #expect(item.fade.frame.maxY == drawn.maxY)
+                }
             }
-            func listed(_ name: String) -> Bool { tab.content.entries.contains { $0.name == name } }
-
-            // Two of them, moved to the Trash together.
-            let paths = tab.content.entries.map(\.path)
-            tab.content.select(paths: [paths[1], paths[2]])
-            tab.content.focusList()
+            tab.perform(.previewCaptionNone)
             probe.layout()
-            tab.perform(.trashSelection)
-            #expect(await waitUntil { tab.content.entries.count == 4 && !tab.isWriteLocked })
-            probe.layout()
-            #expect(!listed("item-001.txt") && !listed("item-002.txt"))
-            #expect(probe.selectedNames.count == 1 && probe.selectedNames.first == onScreen())
-
-            // Renamed in another app, to a name that sorts where it was: the same file, still on screen.
-            tab.content.select(paths: [folder + "/item-003.txt"])
-            probe.layout()
-            #expect(onScreen() == "item-003.txt")
-            try FileManager.default.moveItem(atPath: folder + "/item-003.txt", toPath: folder + "/item-003b.txt")
-            await readAgain { listed("item-003b.txt") && !listed("item-003.txt") }
-            #expect(probe.selectedNames == ["item-003b.txt"] && onScreen() == "item-003b.txt")
-            // To a name that sorts last: the file that took its place is the one shown, and selected.
-            try FileManager.default.moveItem(atPath: folder + "/item-003b.txt", toPath: folder + "/zzz.txt")
-            await readAgain { listed("zzz.txt") && !listed("item-003b.txt") }
-            #expect(probe.selectedNames == ["item-004.txt"] && onScreen() == "item-004.txt")
-
-            // A folder the bar's name hides is shown when selected, the bar hidden; shown again, it hides the folder.
-            try FileManager.default.createDirectory(atPath: folder + "/Sub", withIntermediateDirectories: false)
-            await readAgain { listed("Sub") }
-            for character in "item-0" { tab.content.applyFilterKey(.type(String(character))) }
-            tab.content.togglePin()
-            #expect(!listed("Sub"))
-            tab.content.select(paths: [folder + "/Sub"])
-            probe.layout()
-            #expect(probe.selectedNames == ["Sub"] && onScreen() == "Sub")
-            tab.content.setFilterBarShown(true)
-            probe.layout()
-            #expect(!listed("Sub"))
-            #expect(probe.selectedNames.count == 1 && probe.selectedNames.first == onScreen())
+            #expect(probe.previewItems.values.allSatisfy { $0.caption.isHidden && $0.fade.isHidden })
             await harness.close()
         }
 
-        // At 1 at a time a name being edited keeps its file selected while the pane scrolls away from it; once the
-        // name is let go of, a scroll selects the file it rests on again.
-        @Test func aScrollAtOneAtATimeKeepsTheFileBeingRenamedSelected() async throws {
+        // The pane's size, layout and captions are kept with its tab: a pane opened from it shows them, another pane
+        // keeps its own, and they come back with a saved tab.
+        @Test func eachPaneKeepsItsOwnSizeLayoutAndCaptions() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, _) = try await harness.openGrid(.viewAsPreviews, files: 6)
+            tab.perform(.previewLayoutGrid)
+            tab.perform(.increaseSize)
+            let left = tab.panes[0]
+            let right = tab.openSecondPane()
+            #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
+            harness.layout(tab)
+            // Opened from the left pane, it takes its size and look.
+            #expect(right.content.previewLook.layout == .grid && right.content.previewSize == 168)
+            tab.focusPane(right)
+            tab.perform(.previewLayoutRows)
+            tab.perform(.previewCaptionNone)
+            #expect(right.content.previewLook.layout == .rows && right.content.previewLook.caption == .none)
+            #expect(left.content.previewLook.layout == .grid && left.content.previewLook.caption == .name)
+            #expect(left.viewSizes?.previewLook.layout == .grid)
+            #expect(right.viewSizes?.previewLook == PreviewLook(layout: .rows, caption: .none, captionPlace: .under))
+            // The app's are the ones set last.
+            #expect(tab.preferences.previewLook.layout == .rows)
+            await harness.close()
+        }
+
+        // A folder's view that keeps the size keeps the layout and the captions with it: a change in that folder is
+        // a change of its view, unsaved until Save, and the pane's own stay as they were.
+        @Test func aFoldersViewKeepsTheLayoutAndCaptionsWithTheSize() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, _) = try await harness.openGrid(.viewAsPreviews, files: 6)
+            let pane = tab.activePane
+            pane.setFolderViewKeeps(.size, true)
+            pane.updateFolderView()
+            tab.perform(.previewLayoutGrid)
+            #expect(pane.shownFolderView?.hasUnsavedChanges == true)
+            #expect(pane.shownFolderView?.shown.size?.previewLook.layout == .grid)
+            #expect(tab.content.previewLook.layout == .grid)
+            // The pane's own look is as it was.
+            #expect((pane.viewSizes?.previewLook ?? tab.preferences.previewLook).layout == .rows)
+            pane.updateFolderView()
+            #expect(pane.shownFolderView?.hasUnsavedChanges == false)
+            #expect(pane.shownFolderView?.saved.size?.previewLook.layout == .grid)
+            await harness.close()
+        }
+
+        // View ▸ Background Behind Pictures: one setting for the app; the pane draws it behind the pictures, and
+        // writes the captions and the group titles light over grey and black.
+        @Test func theBackgroundBehindPicturesIsTheAppsAndLightensTheCaptions() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 6)
             let previews = try #require(probe.pane as? PreviewsViewController)
-            previews.settleDelay = 0.02
-            tab.perform(.showPreviews1)
+            #expect(previews.root.layer?.backgroundColor == nil)
+            tab.perform(.pictureBackgroundNeutralGrey)
             probe.layout()
-            let clip = previews.scroll.contentView
-            let paths = tab.content.entries.map(\.path)
-            func scrollARow() async {
-                clip.scroll(to: NSPoint(x: 0, y: clip.bounds.origin.y + previews.layout.rowHeight))
-                previews.scroll.reflectScrolledClipView(clip)
-                // The pane waits for the scroll to rest, and then says which file it rests on.
-                #expect(previews.isSettling)
-                #expect(await waitUntil { !previews.isSettling })
-            }
-            tab.content.select(paths: [paths[0]])
-            probe.layout()
-            #expect(tab.content.beginRename(path: paths[0]))
-            #expect(tab.content.inlineRename?.path == paths[0])
-            await scrollARow()
-            #expect(abs(Double(clip.bounds.origin.y) - previews.layout.rowHeight) < 0.5)
-            #expect(tab.content.inlineRename?.path == paths[0])
-            #expect(tab.content.selection.paths == [paths[0]])
+            #expect(tab.preferences.pictureBackground == .neutralGrey)
+            let grey = try #require(previews.root.layer?.backgroundColor.flatMap(NSColor.init(cgColor:)))
+            let srgb = try #require(grey.usingColorSpace(.sRGB))
+            #expect(abs(srgb.redComponent - 118.0 / 255) < 0.01 && srgb.redComponent == srgb.blueComponent)
+            let item = try #require(probe.previewItems.values.first)
+            #expect(item.caption.textColor?.usingColorSpace(.sRGB)?.whiteComponentLevel ?? 0 > 0.9)
+            #expect(previews.groupHeaderLightText && previews.groupHeaderBackground != nil)
+            tab.perform(.pictureBackgroundBlack)
+            #expect(
+                previews.root.layer?.backgroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB)?
+                    .redComponent == 0)
+            tab.perform(.pictureBackgroundWindow)
+            #expect(previews.root.layer?.backgroundColor == nil && !previews.groupHeaderLightText)
+            await harness.close()
+        }
 
-            tab.content.endRename()
-            #expect(tab.content.inlineRename == nil)
-            await scrollARow()
-            #expect(tab.content.selection.paths == [paths[2]])
+        // ↑ and ↓ go to the item of the row above or below nearest across, and a page key by as many rows as fit.
+        @Test func theArrowKeysGoByTheRows() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 40)
+            let previews = try #require(probe.pane as? PreviewsViewController)
+            let paths = tab.content.entries.map(\.path)
+            tab.content.select(paths: [paths[0]])
+            probe.key("ArrowDown")
+            let row = previews.places.rows[1].items
+            #expect(tab.content.selection.paths == [paths[row.lowerBound]])
+            probe.key("ArrowRight")
+            #expect(tab.content.selection.paths == [paths[row.lowerBound + 1]])
+            probe.key("ArrowUp")
+            #expect(
+                previews.places.row(ofItem: try #require(tab.content.position(of: tab.content.selection.leadPath))) == 0
+            )
+            probe.key("PageDown")
+            let lead = try #require(tab.content.position(of: tab.content.selection.leadPath))
+            #expect((previews.places.row(ofItem: lead) ?? 0) > 1)
+            #expect(previews.isWhollyInView(index: lead))
             await harness.close()
         }
 
@@ -637,4 +266,9 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
     }
+}
+
+extension NSColor {
+    /// The color's brightness in sRGB, for a test.
+    fileprivate var whiteComponentLevel: CGFloat { (redComponent + greenComponent + blueComponent) / 3 }
 }

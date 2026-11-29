@@ -207,15 +207,41 @@ struct AppPreferencesTests {
         #expect(!PreferenceKey.iconSizes.isWindowSessionKey)
     }
 
-    @Test func previewCountsAreKeptPerDensityAndOnlyNineFourTwoOrOne() throws {
-        #expect(AppPreferences.defaults().previewCounts == DensitySizes(standard: 4, finder: 4))
+    @Test func previewSizesAreKeptPerDensityFrom64To512InStepsOf8() throws {
+        #expect(AppPreferences.defaults().previewSizes == DensitySizes(standard: 160, finder: 160))
         let read = PreferencesSanitizer.sanitize(
-            try JSONNode.parse(Data(#"{"previewCounts": {"standard": 9, "finder": 1}}"#.utf8)), defaults: .defaults())
-        #expect(read.previewCounts == DensitySizes(standard: 9, finder: 1))
+            try JSONNode.parse(Data(#"{"previewSizes": {"standard": 300, "finder": 64}}"#.utf8)), defaults: .defaults())
+        #expect(read.previewSizes == DensitySizes(standard: 304, finder: 64))
         let other = PreferencesSanitizer.sanitize(
-            try JSONNode.parse(Data(#"{"previewCounts": {"standard": 3, "finder": 240}}"#.utf8)), defaults: .defaults())
-        #expect(other.previewCounts == DensitySizes(standard: 4, finder: 4))
-        #expect(!PreferenceKey.previewCounts.isWindowSessionKey)
+            try JSONNode.parse(Data(#"{"previewSizes": {"standard": 3, "finder": 9000}}"#.utf8)), defaults: .defaults())
+        #expect(other.previewSizes == DensitySizes(standard: 64, finder: 512))
+        #expect(!PreferenceKey.previewSizes.isWindowSessionKey)
+        // An earlier build's count of previews at a time is read once as a size, and goes at the next write.
+        let counted = PreferencesSanitizer.sanitize(
+            try JSONNode.parse(Data(#"{"previewCounts": {"standard": 4, "finder": 1}}"#.utf8)), defaults: .defaults())
+        #expect(counted.previewSizes == DensitySizes(standard: 256, finder: 512))
+        #expect(PreferenceKey.retired.isSuperset(of: ["previewCounts", "searchPreviewCounts"]))
+        #expect(
+            [9.0, 4, 2, 1, 3, .infinity].map(AppPreferenceLimits.previewSize(fromCount:)) == [
+                160, 256, 512, 512, 160, 160,
+            ])
+    }
+
+    // The layout and captions are read part by part, one the file doesn't know as it first is; the background is
+    // the app's, Window at first.
+    @Test func thePreviewsLookAndTheBackgroundAreReadPartByPart() throws {
+        let defaults = AppPreferences.defaults()
+        #expect(defaults.previewLook == PreviewLook(layout: .rows, caption: .name, captionPlace: .under))
+        #expect(defaults.pictureBackground == .window)
+        let read = PreferencesSanitizer.sanitize(
+            try JSONNode.parse(
+                Data(
+                    #"{"previewLook": {"layout": "grid", "caption": "nope", "captionPlace": "over"}, "pictureBackground": "neutralGrey", "searchPreviewLook": 3}"#
+                        .utf8)), defaults: .defaults())
+        #expect(read.previewLook == PreviewLook(layout: .grid, caption: .name, captionPlace: .over))
+        #expect(read.pictureBackground == .neutralGrey)
+        #expect(read.searchPreviewLook == .defaults)
+        #expect(!PreferenceKey.pictureBackground.isWindowSessionKey && !PreferenceKey.previewLook.isWindowSessionKey)
     }
 
     @Test func filesRoundTripWithTheSameJSONKeys() throws {

@@ -52,7 +52,8 @@ struct SearchResultsKeepsTests {
                                "groupReversed": true, "columns": {"folder": false, "size": "yes"},
                                "columnOrder": ["size", "size", "nope", "folder"],
                                "columnWidths": {"name": 99999, "folder": 1},
-                               "iconSizes": {"standard": 5000}, "previewCounts": {"standard": 7}}}
+                               "iconSizes": {"standard": 5000}, "previewSizes": {"standard": 7},
+                               "previewLook": {"layout": "grid", "caption": "nope"}}}
             """
         let read = try #require(try JSONDecoder().decode(PaneKeeps.self, from: Data(json.utf8)).searchResults)
         let defaults = SearchResultsKeeps.defaults
@@ -67,7 +68,9 @@ struct SearchResultsKeepsTests {
         #expect(read.iconSizes.standard == AppPreferenceLimits.iconSizeRange.upperBound)
         #expect(read.iconSizes.finder == defaults.iconSizes.finder)
         #expect(read.compactListWidths == defaults.compactListWidths)
-        #expect(PreviewGrid.valid(read: 7) == read.previewCounts.standard)
+        #expect(read.previewSizes.standard == AppPreferenceLimits.previewSizeRange.lowerBound)
+        #expect(read.previewSizes.finder == defaults.previewSizes.finder)
+        #expect(read.previewLook == PreviewLook(layout: .grid, caption: .name, captionPlace: .under))
         // What is no record at all is not kept.
         let none = try JSONDecoder().decode(PaneKeeps.self, from: Data(#"{"searchResults": 3}"#.utf8))
         #expect(none.searchResults == nil)

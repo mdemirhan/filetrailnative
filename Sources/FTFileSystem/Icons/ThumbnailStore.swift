@@ -131,6 +131,10 @@ public final class ThumbnailStore {
     /// an alias keeps its icon, as Finder's icons and lists show one.
     public let previewsAliasesOriginals: Bool
     private var cache: CostLimitedCache<DiskPath, Cached>
+    /// Each preview's average color, kept apart from it and after it is let go: three bytes, so a place scrolled
+    /// back to, or a folder gone back into, shows its picture's color at once while Quick Look gives the picture
+    /// again.
+    private var colors = LRUCache<DiskPath, PictureColor>(capacity: ThumbnailStore.noPreviewEntries)
     /// The bytes the previews kept take now.
     public var memoryUsed: Int { cache.totalCost }
     /// How many loads were asked for: each load's number.
@@ -159,6 +163,8 @@ public final class ThumbnailStore {
     /// half of the answers that a file has none. Loads under way still answer.
     private func relieve(_ level: MemoryPressureLevel) {
         cache.relieve(level)
+        // The colors are no pictures: half of them go, however short memory is.
+        colors.keepNewest(colors.count / 2)
     }
 
     /// How many previews are kept, and answers that a file has none.
@@ -172,6 +178,13 @@ public final class ThumbnailStore {
 
     private func keep(_ cached: Cached, for path: DiskPath) {
         cache.write(cached, for: path)
+        if let color = cached.picture?.averageColor { _ = colors.write(color, for: path) }
+    }
+
+    /// The average color of the file's preview, kept from the last time it was made; nil when none was, or it has
+    /// none.
+    public func averageColor(forPath path: String) -> PictureColor? {
+        colors.peek(DiskPath(path))
     }
 
     /// Only files have previews of their content; folders, apps and other bundles keep the icons macOS
@@ -233,6 +246,7 @@ public final class ThumbnailStore {
     /// Forgets every cached preview and queued request.
     public func reset() {
         cache.removeAll()
+        colors.removeAll()
         queue.removeAll()
     }
 

@@ -47,9 +47,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.entries.count == 1 && probe.pane != nil })
             harness.layout(tab)
             probe.layout()
-            let item = try #require(probe.iconItems["picture.png"])
-            #expect(await waitUntil { item.thumbnail.image != nil })
-            let before = item.thumbnail.image
+            func picture() -> NSImage? {
+                view == .viewAsPreviews
+                    ? probe.previewItems["picture.png"]?.picture.image : probe.iconItems["picture.png"]?.thumbnail.image
+            }
+            #expect(await waitUntil { picture() != nil })
+            let before = picture()
             #expect(!isBlue(before))
 
             // Its name, kind and place are as they were; its size, which the listing keeps, is not, so its item may be
@@ -59,8 +62,8 @@ extension ExplorerWindowlessTests {
             let path = tab.content.entries[0].path
             harness.windows.folderChanged(
                 windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [path]))
-            #expect(await waitUntil { isBlue(probe.iconItems["picture.png"]?.thumbnail.image) })
-            #expect(probe.iconItems["picture.png"]?.thumbnail.image !== before)
+            #expect(await waitUntil { isBlue(picture()) })
+            #expect(picture() !== before)
             await harness.close()
         }
     }

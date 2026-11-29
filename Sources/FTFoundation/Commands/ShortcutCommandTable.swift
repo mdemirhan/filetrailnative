@@ -146,10 +146,16 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewAsDetails
     case viewAsList
     case viewAsPreviews
-    case showPreviews9
-    case showPreviews4
-    case showPreviews2
-    case showPreviews1
+    case previewLayoutGrid
+    case previewLayoutRows
+    case previewCaptionNone
+    case previewCaptionName
+    case previewCaptionDetails
+    case previewCaptionsUnder
+    case previewCaptionsOver
+    case pictureBackgroundWindow
+    case pictureBackgroundNeutralGrey
+    case pictureBackgroundBlack
     case increaseSize
     case decreaseSize
     case resetSize
@@ -543,19 +549,38 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .viewAsPreviews, label: "View as Previews", group: .view, defaults: ["Cmd+4"],
             menuPath: "View > as Previews"),
-        // A pane in Previews at one of its four counts, from any view: no keys until they are chosen.
+        // The Previews view's layout and captions, and what is behind its pictures and the viewer's: no keys until
+        // they are chosen.
         ShortcutCommandDefinition(
-            id: .showPreviews9, label: "Show Previews 9 at a Time", group: .view, defaults: [],
-            menuPath: "View > Show Previews > 9 at a Time"),
+            id: .previewLayoutGrid, label: "Previews in a Grid", group: .view, defaults: [],
+            menuPath: "View > Layout > Grid"),
         ShortcutCommandDefinition(
-            id: .showPreviews4, label: "Show Previews 4 at a Time", group: .view, defaults: [],
-            menuPath: "View > Show Previews > 4 at a Time"),
+            id: .previewLayoutRows, label: "Previews in Rows", group: .view, defaults: [],
+            menuPath: "View > Layout > Rows"),
         ShortcutCommandDefinition(
-            id: .showPreviews2, label: "Show Previews 2 at a Time", group: .view, defaults: [],
-            menuPath: "View > Show Previews > 2 at a Time"),
+            id: .previewCaptionNone, label: "Captions: None", group: .view, defaults: [],
+            menuPath: "View > Captions > None"),
         ShortcutCommandDefinition(
-            id: .showPreviews1, label: "Show Previews 1 at a Time", group: .view, defaults: [],
-            menuPath: "View > Show Previews > 1 at a Time"),
+            id: .previewCaptionName, label: "Captions: Name", group: .view, defaults: [],
+            menuPath: "View > Captions > Name"),
+        ShortcutCommandDefinition(
+            id: .previewCaptionDetails, label: "Captions: Details", group: .view, defaults: [],
+            menuPath: "View > Captions > Details"),
+        ShortcutCommandDefinition(
+            id: .previewCaptionsUnder, label: "Captions Under the Picture", group: .view, defaults: [],
+            menuPath: "View > Captions > Under the Picture"),
+        ShortcutCommandDefinition(
+            id: .previewCaptionsOver, label: "Captions Over the Picture", group: .view, defaults: [],
+            menuPath: "View > Captions > Over the Picture"),
+        ShortcutCommandDefinition(
+            id: .pictureBackgroundWindow, label: "Background Behind Pictures: Window", group: .view, defaults: [],
+            menuPath: "View > Background Behind Pictures > Window"),
+        ShortcutCommandDefinition(
+            id: .pictureBackgroundNeutralGrey, label: "Background Behind Pictures: Neutral Grey", group: .view,
+            defaults: [], menuPath: "View > Background Behind Pictures > Neutral Grey"),
+        ShortcutCommandDefinition(
+            id: .pictureBackgroundBlack, label: "Background Behind Pictures: Black", group: .view, defaults: [],
+            menuPath: "View > Background Behind Pictures > Black"),
         // ⌘+ is pressed as ⌘= on most keyboards, so ⌘= is its other key.
         ShortcutCommandDefinition(
             id: .increaseSize, label: "Make Bigger", group: .view, defaults: ["Cmd+Plus", "Cmd+="],

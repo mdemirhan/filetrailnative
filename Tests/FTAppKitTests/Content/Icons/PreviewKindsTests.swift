@@ -39,6 +39,8 @@ extension ExplorerWindowlessTests {
         }
 
         private func showsPicture(_ probe: GridProbe, _ name: String) -> Bool {
+            probe.layout()
+            if let item = probe.previewItems[name] { return !item.picture.isHidden && item.picture.image != nil }
             guard let item = probe.iconItems[name] else { return false }
             return !item.thumbnail.isHidden && item.thumbnail.image != nil
         }

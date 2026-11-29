@@ -408,9 +408,6 @@ public struct DensitySizes: Codable, Equatable, Sendable {
     public static let compactListDefaults = DensitySizes(standard: 292, finder: 252)
     /// The Icons view's icon sizes before they are changed.
     public static let iconDefaults = DensitySizes(standard: 64, finder: 64)
-    /// How many previews fill the pane in the Previews view before it is changed (`PreviewGrid`).
-    public static let previewCountDefaults = DensitySizes(
-        standard: PreviewGrid.defaultCount, finder: PreviewGrid.defaultCount)
 
     public subscript(density: Density) -> Int {
         get {
@@ -591,20 +588,23 @@ public struct NullEncoded<Value: Codable & Equatable & Sendable>: Codable, Equat
 }
 
 /// What a pane keeps of its own and the app keeps as set last: its sizes (the Icons view's icon size, the Compact
-/// List's column width and how many previews fill the pane in the Previews view, at each density), a folder's List
+/// List's column width and the Previews view's size, at each density, with the Previews view's layout and
+/// captions), a folder's List
 /// columns (which are shown, their order and widths), and its search results' own: their sizes, columns, order, and
 /// the options its searches start with. Every pane has its own; the app's (in the preferences) are the ones set last
 /// in any pane, which a pane with nothing to copy starts from, and a pane opened from another takes that pane's.
 public struct PaneViewSizes: Codable, Equatable, Sendable {
     public var iconSizes: DensitySizes
     public var compactListWidths: DensitySizes
-    public var previewCounts: DensitySizes
+    public var previewSizes: DensitySizes
+    public var previewLook: PreviewLook
     public var detailColumns: DetailColumnVisibility
     public var detailColumnOrder: [OptionalDetailColumnKey]
     public var detailColumnWidths: DetailColumnWidths
     public var searchIconSizes: DensitySizes
     public var searchCompactListWidths: DensitySizes
-    public var searchPreviewCounts: DensitySizes
+    public var searchPreviewSizes: DensitySizes
+    public var searchPreviewLook: PreviewLook
     public var searchColumns: SearchColumnVisibility
     public var searchColumnOrder: [OptionalSearchColumnKey]
     public var searchColumnWidths: SearchColumnWidths
@@ -623,13 +623,15 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     public init(_ preferences: AppPreferences) {
         iconSizes = preferences.iconSizes
         compactListWidths = preferences.compactListWidths
-        previewCounts = preferences.previewCounts
+        previewSizes = preferences.previewSizes
+        previewLook = preferences.previewLook
         detailColumns = preferences.detailColumns
         detailColumnOrder = preferences.detailColumnOrder
         detailColumnWidths = preferences.detailColumnWidths
         searchIconSizes = preferences.searchIconSizes
         searchCompactListWidths = preferences.searchCompactListWidths
-        searchPreviewCounts = preferences.searchPreviewCounts
+        searchPreviewSizes = preferences.searchPreviewSizes
+        searchPreviewLook = preferences.searchPreviewLook
         searchColumns = preferences.searchColumns
         searchColumnOrder = preferences.searchColumnOrder
         searchColumnWidths = preferences.searchColumnWidths
@@ -659,10 +661,10 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         }
         sizes(\.iconSizes, \.iconSizes)
         sizes(\.compactListWidths, \.compactListWidths)
-        sizes(\.previewCounts, \.previewCounts)
+        sizes(\.previewSizes, \.previewSizes)
         sizes(\.searchIconSizes, \.searchIconSizes)
         sizes(\.searchCompactListWidths, \.searchCompactListWidths)
-        sizes(\.searchPreviewCounts, \.searchPreviewCounts)
+        sizes(\.searchPreviewSizes, \.searchPreviewSizes)
         for key in OptionalDetailColumnKey.allCases where before.detailColumns[key] != detailColumns[key] {
             next.detailColumns[key] = detailColumns[key]
         }
@@ -675,6 +677,8 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         for key in SearchColumnKey.allCases where before.searchColumnWidths[key] != searchColumnWidths[key] {
             next.searchColumnWidths[key] = searchColumnWidths[key]
         }
+        take(\.previewLook, \.previewLook)
+        take(\.searchPreviewLook, \.searchPreviewLook)
         take(\.detailColumnOrder, \.detailColumnOrder)
         take(\.searchColumnOrder, \.searchColumnOrder)
         take(\.searchResultsSortBy, \.searchResultsSortBy)
@@ -693,13 +697,15 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         var shown = preferences
         shown.iconSizes = iconSizes
         shown.compactListWidths = compactListWidths
-        shown.previewCounts = previewCounts
+        shown.previewSizes = previewSizes
+        shown.previewLook = previewLook
         shown.detailColumns = detailColumns
         shown.detailColumnOrder = detailColumnOrder
         shown.detailColumnWidths = detailColumnWidths
         shown.searchIconSizes = searchIconSizes
         shown.searchCompactListWidths = searchCompactListWidths
-        shown.searchPreviewCounts = searchPreviewCounts
+        shown.searchPreviewSizes = searchPreviewSizes
+        shown.searchPreviewLook = searchPreviewLook
         shown.searchColumns = searchColumns
         shown.searchColumnOrder = searchColumnOrder
         shown.searchColumnWidths = searchColumnWidths

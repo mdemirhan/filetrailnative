@@ -165,11 +165,12 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   Changes you make there show at once but are kept only with Save (Layout ▸ Update Folder View), and a small symbol in the status bar shows whether a folder has a view of its own and opens its options.
 - **Folder Views** (Layout ▸ Manage Folder Views…) lists every folder with a view of its own, opens it, and removes its view, with or without those of the folders inside it.
 - **Compact List** packs a folder into columns of names.
-- **Sizes**: a slider in the status bar, and View ▸ Make Bigger, Make Smaller and Default Size (⌘+, ⌘- and ⌘0), set the icon size, the Compact List's column width and how many previews show.
+- **Sizes**: a slider in the status bar, and View ▸ Make Bigger, Make Smaller and Default Size (⌘+, ⌘- and ⌘0), set the icon size, the Compact List's column width and the size of the previews.
   Each pane keeps its own.
-- **Previews (⌘4)** fills the pane with 9, 4, 2 or 1 large previews, each in its own proportions.
-  View ▸ Show Previews switches to it at the count you pick from any view, search results too, with the selected file on screen.
-- **At 1 preview at a time** the file on screen is the selected one, so Space, the Info panel and Move to Trash act on what you see.
+- **Previews (⌘4)** browses a folder's pictures at any size from 64 to 512 points, by the slider, the size keys or a pinch: in rows where every picture keeps its own shape, or in a grid of squares.
+  Captions show the name, or the name and the exposure (a document's size and pages), under the picture or over it; the format shows where a folder mixes formats, and tags as dots.
+  Each place shows its picture's color at once and the picture fades in over it.
+- **Background Behind Pictures** (View menu): the window's own, a neutral 18% grey or black, behind the Previews view's pictures and the viewer's.
 - **Quick Look** on ⌘Y, in every view.
   Space opens the selected file in the viewer, as ⇧⌘E does;
   Settings → Shortcuts can give Space to Quick Look instead.

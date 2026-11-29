@@ -427,7 +427,7 @@ struct AppStateReaderTests {
             {"preferences": {"detailColumns": {"kind": false, "created": true}, "detailColumnOrder": ["created", "size"],
                              "searchColumns": {"folder": false}, "searchPatternMode": "regex",
                              "searchSkipGitIgnored": true, "searchResultsSortBy": "name",
-                             "iconSizes": {"standard": 112}, "previewCounts": {"standard": 9}},
+                             "iconSizes": {"standard": 112}, "previewCounts": {"standard": 4}},
              "windows": [{"id": "window-a",
                           "session": {"searchResultsSortBy": "modified", "searchResultsSortDirection": "desc",
                                       "openTabs": [{"path": "/Users/demo/a",
@@ -455,8 +455,10 @@ struct AppStateReaderTests {
         #expect(own?.detailColumnWidths.name == 410)
         // Results showed at the folders' sizes: the pane's, and for the app the app's.
         #expect(own?.searchIconSizes.standard == 96 && own?.searchCompactListWidths.standard == 320)
-        #expect(own?.searchPreviewCounts.standard == 2)
-        #expect(app.searchIconSizes.standard == 112 && app.searchPreviewCounts.standard == 9)
+        // An earlier build's counts of previews at a time are read as sizes: two as 512, four as 256.
+        #expect(own?.searchPreviewSizes.standard == 512 && own?.previewSizes.standard == 512)
+        #expect(app.searchIconSizes.standard == 112 && app.searchPreviewSizes.standard == 256)
+        #expect(app.previewSizes.standard == 256)
         let second = tab?.secondPane?.viewSizes
         #expect(second?.detailColumns[.kind] == true && second?.detailColumns[.created] == true)
         #expect(second?.searchPatternMode == .glob)

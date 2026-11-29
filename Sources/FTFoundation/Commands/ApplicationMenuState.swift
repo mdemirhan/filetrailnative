@@ -5,8 +5,10 @@ import Foundation
 public struct ApplicationMenuState: Equatable, Sendable {
     public var disabledCommands: [AppCommand]
     public var viewMode: ExplorerViewMode
-    /// How many previews the active pane shows at a time in Previews, which View ▸ Show Previews checks.
-    public var previewCount: Int
+    /// The active pane's layout and captions in Previews, which View ▸ Layout and Captions check.
+    public var previewLook: PreviewLook
+    /// What is behind pictures, which View ▸ Background Behind Pictures checks.
+    public var pictureBackground: PictureBackground
     public var sortBy: SortByPreference
     /// The order of search results while they show, which View ▸ Sort By checks in place of `sortBy`.
     public var resultsSortBy: SearchResultsSortByPreference?
@@ -51,8 +53,9 @@ public struct ApplicationMenuState: Equatable, Sendable {
 
     public init(
         disabledCommands: [AppCommand] = [], viewMode: ExplorerViewMode = .list,
-        previewCount: Int = PreviewGrid.defaultCount, sortBy: SortByPreference = .name,
-        foldersFirst: Bool = true, hiddenFilesShown: Bool = false, folderTreeOpen: Bool = true,
+        previewLook: PreviewLook = .defaults, pictureBackground: PictureBackground = .window,
+        sortBy: SortByPreference = .name, foldersFirst: Bool = true, hiddenFilesShown: Bool = false,
+        folderTreeOpen: Bool = true,
         infoPanelOpen: Bool = false, infoRowOpen: Bool = false, twoPanesShown: Bool = false,
         filterBarShown: Bool = false, favoriteIsSet: Bool = false,
         textEditing: Bool = false, pasteAsFileKind: PasteAsFileKind? = nil, copyContentsGuess: CopyContentsGuess? = nil,
@@ -63,7 +66,8 @@ public struct ApplicationMenuState: Equatable, Sendable {
         self.clipboardCopiedCount = clipboardCopiedCount
         self.disabledCommands = disabledCommands
         self.viewMode = viewMode
-        self.previewCount = previewCount
+        self.previewLook = previewLook
+        self.pictureBackground = pictureBackground
         self.sortBy = sortBy
         self.foldersFirst = foldersFirst
         self.hiddenFilesShown = hiddenFilesShown
@@ -88,7 +92,8 @@ public struct ApplicationMenuState: Equatable, Sendable {
     /// What the application menu is told about the window: every command that can not
     /// run now, and what its checkmarks show.
     public static func build(
-        viewMode: ExplorerViewMode, previewCount: Int = PreviewGrid.defaultCount, sortBy: SortByPreference,
+        viewMode: ExplorerViewMode, previewLook: PreviewLook = .defaults,
+        pictureBackground: PictureBackground = .window, sortBy: SortByPreference,
         resultsSortBy: SearchResultsSortByPreference? = nil, groupBy: GroupByPreference = .none,
         groupReversed: Bool = false, foldersFirst: Bool, hiddenFilesShown: Bool,
         folderTreeOpen: Bool, infoPanelOpen: Bool, infoRowOpen: Bool, twoPanesShown: Bool = false,
@@ -106,8 +111,8 @@ public struct ApplicationMenuState: Equatable, Sendable {
             !(textEditing && (command == .undo || command == .redo)) && !canRun(command)
         }
         var state = ApplicationMenuState(
-            disabledCommands: disabled, viewMode: viewMode, previewCount: previewCount, sortBy: sortBy,
-            foldersFirst: foldersFirst,
+            disabledCommands: disabled, viewMode: viewMode, previewLook: previewLook,
+            pictureBackground: pictureBackground, sortBy: sortBy, foldersFirst: foldersFirst,
             hiddenFilesShown: hiddenFilesShown, folderTreeOpen: folderTreeOpen, infoPanelOpen: infoPanelOpen,
             infoRowOpen: infoRowOpen, twoPanesShown: twoPanesShown, filterBarShown: filterBarShown,
             favoriteIsSet: favoriteIsSet,
@@ -260,9 +265,17 @@ public enum ApplicationMenu {
             case .viewAsList: state.viewMode == .list
             case .viewAsDetails: state.viewMode == .details
             case .viewAsPreviews: state.viewMode == .previews
-            // The pane's count, only while it shows Previews: in another view each item switches to it.
-            case .showPreviews9, .showPreviews4, .showPreviews2, .showPreviews1:
-                state.viewMode == .previews && PreviewGrid.valid(state.previewCount) == PreviewGrid.count(of: type)
+            // The pane's own, which shows while it is in Previews; the items are dimmed in the other views.
+            case .previewLayoutGrid: state.previewLook.layout == .grid
+            case .previewLayoutRows: state.previewLook.layout == .rows
+            case .previewCaptionNone: state.previewLook.caption == .none
+            case .previewCaptionName: state.previewLook.caption == .name
+            case .previewCaptionDetails: state.previewLook.caption == .details
+            case .previewCaptionsUnder: state.previewLook.captionPlace == .under
+            case .previewCaptionsOver: state.previewLook.captionPlace == .over
+            case .pictureBackgroundWindow: state.pictureBackground == .window
+            case .pictureBackgroundNeutralGrey: state.pictureBackground == .neutralGrey
+            case .pictureBackgroundBlack: state.pictureBackground == .black
             case .groupByNone, .groupByName, .groupByModified, .groupByCreated, .groupByLastOpened, .groupByAdded,
                 .groupBySize, .groupByKind, .groupByTags, .groupByFolder:
                 GroupByPreference(command: type) == state.groupBy

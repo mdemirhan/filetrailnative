@@ -124,9 +124,8 @@ public enum PreferencesSanitizer {
         sizes.compactListWidths = densitySizes(record["compactListWidths"], .compactListDefaults) {
             AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
         }
-        sizes.previewCounts = densitySizes(record["previewCounts"], .previewCountDefaults) {
-            PreviewGrid.valid(read: $0)
-        }
+        sizes.previewSizes = previewSizes(record, "previewSizes", counts: "previewCounts", .previewSizeDefaults)
+        sizes.previewLook = previewLook(record["previewLook"], .defaults)
         sizes.detailColumns = detailColumns(record["detailColumns"], sizes.detailColumns)
         if record["detailColumnOrder"] != nil {
             sizes.detailColumnOrder = AppPreferenceLimits.normalizeDetailColumnOrder(record["detailColumnOrder"])
@@ -138,9 +137,9 @@ public enum PreferencesSanitizer {
         sizes.searchCompactListWidths = densitySizes(record["searchCompactListWidths"], sizes.compactListWidths) {
             AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
         }
-        sizes.searchPreviewCounts = densitySizes(record["searchPreviewCounts"], sizes.previewCounts) {
-            PreviewGrid.valid(read: $0)
-        }
+        sizes.searchPreviewSizes = previewSizes(
+            record, "searchPreviewSizes", counts: "searchPreviewCounts", sizes.previewSizes)
+        sizes.searchPreviewLook = previewLook(record["searchPreviewLook"], sizes.previewLook)
         sizes.searchColumns = searchColumns(record["searchColumns"], sizes.searchColumns)
         if record["searchColumnOrder"] != nil {
             sizes.searchColumnOrder = AppPreferenceLimits.normalizeSearchColumnOrder(record["searchColumnOrder"])
@@ -178,9 +177,8 @@ public enum PreferencesSanitizer {
         keeps.compactListWidths = densitySizes(record["compactListWidths"], keeps.compactListWidths) {
             AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
         }
-        keeps.previewCounts = densitySizes(record["previewCounts"], keeps.previewCounts) {
-            PreviewGrid.valid(read: $0)
-        }
+        keeps.previewSizes = previewSizes(record, "previewSizes", counts: "previewCounts", keeps.previewSizes)
+        keeps.previewLook = previewLook(record["previewLook"], keeps.previewLook)
         return keeps
     }
 
@@ -300,6 +298,33 @@ public enum PreferencesSanitizer {
         return result
     }
 
+    /// The Previews view's sizes under `key`, each checked; or, from a file an earlier build wrote, its counts of
+    /// previews at a time under `countsKey`, read as sizes once (the count goes at the next write). `defaults` where
+    /// the file has neither, and for a density it doesn't say.
+    static func previewSizes(
+        _ record: [String: JSONNode], _ key: String, counts countsKey: String, _ defaults: DensitySizes
+    ) -> DensitySizes {
+        if record[key] != nil {
+            return densitySizes(record[key], defaults) { AppPreferenceLimits.clampPreviewSize($0) }
+        }
+        guard let counts = record[countsKey]?.object else { return defaults }
+        var sizes = defaults
+        for density in Density.allCases {
+            if let count = counts[density.rawValue]?.number {
+                sizes[density] = AppPreferenceLimits.previewSize(fromCount: count)
+            }
+        }
+        return sizes
+    }
+
+    /// The Previews view's layout and captions, part by part: one the file doesn't have or know is `fallback`'s.
+    static func previewLook(_ value: JSONNode?, _ fallback: PreviewLook) -> PreviewLook {
+        guard let record = value?.object else { return fallback }
+        return PreviewLook(
+            layout: choice(record, "layout", fallback.layout), caption: choice(record, "caption", fallback.caption),
+            captionPlace: choice(record, "captionPlace", fallback.captionPlace))
+    }
+
     // MARK: Preferences
 
     /// Every saved value is checked; one that is missing or invalid takes its default from
@@ -334,18 +359,18 @@ public enum PreferencesSanitizer {
                 AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
             },
             iconSizes: densitySizes(record["iconSizes"], defaults.iconSizes) { AppPreferenceLimits.clampIconSize($0) },
-            previewCounts: densitySizes(record["previewCounts"], defaults.previewCounts) {
-                PreviewGrid.valid(read: $0)
-            },
+            previewSizes: previewSizes(record, "previewSizes", counts: "previewCounts", defaults.previewSizes),
+            previewLook: previewLook(record["previewLook"], defaults.previewLook),
             searchCompactListWidths: densitySizes(record["searchCompactListWidths"], defaults.searchCompactListWidths) {
                 AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
             },
             searchIconSizes: densitySizes(record["searchIconSizes"], defaults.searchIconSizes) {
                 AppPreferenceLimits.clampIconSize($0)
             },
-            searchPreviewCounts: densitySizes(record["searchPreviewCounts"], defaults.searchPreviewCounts) {
-                PreviewGrid.valid(read: $0)
-            },
+            searchPreviewSizes: previewSizes(
+                record, "searchPreviewSizes", counts: "searchPreviewCounts", defaults.searchPreviewSizes),
+            searchPreviewLook: previewLook(record["searchPreviewLook"], defaults.searchPreviewLook),
+            pictureBackground: choice(record, "pictureBackground", defaults.pictureBackground),
             notificationsEnabled: bool(record, "notificationsEnabled", defaults.notificationsEnabled),
             markClipboardItems: bool(record, "markClipboardItems", defaults.markClipboardItems),
             iconPreviewKindsOff: choices(record["iconPreviewKindsOff"], defaults.iconPreviewKindsOff),

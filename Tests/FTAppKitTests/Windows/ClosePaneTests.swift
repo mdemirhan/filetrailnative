@@ -161,17 +161,20 @@ extension ExplorerWindowlessTests {
             #expect(saved.activePane == 0)
         }
 
-        // Show Previews at a count changes the active pane alone: the other keeps the count it had.
-        @Test func aPreviewCountIsTheActivePanesAlone() async throws {
+        // The Previews view's size and layout change in the active pane alone: the other keeps its own.
+        @Test func thePreviewsSizeAndLayoutAreTheActivePanesAlone() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, left, right) = try await twoPanes(harness)
-            let before = right.content.previewCount
+            let before = (right.content.previewSize, right.content.previewLook)
             tab.focusPane(left)
-            tab.perform(.showPreviews1)
-            #expect(left.viewMode == .previews && left.content.previewCount == 1)
-            #expect(right.viewMode != .previews && right.content.previewCount == before)
-            #expect(before != 1)
+            tab.perform(.viewAsPreviews)
+            tab.perform(.increaseSize)
+            tab.perform(.previewLayoutGrid)
+            #expect(left.viewMode == .previews && left.content.previewSize == before.0 + 8)
+            #expect(left.content.previewLook.layout == .grid)
+            #expect(right.viewMode != .previews && right.content.previewSize == before.0)
+            #expect(right.content.previewLook == before.1)
         }
 
         @Test func withOnePaneClosesTheTab() async throws {

@@ -425,7 +425,6 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
             // Search results show in a view of their own (`searchViewMode`).
             let mode = context.searchRootPath != nil ? view.searchViewMode : view.viewMode
             switcher.selected = mode
-            switcher.previewCount = mode == .previews ? (context as? MainWindowController)?.content.previewCount : nil
             switcher.isEnabled = canPerform(.viewAsIcons)
             switcher.setTooltips(shortcuts)
         } else if let title = views[id] as? ToolbarTitleView {
@@ -913,11 +912,6 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
                     // A choice that did nothing puts the segment back.
                     self?.refreshStates()
                 }
-                switcher.onChooseCount = { [weak self] count in
-                    guard let command = Self.showPreviewsCommand(count) else { return }
-                    self?.context?.perform(command)
-                    self?.refreshStates()
-                }
             }
             return switcher
         case .clipboard:
@@ -1039,11 +1033,6 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
     /// The view's symbol, the one its segment of the view switch shows.
     static func viewIcon(_ mode: ExplorerViewMode) -> CommandIcon {
         ToolbarViewSwitch.modes.first { $0.0 == mode }?.1 ?? .viewAs
-    }
-
-    /// View ▸ Show Previews' command for `count`, which the view switch's Previews segment sends from its menu.
-    static func showPreviewsCommand(_ count: Int) -> AppCommand? {
-        AppCommand.allCases.first { PreviewGrid.count(of: $0) == count }
     }
 
     /// The buttons' accessibility labels.

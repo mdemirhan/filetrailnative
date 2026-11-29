@@ -46,14 +46,10 @@ class IconViewController: ItemGridPane {
         for handle in aheadOfScreen.values { handle.cancel() }
         aheadOfScreen = [:]
         forEachVisibleIndex { item, index in
-            (item as? IconItem)?.loadThumbnail(entries[index], key: keys[index], pane: self)
+            (item as? ThumbnailItem)?.loadThumbnail(entries[index], key: keys[index], pane: self)
         }
         askForThePageAhead()
     }
-
-    /// Each item's picture fills its place, whatever its shape, with the name right under it (the Previews view);
-    /// otherwise it sits in a square box of the icon's size.
-    var picturesFillTheirPlace: Bool { false }
 
     /// How long an item whose preview isn't known yet draws nothing before it shows the icon: none, as an icon's
     /// small preview is no larger than the icon it replaces.
@@ -261,7 +257,7 @@ class IconViewController: ItemGridPane {
         thumbnailStore.markChanged(paths)
         forEachVisibleIndex { item, index in
             if paths?.contains(keys[index]) != false {
-                (item as? IconItem)?.loadThumbnail(entries[index], key: keys[index], pane: self)
+                (item as? ThumbnailItem)?.loadThumbnail(entries[index], key: keys[index], pane: self)
             }
         }
     }
@@ -318,8 +314,8 @@ class IconViewController: ItemGridPane {
 
     // MARK: Groups
 
-    /// The room a group's header takes above its items: none in Previews, which shows no headers.
-    var groupHeaderExtent: Double { Double(GroupHeaderView.gridHeight) }
+    /// The room a group's header takes above its items.
+    private var groupHeaderExtent: Double { Double(GroupHeaderView.gridHeight) }
 
     private struct LinesKey: Equatable {
         var listing: ObjectIdentifier
@@ -461,10 +457,6 @@ class IconViewController: ItemGridPane {
         forEachVisibleIndex { item, index in places[keys[index]] = item.view.frame.origin }
         placesBefore = places
     }
-
-    /// An item's picture came, or gave way to its icon, and its place has another shape (the Previews view, where
-    /// the name follows the picture).
-    func pictureShapeChanged(of path: DiskPath) {}
 
     override func didPlaceItems() {
         guard let before = placesBefore else { return }

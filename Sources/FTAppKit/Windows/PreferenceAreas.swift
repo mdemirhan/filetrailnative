@@ -19,7 +19,8 @@ struct PreferenceAreas: OptionSet, Sendable {
     static let clipboardMarks = PreferenceAreas(rawValue: 1 << 3)
     /// What hears `ExplorerWindowChange.preferences`: the toolbar, the Info panel and the menus.
     static let commands = PreferenceAreas(rawValue: 1 << 4)
-    /// The kinds of file whose previews the Icons view shows.
+    /// How the views draw previews: the kinds of file whose previews the Icons view shows, and what is behind the
+    /// Previews view's pictures.
     static let previews = PreferenceAreas(rawValue: 1 << 5)
 
     static let all: PreferenceAreas = [.sidebar, .columns, .notifications, .clipboardMarks, .commands, .previews]
@@ -51,9 +52,15 @@ extension PreferenceKey {
         case .detailColumns, .detailColumnOrder, .searchColumns, .searchColumnOrder:
             // The menus check the columns shown.
             [.columns, .commands]
-        case .detailColumnWidths, .searchColumnWidths, .compactListWidths, .iconSizes, .previewCounts,
-            .searchCompactListWidths, .searchIconSizes, .searchPreviewCounts:
+        case .detailColumnWidths, .searchColumnWidths, .compactListWidths, .iconSizes, .previewSizes,
+            .searchCompactListWidths, .searchIconSizes, .searchPreviewSizes:
             .columns
+        case .previewLook, .searchPreviewLook:
+            // The menus check the layout and the captions.
+            [.columns, .commands]
+        case .pictureBackground:
+            // What the Previews view draws behind its pictures, and the menus' check.
+            [.previews, .commands]
         case .shortcutOverrides:
             // The size slider names the keys of the size commands.
             [.columns, .commands]

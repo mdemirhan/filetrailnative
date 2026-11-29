@@ -97,6 +97,12 @@ public struct TabViewDraft: Equatable, Sendable {
             values.size?[size][density] = value
             sizesKept.insert(size)
         }
+
+        /// The Previews view's layout or captions chosen: kept from then on, with its size.
+        public mutating func set(previewLook look: PreviewLook) {
+            values.size?.previewLook = look
+            sizesKept.insert(.previews)
+        }
     }
 
     /// The pane groups the sheet shows: left and right with two panes kept, the one pane with one, the active pane
@@ -302,7 +308,7 @@ public enum SavedViewText {
         switch size {
         case .icons: "icon size"
         case .compactList: "column width"
-        case .previews: "previews at a time"
+        case .previews: "previews size, layout and captions"
         }
     }
 

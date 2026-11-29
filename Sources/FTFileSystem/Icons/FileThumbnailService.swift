@@ -13,19 +13,71 @@ public struct ThumbnailPicture: @unchecked Sendable {
     public let isOpaque: Bool
     /// The bytes its pixels take in memory.
     public let bytes: Int
+    /// The picture's average color, which its place shows before the picture comes; nil for one with transparency,
+    /// a page or a cut-out, whose place shows nothing.
+    public let averageColor: PictureColor?
 
     /// A picture taken to have four bytes a pixel.
-    public init(image: NSImage, isOpaque: Bool) {
+    public init(image: NSImage, isOpaque: Bool, averageColor: PictureColor? = nil) {
         self.image = image
         self.isOpaque = isOpaque
         self.bytes = Int(image.size.width * image.size.height) * 4
+        self.averageColor = averageColor
     }
 
     /// The picture of `image`, which takes the bytes of its rows.
-    public init(cgImage: CGImage, isOpaque: Bool) {
+    public init(cgImage: CGImage, isOpaque: Bool, averageColor: PictureColor? = nil) {
         self.image = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
         self.isOpaque = isOpaque
         self.bytes = cgImage.bytesPerRow * cgImage.height
+        self.averageColor = averageColor
+    }
+}
+
+/// A color in sRGB at 8 bits a channel: three bytes.
+public struct PictureColor: Sendable, Hashable {
+    public var red: UInt8
+    public var green: UInt8
+    public var blue: UInt8
+
+    public init(red: UInt8, green: UInt8, blue: UInt8) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
+    /// The side of the copy the average is taken from.
+    static let sampleSide = 16
+
+    /// The average color of an opaque picture, from a copy of it 16 pixels a side in sRGB: a few hundred bytes drawn,
+    /// whatever the picture's size. Nil for a picture with transparency.
+    public static func average(of image: CGImage) -> PictureColor? {
+        guard image.width > 0, image.height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let side = sampleSide
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard
+                let context = CGContext(
+                    data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                    space: space,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+            else { return false }
+            context.setBlendMode(.copy)
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return nil }
+        var sums = (0, 0, 0)
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            guard pixels[index + 3] == 255 else { return nil }
+            sums.0 += Int(pixels[index])
+            sums.1 += Int(pixels[index + 1])
+            sums.2 += Int(pixels[index + 2])
+        }
+        let count = side * side
+        return PictureColor(
+            red: UInt8(sums.0 / count), green: UInt8(sums.1 / count), blue: UInt8(sums.2 / count))
     }
 }
 
@@ -183,7 +235,9 @@ public struct QuickLookThumbnailRenderer: ThumbnailRendering {
             ) { await Self.quickLookImage(url, side: $0, iconMode: !showsPicture) }
         }
         guard let image, !Task.isCancelled, let kept = Self.eightBitImage(image) else { return nil }
-        return ThumbnailPicture(cgImage: kept, isOpaque: Self.isOpaque(kept))
+        let opaque = Self.isOpaque(kept)
+        return ThumbnailPicture(
+            cgImage: kept, isOpaque: opaque, averageColor: opaque ? PictureColor.average(of: kept) : nil)
     }
 
     /// `image` at 8 bits a color and at most 4 bytes a pixel, as previews are kept: as it is when it is so already,

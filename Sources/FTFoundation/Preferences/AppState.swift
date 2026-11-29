@@ -132,12 +132,17 @@ public enum AppStateReader {
     /// results showed at the folders' sizes starts results where they were.
     private static func resultsSizesFromFolders(_ preferences: JSONNode?) -> JSONNode? {
         guard var record = preferences?.object else { return preferences }
-        let sizes: [(results: PreferenceKey, folders: PreferenceKey)] = [
-            (.searchIconSizes, .iconSizes), (.searchCompactListWidths, .compactListWidths),
-            (.searchPreviewCounts, .previewCounts),
+        let sizes: [(results: String, folders: String)] = [
+            ("searchIconSizes", "iconSizes"), ("searchCompactListWidths", "compactListWidths"),
+            ("searchPreviewLook", "previewLook"),
         ]
-        for size in sizes where record[size.results.rawValue] == nil {
-            record[size.results.rawValue] = record[size.folders.rawValue]
+        for size in sizes where record[size.results] == nil {
+            record[size.results] = record[size.folders]
+        }
+        // The Previews view's: the results' sizes, or an earlier build's counts read as sizes, or else the folders'.
+        if record["searchPreviewSizes"] == nil, record["searchPreviewCounts"] == nil {
+            record["searchPreviewSizes"] = record["previewSizes"]
+            record["searchPreviewCounts"] = record["previewCounts"]
         }
         return .object(record)
     }

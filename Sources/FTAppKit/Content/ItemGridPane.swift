@@ -149,12 +149,21 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     }
     /// Where the scrolling content ends along its axis: what the last group's header is held until.
     var groupsEnd: Double { Double(collection.frame.height) }
-    /// The lines of the groups, while the items are grouped (the Icons view's and Previews' rows).
+    /// The lines of the groups, while the items are grouped (the Icons view's rows).
     var groupedLines: GroupedLines? { nil }
     /// The layout of the groups, while the items are grouped, for the arrow keys.
     var groupNavigation: (any GroupNavigation)? { groupedLines }
     var itemsPerLine: Int { 1 }
     var pageGeometry: (viewportSize: Double, lineExtent: Double) { (0, 1) }
+    /// Where a page key goes in a view whose lines don't all hold as many items (Previews' rows); nil to go by
+    /// `itemsPerLine`.
+    func item(lines: Int, from index: Int, forward: Bool) -> Int? { nil }
+    /// What a grid's group headers are drawn over, and whether their titles are light on it: the pane's own
+    /// background unless a view has another (the Previews view's grey or black).
+    var groupHeaderBackground: NSColor? { nil }
+    var groupHeaderLightText: Bool { false }
+    /// A pinch on the trackpad: whether the view took it (the Previews view's size follows it).
+    func magnify(_ event: NSEvent) -> Bool { false }
     func isWhollyInView(index: Int) -> Bool { true }
     @discardableResult
     func scroll(by delta: Double) -> Bool { false }
@@ -246,7 +255,9 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         }
         while headerViews.count > shown.count { headerViews.removeLast().removeFromSuperview() }
         for (header, (place, end)) in zip(headerViews, shown) where groups.indices.contains(place.group) {
-            header.configure(groups[place.group], style: .grid, theme: host.theme, continued: place.continued)
+            header.configure(
+                groups[place.group], style: .grid, theme: host.theme, background: groupHeaderBackground,
+                lightText: groupHeaderLightText, continued: place.continued)
             header.frame = pinned(place.frame, until: end, in: clip, header: header)
             // Over the items that scroll under it.
             collection.addSubview(header, positioned: .above, relativeTo: nil)
@@ -321,6 +332,9 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
 
     /// Only the Icons view leaves kinds of file without previews.
     func previewKindsChanged() {}
+
+    /// Only the Previews view draws a background behind its pictures.
+    func pictureBackgroundChanged() {}
 
     func refresh(paths: Set<DiskPath>?) {
         forEachVisibleIndex { item, index in

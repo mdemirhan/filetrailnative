@@ -471,35 +471,21 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A press held on the Previews segment shows View ▸ Show Previews' counts, with no arrow: one goes to Previews
-        // at it, from any view, and the count shown is checked while the pane shows Previews.
-        @Test func choosesHowManyPreviewsByHoldingThePreviewsSegment() async throws {
+        // The view switch's segments hold no menus: the Previews segment is a view like the others.
+        @Test func noSegmentOfTheViewSwitchHoldsAMenu() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             setItems(tab, ToolbarItems.defaultTopItems + [.view], harness)
-            tab.perform(.viewAsDetails)
             let switcher = try #require(tab.explorerToolbar.viewSwitch)
-            let menu = try #require(switcher.menu(forSegment: ToolbarViewSwitch.previewsSegment))
-            #expect(!switcher.showsMenuIndicator(forSegment: ToolbarViewSwitch.previewsSegment))
-            #expect(menu.items.map(\.title) == ["9 at a Time", "4 at a Time", "2 at a Time", "1 at a Time"])
-            func checked() -> [String] {
-                switcher.menuNeedsUpdate(menu)
-                return menu.items.filter { $0.state == .on }.map(\.title)
-            }
-            #expect(checked().isEmpty)
-            menu.performActionForItem(at: 3)
-            #expect(tab.viewState.viewMode == .previews && tab.content.previewCount == 1)
-            #expect(switcher.selected == .previews)
-            #expect(checked() == ["1 at a Time"])
-            menu.performActionForItem(at: 0)
-            #expect(tab.content.previewCount == 9)
-            #expect(checked() == ["9 at a Time"])
+            for segment in 0..<switcher.segmentCount { #expect(switcher.menu(forSegment: segment) == nil) }
+            switcher.choose(segment: 3)
+            #expect(tab.viewState.viewMode == .previews && switcher.selected == .previews)
             await harness.close()
         }
 
         // The View Mode Menu is the view switch in one button: it shows the view on screen, its menu has the four views
-        // with their keys and the Previews segment's counts, and it can sit in the toolbar beside the switch.
-        @Test func switchesTheViewAndThePreviewCountFromTheViewModeMenu() async throws {
+        // with their keys, and it can sit in the toolbar beside the switch.
+        @Test func switchesTheViewFromTheViewModeMenu() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let toolbar = tab.explorerToolbar
@@ -510,11 +496,7 @@ extension ExplorerWindowlessTests {
             #expect(button.iconName == .details && button.tooltip == "View as List")
             #expect(button.accessibilityRole() == .menuButton)
             _ = button.accessibilityPerformPress()
-            #expect(
-                titles(menu) == [
-                    "Icons", "List", "Compact List", "Previews", "-", "Show Previews", "9 at a Time", "4 at a Time",
-                    "2 at a Time", "1 at a Time",
-                ])
+            #expect(titles(menu) == ["Icons", "List", "Compact List", "Previews"])
             #expect(menu?.items.filter { $0.checked == true }.map(\.title) == ["List"])
             #expect(
                 menu?.items.first?.key
@@ -530,11 +512,11 @@ extension ExplorerWindowlessTests {
             #expect(button.iconName == .list && button.tooltip == "View as Compact List")
 
             _ = button.accessibilityPerformPress()
-            choose("2 at a Time")
-            #expect(tab.viewState.viewMode == .previews && tab.content.previewCount == 2)
+            choose("Previews")
+            #expect(tab.viewState.viewMode == .previews)
             #expect(button.iconName == .previews)
             _ = button.accessibilityPerformPress()
-            #expect(menu?.items.filter { $0.checked == true }.map(\.title) == ["Previews", "2 at a Time"])
+            #expect(menu?.items.filter { $0.checked == true }.map(\.title) == ["Previews"])
             // Pressed again, the button closes its menu.
             _ = button.accessibilityPerformPress()
             #expect(menu == nil)
@@ -722,8 +704,8 @@ extension ExplorerWindowlessTests {
             _ = button(tab, .viewOptions)?.accessibilityPerformPress()
             #expect(
                 titles(menu) == [
-                    "Folders First", "Hidden Files", "Folder View", "-", "Info Panel", "Info Row", "-",
-                    "Customize Toolbar…",
+                    "Folders First", "Hidden Files", "Folder View", "-", "Background Behind Pictures", "-",
+                    "Info Panel", "Info Row", "-", "Customize Toolbar…",
                 ])
             #expect(
                 menu?.items.first?.key

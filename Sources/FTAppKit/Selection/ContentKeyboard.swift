@@ -21,10 +21,14 @@ protocol LayoutNavigation: AnyObject {
     /// The layout of the groups, while a grid's items are grouped: a step by a line crosses from one group into the
     /// next. Nil while they aren't, and in the List, where groups change nothing of the keys.
     var groupNavigation: (any GroupNavigation)? { get }
+    /// The item `lines` lines on from `index`, where a page key goes in a view whose lines don't all hold as many
+    /// items; nil to go by `itemsPerLine`.
+    func item(lines: Int, from index: Int, forward: Bool) -> Int?
 }
 
 extension LayoutNavigation {
     var groupNavigation: (any GroupNavigation)? { nil }
+    func item(lines: Int, from index: Int, forward: Bool) -> Int? { nil }
 }
 
 /// The keys of a view of the folder, shared by all three.
@@ -184,11 +188,15 @@ final class ContentKeyboard {
         guard !paths.isEmpty else { return false }
         let geometry = navigation.pageGeometry
         let current = host.position(of: host.selection.leadPath) ?? -1
-        let move = SelectionNavigation.pagedLineMove(
-            itemCount: paths.count, currentIndex: current,
-            lines: SelectionNavigation.pageStepLineCount(
-                viewportSize: geometry.viewportSize, lineExtent: geometry.lineExtent, size: size),
+        let lines = SelectionNavigation.pageStepLineCount(
+            viewportSize: geometry.viewportSize, lineExtent: geometry.lineExtent, size: size)
+        var move = SelectionNavigation.pagedLineMove(
+            itemCount: paths.count, currentIndex: current, lines: lines,
             itemsPerLine: max(1, navigation.itemsPerLine), direction: forward ? .forward : .backward)
+        // Rows that hold different numbers of items: the item as many rows on, nearest across.
+        if current >= 0, let along = navigation.item(lines: lines, from: current, forward: forward) {
+            move.index = along
+        }
         // Nothing selected: the first item, or the one next to where a removed one stood, as the arrow keys start.
         let next =
             current < 0

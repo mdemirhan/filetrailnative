@@ -279,10 +279,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
     private var iconRequest: LoadHandle?
     private var thumbnailRequest: LoadHandle?
     private var hasThumbnail = false
-    /// The picture fills the item's place, whatever its shape (the Previews view).
-    private var fillsPlace = false
-    /// The pane showing the item, told when the picture's place changes its shape.
-    private weak var pane: IconViewController?
 
     override func loadView() {
         root.setAccessibilityIdentifier("icons.item")
@@ -329,8 +325,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         density = pane.density
         layout = pane.layout
         style = pane.style
-        fillsPlace = pane.picturesFillTheirPlace
-        self.pane = pane
         nameField.stringValue = entry.name
         root.setAccessibilityLabel(entry.name)
         // `title={entry.name}`: the whole name, for one shortened in the middle.
@@ -535,12 +529,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
 
     private func layoutParts() {
         root.placedScale = PictureLabel.scale(of: root)
-        if fillsPlace {
-            layoutFillingThePlace()
-            // The name sits under the picture, whatever its shape: a name being edited follows it.
-            if let key { pane?.pictureShapeChanged(of: key) }
-            return
-        }
         let tileFrame = layout.tileFrame(style: style)
         tile.frame = NSRect(x: tileFrame.x, y: tileFrame.y, width: tileFrame.width, height: tileFrame.height)
         let inset = layout.iconInset
@@ -567,41 +555,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         badge.frame = NSRect(
             x: tileFrame.maxX - offset - badgeSize, y: tileFrame.y + offset, width: badgeSize, height: badgeSize)
     }
-
-    /// The Previews view: the picture as large as its place allows in its own shape (an icon at most two thirds of
-    /// it), the tile hugging it, and the name right under it, the two together in the middle of the place
-    /// (`PreviewGrid.parts`, which a drag-to-select goes by too).
-    private func layoutFillingThePlace() {
-        let picture = PreviewGrid.pictureSize(layout, shape: pictureShape.map { ($0.width, $0.height) })
-        let labelFrame = layout.labelFrame(textWidth: labelTextWidth, lines: label.lines.count)
-        let inset = PreviewGrid.tileInset
-        let parts = PreviewGrid.parts(
-            layout, picture: picture, name: (labelFrame.width, labelFrame.height), heightInset: style.heightInset)
-        let tileFrame = parts.tile
-        tile.frame = NSRect(x: tileFrame.x, y: tileFrame.y, width: tileFrame.width, height: tileFrame.height)
-        iconBox.frame = NSRect(x: inset, y: inset, width: picture.width, height: picture.height)
-        iconView.frame = iconBox.bounds
-        thumbnail.frame = iconBox.bounds
-        label.frame = PictureLabel.onWholePixels(
-            NSRect(x: parts.name.x, y: parts.name.y, width: parts.name.width, height: parts.name.height),
-            scale: root.placedScale)
-        pill.frame = label.bounds
-        label.placeTagDots()
-        dropMarker.frame = root.bounds
-        let badgeSize = layout.clipboardBadgeSize
-        let offset = layout.clipboardBadgeOffset
-        badge.frame = NSRect(
-            x: tileFrame.maxX - offset - badgeSize, y: tileFrame.y + offset, width: badgeSize, height: badgeSize)
-    }
-
-    /// The shape of the preview shown, in its picture's pixels; nil while the item shows an icon.
-    var pictureShape: DragSelectionSize? {
-        guard hasThumbnail, thumbnailSize.width > 0, thumbnailSize.height > 0 else { return nil }
-        return DragSelectionSize(width: Double(thumbnailSize.width), height: Double(thumbnailSize.height))
-    }
-
-    /// Where the name is in the item, for the rename field over it.
-    var nameFrame: NSRect { label.frame }
 
     override func viewDidLayout() {
         super.viewDidLayout()
