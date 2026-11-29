@@ -131,10 +131,11 @@ public enum InfoText {
 
     /// "1/120 s", "0.4 s", "2.5 s": a fraction where a shutter speed is one, as cameras write it.
     public static func exposure(_ seconds: Double) -> String {
-        guard seconds > 0 else { return pending }
+        guard seconds > 0, seconds.isFinite else { return pending }
         if seconds < 1 {
             let denominator = (1 / seconds).rounded()
-            if seconds < 0.25 || abs(1 / seconds - denominator) < 0.01 * denominator {
+            // A fraction of 2 or more: 0.995 s is "1 s", never "1/1 s".
+            if denominator >= 2, seconds < 0.25 || abs(1 / seconds - denominator) < 0.01 * denominator {
                 // A time too short for any shutter says what it is, rather than a fraction no number holds.
                 guard denominator < 1e9, let whole = Int(exactly: denominator) else { return "\(seconds) s" }
                 return "1/\(whole) s"
@@ -163,7 +164,8 @@ public enum InfoText {
     /// Previews view's captions all write it so.
     public static func exposureSettings(seconds: Double?, fNumber value: Double?, iso: Int?) -> String? {
         let parts = [
-            seconds.flatMap { $0 > 0 ? exposure($0) : nil }, value.flatMap { $0 > 0 ? fNumber($0) : nil },
+            seconds.flatMap { $0 > 0 && $0.isFinite ? exposure($0) : nil },
+            value.flatMap { $0 > 0 && $0.isFinite ? fNumber($0) : nil },
             iso.flatMap { $0 > 0 ? "ISO \($0)" : nil },
         ]
         let said = parts.compactMap { $0 }
@@ -201,8 +203,8 @@ public enum InfoText {
     /// "50 mm (75 mm equivalent)", and "50 mm" where that doesn't fit; one length alone where the two are the same or
     /// the picture gives only one ("75 mm equivalent" for the equivalent alone).
     public static func focalLengthTexts(_ focal: Double?, equivalent: Double?) -> (full: String, short: String)? {
-        let focal = focal.flatMap { $0 > 0 ? $0 : nil }
-        let equivalent = equivalent.flatMap { $0 > 0 ? $0 : nil }
+        let focal = focal.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
+        let equivalent = equivalent.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
         switch (focal, equivalent) {
         case (let focal?, let equivalent?):
             let short = focalLength(focal)

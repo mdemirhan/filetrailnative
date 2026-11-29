@@ -310,7 +310,12 @@ extension InfoPanelModel {
         let exposure = InfoText.exposureSettings(seconds: image.exposureSeconds, fNumber: image.fNumber, iso: image.iso)
         add("Exposure", exposure)
         // Most cameras write 0 EV on every picture: the row is there only where some was dialled in.
-        add("Compensation", image.exposureBias.map(InfoText.exposureBias).flatMap { $0 == "0 EV" ? nil : $0 })
+        // A value no camera writes (not a number, infinite) leaves the row out; All Metadata shows it as it is.
+        add(
+            "Compensation",
+            image.exposureBias.flatMap { $0.isFinite ? InfoText.exposureBias($0) : nil }.flatMap {
+                $0 == "0 EV" ? nil : $0
+            })
         add("Mode", image.exposureProgram.flatMap(InfoText.exposureProgram))
         add("Metering", image.meteringMode.flatMap(InfoText.meteringMode))
         add("White Balance", InfoText.whiteBalance(image.whiteBalance, lightSource: image.lightSource))

@@ -66,6 +66,13 @@ struct InfoImageTests {
         #expect(InfoText.exposure(2.5) == "2.5 s")
         #expect(InfoText.exposure(30) == "30 s")
         #expect(InfoText.exposure(0) == "—")
+        // Just under a second is a second, not "1/1 s"; a time that isn't a number is unknown.
+        #expect(InfoText.exposure(0.995) == "1 s")
+        #expect(InfoText.exposure(0.5) == "1/2 s")
+        #expect(InfoText.exposure(.infinity) == "—")
+        #expect(InfoText.exposure(.nan) == "—")
+        #expect(InfoText.exposureSettings(seconds: .infinity, fNumber: .infinity, iso: 100) == "ISO 100")
+        #expect(InfoText.focalLengthTexts(.infinity, equivalent: nil) == nil)
     }
 
     @Test func apertureFocalLengthAndTheThreeTogether() {
