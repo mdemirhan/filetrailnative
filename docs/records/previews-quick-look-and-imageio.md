@@ -208,3 +208,29 @@ RAWs), and without the half a gigabyte Quick Look's processes take while they ma
 megabyte each (500 MB per 1,000 pictures seen), twelve times the Previews view's. Quick Look is no better there (54 to
 129 ms). Only a RAW's own rendering (170 ms, 900 MB at its peak) is slow, and it already comes after the camera's JPEG
 is on screen.
+
+## The owner's camera RAWs, 2026-11-29
+
+A quick sample of the RAWs on this Mac, read only: two files from each camera and era (14 in all), each read once,
+behind the test lock, in an optimized build. ImageIO at 640 and 2560 px (the embedded picture where it is large
+enough), Quick Look's thumbnail at 640 px, and a Core Image RAW render at 2560 px.
+
+| Camera | MP | MB | Embedded pictures | ImageIO 640 | ImageIO 2560 | Quick Look 640 | RAW at 2560 |
+|---|---|---|---|---|---|---|---|
+| Sony a9 (ARW, 2019) | 24 | 25 | 1616×1080, 160×120 | 15–57 ms | 13 ms | 25–89 ms | 166–196 ms |
+| Sony a1 (ARW, 2025–26) | 50 | 66–75 | 1616×1080, 160×120 | 15–19 ms | 10–15 ms | 23–29 ms | 477–612 ms |
+| Nikon D810 (NEF, 2015) | 36 | 42–44 | full size, 1620×1080, 640×424 | 27–30 ms | 146–154 ms | 43–101 ms | 135–137 ms |
+| Nikon D850 (NEF, 2018) | 45 | 54–55 | full size, 1620×1080, 640×424 | 29–30 ms | 77 ms | 45–99 ms | 172–177 ms |
+| iPhone 16 Pro Max (ProRAW DNG, 2025) | 12 | 13–16 | full size | 18–19 ms | 76 ms | 35–37 ms | 226–229 ms |
+| Converted DNGs (RX100, D800, 2013) | 20–36 | 7–10 | 1024×683, 256×171 | 10–11 ms | 8 ms | 20–23 ms | 123–148 ms |
+
+- **Sony's RAWs keep only a 1616 × 1080 JPEG**, whatever the sensor: plenty for every Previews size (the largest asks
+  1024 px), but soft in the viewer on a large screen until the RAW is rendered, which takes about half a second for
+  the a1's 50 MP. So rendering the next file's RAW ahead, in Standard as in More, matters most for these files.
+  ImageIO's 2560 px answer for them (13 ms) is the 1616 px JPEG, not larger.
+- **Nikon's and the iPhone's keep a full-size JPEG**: the viewer's first picture is already sharp, and its 2560 px
+  version takes 77–154 ms to decode, which reading ahead hides.
+- **Converted DNGs with 1024 px previews** are rendered from their sensor data at the largest Previews sizes (120–150 ms
+  each); the disk cache saves that on every return.
+- Quick Look took 23–101 ms where ImageIO took 10–30 ms for a 640 px preview, as the synthetic sets found.
+- The render's memory reached about 0.5 GB for one 50 MP file; renders run one at a time.
