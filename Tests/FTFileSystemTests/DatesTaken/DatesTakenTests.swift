@@ -101,6 +101,37 @@ import Testing
         #expect(plain.entries.allSatisfy { $0.dateTakenMs == nil && $0.groupTimeMs == nil })
     }
 
+    // A photo's header is read once a version: asked again as its folder is listed again, its date comes without the
+    // file being opened; saved again with another date (a new modification time and size), it is read again.
+    @Test func aPhotosDateIsReadOnceForEachVersionOfIt() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let url = root.appending("shot.jpg")
+        try photoDated("2021:07:04 09:15:30", at: url)
+        let first = DatesTaken.takenMilliseconds(url.path)
+        #expect(first != nil)
+        // Kept: a thousand more asks open nothing, and take no time to speak of.
+        let (same, seconds) = CPUTime.measureThread {
+            (0..<1_000).allSatisfy { _ in DatesTaken.takenMilliseconds(url.path) == first }
+        }
+        #expect(same)
+        #expect(seconds < 0.5)
+        // Another version of the file: another date.
+        try photoDated("2023:01:02 03:04:05", at: url)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: 60)], ofItemAtPath: url.path)
+        let second = try #require(DatesTaken.takenMilliseconds(url.path))
+        #expect(second != first)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let expected = try #require(
+            calendar.date(from: DateComponents(year: 2023, month: 1, day: 2, hour: 3, minute: 4, second: 5)))
+        #expect(second == Int64(expected.timeIntervalSince1970 * 1000))
+        // Gone: no date, and nothing kept answers for it.
+        try FileManager.default.removeItem(at: url)
+        #expect(DatesTaken.takenMilliseconds(url.path) == nil)
+    }
+
     @Test func exifDatesAreStrictlyDigits() {
         #expect(DatesTaken.localDate(fromExif: "2026:05:14 18:02:11") == "2026-05-14T18:02:11")
         #expect(DatesTaken.localDate(fromExif: "2026:05:14 18:02:1x") == nil)

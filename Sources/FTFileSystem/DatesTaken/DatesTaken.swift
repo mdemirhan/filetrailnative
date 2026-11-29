@@ -2,6 +2,7 @@ import FTFoundation
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+import os
 
 /// When photos were taken, for renaming by date, and for the order, the groups and the List's column of Date Taken.
 public enum DatesTaken {
@@ -20,15 +21,47 @@ public enum DatesTaken {
         takenMilliseconds(path) ?? createdMs
     }
 
-    /// When the photo at `path` was taken, in milliseconds since 1970; nil for anything else.
+    /// When the photo at `path` was taken, in milliseconds since 1970; nil for anything else. A file's header is read
+    /// once for each version of it (`Version`): a folder sorted or grouped by Date Taken is listed again at every change
+    /// in it, as each tag a cull puts on, and its photos' dates are then known without opening them again.
     public static func takenMilliseconds(_ path: String) -> Int64? {
         guard PreviewFacts.kind(ofExtension: String(NodePath.extname(path).dropFirst())) == .picture else { return nil }
         var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0,
-            let taken = taken(fromExif: exif(DiskPath(path).url(isDirectory: false)))
-        else { return nil }
-        return milliseconds(local: taken.local)
+        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        let version = Version(info)
+        if let known = knownDates.withLock({ $0.read(path) }), known.version == version {
+            return known.local.flatMap(milliseconds(local:))
+        }
+        let local = taken(fromExif: exif(DiskPath(path).url(isDirectory: false)))?.local
+        knownDates.withLock { _ = $0.write(Known(version: version, local: local), for: path) }
+        return local.flatMap(milliseconds(local:))
     }
+
+    /// A version of a file: its modification time to the nanosecond, its size and its file number. Its date taken
+    /// is read again when any of them changes.
+    struct Version: Hashable {
+        var seconds: Int
+        var nanoseconds: Int
+        var size: Int64
+        var file: UInt64
+
+        init(_ info: stat) {
+            seconds = info.st_mtimespec.tv_sec
+            nanoseconds = info.st_mtimespec.tv_nsec
+            size = info.st_size
+            file = info.st_ino
+        }
+    }
+
+    /// The date taken a version of a file has, kept as the camera wrote it, so it is counted on this Mac's clock as it
+    /// is when asked.
+    struct Known {
+        var version: Version
+        var local: String?
+    }
+
+    /// The dates taken read, by path: a few dozen bytes each, the most recently asked kept.
+    private static let knownDates = OSAllocatedUnfairLock(uncheckedState: LRUCache<String, Known>(capacity: 100_000))
 
     /// When a photo was taken, as its EXIF writes it: DateTimeOriginal, else DateTimeDigitized, as
     /// "2026-05-14T18:02:11", and the offset from UTC the camera wrote with it ("+03:00"), if it wrote one.
