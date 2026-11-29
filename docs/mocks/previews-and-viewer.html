@@ -1,0 +1,482 @@
+<title>File Trail Previews and Viewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column; a live Previews view window, then a live viewer window, each in its own sideways-scrolling stage, with what changes and the ideas to pick from under each. */
+:root{
+  --bg:#f4f5f7; --surface:#ffffff; --fg:#1b1d21; --muted:#5b616c; --line:#dcdfe5; --soft:#eceef2;
+  --accent:#0a63d6; --accent-soft:rgba(10,99,214,.14); --good:#278a3d; --bad:#cf3038; --warn:#a86400;
+  --win:#ffffff; --win-side:#f0f1f4; --win-bar:#e9eaee; --win-line:#d3d6dc; --win-fg:#1d1d1f; --win-muted:#6e6e73; --win-hover:rgba(128,128,128,.13);
+  --stage:#ececee; --grey:#767676; --black:#0d0d0d; --hist-bg:rgba(20,20,22,.78);
+  --kbd:#ffffff; --kbd-line:#c9ccd3; --shadow:0 18px 50px rgba(20,25,35,.16),0 2px 6px rgba(20,25,35,.08);
+  --t-green:#34c759; --t-red:#ff3b30; --t-orange:#ff9500; --t-gray:#8e8e93;
+  --sans:"IBM Plex Sans",-apple-system,"Helvetica Neue",Arial,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --mac:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.24); --good:#46b35c; --bad:#ef5a61; --warn:#e0a040;
+  --win:#1e1e20; --win-side:#252528; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e; --win-hover:rgba(255,255,255,.07);
+  --stage:#29292c;
+  --kbd:#2a2c31; --kbd-line:#44474f; --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.24); --good:#46b35c; --bad:#ef5a61; --warn:#e0a040;
+  --win:#1e1e20; --win-side:#252528; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e; --win-hover:rgba(255,255,255,.07);
+  --stage:#29292c;
+  --kbd:#2a2c31; --kbd-line:#44474f; --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--sans);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 80px}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
+.col{max-width:780px}
+h1{font-size:34px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:24px;line-height:1.25;margin:0 0 10px;font-weight:600;text-wrap:balance}
+h3{font-size:16px;margin:18px 0 6px;font-weight:600}
+p{margin:0 0 12px}
+.lede{font-size:17px;color:var(--muted);margin-top:10px}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tag{font:500 11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+kbd{font:500 12px/1 var(--mono);background:var(--kbd);border:1px solid var(--kbd-line);border-bottom-width:2px;border-radius:5px;padding:3px 6px;white-space:nowrap;color:var(--fg)}
+code{font:13px var(--mono);background:var(--soft);padding:1px 5px;border-radius:4px}
+section{border-top:1px solid var(--line);padding-top:26px}
+ul{margin:0 0 12px;padding-left:20px} li{margin:5px 0}
+.pill{display:inline-block;font:500 11px/1 var(--mono);padding:4px 7px;border-radius:999px;border:1px solid currentColor;margin-right:4px;vertical-align:1px}
+.pill.rec{color:var(--good)} .pill.ask{color:var(--warn)} .pill.later{color:var(--muted)}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table.doc{border-collapse:collapse;width:100%;min-width:620px;font-size:14px}
+table.doc th,table.doc td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line)}
+table.doc th{font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--soft)}
+table.doc tr:last-child td{border-bottom:0}
+.ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.idea{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0;font-size:14px}
+.idea h4{margin:0 0 4px;font-size:14.5px}
+.idea p{margin:0;color:var(--muted)}
+.qs{display:grid;gap:10px;counter-reset:q;padding:0;list-style:none}
+.qs li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px 46px;position:relative;margin:0}
+.qs li::before{counter-increment:q;content:counter(q);position:absolute;left:14px;top:12px;font:600 13px/22px var(--mono);width:22px;height:22px;text-align:center;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
+
+/* ---------- windows ---------- */
+.stage{overflow-x:auto;padding:6px 4px 16px;margin:0 -4px}
+.win{width:1060px;height:620px;background:var(--win);border:1px solid var(--win-line);border-radius:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;position:relative;font:13px/1.35 var(--mac);color:var(--win-fg);user-select:none;outline:none}
+.win:focus-visible{box-shadow:var(--shadow),0 0 0 3px var(--accent-soft)}
+.tb{height:46px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win-bar);border-bottom:1px solid var(--win-line);flex:none}
+.lights{display:flex;gap:8px;margin-right:6px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.ttl{font-weight:600}
+.grow{flex:1}
+.cap{display:flex;background:var(--win);border:1px solid var(--win-line);border-radius:999px;padding:2px;gap:1px}
+.cap span,.cap button{all:unset;height:24px;min-width:28px;padding:0 6px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:var(--win-fg)}
+.cap .on{background:var(--accent);color:#fff}
+.cap svg{width:15px;height:15px}
+.round{all:unset;cursor:pointer;width:28px;height:28px;border-radius:999px;border:1px solid var(--win-line);background:var(--win);display:flex;align-items:center;justify-content:center}
+.round.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.round svg{width:14px;height:14px}
+.fakesearch{width:140px;height:28px;border-radius:999px;background:var(--win);border:1px solid var(--win-line);color:var(--win-muted);display:flex;align-items:center;padding:0 10px;font-size:12px}
+.body{flex:1;display:flex;min-height:0}
+.side{width:180px;background:var(--win-side);border-right:1px solid var(--win-line);flex:none;padding:8px}
+.side h6{margin:8px 8px 3px;font:600 11px var(--mac);color:var(--win-muted)}
+.side div{padding:4px 8px;border-radius:6px;display:flex;gap:7px;align-items:center;white-space:nowrap;overflow:hidden}
+.side div.on{background:rgba(128,128,128,.22)}
+.side svg{width:14px;height:14px;color:var(--accent);flex:none}
+.content{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.fbar{height:36px;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--win-line);flex:none;font-size:12px}
+.fname{width:170px;height:24px;border:1px solid var(--win-line);border-radius:6px;display:flex;align-items:center;gap:5px;padding:0 7px;color:var(--win-muted)}
+.fname svg{width:12px;height:12px}
+.fmenu{padding:3px 9px;border-radius:6px;border:1px solid var(--win-line);display:flex;align-items:center;gap:5px;white-space:nowrap}
+.fmenu.on{border-color:var(--accent);background:var(--accent-soft)}
+.vsep{width:1px;align-self:stretch;background:var(--win-line);margin:6px 3px}
+.status{height:30px;border-top:1px solid var(--win-line);display:flex;align-items:center;gap:10px;padding:0 12px;font-size:12px;color:var(--win-muted);flex:none;background:var(--win)}
+.status input[type=range]{width:110px;accent-color:var(--accent)}
+.seg{display:flex;border:1px solid var(--win-line);border-radius:6px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:2px 8px;font-size:11.5px;color:var(--win-fg)}
+.seg button.on{background:var(--accent);color:#fff}
+.seg button:focus-visible{outline:2px solid var(--accent)}
+.toast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);background:rgba(40,40,44,.92);color:#fff;padding:7px 14px;border-radius:10px;font:12.5px var(--mac);z-index:30;opacity:0;transition:opacity .15s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
+
+/* previews */
+.pgrid{flex:1;overflow-y:auto;padding:6px 12px 16px;position:relative;background:var(--win)}
+.pgrid.grey{background:var(--grey)}
+.ghead{position:sticky;top:-6px;z-index:2;display:flex;align-items:baseline;gap:8px;padding:8px 2px 6px;background:inherit;font-weight:600;font-size:13px}
+.pgrid.grey .ghead{color:#f2f2f2}
+.ghead small{font-weight:400;color:var(--win-muted)}
+.pgrid.grey .ghead small{color:#d8d8d8}
+.grow-row{display:flex;gap:6px;margin-bottom:6px;overflow:hidden}
+.grow-row .pc{flex:0 1 auto;min-width:0}
+.grow-row .pc .im{width:100%!important}
+.gwrap{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.pc{position:relative;border-radius:6px;overflow:hidden;cursor:default;flex:none;display:flex;flex-direction:column}
+.pc .im{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:6px}
+.gwrap .pc .im{background:rgba(128,128,128,.12)}
+.pc img{display:block;max-width:100%;max-height:100%;opacity:0;transition:opacity .22s ease}
+.pc img.in{opacity:1}
+.pc .ph{position:absolute;inset:0;border-radius:6px}
+.grow-row .pc img{width:100%;height:100%;object-fit:cover}
+.pc.sel .im{outline:3px solid var(--accent);outline-offset:-3px}
+.pc.sel::after{content:"";position:absolute;inset:0;border-radius:6px;box-shadow:inset 0 0 0 3px var(--accent);pointer-events:none}
+.pc .bdg{position:absolute;left:5px;top:5px;font:600 9px/1 var(--mono);padding:3px 5px;border-radius:4px;background:rgba(0,0,0,.6);color:#fff;letter-spacing:.03em}
+.pc .tg{position:absolute;right:6px;top:6px;display:flex;gap:3px}
+.pc .cap2{font-size:11.5px;padding:4px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--win-fg)}
+.pc .cap2 small{display:block;font:10.5px var(--mono);color:var(--win-muted)}
+.pgrid.grey .pc .cap2{color:#f4f4f4}.pgrid.grey .pc .cap2 small{color:#dedede}
+.pc .over{position:absolute;left:0;right:0;bottom:0;padding:14px 7px 5px;background:linear-gradient(transparent,rgba(0,0,0,.62));color:#fff;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc .over small{display:block;font:10px var(--mono);opacity:.85}
+.pdfpg{width:70%;height:88%;background:#fff;border:1px solid #ccc;box-shadow:0 1px 4px rgba(0,0,0,.25);padding:10% 9%;display:flex;flex-direction:column;gap:6%}
+.pdfpg i{display:block;height:4%;background:#d7d9de;border-radius:2px}
+.pdfpg i:first-child{height:7%;width:60%;background:#9aa3b2}
+
+/* viewer */
+.vbar{height:38px;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--win-line);flex:none;background:var(--win)}
+.vb{all:unset;cursor:pointer;height:26px;min-width:26px;padding:0 6px;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--win-fg);font-size:12px}
+.vb:hover{background:var(--win-hover)}
+.vb.on{background:var(--accent-soft);color:var(--accent)}
+.vb svg{width:15px;height:15px}
+.vb kbd{font-size:10px;padding:1px 4px}
+.vb:focus-visible{outline:2px solid var(--accent)}
+.vname{font-weight:600;margin-left:4px}
+.vpos{color:var(--win-muted);font-size:12px}
+.rep{font:500 11px var(--mono);padding:3px 7px;border-radius:5px;border:1px solid var(--win-line);color:var(--win-muted);display:flex;gap:6px;align-items:center;white-space:nowrap}
+.rep.raw{border-color:var(--accent);color:var(--accent)}
+.spin{width:10px;height:10px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}.pc img{transition:none}}
+.vsep2{width:1px;height:20px;background:var(--win-line);margin:0 3px}
+.vstage{flex:1;display:flex;min-height:0;position:relative;background:var(--stage);gap:2px}
+.vstage.grey{background:var(--grey)} .vstage.black{background:var(--black)}
+.vhalf{flex:1;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;min-width:0}
+.vhalf.cand{outline:2px solid var(--accent);outline-offset:-2px}
+.vlab{position:absolute;left:10px;top:10px;font:600 11px var(--mac);color:#fff;background:rgba(0,0,0,.55);padding:3px 8px;border-radius:5px;z-index:3}
+.zoomer{position:relative;transform-origin:0 0;max-width:calc(100% - 36px);max-height:calc(100% - 36px);display:flex;cursor:zoom-in}
+.zoomer img{display:block;max-width:100%;max-height:calc(620px - 46px - 38px - 30px - 36px - 74px);box-shadow:0 4px 18px rgba(0,0,0,.35);transition:filter .25s}
+.zoomer canvas.clip{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:normal}
+.zoomed .zoomer{cursor:grab}
+.hist{position:absolute;right:12px;top:12px;width:200px;height:84px;background:var(--hist-bg);border-radius:8px;z-index:4;padding:6px}
+.hist canvas{width:100%;height:58px;display:block}
+.hist div{font:10px var(--mono);color:#ddd;display:flex;justify-content:space-between;margin-top:2px}
+.vinfo{position:absolute;left:12px;bottom:12px;z-index:4;background:rgba(20,20,22,.72);color:#f4f4f4;border-radius:8px;padding:6px 10px;font:11.5px var(--mono);line-height:1.5;max-width:70%}
+.vinfo b{font:600 12px var(--mac)}
+.vtags{position:absolute;right:12px;bottom:12px;z-index:4;display:flex;gap:6px}
+.vtags span{display:flex;align-items:center;gap:5px;background:rgba(20,20,22,.72);color:#fff;border-radius:999px;padding:3px 9px 3px 7px;font-size:11.5px}
+.fstrip{height:74px;border-top:1px solid var(--win-line);display:flex;gap:5px;padding:7px 10px;overflow-x:auto;overflow-y:hidden;flex:none;background:var(--win)}
+.fstrip .th{height:58px;flex:none;border-radius:4px;border:2px solid transparent;position:relative;display:flex;align-items:center;cursor:pointer}
+.fstrip .th img{height:54px;border-radius:2px;display:block}
+.fstrip .th.sel{border-color:var(--accent)}
+.fstrip .th.anc{border-color:var(--warn)}
+.fstrip .th i{position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 1.5px #fff}
+.pgrid.black{background:var(--black)}
+.pgrid.black .ghead{color:#f2f2f2}.pgrid.black .ghead small,.pgrid.black .pc .cap2 small{color:#bbb}.pgrid.black .pc .cap2{color:#f4f4f4}
+.vpop{position:absolute;right:44px;top:84px;width:270px;background:var(--win);border:1px solid var(--win-line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:5px;z-index:20;font-size:12.5px}
+.vpop .mr{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;cursor:pointer}
+.vpop .mr:hover{background:var(--accent);color:#fff}
+.vpop .mr:hover kbd{color:var(--fg)}
+.vpop .mr.dim{opacity:.4;cursor:default}.vpop .mr.dim:hover{background:none;color:inherit}
+.vpop .ck{width:12px;color:var(--accent)}.vpop .mr:hover .ck{color:#fff}
+.vpop .lb{flex:1}
+.vpop kbd{font-size:10.5px;padding:1px 5px;min-width:18px;text-align:center}
+.vpop .sep{height:1px;background:var(--win-line);margin:4px 6px}
+.vpop .mh{font-size:11px;color:var(--win-muted);padding:3px 8px 4px}
+.below{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:13.5px;margin-top:2px;align-items:center}
+.below label{display:flex;gap:6px;align-items:center}
+.below select{font:13px var(--sans);background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:2px 4px}
+</style>
+
+<div class="wrap">
+  <header class="col">
+    <div class="eyebrow">File Trail · design · 29 Nov 2026 · revision 2, decided</div>
+    <h1>File Trail Previews and Viewer</h1>
+    <p class="lede">Two places where pictures are looked at: the Previews view, where a folder is browsed and culled, and the viewer, where one picture is judged. Both work for any file. Pictures just get more. This revision has your answers in it; the plan is <code>docs/plans/previews-and-viewer.md</code>.</p>
+  </header>
+
+  <section>
+    <div class="col">
+      <h2>The Previews view as a browser</h2>
+      <p>Today Previews shows 9, 4, 2 or 1 Quick Look previews at a time, with a scroll that settles on whole rows, because there was no viewer when it was made. Now it becomes a browser that scrolls like any other view: any size, Grid or Rows, captions, badges and tags on the pictures, pictures that come in fast and fade in over their own colors.</p>
+    </div>
+    <div class="tag">Live mock. Click a picture, use the arrows, press <kbd>⌥1</kbd> Green or <kbd>⌥2</kbd> Red. In the status bar: Grid / Rows, what the captions show, under or over, and the size. Pinch or <kbd>⌘+</kbd> <kbd>⌘−</kbd> work like the slider.</div>
+    <div class="stage"><div class="win" id="pw" tabindex="0"></div></div>
+    <div class="below"><label>View ▸ Background Behind Pictures <select data-bgsel aria-label="Background behind pictures"><option value="">Window</option><option value="grey">Neutral grey</option><option value="black">Black</option></select></label><label><input type="checkbox" id="pGroup"> View ▸ Group By ▸ Date Taken (off at first)</label></div>
+  </section>
+
+  <section class="col">
+    <h3>What changes</h3>
+    <ul>
+      <li><b>Any size, within limits; nothing special.</b> The slider, <kbd>⌘+</kbd> <kbd>⌘−</kbd> and a pinch set the size from 64 to 512 pt, in steps of 8, as Icons' sizes are set. One at a time goes, and with it View ▸ Show Previews' 9 / 4 / 2 / 1 items and their keys, the selection that followed the scroll, and the scroll that settled on whole rows. It scrolls, selects and keeps its place as every other view does. The viewer is where one picture is looked at.</li>
+      <li><b>Two layouts, both kept.</b> <b>Grid</b>: square places, each picture whole inside its own, a fixed rhythm. <b>Rows</b>: every picture at the same height, its width by its own shape, each row filling the pane, as Photos and Lightroom's grid do. Upright and wide pictures waste no room. Rows is the default.</li>
+      <li><b>Captions are two choices.</b> What they show: None, Name, or Details (the name and the exposure for a picture, 1/250 · f/8 · ISO 100, or the size and pages for a document). And where: Under the picture or Over its foot. So Name over the picture is one choice, Details under another. Name under is the default.</li>
+      <li><b>Kept like every view option.</b> The layout, the captions and their place, and the size are the pane's, kept with its tab, by tab views and folder views, and at quit, as Icons' size is today.</li>
+      <li><b>On the picture:</b> its format (RAW, RAW+JPG, HEIC, PDF) at the top left and its tags at the top right. Format badges show only where the folder mixes formats.</li>
+      <li><b>Groups only when chosen.</b> Group By ▸ Date Taken puts a sticky header over each day, with its count. Off at first, as every view's groups are. Date Taken is read for the folder on screen, as read-ahead allows.</li>
+      <li><b>Fast, and smooth on the way in.</b>
+        <ul>
+          <li>Pictures are read by ImageIO in the app at the size of their place: a RAW's embedded JPEG, a JPEG's or HEIC's own thumbnail when it is large enough. Quick Look stays for every other kind.</li>
+          <li>A place shows the picture's average color at once (a few bytes, kept with the preview) and the picture fades in over it, so scrolling shows color, never grey boxes.</li>
+          <li>Rows ahead and behind are read too, as now.</li>
+        </ul>
+      </li>
+      <li><b>View ▸ Background Behind Pictures: Window, Neutral Grey or Black.</b> One setting for the Previews view and the viewer, for judging color and exposure; also in the toolbar's View Options.</li>
+      <li><b>Quick Look for previews, ImageIO for full views, unless measuring says otherwise.</b> Quick Look keeps its thumbnails on disk, so a return and a relaunch are fast; ImageIO decodes again each time, but is what the viewer needs for a RAW's embedded JPEG, its rendering and zoom. Both are measured cold, on return and after a relaunch, on RAWs and JPEGs, on the startup disk and a card, before previews change.</li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="col">
+      <h2>The viewer for pictures</h2>
+      <p>The viewer as it is (in place of the folder or beside it, its bar, Esc, Read or Edit), with what judging a picture needs. ← and → step through the folder as agreed, and the tools sit in the bar with their keys.</p>
+    </div>
+    <div class="tag">Live mock. Click inside. <kbd>←</kbd> <kbd>→</kbd> step, click zooms to 100% where you click (drag to move), <kbd>Z</kbd> toggles it. Try <kbd>H</kbd> histogram, <kbd>E</kbd> clipping, <kbd>I</kbd> info, <kbd>J</kbd> embedded ⇄ RAW, <kbd>C</kbd> compare, <kbd>⌥1</kbd> Green. The ⋯ button lists every tool with its key.</div>
+    <div class="stage"><div class="win" id="vw" tabindex="0"></div></div>
+    <div class="below"><label>Background Behind Pictures (the same setting) <select data-bgsel aria-label="Background behind pictures"><option value="">Window</option><option value="grey">Neutral grey</option><option value="black">Black</option></select></label><label>RAW files show <select id="vRep"><option value="both">Embedded, then RAW</option><option value="emb">Embedded only</option><option value="raw">RAW only</option></select></label><label><input type="checkbox" id="vAdv" checked> After a tag key, show the next picture</label></div>
+  </section>
+
+  <section class="col">
+    <h3>What changes</h3>
+    <div class="tablebox"><table class="doc">
+      <thead><tr><th style="width:22%">In the viewer</th><th>Does</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous and next file in the folder, as agreed (the filter bar's choices apply, so you step through the picks only)</td></tr>
+        <tr><td>Click, <kbd>Z</kbd></td><td>100% at the point clicked, and back to fit. Drag moves a zoomed picture; a pinch zooms; <kbd>⌘+</kbd> <kbd>⌘−</kbd> <kbd>⌘0</kbd> <kbd>⌘9</kbd> as today</td></tr>
+        <tr><td><kbd>J</kbd></td><td>A RAW's embedded preview ⇄ the RAW rendered by Core Image (Fast RAW Viewer's key). The badge says which is shown</td></tr>
+        <tr><td><kbd>H</kbd></td><td>Histogram over the picture's corner, RGB, with how much is clipped</td></tr>
+        <tr><td><kbd>E</kbd></td><td>Exposure warnings: blown highlights in red, blocked shadows in blue, drawn on the picture</td></tr>
+        <tr><td><kbd>I</kbd></td><td>Info over the picture: camera, lens, exposure, taken; useful in full screen, where the Info panel isn't</td></tr>
+        <tr><td><kbd>C</kbd></td><td>Compare: the picture shown stays on the left; ← → step the right one through the folder. Zoom and place move together. Esc or C ends it</td></tr>
+        <tr><td><kbd>R</kbd> <kbd>⇧R</kbd></td><td>Rotate right and left, on screen only; the file is never changed. <kbd>⌘R</kbd> is Refresh, so Preview's keys can't be used</td></tr>
+        <tr><td><kbd>⌥1</kbd>…, <kbd>⌘⌫</kbd></td><td>Tag keys, and Move to Trash, both going on to the next picture</td></tr>
+      </tbody>
+    </table></div>
+    <p style="margin-top:12px"><b>Letters in the viewer.</b> The viewer never filters, so plain letters are free while it has the keyboard, except in Edit and the find bar. They are commands of the shortcut table under Viewer, so Settings → Shortcuts changes them. They are found in two places: the bar's symbols (shown only while a picture is, each key in its tooltip) and the ⋯ menu, which lists every tool with its key for every file. A tool that doesn't apply (H on a PDF) is dimmed in the menu and its key beeps, the same keys for every file.</p>
+    <ul>
+      <li><b>RAW: embedded at once, then the RAW.</b> The camera's JPEG shows the moment the file is chosen, Core Image renders the RAW off the main thread, and the picture changes in place. The two pictures on either side are made ahead, both kinds, so stepping never waits.</li>
+      <li><b>Filmstrip</b> under the picture, shown or hidden from the bar. It is the folder's files after the filter bar, with their tags; a click goes there.</li>
+      <li><b>Behind the picture:</b> Background Behind Pictures, the same setting as the Previews view's.</li>
+      <li><b>The tools remember themselves.</b> Histogram, exposure warnings, info and the filmstrip stay as last left, for the app; the filmstrip is shown at first, the rest hidden.</li>
+      <li><b>HDR as HDR.</b> A gain map or a ProRAW is drawn with the display's extra brightness where the display has it.</li>
+      <li><b>Full screen</b> (the system's <kbd>⌃⌘F</kbd>) hides the bars until the pointer comes near them, and keeps the keys.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 class="col">Decided</h2>
+    <div class="tablebox"><table class="doc">
+      <thead><tr><th style="width:28%">What</th><th>Decision (29 Nov 2026)</th></tr></thead>
+      <tbody>
+        <tr><td>Previews' size</td><td>Any size from 64 to 512 pt by slider, pinch and <kbd>⌘+</kbd> <kbd>⌘−</kbd>. One at a time, Show Previews' four items and their keys, the selection following the scroll and the row-settling scroll all go</td></tr>
+        <tr><td>Layouts</td><td>Grid and Rows, both; Rows at first</td></tr>
+        <tr><td>Captions</td><td>None, Name or Details, and Under or Over; Name under at first</td></tr>
+        <tr><td>Kept</td><td>Layout, captions and size kept like every other view option</td></tr>
+        <tr><td>Groups</td><td>Off until chosen (Group By ▸ Date Taken)</td></tr>
+        <tr><td>Background</td><td>View ▸ Background Behind Pictures: Window, Neutral Grey, Black; one setting for Previews and the viewer</td></tr>
+        <tr><td>Quick Look and ImageIO</td><td>Quick Look for previews (its disk cache), ImageIO for full views; measured cold, on return and after a relaunch before previews change</td></tr>
+        <tr><td>Viewer keys</td><td>Plain letters (Z J H E I C R), set in Settings → Shortcuts → Viewer, shown in the bar's tooltips and the ⋯ menu</td></tr>
+        <tr><td>Viewer tools' place</td><td>Symbols in the bar while a picture is shown; always in the ⋯ menu</td></tr>
+        <tr><td>Compare / Survey</td><td>Compare now; Survey later</td></tr>
+        <tr><td>Extras</td><td>HDR as HDR, and rotate for viewing. Not now: animated pictures, bursts as stacks, focus peaking</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<script>
+(function(){
+const $=(s,r=document)=>r.querySelector(s);
+const SHARED={bg:'',renders:[]};
+function setBg(v){SHARED.bg=v;document.querySelectorAll('[data-bgsel]').forEach(s=>s.value=v);SHARED.renders.forEach(r=>r())}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hx(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]}
+function mix(a,b,t){const A=hx(a),B=hx(b);return'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')'}
+const PALS=[{sky:['#24345f','#c9746a','#f6c49a'],sun:'#ffe0b0',earth:['#c99a6b','#9b6b45','#6b4630']},{sky:['#4f86d0','#9fc8ef','#efe4cc'],sun:'#fff6dc',earth:['#d6ae84','#a97a52','#74503a']},{sky:['#3b2150','#b9567a','#f2a25a'],sun:'#ffd27a',earth:['#a8775a','#7b4f3d','#4b2f2a']},{sky:['#2f6fc0','#8fbfec','#e6f1fb'],sun:'#ffffff',earth:['#e0bd92','#b98d63','#86603f']}];
+const BCOL=[['#e63946','#f1c40f'],['#2a9d8f','#e9c46a'],['#f4a261','#264653'],['#8e44ad','#f39c12'],['#e76f51','#ffffff']];
+function balloon(x,bx,by,br,cols){x.save();x.translate(bx,by);x.beginPath();x.moveTo(0,br*1.35);x.bezierCurveTo(-br*1.3,br*.45,-br*1.1,-br*1.15,0,-br*1.15);x.bezierCurveTo(br*1.1,-br*1.15,br*1.3,br*.45,0,br*1.35);x.closePath();x.save();x.clip();for(let k=0;k<6;k++){x.fillStyle=cols[k%cols.length];x.fillRect(-br*1.3+k*br*.45,-br*1.3,br*.45,br*2.8)}x.restore();x.fillStyle='#3a2a1e';x.fillRect(-br*.2,br*1.55,br*.4,br*.3);x.restore()}
+function drawPhoto(c,s){const w=c.width,h=c.height,x=c.getContext('2d'),r=rng(s.seed),p=PALS[s.pal],u=Math.min(w,h);
+ if(s.blur)x.filter='blur('+(u/150).toFixed(1)+'px)';
+ const g=x.createLinearGradient(0,0,0,h*.8);g.addColorStop(0,p.sky[0]);g.addColorStop(.6,p.sky[1]);g.addColorStop(1,p.sky[2]);x.fillStyle=g;x.fillRect(0,0,w,h);
+ const sx=w*(.2+r()*.6),sy=h*(.22+r()*.22),sr=u*(.05+r()*.04);const rg=x.createRadialGradient(sx,sy,0,sx,sy,sr*4);rg.addColorStop(0,p.sun);rg.addColorStop(.25,p.sun+'cc');rg.addColorStop(1,p.sun+'00');x.fillStyle=rg;x.fillRect(0,0,w,h);
+ for(let L=0;L<3;L++){const base=h*(.58+L*.13),a=h*(.04+r()*.05),f1=1+r()*3,f2=4+r()*6,ph=r()*6;x.beginPath();x.moveTo(0,h);for(let i=0;i<=w;i+=Math.max(2,w/160)){const t=i/w;x.lineTo(i,base-a*Math.sin(t*f1*Math.PI+ph)-a*.35*Math.sin(t*f2*Math.PI+ph*2))}x.lineTo(w,h);x.closePath();x.fillStyle=mix(p.earth[L],p.sky[2],(2-L)*.3);x.fill();
+  if(L===0){for(let k=0;k<s.balloons;k++){const by=h*(.12+r()*.45),br=u*(.012+r()*.035)*(1-by/h*.6);balloon(x,r()*w,by,br,BCOL[Math.floor(r()*BCOL.length)])}}
+  if(L===2){const n=3+Math.floor(r()*4);for(let k=0;k<n;k++){const cx=r()*w,cw=w*(.022+r()*.028),ch=h*(.12+r()*.16),cb=base+h*.07;x.beginPath();x.moveTo(cx-cw,cb);x.quadraticCurveTo(cx-cw*.35,cb-ch*.6,cx-cw*.25,cb-ch);x.lineTo(cx+cw*.25,cb-ch);x.quadraticCurveTo(cx+cw*.35,cb-ch*.6,cx+cw,cb);x.closePath();x.fillStyle=mix(p.earth[1],p.earth[2],.35);x.fill();x.beginPath();x.ellipse(cx,cb-ch,cw*.55,cw*.3,0,0,Math.PI*2);x.fillStyle=p.earth[2];x.fill()}}}
+ x.filter='none';if(s.exp>0){x.fillStyle='rgba(255,255,255,.4)';x.fillRect(0,0,w,h)}if(s.exp<0){x.fillStyle='rgba(0,0,0,.48)';x.fillRect(0,0,w,h)}}
+function avgColor(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=64){r+=d[i];g+=d[i+1];b+=d[i+2];n++}return'rgb('+[r,g,b].map(v=>Math.round(v/n)).join(',')+')'}
+function histOf(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,B=64,R=Array(B).fill(0),G=Array(B).fill(0),Bl=Array(B).fill(0);let hi=0,lo=0,n=0;for(let i=0;i<d.length;i+=8){const r=d[i],g=d[i+1],b=d[i+2];R[r>>2]++;G[g>>2]++;Bl[b>>2]++;const l=.2126*r+.7152*g+.0722*b;if(l>=248)hi++;if(l<=8)lo++;n++}return{r:R,g:G,b:Bl,hi:hi/n*100,lo:lo/n*100}}
+function drawHist(cv,h){const x=cv.getContext('2d'),W=cv.width,H=cv.height;x.clearRect(0,0,W,H);const max=Math.max(...h.r,...h.g,...h.b)||1;x.globalCompositeOperation='lighter';[['r','rgba(235,70,70,.8)'],['g','rgba(70,205,95,.75)'],['b','rgba(80,130,245,.85)']].forEach(([k,col])=>{x.beginPath();x.moveTo(0,H);h[k].forEach((v,i)=>x.lineTo(i/(h[k].length-1)*W,H-Math.pow(v/max,.55)*H*.95));x.lineTo(W,H);x.closePath();x.fillStyle=col;x.fill()});x.globalCompositeOperation='source-over'}
+
+// ---------- data ----------
+const TAGC={Green:'var(--t-green)',Red:'var(--t-red)',Orange:'var(--t-orange)'};
+const SH=['1/250','1/500','1/1000','1/125','1/60','1/2000'],AP=['f/8','f/5.6','f/11','f/4','f/2.8'],ISO=[100,200,400,800,100,160],LENS=['RF24-70mm F2.8 L','RF100-500mm F4.5-7.1 L','RF15-35mm F2.8 L'];
+const R0=rng(5);const pics=[];
+const DAYS=[{k:'Tue, Oct 14',n:9},{k:'Wed, Oct 15',n:10},{k:'Thu, Oct 16',n:7}];
+let idx=0;let tm=new Date(2026,9,14,5,40).getTime();
+DAYS.forEach((d,di)=>{for(let j=0;j<d.n;j++){const i=idx++;
+ const kind=i===20?'PDF':(i===7||i===15)?'HEIC':i===11?'RAW+JPG':'CR3';
+ const portrait=(i%5===2)&&kind!=='PDF', pano=i===23;
+ const spec={seed:900+i*11,pal:(i*3+di)%4,balloons:Math.floor(R0()*13),exp:i===4?1:i===17?-1:0,blur:i===9};
+ let src=null,col='#ddd',hist=null,ar=1.5;
+ if(kind!=='PDF'){const c=document.createElement('canvas');if(pano){c.width=600;c.height=200}else if(portrait){c.width=320;c.height=480}else{c.width=480;c.height=320}drawPhoto(c,spec);src=c.toDataURL('image/jpeg',.85);col=avgColor(c);hist=histOf(c);ar=c.width/c.height}
+ else ar=.77;
+ tm+=Math.floor(60000+R0()*900000);
+ const lens=Math.floor(R0()*3);
+ pics.push({id:'p'+i,i,day:di,kind,portrait,pano,spec,src,col,hist,ar,
+  name:kind==='PDF'?'permit-scan.pdf':kind==='HEIC'?'IMG_'+(2210+i)+'.HEIC':'IMG_'+(4801+i)+'.CR3',
+  tags:i===2||i===5||i===12||i===19?['Green']:i===9||i===17?['Red']:[],
+  ex:kind==='PDF'?{line:'2 pages · 1.4 MB'}:kind==='HEIC'?{cam:'iPhone 17 Pro',lens:'Main 24 mm f/1.78',sh:'1/1200',ap:'f/1.78',iso:80,fl:'24 mm',line:'1/1200 · f/1.78 · ISO 80'}:{cam:'Canon EOS R5',lens:LENS[lens],sh:SH[i%6],ap:AP[i%5],iso:ISO[i%6],fl:[35,200,18][lens]+' mm',line:SH[i%6]+' · '+AP[i%5]+' · ISO '+ISO[i%6]},
+  taken:new Date(tm),big:null})}});
+const dotHTML=t=>'<span class="dot" style="background:'+TAGC[t]+'"></span>';
+const SLOTS={Digit1:'Green',Digit2:'Red',Digit3:'Orange'};
+function toggleTag(p,t){if(p.tags.includes(t))p.tags=p.tags.filter(x=>x!==t);else p.tags=p.tags.concat(t)}
+function icon(n){return{
+ list:'<svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="3" width="12" height="1.6" rx=".8"/><rect x="2" y="7.2" width="12" height="1.6" rx=".8"/><rect x="2" y="11.4" width="12" height="1.6" rx=".8"/></svg>',
+ icons:'<svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>',
+ cols:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11M10.5 2.5v11"/></svg>',
+ prev:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><circle cx="5.5" cy="6" r="1.3"/><path d="m2 12 4-4 3 3 2-2 3.5 3.5"/></svg>',
+ fun:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 3h12l-4.5 5.5V13l-3 1.5v-6z"/></svg>',
+ info:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6.2"/><path d="M8 7v4.5M8 4.6v.1"/></svg>',
+ mag:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>',
+ left:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 8H3m4-4-4 4 4 4"/></svg>',
+ right:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8h10M9 4l4 4-4 4"/></svg>',
+ x:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 4 8 8M12 4l-8 8"/></svg>',
+ hist:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 14V11l2-3 2 2 2.5-6 2.5 5 2-2 2 3v4z"/></svg>',
+ clip:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 2v12" /><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg>',
+ cmp:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="3" width="5.5" height="10" rx="1"/><rect x="9" y="3" width="5.5" height="10" rx="1"/></svg>',
+ film:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="9" width="13" height="5" rx="1"/><path d="M4.5 9v5M8 9v5M11.5 9v5"/><rect x="3" y="2" width="10" height="5.5" rx="1"/></svg>',
+ more:'<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg>'}[n]}
+const sideHTML='<aside class="side"><h6>Favorites</h6><div>'+icon('prev').replace('<svg','<svg style="color:var(--accent)"')+'Pictures</div><h6>Shoots</h6><div class="on">'+icon('icons')+'2026-10 Cappadocia</div><div>'+icon('icons')+'2026-08 Lofoten</div><h6>Locations</h6><div>Macintosh HD</div><div>EOS_DIGITAL</div></aside>';
+function tb(title,view,extra){return'<div class="tb"><div class="lights"><i></i><i></i><i></i></div><span class="ttl">'+title+'</span><div class="grow"></div><div class="cap"><span class="'+(view==='list'?'on':'')+'">'+icon('list')+'</span><span class="'+(view==='icons'?'on':'')+'">'+icon('icons')+'</span><span>'+icon('cols')+'</span><span class="'+(view==='prev'?'on':'')+'">'+icon('prev')+'</span></div>'+(extra||'')+'<span class="round on" title="Hide Filters (⇧⌘F)">'+icon('fun')+'</span><span class="round" title="Info">'+icon('info')+'</span><div class="fakesearch">Search</div></div>'}
+const fbarHTML='<div class="fbar"><div class="fname">'+icon('mag')+'Type to filter names</div><span class="vsep"></span><span class="fmenu">Tags</span><span class="fmenu">Kind</span><span class="fmenu">Date</span><span class="fmenu">Extension</span></div>';
+function toastIn(win,m){const t=$('.toast',win);if(!t)return;t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1700)}
+
+// =================== PREVIEWS ===================
+(function(){
+const win=$('#pw');const st={size:170,layout:'rows',capWhat:'name',capWhere:'under',sel:'p2',group:false};
+const loaded=new Set();
+win.innerHTML=tb('2026-10 Cappadocia','prev')+'<div class="body">'+sideHTML+'<main class="content">'+fbarHTML+'<div class="pgrid" id="pg"></div><div class="status" id="ps"></div><div class="toast"></div></main></div>';
+const pg=$('#pg',win),ps=$('#ps',win);
+function capHTML(p){if(st.capWhat==='none')return'';const det=st.capWhat==='details'?'<small>'+esc(p.ex.line)+'</small>':'';
+ return'<div class="'+(st.capWhere==='over'?'over':'cap2')+'">'+esc(p.name)+det+'</div>'}
+function inner(p,w,h){const img=p.kind==='PDF'?'<div class="pdfpg"><i></i><i></i><i></i><i></i><i></i><i style="width:70%"></i><i></i></div>':'<img alt="" src="'+p.src+'"'+(loaded.has(p.id)?' class="in"':'')+'>';
+ const over=st.capWhere==='over';
+ return'<div class="im" style="width:'+w+'px;height:'+h+'px">'+(p.kind==='PDF'?'':'<div class="ph" style="background:'+p.col+'"></div>')+img+'<span class="bdg">'+p.kind+'</span><span class="tg">'+p.tags.map(dotHTML).join('')+'</span>'+(over?capHTML(p):'')+'</div>'+(over?'':capHTML(p))}
+function render(){
+ pg.classList.remove('grey','black');if(SHARED.bg)pg.classList.add(SHARED.bg);
+ const W=pg.clientWidth-24;const gap=6;let h='';
+ const groups=st.group?DAYS.map((d,di)=>({label:d.k,items:pics.filter(p=>p.day===di)})):[{label:null,items:pics}];
+ groups.forEach(g=>{if(!g.items.length)return;
+  if(g.label)h+='<div class="ghead">'+g.label+' <small>'+g.items.length+' items</small></div>';
+  if(st.layout==='grid'){h+='<div class="gwrap">';g.items.forEach(p=>{const s=st.size;let w=s,hh=s;if(p.ar>=1){hh=Math.round(s/p.ar)}else{w=Math.round(s*p.ar)}
+    h+='<div class="pc'+(p.id===st.sel?' sel':'')+'" data-id="'+p.id+'" style="width:'+s+'px"><div style="width:'+s+'px;height:'+s+'px;display:flex;align-items:center;justify-content:center;background:rgba(128,128,128,.1);border-radius:6px;position:relative">'+inner(p,w,hh).replace('class="im"','class="im" ')+'</div></div>'});h+='</div>'}
+  else{let row=[],sum=0;const target=st.size;
+   const flush=(last)=>{if(!row.length)return;let hh=(W-gap*(row.length-1))/sum;if(last&&hh>target*1.25)hh=target;hh=Math.round(hh);const ws=row.map(p=>Math.floor(hh*p.ar));if(!last||hh<target){const rest=W-gap*(row.length-1)-ws.reduce((a,b)=>a+b,0);ws[ws.length-1]+=Math.max(0,Math.min(rest,4))}h+='<div class="grow-row">';row.forEach((p,k)=>{const w=ws[k];h+='<div class="pc'+(p.id===st.sel?' sel':'')+'" data-id="'+p.id+'" style="width:'+w+'px">'+inner(p,w,hh)+'</div>'});h+='</div>';row=[];sum=0};
+   g.items.forEach(p=>{row.push(p);sum+=p.ar;if(sum*target+gap*(row.length-1)>=W)flush(false)});flush(true)}
+ });
+ const keepTop=pg.scrollTop;pg.innerHTML=h;pg.scrollTop=keepTop;
+ // fade in pictures not yet "read"
+ pg.querySelectorAll('img:not(.in)').forEach((im,k)=>{const id=im.closest('[data-id]').dataset.id;setTimeout(()=>{im.classList.add('in');loaded.add(id)},90+((k*37)%260))});
+ const across=st.layout==='grid'?Math.floor((W+gap)/(st.size+gap)):Math.round(W/(st.size*1.45));
+ ps.innerHTML='<span>'+pics.length+' items</span><div class="grow"></div><div class="seg" role="group" aria-label="Layout"><button data-lay="grid" class="'+(st.layout==='grid'?'on':'')+'">Grid</button><button data-lay="rows" class="'+(st.layout==='rows'?'on':'')+'">Rows</button></div><div class="seg" role="group" aria-label="Captions"><button data-cap="none" class="'+(st.capWhat==='none'?'on':'')+'">No captions</button><button data-cap="name" class="'+(st.capWhat==='name'?'on':'')+'">Name</button><button data-cap="details" class="'+(st.capWhat==='details'?'on':'')+'">Details</button></div><div class="seg" role="group" aria-label="Caption place"'+(st.capWhat==='none'?' style="opacity:.45;pointer-events:none"':'')+'><button data-where="under" class="'+(st.capWhere==='under'?'on':'')+'">Under</button><button data-where="over" class="'+(st.capWhere==='over'?'on':'')+'">Over</button></div><span>about '+Math.max(1,across)+' across</span><input type="range" id="psz" min="64" max="512" step="8" value="'+st.size+'" aria-label="Preview size">';
+ $('#psz',win).oninput=e=>{st.size=+e.target.value;render()};
+ keepSel();
+}
+function keepSel(){const el=pg.querySelector('[data-id="'+st.sel+'"]');if(!el)return;const top=el.offsetTop,bot=top+el.offsetHeight;if(top-40<pg.scrollTop)pg.scrollTop=top-40;else if(bot+8>pg.scrollTop+pg.clientHeight)pg.scrollTop=bot+8-pg.clientHeight}
+function order(){return st.group?DAYS.flatMap((d,di)=>pics.filter(p=>p.day===di)):pics}
+function move(dx,dy){const ord=order();let i=ord.findIndex(p=>p.id===st.sel);
+ if(dy){const cur=pg.querySelector('[data-id="'+st.sel+'"]');if(!cur)return;const r=cur.getBoundingClientRect(),cx=r.left+r.width/2;const cells=[...pg.querySelectorAll('[data-id]')];
+  const rows=[...new Set(cells.map(c=>Math.round(c.getBoundingClientRect().top)))].sort((a,b)=>a-b);const ri=rows.indexOf(Math.round(r.top))+dy;if(ri<0||ri>=rows.length)return;
+  let best=null,bd=1e9;cells.forEach(c=>{const b=c.getBoundingClientRect();if(Math.round(b.top)!==rows[ri])return;const d=Math.abs(b.left+b.width/2-cx);if(d<bd){bd=d;best=c}});if(best)st.sel=best.dataset.id}
+ else{i=Math.max(0,Math.min(ord.length-1,i+dx));st.sel=ord[i].id}
+ pg.querySelectorAll('.pc').forEach(c=>c.classList.toggle('sel',c.dataset.id===st.sel));keepSel()}
+win.addEventListener('mousedown',()=>win.focus({preventScroll:true}));
+win.addEventListener('click',e=>{const c=e.target.closest('[data-id]');if(c){st.sel=c.dataset.id;pg.querySelectorAll('.pc').forEach(x=>x.classList.toggle('sel',x.dataset.id===st.sel));return}
+ const l=e.target.closest('[data-lay]');if(l){st.layout=l.dataset.lay;render();return}
+ const cp=e.target.closest('[data-cap]');if(cp){st.capWhat=cp.dataset.cap;render();return}
+ const wh=e.target.closest('[data-where]');if(wh){st.capWhere=wh.dataset.where;render()}});
+win.addEventListener('dblclick',e=>{if(e.target.closest('[data-id]'))toastIn(win,'Opens the viewer (below), as Space does')});
+win.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();st.size=Math.max(64,Math.min(512,st.size-Math.sign(e.deltaY)*16));render()},{passive:false});
+win.addEventListener('keydown',e=>{
+ if(e.altKey&&SLOTS[e.code]){const p=pics.find(x=>x.id===st.sel);toggleTag(p,SLOTS[e.code]);const n=order()[order().indexOf(p)+1];if(n)st.sel=n.id;render();toastIn(win,(p.tags.includes(SLOTS[e.code])?'Tagged ':'Took off ')+'“'+SLOTS[e.code]+'” · '+p.name);e.preventDefault();return}
+ if((e.metaKey||e.ctrlKey)&&(e.key==='='||e.key==='+')){st.size=Math.min(512,st.size+32);render();e.preventDefault();return}
+ if((e.metaKey||e.ctrlKey)&&e.key==='-'){st.size=Math.max(64,st.size-32);render();e.preventDefault();return}
+ const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m){move(m[0],m[1]);e.preventDefault();return}
+ if(e.key===' '){toastIn(win,'Space opens the viewer (below)');e.preventDefault()}});
+$('#pGroup').onchange=e=>{st.group=e.target.checked;render()};
+SHARED.renders.push(render);
+render();
+})();
+
+// =================== VIEWER ===================
+(function(){
+const win=$('#vw');const list=pics.filter(p=>p.kind!=='PDF');
+const st={cur:list[3].id,anchor:null,cmp:false,hist:false,clip:false,info:false,film:true,rep:'raw',zoom:false,zx:.5,zy:.5,tx:0,ty:0,repMode:'both',adv:true,more:false};
+let repT=null;
+function bigOf(p){if(!p.big){const c=document.createElement('canvas');if(p.pano){c.width=1500;c.height=500}else if(p.portrait){c.width=720;c.height=1080}else{c.width=1200;c.height=800}drawPhoto(c,p.spec);p.big={src:c.toDataURL('image/jpeg',.9),canvas:c,clip:null}}return p.big}
+function clipOf(p){const b=bigOf(p);if(!b.clip){const c=b.canvas,o=document.createElement('canvas');o.width=c.width;o.height=c.height;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,ox=o.getContext('2d'),od=ox.createImageData(c.width,c.height);for(let i=0;i<d.length;i+=4){const l=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];if(l>=244){od.data[i]=255;od.data[i+1]=40;od.data[i+2]=40;od.data[i+3]=210}else if(l<=14){od.data[i]=40;od.data[i+1]=110;od.data[i+2]=255;od.data[i+3]=210}}ox.putImageData(od,0,0);b.clip=o.toDataURL()}return b.clip}
+const P=id=>list.find(p=>p.id===id);
+const isRaw=p=>p.kind==='CR3'||p.kind==='RAW+JPG';
+function filt(rep){return rep==='emb'?'contrast(1.12) saturate(1.2)':rep==='busy'?'contrast(1.12) saturate(1.2)':'contrast(.95) saturate(.93) brightness(1.03)'}
+function half(p,label,cand){const b=bigOf(p);const rep=isRaw(p)?st.rep:'none';
+ return'<div class="vhalf'+(cand?' cand':'')+'" data-half="'+p.id+'">'+(label?'<span class="vlab">'+label+'</span>':'')+'<div class="zoomer" style="transform:'+(st.zoom?'translate('+st.tx+'px,'+st.ty+'px) scale(2.6)':'none')+';transform-origin:'+(st.zx*100)+'% '+(st.zy*100)+'%"><img alt="" src="'+b.src+'" style="filter:'+(rep==='none'?'none':filt(rep))+'" draggable="false">'+(st.clip?'<img class="clipimg" alt="" src="'+clipOf(p)+'" style="position:absolute;inset:0;width:100%;height:100%;box-shadow:none;filter:none">':'')+'</div></div>'}
+function render(){
+ const p=P(st.cur),i=list.indexOf(p);
+ const rep=isRaw(p)?(st.rep==='busy'?'<span class="rep raw"><span class="spin"></span>Rendering RAW…</span>':st.rep==='emb'?'<span class="rep">Embedded JPEG</span>':'<span class="rep raw">RAW · Core Image</span>'):'<span class="rep">'+p.kind+'</span>';
+ const b=(k,ic,label,on,key)=>'<button class="vb'+(on?' on':'')+'" data-t="'+k+'" title="'+label+' ('+key+')">'+icon(ic)+'</button>';
+ let stage;
+ if(st.cmp&&st.anchor){const a=P(st.anchor);stage=half(a,'Select · '+a.name,false)+half(p,'Candidate · '+p.name,true)}else stage=half(p,null,false);
+ const ov=(!st.cmp&&st.hist?'<div class="hist"><canvas width="376" height="116"></canvas><div><span>Shadows '+p.hist.lo.toFixed(1)+'%</span><span>Highlights '+p.hist.hi.toFixed(1)+'%</span></div></div>':'')+
+  (st.info?'<div class="vinfo"><b>'+esc(p.name)+'</b><br>'+esc(p.ex.cam)+' · '+esc(p.ex.lens)+'<br>'+esc(p.ex.sh)+' s · '+esc(p.ex.ap)+' · ISO '+p.ex.iso+' · '+esc(p.ex.fl)+' · '+p.taken.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</div>':'')+
+  (p.tags.length?'<div class="vtags">'+p.tags.map(t=>'<span>'+dotHTML(t)+t+'</span>').join('')+'</div>':'');
+ const film=st.film?'<div class="fstrip">'+list.map(q=>'<div class="th'+(q.id===st.cur?' sel':'')+(st.cmp&&q.id===st.anchor?' anc':'')+'" data-go="'+q.id+'"><img alt="" src="'+q.src+'">'+(q.tags[0]?'<i style="background:'+TAGC[q.tags[0]]+'"></i>':'')+'</div>').join('')+'</div>':'';
+ win.innerHTML=tb('2026-10 Cappadocia','prev')+'<div class="body"><main class="content"><div class="vbar"><button class="vb" data-nav="-1" title="Previous File (←)">'+icon('left')+'</button><button class="vb" data-nav="1" title="Next File (→)">'+icon('right')+'</button><span class="vname">'+esc(p.name)+'</span><span class="vpos">'+(i+1)+' of '+list.length+'</span>'+rep+'<div class="grow"></div>'+
+  b('hist','hist','Histogram',st.hist,'H')+b('clip','clip','Exposure Warnings',st.clip,'E')+b('info','info','Info Over Picture',st.info,'I')+b('cmp','cmp','Compare',st.cmp,'C')+b('film','film','Filmstrip',st.film,'no key')+'<span class="vsep2"></span><span class="vpos" style="min-width:38px;text-align:right">'+(st.zoom?'100%':'Fit')+'</span><button class="vb'+(st.more?' on':'')+'" title="More" data-more>'+icon('more')+'</button><button class="vb" title="Close Viewer (Esc)" data-close>'+icon('x')+'</button></div>'+
+  (st.more?moreHTML():'')+'<div class="vstage '+SHARED.bg+'" id="vs">'+stage+ov+'</div>'+film+'<div class="status"><span>'+esc(p.ex.cam)+'</span><span>'+(p.pano?'21,400 × 5,200':p.portrait?'5,464 × 8,192':'8,192 × 5,464')+'</span><div class="grow"></div><span>Z zoom · J embedded/RAW · H · E · I · C</span></div><div class="toast"></div></main></div>';
+ const hc=$('.hist canvas',win);if(hc)drawHist(hc,p.hist);
+ const fs=$('.fstrip',win);if(fs){const s=fs.querySelector('.sel');if(s)fs.scrollLeft=Math.max(0,s.offsetLeft-fs.clientWidth/2+s.offsetWidth/2)}
+}
+function moreHTML(){const p=P(st.cur),raw=isRaw(p);
+ const r=(t,label,key,on,dim)=>'<div class="mr'+(dim?' dim':'')+'" data-t="'+t+'"><span class="ck">'+(on?'✓':'')+'</span><span class="lb">'+label+'</span><kbd>'+key+'</kbd></div>';
+ return'<div class="vpop">'+r('zoom',st.zoom?'Zoom to Fit':'Zoom to 100%','Z',false)+r('rep',st.rep==='emb'?'Show RAW':'Show Embedded Preview','J',false,!raw)+'<div class="sep"></div>'+r('hist','Histogram','H',st.hist)+r('clip','Exposure Warnings','E',st.clip)+r('info','Info Over Picture','I',st.info)+r('cmp','Compare','C',st.cmp)+r('film','Filmstrip','',st.film)+r('rot','Rotate Right (view only)','R',false)+r('rot','Rotate Left (view only)','⇧R',false)+
+ '<div class="sep"></div><div class="mr" data-bgcycle><span class="ck"></span><span class="lb">Background: '+({'':'Window',grey:'Neutral Grey',black:'Black'}[SHARED.bg])+'</span><span class="lb" style="flex:none;color:var(--win-muted)">▸</span></div><div class="sep"></div><div class="mh">Keys are set in Settings → Shortcuts → Viewer</div></div>'}
+function show(id){st.cur=id;st.zoom=false;st.tx=st.ty=0;clearTimeout(repT);const p=P(id);
+ if(isRaw(p)){if(st.repMode==='emb')st.rep='emb';else if(st.repMode==='raw'){st.rep='busy';repT=setTimeout(()=>{st.rep='raw';render()},380)}else{st.rep='emb';repT=setTimeout(()=>{st.rep='busy';render();repT=setTimeout(()=>{st.rep='raw';render()},300)},200)}}
+ render()}
+function step(d){let i=list.indexOf(P(st.cur))+d;if(i<0||i>=list.length){toastIn(win,d>0?'The last picture':'The first picture');return}if(st.cmp&&list[i].id===st.anchor)i+=d;if(list[i])show(list[i].id)}
+function tool(k){const p=P(st.cur);
+ if(k==='hist')st.hist=!st.hist;else if(k==='clip')st.clip=!st.clip;else if(k==='info')st.info=!st.info;else if(k==='film')st.film=!st.film;
+ else if(k==='cmp'){st.cmp=!st.cmp;if(st.cmp){st.anchor=st.cur;const i=list.indexOf(p);const n=list[i+1]||list[i-1];st.cur=n.id;toastIn(win,'Compare: ← → change the right picture; C again ends')}else st.anchor=null}
+ render()}
+let drag=null;
+win.addEventListener('mousedown',e=>{win.focus({preventScroll:true});const z=e.target.closest('.zoomer');if(z&&st.zoom){drag={x:e.clientX,y:e.clientY,tx:st.tx,ty:st.ty,moved:false};e.preventDefault()}});
+window.addEventListener('mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;st.tx=drag.tx+dx;st.ty=drag.ty+dy;win.querySelectorAll('.zoomer').forEach(z=>z.style.transform='translate('+st.tx+'px,'+st.ty+'px) scale(2.6)')});
+window.addEventListener('mouseup',()=>{setTimeout(()=>{drag=null},0)});
+win.addEventListener('click',e=>{const t=e.target;
+ if(drag&&drag.moved)return;
+ const n=t.closest('[data-nav]');if(n){step(+n.dataset.nav);return}
+ if(t.closest('[data-more]')){st.more=!st.more;render();return}
+ if(t.closest('[data-bgcycle]')){setBg({'':'grey',grey:'black',black:''}[SHARED.bg]);return}
+ const tl=t.closest('[data-t]');if(tl){const k=tl.dataset.t,inMenu=!!t.closest('.vpop');if(inMenu&&tl.classList.contains('dim'))return;
+  if(k==='zoom'){st.zoom=!st.zoom;st.zx=st.zy=.5;st.tx=st.ty=0;st.more=false;render();return}
+  if(k==='rep'){clearTimeout(repT);st.rep=st.rep==='emb'?'raw':'emb';st.more=false;render();return}
+  if(k==='rot'){st.more=false;render();toastIn(win,'Turns the picture on screen only; the file is not changed');return}
+  if(inMenu)st.more=false;tool(k);return}
+ if(st.more&&!t.closest('.vpop')){st.more=false;render();return}
+ const g=t.closest('[data-go]');if(g){if(st.cmp&&g.dataset.go===st.anchor)return;show(g.dataset.go);return}
+ if(t.closest('[data-close]')){toastIn(win,'Esc or ✕ goes back to the Previews view');return}
+ const z=t.closest('.zoomer');if(z){if(st.zoom){st.zoom=false;st.tx=st.ty=0}else{const r=z.getBoundingClientRect();st.zx=(e.clientX-r.left)/r.width;st.zy=(e.clientY-r.top)/r.height;st.zoom=true}render()}});
+win.addEventListener('keydown',e=>{
+ if(e.altKey&&SLOTS[e.code]){const p=P(st.cur),t=SLOTS[e.code];toggleTag(p,t);const on=p.tags.includes(t);if(st.adv&&on&&!st.cmp)step(1);else render();toastIn(win,(on?'Tagged “':'Took off “')+t+'” · '+p.name);e.preventDefault();return}
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
+ const k=e.key.toLowerCase();
+ if(e.key==='ArrowRight'){step(1)}else if(e.key==='ArrowLeft'){step(-1)}
+ else if(k==='z'){if(st.zoom){st.zoom=false;st.tx=st.ty=0}else{st.zoom=true;st.zx=st.zy=.5}render()}
+ else if(k==='j'){const p=P(st.cur);if(!isRaw(p)){toastIn(win,'Not a RAW: J does nothing here');return}clearTimeout(repT);st.rep=st.rep==='emb'?'raw':'emb';render()}
+ else if(k==='h')tool('hist');else if(k==='e')tool('clip');else if(k==='i')tool('info');else if(k==='c')tool('cmp');
+ else if(k==='r'){toastIn(win,'Turns the picture on screen only; the file is not changed')}
+ else if(e.key==='Escape'){if(st.more){st.more=false;render()}else if(st.cmp)tool('cmp');else toastIn(win,'Esc goes back to the Previews view')}
+ else return;e.preventDefault()});
+document.querySelectorAll('[data-bgsel]').forEach(s=>s.onchange=e=>setBg(e.target.value));
+SHARED.renders.push(render);
+$('#vRep').onchange=e=>{st.repMode=e.target.value;show(st.cur)};
+$('#vAdv').onchange=e=>{st.adv=e.target.checked};
+show(st.cur);
+})();
+})();
+</script>

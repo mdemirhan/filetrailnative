@@ -1,0 +1,743 @@
+<title>File Trail Image Mode</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a proposal page in one reading column, with a live macOS-style window mock at the top (in its own sideways-scrolling stage) and the reasoning below it. */
+:root{
+  --bg:#f4f5f7; --surface:#ffffff; --fg:#1b1d21; --muted:#5b616c; --line:#dcdfe5; --soft:#eceef2;
+  --accent:#0a63d6; --accent-soft:rgba(10,99,214,.13); --pick:#278a3d; --reject:#cf3038; --warn:#a86400;
+  --win:#ffffff; --win-side:#f0f1f4; --win-bar:#e9eaee; --win-line:#d3d6dc; --win-fg:#1d1d1f; --win-muted:#6e6e73;
+  --ground:#7a7a7a; --hist-bg:#1b1c1f; --kbd:#ffffff; --kbd-line:#c9ccd3; --shadow:0 18px 50px rgba(20,25,35,.18),0 2px 6px rgba(20,25,35,.08);
+  --sans:"IBM Plex Sans",-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --mac:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.2); --pick:#46b35c; --reject:#ef5a61; --warn:#e0a040;
+  --win:#1e1e20; --win-side:#252528; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e;
+  --ground:#4a4a4a; --kbd:#2a2c31; --kbd-line:#44474f; --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.2); --pick:#46b35c; --reject:#ef5a61; --warn:#e0a040;
+  --win:#1e1e20; --win-side:#252528; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e;
+  --ground:#4a4a4a; --kbd:#2a2c31; --kbd-line:#44474f; --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--sans);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 80px}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+.col{max-width:760px}
+h1{font-size:34px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:22px;line-height:1.25;margin:0 0 10px;font-weight:600;text-wrap:balance}
+h3{font-size:16px;margin:18px 0 6px;font-weight:600}
+p{margin:0 0 12px}
+.lede{font-size:17px;color:var(--muted);max-width:760px;margin-top:10px}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+kbd{font:500 12px/1 var(--mono);background:var(--kbd);border:1px solid var(--kbd-line);border-bottom-width:2px;border-radius:5px;padding:3px 6px;white-space:nowrap;color:var(--fg)}
+code{font:13px var(--mono);background:var(--soft);padding:1px 5px;border-radius:4px}
+section{border-top:1px solid var(--line);padding-top:26px}
+ul{margin:0 0 12px;padding-left:20px} li{margin:4px 0}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--soft)}
+tr:last-child td{border-bottom:0}
+td.same{color:var(--muted)}
+.chg{color:var(--accent);font-weight:600}
+.pill{display:inline-block;font:500 11px/1 var(--mono);padding:4px 7px;border-radius:999px;border:1px solid currentColor;margin-right:4px;vertical-align:1px}
+.pill.ask{color:var(--warn)} .pill.rec{color:var(--pick)} .pill.cost{color:var(--reject)}
+.qs{display:grid;gap:10px;counter-reset:q;padding:0;list-style:none}
+.qs li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px 46px;position:relative;margin:0}
+.qs li::before{counter-increment:q;content:counter(q);position:absolute;left:14px;top:12px;font:600 13px/22px var(--mono);width:22px;height:22px;text-align:center;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.phase{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.phase h3{margin-top:0}
+.phase ul{font-size:14px}
+
+/* ---------- the mock ---------- */
+.stage{overflow-x:auto;padding:6px 4px 18px;margin:0 -4px}
+.win{width:1100px;height:640px;background:var(--win);border:1px solid var(--win-line);border-radius:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;position:relative;font:13px/1.35 var(--mac);color:var(--win-fg);outline:none;user-select:none}
+.win:focus-visible{box-shadow:var(--shadow),0 0 0 3px var(--accent-soft)}
+.tb{height:52px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--win-bar);border-bottom:1px solid var(--win-line);flex:none}
+.lights{display:flex;gap:8px;margin-right:6px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.cap{display:flex;background:var(--win);border:1px solid var(--win-line);border-radius:999px;padding:2px;gap:2px}
+.cap button{all:unset;cursor:pointer;height:26px;min-width:30px;padding:0 9px;border-radius:999px;display:flex;align-items:center;gap:6px;color:var(--win-fg);font:500 12.5px var(--mac)}
+.cap button svg{width:16px;height:16px;flex:none}
+.cap button.on{background:var(--accent);color:#fff}
+.cap button:focus-visible{outline:2px solid var(--accent)}
+.ttl{font-weight:600;font-size:13.5px;margin-left:4px}
+.grow{flex:1}
+.search{width:170px;height:28px;border-radius:999px;background:var(--win);border:1px solid var(--win-line);display:flex;align-items:center;padding:0 10px;color:var(--win-muted);gap:6px}
+.body{flex:1;display:flex;min-height:0}
+.side{width:178px;background:var(--win-side);border-right:1px solid var(--win-line);padding:10px 8px;flex:none;overflow:hidden;font-size:13px}
+.side h6{margin:10px 8px 4px;font:600 11px var(--mac);color:var(--win-muted)}
+.side div{padding:4px 8px;border-radius:6px;display:flex;gap:7px;align-items:center;white-space:nowrap}
+.side div.on{background:rgba(128,128,128,.22)}
+.side svg{width:15px;height:15px;color:var(--accent);flex:none}
+.content{flex:1;display:flex;flex-direction:column;min-width:0;position:relative;background:var(--win)}
+.content.neutral .grid,.content.neutral .vstage{background:var(--ground)}
+.content.neutral .cell .nm,.content.neutral .cell .ex{color:#f2f2f2}
+.fbar{height:38px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--win-line);flex:none}
+.chip{all:unset;cursor:pointer;font:500 12px var(--mac);padding:4px 10px;border-radius:6px;border:1px solid var(--win-line);display:flex;gap:6px;align-items:center;color:var(--win-fg)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip b{font-weight:600;opacity:.75}
+.chip .dot{width:8px;height:8px;border-radius:50%}
+.sortsel{font:12px var(--mac);color:var(--win-muted)}
+.grid{flex:1;overflow-y:auto;padding:12px;display:flex;flex-wrap:wrap;align-content:flex-start;gap:10px;position:relative;--cell:150px}
+.cell{width:calc(var(--cell) + 14px);padding:7px;border-radius:9px;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;cursor:default}
+.cell .box{width:var(--cell);height:var(--cell);display:flex;align-items:center;justify-content:center;position:relative}
+.cell img{max-width:100%;max-height:100%;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.35);display:block}
+.cell .nm{font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 6px;border-radius:4px}
+.cell .ex{font:10.5px var(--mono);color:var(--win-muted);white-space:nowrap;overflow:hidden;max-width:100%}
+.cell.sel{background:var(--accent-soft)}
+.cell.sel .nm{background:var(--accent);color:#fff}
+.cell.rej img{opacity:.38;filter:grayscale(.6)}
+.badge{position:absolute;left:4px;top:4px;font:600 9.5px/1 var(--mono);padding:3px 5px;border-radius:4px;background:rgba(0,0,0,.62);color:#fff;letter-spacing:.03em}
+.mark{position:absolute;right:2px;top:2px;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.mark svg{width:13px;height:13px}
+.mark.pick{background:var(--pick)} .mark.reject{background:var(--reject)}
+.folder svg{width:70%;height:70%;color:#5aa7f0}
+.list{flex:1;overflow-y:auto;font-size:13px;position:relative}
+.lrow{display:grid;grid-template-columns:26px minmax(0,2.2fr) 1.4fr .7fr 1fr 60px;align-items:center;height:26px;padding:0 10px;gap:8px;white-space:nowrap}
+.lrow:nth-child(even){background:rgba(128,128,128,.07)}
+.lrow.hd{position:sticky;top:0;background:var(--win);font-weight:600;color:var(--win-muted);font-size:12px;border-bottom:1px solid var(--win-line);z-index:1}
+.lrow.sel{background:var(--accent)!important;color:#fff}
+.lrow.sel .mut{color:#fff}
+.lrow .mut{color:var(--win-muted)}
+.lrow span{overflow:hidden;text-overflow:ellipsis}
+.lrow img{width:20px;height:16px;object-fit:cover;border-radius:2px;display:block}
+.lrow .fi{width:18px;height:18px;color:#5aa7f0}
+.lrow .doc{width:15px;height:18px;border:1px solid var(--win-muted);border-radius:2px;margin-left:2px}
+.tdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;vertical-align:-1px}
+.status{height:30px;border-top:1px solid var(--win-line);display:flex;align-items:center;gap:10px;padding:0 12px;font-size:12px;color:var(--win-muted);flex:none;background:var(--win)}
+.status input{width:120px;accent-color:var(--accent)}
+.viewer{position:absolute;inset:0;bottom:30px;display:flex;flex-direction:column;background:var(--win);z-index:2}
+.vbar{height:38px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--win-line);flex:none}
+.vbtn{all:unset;cursor:pointer;width:26px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--win-fg)}
+.vbtn:hover{background:rgba(128,128,128,.18)}
+.vbtn svg{width:15px;height:15px}
+.vname{font-weight:600}
+.rep{font:500 11px var(--mono);padding:3px 7px;border-radius:5px;border:1px solid var(--win-line);color:var(--win-muted);display:flex;gap:6px;align-items:center}
+.rep.raw{border-color:var(--accent);color:var(--accent)}
+.spin{width:10px;height:10px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.vstage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;background:var(--win-side);min-height:0}
+.vstage img{max-width:calc(100% - 40px);max-height:calc(100% - 40px);box-shadow:0 4px 18px rgba(0,0,0,.35);transition:filter .25s ease,transform .18s ease;cursor:zoom-in}
+.vstage.zoomed img{cursor:zoom-out}
+.vmark{position:absolute;top:14px;right:16px;display:flex;gap:6px;font:600 12px var(--mac);color:#fff}
+.vmark span{padding:4px 9px;border-radius:6px}
+.strip{height:76px;border-top:1px solid var(--win-line);display:flex;gap:6px;padding:8px 10px;overflow-x:auto;overflow-y:hidden;flex:none;background:var(--win)}
+.strip .th{height:58px;flex:none;border-radius:4px;border:2px solid transparent;position:relative;display:flex;align-items:center}
+.strip .th img{height:54px;border-radius:2px;display:block}
+.strip .th.sel{border-color:var(--accent)}
+.strip .th.rej img{opacity:.35}
+.strip .th i{position:absolute;right:2px;top:2px;width:9px;height:9px;border-radius:50%}
+.info{width:262px;border-left:1px solid var(--win-line);background:var(--win);flex:none;overflow-y:auto;padding:12px 12px 20px;font-size:12px}
+.iprev{display:flex;justify-content:center;align-items:center;height:150px;margin-bottom:8px}
+.iprev img{max-width:100%;max-height:150px;border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.iname{font-weight:600;font-size:13px;text-align:center;margin-bottom:8px;word-break:break-all}
+.hist{width:100%;height:64px;display:block;background:var(--hist-bg);border-radius:6px}
+.clip{font:10.5px var(--mono);color:var(--win-muted);margin:4px 0 2px;display:flex;justify-content:space-between}
+.ihead{font-weight:700;font-size:12px;margin:12px 0 4px;padding-top:8px;border-top:1px solid var(--win-line)}
+.ir{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;padding:2px 0}
+.ir span:first-child{color:var(--win-muted);text-align:right}
+.ir span:last-child{overflow-wrap:anywhere}
+.tchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--win-line);border-radius:999px;padding:0 7px 0 5px;margin:0 3px 2px 0}
+.imore{margin-top:10px;color:var(--accent)}
+.toast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);background:rgba(40,40,44,.92);color:#fff;padding:8px 14px;border-radius:10px;font:13px var(--mac);box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:20;max-width:80%;text-align:center;opacity:0;transition:opacity .15s;pointer-events:none}
+.toast.show{opacity:1}
+.sheetbg{position:absolute;inset:0;background:rgba(0,0,0,.25);z-index:30;display:flex;justify-content:center;align-items:flex-start;padding-top:60px}
+.sheet{width:420px;background:var(--win);border:1px solid var(--win-line);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:18px 20px;font-size:13px}
+.sheet h4{margin:0 0 6px;font-size:14px}
+.sheet p{color:var(--win-muted);margin:0 0 10px;font-size:12.5px;line-height:1.45}
+.sheet label{display:flex;gap:8px;align-items:flex-start;padding:5px 0}
+.sheet label small{display:block;color:var(--win-muted);font-size:11.5px}
+.sheet .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.sheet button{font:13px var(--mac);padding:4px 14px;border-radius:6px;border:1px solid var(--win-line);background:var(--win);color:var(--win-fg);cursor:pointer}
+.sheet button.def{background:var(--accent);border-color:var(--accent);color:#fff}
+.below{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-start;font-size:14px}
+.below .keys{display:flex;flex-wrap:wrap;gap:6px 16px;flex:1;min-width:0}
+.below .keys span{white-space:nowrap}
+.below .opts{display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.below .opts label{display:flex;gap:8px;align-items:center}
+.below select{font:13px var(--sans);background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:2px 4px}
+.tag{font:500 11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+</style>
+
+<div class="wrap">
+  <header class="col">
+    <div class="eyebrow">File Trail · proposal · 29 Nov 2026</div>
+    <h1>File Trail Image Mode</h1>
+    <p class="lede">Modes for File Trail, with Images as the first. Images gives you a grid to cull in, a viewer that shows a RAW's embedded preview at once and the real RAW a moment later, one key to pick or reject, and the camera's EXIF in the Info panel. Nothing is taken away from Files mode.</p>
+  </header>
+
+  <div>
+    <div class="tag" style="margin-bottom:8px">Live mock. Click inside the window, then use the keys listed under it.</div>
+    <div class="stage">
+      <div class="win" id="win" tabindex="0" aria-label="File Trail mock window">
+        <div class="tb">
+          <div class="lights"><i></i><i></i><i></i></div>
+          <div class="cap"><button title="Back"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button><button title="Forward"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 3 5 5-5 5"/></svg></button></div>
+          <div class="ttl">2026-10 Cappadocia</div>
+          <div class="grow"></div>
+          <div class="cap" role="tablist" aria-label="Mode">
+            <button id="mFiles" title="Files mode"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 4.5v8h13v-7h-7l-1.5-1.5h-4.5z"/></svg>Files</button>
+            <button id="mImages" class="on" title="Images mode"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><circle cx="5.5" cy="6" r="1.3"/><path d="m2 12 4-4 3 3 2-2 3.5 3.5"/></svg>Images</button>
+          </div>
+          <div class="grow"></div>
+          <div class="cap" id="viewSeg"><button id="vIcons" class="on" title="Icons"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg></button><button id="vList" title="List"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="3" width="12" height="1.6" rx=".8"/><rect x="2" y="7.2" width="12" height="1.6" rx=".8"/><rect x="2" y="11.4" width="12" height="1.6" rx=".8"/></svg></button></div>
+          <div class="search"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>Search</div>
+        </div>
+        <div class="body">
+          <aside class="side">
+            <h6>Favorites</h6>
+            <div><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="9" rx="1"/><path d="M5 14h6"/></svg>Desktop</div>
+            <div><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3.5 1.5h6l3 3v10h-9z"/></svg>Documents</div>
+            <div><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.5v6M5.5 8.5 8 11l2.5-2.5"/></svg>Downloads</div>
+            <div><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="m2 12 4-4 3 3 2-2 3.5 3.5"/></svg>Pictures</div>
+            <h6>Shoots</h6>
+            <div class="on"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 4.5v8h13v-7h-7l-1.5-1.5h-4.5z"/></svg>2026-10 Cappadocia</div>
+            <div><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 4.5v8h13v-7h-7l-1.5-1.5h-4.5z"/></svg>2026-08 Lofoten</div>
+            <h6>Locations</h6>
+            <div><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 1.5h6l2.5 2.5v10.5h-8.5z"/><path d="M6 1.5v3M8 1.5v3M10 1.5v3"/></svg>EOS_DIGITAL</div>
+            <div><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="4" width="13" height="8" rx="1.5"/><circle cx="12" cy="8" r=".8" fill="currentColor"/></svg>Macintosh HD</div>
+          </aside>
+          <main class="content" id="content">
+            <div class="fbar" id="fbar"></div>
+            <div class="grid" id="grid"></div>
+            <div class="list" id="list" hidden></div>
+            <div class="viewer" id="viewer" hidden>
+              <div class="vbar">
+                <button class="vbtn" id="vPrev" title="Previous picture (←)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 8H3m4-4-4 4 4 4"/></svg></button>
+                <button class="vbtn" id="vNext" title="Next picture (→)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
+                <span class="vname" id="vName"></span>
+                <span class="rep" id="vRep"></span>
+                <div class="grow"></div>
+                <span class="rep" id="vZoom">Fit</span>
+                <button class="vbtn" id="vClose" title="Close Viewer (Esc)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+              </div>
+              <div class="vstage" id="vstage"><img id="vimg" alt=""><div class="vmark" id="vmark"></div></div>
+              <div class="strip" id="strip"></div>
+            </div>
+            <div class="status" id="status"></div>
+            <div class="toast" id="toast"></div>
+          </main>
+          <aside class="info" id="info"></aside>
+        </div>
+        <div class="sheetbg" id="sheet" hidden>
+          <div class="sheet" role="dialog" aria-label="Move Rejects">
+            <h4 id="shTitle">Move 2 rejected pictures</h4>
+            <p>Culling only tags pictures. This moves the ones tagged Reject in this folder, in one step that Undo takes back.</p>
+            <label><input type="radio" name="dest" id="dTrash" checked><span>To the Trash<small>Restore from the Trash or with Undo, as for any file.</small></span></label>
+            <label><input type="radio" name="dest" id="dRej"><span>To a “_Rejected” folder here<small>Stays on this disk beside the shoot. The default where a disk has no Trash.</small></span></label>
+            <div class="btns"><button id="shCancel">Cancel</button><button class="def" id="shGo">Move</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="below">
+      <div class="keys" id="keys"></div>
+      <div class="opts">
+        <span class="tag">Proposed settings (Settings → Images)</span>
+        <label><input type="checkbox" id="optAdvance" checked> Go to the next picture after marking</label>
+        <label>Viewer shows
+          <select id="optRep"><option value="both">Embedded preview, then RAW</option><option value="emb">Embedded preview only</option><option value="raw">RAW only</option></select></label>
+        <label><input type="checkbox" id="optGrey"> Neutral grey behind pictures</label>
+      </div>
+    </div>
+  </div>
+
+  <section class="col">
+    <h2>Modes: what changes, and what never does</h2>
+    <p>A mode never takes a command away. Every menu item, palette command and key that isn't listed below works the same in both modes. A mode changes only four things:</p>
+    <ul>
+      <li><b>How a folder opens:</b> its view, order and sizes, and which kinds of item it shows.</li>
+      <li><b>What a few keys and the double-click do.</b> Only keys that write nothing but tags are given new meanings. No rebound key moves or deletes a file.</li>
+      <li><b>Which commands are in front:</b> the filter bar's chips, the viewer's RAW switch, and the order of the Info panel's sections.</li>
+      <li><b>The commands only it has.</b> In Images these are Pick, Reject, Unmark, Switch Embedded/RAW and Move Rejects. They are in the menus in both modes, so nothing is hidden, but they have keys only in Images.</li>
+    </ul>
+    <div class="tablebox"><table>
+      <thead><tr><th style="width:24%">Behavior</th><th style="width:30%">Files (as today)</th><th>Images</th></tr></thead>
+      <tbody>
+        <tr><td>View a folder opens in</td><td class="same">The pane's or the folder's own</td><td><span class="chg">Icons as a grid</span>, sizes 96–480 pt (today's Icons stops at 128)</td></tr>
+        <tr><td>What is shown</td><td class="same">Everything</td><td><span class="chg">Folders and pictures.</span> Other files are hidden, and the status bar says how many, with a click to show them</td></tr>
+        <tr><td>Order</td><td class="same">Name</td><td><span class="chg">Date Taken</span>, read for the folder on screen under the read-ahead decision</td></tr>
+        <tr><td>Letters and digits</td><td class="same">Type-to-select</td><td><span class="chg"><kbd>P</kbd> Pick, <kbd>X</kbd> Reject, <kbd>U</kbd> Unmark</span>. Type-to-select moves to the filter field (⌘F)</td></tr>
+        <tr><td>Double-click a picture</td><td class="same">Opens in its app (Preview)</td><td><span class="chg">Opens the viewer</span></td></tr>
+        <tr><td><kbd>Space</kbd> / <kbd>Esc</kbd></td><td class="same">Open in Viewer / close it</td><td class="same">Same</td></tr>
+        <tr><td><kbd>Return</kbd></td><td class="same">Rename</td><td class="same">Rename (question 2)</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd> in the viewer</td><td class="same">Move a picture larger than the pane. <kbd>⌥←</kbd> <kbd>⌥→</kbd> go to the previous and next file</td><td><span class="chg">Previous and next picture, always.</span> Drag pans a zoomed picture</td></tr>
+        <tr><td><kbd>Z</kbd>, click on a picture</td><td class="same">(type-select) / nothing</td><td><span class="chg">100% at the point clicked</span>, and back to fit</td></tr>
+        <tr><td><kbd>J</kbd> in the viewer</td><td class="same">(type-select)</td><td><span class="chg">Switch embedded preview / RAW</span> (Fast RAW Viewer's key)</td></tr>
+        <tr><td><kbd>⌘⌫</kbd></td><td class="same">Move to Trash</td><td class="same">Move to Trash</td></tr>
+        <tr><td>Info panel</td><td class="same">General, Dates, Permissions, then Image</td><td><span class="chg">Histogram, Camera, Exposure, Picture first</span>, then the rest. No row is removed</td></tr>
+        <tr><td>RAW+JPEG of one shot</td><td class="same">Two files</td><td><span class="chg">One item with a RAW+JPG badge</span> (question 6)</td></tr>
+      </tbody>
+    </table></div>
+    <h3>The one real loss</h3>
+    <p>In Images, type-to-select is gone, because the letters are triage keys. The filter field gives it back with one more key (<kbd>⌘F</kbd>, then type). This is the cost I'd accept. Camera folders are named <code>IMG_4801</code> and <code>DSC_0042</code>, where jumping by first letters does very little.</p>
+    <h3>The real risk: forgetting which mode you're in</h3>
+    <p>A <kbd>P</kbd> pressed in the wrong mode should never do damage. Three things make sure of that. The mode is always on screen as the toolbar's Files / Images control. No key that Images gives a new meaning to moves, renames or deletes anything; it only puts a tag on or takes one off. And every tag change goes through the existing tag path, so <kbd>⌘Z</kbd> undoes it and the Undo History lists it.</p>
+    <h3>Where a mode is kept</h3>
+    <p>I'd make it a tab's, like its view. A new tab starts in the mode of the tab it was opened from. A tab view can save a mode, and so can a folder's own view, so <code>~/Pictures/Shoots</code> and the folders inside it always open in Images. In the code, a mode is a fixed preset of settings that already exist (like a built-in tab view) plus one key layer, so behavior isn't checked against the mode all over the app. A Documents mode later is the same thing again: List with the viewer beside it, following the selection.</p>
+  </section>
+
+  <section class="col">
+    <h2>Triage with Finder tags</h2>
+    <p><kbd>P</kbd>, <kbd>X</kbd> and <kbd>U</kbd> put a tag named <b>Pick</b> (green) or <b>Reject</b> (red) on the selected pictures, or take it off. These are Lightroom's keys, which many photographers already know. Fast RAW Viewer uses <kbd>⌥1</kbd>–<kbd>⌥5</kbd> for ratings and <kbd>Del</kbd> for reject. With "Go to the next picture after marking" on, culling is one key per picture.</p>
+    <ul>
+      <li><b>Why named tags and not plain Green and Red:</b> many people already use the color tags for other things. "Pick" and "Reject" read the same in Finder, in Spotlight (<code>tag:Reject</code>), in the Tags column and in Group By Tags.</li>
+      <li><b>What comes for free:</b> undo, the Undo History, Finder showing them, the filter chips, and search.</li>
+      <li><span class="pill cost">cost</span> On an exFAT or FAT32 card, macOS stores tags in a <code>._</code> file beside each tagged picture. Culling straight off a card leaves those files on it. They are harmless and cameras ignore them, but they are there.</li>
+      <li><span class="pill cost">cost</span> Lightroom and Capture One don't read Finder tags. When XMP comes, Pick and Reject can be written there as well, as a rating of −1 and a label.</li>
+      <li><span class="pill ask">your call</span> This goes against two decisions. "Tags aren't made here": the first Pick puts a tag name in use that may not exist yet. And Previews dropped "a triage mode with single-letter keys". In a mode, the letters no longer collide with type-select in Files, which may have been why it was dropped.</li>
+      <li>Star ratings (1–5) wait for XMP. Finder has nothing that holds them, and five more tags would crowd the Tags list.</li>
+    </ul>
+  </section>
+
+  <section class="col">
+    <h2>_Rejected folder or the Trash?</h2>
+    <p>Fast RAW Viewer never deletes. <kbd>Del</kbd> moves a file into a <code>_Rejected</code> folder beside it. Its manual gives two reasons: some disks have no Trash (network shares), and moving a file within a card is the safest write a card can take. Both reasons are real. Still, I'd split the job in two:</p>
+    <ul>
+      <li><b>While culling, nothing moves.</b> Reject only tags. The grid doesn't jump under your fingers, a misjudged reject is fixed with <kbd>U</kbd> without a trip to the Trash, and a cull of 2,000 pictures on a card is 2,000 small tag writes, not 2,000 moves.</li>
+      <li><b>One command at the end:</b> "Move Rejects…" (the button in the mock's filter bar). It moves every rejected picture in the folder to the Trash, or to <code>_Rejected</code> beside them. The sheet remembers the choice, and Undo takes the whole move back.</li>
+      <li><span class="pill rec">I'd default to the Trash</span> The principles count what the Trash or Undo brings back as not lost. Cards formatted by cameras have a Trash on macOS. Making <code>_Rejected</code> the default everywhere would leave a folder in every shoot that Lightroom and Photos import unless told not to, and you'd still have to empty it yourself.</li>
+      <li>On a disk with no Trash, <code>_Rejected</code> is the default. That replaces the delete-for-good question the app asks there today.</li>
+    </ul>
+  </section>
+
+  <section class="col">
+    <h2>RAW, and staying fast</h2>
+    <h3>Formats</h3>
+    <p>Everything goes through the system's ImageIO, as Convert Images already does: JPEG, HEIC/HEIF, PNG, TIFF, GIF, WebP, AVIF, JPEG XL, BMP, PSD (flattened), OpenEXR, DNG, and Apple's camera RAW list (CR2, CR3, NEF, ARW, RAF, ORF, RW2, PEF, SRW, 3FR, IIQ and more). Apple adds cameras with macOS updates. For a camera newer than the Mac's list, the embedded JPEG can still be read straight from the file's bytes, since most RAWs are TIFF or ISO media containers. Adding LibRaw for full decoding is for later.</p>
+    <h3>The grid: the camera's own preview</h3>
+    <p>Today, Icons previews come from Quick Look's thumbnail service, which runs in another process and uses about three cores however many previews are asked for. For pictures, Images would read thumbnails with ImageIO in the app instead. For a RAW, ImageIO hands back the JPEG the camera embedded, without decoding the RAW. That is a small read and a JPEG decode at the cell's size. The read-ahead and cache decisions already cover this. Whether ImageIO really beats Quick Look here gets measured with <code>scripts/stalls.sh</code> on a folder of 2,000 CR3s and on a card, not assumed.</p>
+    <h3>The viewer: embedded at once, then the RAW</h3>
+    <ul>
+      <li>The embedded preview shows the moment the picture is chosen. Canon, Nikon and Sony embed one at full size; some cameras embed smaller ones.</li>
+      <li>Core Image's RAW filter renders the real RAW off the main thread and swaps it in place. A badge says which one is on screen, and <kbd>J</kbd> switches between them.</li>
+      <li>The two pictures on either side are prepared ahead, so stepping through a shoot never waits.</li>
+      <li>Why both: the embedded JPEG is the camera's picture style, which is what you saw on its screen. That's enough to judge focus and expression. The RAW shows what was really recorded: highlight headroom and true white balance. That matters for exposure calls. The setting lets fast cullers stay on the embedded preview only.</li>
+      <li>Pictures draw in their own color profile on the display's. An HEIC or ProRAW with an HDR gain map shows as HDR on a display that can.</li>
+    </ul>
+  </section>
+
+  <section class="col">
+    <h2>EXIF in the Info panel</h2>
+    <p>The Info panel's Image section already has Dimensions, Color, Camera with lens, Exposure, Taken and Location. Images moves the section to the top, puts an RGB histogram with highlight and shadow clipping above it, and splits it into Camera (body, lens, focal length with its 35 mm equivalent, mode, metering) and Exposure (shutter, aperture, ISO, compensation, white balance, flash). It adds a Previews row that says what the file holds ("Embedded JPEG 8192 × 5464 · RAW"), and an "All metadata…" list of every EXIF, TIFF, GPS and IPTC field ImageIO reads. At large sizes, the grid's captions can show exposure under the name.</p>
+  </section>
+
+  <section>
+    <h2 class="col">What else, in the order I'd build it</h2>
+    <div class="phases">
+      <div class="phase"><h3>1 · The mode itself</h3><ul>
+        <li>Files / Images in the toolbar, kept per tab, by tab views and by folder views</li>
+        <li>Grid up to 480 pt; pictures only; Date Taken order</li>
+        <li>ImageIO thumbnails, RAW from the embedded JPEG</li>
+        <li>Viewer: embedded, then RAW; prefetch; filmstrip; <kbd>Z</kbd> for 100% at the point</li>
+        <li>Pick / Reject / Unmark as tags; filter chips; Move Rejects</li>
+        <li>Info: histogram, Camera, Exposure, All metadata</li>
+      </ul></div>
+      <div class="phase"><h3>2 · Culling well</h3><ul>
+        <li>RAW+JPEG as one item; marks and moves act on both files</li>
+        <li>Highlight and shadow clipping drawn on the picture</li>
+        <li>Compare: Two Panes as two viewers with zoom and place kept together</li>
+        <li>Filter and group by camera, lens, ISO and focal length</li>
+        <li>Copy Picks To… and Move Picks To…</li>
+        <li>Full screen viewer on neutral grey</li>
+      </ul></div>
+      <div class="phase"><h3>Later</h3><ul>
+        <li>XMP sidecars: ratings, labels, and Pick/Reject written there too</li>
+        <li>LibRaw for cameras macOS doesn't know</li>
+        <li>Focus peaking</li>
+        <li>Import from a card into dated folders</li>
+        <li>A Documents mode</li>
+        <li>Video stays out, as asked</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2>Questions for you</h2>
+    <ol class="qs">
+      <li><b>Mode per tab</b>, kept by tab views and folder views, with a new tab taking the mode of the tab it came from? <span class="pill rec">I'd say yes</span></li>
+      <li><b>Return in Images.</b> Keep Return as Rename, as Finder has it, and enter the viewer with Space or a double-click? Or have Return open the viewer, as in Fast RAW Viewer, and give Rename another key there? <span class="pill rec">I'd keep Rename</span></li>
+      <li><b>Triage keys:</b> P / X / U, Lightroom's? <span class="pill rec">I'd say yes</span></li>
+      <li><b>Pick and Reject as named tags.</b> That is an exception to "Tags aren't made here" and brings back the single-key triage that Previews dropped.</li>
+      <li><b>Move Rejects</b> defaults to the Trash, with <code>_Rejected</code> as the choice in its sheet and the default on disks without a Trash? <span class="pill rec">I'd say yes</span></li>
+      <li><b>RAW+JPEG as one item</b> in Images (phase 2): marks, moves and the Trash act on both files.</li>
+      <li><b>Non-picture files hidden</b> in Images, with a count in the status bar that shows them on a click? <span class="pill rec">I'd say yes</span></li>
+    </ol>
+  </section>
+</div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const win=$('#win'),grid=$('#grid'),list=$('#list'),viewer=$('#viewer'),info=$('#info'),fbar=$('#fbar'),statusEl=$('#status'),toastEl=$('#toast'),content=$('#content');
+
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hx(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]}
+function mix(a,b,t){const A=hx(a),B=hx(b);return'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')'}
+const PALS=[
+ {sky:['#24345f','#c9746a','#f6c49a'],sun:'#ffe0b0',earth:['#c99a6b','#9b6b45','#6b4630']},
+ {sky:['#4f86d0','#9fc8ef','#efe4cc'],sun:'#fff6dc',earth:['#d6ae84','#a97a52','#74503a']},
+ {sky:['#3b2150','#b9567a','#f2a25a'],sun:'#ffd27a',earth:['#a8775a','#7b4f3d','#4b2f2a']},
+ {sky:['#2f6fc0','#8fbfec','#e6f1fb'],sun:'#ffffff',earth:['#e0bd92','#b98d63','#86603f']}];
+const BCOL=[['#e63946','#f1c40f'],['#2a9d8f','#e9c46a'],['#f4a261','#264653'],['#8e44ad','#f39c12'],['#e76f51','#ffffff']];
+
+function balloon(x,bx,by,br,cols){x.save();x.translate(bx,by);x.beginPath();x.moveTo(0,br*1.35);
+ x.bezierCurveTo(-br*1.3,br*.45,-br*1.1,-br*1.15,0,-br*1.15);x.bezierCurveTo(br*1.1,-br*1.15,br*1.3,br*.45,0,br*1.35);x.closePath();
+ x.save();x.clip();for(let k=0;k<6;k++){x.fillStyle=cols[k%cols.length];x.fillRect(-br*1.3+k*br*.45,-br*1.3,br*.45,br*2.8)}x.restore();
+ x.strokeStyle='rgba(40,30,20,.6)';x.lineWidth=Math.max(.5,br*.05);x.beginPath();x.moveTo(-br*.15,br*1.35);x.lineTo(-br*.15,br*1.55);x.moveTo(br*.15,br*1.35);x.lineTo(br*.15,br*1.55);x.stroke();
+ x.fillStyle='#3a2a1e';x.fillRect(-br*.2,br*1.55,br*.4,br*.3);x.restore()}
+
+function drawPhoto(c,s){
+ const w=c.width,h=c.height,x=c.getContext('2d'),r=rng(s.seed),p=PALS[s.pal],u=Math.min(w,h);
+ if(s.blur)x.filter='blur('+(u/150).toFixed(1)+'px)';
+ const g=x.createLinearGradient(0,0,0,h*.8);g.addColorStop(0,p.sky[0]);g.addColorStop(.6,p.sky[1]);g.addColorStop(1,p.sky[2]);x.fillStyle=g;x.fillRect(0,0,w,h);
+ const sx=w*(.2+r()*.6),sy=h*(.22+r()*.22),sr=u*(.05+r()*.04);
+ const rg=x.createRadialGradient(sx,sy,0,sx,sy,sr*4);rg.addColorStop(0,p.sun);rg.addColorStop(.25,p.sun+'cc');rg.addColorStop(1,p.sun+'00');x.fillStyle=rg;x.fillRect(0,0,w,h);
+ const nb=s.balloons;
+ for(let L=0;L<3;L++){
+  const base=h*(.58+L*.13),a=h*(.04+r()*.05),f1=1+r()*3,f2=4+r()*6,ph=r()*6;
+  x.beginPath();x.moveTo(0,h);for(let i=0;i<=w;i+=Math.max(2,w/160)){const t=i/w;x.lineTo(i,base-a*Math.sin(t*f1*Math.PI+ph)-a*.35*Math.sin(t*f2*Math.PI+ph*2))}
+  x.lineTo(w,h);x.closePath();x.fillStyle=mix(p.earth[L],p.sky[2],(2-L)*.3);x.fill();
+  if(L===0){for(let k=0;k<nb;k++){const by=h*(.12+r()*.45),br=u*(.012+r()*.035)*(1-by/h*.6);balloon(x,r()*w,by,br,BCOL[Math.floor(r()*BCOL.length)])}}
+  if(L===2){const n=3+Math.floor(r()*4);for(let k=0;k<n;k++){const cx=r()*w,cw=w*(.022+r()*.028),ch=h*(.12+r()*.16),cb=base+h*.07;
+   x.beginPath();x.moveTo(cx-cw,cb);x.quadraticCurveTo(cx-cw*.35,cb-ch*.6,cx-cw*.25,cb-ch);x.lineTo(cx+cw*.25,cb-ch);x.quadraticCurveTo(cx+cw*.35,cb-ch*.6,cx+cw,cb);x.closePath();
+   x.fillStyle=mix(p.earth[1],p.earth[2],.35);x.fill();x.beginPath();x.ellipse(cx,cb-ch,cw*.55,cw*.3,0,0,Math.PI*2);x.fillStyle=p.earth[2];x.fill()}}
+ }
+ x.filter='none';
+ if(s.exp>0){x.fillStyle='rgba(255,255,255,.34)';x.fillRect(0,0,w,h)}
+ if(s.exp<0){x.fillStyle='rgba(0,0,0,.42)';x.fillRect(0,0,w,h)}
+}
+function histOf(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,B=64,R=new Array(B).fill(0),G=new Array(B).fill(0),Bl=new Array(B).fill(0);let hi=0,lo=0,n=0;
+ for(let i=0;i<d.length;i+=8){const r=d[i],g=d[i+1],b=d[i+2];R[r>>2]++;G[g>>2]++;Bl[b>>2]++;const l=.2126*r+.7152*g+.0722*b;if(l>=250)hi++;if(l<=6)lo++;n++}
+ return{r:R,g:G,b:Bl,hi:hi/n*100,lo:lo/n*100}}
+
+// ---------- data ----------
+const LENSES=['RF24-70mm F2.8 L IS USM','RF100-500mm F4.5-7.1 L IS USM','RF15-35mm F2.8 L IS USM'];
+const SH=['1/250 s','1/500 s','1/1000 s','1/125 s','1/60 s','1/2000 s'],AP=['f/8','f/5.6','f/11','f/4','f/2.8'],ISO=[100,200,400,800,100,160],CMP=['0','−1/3','+2/3','−1','0'];
+const pics=[];const R=rng(11);let t0=new Date(2026,9,14,5,42,10).getTime();
+for(let i=0;i<22;i++){
+ const kind=i===16||i===17?'HEIC':i===20?'TIFF':'CR3';
+ const pair=(i===2||i===9);
+ const portrait=(i%5===3), pano=kind==='TIFF';
+ const spec={seed:1000+i*7,pal:(i*3+Math.floor(i/4))%4,balloons:Math.floor(R()*14),exp:i===5?1:i===12?-1:0,blur:i===8||i===14};
+ const num=4801+i;
+ const name=kind==='CR3'?'IMG_'+num+'.CR3':kind==='HEIC'?'IMG_'+(2210+i)+'.HEIC':'Uchisar-pano.tif';
+ t0+=Math.floor(40000+R()*380000);
+ const lensI=Math.floor(R()*3),focal=lensI===0?Math.round(24+R()*46):lensI===1?Math.round(100+R()*400):Math.round(15+R()*20);
+ let ex;
+ if(kind==='CR3')ex={camera:'Canon EOS R5',lens:LENSES[lensI],focal:focal+' mm',mode:'Aperture priority',metering:'Evaluative',shutter:SH[i%6],f:AP[i%5],iso:'ISO '+ISO[i%6],comp:CMP[i%5]+' EV',wb:'Auto (ambience priority)',flash:'Off, did not fire',dims:[8192,5464],color:'Adobe RGB · 14-bit RAW',previews:'Embedded JPEG 8192 × 5464 · RAW',size:(38+R()*18).toFixed(1)+' MB'};
+ else if(kind==='HEIC')ex={camera:'Apple iPhone 17 Pro',lens:'Main camera, 6.9 mm f/1.78',focal:'24 mm (35 mm equiv.)',mode:'Auto',metering:'Pattern',shutter:'1/1200 s',f:'f/1.78',iso:'ISO 80',comp:'0 EV',wb:'Auto',flash:'Off',dims:[5712,4284],color:'Display P3 · 10-bit, HDR gain map',previews:'Thumbnail 320 × 240 · HEIC',size:(3+R()*3).toFixed(1)+' MB'};
+ else ex={camera:'Canon EOS R5 (stitched)',lens:'RF24-70mm F2.8 L IS USM',focal:'35 mm',mode:'Manual',metering:'Evaluative',shutter:'1/250 s',f:'f/8',iso:'ISO 100',comp:'0 EV',wb:'Daylight',flash:'Off',dims:[21400,5200],color:'Adobe RGB · 16-bit',previews:'None, read from the image',size:'412.6 MB'};
+ if(portrait&&kind!=='TIFF')ex.dims=[ex.dims[1],ex.dims[0]];
+ if(spec.blur)ex.note='Missed focus';
+ const c=document.createElement('canvas');
+ if(pano){c.width=600;c.height=180}else if(portrait){c.width=300;c.height=450}else{c.width=480;c.height=320}
+ drawPhoto(c,spec);
+ const dt=new Date(t0);
+ pics.push({id:'p'+i,name,kind,pair,spec,pano,portrait,ex,taken:dt,src:c.toDataURL('image/jpeg',.86),hist:histOf(c),mark:null,big:null});
+}
+let folders=[{id:'f1',name:'Exports',count:14},{id:'f2',name:'Selects',count:0}];
+const others=[{id:'o1',name:'itinerary.pdf',kind:'PDF document',size:'1.2 MB'},{id:'o2',name:'route.gpx',kind:'GPX track',size:'84 KB'},{id:'o3',name:'notes.md',kind:'Markdown',size:'3 KB'}];
+pics[3].mark='pick';pics[6].mark='pick';pics[10].mark='pick';pics[8].mark='reject';pics[14].mark='reject';
+
+// ---------- state ----------
+const st={mode:'images',view:'icons',filter:'all',sel:'p0',viewer:false,rep:'embedded',zoom:false,size:150,undo:[],typed:'',typedAt:0};
+const opt={advance:true,rep:'both',grey:false};
+const fmtD=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+' at '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const fmtT=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+' '+d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+
+function filesEntries(){
+ const e=[];folders.forEach(f=>e.push({t:'folder',id:f.id,name:f.name,f}));
+ pics.forEach(p=>{e.push({t:'pic',id:p.id,name:p.name,p});if(p.pair)e.push({t:'jpg',id:'j'+p.id,name:p.name.replace('.CR3','.JPG'),p})});
+ others.forEach(o=>e.push({t:'other',id:o.id,name:o.name,o}));
+ return e.sort((a,b)=>(a.t==='folder'?0:1)-(b.t==='folder'?0:1)||a.name.localeCompare(b.name,undefined,{numeric:true}));
+}
+function imageEntries(){
+ const e=folders.map(f=>({t:'folder',id:f.id,name:f.name,f}));
+ pics.slice().sort((a,b)=>a.taken-b.taken).forEach(p=>{
+  if(st.filter==='pick'&&p.mark!=='pick')return;if(st.filter==='reject'&&p.mark!=='reject')return;if(st.filter==='unmarked'&&p.mark)return;
+  e.push({t:'pic',id:p.id,name:p.name,p})});
+ return e;
+}
+const entries=()=>st.mode==='images'?imageEntries():filesEntries();
+const viewOf=()=>st.mode==='images'?'icons':st.view;
+function curEntry(){const es=entries();return es.find(e=>e.id===st.sel)||null}
+function picEntries(){return entries().filter(e=>e.t==='pic')}
+
+// ---------- svg bits ----------
+const SVG_CHECK='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m3.5 8.5 3 3 6-7"/></svg>';
+const SVG_X='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m4 4 8 8M12 4l-8 8"/></svg>';
+const SVG_FOLDER='<svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 3.5A1.5 1.5 0 0 1 2.5 2h3.6l1.5 1.5h5.9A1.5 1.5 0 0 1 15 5v7.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 12.5z"/></svg>';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- render ----------
+const cellCache=new Map();
+function badgeOf(p){return p.pair?'RAW+JPG':p.kind}
+function cellFor(e){
+ let el=cellCache.get(e.id);
+ if(!el){el=document.createElement('div');el.className='cell';el.dataset.id=e.id;
+  if(e.t==='pic')el.innerHTML='<div class="box"><img alt="" src="'+e.p.src+'"><span class="badge"></span><span class="mark" hidden></span></div><div class="nm"></div><div class="ex"></div>';
+  else el.innerHTML='<div class="box folder">'+SVG_FOLDER+'</div><div class="nm"></div><div class="ex"></div>';
+  cellCache.set(e.id,el)}
+ const nm=el.querySelector('.nm'),ex=el.querySelector('.ex');
+ nm.textContent=e.name;
+ if(e.t==='pic'){const p=e.p,mk=el.querySelector('.mark');
+  el.querySelector('.badge').textContent=badgeOf(p);
+  el.classList.toggle('rej',p.mark==='reject');
+  mk.hidden=!p.mark;mk.className='mark '+(p.mark||'');mk.innerHTML=p.mark==='pick'?SVG_CHECK:p.mark==='reject'?SVG_X:'';
+  ex.textContent=st.size>=176?[p.ex.shutter.replace(' s',''),p.ex.f,p.ex.iso].join(' · '):'';ex.hidden=st.size<176;
+ }else{ex.textContent=e.f.count+' items';ex.hidden=st.size<176}
+ el.classList.toggle('sel',e.id===st.sel);
+ return el;
+}
+function renderGrid(){
+ grid.style.setProperty('--cell',st.size+'px');
+ const es=entries();
+ const frag=document.createDocumentFragment();
+ es.forEach(e=>{
+  if(st.mode==='files'&&(e.t==='jpg'||e.t==='other')){frag.appendChild(otherCell(e))}else frag.appendChild(cellFor(e))});
+ grid.replaceChildren(frag);
+}
+const otherCache=new Map();
+function otherCell(e){let el=otherCache.get(e.id);
+ if(!el){el=document.createElement('div');el.className='cell';el.dataset.id=e.id;
+  el.innerHTML=e.t==='jpg'?'<div class="box"><img alt="" src="'+e.p.src+'"><span class="badge">JPG</span></div><div class="nm"></div>':'<div class="box"><div style="width:52%;height:66%;border:1.5px solid var(--win-muted);border-radius:4px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;font:600 10px var(--mono);color:var(--win-muted)">'+esc(e.name.split('.').pop().toUpperCase())+'</div></div><div class="nm"></div>';
+  otherCache.set(e.id,el)}
+ el.querySelector('.nm').textContent=e.name;el.classList.toggle('sel',e.id===st.sel);return el}
+function renderList(){
+ const es=entries();let h='<div class="lrow hd"><span></span><span>Name</span><span>Date Modified</span><span>Size</span><span>Kind</span><span>Tags</span></div>';
+ es.forEach(e=>{
+  let icon='',date='',size='',kind='',tags='';
+  if(e.t==='folder'){icon='<span class="fi">'+SVG_FOLDER+'</span>';date='Oct 16, 2026 at 9:12 PM';size='--';kind='Folder'}
+  else if(e.t==='other'){icon='<span class="doc"></span>';date='Oct 12, 2026 at 8:03 AM';size=e.o.size;kind=e.o.kind}
+  else{const p=e.p;icon='<img alt="" src="'+p.src+'">';date=fmtD(p.taken);
+   size=e.t==='jpg'?(parseFloat(p.ex.size)/4.2).toFixed(1)+' MB':p.ex.size;
+   kind=e.t==='jpg'?'JPEG image':p.kind==='CR3'?'Canon CR3 raw image':p.kind==='HEIC'?'HEIF image':'TIFF image';
+   if(e.t==='pic'&&p.mark)tags='<span class="tdot" style="background:var(--'+p.mark+')"></span>'+(p.mark==='pick'?'Pick':'Reject')}
+  h+='<div class="lrow'+(e.id===st.sel?' sel':'')+'" data-id="'+e.id+'">'+icon+'<span>'+esc(e.name)+'</span><span class="mut">'+date+'</span><span class="mut">'+size+'</span><span class="mut">'+kind+'</span><span class="mut">'+tags+'</span></div>'});
+ list.innerHTML=h;
+}
+function counts(){const c={all:pics.length,pick:0,reject:0,unmarked:0};pics.forEach(p=>{if(p.mark)c[p.mark]++;else c.unmarked++});return c}
+function renderBar(){
+ if(st.mode!=='images'){fbar.hidden=true;return}
+ fbar.hidden=false;const c=counts();
+ const chip=(k,l,dot)=>'<button class="chip'+(st.filter===k?' on':'')+'" data-f="'+k+'">'+(dot?'<span class="dot" style="background:var(--'+dot+')"></span>':'')+l+' <b>'+c[k]+'</b></button>';
+ fbar.innerHTML=chip('all','All')+chip('pick','Picks','pick')+chip('unmarked','Unmarked')+chip('reject','Rejects','reject')+'<div class="grow"></div><span class="sortsel">Sorted by Date Taken ⌄</span><button class="chip" id="moveRej"'+(c.reject?'':' disabled style="opacity:.45"')+'>Move Rejects…</button>';
+}
+function renderStatus(){
+ if(st.mode==='images'){const c=counts();
+  statusEl.innerHTML='<span>'+c.all+' pictures · '+c.pick+' picks · '+c.reject+' rejects</span><span>·</span><span style="color:var(--accent);cursor:pointer" id="hidden">'+others.length+' other files hidden</span><span>·</span><span>2 JPEGs shown with their RAWs</span><div class="grow"></div><span>Size</span><input type="range" id="sz" min="96" max="320" step="16" value="'+st.size+'" aria-label="Picture size">';
+ }else{const n=filesEntries().length;statusEl.innerHTML='<span>'+n+' items, 1.21 TB available</span><div class="grow"></div>'+(viewOf()==='icons'?'<span>Size</span><input type="range" id="sz" min="96" max="320" step="16" value="'+st.size+'" aria-label="Icon size">':'')}
+ const sz=$('#sz');if(sz)sz.oninput=()=>{st.size=+sz.value;cellCache.forEach((el,id)=>{});renderGrid();keepVisible()};
+ const hd=$('#hidden');if(hd)hd.onclick=()=>toast('Shows the 3 other files in this folder, for this visit');
+}
+function rows(a){return a.filter(r=>r[1]).map(r=>'<div class="ir"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>').join('')}
+function tagChip(p){return p.mark?'<span class="tchip"><span class="tdot" style="background:var(--'+p.mark+')"></span>'+(p.mark==='pick'?'Pick':'Reject')+'</span>':'<span style="color:var(--accent)">Add Tags…</span>'}
+function renderInfo(){
+ const e=curEntry();
+ if(!e){info.innerHTML='<div style="color:var(--win-muted);text-align:center;margin-top:40px">No selection</div>';return}
+ if(e.t==='folder'){info.innerHTML='<div class="iprev" style="color:#5aa7f0"><span style="width:110px;height:110px;display:block">'+SVG_FOLDER+'</span></div><div class="iname">'+esc(e.name)+'</div><div class="ihead">General</div>'+rows([['Kind','Folder'],['Contains',e.f.count+' items'],['Where','2026-10 Cappadocia']]);return}
+ if(e.t==='other'){info.innerHTML='<div class="iname" style="margin-top:20px">'+esc(e.name)+'</div><div class="ihead">General</div>'+rows([['Kind',e.o.kind],['Size',e.o.size],['Where','2026-10 Cappadocia']]);return}
+ const p=e.p,x=p.ex,dims=x.dims[0].toLocaleString('en-US')+' × '+x.dims[1].toLocaleString('en-US')+' ('+(x.dims[0]*x.dims[1]/1e6).toFixed(1)+' MP)';
+ const isJ=e.t==='jpg';
+ if(st.mode==='images'){
+  info.innerHTML='<div class="iprev"><img alt="" src="'+p.src+'"></div><div class="iname">'+esc(p.name)+(p.pair?' <span style="color:var(--win-muted);font-weight:400">+ .JPG</span>':'')+'</div>'+
+  '<canvas class="hist" id="hist" width="476" height="128"></canvas><div class="clip"><span>Shadows '+p.hist.lo.toFixed(1)+'%</span><span>Highlights '+p.hist.hi.toFixed(1)+'%</span></div>'+
+  '<div class="ihead">Camera</div>'+rows([['Camera',x.camera],['Lens',x.lens],['Focal length',x.focal],['Mode',x.mode],['Metering',x.metering]])+
+  '<div class="ihead">Exposure</div>'+rows([['Shutter',x.shutter],['Aperture',x.f],['ISO',x.iso.replace('ISO ','')],['Compensation',x.comp],['White balance',x.wb],['Flash',x.flash]])+
+  '<div class="ihead">Picture</div>'+rows([['Taken',fmtT(p.taken)],['Dimensions',dims],['Color',x.color],['Previews',x.previews],['Size',x.size+(p.pair?' + '+(parseFloat(x.size)/4.2).toFixed(1)+' MB JPEG':'')],['Tags',tagChip(p)]])+
+  '<div class="ihead">General</div>'+rows([['Kind',p.kind==='CR3'?'Canon CR3 raw image':p.kind==='HEIC'?'HEIF image':'TIFF image'],['Where','2026-10 Cappadocia'],['Modified',fmtD(p.taken)]])+
+  '<div class="imore">All metadata (148 fields)…</div>';
+  drawHist($('#hist'),p.hist);
+ }else{
+  const exp=[x.shutter,x.f,x.iso].join(' · ');
+  info.innerHTML='<div class="iprev"><img alt="" src="'+p.src+'"></div><div class="iname">'+esc(e.name)+'</div>'+
+  '<div class="ihead" style="border-top:0;margin-top:4px">General</div>'+rows([['Kind',isJ?'JPEG image':p.kind==='CR3'?'Canon CR3 raw image':p.kind==='HEIC'?'HEIF image':'TIFF image'],['Size',isJ?(parseFloat(x.size)/4.2).toFixed(1)+' MB':x.size],['Tags',isJ?'<span style="color:var(--accent)">Add Tags…</span>':tagChip(p)],['Where','2026-10 Cappadocia']])+
+  '<div class="ihead">Dates</div>'+rows([['Created',fmtD(p.taken)],['Modified',fmtD(p.taken)]])+
+  '<div class="ihead">Sharing & Permissions</div>'+rows([['Owner','you · Read & Write'],['Mode','644 · rw-r--r--']])+
+  '<div class="ihead">Image</div>'+rows([['Dimensions',dims],['Color',x.color],['Camera',x.camera+' · '+x.lens],['Exposure',exp],['Taken',fmtD(p.taken)]]);
+ }
+}
+function drawHist(c,h){if(!c)return;const x=c.getContext('2d'),W=c.width,H=c.height;x.clearRect(0,0,W,H);
+ const max=Math.max(...h.r,...h.g,...h.b)||1;x.globalCompositeOperation='lighter';
+ [['r','rgba(235,70,70,.8)'],['g','rgba(70,205,95,.75)'],['b','rgba(80,130,245,.85)']].forEach(([k,col])=>{x.beginPath();x.moveTo(0,H);
+  h[k].forEach((v,i)=>x.lineTo(i/(h[k].length-1)*W,H-Math.pow(v/max,.55)*H*.92));x.lineTo(W,H);x.closePath();x.fillStyle=col;x.fill()});
+ x.globalCompositeOperation='source-over';x.fillStyle='rgba(255,255,255,.12)';[.25,.5,.75].forEach(f=>x.fillRect(Math.round(W*f),0,1,H))}
+
+// ---------- viewer ----------
+let repTimer=null;
+function bigOf(p){if(!p.big){const c=document.createElement('canvas');if(p.pano){c.width=1500;c.height=450}else if(p.portrait){c.width=720;c.height=1080}else{c.width=1200;c.height=800}drawPhoto(c,p.spec);p.big=c.toDataURL('image/jpeg',.9)}return p.big}
+function showViewer(){
+ const e=curEntry();if(!e||e.t!=='pic'&&e.t!=='jpg')return;
+ const p=e.p,img=$('#vimg'),isRaw=p.kind==='CR3'&&e.t!=='jpg';
+ img.src=bigOf(p);$('#vName').textContent=e.name;
+ st.zoom=false;img.style.transform='';$('#vstage').classList.remove('zoomed');$('#vZoom').textContent='Fit';
+ clearTimeout(repTimer);
+ const rep=$('#vRep');
+ const setRep=k=>{st.rep=k;if(k==='embedded'){rep.className='rep';rep.innerHTML='Embedded JPEG · '+p.ex.dims[0]+' × '+p.ex.dims[1];img.style.filter='contrast(1.12) saturate(1.2)'}
+  else if(k==='raw'){rep.className='rep raw';rep.innerHTML='RAW · Core Image';img.style.filter='contrast(.94) saturate(.92) brightness(1.03)'}
+  else{rep.className='rep raw';rep.innerHTML='<span class="spin"></span>Rendering RAW…'}};
+ if(!isRaw){rep.className='rep';rep.textContent=(e.t==='jpg'?'JPEG':p.kind)+' · '+p.ex.dims[0]+' × '+p.ex.dims[1];img.style.filter='none';st.rep='none'}
+ else if(opt.rep==='emb')setRep('embedded');
+ else if(opt.rep==='raw'){setRep('busy');img.style.filter='contrast(1.12) saturate(1.2) blur(3px)';repTimer=setTimeout(()=>setRep('raw'),420)}
+ else{setRep('embedded');repTimer=setTimeout(()=>{setRep('busy');repTimer=setTimeout(()=>setRep('raw'),330)},260)}
+ const vm=$('#vmark');vm.innerHTML=e.t==='pic'&&p.mark?'<span style="background:var(--'+p.mark+')">'+(p.mark==='pick'?'Pick':'Reject')+'</span>':'';
+ renderStrip();
+}
+function renderStrip(){
+ const s=$('#strip'),es=st.mode==='images'?picEntries():entries().filter(e=>e.t==='pic'||e.t==='jpg');
+ s.innerHTML=es.map(e=>'<div class="th'+(e.id===st.sel?' sel':'')+(e.p.mark==='reject'&&e.t==='pic'?' rej':'')+'" data-id="'+e.id+'"><img alt="" src="'+e.p.src+'">'+(e.t==='pic'&&e.p.mark?'<i style="background:var(--'+e.p.mark+')"></i>':'')+'</div>').join('');
+ const cur=s.querySelector('.sel');if(cur){const l=cur.offsetLeft-s.clientWidth/2+cur.offsetWidth/2;s.scrollLeft=Math.max(0,l)}
+}
+function openViewer(){const e=curEntry();if(!e)return;if(e.t==='folder'){toast('Opens the folder “'+e.name+'”');return}
+ if(e.t==='other'){toast(st.mode==='files'?'Opens '+e.name+' in the viewer, as today':'');return}
+ st.viewer=true;viewer.hidden=false;showViewer()}
+function closeViewer(){st.viewer=false;viewer.hidden=true;clearTimeout(repTimer);render()}
+
+// ---------- full render ----------
+function render(){
+ $('#mFiles').classList.toggle('on',st.mode==='files');$('#mImages').classList.toggle('on',st.mode==='images');
+ $('#viewSeg').style.opacity=st.mode==='images'?.45:1;
+ $('#vIcons').classList.toggle('on',viewOf()==='icons');$('#vList').classList.toggle('on',viewOf()==='list');
+ content.classList.toggle('neutral',opt.grey&&st.mode==='images');
+ renderBar();
+ const v=viewOf();grid.hidden=v!=='icons';list.hidden=v!=='list';
+ if(v==='icons')renderGrid();else renderList();
+ renderStatus();renderInfo();renderKeys();
+ if(st.viewer)showViewer();
+ keepVisible();
+}
+function updateSel(){ // cheaper than render for moves
+ const v=viewOf();
+ if(v==='icons')grid.querySelectorAll('.cell').forEach(el=>el.classList.toggle('sel',el.dataset.id===st.sel));
+ else list.querySelectorAll('.lrow').forEach(el=>el.classList.toggle('sel',el.dataset.id===st.sel));
+ renderInfo();if(st.viewer)showViewer();keepVisible();
+}
+function keepVisible(){
+ const box=viewOf()==='icons'?grid:list,el=box.querySelector('[data-id="'+st.sel+'"]');if(!el)return;
+ const top=el.offsetTop,bot=top+el.offsetHeight,pad=viewOf()==='list'?30:8;
+ if(top-pad<box.scrollTop)box.scrollTop=top-pad;else if(bot+8>box.scrollTop+box.clientHeight)box.scrollTop=bot+8-box.clientHeight;
+}
+function renderKeys(){
+ const k=st.mode==='images'
+  ?[['← → ↑ ↓','move'],['P','Pick'],['X','Reject'],['U','Unmark'],['Space / double-click','viewer'],['Esc','back to the grid'],['J','embedded ⇄ RAW'],['Z / click','100%'],['⌘Z','Undo'],['⌘⌫','Trash']]
+  :[['← → ↑ ↓','move'],['letters','type-to-select'],['Space','viewer'],['Esc','close it'],['double-click','open in Preview'],['Return','Rename'],['⌘⌫','Trash'],['⌘Z','Undo']];
+ $('#keys').innerHTML='<span class="tag" style="width:100%">'+(st.mode==='images'?'Images mode keys':'Files mode keys')+'</span>'+k.map(([a,b])=>'<span>'+a.split(' / ').map(x=>'<kbd>'+x+'</kbd>').join(' / ')+' '+b+'</span>').join('');
+}
+
+// ---------- actions ----------
+let toastT=null;function toast(m){if(!m)return;toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove('show'),1900)}
+function move(dx,dy){
+ const es=st.viewer?(st.mode==='images'?picEntries():entries().filter(e=>e.t==='pic'||e.t==='jpg')):entries();if(!es.length)return;
+ let i=es.findIndex(e=>e.id===st.sel);if(i<0)i=0;
+ if(dy&&!st.viewer){if(viewOf()==='icons'){const cells=[...grid.querySelectorAll('.cell')];const t0=cells[0]?.offsetTop;let cols=cells.filter(c=>c.offsetTop===t0).length||1;i+=dy*cols}else i+=dy}
+ else i+=dx;
+ i=Math.max(0,Math.min(es.length-1,i));st.sel=es[i].id;updateSel();
+}
+function mark(m){
+ const e=curEntry();if(!e)return;
+ if(e.t!=='pic'){toast('Only pictures take Pick and Reject');return}
+ const p=e.p,prev=p.mark;const next=m==='unmark'?null:m;if(prev===next){if(opt.advance)advance();return}
+ p.mark=next;st.undo.push({t:'mark',id:p.id,prev});
+ toast(next?'Tagged “'+(next==='pick'?'Pick':'Reject')+'” · ⌘Z undoes':'Tag taken off · ⌘Z undoes');
+ const stillShown=entries().some(x=>x.id===p.id);
+ if(opt.advance||!stillShown)advance(p.id);
+ render();
+}
+function advance(fromId){
+ const order=pics.slice().sort((a,b)=>a.taken-b.taken);const shown=new Set(picEntries().map(e=>e.id));
+ let i=order.findIndex(p=>p.id===(fromId||st.sel));
+ for(let k=i+1;k<order.length;k++)if(shown.has(order[k].id)){st.sel=order[k].id;return}
+ for(let k=i-1;k>=0;k--)if(shown.has(order[k].id)){st.sel=order[k].id;return}
+}
+function trash(){
+ const e=curEntry();if(!e)return;if(e.t!=='pic'){toast('Moves “'+e.name+'” to the Trash');return}
+ const idx=pics.indexOf(e.p);advance(e.p.id);if(st.sel===e.p.id)st.sel=null;
+ pics.splice(idx,1);st.undo.push({t:'trash',items:[e.p],idx:[idx]});toast('Moved “'+e.name+'” to the Trash · ⌘Z puts it back');
+ if(!pics.length)closeViewer();render();
+}
+function undo(){
+ const u=st.undo.pop();if(!u){toast('Nothing to undo');return}
+ if(u.t==='mark'){const p=pics.find(x=>x.id===u.id);if(p){p.mark=u.prev;st.sel=p.id}toast('Undo Tags of “'+(p?p.name:'')+'”')}
+ else{u.items.forEach((p,k)=>pics.splice(Math.min(u.idx[k],pics.length),0,p));
+  if(u.dest==='rej'){const f=folders.find(f=>f.name==='_Rejected');if(f){f.count-=u.items.length;if(f.count<=0)folders=folders.filter(x=>x!==f)}}
+  st.sel=u.items[0].id;toast(u.t==='trash'?'Put back from the Trash':'Moved '+u.items.length+' pictures back')}
+ render();
+}
+function setRep(){const e=curEntry();if(!st.viewer||!e||e.t!=='pic')return;
+ if(e.p.kind!=='CR3'){toast('Only a RAW has an embedded preview and a RAW to switch between');return}
+ clearTimeout(repTimer);const img=$('#vimg'),rep=$('#vRep');
+ if(st.rep==='raw'||st.rep==='busy'){st.rep='embedded';rep.className='rep';rep.innerHTML='Embedded JPEG · '+e.p.ex.dims[0]+' × '+e.p.ex.dims[1];img.style.filter='contrast(1.12) saturate(1.2)'}
+ else{st.rep='raw';rep.className='rep raw';rep.innerHTML='RAW · Core Image';img.style.filter='contrast(.94) saturate(.92) brightness(1.03)'}}
+function zoomAt(px,py){const img=$('#vimg'),stg=$('#vstage');st.zoom=!st.zoom;
+ if(st.zoom){img.style.transformOrigin=(px*100)+'% '+(py*100)+'%';img.style.transform='scale(2.6)';stg.classList.add('zoomed');$('#vZoom').textContent='100%'}
+ else{img.style.transform='';stg.classList.remove('zoomed');$('#vZoom').textContent='Fit'}}
+function typeSelect(ch){const now=Date.now();if(now-st.typedAt>900)st.typed='';st.typed+=ch.toLowerCase();st.typedAt=now;
+ const es=entries();const hit=es.find(e=>e.name.toLowerCase().startsWith(st.typed));
+ if(hit){st.sel=hit.id;updateSel()}toast('Type-to-select: “'+st.typed+'”'+(hit?'':' (no match)'))}
+
+// ---------- events ----------
+win.addEventListener('mousedown',()=>win.focus({preventScroll:true}));
+win.addEventListener('keydown',ev=>{
+ if(!$('#sheet').hidden){if(ev.key==='Escape'){$('#sheet').hidden=true;ev.preventDefault()}if(ev.key==='Enter'){doMove();ev.preventDefault()}return}
+ const k=ev.key,meta=ev.metaKey||ev.ctrlKey;
+ if(meta&&(k==='z'||k==='Z')){undo();ev.preventDefault();return}
+ if(meta&&k==='Backspace'){trash();ev.preventDefault();return}
+ if(meta)return;
+ if(k==='ArrowLeft'){move(-1,0)}else if(k==='ArrowRight'){move(1,0)}
+ else if(k==='ArrowUp'){st.viewer&&st.mode==='images'?move(-1,0):move(0,-1)}else if(k==='ArrowDown'){st.viewer&&st.mode==='images'?move(1,0):move(0,1)}
+ else if(k===' '){if(!st.viewer)openViewer()}
+ else if(k==='Escape'){if(st.viewer)closeViewer()}
+ else if(k==='Enter'){const e=curEntry();if(e)toast('Return renames “'+e.name+'”, in both modes (question 2)')}
+ else if(st.mode==='images'&&(k==='p'||k==='P'))mark('pick');
+ else if(st.mode==='images'&&(k==='x'||k==='X'))mark('reject');
+ else if(st.mode==='images'&&(k==='u'||k==='U'))mark('unmark');
+ else if(st.mode==='images'&&(k==='j'||k==='J')){st.viewer?setRep():toast('J switches embedded ⇄ RAW in the viewer')}
+ else if(st.mode==='images'&&(k==='z'||k==='Z')){st.viewer?zoomAt(.5,.5):toast('Z zooms to 100% in the viewer')}
+ else if(st.mode==='files'&&k.length===1&&/[\w.\-]/.test(k)){if(!st.viewer)typeSelect(k)}
+ else return;
+ ev.preventDefault();
+});
+function pick(target){const el=target.closest('[data-id]');return el?el.dataset.id:null}
+grid.addEventListener('click',ev=>{const id=pick(ev.target);if(id){st.sel=id;updateSel()}});
+list.addEventListener('click',ev=>{const id=pick(ev.target);if(id){st.sel=id;updateSel()}});
+function dbl(ev){const id=pick(ev.target);if(!id)return;st.sel=id;const e=curEntry();
+ if(st.mode==='images'||e.t==='folder')openViewer();
+ else if(e.t==='other')toast('Opens '+e.name+' in its app');
+ else toast('Opens “'+e.name+'” in Preview, its app. In Images, a double-click opens the viewer')}
+grid.addEventListener('dblclick',dbl);list.addEventListener('dblclick',dbl);
+$('#strip').addEventListener('click',ev=>{const id=pick(ev.target);if(id){st.sel=id;updateSel()}});
+$('#vimg').addEventListener('click',ev=>{const r=ev.target.getBoundingClientRect();if(st.zoom){zoomAt(.5,.5)}else zoomAt((ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height)});
+$('#vPrev').onclick=()=>move(-1,0);$('#vNext').onclick=()=>move(1,0);$('#vClose').onclick=closeViewer;
+$('#mFiles').onclick=()=>{st.mode='files';render();toast('Files mode: everything shown, letters type-to-select')};
+$('#mImages').onclick=()=>{st.mode='images';const e=curEntry();if(!e){const j=st.sel&&st.sel.startsWith('j')?st.sel.slice(1):null;st.sel=j||(picEntries()[0]||{}).id}render();toast('Images mode: P, X and U triage, double-click opens the viewer')};
+$('#vIcons').onclick=()=>{if(st.mode==='images')return;st.view='icons';render()};
+$('#vList').onclick=()=>{if(st.mode==='images'){toast('Images keeps the grid; the List is one click away in Files');return}st.view='list';render()};
+fbar.addEventListener('click',ev=>{const b=ev.target.closest('[data-f]');if(b){st.filter=b.dataset.f;if(!picEntries().some(e=>e.id===st.sel)){const f=picEntries()[0];if(f)st.sel=f.id}render();return}
+ if(ev.target.closest('#moveRej')){const n=counts().reject;if(!n)return;$('#shTitle').textContent='Move '+n+' rejected picture'+(n>1?'s':'');$('#sheet').hidden=false;win.focus({preventScroll:true})}});
+$('#shCancel').onclick=()=>{$('#sheet').hidden=true};
+function doMove(){const rej=pics.filter(p=>p.mark==='reject');if(!rej.length){$('#sheet').hidden=true;return}
+ const dest=$('#dRej').checked?'rej':'trash';const idx=rej.map(p=>pics.indexOf(p));
+ if(rej.some(p=>p.id===st.sel)){advance(st.sel);if(rej.some(p=>p.id===st.sel))st.sel=null}
+ for(let k=idx.length-1;k>=0;k--)pics.splice(idx[k],1);
+ if(dest==='rej'){let f=folders.find(f=>f.name==='_Rejected');if(!f){f={id:'f_rej',name:'_Rejected',count:0};folders.push(f)}f.count+=rej.length}
+ st.undo.push({t:'move',items:rej,idx,dest});$('#sheet').hidden=true;
+ if(st.filter==='reject')st.filter='all';if(!st.sel&&pics[0])st.sel=pics[0].id;
+ toast('Moved '+rej.length+' pictures to '+(dest==='rej'?'“_Rejected”':'the Trash')+' · ⌘Z puts them back');render()}
+$('#shGo').onclick=doMove;
+$('#optAdvance').onchange=ev=>{opt.advance=ev.target.checked};
+$('#optRep').onchange=ev=>{opt.rep=ev.target.value;if(st.viewer)showViewer()};
+$('#optGrey').onchange=ev=>{opt.grey=ev.target.checked;render()};
+
+st.sel=imageEntries().find(e=>e.t==='pic').id;
+render();
+})();
+</script>

@@ -1,0 +1,434 @@
+<title>File Trail Quick Filters</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column; a live window with the filter strip across three folders, a live Settings → Shortcuts pane that drives its tag keys, then how it behaves and what is left to decide. */
+:root{
+  --bg:#f4f5f7; --surface:#ffffff; --fg:#1b1d21; --muted:#5b616c; --line:#dcdfe5; --soft:#eceef2;
+  --accent:#0a63d6; --accent-soft:rgba(10,99,214,.13); --good:#278a3d; --bad:#cf3038; --warn:#a86400;
+  --win:#ffffff; --win-side:#f0f1f4; --win-bar:#e9eaee; --win-line:#d3d6dc; --win-fg:#1d1d1f; --win-muted:#6e6e73; --win-hover:rgba(128,128,128,.13);
+  --kbd:#ffffff; --kbd-line:#c9ccd3; --shadow:0 18px 50px rgba(20,25,35,.16),0 2px 6px rgba(20,25,35,.08);
+  --t-green:#34c759; --t-red:#ff3b30; --t-orange:#ff9500; --t-yellow:#ffcc00; --t-blue:#007aff; --t-purple:#af52de; --t-gray:#8e8e93;
+  --sans:"IBM Plex Sans",-apple-system,"Helvetica Neue",Arial,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --mac:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.22); --good:#46b35c; --bad:#ef5a61; --warn:#e0a040;
+  --win:#1e1e20; --win-side:#252528; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e; --win-hover:rgba(255,255,255,.07);
+  --kbd:#2a2c31; --kbd-line:#44474f; --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.22); --good:#46b35c; --bad:#ef5a61; --warn:#e0a040;
+  --win:#1e1e20; --win-side:#252528; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e; --win-hover:rgba(255,255,255,.07);
+  --kbd:#2a2c31; --kbd-line:#44474f; --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--sans);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 80px}
+.wrap{max-width:1060px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
+.col{max-width:760px}
+h1{font-size:34px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:22px;line-height:1.25;margin:0 0 10px;font-weight:600;text-wrap:balance}
+h3{font-size:16px;margin:16px 0 6px;font-weight:600}
+p{margin:0 0 12px}
+.lede{font-size:17px;color:var(--muted);margin-top:10px}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+kbd{font:500 12px/1 var(--mono);background:var(--kbd);border:1px solid var(--kbd-line);border-bottom-width:2px;border-radius:5px;padding:3px 6px;white-space:nowrap;color:var(--fg)}
+code{font:13px var(--mono);background:var(--soft);padding:1px 5px;border-radius:4px}
+section{border-top:1px solid var(--line);padding-top:26px}
+ul{margin:0 0 12px;padding-left:20px} li{margin:5px 0}
+.hint{font-size:13.5px;color:var(--muted);margin:8px 0 0}
+.pill{display:inline-block;font:500 11px/1 var(--mono);padding:4px 7px;border-radius:999px;border:1px solid currentColor;margin-right:4px;vertical-align:1px}
+.pill.ask{color:var(--warn)} .pill.rec{color:var(--good)}
+.qs{display:grid;gap:10px;counter-reset:q;padding:0;list-style:none}
+.qs li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px 46px;position:relative;margin:0}
+.qs li::before{counter-increment:q;content:counter(q);position:absolute;left:14px;top:12px;font:600 13px/22px var(--mono);width:22px;height:22px;text-align:center;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table.doc{border-collapse:collapse;width:100%;min-width:600px;font-size:14px}
+table.doc th,table.doc td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+table.doc th{font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--soft)}
+table.doc tr:last-child td{border-bottom:0}
+
+/* ---------- window ---------- */
+.stage{overflow-x:auto;padding:6px 4px 16px;margin:0 -4px}
+.win{width:1000px;height:560px;background:var(--win);border:1px solid var(--win-line);border-radius:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;position:relative;font:13px/1.35 var(--mac);color:var(--win-fg);user-select:none;outline:none}
+.win:focus-visible{box-shadow:var(--shadow),0 0 0 3px var(--accent-soft)}
+.tb{height:46px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--win-bar);border-bottom:1px solid var(--win-line);flex:none}
+.lights{display:flex;gap:8px;margin-right:8px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.ttl{font-weight:600}
+.grow{flex:1}
+.tbtn2{all:unset;cursor:pointer;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--win-line);background:var(--win);display:flex;align-items:center;gap:6px;font-size:12px}
+.tbtn2.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tbtn2 svg{width:14px;height:14px}
+.tbtn2:focus-visible{outline:2px solid var(--accent)}
+.fakesearch{width:150px;height:28px;border-radius:999px;background:var(--win);border:1px solid var(--win-line);color:var(--win-muted);display:flex;align-items:center;padding:0 10px;font-size:12px}
+.body{flex:1;display:flex;min-height:0}
+.side{width:200px;background:var(--win-side);border-right:1px solid var(--win-line);flex:none;overflow-y:auto;padding:8px}
+.side h6{margin:8px 8px 3px;font:600 11px var(--mac);color:var(--win-muted)}
+.side .it{all:unset;cursor:pointer;padding:4px 8px;border-radius:6px;display:flex;gap:7px;align-items:center;width:100%;box-sizing:border-box}
+.side .it:hover{background:var(--win-hover)}
+.side .it.on{background:rgba(128,128,128,.22)}
+.side .it svg{width:14px;height:14px;color:var(--accent);flex:none}
+.side .it:focus-visible{outline:2px solid var(--accent)}
+.content{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.grid{flex:1;overflow-y:auto;padding:10px;display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px}
+.cell{width:104px;padding:6px 4px;border-radius:8px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:default}
+.cell.sel{background:var(--accent-soft)}
+.cell.sel .nm{background:var(--accent);color:#fff;border-radius:4px;padding:0 5px}
+.cell .bx{width:88px;height:70px;display:flex;align-items:center;justify-content:center}
+.cell img{max-width:88px;max-height:70px;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.3);display:block}
+.cell .nm{font-size:11.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell .dots{height:8px;display:flex;gap:2px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.dot.hollow{background:transparent!important;border:1.5px solid var(--t-gray)}
+.dot.none{background:transparent!important;border:1.5px dashed var(--t-gray)}
+.docic{width:44px;height:56px;border:1.5px solid var(--win-muted);border-radius:4px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;font:600 9px var(--mono);color:var(--win-muted);background:var(--win)}
+.foldic{width:62px;height:50px;color:#5aa7f0}
+.emptybox{width:100%;margin:24px 8px 0;padding:18px;border:1px dashed var(--win-line);border-radius:10px;text-align:center;color:var(--win-muted);font-size:12.5px;line-height:1.5}
+.emptybox b{color:var(--win-fg);display:block;font-size:13.5px;margin-bottom:2px}
+.lnk{all:unset;cursor:pointer;color:var(--accent);font-size:12px}
+.lnk:focus-visible{outline:2px solid var(--accent);border-radius:3px}
+.status{height:28px;border-top:1px solid var(--win-line);display:flex;align-items:center;gap:10px;padding:0 12px;font-size:12px;color:var(--win-muted);flex:none}
+.status b{color:var(--win-fg);font-weight:600}
+.status .on{color:var(--accent)}
+.strip{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--win-line);flex:none;position:relative;background:var(--win)}
+.menu{all:unset;cursor:pointer;display:flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;border:1px solid var(--win-line);font-size:12px;white-space:nowrap;max-width:200px}
+.menu span.t{overflow:hidden;text-overflow:ellipsis}
+.menu.on{border-color:var(--accent);background:var(--accent-soft)}
+.menu.miss{border-style:dashed}
+.menu svg{width:9px;height:9px;flex:none}
+.menu:focus-visible{outline:2px solid var(--accent)}
+.slab{font-size:11px;color:var(--win-muted);margin-right:2px}
+.namef{flex:1 1 150px;min-width:110px;max-width:230px;height:24px;border:1px solid var(--win-line);border-radius:6px;display:flex;align-items:center;gap:5px;padding:0 7px;font-size:12px;overflow:hidden;white-space:nowrap}
+.namef.has{border-color:var(--accent)}
+.namef svg{width:12px;height:12px;color:var(--win-muted);flex:none}
+.namef .ph{color:var(--win-muted)}
+.namef .nt{overflow:hidden;text-overflow:ellipsis}
+.namef .nn{margin-left:auto;font:10.5px var(--mono);color:var(--win-muted)}
+.seg2{display:flex;border:1px solid var(--win-line);border-radius:6px;overflow:hidden;flex:none}
+.seg2 button{all:unset;cursor:pointer;padding:2px 7px;font-size:11.5px}
+.seg2 button.on{background:var(--accent);color:#fff}
+.vsep{width:1px;align-self:stretch;background:var(--win-line);margin:0 4px;flex:none}
+.pinb{all:unset;cursor:pointer;width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--win-muted);flex:none}
+.pinb:hover{background:var(--win-hover);color:var(--accent)}
+.pinb svg{width:13px;height:13px}
+.nchip{display:flex;align-items:center;gap:4px;padding:2px 4px 2px 8px;border-radius:6px;border:1px solid var(--accent);background:var(--accent-soft);font-size:12px;white-space:nowrap;max-width:150px}
+.nchip span{overflow:hidden;text-overflow:ellipsis}
+.nchip button{all:unset;cursor:pointer;width:14px;height:14px;display:flex;align-items:center;justify-content:center;color:var(--win-muted);border-radius:50%}
+.nchip button:hover{background:var(--win-hover)}
+.nchip .nchipb{width:auto;height:auto;border-radius:4px;color:var(--win-fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;padding:0 2px}
+.tbtn2.icon{width:28px;padding:0;justify-content:center}
+.cin{width:100%;font:13px var(--mac);padding:4px 7px;border:1px solid var(--win-line);border-radius:6px;background:var(--win);color:var(--win-fg)}
+.cin:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.pop{position:absolute;top:36px;background:var(--win);border:1px solid var(--win-line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:5px;z-index:6;min-width:230px;max-height:380px;overflow-y:auto}
+.pop .g{font:600 10.5px var(--mac);color:var(--win-muted);padding:6px 8px 2px;text-transform:uppercase;letter-spacing:.04em}
+.pop .r{display:flex;gap:8px;align-items:center;padding:4px 8px;border-radius:6px;cursor:pointer}
+.pop .r:hover{background:var(--win-hover)}
+.pop .r .ck{width:12px;color:var(--accent);font-weight:700}
+.pop .r .lb{flex:1;white-space:nowrap}
+.pop .r.zero .lb{color:var(--win-muted)}
+.pop .r .k{font:10.5px var(--mono);color:var(--win-muted)}
+.pop .sep{height:1px;background:var(--win-line);margin:4px 6px}
+.cnt{font:11px var(--mono);color:var(--win-muted);background:var(--win-hover);border-radius:999px;padding:1px 7px;min-width:26px;text-align:center}
+.toast{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);background:rgba(40,40,44,.92);color:#fff;padding:7px 14px;border-radius:10px;font:12.5px var(--mac);z-index:20;opacity:0;transition:opacity .15s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+
+/* ---------- settings ---------- */
+.set{width:760px;height:auto;min-height:0}
+.set .tb{justify-content:center}
+.setbody{padding:16px 22px 18px;font-size:13px}
+.setbody h5{margin:0 0 2px;font-size:13px}
+.setbody .note{color:var(--win-muted);font-size:12px;margin:0 0 10px;line-height:1.45}
+.stbl{width:100%;border-collapse:collapse;border:1px solid var(--win-line);border-radius:8px;overflow:hidden}
+.stbl td,.stbl th{padding:5px 10px;border-bottom:1px solid var(--win-line);text-align:left;font-size:12.5px}
+.stbl th{font-weight:600;color:var(--win-muted);font-size:11.5px;background:var(--win-side)}
+.stbl tr:last-child td{border-bottom:0}
+.stbl select{font:12.5px var(--mac);background:var(--win);color:var(--win-fg);border:1px solid var(--win-line);border-radius:6px;padding:2px 4px;min-width:150px}
+.rec{all:unset;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:96px;height:22px;border:1px solid var(--win-line);border-radius:6px;font:12px var(--mono);padding:0 8px;background:var(--win)}
+.rec.listen{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.rec.none{color:var(--win-muted);font-family:var(--mac)}
+.rec:focus-visible{outline:2px solid var(--accent)}
+.clr{all:unset;cursor:pointer;color:var(--win-muted);padding:0 4px}
+.setopt{display:flex;gap:8px;align-items:center;margin-top:12px}
+.err{color:var(--bad);font-size:12px;min-height:18px;margin-top:6px}
+</style>
+
+<div class="wrap">
+  <header class="col">
+    <div class="eyebrow">File Trail · proposal · 29 Nov 2026 · revision 4</div>
+    <h1>File Trail Quick Filters</h1>
+    <p class="lede">One bar at the top of the pane, for the typed name and the chosen filters, opened with <kbd>⇧⌘F</kbd>. Every group is a menu filled from the folder on screen. The chosen filters stay as you move between folders; the typed name ends with its folder unless you add it to the filters. Tag keys are set in Settings, for any tag.</p>
+  </header>
+
+  <div>
+    <div class="tag" style="font:500 11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Live mock. Click inside and type <code>img</code>, then Add to Filters (the funnel with +) and click the chip to edit it. Try Tags ▸ Green and <kbd>⌥1</kbd> on a picture. Hide the bar with the toolbar's funnel or <kbd>⇧⌘F</kbd>, then type <code>inv</code> and press <kbd>Esc</kbd>.</div>
+    <div class="stage"><div class="win" id="win" tabindex="0"></div></div>
+  </div>
+
+  <section class="col">
+    <h2>One bar: the name on the left, the filters on the right</h2>
+    <p>Reading left to right: what you are typing now, then what you chose to keep. The two have different lifetimes, and that difference answers the pinning question.</p>
+    <ul>
+      <li><b>The typed name is for this folder only, as today.</b> Typing in the list fills the field at the left (it still has no caret, the arrows still move the selection, <kbd>⌥⌫</kbd> takes a word back, <kbd>⇧Space</kbd> types a space). Leaving the folder ends it; <kbd>Esc</kbd> clears it. It matches folders too, so typing "doc" and pressing Return goes into Documents.</li>
+      <li><b>That last case is why the name can't be kept by default.</b> If the typed name stayed on, you would type "doc", go into Documents, and find it filtered by "doc", nearly empty. Typing to find a folder and go in is the commonest use of the filter, so the typed name has to end with its folder.</li>
+      <li><b>Add to Filters keeps it.</b> The funnel-with-plus beside the field moves the text into a chip, "Name is “img”", among Tags, Kind and the rest. From then on it follows their rule: on in every folder while the bar is shown, removed with its ✕ or Clear. The name was never "pinned" in place, it joins the filters, so the command is named for that. Today's Pin Filter command becomes Add to Filters, so a key set for it keeps working.</li>
+      <li><b>Adding it changes nothing on screen.</b> The chip matches folders exactly as the typed name did, so nothing reappears. Today's pinned filter shows every folder, which looked as if the filter had broken; that rule goes. A folder whose name doesn't match is reached by the sidebar, the path bar, Back or Go To. The other filters still leave folders showing (below).</li>
+      <li><b>A name filter can be edited.</b> Click the chip: its text, Fuzzy or Contains, and Matches or Doesn't match, the one thing typing can't do (hide every "copy", every <code>._</code> file). Several chips are allowed, and all of them must hold.</li>
+      <li><b>Typing opens the whole bar</b>, the same bar in the same place, with no short version to learn. It closes again when the typed name ends (<kbd>Esc</kbd>, or leaving the folder) if typing is all that opened it. Once you choose something in it, or if you opened it with <kbd>⇧⌘F</kbd> or the toolbar, it stays until you hide it.</li>
+      <li><b><kbd>Esc</kbd> clears only the typed name.</b> With a menu open it closes the menu first. It never clears the chosen filters, so a key pressed to drop a typo can't wipe a culling set. Clear and <kbd>⇧⌘F</kbd> do that.</li>
+      <li><b>The foot of the list is free again.</b> The bar at the bottom, with its pin and ✕, goes.</li>
+      <li><b>The bar never takes a second line.</b> One name filter shows as its chip. Two or more become one menu, "Names · 3", listing each to edit or remove, as the other groups do. In a narrow pane the bar gives way in this order: a button with several values shows only its group's name and count; the name field shrinks to its smallest; then the menus fold into one, "Filters · 4", with each group inside. Clear stays last on the row while anything filters.</li>
+    </ul>
+  </section>
+
+  <section class="col">
+    <h2>How the strip behaves</h2>
+    <h3>Every group is a menu, Tags too</h3>
+    <p>Tags, Kind, Date and Extension each open a menu with a checkmark and a count for every value. A button shows what is chosen: one value by name (with a tag's dot), several as "Tags · 2" with their dots. A tag menu with many tags scrolls. Its rows show each tag's key, so the keys can be learned there.</p>
+    <h3>The values come from the folder on screen</h3>
+    <ul>
+      <li><b>Each menu lists what is here:</b> the tags the items in this folder have (plus "No Tags"), the kinds and extensions present, and the date groups that have items. It is not every tag on the Mac.</li>
+      <li><b>Counts are taken with the other groups applied</b>, so Tags ▸ Green shows how many green items are left once Kind ▸ Pictures is chosen.</li>
+      <li><b>A value you chose stays listed even where nothing has it</b>, with a count of 0 under "Not in this folder", so you can always see it and take it off.</li>
+      <li><b>Kind uses the app's own kinds</b> (Settings → Previews': Pictures, Movies, PDFs, Documents, Spreadsheets, Text, Source code…), plus Folders. <b>Date uses Group By's groups</b> (Today, Previous 7 Days, Previous 30 Days, then months and years). Nothing new to learn.</li>
+      <li>Everything comes from what the read-ahead decision already reads for the folder on screen, tags included. Nothing opens a file.</li>
+    </ul>
+    <h3>Shown is on everywhere, hidden is off</h3>
+    <ul>
+      <li><b>View ▸ Show Filters, <kbd>⇧⌘F</kbd></b>, and a funnel in the toolbar with no text, as the toolbar's other symbol buttons have. Show Last Search Results gives up <kbd>⇧⌘F</kbd> and has no key until one is set in Settings → Shortcuts; it stays in the Go menu and the palette.</li>
+      <li><b>It is the pane's.</b> With two panes, each has its own bar and choices, kept with the tab, in tab views and at quit, like the pane's view.</li>
+      <li><b>While shown, the choices stay as you change folders</b>, by any route (sidebar, Back, path bar, Go To), and over the pane's search results too.</li>
+      <li><b>Hiding keeps the choices; only Clear empties them.</b> Hidden, nothing filters. Shown again, by <kbd>⇧⌘F</kbd>, the toolbar or by typing, the same choices come back, in sight in the bar. A bar opened by typing that brings choices back counts as one with something chosen, so it stays after <kbd>Esc</kbd>. The choices are kept with the pane, in its tab and at quit.</li>
+      <li><b>The typed name narrows within what the filters leave</b>, and ends with its folder (above).</li>
+      <li><b>Folders show whatever Tags, Date and Extension say</b>, so you can walk the tree; only a name, typed or added, and Kind chosen without Folders hide them. With Kind ▸ Folders chosen, folders are filtered by Tags and Date too (to find the green folders).</li>
+    </ul>
+    <h3>A folder where nothing matches</h3>
+    <p>The strip doesn't let go by itself: a filter that switches off on its own is worse than one that shows nothing. The pane shows the folders (still walkable) and a note in the list's place, "Nothing in Invoices 2026 matches the filters. 9 items are hidden.", with Clear Filters. A chosen value missing here has a dashed border. The status bar says "0 of 9 shown · filtered". Try Tags ▸ Green, then open filetrail in the mock.</p>
+    <h3>Camera and Lens: later, with the EXIF work</h3>
+    <p>Leave them out of this first cut. They come with Date Taken, the EXIF rows in Info and the viewer's RAW work, because they need what that work reads. When they come, they show only where the folder has pictures (known from the extensions, which costs nothing) or where one is already chosen. They are read when their menu first opens, a spinner in the menu while it reads. Files kept only in iCloud are skipped and counted as "Not downloaded", never downloaded by a filter.</p>
+  </section>
+
+  <section>
+    <div class="col">
+      <h2>Tag keys: Settings → Shortcuts → Tags</h2>
+      <p>Tags are the user's, so the keys can't be fixed rows for fixed tags. They work the way Tab View 1–5 already do: fixed slots, Tag Key 1 to 9, each pointing at a tag you choose. The command table, the palette, Help and Settings all handle slots like that today. Change a slot here, and the mock window above uses it at once.</p>
+    </div>
+    <div class="stage"><div class="win set" id="settings"></div></div>
+  </section>
+
+  <section class="col">
+    <h2>How a tag key works</h2>
+    <ul>
+      <li><b>Set only in Settings → Shortcuts → Tags.</b> Every slot starts empty, as Finder has no tag keys. The bar's Tags menu and the Tags… popover end with a line, "Keys for tags are set in Settings → Shortcuts → Tags…", which opens Settings there.</li>
+      <li><b>Each tag's menu row shows its key</b>, in the Tags… popover, the bar's Tags menu and the File menu's tag row. The palette lists "Toggle Tag: Green" by the tag's name, as it lists tab views by theirs.</li>
+      <li><b>A key needs ⌥, ⌃ or ⌘.</b> A bare letter or digit is refused while recording, with the reason: plain letters start the filter.</li>
+      <li><b>It toggles by the color row's rule:</b> if every selected item has the tag, it comes off them all; otherwise it goes on those without it. Each press is one Undo.</li>
+      <li><b>"After a tag key, select the next item"</b> sits under the slots: off at first in the app, on in this mock. On, culling is one key per picture, in the list, the grid, Previews and the viewer.</li>
+      <li><b>A slot keeps the tag's name and color.</b> A tag lives on the files that have it: each file holds its tags' names and colors, and any app may write a new name, which Finder then shows. So a slot whose tag no item has any more (renamed or removed in Finder) says "Not in use", and its key still puts it on, in the color it was saved with.</li>
+    </ul>
+  </section>
+
+  <section class="col">
+    <h2>Left for you to decide</h2>
+    <ol class="qs">
+      <li><b>Search results use the same bar.</b> Their filter field leaves the results bar for the top bar: one filter that looks and works the same over a folder and over results, and the Tags, Kind, Date and Extension menus narrow results too. The search field still finds; the bar narrows what was found without walking the disk again. <span class="pill rec">I'd say yes</span></li>
+      <li><b>The bar goes against two dropped items.</b> "Kind chips in the filter" (Previews) and "no chip row" (Search). Both were dropped for the typed filter and the search field; the bar is a control of its own. They would be written up as replaced, with that reason.</li>
+    </ol>
+  </section>
+
+  <section class="col">
+    <h2>Settled earlier</h2>
+    <div class="tablebox"><table class="doc">
+      <thead><tr><th style="width:30%">What</th><th>As agreed</th></tr></thead>
+      <tbody>
+        <tr><td>Plain <kbd>←</kbd> <kbd>→</kbd> in the viewer</td><td>Previous and next file, for every kind. <kbd>↑</kbd> <kbd>↓</kbd> and the page keys move within a file; <kbd>⌥←</kbd> <kbd>⌥→</kbd> are the file's sideways movement (a movie's 5 s, a wide picture). In Edit, the caret.</td></tr>
+        <tr><td>Info panel order</td><td>General, Dates, then the item's own section (Image, Movie, Sound, Document…), then Sharing &amp; Permissions and the rest</td></tr>
+        <tr><td>Tag keys</td><td>Set only in Settings → Shortcuts → Tags, every slot empty at first; the Tags menus point there. A key may put on a tag no item has any more, as tags live on the files</td></tr>
+        <tr><td>Folders</td><td>Kind ▸ Folders filters folders by Tags and Date; otherwise only a name hides folders</td></tr>
+        <tr><td>The bar's key and button</td><td><kbd>⇧⌘F</kbd> shows and hides it; Show Last Search Results loses that default. The toolbar's funnel has no text</td></tr>
+        <tr><td>The typed name</td><td>In the bar's left end, for this folder only. Add to Filters (not Pin) makes it a chip that keeps it, matches folders as typing did, and can be edited and negated</td></tr>
+        <tr><td>Opening and closing</td><td>Typing opens the whole bar; it closes when the name ends if typing alone opened it and nothing is chosen. <kbd>Esc</kbd> clears only the name. Hiding turns the filters off and keeps them; Clear empties them</td></tr>
+        <tr><td>Filtering</td><td>The strip (C). The sidebar (A) and tokens in the filter bar (B) were weighed and not taken. A filters the window, not the pane. B is hard to discover and needs the filter to become a text field</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<script>
+(function(){
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// ---------- pictures ----------
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hx(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]}
+function mix(a,b,t){const A=hx(a),B=hx(b);return'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')'}
+const PALS=[{sky:['#24345f','#c9746a','#f6c49a'],sun:'#ffe0b0',earth:['#c99a6b','#9b6b45','#6b4630']},{sky:['#4f86d0','#9fc8ef','#efe4cc'],sun:'#fff6dc',earth:['#d6ae84','#a97a52','#74503a']},{sky:['#3b2150','#b9567a','#f2a25a'],sun:'#ffd27a',earth:['#a8775a','#7b4f3d','#4b2f2a']},{sky:['#2f6fc0','#8fbfec','#e6f1fb'],sun:'#ffffff',earth:['#e0bd92','#b98d63','#86603f']}];
+const BC=[['#e63946','#f1c40f'],['#2a9d8f','#e9c46a'],['#f4a261','#264653'],['#8e44ad','#f39c12']];
+function photo(seed,pal,portrait){const c=document.createElement('canvas');c.width=portrait?120:180;c.height=portrait?180:120;const w=c.width,h=c.height,x=c.getContext('2d'),r=rng(seed),p=PALS[pal];
+ const g=x.createLinearGradient(0,0,0,h*.8);g.addColorStop(0,p.sky[0]);g.addColorStop(.6,p.sky[1]);g.addColorStop(1,p.sky[2]);x.fillStyle=g;x.fillRect(0,0,w,h);
+ const sx=w*(.2+r()*.6),sy=h*(.25+r()*.2),sr=Math.min(w,h)*.06;const rg=x.createRadialGradient(sx,sy,0,sx,sy,sr*4);rg.addColorStop(0,p.sun);rg.addColorStop(.25,p.sun+'cc');rg.addColorStop(1,p.sun+'00');x.fillStyle=rg;x.fillRect(0,0,w,h);
+ for(let L=0;L<3;L++){const base=h*(.58+L*.13),a=h*(.04+r()*.05),f1=1+r()*3,ph=r()*6;x.beginPath();x.moveTo(0,h);for(let i=0;i<=w;i+=3){x.lineTo(i,base-a*Math.sin(i/w*f1*Math.PI+ph)-a*.3*Math.sin(i/w*9+ph))}x.lineTo(w,h);x.closePath();x.fillStyle=mix(p.earth[L],p.sky[2],(2-L)*.3);x.fill();
+  if(L===0){const n=Math.floor(r()*8);for(let k=0;k<n;k++){const bx=r()*w,by=h*(.12+r()*.4),br=Math.min(w,h)*(.02+r()*.03),cs=BC[Math.floor(r()*4)];x.fillStyle=cs[0];x.beginPath();x.ellipse(bx,by,br,br*1.2,0,0,7);x.fill();x.fillStyle=cs[1];x.fillRect(bx-br*.2,by-br*1.2,br*.4,br*2.4);x.fillStyle='#3a2a1e';x.fillRect(bx-br*.2,by+br*1.4,br*.4,br*.3)}}}
+ return c.toDataURL('image/jpeg',.85)}
+
+// ---------- tags and folders ----------
+const TAGS={Green:'t-green',Red:'t-red',Orange:'t-orange',Yellow:'t-yellow',Blue:'t-blue',Purple:'t-purple',Gray:'t-gray',Print:null,Family:'t-purple',Portfolio:null,Paid:'t-green',Tax:'t-blue','To Do':'t-orange'};
+const COLORS=['Red','Orange','Yellow','Green','Blue','Purple','Gray'];
+function dot(t){if(t==='No Tags')return'<span class="dot none"></span>';const c=TAGS[t];return c?'<span class="dot" style="background:var(--'+c+')"></span>':'<span class="dot hollow"></span>'}
+const FOLD='<svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 3.5A1.5 1.5 0 0 1 2.5 2h3.6l1.5 1.5h5.9A1.5 1.5 0 0 1 15 5v7.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 12.5z"/></svg>';
+const DOWN='<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m1.5 3.5 3.5 3.5 3.5-3.5"/></svg>';
+const MAG='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>';
+const FUNPLUS='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 3h9l-3.4 4.2V11l-2.2 1.2V7.2z"/><path d="M12.5 8.5v5M10 11h5"/></svg>';
+const FUN='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 3h12l-4.5 5.5V13l-3 1.5v-6z"/></svg>';
+const DATEORDER=['Today','Yesterday','Previous 7 Days','Previous 30 Days','October','September','August','2025'];
+const KINDORDER=['Folders','Pictures','PDFs','Documents','Spreadsheets','Text','Source code','Everything else'];
+let uid=0;const mk=(o)=>Object.assign({id:'i'+(uid++),tags:[]},o);
+const FOLDERS={};
+(function(){
+ const a=[mk({name:'Exports',kind:'Folders',ext:null,day:'Previous 7 Days',tags:['Green']}),mk({name:'Receipts',kind:'Folders',ext:null,day:'Previous 30 Days'})];
+ const plan={0:['Green'],2:['Green','Portfolio'],3:['Red'],5:['Green','Print'],7:['Red'],8:['Green'],11:['Orange','Family'],12:['Red'],13:['Green','Print'],15:['Family']};
+ for(let i=0;i<16;i++){const heic=i===9||i===10||i===14,jpg=i===6,ext=heic?'HEIC':jpg?'JPG':'CR3';
+  a.push(mk({name:heic?'IMG_'+(2210+i)+'.HEIC':'IMG_'+(4801+i)+'.'+ext,kind:'Pictures',ext,day:i<5?'Previous 30 Days':'October',tags:plan[i]||[],src:photo(300+i*13,(i*3+1)%4,i%6===4)}))}
+ a.push(mk({name:'itinerary.pdf',kind:'PDFs',ext:'PDF',day:'October',tags:['Orange']}),mk({name:'visa-scan.pdf',kind:'PDFs',ext:'PDF',day:'October',tags:['Red']}),mk({name:'budget.xlsx',kind:'Spreadsheets',ext:'XLSX',day:'Previous 30 Days'}),mk({name:'notes.md',kind:'Text',ext:'MD',day:'Previous 7 Days',tags:['Print']}),mk({name:'route.gpx',kind:'Everything else',ext:'GPX',day:'October'}));
+ FOLDERS['2026-10 Cappadocia']=a;
+ FOLDERS['Invoices 2026']=[mk({name:'Q3',kind:'Folders',ext:null,day:'September'}),mk({name:'INV-2026-031.pdf',kind:'PDFs',ext:'PDF',day:'Previous 7 Days',tags:['To Do']}),mk({name:'INV-2026-030.pdf',kind:'PDFs',ext:'PDF',day:'Previous 30 Days',tags:['Paid','Tax']}),mk({name:'INV-2026-029.pdf',kind:'PDFs',ext:'PDF',day:'October',tags:['Paid']}),mk({name:'INV-2026-028.pdf',kind:'PDFs',ext:'PDF',day:'October',tags:['Paid','Tax']}),mk({name:'hours.xlsx',kind:'Spreadsheets',ext:'XLSX',day:'Today',tags:['To Do']}),mk({name:'rates.numbers',kind:'Spreadsheets',ext:'NUMBERS',day:'August'}),mk({name:'contract-acme.docx',kind:'Documents',ext:'DOCX',day:'2025',tags:['Red']}),mk({name:'contract-globex.pdf',kind:'PDFs',ext:'PDF',day:'2025'}),mk({name:'receipt-scan.heic',kind:'Pictures',ext:'HEIC',day:'Yesterday',src:photo(911,3,false)})];
+ FOLDERS['filetrail']=[mk({name:'Sources',kind:'Folders',ext:null,day:'Today'}),mk({name:'Tests',kind:'Folders',ext:null,day:'Today'}),mk({name:'docs',kind:'Folders',ext:null,day:'Yesterday'}),mk({name:'scripts',kind:'Folders',ext:null,day:'Previous 7 Days'}),mk({name:'Package.swift',kind:'Source code',ext:'SWIFT',day:'Previous 7 Days'}),mk({name:'Package.resolved',kind:'Everything else',ext:'RESOLVED',day:'Previous 7 Days'}),mk({name:'README.md',kind:'Text',ext:'MD',day:'Yesterday'}),mk({name:'CLAUDE.md',kind:'Text',ext:'MD',day:'Today'}),mk({name:'LICENSE',kind:'Text',ext:'(none)',day:'2025'})];
+})();
+const allTags=()=>{const s=new Set(COLORS);Object.values(FOLDERS).forEach(f=>f.forEach(i=>i.tags.forEach(t=>s.add(t))));return[...s]};
+
+// ---------- tag keys (shared by Settings and the window) ----------
+const slots=[{tag:'Green',key:'⌥1',code:'Digit1',mods:'alt'},{tag:'Red',key:'⌥2',code:'Digit2',mods:'alt'},{tag:'Orange',key:'⌥3',code:'Digit3',mods:'alt'},{tag:'Yellow',key:'⌥4',code:'Digit4',mods:'alt'},{tag:'Blue',key:'⌥5',code:'Digit5',mods:'alt'},{tag:'Purple',key:'⌥6',code:'Digit6',mods:'alt'},{tag:'Gray',key:'⌥7',code:'Digit7',mods:'alt'},{tag:'Print',key:'⌥P',code:'KeyP',mods:'alt'},{tag:null,key:null,code:null,mods:null}];
+const opts={advance:true};
+const keyOf=t=>{const s=slots.find(s=>s.tag===t&&s.key);return s?s.key:''};
+
+// ---------- the pane ----------
+const FACETS=[{k:'tags',label:'Tags',vals:i=>i.tags.length?i.tags:['No Tags']},{k:'kind',label:'Kind',vals:i=>[i.kind]},{k:'day',label:'Date',vals:i=>[i.day]},{k:'ext',label:'Extension',vals:i=>i.ext?[i.ext]:[]}];
+const pane={folder:'2026-10 Cappadocia',shown:true,opened:'user',sel:{tags:new Set(),kind:new Set(),day:new Set(),ext:new Set()},menu:null,menuX:0,selId:null,name:'',mode:'fuzzy',chips:[]};
+const items=()=>FOLDERS[pane.folder];
+const chosen=()=>FACETS.some(f=>pane.sel[f.k].size)||pane.chips.length>0;
+const facetsOn=()=>pane.shown&&chosen();
+const active=()=>facetsOn()||!!pane.name;
+function match(name,q,mode){name=name.toLowerCase();q=q.toLowerCase();if(mode==='contains')return name.includes(q);let i=0;for(const ch of name){if(ch===q[i])i++;if(i===q.length)return true}return i===q.length}
+function hideBar(){pane.shown=false;pane.opened=null;pane.name='';pane.menu=null}
+function nameEnded(){pane.name='';if(pane.opened==='typing'&&!chosen()){pane.shown=false;pane.opened=null}}
+function pass(it,except){
+ if(pane.name&&!match(it.name,pane.name,pane.mode))return false;
+ if(!pane.shown)return true;
+ for(const c of pane.chips){const m=match(it.name,c.text,c.mode);if(c.neg?m:!m)return false}
+ const kinds=pane.sel.kind;
+ if(it.kind==='Folders'){
+  if(!kinds.size)return true;
+  if(!kinds.has('Folders')&&except!=='kind')return false;
+  for(const f of FACETS){if(f.k===except||f.k==='ext'||f.k==='kind')continue;const s=pane.sel[f.k];if(s.size&&!f.vals(it).some(v=>s.has(v)))return false}
+  return true}
+ for(const f of FACETS){if(f.k===except)continue;const s=pane.sel[f.k];if(s.size&&!f.vals(it).some(v=>s.has(v)))return false}
+ return true}
+function counts(f){const m=new Map();items().forEach(it=>{if(it.kind==='Folders'&&f.k!=='kind'&&!pane.sel.kind.has('Folders'))return;if(!pass(it,f.k))return;f.vals(it).forEach(v=>m.set(v,(m.get(v)||0)+1))});return m}
+function present(f){const s=new Set();items().forEach(it=>f.vals(it).forEach(v=>s.add(v)));return s}
+function ordered(f,vals){const o=f.k==='day'?DATEORDER:f.k==='kind'?KINDORDER:null;return[...vals].sort((a,b)=>{if(f.k==='tags'){if(a==='No Tags')return 1;if(b==='No Tags')return-1;const ca=COLORS.indexOf(a),cb=COLORS.indexOf(b);if((ca<0)!==(cb<0))return ca<0?-1:1;return ca>=0?ca-cb:a.localeCompare(b)}return o?o.indexOf(a)-o.indexOf(b):a.localeCompare(b)})}
+
+const win=$('#win');
+let toastT;function toast(m){const t=$('.toast',win);if(!t)return;t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1800)}
+function btn(f){const s=pane.sel[f.k],here=present(f);const miss=[...s].some(v=>!here.has(v));
+ let t;if(!s.size)t=f.label;else if(s.size===1){const v=[...s][0];t=(f.k==='tags'?dot(v):'')+'<span class="t">'+esc(v==='No Tags'?'No Tags':v)+'</span>'}else t=(f.k==='tags'?[...s].slice(0,4).map(dot).join(''):'')+'<span class="t">'+f.label+' · '+s.size+'</span>';
+ return'<button class="menu'+(s.size?' on':'')+(miss?' miss':'')+'" data-menu="'+f.k+'">'+(s.size?'':'')+t+DOWN+'</button>'}
+function popHTML(f){const c=counts(f),here=present(f),s=pane.sel[f.k];
+ const row=v=>{const n=c.get(v)||0;return'<div class="r'+(n?'':' zero')+'" data-f="'+f.k+'" data-v="'+esc(v)+'"><span class="ck">'+(s.has(v)?'✓':'')+'</span>'+(f.k==='tags'?dot(v):'')+'<span class="lb">'+esc(v)+'</span>'+(f.k==='tags'&&keyOf(v)?'<span class="k">'+keyOf(v)+'</span>':'')+'<span class="cnt">'+n+'</span></div>'};
+ let h=ordered(f,here).map(row).join('');
+ const gone=[...s].filter(v=>!here.has(v));
+ if(gone.length)h+='<div class="sep"></div><div class="g">Not in this folder</div>'+gone.map(row).join('');
+ if(f.k==='tags')h+='<div class="sep"></div><div class="g" style="text-transform:none;font-weight:400">Keys for tags are set in <a href="#settings" data-gosettings style="color:var(--accent)">Settings → Shortcuts → Tags…</a></div>';
+ return'<div class="pop" style="left:'+pane.menuX+'px">'+h+'</div>'}
+function chipPop(i){const c=pane.chips[i];if(!c)return'';
+ return'<div class="pop" style="left:'+pane.menuX+'px;padding:10px 10px 8px;min-width:270px"><div class="g" style="padding:0 0 6px">Name filter</div><input class="cin" data-cin="'+i+'" value="'+esc(c.text)+'" aria-label="Name filter text">'+
+ '<div style="display:flex;gap:6px;margin-top:8px"><div class="seg2"><button data-cneg="'+i+'|0" class="'+(c.neg?'':'on')+'">Matches</button><button data-cneg="'+i+'|1" class="'+(c.neg?'on':'')+'">Doesn’t match</button></div><div class="seg2"><button data-cmode="'+i+'|fuzzy" class="'+(c.mode==='fuzzy'?'on':'')+'">Fuzzy</button><button data-cmode="'+i+'|contains" class="'+(c.mode==='contains'?'on':'')+'">Contains</button></div></div>'+
+ '<div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:11px;color:var(--win-muted)">Folders follow it, as they did while typing</span><button class="lnk" data-rmchip="'+i+'">Remove</button></div></div>'}
+function cellHTML(it){return'<div class="cell'+(it.id===pane.selId?' sel':'')+'" data-id="'+it.id+'"><div class="bx">'+(it.src?'<img alt="" src="'+it.src+'">':it.kind==='Folders'?'<span class="foldic">'+FOLD+'</span>':'<span class="docic">'+esc(it.ext==='(none)'?'':it.ext)+'</span>')+'</div><div class="nm">'+esc(it.name)+'</div><div class="dots">'+it.tags.map(dot).join('')+'</div></div>'}
+function render(){
+ const its=items(),shown=its.filter(i=>pass(i)),files=its.filter(i=>i.kind!=='Folders'),shownFiles=shown.filter(i=>i.kind!=='Folders');
+ if(pane.selId&&!shown.some(i=>i.id===pane.selId))pane.selId=null;
+ let strip='';
+ const nShown=its.filter(i=>pass(i)).length;
+ const nameField='<div class="namef'+(pane.name?' has':'')+'" data-namef title="Type in the list to filter names. ⌥⌫ takes a word back, Esc clears">'+MAG+(pane.name?'<span class="nt">'+esc(pane.name)+'</span><span class="nn">'+nShown+'</span>':'<span class="ph">Type to filter names</span>')+'</div>'+
+  '<div class="seg2"><button data-mode="fuzzy" class="'+(pane.mode==='fuzzy'?'on':'')+'">Fuzzy</button><button data-mode="contains" class="'+(pane.mode==='contains'?'on':'')+'">Contains</button></div>'+
+  (pane.name?'<button class="pinb" data-add title="Add to Filters: keeps this name filter in every folder">'+FUNPLUS+'</button>':'');
+ const chipLabel=c=>'Name '+(c.neg?'isn’t':'is')+' “'+esc(c.text)+'”'+(c.mode==='contains'?' (contains)':'');
+ const chips=pane.chips.length===1?'<span class="nchip"><button class="nchipb" data-menu="chip:0" title="Edit name filter"><span>'+chipLabel(pane.chips[0])+'</span></button><button data-rmchip="0" title="Remove">✕</button></span>'
+  :pane.chips.length>1?'<button class="menu on" data-menu="names"><span class="t">Names · '+pane.chips.length+'</span>'+DOWN+'</button>':'';
+ let pop='';if(pane.menu){pop=pane.menu.startsWith('chip:')?chipPop(+pane.menu.slice(5)):pane.menu==='names'?'<div class="pop" style="left:'+pane.menuX+'px">'+pane.chips.map((c,i)=>'<div class="r" data-editchip="'+i+'"><span class="lb">'+chipLabel(c)+'</span><button class="lnk" data-rmchip="'+i+'" title="Remove">✕</button></div>').join('')+'<div class="sep"></div><div class="g" style="text-transform:none;font-weight:400">All must hold. Click one to edit it.</div></div>':popHTML(FACETS.find(f=>f.k===pane.menu))}
+ if(pane.shown){strip='<div class="strip">'+nameField+'<span class="vsep"></span>'+chips+FACETS.map(btn).join('')+'<div class="grow"></div>'+(active()?'<button class="lnk" data-clear>Clear</button>':'')+pop+'</div>'}
+ let grid=shown.map(cellHTML).join('');
+ const hiddenN=its.length-shown.length;
+ if(facetsOn()&&!shownFiles.length&&files.length)grid+='<div class="emptybox"><b>Nothing in “'+esc(pane.folder)+'” matches the filters.</b>'+hiddenN+' item'+(hiddenN===1?' is':'s are')+' hidden. <button class="lnk" data-clear>Clear Filters</button></div>';
+ const side=Object.keys(FOLDERS).map(n=>'<button class="it'+(n===pane.folder?' on':'')+'" data-go="'+esc(n)+'">'+FOLD+esc(n)+'</button>').join('');
+ win.innerHTML='<div class="tb"><div class="lights"><i></i><i></i><i></i></div><span class="ttl">'+esc(pane.folder)+'</span><div class="grow"></div><button class="tbtn2 icon'+(pane.shown?' on':'')+'" data-toggle title="'+(pane.shown?'Hide':'Show')+' Filters (⇧⌘F)" aria-label="Filters">'+FUN+'</button><div class="fakesearch">Search</div></div>'+
+  '<div class="body"><aside class="side"><h6>Favorites</h6>'+side+'<h6>Locations</h6><div class="it" style="cursor:default">Macintosh HD</div></aside><main class="content">'+strip+'<div class="grid">'+grid+'</div><div class="status">'+(active()?'<span><b>'+shown.length+'</b> of '+its.length+' shown</span><span class="on">· filtered</span>':'<span>'+its.length+' items</span>')+'<div class="grow"></div><span>'+slots.filter(s=>s.tag&&s.key).slice(0,3).map(s=>s.key+' '+esc(s.tag)).join(' · ')+'</span></div><div class="toast"></div></main></div>';
+}
+function nextAfter(id){const shown=items().filter(i=>pass(i)&&i.kind!=='Folders');const i=shown.findIndex(x=>x.id===id);return(shown[i+1]||shown[i-1]||{}).id||null}
+function applyTag(tag){
+ const it=items().find(i=>i.id===pane.selId);if(!it){toast('Select an item first');return}
+ const had=it.tags.includes(tag);
+ if(had)it.tags=it.tags.filter(t=>t!==tag);else it.tags=it.tags.concat(tag);
+ const stillShown=pass(it);
+ if(opts.advance||!stillShown){const n=nextAfter(it.id);if(n)pane.selId=n;else if(!stillShown)pane.selId=null}
+ render();toast((had?'Took “'+tag+'” off ':'Tagged “'+tag+'” · ')+it.name)}
+function toggleBar(){if(pane.shown){const had=chosen();hideBar();render();toast(had?'Filters hidden: nothing is filtered until they are shown again':'Filters hidden')}else{pane.shown=true;pane.opened='user';render();if(chosen())toast('Filters shown with their last choices')}}
+win.addEventListener('mousedown',e=>{if(!e.target.closest('select,input'))win.focus({preventScroll:true})});
+win.addEventListener('change',e=>{const c=e.target.closest('[data-cin]');if(c){const ch=pane.chips[+c.dataset.cin];if(ch){if(c.value.trim())ch.text=c.value.trim();else pane.chips.splice(+c.dataset.cin,1)}pane.menu=null;render();win.focus({preventScroll:true})}});
+win.addEventListener('click',e=>{
+ const t=e.target;
+ if(t.closest('[data-toggle]')){toggleBar();return}
+ if(t.closest('[data-clear]')){FACETS.forEach(f=>pane.sel[f.k].clear());pane.chips=[];pane.name='';pane.menu=null;render();return}
+ const md=t.closest('[data-mode]');if(md){pane.mode=md.dataset.mode;render();return}
+ if(t.closest('[data-add]')){pane.chips.push({text:pane.name,mode:pane.mode,neg:false});pane.name='';pane.opened='user';render();toast('Added to Filters: kept in every folder while Filters is shown');return}
+ const rc=t.closest('[data-rmchip]');if(rc){pane.chips.splice(+rc.dataset.rmchip,1);pane.menu=pane.menu==='names'&&pane.chips.length>1?'names':null;render();return}
+ const ec=t.closest('[data-editchip]');if(ec){pane.menu='chip:'+ec.dataset.editchip;render();return}
+ if(t.closest('[data-gosettings]')){e.preventDefault();pane.menu=null;render();document.getElementById('settings').scrollIntoView({behavior:'smooth',block:'center'});return}
+ const cn=t.closest('[data-cneg]');if(cn){const[i,v]=cn.dataset.cneg.split('|');pane.chips[+i].neg=v==='1';render();return}
+ const cm=t.closest('[data-cmode]');if(cm){const[i,v]=cm.dataset.cmode.split('|');pane.chips[+i].mode=v;render();return}
+ if(t.closest('.pop input'))return;
+ if(t.closest('[data-namef]')){win.focus({preventScroll:true});toast('Type in the list: the keys go to the name filter');return}
+ const go=t.closest('[data-go]');if(go){const had=pane.name;pane.folder=go.dataset.go;pane.menu=null;pane.selId=null;nameEnded();render();if(had)toast('The typed name ends with its folder; the chosen filters stay');return}
+ const v=t.closest('.pop [data-v]');if(v){const s=pane.sel[v.dataset.f];s.has(v.dataset.v)?s.delete(v.dataset.v):s.add(v.dataset.v);pane.opened='user';render();return}
+ const m=t.closest('[data-menu]');if(m){const k=m.dataset.menu;const box=$('.content',win).getBoundingClientRect(),r=m.getBoundingClientRect();pane.menuX=Math.min(Math.round(r.left-box.left),box.width-250);pane.menu=pane.menu===k?null:k;render();return}
+ const c=t.closest('[data-id]');if(c){pane.selId=c.dataset.id;if(pane.menu)pane.menu=null;render();return}
+ if(pane.menu&&!t.closest('.pop')){pane.menu=null;render()}});
+win.addEventListener('keydown',e=>{
+ if(e.target.closest&&e.target.closest('input,select'))return;
+ if(e.shiftKey&&!e.altKey&&(e.metaKey||e.ctrlKey)&&e.code==='KeyF'){toggleBar();e.preventDefault();return}
+ const mods=(e.metaKey?'cmd':'')+(e.ctrlKey?'ctrl':'')+(e.altKey?'alt':'')+(e.shiftKey?'shift':'');
+ const s=slots.find(s=>s.code===e.code&&s.mods===mods&&s.tag);
+ if(s){applyTag(s.tag);e.preventDefault();return}
+ if(e.key==='Escape'){if(pane.menu)pane.menu=null;else if(pane.name)nameEnded();render();e.preventDefault();return}
+ if(e.key==='Backspace'&&(!mods||mods==='alt')&&pane.name){pane.name=mods==='alt'?pane.name.replace(/\S*\s*$/,'').replace(/\s+$/,''):pane.name.slice(0,-1);if(!pane.name)nameEnded();render();e.preventDefault();return}
+ if((!mods||mods==='shift')&&e.key.length===1&&(e.key!==' '||(mods==='shift'&&pane.name))){if(!pane.shown){pane.shown=true;pane.opened='typing'}pane.name+=e.key;render();e.preventDefault();return}
+ if(!mods&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){const sh=items().filter(i=>pass(i));let i=sh.findIndex(x=>x.id===pane.selId);i=Math.max(0,Math.min(sh.length-1,i+(e.key==='ArrowRight'?1:-1)));if(sh[i])pane.selId=sh[i].id;render();e.preventDefault()}
+});
+
+// ---------- settings ----------
+const set=$('#settings');let listening=-1,err='';
+function keyLabel(e){const m=(e.ctrlKey?'⌃':'')+(e.altKey?'⌥':'')+(e.shiftKey?'⇧':'')+(e.metaKey?'⌘':'');const k=e.code.startsWith('Digit')?e.code.slice(5):e.code.startsWith('Key')?e.code.slice(3):null;return k?m+k:null}
+function renderSettings(){
+ const tags=allTags();
+ set.innerHTML='<div class="tb"><span class="ttl">Shortcuts</span></div><div class="setbody"><h5>Tags</h5><p class="note">Each slot puts a tag on the selected items, or takes it off when they all have it. A key needs ⌥, ⌃ or ⌘: plain letters start the filter. The tags listed are the ones in use on this Mac and the seven colors. Every slot is empty at first; this mock sets eight as an example.</p>'+
+ '<table class="stbl"><thead><tr><th style="width:90px">Command</th><th>Tag</th><th style="width:170px">Key</th></tr></thead><tbody>'+slots.map((s,i)=>'<tr><td>Tag Key '+(i+1)+'</td><td>'+(s.tag?dot(s.tag)+' ':'')+'<select data-slot="'+i+'" aria-label="Tag for slot '+(i+1)+'"><option value="">None</option>'+tags.map(t=>'<option'+(t===s.tag?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></td><td><button class="rec'+(listening===i?' listen':'')+(s.key?'':' none')+'" data-rec="'+i+'">'+(listening===i?'Type a key…':s.key||'Record Key')+'</button>'+(s.key?' <button class="clr" data-clr="'+i+'" title="Remove key">✕</button>':'')+'</td></tr>').join('')+'</tbody></table>'+
+ '<div class="err">'+esc(err)+'</div><label class="setopt"><input type="checkbox" id="adv"'+(opts.advance?' checked':'')+'> After a tag key, select the next item</label></div>';
+}
+set.addEventListener('change',e=>{if(e.target.dataset.slot){slots[+e.target.dataset.slot].tag=e.target.value||null;renderSettings();render()}if(e.target.id==='adv')opts.advance=e.target.checked});
+set.addEventListener('click',e=>{const r=e.target.closest('[data-rec]');if(r){listening=+r.dataset.rec;err='';renderSettings();set.querySelector('[data-rec="'+listening+'"]').focus();return}
+ const c=e.target.closest('[data-clr]');if(c){const s=slots[+c.dataset.clr];s.key=s.code=s.mods=null;renderSettings();render()}});
+set.addEventListener('keydown',e=>{if(listening<0)return;if(['Alt','Shift','Meta','Control'].includes(e.key))return;e.preventDefault();
+ if(e.key==='Escape'){listening=-1;renderSettings();return}
+ const lab=keyLabel(e);
+ if(!e.altKey&&!e.ctrlKey&&!e.metaKey){err='A key needs ⌥, ⌃ or ⌘: plain letters and digits start the filter.';renderSettings();set.querySelector('[data-rec="'+listening+'"]').focus();return}
+ if(!lab){err='Use a letter or a digit with ⌥, ⌃ or ⌘.';renderSettings();return}
+ const mods=(e.metaKey?'cmd':'')+(e.ctrlKey?'ctrl':'')+(e.altKey?'alt':'')+(e.shiftKey?'shift':'');
+ const other=slots.findIndex((s,i)=>i!==listening&&s.code===e.code&&s.mods===mods);
+ if(/⌘/.test(lab)&&!/[⌥⌃]/.test(lab)){err=lab+' is taken by a menu command (Settings would name it).';renderSettings();return}
+ if(other>=0){slots[other].key=slots[other].code=slots[other].mods=null;err=lab+' moved here from Tag Key '+(other+1)+'.'}else err='';
+ const s=slots[listening];s.key=lab;s.code=e.code;s.mods=mods;listening=-1;renderSettings();render()});
+
+renderSettings();render();
+})();
+</script>
