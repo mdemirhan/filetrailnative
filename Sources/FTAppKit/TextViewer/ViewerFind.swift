@@ -175,7 +175,28 @@ final class WebPageFind: ViewerFinding {
         matchIndex = nil
         isFinding = false
         guard let webView = webView() else { return }
-        Task { _ = try? await QuickLookPageScript.call(webView, ["action": "stop"]) }
+        _ = call(webView, ["action": "stop"])
+    }
+
+    /// The last call to the page's script asked: each waits for the one before it, so the page takes them in the order
+    /// they were asked, whatever a load in between holds back.
+    private var lastCall: Task<Void, Never>?
+
+    /// Asks the page's script, once the calls asked before have run and the page has loaded: a page still loading has
+    /// nothing to find in yet, and would answer that nothing is there.
+    /// Its answer: how many matches there are, and the one shown (-1 for none).
+    private func call(_ webView: WKWebView, _ arguments: [String: Any]) -> Task<(count: Int, index: Int), Never> {
+        let previous = lastCall
+        let call = Task { () -> (count: Int, index: Int) in
+            await previous?.value
+            await Self.loaded(webView)
+            let answer = try? await QuickLookPageScript.call(webView, arguments)
+            return (
+                (answer?["count"] as? NSNumber)?.intValue ?? 0, (answer?["index"] as? NSNumber)?.intValue ?? -1
+            )
+        }
+        lastCall = Task { _ = await call.value }
+        return call
     }
 
     private func run(_ arguments: [String: Any]) {
@@ -188,14 +209,45 @@ final class WebPageFind: ViewerFinding {
         }
         isFinding = true
         onFindChange()
+        let call = call(webView, arguments)
         Task { [weak self] in
-            let answer = try? await QuickLookPageScript.call(webView, arguments)
+            let answer = await call.value
             guard let self, number == self.generation else { return }
-            self.matchCount = (answer?["count"] as? NSNumber)?.intValue ?? 0
-            let index = (answer?["index"] as? NSNumber)?.intValue ?? -1
-            self.matchIndex = index >= 0 ? index : nil
+            self.matchCount = answer.count
+            self.matchIndex = answer.index >= 0 ? answer.index : nil
             self.isFinding = false
             self.onFindChange()
+        }
+    }
+
+    /// Waits until `web` shows a page: its load has begun and ended. At most `loadWait`, after which it is asked as it is:
+    /// a page Quick Look shows in a new web view leaves this one never loading.
+    static func loaded(_ web: WKWebView) async {
+        guard web.isLoading || web.url == nil else { return }
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            let wait = LoadWait(done)
+            wait.observation = web.observe(\.isLoading) { web, _ in
+                MainActor.assumeIsolated { if !web.isLoading, web.url != nil { wait.end() } }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + loadWait) { MainActor.assumeIsolated { wait.end() } }
+        }
+    }
+
+    static let loadWait: TimeInterval = 10
+
+    /// One wait for a page's load, ended once, by the load or by the time running out.
+    @MainActor
+    private final class LoadWait {
+        private var done: CheckedContinuation<Void, Never>?
+        var observation: NSKeyValueObservation?
+
+        init(_ done: CheckedContinuation<Void, Never>) { self.done = done }
+
+        func end() {
+            observation?.invalidate()
+            observation = nil
+            done?.resume()
+            done = nil
         }
     }
 }

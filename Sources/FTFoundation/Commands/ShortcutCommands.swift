@@ -164,7 +164,8 @@ public enum ShortcutCommands {
     /// Why a key can not be given to a command of `group`, or nil when it can. The viewer's commands may also have a
     /// letter, a digit or a punctuation mark on its own, with Shift or not, and ← and →: the viewer never filters, and
     /// those keys are its own only while it has the keyboard (`isViewerOnlyKey`).
-    public static func refusal(for shortcut: String, in group: ShortcutGroup, optionIsEnough: Bool = false) -> Refusal? {
+    public static func refusal(for shortcut: String, in group: ShortcutGroup, optionIsEnough: Bool = false) -> Refusal?
+    {
         if group == .viewer, isViewerOnlyKey(shortcut) { return nil }
         return refusal(for: shortcut, optionIsEnough: optionIsEnough)
     }

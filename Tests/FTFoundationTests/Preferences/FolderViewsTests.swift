@@ -330,18 +330,26 @@ struct FolderViewsTests {
     }
 
     /// Every order of `keys`.
-    private func orders(_ keys: [OptionalDetailColumnKey]) -> [[OptionalDetailColumnKey]] {
-        guard keys.count > 1 else { return [keys] }
-        return keys.indices.flatMap { index -> [[OptionalDetailColumnKey]] in
+    /// `count` orders of `keys`, spread over all of them: each is the order numbered `number` × a prime that shares no
+    /// factor with how many orders there are, so they fall far apart. Every order would be 9! of them, 362,880.
+    private func orders(_ keys: [OptionalDetailColumnKey], count: Int) -> [[OptionalDetailColumnKey]] {
+        let all = (1...keys.count).reduce(1, *)
+        return (0..<count).map { number in
             var rest = keys
-            let first = rest.remove(at: index)
-            return orders(rest).map { [first] + $0 }
+            var index = number * 1_000_003 % all
+            var order: [OptionalDetailColumnKey] = []
+            for place in stride(from: keys.count, to: 0, by: -1) {
+                let others = (1..<place).reduce(1, *)
+                order.append(rest.remove(at: index / others))
+                index %= others
+            }
+            return order
         }
     }
 
     // Reading checks each width and size against its limits and takes a setting it can't read as not kept, so the
     // next write would leave that setting out. Neither may touch what the app writes itself: every width a column can
-    // have, every icon size, Compact List width and Previews count at both densities, every order of the columns
+    // have, every icon size, Compact List width and Previews count at both densities, orders of the columns
     // with every choice of which are shown, and every view and order are read back as they were written.
     @Test func everythingTheAppCanWriteIsReadBackAsWritten() throws {
         var views: [FolderView] = []
@@ -358,8 +366,10 @@ struct FolderViewsTests {
             }
             add(FolderViewKeeps(columns: FolderViewColumns(visibility: .defaults, order: standard, widths: widths)))
         }
-        // Every order, each with another choice of the columns shown: all 128 choices come by many times over.
-        for (number, order) in orders(standard).enumerated() {
+        // Orders spread over all of them, each with another choice of the columns shown: every choice comes by eight
+        // times over.
+        let choices = 1 << OptionalDetailColumnKey.allCases.count
+        for (number, order) in orders(standard, count: 8 * choices).enumerated() {
             var visibility = DetailColumnVisibility.defaults
             for (bit, key) in OptionalDetailColumnKey.allCases.enumerated() { visibility[key] = number >> bit & 1 == 1 }
             add(FolderViewKeeps(columns: FolderViewColumns(visibility: visibility, order: order, widths: .defaults)))

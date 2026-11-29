@@ -383,7 +383,7 @@ extension ExplorerWindowlessTests {
             let stage = viewer.pictures.stage
             #expect(stage.layer?.backgroundColor == nil)
             tab.updatePreferences { $0.pictureBackground = .black }
-            #expect(await waitUntil { stage.layer?.backgroundColor == NSColor.black.cgColor })
+            #expect(await waitUntil { stage.layer?.backgroundColor == PictureBackground.black.color?.cgColor })
             tab.updatePreferences { $0.pictureBackground = .neutralGrey }
             #expect(await waitUntil { (stage.layer?.backgroundColor?.components?.first ?? 0) > 0.45 })
             #expect(menuItem("Pictures", in: viewer)?.submenu?.items.first { $0.title == "Neutral Grey" }?.state == .on)
