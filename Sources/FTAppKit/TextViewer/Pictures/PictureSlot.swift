@@ -31,6 +31,10 @@ final class PictureSlot {
     private(set) var path: String?
     private(set) var versions = PictureVersions()
     private var token: Int?
+    /// Counts the pictures shown: what is heard for one shown before is no longer this slot's.
+    private var shows = 0
+    /// The file's date as the viewer read it, for a picture begun before the file was read (`confirm`).
+    private var readModified: Date?
     /// J: the embedded JPEG rather than the RAW rendered, for this picture.
     private(set) var prefersEmbedded = false
     private var rawFiles = RawFilesShow.embeddedThenRaw
@@ -97,6 +101,9 @@ final class PictureSlot {
     ) {
         if let old = self.path { loader.stopListening(old, token) }
         token = nil
+        shows += 1
+        let number = shows
+        readModified = nil
         detailWork.cancel()
         detailAsked = nil
         // The part of the file left, for a step back; another file's part gives way to it.
@@ -121,9 +128,14 @@ final class PictureSlot {
         }
         panel.histogram.histogram = nil
         guard let path else { return }
-        token = loader.load(path, wants: currentWants, modified: modified, ahead: false) { [weak self] made in
-            self?.arrived(made)
+        // What is kept already is heard of at once, before the loader gives back the token: shown and given up in
+        // that moment (a picture ImageIO can't read is Quick Look's), the slot stops listening, and hears no more.
+        let token = loader.load(path, wants: currentWants, modified: modified, ahead: false) { [weak self] made in
+            guard let self, self.shows == number else { return }
+            self.arrived(made)
         }
+        guard shows == number else { return loader.stopListening(path, token) }
+        self.token = token
         onChange()
     }
 
@@ -148,8 +160,26 @@ final class PictureSlot {
 
     private func arrived(_ made: PictureVersions) {
         versions = made
+        if madeAgainIfChanged() { return }
         redraw()
         onChange()
+    }
+
+    /// The file shown was read, with its date: a picture begun before (a step after a picture begins the next at
+    /// once, from what is kept of it) that is of the file as it was before is made again, as one changed on disk is.
+    func confirm(modified: Date?) {
+        readModified = modified
+        _ = madeAgainIfChanged()
+    }
+
+    /// Whether the picture shown was found to be of the file as it was before its date `confirm` was given, and is
+    /// being made again, at its zoom.
+    private func madeAgainIfChanged() -> Bool {
+        guard let read = readModified, let path, versions.headerTried else { return false }
+        readModified = nil
+        guard let made = versions.modified, made != read else { return false }
+        show(path, modified: read, rawFiles: rawFiles, fit: imageView.fit, scale: imageView.scale, again: true)
+        return true
     }
 
     /// The version to draw: the RAW rendered or its embedded JPEG as J says, the other while it is being made

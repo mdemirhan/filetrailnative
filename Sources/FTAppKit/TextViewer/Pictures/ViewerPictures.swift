@@ -65,6 +65,12 @@ final class ViewerPictures {
         loader.keep(only: wantedPaths)
     }
 
+    /// The picture shown, begun before its file was read, was read with the date `modified`: one made of the file
+    /// as it was before is made again.
+    func confirm(modified: Date?) {
+        main.confirm(modified: modified)
+    }
+
     /// Nothing shown: another kind of file is.
     func clear() {
         if isComparing { endCompare() }

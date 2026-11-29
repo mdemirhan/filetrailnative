@@ -231,6 +231,9 @@ final class PictureLoader {
     /// The paths with work waiting, for a test.
     var waitingPaths: [String] { pending.map(\.path) }
 
+    /// How many listen for `path`'s pictures, for a test.
+    func listenerCount(of path: String) -> Int { listeners[path]?.count ?? 0 }
+
     /// Asks for `path`'s pictures as `wants` says, `ahead` of need or for the file shown; `onChange` hears of each one
     /// made, and at once of what is kept already, until the returned number is given to `stopListening`. A file whose
     /// date isn't `modified` any more is read again.
@@ -402,9 +405,15 @@ final class PictureLoader {
                 rendersRaw = false
             }
         }
-        // The file changed on disk while this was made: what it made is of the file as it was.
+        // The file changed on disk while this was made: what it made is of the file as it was. It was asked for
+        // again meanwhile, but no work was added beside this (`schedule`), so it is made now for whoever waits for it.
         guard job.generation == forgotten[job.path] ?? 0 else {
-            pump()
+            if job.path == shown || listeners[job.path] != nil {
+                let wants = shownWants?.path == job.path ? shownWants!.wants.union(job.wants) : job.wants
+                schedule(job.path, wants: wants, ahead: job.ahead && shown != job.path)
+            } else {
+                pump()
+            }
             return
         }
         // Another job for the file may have ended while this one ran: what each made is kept.

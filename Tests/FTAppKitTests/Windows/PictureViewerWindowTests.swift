@@ -378,6 +378,37 @@ extension ExplorerWindowlessTests {
             #expect(main.imageView.rotation.quarters == 2 && candidate.imageView.rotation.quarters == 2)
         }
 
+        // A picture changed on disk while another file was shown shows as it is now when stepped back to: the picture
+        // begun at once from what was kept is checked against the file's date once the file is read.
+        @Test func aPictureChangedWhileAnotherWasShownShowsAsItIsNow() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "b.jpg") {
+                try TestPictures.writeJPEG(width: 300, height: 200, color: .red, to: harness.folder.appending("a.jpg"))
+                try TestPictures.writeJPEG(width: 300, height: 200, color: .blue, to: harness.folder.appending("b.jpg"))
+            }
+            let (a, b) = (real(harness, "a.jpg"), real(harness, "b.jpg"))
+            let viewer = try open(a, in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil && viewer.file != nil })
+            #expect(isRed(shownColor(slot)))
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.path == b && slot.drawn != nil && viewer.file?.path == b })
+            // A file as it was is not made again: the picture drawn stays.
+            let drawn = slot.drawn?.image
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(slot.drawn?.image === drawn)
+            // Saved by another app meanwhile.
+            try TestPictures.writeJPEG(width: 300, height: 200, color: .green, to: URL(fileURLWithPath: a))
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: a)
+            #expect(PictureLoader.shared.versions(of: a) != nil)
+            try arrow(right: false, in: tab)
+            #expect(await waitUntil { viewer.path == a && viewer.file?.path == a })
+            #expect(
+                await waitUntil { self.isGreen(self.shownColor(slot)) }, "\(String(describing: shownColor(slot)))")
+        }
+
         // A picture made at its own size has no part made at its own pixels, however far it is zoomed: it would be
         // decoded twice, and over an animation a still frame would stop it. A picture made smaller than its pixels
         // has its part made once zoomed past them.

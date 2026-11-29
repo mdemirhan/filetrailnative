@@ -723,6 +723,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 if !begun {
                     let (fit, scale) = pictureZoom
                     pictures.show(file.path, modified: file.modified, fit: fit, scale: scale, again: again)
+                } else {
+                    // Begun from what was kept of it, which may be of the file before another app saved it.
+                    pictures.confirm(modified: file.modified)
                 }
                 labelPicture()
             } else if let pdf = file.pdf {

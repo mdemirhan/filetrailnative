@@ -264,6 +264,101 @@ private final class Order: @unchecked Sendable {
         #expect(loader.atOnce == 2)
     }
 
+    // A picture changed on disk while its first decoding runs: what that made is of the file as it was, and it is
+    // made again for the file shown, rather than never.
+    @Test func aPictureChangedWhileItIsMadeIsMadeAgain() async throws {
+        let held = Gate()
+        let calls = Order()
+        let image = try #require(TestPictures.image(width: 8, height: 8, color: .red))
+        let work: PictureLoader.Work = { _, path, _, kept in
+            calls.begin(path)
+            if calls.begun.count == 1 { held.wait() }
+            calls.end()
+            var made = kept
+            made.header = PictureHeader(pixelSize: CGSize(width: 8, height: 8))
+            made.headerTried = true
+            made.rendered = DecodedPicture(image: image, isHDR: false)
+            made.renderTried = true
+            made.modified = Date(timeIntervalSince1970: Double(calls.begun.count))
+            return made
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        var heard: [PictureVersions] = []
+        let token = loader.load("/a.jpg", wants: wants(), ahead: false) { heard.append($0) }
+        #expect(await waitUntil { calls.begun.count == 1 })
+        // Changed on disk meanwhile: the slot forgets it and asks again, as it does for the file shown.
+        loader.forget("/a.jpg")
+        loader.load("/a.jpg", wants: wants(), ahead: false)
+        held.open()
+        #expect(await waitUntil { loader.versions(of: "/a.jpg") != nil }, "\(calls.begun.count) begun")
+        #expect(calls.begun.count == 2)
+        #expect(heard.count == 1 && heard.first?.modified == Date(timeIntervalSince1970: 2))
+        loader.stopListening("/a.jpg", token)
+    }
+
+    // A picture no one waits for any more isn't made again once it changed: only the file shown and those listened
+    // to are.
+    @Test func aPictureChangedWhileItIsMadeAheadIsLeft() async throws {
+        let held = Gate()
+        let calls = Order()
+        let work: PictureLoader.Work = { _, path, _, kept in
+            calls.begin(path)
+            held.wait()
+            calls.end()
+            var made = kept
+            made.headerTried = true
+            return made
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        loader.load("/ahead.jpg", wants: wants(), ahead: true)
+        #expect(await waitUntil { calls.begun.count == 1 })
+        loader.forget("/ahead.jpg")
+        held.open()
+        #expect(await waitUntil { loader.workCount == 0 })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(calls.begun.count == 1 && loader.versions(of: "/ahead.jpg") == nil)
+    }
+
+    // A picture kept already that ImageIO can't read: the slot hears of it at once, while it is still being shown,
+    // and gives it to Quick Look, clearing itself. It listens no longer: a later picture of that file never takes the
+    // place of the one shown after it.
+    @Test func aSlotClearedAsItHearsOfAPictureKeptListensNoLonger() async throws {
+        let readable = Started()
+        let image = try #require(TestPictures.image(width: 8, height: 8, color: .red))
+        let work: PictureLoader.Work = { _, path, _, kept in
+            var made = kept
+            made.headerTried = true
+            if path != "/bad.jpg" || readable.has("/bad.jpg") {
+                made.header = PictureHeader(pixelSize: CGSize(width: 8, height: 8))
+                made.rendered = DecodedPicture(image: image, isHDR: false)
+                made.renderTried = true
+            }
+            return made
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        let pictures = ViewerPictures(loader: loader)
+        // As the viewer does: a picture it can't read is Quick Look's, and the slot is cleared.
+        pictures.onChange = { [weak pictures] in
+            if let pictures, pictures.main.versions.isUnreadable { pictures.clear() }
+        }
+        pictures.show("/bad.jpg", modified: nil, fit: .opening, scale: 1)
+        #expect(await waitUntil { pictures.main.path == nil })
+        #expect(loader.listenerCount(of: "/bad.jpg") == 0)
+        // Kept now: heard of at once.
+        pictures.show("/bad.jpg", modified: nil, fit: .opening, scale: 1)
+        #expect(pictures.main.path == nil)
+        #expect(loader.listenerCount(of: "/bad.jpg") == 0)
+
+        pictures.show("/good.jpg", modified: nil, fit: .opening, scale: 1)
+        #expect(await waitUntil { pictures.main.drawn != nil })
+        readable.add("/bad.jpg")
+        loader.forget("/bad.jpg")
+        loader.load("/bad.jpg", wants: wants(), ahead: true)
+        #expect(await waitUntil { loader.versions(of: "/bad.jpg")?.header != nil })
+        #expect(pictures.main.path == "/good.jpg" && pictures.main.versions.header != nil)
+        #expect(!pictures.main.versions.isUnreadable)
+    }
+
     // RAWs are rendered one at a time, the file shown's first, and a file far ahead asks for its embedded JPEG only:
     // its RAW isn't rendered ahead.
     @Test func rawsAreRenderedOneAtATimeTheFileShownsFirst() async throws {
