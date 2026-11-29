@@ -29,8 +29,15 @@ final class ViewerHeaderView: NSView {
         var keys = Keys()
         /// The picture's tools in the bar: nil for a file that isn't a picture, whose bar stays as it was.
         var pictureBar: PictureBar?
-        /// The picture's tools in the ⋯ menu, for every file: dimmed where they don't apply.
+        /// The picture's tools in the ⋯ menu, while a picture shows: dimmed where they don't apply to it.
         var tools: [ShortcutCommandID: Tool] = [:]
+        /// The filmstrip, in the bar and the menu for every kind of file in place of a folder; nil beside the list,
+        /// where the list is the strip.
+        var filmstrip: Tool?
+        /// After a tag key, the next file shows.
+        var showsNextAfterTagKey = false
+        /// Edit in Text Editor applies: text, and a document a text editor edits (RTF).
+        var opensInEditor = false
         var rawFiles = RawFilesShow.embeddedThenRaw
         var background = PictureBackground.window
     }
@@ -87,8 +94,8 @@ final class ViewerHeaderView: NSView {
         /// A picture tool's command, from its button or its item.
         case tool(ShortcutCommandID)
         case background(PictureBackground)
-        /// Settings → Shortcuts, where the tools' keys are set.
-        case shortcutSettings
+        /// Show Next File After a Tag Key turned on or off.
+        case nextAfterTagKey(Bool)
     }
 
     var onAction: (Action) -> Void = { _ in }
@@ -239,9 +246,16 @@ final class ViewerHeaderView: NSView {
         // The tools' symbols while a picture shows, each with its key in its tooltip.
         for tool in PictureTool.allCases {
             guard let button = toolButtons[tool] else { continue }
-            button.isHidden = next.pictureBar == nil
-            button.state = next.pictureBar?.on.contains(tool) == true ? .on : .off
-            button.isEnabled = next.pictureBar?.enabled.contains(tool) == true
+            if tool == .filmstrip {
+                // Every file's, in place of a folder.
+                button.isHidden = next.filmstrip == nil
+                button.state = next.filmstrip?.on == true ? .on : .off
+                button.isEnabled = next.filmstrip?.enabled == true
+            } else {
+                button.isHidden = next.pictureBar == nil
+                button.state = next.pictureBar?.on.contains(tool) == true ? .on : .off
+                button.isEnabled = next.pictureBar?.enabled.contains(tool) == true
+            }
             button.toolTip = Tooltips.format(tool.label, shortcutLabel: next.keys.tools[tool.command])
         }
         badge.stringValue = next.pictureBar?.badge ?? ""
@@ -271,15 +285,21 @@ final class ViewerHeaderView: NSView {
             menu.addItem(item)
         }
         menu.autoenablesItems = false
-        add("Save", .save, key: state.keys.save, enabled: state.isDirty)
-        add("Revert to Saved", .revert, enabled: state.isDirty)
+        // Only what applies to the file shown: text's items for text, a picture's for a picture.
+        func separate() {
+            if let last = menu.items.last, !last.isSeparatorItem, menu.items.count > 1 { menu.addItem(.separator()) }
+        }
+        if state.isText {
+            add("Save", .save, key: state.keys.save, enabled: state.isDirty)
+            add("Revert to Saved", .revert, enabled: state.isDirty)
+        }
         if state.mode == .inPlace {
-            menu.addItem(.separator())
+            separate()
             add("Next File", .next, key: state.keys.next, enabled: state.position != nil)
             add("Previous File", .previous, key: state.keys.previous, enabled: state.position != nil)
         }
         if state.canFind {
-            menu.addItem(.separator())
+            separate()
             add("Find…", .find, key: "⌘F")
         }
         if state.isText {
@@ -293,36 +313,50 @@ final class ViewerHeaderView: NSView {
             menu.addItem(language)
         }
         if let zoom = state.zoom {
-            menu.addItem(.separator())
+            separate()
             for each in ViewerZoom.allCases {
                 add(each.title, .zoom(each), key: state.keys.zoom[each], enabled: zoom.contains(each))
             }
         }
-        // The picture's tools, for every file, dimmed where they don't apply, then what pictures show.
-        menu.addItem(.separator())
-        for command in Self.menuTools {
-            if command == .viewerRotateRight { menu.addItem(.separator()) }
-            let tool = state.tools[command] ?? Tool(enabled: false, on: false)
-            add(
-                ShortcutCommands.definition(command).label, .tool(command), key: state.keys.tools[command],
-                enabled: tool.enabled, on: tool.on)
+        // A picture's tools while a picture shows, dimmed where they don't apply to it, then what pictures show.
+        if state.pictureBar != nil {
+            separate()
+            for command in Self.menuTools where command != .viewerFilmstrip {
+                if command == .viewerRotateRight { menu.addItem(.separator()) }
+                let tool = state.tools[command] ?? Tool(enabled: false, on: false)
+                add(
+                    ShortcutCommands.definition(command).label, .tool(command), key: state.keys.tools[command],
+                    enabled: tool.enabled, on: tool.on)
+            }
+            menu.addItem(pictureItem(state))
         }
-        menu.addItem(pictureItem(state))
-        add("Set Keys in Settings → Shortcuts → Viewer…", .shortcutSettings)
-        menu.addItem(.separator())
-        menu.addItem(appearanceItem(state.settings))
-        // View ▸ Zoom In and Zoom Out's keys while text shows.
-        let textKeys = state.isText ? state.keys.zoom : [:]
+        // What every file has.
+        separate()
+        if let filmstrip = state.filmstrip {
+            add(
+                ShortcutCommands.definition(.viewerFilmstrip).label, .tool(.viewerFilmstrip),
+                key: state.keys.tools[.viewerFilmstrip], enabled: filmstrip.enabled, on: filmstrip.on)
+        }
         add(
-            "Bigger Text", .settings { $0.fontSize = min(TextViewerSettings.fontSizes.upperBound, $0.fontSize + 1) },
-            key: textKeys[.zoomIn])
-        add(
-            "Smaller Text", .settings { $0.fontSize = max(TextViewerSettings.fontSizes.lowerBound, $0.fontSize - 1) },
-            key: textKeys[.zoomOut])
-        add("Wrap Lines", .settings { $0.wrapLines.toggle() }, on: state.settings.wrapLines)
-        add("Line Numbers", .settings { $0.lineNumbers.toggle() }, on: state.settings.lineNumbers)
-        menu.addItem(.separator())
-        add("Edit in Text Editor", .openInEditor)
+            "Show Next File After a Tag Key", .nextAfterTagKey(!state.showsNextAfterTagKey),
+            on: state.showsNextAfterTagKey)
+        if state.isText {
+            separate()
+            menu.addItem(appearanceItem(state.settings))
+            // View ▸ Zoom In and Zoom Out's keys while text shows.
+            add(
+                "Bigger Text",
+                .settings { $0.fontSize = min(TextViewerSettings.fontSizes.upperBound, $0.fontSize + 1) },
+                key: state.keys.zoom[.zoomIn])
+            add(
+                "Smaller Text",
+                .settings { $0.fontSize = max(TextViewerSettings.fontSizes.lowerBound, $0.fontSize - 1) },
+                key: state.keys.zoom[.zoomOut])
+            add("Wrap Lines", .settings { $0.wrapLines.toggle() }, on: state.settings.wrapLines)
+            add("Line Numbers", .settings { $0.lineNumbers.toggle() }, on: state.settings.lineNumbers)
+        }
+        separate()
+        if state.opensInEditor { add("Edit in Text Editor", .openInEditor) }
         add("Close Viewer", .close, key: "⎋")
         return menu
     }
@@ -377,7 +411,8 @@ final class ViewerHeaderView: NSView {
     @objc private func toolPressed(_ sender: NSButton) {
         guard let tool = toolButtons.first(where: { $0.value === sender })?.key else { return }
         // The button shows the tool's state, which the viewer sets: a press that does nothing leaves it as it was.
-        sender.state = state?.pictureBar?.on.contains(tool) == true ? .on : .off
+        let on = tool == .filmstrip ? state?.filmstrip?.on == true : state?.pictureBar?.on.contains(tool) == true
+        sender.state = on ? .on : .off
         onAction(.tool(tool.command))
     }
 

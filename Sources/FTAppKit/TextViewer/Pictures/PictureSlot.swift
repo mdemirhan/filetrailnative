@@ -44,6 +44,21 @@ final class PictureSlot {
     private let analysisWork = LatestWork()
     /// The part last asked for at its own pixels, and of which version drawn.
     private var detailAsked: (rect: CGRect, image: CGImage)?
+    /// A part at its own pixels: of which file, where in it, and of which version drawn.
+    private struct Part {
+        let path: String
+        let rect: CGRect
+        let picture: DecodedPicture
+        let image: CGImage
+    }
+    /// The part drawn now.
+    private var partShown: Part?
+    /// The part of the file shown before, kept with More memory for speed so a step back and Z show it at once.
+    private var partBehind: Part?
+    /// More memory for speed: the part of the file stepped away from is kept (`partBehind`).
+    var keepsPartBehind = false {
+        didSet { if !keepsPartBehind { partBehind = nil } }
+    }
     /// What the tools read of the version drawn, and which version that was.
     private(set) var analysis: PictureAnalysis?
     private var analysed: (image: ObjectIdentifier, marks: Bool)?
@@ -66,6 +81,8 @@ final class PictureSlot {
         self.panel = panel
         self.loader = loader
         imageView.onSettled = { [weak self] in self?.settled() }
+        // The part kept of the file before is given back when macOS is short of memory, as the pictures are.
+        MemoryPressure.shared.subscribe(self) { [weak self] _ in self?.partBehind = nil }
     }
 
     var header: PictureHeader? { versions.header }
@@ -80,6 +97,11 @@ final class PictureSlot {
         token = nil
         detailWork.cancel()
         detailAsked = nil
+        // The part of the file left, for a step back; another file's part gives way to it.
+        if !again, let shown = partShown, path.map({ !samePath($0, shown.path) }) ?? true {
+            partBehind = keepsPartBehind ? shown : nil
+        }
+        partShown = nil
         analysisWork.cancel()
         analysis = nil
         analysed = nil
@@ -149,6 +171,7 @@ final class PictureSlot {
         let first = drawn == nil
         // The part at its own pixels is the RAW rendered's: one drawn over the embedded JPEG would hide it.
         imageView.setDetail(nil, rect: .zero)
+        partShown = nil
         drawn = picture
         if first, let opening {
             imageView.show(picture, pixelSize: header.pixelSize, kept: opening.fit, scale: opening.scale)
@@ -161,6 +184,11 @@ final class PictureSlot {
             imageView.replace(picture)
         }
         opening = nil
+        // The part kept of this file when it was stepped away from, of the same version: drawn at once.
+        if let kept = partBehind, let path, samePath(kept.path, path), kept.image === picture.image {
+            imageView.setDetail(kept.picture, rect: kept.rect)
+            partShown = kept
+        }
         toolsChanged()
         settled()
     }
@@ -221,10 +249,14 @@ final class PictureSlot {
         let url = DiskPath(path).url(isDirectory: false)
         let hdr = drawn.isHDR
         detailAsked = (wanted, drawn.image)
+        let loader = loader
         detailWork.run { [weak self] isCurrent in
-            let part = await PictureWork.run { PictureReader.part(url, header: header, rect: wanted, hdr: hdr) }
+            // A RAW's part is a rendering of the RAW: one at a time with the RAWs rendered ahead, before them.
+            let read = { @Sendable in PictureReader.part(url, header: header, rect: wanted, hdr: hdr) }
+            let part = header.isRaw ? await loader.renderingPart(read) : await PictureWork.run(read)
             guard isCurrent(), let self, self.path == path, self.drawn?.image === drawn.image, let part else { return }
             self.imageView.setDetail(part, rect: wanted.integral)
+            self.partShown = Part(path: path, rect: wanted.integral, picture: part, image: drawn.image)
         }
     }
 

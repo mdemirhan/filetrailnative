@@ -6,7 +6,8 @@ import Foundation
 /// at most `freeLimit` of them, so they never take a picture's place. Reading an entry makes it the most recently used
 /// of its list. Its code is inlinable, as `LRUCache`'s is.
 public struct CostLimitedCache<Key: Hashable, Value> {
-    public let costLimit: Int
+    public var costLimit: Int { limit }
+    @usableFromInline var limit: Int
     public let freeLimit: Int
     /// What the entries kept cost in all.
     @inlinable
@@ -18,7 +19,7 @@ public struct CostLimitedCache<Key: Hashable, Value> {
 
     @inlinable
     public init(costLimit: Int, freeLimit: Int, cost: @escaping (Value) -> Int) {
-        self.costLimit = costLimit
+        limit = costLimit
         self.freeLimit = freeLimit
         self.cost = cost
         costing = LRUCache(capacity: .max)
@@ -80,6 +81,13 @@ public struct CostLimitedCache<Key: Hashable, Value> {
         costing.removeAll()
         free.removeAll()
         spent = 0
+    }
+
+    /// A budget of `limit` from now on: the least recently used go while over it.
+    @inlinable
+    public mutating func setCostLimit(_ limit: Int) {
+        self.limit = limit
+        trim(to: limit)
     }
 
     /// Gives memory back as macOS asks: the oldest half of what costs, or all of it when very short; and the oldest

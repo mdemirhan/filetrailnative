@@ -89,7 +89,9 @@ import Testing
     // Space or ↑ ↓, which move within a file.
     @Test func aViewerCommandMayBeGivenALetterOnItsOwn() {
         let bindings = ShortcutCommands.defaultResolved.bindings
-        #expect(ShortcutCommands.checkAssignment(bindings, .viewerFilmstrip, "F") == .ok)
+        // F is its own already.
+        #expect(ShortcutCommands.checkAssignment(bindings, .viewerFilmstrip, "F") == .unchanged)
+        #expect(ShortcutCommands.checkAssignment(bindings, .viewerFilmstrip, "G") == .ok)
         #expect(ShortcutCommands.checkAssignment(bindings, .viewerFilmstrip, "Shift+F") == .ok)
         #expect(ShortcutCommands.checkAssignment(bindings, .viewerFilmstrip, "Z") == .conflict(.viewerZoom))
         #expect(ShortcutCommands.checkAssignment(bindings, .viewerFilmstrip, "Up") == .refused(.needsModifier))

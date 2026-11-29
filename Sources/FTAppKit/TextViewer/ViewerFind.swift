@@ -156,8 +156,9 @@ final class WebPageFind: ViewerFinding {
     /// Web views that showed no page in `loadWait`: Quick Look showed its page in another one. Each is asked at once
     /// from then on while it still shows none, and waited for again once it loads.
     private let neverLoaded = NSHashTable<WKWebView>.weakObjects()
-    /// The finds and steps sent to the page, for a test.
+    /// The finds and steps sent to the page, and the waits for its load begun, for a test.
     private(set) var sentCount = 0
+    private(set) var waitsBegun = 0
 
     init(loadWait: TimeInterval = WebPageFind.loadWait, webView: @escaping () -> WKWebView?) {
         self.loadWait = loadWait
@@ -227,6 +228,7 @@ final class WebPageFind: ViewerFinding {
     /// before and still shows none, rather than once for each call.
     private func loaded(_ web: WKWebView) async {
         if !web.isLoading, web.url == nil, neverLoaded.contains(web) { return }
+        if web.isLoading || web.url == nil { waitsBegun += 1 }
         if await Self.loaded(web, within: loadWait) {
             neverLoaded.remove(web)
         } else {

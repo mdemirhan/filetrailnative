@@ -68,6 +68,9 @@ extension PreferenceKey {
             [.notifications, .commands]
         case .markClipboardItems:
             [.clipboardMarks, .commands]
+        case .memoryForSpeed:
+            // How far the viewer reads ahead, which it reads at each step; Settings shows it.
+            .commands
         case .iconPreviewKindsOff:
             // Nothing of the toolbar or the menus reads it.
             .previews

@@ -198,7 +198,7 @@
           "viewerExposureWarnings": ["E"],
           "viewerInfo": ["I"],
           "viewerCompare": ["C"],
-          "viewerFilmstrip": [],
+          "viewerFilmstrip": ["F"],
           "viewerRotateRight": ["R"],
           "viewerRotateLeft": ["Shift+R"],
           "deselectAll": ["Cmd+Option+A"],
@@ -311,6 +311,7 @@
           ["E", "viewerExposureWarnings"],
           ["I", "viewerInfo"],
           ["C", "viewerCompare"],
+          ["F", "viewerFilmstrip"],
           ["R", "viewerRotateRight"],
           ["Shift+R", "viewerRotateLeft"]
         ],

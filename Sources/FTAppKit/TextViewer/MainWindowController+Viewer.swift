@@ -73,15 +73,20 @@ extension MainWindowController {
     }
 
     /// The file in place shows `next`, of its folder, which the list selects under it so Back lands on it, after
-    /// asking about edits.
+    /// asking about edits: at once without any, so a step begins its picture in the same turn as the key.
     private func showInPlace(_ next: String, in viewer: TextViewerController, of pane: BrowserPane, forward: Bool) {
-        Task { [weak self] in
-            guard await viewer.confirmLeave(), let self, pane.viewer === viewer else { return }
-            pane.content.select(paths: [next])
+        func step() {
             pane.navigationHistory.record(next, mode: .replace)
+            // The file first, whose picture is begun now; then the list under it, the files ahead and the bars.
             viewer.show(next, focus: true)
-            self.updatePosition(of: viewer, in: pane, forward: forward)
-            self.paneChanged(.history, in: pane)
+            pane.content.select(paths: [next])
+            updatePosition(of: viewer, in: pane, forward: forward)
+            paneChanged(.history, in: pane)
+        }
+        guard viewer.isDirty else { return step() }
+        Task {
+            guard await viewer.confirmLeave(), pane.viewer === viewer else { return }
+            step()
         }
     }
 
@@ -116,9 +121,15 @@ extension MainWindowController {
         let index = (viewer.comparePath ?? viewer.path).flatMap { folder.place(of: $0) }
         viewer.position = index.map { ($0, files.count) }
         guard viewer.mode == .inPlace else { return }
+        // Ahead in the direction the last step went, and behind, as far as Settings → General says.
+        let memory = preferences.memoryForSpeed
+        // Those ahead come first, each place once: as many as there are other files, up to the setting's number.
         viewer.prepareAhead(
-            index.map { PictureNeighbours.around($0, count: files.count, forward: forward) }?
-                .map { files[$0] } ?? [])
+            index.map {
+                PictureNeighbours.around(
+                    $0, count: files.count, forward: forward, ahead: memory.filesAhead, behind: memory.filesBehind)
+            }?
+            .map { files[$0] } ?? [], aheadCount: min(memory.filesAhead, max(0, files.count - 1)), memory: memory)
         viewer.showFilmstrip(folder, current: index)
         viewer.labelPicture()
     }
@@ -582,7 +593,10 @@ extension MainWindowController {
         viewer.onBackgroundChange = { [weak self] background in
             self?.updatePreferences { $0.pictureBackground = background }
         }
-        viewer.onShortcutSettings = { (NSApp.delegate as? AppDelegate)?.pageWindows?.openSettings(tab: .shortcuts) }
+        viewer.showsNextAfterTagKey = preferences.selectNextAfterTagKey
+        viewer.onShowsNextAfterTagKeyChange = { [weak self] on in
+            self?.updatePreferences { $0.selectNextAfterTagKey = on }
+        }
         viewer.onCompare = { [weak self, weak pane, weak viewer] begins in
             guard let self, let pane, let viewer, pane.viewer === viewer else { return }
             self.compare(begins, in: viewer, of: pane)
@@ -780,6 +794,7 @@ extension MainWindowController {
         for pane in panes {
             pane.viewer?.settings = preferences.textViewerSettings
             pane.viewer?.pictureBackground = preferences.pictureBackground
+            pane.viewer?.showsNextAfterTagKey = preferences.selectNextAfterTagKey
             // Its ⋯ menu writes the keys Settings → Shortcuts has now.
             pane.viewer?.refreshChrome()
         }

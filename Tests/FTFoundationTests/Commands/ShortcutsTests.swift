@@ -496,7 +496,7 @@ struct ShortcutsTests {
             (.nextViewerFile, ["Right", "Cmd+Option+]"]),
             (.previousViewerFile, ["Left", "Cmd+Option+["]), (.viewerZoom, ["Z"]), (.viewerRawPreview, ["J"]),
             (.viewerHistogram, ["H"]), (.viewerExposureWarnings, ["E"]), (.viewerInfo, ["I"]), (.viewerCompare, ["C"]),
-            (.viewerFilmstrip, []), (.viewerRotateRight, ["R"]), (.viewerRotateLeft, ["Shift+R"]),
+            (.viewerFilmstrip, ["F"]), (.viewerRotateRight, ["R"]), (.viewerRotateLeft, ["Shift+R"]),
             (.pageUp, ["PageUp"]), (.pageDown, ["PageDown"]),
             (.halfPageUp, ["Ctrl+U"]),
             (.halfPageDown, ["Ctrl+D"]), (.undo, ["Cmd+Z"]), (.redo, ["Cmd+Shift+Z"]), (.cut, ["Cmd+X"]),

@@ -1,11 +1,11 @@
-// The viewer's pictures: the one shown, the files ahead, the tools, Compare and the filmstrip
+// The viewer's pictures: the one shown, the files ahead, the tools and Compare
 import AppKit
 import FTFileSystem
 import FTFoundation
 
 /// The pictures of a viewer: the one shown, or two side by side in Compare, the files on either side made ahead, the
-/// tools and their keys, and the filmstrip. The viewer's controller hands it the file shown and the folder's files,
-/// and asks it what its tools can do now.
+/// tools and their keys. The viewer's controller hands it the file shown and the files ahead, and asks it what its
+/// tools can do now.
 @MainActor
 final class ViewerPictures {
     let stage = PictureStageView()
@@ -24,12 +24,7 @@ final class ViewerPictures {
         didSet {
             main.tools = settings.pictureTools
             candidate.tools = settings.pictureTools
-            stage.showsFilmstrip = settings.pictureTools.filmstrip && filmstripApplies
         }
-    }
-    /// The filmstrip has files to show: the viewer is in place of a folder.
-    var filmstripApplies = false {
-        didSet { stage.showsFilmstrip = settings.pictureTools.filmstrip && filmstripApplies }
     }
     /// The bar and the menus follow what changed.
     var onChange: () -> Void = {}
@@ -77,13 +72,29 @@ final class ViewerPictures {
         candidate.clear()
     }
 
-    /// Makes `paths` ready ahead, the files on either side of the one shown, both kinds a RAW has; the work for any
-    /// other file not begun is taken back.
-    func prepareAhead(_ paths: [String]) {
-        ahead = paths.filter(PictureReader.isPicture(path:))
+    /// Makes the pictures among `paths` ready, the files around the one shown, nearest first: the first `aheadCount`
+    /// are ahead in the direction the last step went, the rest behind. Each gets its embedded JPEG, or its picture;
+    /// the nearest pictures ahead have their RAW rendered too, as many as `memory` says. The work for any other file
+    /// not begun is taken back.
+    func prepareAhead(_ paths: [String], aheadCount: Int, memory: MemoryForSpeed = .standard) {
+        loader.use(memory)
+        main.keepsPartBehind = memory.keepsPartBehind
+        candidate.keepsPartBehind = memory.keepsPartBehind
+        var wanted: [(path: String, wants: PictureWants)] = []
+        var picturesAhead = 0
+        for (index, path) in paths.enumerated() where PictureReader.isPicture(path: path) {
+            var wants = main.wantsAhead(settings.rawFiles)
+            if index < aheadCount {
+                wants.rendersRaw = picturesAhead < memory.rawsRenderedAhead
+                picturesAhead += 1
+            } else {
+                wants.rendersRaw = false
+            }
+            wanted.append((path, wants))
+        }
+        ahead = wanted.map(\.path)
         loader.keep(only: wantedPaths)
-        let wants = main.wantsAhead(settings.rawFiles)
-        for path in ahead { loader.load(path, wants: wants, ahead: true) }
+        for each in wanted { loader.load(each.path, wants: each.wants, ahead: true) }
     }
 
     private var wantedPaths: Set<String> {
@@ -161,7 +172,6 @@ final class ViewerPictures {
             showsPicture
         case .viewerRawPreview: showsPicture && slots.contains { $0.switchesRaw }
         case .viewerCompare: isComparing || (showsPicture && canCompare)
-        case .viewerFilmstrip: showsPicture && filmstripApplies
         default: false
         }
     }
@@ -190,8 +200,4 @@ final class ViewerPictures {
     var badge: PictureBadge? { main.badge }
     var isRendering: Bool { slots.contains { $0.isRendering } }
 
-    /// Shows the files in the filmstrip, `current` ringed.
-    func showFilmstrip(_ items: [FilmstripItem], current: Int?) {
-        stage.filmstrip.show(items, current: current)
-    }
 }

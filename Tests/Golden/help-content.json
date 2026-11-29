@@ -265,6 +265,11 @@
           },
           {
             "group": "files",
+            "shortcut": "F",
+            "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+          },
+          {
+            "group": "files",
             "shortcut": "R",
             "description": "Turn the picture in the viewer a quarter right, on screen only"
           },
@@ -892,6 +897,11 @@
                   "group": "files",
                   "shortcut": "C",
                   "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
                 },
                 {
                   "group": "files",
@@ -1696,6 +1706,11 @@
           },
           {
             "group": "files",
+            "shortcut": "F",
+            "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+          },
+          {
+            "group": "files",
             "shortcut": "R",
             "description": "Turn the picture in the viewer a quarter right, on screen only"
           },
@@ -2320,6 +2335,11 @@
                   "group": "files",
                   "shortcut": "C",
                   "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
                 },
                 {
                   "group": "files",
@@ -3374,6 +3394,11 @@
                   "group": "files",
                   "shortcut": "C",
                   "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
                 },
                 {
                   "group": "files",
@@ -4467,6 +4492,11 @@
                 },
                 {
                   "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                },
+                {
+                  "group": "files",
                   "shortcut": "Cmd+C",
                   "description": "Copy the selected items, to paste into another folder"
                 },
@@ -5530,6 +5560,11 @@
                   "group": "files",
                   "shortcut": "C",
                   "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
                 },
                 {
                   "group": "files",
@@ -6693,6 +6728,11 @@
                 },
                 {
                   "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                },
+                {
+                  "group": "files",
                   "shortcut": "Cmd+C",
                   "description": "Copy the selected items, to paste into another folder"
                 },
@@ -7656,6 +7696,11 @@
                   "group": "files",
                   "shortcut": "C",
                   "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
                 },
                 {
                   "group": "files",
@@ -8734,6 +8779,11 @@
                   "group": "files",
                   "shortcut": "C",
                   "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
                 },
                 {
                   "group": "files",
@@ -9865,6 +9915,11 @@
                 },
                 {
                   "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                },
+                {
+                  "group": "files",
                   "shortcut": "Cmd+C",
                   "description": "Copy the selected items, to paste into another folder"
                 },
@@ -10907,6 +10962,11 @@
                   "group": "files",
                   "shortcut": "C",
                   "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
                 },
                 {
                   "group": "files",
@@ -12023,6 +12083,11 @@
                 },
                 {
                   "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                },
+                {
+                  "group": "files",
                   "shortcut": "Cmd+C",
                   "description": "Copy the selected items, to paste into another folder"
                 },
@@ -13125,6 +13190,11 @@
                 },
                 {
                   "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                },
+                {
+                  "group": "files",
                   "shortcut": "Cmd+C",
                   "description": "Copy the selected items, to paste into another folder"
                 },
@@ -14220,6 +14290,11 @@
                 },
                 {
                   "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                },
+                {
+                  "group": "files",
                   "shortcut": "Cmd+C",
                   "description": "Copy the selected items, to paste into another folder"
                 },
@@ -15308,6 +15383,11 @@
                   "group": "files",
                   "shortcut": "C",
                   "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
                 },
                 {
                   "group": "files",
@@ -16729,6 +16809,11 @@
                   "group": "files",
                   "shortcut": "C",
                   "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "F",
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
                 },
                 {
                   "group": "files",

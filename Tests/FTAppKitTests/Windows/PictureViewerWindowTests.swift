@@ -254,6 +254,13 @@ extension ExplorerWindowlessTests {
             #expect(picture.isGliding)
             try await Task.sleep(for: .milliseconds(200))
             #expect(viewer.path == w)
+            // ⌥↓ moves it within as ⌥→ does, whatever its zoom; ⌥ with any arrow is the picture's.
+            picture.stopGliding()
+            #expect(!picture.isGliding)
+            let down = String(try #require(UnicodeScalar(UInt16(NSDownArrowFunctionKey))))
+            try press(down, 125, [.option, .function, .numericPad], in: tab)
+            #expect(picture.isGliding)
+            #expect(viewer.path == w)
         }
 
         // C: the picture shown stays on the left as the select; ← → step the candidate on the right, which the list
@@ -330,12 +337,14 @@ extension ExplorerWindowlessTests {
             let viewer = try open(real(harness, "t.txt"), in: tab)
             #expect(await waitUntil { viewer.isText })
             tab.focusPane(tab.activePane)
-            // Text in Read: the tools don't apply, their items are dimmed and the bar has no tool buttons.
-            for command in TextViewerController.pictureCommands {
+            // Text in Read: a picture's tools don't apply, the menu has none of them and the bar no buttons for them;
+            // the filmstrip is every file's.
+            for command in TextViewerController.pictureCommands where command != .viewerFilmstrip {
                 #expect(!viewer.pictureCommandApplies(command), "\(command)")
             }
-            #expect(menuItem("Histogram", in: viewer)?.isEnabled == false)
-            #expect(menuItem("Compare", in: viewer)?.isEnabled == false)
+            #expect(viewer.pictureCommandApplies(.viewerFilmstrip))
+            #expect(menuItem("Histogram", in: viewer) == nil)
+            #expect(menuItem("Compare", in: viewer) == nil)
             let toolButtons = identified("textViewer.tool.histogram", in: viewer.view)
             #expect(toolButtons.allSatisfy { $0.isHidden }, "\(toolButtons.map { $0.isHidden })")
             try press("h", 4, in: tab)
@@ -347,8 +356,66 @@ extension ExplorerWindowlessTests {
             #expect(viewer.textView.string == "zabc\n")
         }
 
+        // The ⋯ menu holds what applies to the file shown: a picture's tools under a picture, text's items under text,
+        // and for both the filmstrip and Show Next File After a Tag Key, which Settings keeps. The filmstrip is every
+        // file's: it shows under text as under a picture, and F hides and shows it there too.
+        @Test func theMenuHoldsWhatAppliesAndTheFilmstripIsEveryFiles() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "t.txt") {
+                try TestPictures.writeJPEG(width: 400, height: 300, color: .blue, to: harness.folder.appending("p.jpg"))
+                try "abc\n".write(to: harness.folder.appending("t.txt"), atomically: true, encoding: .utf8)
+            }
+            let viewer = try open(real(harness, "p.jpg"), in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            func titles() -> [String] {
+                let button = identified("textViewer.menu", in: viewer.view).first as? NSPopUpButton
+                // A title with a key holds it after a tab.
+                return button?.menu?.items.filter { !$0.isSeparatorItem }.map { String($0.title.prefix { $0 != "\t" }) }
+                    ?? []
+            }
+            let pictureItems = titles()
+            for title in ["Histogram", "Compare", "Rotate Right", "Pictures", "Filmstrip", "Close Viewer"] {
+                #expect(pictureItems.contains(title), "\(title) in \(pictureItems)")
+            }
+            for title in ["Save", "Wrap Lines", "Bigger Text", "Appearance", "Edit in Text Editor", "Language"] {
+                #expect(!pictureItems.contains(title), "\(title) in \(pictureItems)")
+            }
+            #expect(!pictureItems.contains { $0.hasPrefix("Set Keys") })
+            #expect(!viewer.filmstrip.isHidden)
+
+            viewer.show(real(harness, "t.txt"), focus: true)
+            #expect(await waitUntil { viewer.isText })
+            tab.focusPane(tab.activePane)
+            let textItems = titles()
+            for title in ["Save", "Wrap Lines", "Line Numbers", "Bigger Text", "Edit in Text Editor", "Filmstrip"] {
+                #expect(textItems.contains(title), "\(title) in \(textItems)")
+            }
+            for title in ["Histogram", "Compare", "Pictures", "Rotate Right"] {
+                #expect(!textItems.contains(title), "\(title) in \(textItems)")
+            }
+            // The filmstrip under the text, its button in the bar; F turns it off and on.
+            #expect(!viewer.filmstrip.isHidden)
+            let button = try #require(identified("textViewer.tool.filmstrip", in: viewer.view).first as? NSButton)
+            #expect(!button.isHidden && button.toolTip == "Filmstrip (F)")
+            try press("f", 3, in: tab)
+            #expect(viewer.filmstrip.isHidden && !tab.preferences.textViewerSettings.pictureTools.filmstrip)
+            try press("f", 3, in: tab)
+            #expect(!viewer.filmstrip.isHidden)
+
+            // Show Next File After a Tag Key, checked as Settings keeps it.
+            let menu = (identified("textViewer.menu", in: viewer.view).first as? NSPopUpButton)?.menu
+            let next = try #require(menu?.items.first { $0.title == "Show Next File After a Tag Key" })
+            #expect(next.state == .off && !tab.preferences.selectNextAfterTagKey)
+            _ = (next.target as? NSObject)?.perform(next.action, with: next)
+            #expect(tab.preferences.selectNextAfterTagKey)
+            let checked = (identified("textViewer.menu", in: viewer.view).first as? NSPopUpButton)?.menu?.items
+                .first { $0.title == "Show Next File After a Tag Key" }
+            #expect(checked?.state == .on)
+        }
+
         // The filmstrip shows the folder's files under the picture, the one shown ringed; a click goes there. It is
-        // shown at first, and F set in Settings → Shortcuts hides it.
+        // shown at first, and F hides it.
         @Test func theFilmstripShowsTheFolderAndAClickGoesThere() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -358,15 +425,16 @@ extension ExplorerWindowlessTests {
                         width: 200, height: 150, color: .blue, to: harness.folder.appending("\(name).jpg"))
                 }
             }
-            tab.updatePreferences { $0.shortcutOverrides = ["viewerFilmstrip": ["F"]] }
             let viewer = try open(real(harness, "a.jpg"), in: tab)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
-            let strip = viewer.pictures.stage.filmstrip
+            let strip = viewer.filmstrip
             #expect(!strip.isHidden)
             #expect(
                 strip.items.map(\.path) == ["a.jpg", "b.jpg", "c.jpg", "note.txt"].map { real(harness, $0) },
                 "\(strip.items.map { NodePath.basename($0.path) })")
             #expect(strip.current == 0)
+            // Their previews come the first time, without a step.
+            #expect(await waitUntil { strip.previewCount >= 3 }, "\(strip.previewCount) previews")
             let lists = strip.listsShown
             strip.onChoose(2)
             #expect(

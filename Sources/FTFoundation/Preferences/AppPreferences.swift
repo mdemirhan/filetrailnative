@@ -112,6 +112,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var windowViews: [WindowView]
     /// The tab view New Tab and New Window open with; nil for none, and a new tab has one pane as before.
     @NullEncoded public var newTabViewID: String?
+    /// Settings → General ▸ Use More Memory for Speed: how far the viewer reads ahead and what the caches keep.
+    public var memoryForSpeed: MemoryForSpeed
 
     /// What a new install starts with, given the theme it starts in.
     public static func defaults(theme: ThemePreference = .auto) -> AppPreferences {
@@ -144,7 +146,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             batchRenameSettings: .defaults, batchRenamePresets: [], listFilterMatch: .fuzzy,
             convertImagesSettings: .defaults, textViewerSettings: .defaults, tabViews: [],
             windowViews: [],
-            newTabViewID: nil)
+            newTabViewID: nil, memoryForSpeed: .standard)
     }
 }
 

@@ -120,6 +120,19 @@ struct PictureWants: Equatable, Sendable {
     var room: CGSize
     /// With the light above white a gain map or a ProRAW holds, for a display that shows it.
     var hdr: Bool
+    /// A RAW rendered too, where `rendered` asks for it: a file far ahead asks for its embedded JPEG only.
+    var rendersRaw = true
+
+    /// What this and `other` ask for together, made at the larger room.
+    func union(_ other: PictureWants) -> PictureWants {
+        PictureWants(
+            embedded: embedded || other.embedded, rendered: rendered || other.rendered,
+            room: room.width * room.height >= other.room.width * other.room.height ? room : other.room,
+            hdr: hdr || other.hdr, rendersRaw: rendersRaw || other.rendersRaw)
+    }
+
+    /// Whether this asks for a RAW rendered.
+    var rendersARaw: Bool { rendered && rendersRaw }
 }
 
 /// Reads and makes the viewer's pictures off the main thread, two at a time, the file shown before the files ahead
@@ -132,14 +145,21 @@ final class PictureLoader {
     static let shared = PictureLoader()
 
     /// The memory the pictures may take on a Mac with `physicalMemory` bytes: a thirty-second of it, from 256 MB to
-    /// 1 GB, which keeps the file shown and its neighbours, both kinds, at a 6K display's size.
-    nonisolated static func memoryLimit(physicalMemory: UInt64) -> Int {
+    /// 1 GB, which keeps the file shown and its neighbours, both kinds, at a 6K display's size; with More memory for
+    /// speed, a sixteenth up to 2 GB (`MemoryForSpeed`).
+    nonisolated static func memoryLimit(physicalMemory: UInt64, _ level: MemoryForSpeed = .standard) -> Int {
         MemoryBudget.share(
-            of: physicalMemory, divisor: 32, floor: 256 * MemoryBudget.megabyte, cap: 1024 * MemoryBudget.megabyte)
+            of: physicalMemory, divisor: level.pictureMemoryDivisor, floor: level.pictureMemoryFloor,
+            cap: level.pictureMemoryCap)
     }
 
-    /// How many pictures are made at once: one for the file shown while the next is made ahead.
-    static let concurrentWork = 2
+    /// How many pictures are made at once at first: one for the file shown while the next is made ahead.
+    static let concurrentWork = MemoryForSpeed.standard.picturesAtOnce
+
+    /// How many are made at once now (`use`).
+    private(set) var atOnce = PictureLoader.concurrentWork
+    /// The setting the budget follows; nil for a loader given a budget of its own, which keeps it.
+    private var level: MemoryForSpeed?
 
     private var cache: CostLimitedCache<String, PictureVersions>
     /// Those waiting for each file's pictures, told of each one made.
@@ -152,12 +172,18 @@ final class PictureLoader {
     private var shown: String?
     /// How many times each file was forgotten: work begun before is dropped when it ends.
     private var forgotten: [String: Int] = [:]
+    /// What the file shown asks for, which a job begun for it ahead of need, asking for less, goes on to.
+    private var shownWants: (path: String, wants: PictureWants)?
+    /// A RAW is being rendered, by a job or for a part at its own pixels: one at a time, as one takes near 1 GB.
+    private var rendersRaw = false
+    /// The parts at their own pixels waiting for the RAW rendered before them to end.
+    private var partsWaiting: [CheckedContinuation<Void, Never>] = []
 
     private struct Job {
         let id: Int
         let path: String
         let step: Step
-        let wants: PictureWants
+        var wants: PictureWants
         var ahead: Bool
         let generation: Int
     }
@@ -172,13 +198,25 @@ final class PictureLoader {
         PictureVersions
     private let work: Work
 
-    init(
-        memoryLimit: Int = PictureLoader.memoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory),
-        pressure: MemoryPressure = .shared, work: @escaping Work = PictureLoader.work
-    ) {
+    init(memoryLimit: Int? = nil, pressure: MemoryPressure = .shared, work: @escaping Work = PictureLoader.work) {
         self.work = work
-        cache = CostLimitedCache(costLimit: memoryLimit, freeLimit: 256) { $0.bytes }
+        level = memoryLimit == nil ? .standard : nil
+        cache = CostLimitedCache(
+            costLimit: memoryLimit ?? Self.memoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory),
+            freeLimit: 256
+        ) { $0.bytes }
         pressure.subscribe(self) { [weak self] level in self?.cache.relieve(level) }
+    }
+
+    /// Settings → General ▸ Use More Memory for Speed: how many pictures are made at once, and what they may keep.
+    func use(_ next: MemoryForSpeed) {
+        guard atOnce != next.picturesAtOnce || (level != nil && level != next) else { return }
+        atOnce = next.picturesAtOnce
+        if level != nil {
+            level = next
+            cache.setCostLimit(Self.memoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory, next))
+        }
+        pump()
     }
 
     /// What is kept of `path` now.
@@ -201,7 +239,16 @@ final class PictureLoader {
         _ path: String, wants: PictureWants, modified: Date? = nil, ahead: Bool,
         onChange: ((PictureVersions) -> Void)? = nil
     ) -> Int? {
-        if !ahead { shown = path }
+        // What the file shown asks for now (J may ask for the other kind), which its work begun ahead goes on to.
+        if !ahead { shownWants = (path, wants) }
+        if !ahead, shown != path {
+            shown = path
+            // Work begun for a file no longer shown, which no one waits for any more, stops holding the file shown's
+            // place: stepping fast, the file shown is made at once, not after the files stepped past.
+            for index in running.indices where running[index].path != path && listeners[running[index].path] == nil {
+                running[index].ahead = true
+            }
+        }
         if var kept = cache.read(path) {
             let longest = Self.longestSide(kept.header, room: wants.room)
             let changed = modified != nil && kept.modified != nil && modified != kept.modified
@@ -260,14 +307,15 @@ final class PictureLoader {
         let step: Step?
         if kept?.headerTried != true || (wants.embedded && kept?.embeddedTried != true && kept?.header?.isRaw == true) {
             step = .first
-        } else if wants.rendered, kept?.renderTried != true, kept?.isUnreadable == false {
+        } else if wants.rendersARaw, kept?.renderTried != true, kept?.isUnreadable == false {
             step = .render
         } else {
             step = nil
         }
         guard let step else { return }
         if let index = pending.firstIndex(where: { $0.path == path && $0.step == step }) {
-            // Asked for again, now for the file shown: it goes first.
+            // Asked for again, now for the file shown: it goes first, with what the file shown asks for.
+            pending[index].wants = pending[index].wants.union(wants)
             if !ahead { pending[index].ahead = false }
         } else if !running.contains(where: { $0.path == path && $0.step == step }) {
             jobCount += 1
@@ -279,19 +327,20 @@ final class PictureLoader {
         pump()
     }
 
-    /// Starts what waits, two at a time; the file shown's work never waits for work ahead of need, which may be slow
-    /// on a disk that stopped answering.
+    /// Starts what waits, `atOnce` at a time and a RAW rendered one at a time; the file shown's work never waits for
+    /// work ahead of need, which may be slow on a disk that stopped answering. The nearest file ahead, the first
+    /// asked for, is made as fast as the file shown, so a step lands on it made; the rest at a lower priority.
     private func pump() {
         while let index = nextJob() {
             let job = pending[index]
-            let busy = job.ahead ? running.count : running.filter { !$0.ahead }.count
-            guard busy < Self.concurrentWork else { break }
             pending.remove(at: index)
             running.append(job)
+            if job.step == .render { rendersRaw = true }
             let kept = cache.peek(job.path) ?? PictureVersions()
             let work = work
+            let urgent = !job.ahead || !running.contains { $0.id != job.id && $0.ahead }
             Task { [weak self] in
-                let made = await PictureWork.run(qos: job.ahead ? .utility : .userInitiated) {
+                let made = await PictureWork.run(qos: urgent ? .userInitiated : .utility) {
                     work(job.step, job.path, job.wants, kept)
                 }
                 self?.finished(job, made)
@@ -299,14 +348,60 @@ final class PictureLoader {
         }
     }
 
-    /// The file shown's work first, then the rest in the order asked.
+    /// The file shown's work first, then the rest in the order asked, each as soon as it may start: while there is
+    /// room for it, and for a RAW's rendering while no other RAW is rendered and the file shown waits for no
+    /// rendering of its own.
     private func nextJob() -> Int? {
-        pending.firstIndex { $0.path == shown && !$0.ahead } ?? pending.firstIndex { !$0.ahead }
-            ?? pending.indices.first
+        let shownBusy = running.filter { !$0.ahead }.count
+        func mayStart(_ job: Job) -> Bool {
+            guard (job.ahead ? running.count : shownBusy) < atOnce else { return false }
+            guard job.step == .render else { return true }
+            guard !rendersRaw, partsWaiting.isEmpty else { return false }
+            return !job.ahead || job.path == shown || !shownAwaitsRendering
+        }
+        return pending.firstIndex { $0.path == shown && !$0.ahead && mayStart($0) }
+            ?? pending.firstIndex { !$0.ahead && mayStart($0) } ?? pending.firstIndex(where: mayStart)
+    }
+
+    /// The file shown is a RAW whose rendering it asks for and hasn't had: work ahead doesn't take its turn.
+    private var shownAwaitsRendering: Bool {
+        guard let shownWants, shownWants.path == shown, shownWants.wants.rendersARaw else { return false }
+        guard let kept = cache.peek(shownWants.path), kept.headerTried else { return true }
+        return kept.header?.isRaw == true && kept.header?.readsInImageIO == true && !kept.renderTried
+    }
+
+    /// Runs `part`, a RAW's part at its own pixels for the file shown, once no other RAW is rendered: before any
+    /// rendering ahead that waits.
+    func renderingPart<T: Sendable>(_ part: @escaping @Sendable () -> T) async -> T {
+        if rendersRaw {
+            await withCheckedContinuation { partsWaiting.append($0) }
+        }
+        rendersRaw = true
+        let made = await PictureWork.run(part)
+        renderEnded()
+        return made
+    }
+
+    /// A RAW's rendering ended: a part waiting goes next, else the work waiting.
+    private func renderEnded() {
+        if !partsWaiting.isEmpty {
+            partsWaiting.removeFirst().resume()
+            return
+        }
+        rendersRaw = false
+        pump()
     }
 
     private func finished(_ job: Job, _ made: PictureVersions) {
         running.removeAll { $0.id == job.id }
+        if job.step == .render {
+            // The next RAW's rendering may begin, a part waiting first.
+            if !partsWaiting.isEmpty {
+                partsWaiting.removeFirst().resume()
+            } else {
+                rendersRaw = false
+            }
+        }
         // The file changed on disk while this was made: what it made is of the file as it was.
         guard job.generation == forgotten[job.path] ?? 0 else {
             pump()
@@ -316,9 +411,10 @@ final class PictureLoader {
         let made = cache.peek(job.path)?.adding(made) ?? made
         cache.write(made, for: job.path)
         for listener in (listeners[job.path] ?? [:]).values { listener(made) }
-        // The RAW's own rendering, after the embedded JPEG has been shown.
-        if job.step == .first, job.wants.rendered, made.header != nil {
-            schedule(job.path, wants: job.wants, ahead: job.ahead && shown != job.path)
+        // The RAW's own rendering, after the embedded JPEG has been shown: as the file shown asks, if it is that.
+        let wants = shownWants?.path == job.path ? shownWants!.wants.union(job.wants) : job.wants
+        if job.step == .first, wants.rendered, made.header != nil {
+            schedule(job.path, wants: wants, ahead: job.ahead && shown != job.path)
         }
         pump()
     }

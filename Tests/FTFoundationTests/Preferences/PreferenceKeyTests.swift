@@ -51,14 +51,14 @@ struct PreferenceKeyTests {
                  "textViewerSettings": {"appearance": "dark", "darkTheme": "ink"}, "pictureBackground": "neutralGrey",
                  "tabViews": [{"id": "tab-1", "name": "Compare", "keeps": {"panes": 2}}],
                  "windowViews": [{"id": "window-1", "name": "Research", "tabs": ["tab-1", null]}],
-                 "newTabViewID": "tab-1"}
+                 "newTabViewID": "tab-1", "memoryForSpeed": "more"}
                 """.utf8)),
         defaults: .defaults())
 
     @Test func namesEveryFieldOfThePreferencesOnce() throws {
         let encoded = try #require(try JSONNode.of(AppPreferences.defaults()).object)
         #expect(Set(encoded.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 74)
+        #expect(PreferenceKey.allCases.count == 75)
         #expect(PreferenceKey(\AppPreferences.theme) == .theme)
         #expect(PreferenceKey(\AppPreferences.terminalApp) == .terminalApp)
         #expect(PreferenceKey(\AppPreferences.detailColumnWidths.name) == nil)

@@ -967,7 +967,8 @@ extension HelpContent {
             group: .files, .command(.viewerCompare),
             "Compare the picture shown with the folder’s others, side by side in the viewer"),
         HelpShortcutItem(
-            group: .files, .command(.viewerFilmstrip), "Show or hide the folder’s files in a strip under the picture"),
+            group: .files, .command(.viewerFilmstrip),
+            "Show or hide the folder’s files in a strip under the file shown in the viewer"),
         HelpShortcutItem(
             group: .files, .command(.viewerRotateRight),
             "Turn the picture in the viewer a quarter right, on screen only"),

@@ -51,7 +51,21 @@ final class FilmstripView: NSView {
     var items: [FilmstripItem] { strip.items }
     var current: Int? { strip.current }
 
-    /// Shows `items`, `current` ringed and brought on screen.
+    /// What is drawn behind the strip; nil for the viewer's own background.
+    var background: NSColor? {
+        didSet {
+            wantsLayer = true
+            layer?.backgroundColor = background?.cgColor
+        }
+    }
+
+    /// The places kept on screen beyond the file shown on either side, as a step nears an edge.
+    static let margin = 2
+
+    /// The list of files shown anew is to have the file shown in its middle once the strip has its width.
+    private var centersOnLayout = false
+
+    /// Shows `items`, `current` ringed and brought on screen: a new list with the file shown in its middle.
     func show(_ items: [FilmstripItem], current: Int?) {
         let changed = items != strip.items
         if changed {
@@ -60,17 +74,21 @@ final class FilmstripView: NSView {
         }
         let moved = current != strip.current
         strip.current = current
-        if changed { layoutStrip() }
-        if changed || moved { bringCurrentOnScreen() }
+        if changed {
+            layoutStrip()
+            centerCurrent()
+        } else if moved {
+            followCurrent()
+        }
         strip.askForShown()
     }
 
-    /// Rings `current` among the files shown already, brought on screen: a step costs the same in a folder of
-    /// thousands.
+    /// Rings `current` among the files shown already, the strip moving only as it nears an edge: a step costs the
+    /// same in a folder of thousands.
     func ring(_ current: Int?) {
         guard current != strip.current else { return }
         strip.current = current
-        bringCurrentOnScreen()
+        followCurrent()
         strip.askForShown()
     }
 
@@ -80,16 +98,52 @@ final class FilmstripView: NSView {
         strip.needsDisplay = true
     }
 
-    private func bringCurrentOnScreen() {
+    /// The file shown in the middle, as far as the strip goes, at once; once the strip has a width, if it has none yet.
+    private func centerCurrent() {
         guard let current = strip.current else { return }
-        let place = strip.rect(of: current).insetBy(dx: -(Self.place + Self.gap), dy: 0)
         let visible = scroll.contentView.bounds
-        guard place.minX < visible.minX || place.maxX > visible.maxX else { return }
-        // The file shown in the middle, as far as the strip goes.
-        let middle = strip.rect(of: current).midX - visible.width / 2
-        let origin = NSPoint(x: max(0, min(middle, strip.frame.width - visible.width)), y: 0)
-        scroll.contentView.scroll(to: origin)
-        scroll.reflectScrolledClipView(scroll.contentView)
+        guard visible.width > 0 else {
+            centersOnLayout = true
+            return
+        }
+        centersOnLayout = false
+        move(to: strip.rect(of: current).midX - visible.width / 2, animated: false)
+    }
+
+    /// After a step, the strip moves only when the file shown comes within `margin` places of an edge, as far as
+    /// keeps that many beside it, gliding there unless Reduce Motion is on.
+    private func followCurrent() {
+        guard let current = strip.current else { return }
+        let visible = scroll.contentView.bounds
+        guard visible.width > 0 else { return centerCurrent() }
+        let room = CGFloat(Self.margin) * (Self.place + Self.gap)
+        let wanted = strip.rect(of: current).insetBy(dx: -min(room, max(0, (visible.width - Self.place) / 2)), dy: 0)
+        if wanted.minX < visible.minX {
+            move(to: wanted.minX, animated: true)
+        } else if wanted.maxX > visible.maxX {
+            move(to: wanted.maxX - visible.width, animated: true)
+        }
+    }
+
+    private func move(to x: CGFloat, animated: Bool) {
+        let clip = scroll.contentView
+        let origin = NSPoint(x: max(0, min(x, strip.frame.width - clip.bounds.width)), y: 0)
+        guard origin != clip.bounds.origin else { return }
+        guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, window != nil else {
+            clip.scroll(to: origin)
+            scroll.reflectScrolledClipView(clip)
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            context.allowsImplicitAnimation = true
+            clip.animator().setBoundsOrigin(origin)
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.scroll.reflectScrolledClipView(self.scroll.contentView)
+            }
+        }
     }
 
     @objc private func scrolled() { strip.askForShown() }
@@ -98,6 +152,15 @@ final class FilmstripView: NSView {
         super.layout()
         scroll.frame = NSRect(x: 0, y: 1, width: bounds.width, height: bounds.height - 1)
         layoutStrip()
+        if centersOnLayout { centerCurrent() }
+        // The previews of the places on screen are asked for once the strip has its size: shown first before it had
+        // one, it would wait for a step to ask.
+        strip.askForShown()
+    }
+
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        strip.askForShown()
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -142,10 +205,12 @@ private final class FilmstripStrip: NSView {
             height: FilmstripView.place)
     }
 
-    /// The places on screen, and a screen's width either side.
+    /// The places on screen, and a screen's width either side: what the strip's scroll view shows of it, which is
+    /// known before the strip is in a window or shown.
     private var shownRange: Range<Int> {
         guard !items.isEmpty else { return 0..<0 }
-        let visible = visibleRect.insetBy(dx: -max(visibleRect.width, 1), dy: 0)
+        let shown = (superview as? NSClipView)?.bounds ?? visibleRect
+        let visible = shown.insetBy(dx: -max(shown.width, 1), dy: 0)
         let step = FilmstripView.place + FilmstripView.gap
         let first = max(0, Int(((visible.minX - FilmstripView.inset) / step).rounded(.down)))
         let last = min(items.count, Int(((visible.maxX - FilmstripView.inset) / step).rounded(.up)) + 1)
@@ -171,8 +236,14 @@ private final class FilmstripStrip: NSView {
                 self.setNeedsDisplay(self.rect(of: index).insetBy(dx: -4, dy: -4))
             }
         }
-        needsDisplay = true
+        if range != drawnRange {
+            drawnRange = range
+            needsDisplay = true
+        }
     }
+
+    /// The places drawn last, to draw again only once others come on screen.
+    private var drawnRange = 0..<0
 
     override func draw(_ dirtyRect: NSRect) {
         let accent = NSColor.controlAccentColor

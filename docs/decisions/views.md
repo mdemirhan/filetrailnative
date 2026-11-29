@@ -297,6 +297,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     They work the same over every kind of file in Read, taken before the view with the keyboard (a movie, Quick Look's preview) can keep them; in text being edited and in the find bar they move the caret, as in any text.
     Within a file, ↑ and ↓, Space, ⇧Space and the page keys move it: they glide a PDF, a picture or text, and step a presentation's slides and Keynote's and Pages' pages.
     ⌥→ and ⌥← are the file's sideways movement: five seconds of a movie, and a picture or a PDF's page wider than the pane moved sideways; in text being edited they move by a word.
+    ⌥↑ and ⌥↓ move within a picture as ⌥→ and ⌥← do (the owner, 2026-11-29), whatever its zoom: ⌥ with any arrow moves within the picture, and one that fits the pane has nowhere to move.
     A PDF's pages are stepped by the page keys and Go to Page, no longer by the arrows.
     ⌘→ and ⌘← are Back and Forward, and ⌃→ and ⌃← are macOS's for Spaces.
     Beside the list, where there is no next file, → and ← stay the file's (a page, a slide, a picture moved).
@@ -379,20 +380,24 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       J switches a RAW between its embedded JPEG and the RAW rendered;
       H the histogram, E the exposure warnings, I the info over the picture, C Compare;
       R and ⇧R turn the picture right and left (⌘R is Refresh, so Preview's keys can't be used).
-      The Filmstrip has no key until one is set.
+      F shows and hides the filmstrip, for every kind of file (the owner, 2026-11-29; it had no key before).
       Each is a row of the shortcut table under Viewer, so Settings → Shortcuts changes it; a viewer's command may be given a letter or an arrow on its own, which is the viewer's only while it has the keyboard, so the list still filters by it, and no other command may.
       Whichever viewer command has such a key, Save File's too, text being edited and the find bar type it (2026-11-29: Save File given S took the letter from the text in Edit).
-      The same keys for every file: a tool that doesn't apply is dimmed in the ⋯ menu and its key beeps.
-    - **Where the tools are** (the owner, 2026-11-29): the bar shows the symbols of Histogram, Exposure Warnings, Info, Compare and Filmstrip only while a picture shows, each key in its tooltip, so text, PDFs and documents keep their quiet bar;
-      the ⋯ menu lists every tool with its key for every file, dimmed where it doesn't apply, then Pictures (Background Behind Pictures, RAW Files Show) and "Set Keys in Settings → Shortcuts → Viewer…", which opens Settings there.
+      The same keys for every file: a tool's key beeps where it doesn't apply.
+    - **Where the tools are** (the owner, 2026-11-29): the bar shows the symbols of Histogram, Exposure Warnings, Info and Compare only while a picture shows, and Filmstrip's for every file in place of a folder, each key in its tooltip, so text, PDFs and documents keep their quiet bar;
+      **the ⋯ menu holds only what applies to the file shown**, each item with its key (the owner, 2026-11-29: a menu listing every tool, dimmed, and text's items under a picture "looks very weird"): Save and Revert for text, Next and Previous File in place, Find, Language for text, the zoom for what zooms, a picture's tools and Pictures (Background Behind Pictures, RAW Files Show) for a picture, then for every file Filmstrip (in place) and Show Next File After a Tag Key, text's look for text, Edit in Text Editor for text and RTF, and Close Viewer.
+      Within a picture, a tool that doesn't apply to it (J for a JPEG, Compare with no other picture) is dimmed.
+      Replaced the menu that listed every tool for every file, dimmed where it didn't apply, with text's items under every file and "Set Keys in Settings → Shortcuts → Viewer…" (dropped as help text, the owner).
       The tools remember themselves for the app, with the viewer's look: the filmstrip shown at first, the histogram, the warnings and the info hidden.
       Left out of the bar when it is narrow, after Source or Preview and the RAW's badge, before the place among the folder's files.
     - **The histogram** is red, green and blue over the picture's top right, with how much of it is clipped in the shadows and the highlights, counted from what is shown (the embedded JPEG or the RAW rendered).
       Blown is a pixel whose brightest channel is at 254 or 255, blocked one whose brightest is at 0 or 1, so a deep blue sky with no red in it is neither; the bars are drawn against the highest level but the two ends, which much black or white would make tower.
       **The exposure warnings** draw blown highlights in red and blocked shadows in blue over the picture, a block for each pixel, following its zoom and its turn.
       **The info** is the name, the camera and lens, the exposure and focal length ("1/250 s · f/8 · ISO 100 · 35 mm") and the time taken at the bottom left, and the tags at the bottom right, on the system's dark HUD panel, so it reads over a light picture and a dark one.
-    - **The filmstrip** shows the folder's files under the picture, after the filter bar's choices and in the list's order, each with its tags, the file shown ringed in the accent; a click shows that file.
-      Its previews are the Icons view's, from Quick Look, asked for the strip on screen and a screen either side only, so a folder of thousands costs what a screen of it does.
+    - **The filmstrip** shows the folder's files under the file shown, after the filter bar's choices and in the list's order, each with its tags, the file shown ringed in the accent; a click shows that file.
+      **It is one setting for every kind of file** (the owner, 2026-11-29: shown or hidden by the file's kind "is quite confusing"): shown at first, F or its button in the bar turns it off or on, and it stays so for whatever file shows. Before, it showed only under a picture.
+      Its previews are the Icons view's, from Quick Look, asked for the strip on screen and a screen either side only, so a folder of thousands costs what a screen of it does; they are asked for as soon as the strip has its width, so they show the first time.
+      A step moves the strip only when the file shown comes within two places of an edge, as far as keeps two beside it, gliding there (at once with Reduce Motion); a new list opens with the file shown in its middle. Before, the strip jumped to put the file shown in its middle.
       Only in place of the folder: beside the list, the list is the strip.
     - **A RAW shows its embedded JPEG at once, then the RAW rendered in its place** (the owner, 2026-11-29).
       The camera's own JPEG is read by ImageIO without rendering the RAW; Core Image's RAW filter renders the RAW off the main thread, and the picture changes in place, its zoom and place kept.
@@ -401,12 +406,15 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       A camera macOS doesn't know shows its embedded JPEG, read from the file's own structure where ImageIO refuses the file, the badge saying "Not supported by macOS"; LibRaw waits.
     - **Pictures are made off the main thread at the screen's size, and the files on either side ahead** (the owner, 2026-11-29: "performance is the top priority").
       A picture is decoded no larger than it shows fitted to the screen the viewer is on, so a 24-megapixel picture on a 3456-pixel-wide screen is decoded at 3351 pixels wide;
-      the file after and the one before are made ahead, both kinds of a RAW, the way the last step went first, so → and ← show a picture at once.
-      Two are made at a time, the file shown's first; a step takes back the work not begun for the files left behind, while work begun runs to its end (ImageIO and Core Image can't be stopped part way) and is kept, so a step back finds it.
+      **Settings → General ▸ "Use more memory for speed": Standard or More** (the owner, 2026-11-29: stepping fast "doesn't catch up well"). The files ahead in the direction the last step went and behind it are made ready, nearest first, each with its embedded JPEG, or its picture for one that isn't a RAW:
+      Standard makes three ahead and one behind, and renders the RAW ahead for the next file only, so → normally lands on the RAW rendered; More makes six ahead and two behind, renders the RAW of every file ahead, and keeps the part made at its own pixels of the file before, so ← back and Z show it at once.
+      Before, the file after and the one before, both kinds of a RAW.
+      Two pictures are made at a time, three with More, the file shown's first, and a step shows a picture after a picture without waiting for the file to be read; RAWs are rendered one at a time, a part at its own pixels for the file shown before any rendering ahead (a 24-megapixel rendering takes near 1 GB while it runs), and no rendering ahead begins while the file shown waits for its own.
+      A step takes back the work not begun for the files left behind, while work begun runs to its end (ImageIO and Core Image can't be stopped part way) and is kept, so a step back finds it; that work no longer holds the file shown's place.
       Zoomed past the size it was made at, the part shown is made at its own pixels and drawn over it once the zoom and the place have rested a moment: a RAW's part rendered from its data, any other picture decoded whole once, as a JPEG's part costs what the whole does.
       One part is made at a time for each picture, and the last asked for waits in place of any before it, so a pan with pauses renders two parts at most, not one for each pause side by side; the histogram and the warnings likewise.
       What the folder's files are, and which are pictures, is worked out once for each list the pane shows, and a step finds the next file beside the last: a step and Compare's step cost the same in a folder of thousands, and the filmstrip moves its ring without being given its files again.
-      They are kept under a thirty-second of the Mac's memory, from 256 MB to 1 GB, the least recently used first out, half let go when macOS says memory is short and all when very short, as the other caches do.
+      They are kept under a thirty-second of the Mac's memory, from 256 MB to 1 GB (with More a sixteenth, from 512 MB to 2 GB), the least recently used first out, half let go when macOS says memory is short and all when very short, as the other caches do, the part kept of the file before too.
       An animation (a GIF) plays; a kind ImageIO can't read is Quick Look's.
     - **Compare (C)**: the picture shown stays on the left as the select, and the next picture shows on the right as the candidate (the owner, 2026-11-29);
       → and ← step the candidate through the folder's pictures, past the select, and the list selects it, so the tag keys and Move to Trash act on it, with no step of Back.

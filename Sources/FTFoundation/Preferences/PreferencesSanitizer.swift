@@ -433,7 +433,8 @@ public enum PreferencesSanitizer {
                 ? defaults.windowViews : WindowViews.sanitize(record["windowViews"]),
             // Read on its own, as every key is: one that names no tab view does nothing (`applyNewTabView`).
             newTabViewID: record["newTabViewID"] == nil
-                ? defaults.newTabViewID : nonEmptyString(record["newTabViewID"]))
+                ? defaults.newTabViewID : nonEmptyString(record["newTabViewID"]),
+            memoryForSpeed: choice(record, "memoryForSpeed", defaults.memoryForSpeed))
         // The tabs last: a pane saved without some of its own settings takes those read here.
         checked.openTabs = openTabs(
             record["openTabs"], includeHidden: defaults.includeHidden, foldersFirst: defaults.foldersFirst,

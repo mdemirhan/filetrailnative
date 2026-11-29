@@ -14,6 +14,11 @@ import Testing
         #expect(PictureNeighbours.around(0, count: 2) == [1])
         #expect(PictureNeighbours.around(0, count: 1).isEmpty)
         #expect(PictureNeighbours.around(5, count: 3).isEmpty)
+        // Three ahead in the step's direction and one behind; six and two; round at the ends, none twice.
+        #expect(PictureNeighbours.around(3, count: 10, ahead: 3, behind: 1) == [4, 5, 6, 2])
+        #expect(PictureNeighbours.around(3, count: 10, forward: false, ahead: 3, behind: 1) == [2, 1, 0, 4])
+        #expect(PictureNeighbours.around(8, count: 10, ahead: 6, behind: 2) == [9, 0, 1, 2, 3, 4, 7, 6])
+        #expect(PictureNeighbours.around(1, count: 4, ahead: 6, behind: 2) == [2, 3, 0])
     }
 
     @Test func aRotationTurnsAQuarterAtATime() {

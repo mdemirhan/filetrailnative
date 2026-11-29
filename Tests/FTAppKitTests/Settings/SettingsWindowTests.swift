@@ -124,10 +124,10 @@ import Testing
         // A title row of 22, then the card; rows at least 40, 12 in from its sides.
         #expect(behavior.card.frame.minY == 22)
         let rows = behavior.card.rows.compactMap { $0 as? SettingsRowView }
-        #expect(rows.count == 4)
+        #expect(rows.count == 5)
         #expect(rows.allSatisfy { $0.frame.height >= 40 && $0.frame.minX == 12 })
         // No line under the last row of a group, whichever row that is.
-        #expect(rows.map(\.drawsSeparator) == [true, true, true, false])
+        #expect(rows.map(\.drawsSeparator) == [true, true, true, true, false])
     }
 
     // MARK: General
@@ -142,7 +142,7 @@ import Testing
         #expect(
             titles == [
                 "Theme", "Accent color", "Reopen the last folder and tabs", "Show notifications",
-                "Mark copied and cut items", "Calculate folder sizes automatically",
+                "Mark copied and cut items", "Calculate folder sizes automatically", "Use more memory for speed",
             ])
         Kit.click(options[2])
         #expect(recorder.saved["theme"] == .string("dark"))

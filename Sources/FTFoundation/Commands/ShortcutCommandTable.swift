@@ -761,7 +761,7 @@ extension ShortcutCommands {
             id: .viewerExposureWarnings, label: "Exposure Warnings", group: .viewer, defaults: ["E"]),
         ShortcutCommandDefinition(id: .viewerInfo, label: "Info over Picture", group: .viewer, defaults: ["I"]),
         ShortcutCommandDefinition(id: .viewerCompare, label: "Compare", group: .viewer, defaults: ["C"]),
-        ShortcutCommandDefinition(id: .viewerFilmstrip, label: "Filmstrip", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerFilmstrip, label: "Filmstrip", group: .viewer, defaults: ["F"]),
         // ⌘R is Refresh, so Preview's rotate keys can't be used.
         ShortcutCommandDefinition(id: .viewerRotateRight, label: "Rotate Right", group: .viewer, defaults: ["R"]),
         ShortcutCommandDefinition(id: .viewerRotateLeft, label: "Rotate Left", group: .viewer, defaults: ["Shift+R"]),

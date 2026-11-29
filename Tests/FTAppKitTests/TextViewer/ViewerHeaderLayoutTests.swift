@@ -77,6 +77,7 @@ struct ViewerHeaderLayoutTests {
         picture.pictureBar = .init(
             on: [.filmstrip, .histogram], enabled: Set(PictureTool.allCases), badge: "Embedded JPEG", rendering: true)
         picture.keys.tools = [.viewerHistogram: "H", .viewerCompare: "C"]
+        picture.filmstrip = .init(enabled: true, on: true)
         picture.tools = [
             .viewerHistogram: .init(enabled: true, on: true), .viewerRawPreview: .init(enabled: true, on: false),
         ]

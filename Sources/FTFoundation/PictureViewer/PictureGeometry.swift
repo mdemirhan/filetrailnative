@@ -4,15 +4,17 @@ import Foundation
 /// The files the viewer makes ready ahead of a step: the one after and the one before the file shown, the way it was
 /// last stepped first, going round the folder's end as Next and Previous File do.
 public enum PictureNeighbours {
-    /// The places among `count` files to make ready around `index`, nearest first; `forward`: the last step went to
-    /// the next file. None of them is `index`, and none comes twice.
-    public static func around(_ index: Int, count: Int, forward: Bool = true) -> [Int] {
+    /// The places among `count` files to make ready around `index`: `ahead` of it in the direction the last step went
+    /// (`forward`: to the next file), nearest first, then `behind` it, nearest first, going round at the ends. None of
+    /// them is `index`, and none comes twice.
+    public static func around(
+        _ index: Int, count: Int, forward: Bool = true, ahead: Int = 1, behind: Int = 1
+    ) -> [Int] {
         guard count > 1, (0..<count).contains(index) else { return [] }
-        let next = (index + 1) % count
-        let previous = (index - 1 + count) % count
-        let order = forward ? [next, previous] : [previous, next]
+        let way = forward ? 1 : -1
+        let steps = (0..<max(0, ahead)).map { ($0 + 1) * way } + (0..<max(0, behind)).map { -($0 + 1) * way }
         var seen = Set<Int>()
-        return order.filter { $0 != index && seen.insert($0).inserted }
+        return steps.map { ((index + $0) % count + count) % count }.filter { $0 != index && seen.insert($0).inserted }
     }
 }
 

@@ -16,6 +16,35 @@ private final class Gate: @unchecked Sendable {
     func open() { semaphore.signal() }
 }
 
+/// The paths whose work has begun, told from off the main thread.
+private final class Started: @unchecked Sendable {
+    private let lock = NSLock()
+    private var paths: Set<String> = []
+
+    func add(_ path: String) { lock.withLock { _ = paths.insert(path) } }
+    func has(_ path: String) -> Bool { lock.withLock { paths.contains(path) } }
+}
+
+/// The renderings begun, in order, and how many ran at once at most.
+private final class Order: @unchecked Sendable {
+    private let lock = NSLock()
+    private var running = 0
+    private var most = 0
+    private var started: [String] = []
+
+    func begin(_ path: String) {
+        lock.withLock {
+            running += 1
+            most = max(most, running)
+            started.append(path)
+        }
+    }
+
+    func end() { lock.withLock { running -= 1 } }
+    var mostAtOnce: Int { lock.withLock { most } }
+    var begun: [String] { lock.withLock { started } }
+}
+
 @MainActor
 @Suite struct PictureLoaderTests {
     private static let screen = CGSize(width: 1600, height: 1000)
@@ -203,6 +232,74 @@ private final class Gate: @unchecked Sendable {
         let kept = try #require(loader.versions(of: path))
         #expect(kept.embedded != nil && kept.embeddedTried)
         #expect(kept.rendered != nil)
+    }
+
+    // Stepping faster than pictures are made: the work begun for files stepped past, which no one waits for any more,
+    // doesn't hold back the file shown now, which is made at once. More memory for speed makes three at once.
+    @Test func theFileShownIsNotHeldBehindFilesSteppedPast() async throws {
+        let held = Gate()
+        let started = Started()
+        let work: PictureLoader.Work = { _, path, _, kept in
+            started.add(path)
+            if path != "/c.jpg" { held.wait() }
+            var made = kept
+            made.headerTried = true
+            return made
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        #expect(loader.atOnce == 2)
+        for path in ["/a.jpg", "/b.jpg"] {
+            let token = loader.load(path, wants: wants(), ahead: false) { _ in }
+            #expect(await waitUntil { started.has(path) })
+            loader.stopListening(path, token)
+        }
+        loader.load("/c.jpg", wants: wants(), ahead: false) { _ in }
+        #expect(await waitUntil { started.has("/c.jpg") }, "c waited behind a and b")
+        held.open()
+        held.open()
+        #expect(await waitUntil { loader.workCount == 0 })
+        loader.use(.more)
+        #expect(loader.atOnce == 3)
+        loader.use(.standard)
+        #expect(loader.atOnce == 2)
+    }
+
+    // RAWs are rendered one at a time, the file shown's first, and a file far ahead asks for its embedded JPEG only:
+    // its RAW isn't rendered ahead.
+    @Test func rawsAreRenderedOneAtATimeTheFileShownsFirst() async throws {
+        let renders = Started()
+        let order = Order()
+        let work: PictureLoader.Work = { step, path, wants, kept in
+            var made = kept
+            switch step {
+            case .first:
+                let header = PictureHeader(pixelSize: CGSize(width: 8, height: 8), isRaw: true)
+                made.header = header
+                made.headerTried = true
+                made.longestSide = PictureLoader.longestSide(header, room: wants.room)
+                made.embeddedTried = true
+            case .render:
+                order.begin(path)
+                Thread.sleep(forTimeInterval: 0.05)
+                order.end()
+                made.renderTried = true
+                renders.add(path)
+            }
+            return made
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        loader.use(.more)
+        loader.load("/shown.arw", wants: wants(), ahead: false) { _ in }
+        loader.load("/next.arw", wants: wants(), ahead: true)
+        loader.load("/after.arw", wants: wants(), ahead: true)
+        var far = wants()
+        far.rendersRaw = false
+        loader.load("/far.arw", wants: far, ahead: true)
+        #expect(await waitUntil { loader.workCount == 0 })
+        #expect(order.mostAtOnce == 1)
+        #expect(order.begun.first == "/shown.arw")
+        #expect(renders.has("/next.arw") && renders.has("/after.arw") && !renders.has("/far.arw"))
+        #expect(loader.versions(of: "/far.arw")?.embeddedTried == true)
     }
 
     // Work of which only the latest matters: one runs at a time, the last asked for waits in place of the others, and

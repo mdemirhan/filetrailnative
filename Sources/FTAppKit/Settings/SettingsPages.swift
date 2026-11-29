@@ -156,6 +156,11 @@ final class SettingsPageView: NSView {
             behavior, "Calculate folder sizes automatically",
             "In the Info panel and Info Row, for your home folder and any folder in it, and for apps anywhere.",
             \.autoCalculateFolderSizes)
+        popup(
+            behavior, "Use more memory for speed",
+            "More makes more pictures ready ahead in the viewer and keeps more previews, for stepping fast through "
+                + "large pictures.", label: "Use more memory for speed",
+            options: MemoryForSpeed.allCases.map { ($0, $0.label) }, \.memoryForSpeed)
     }
 
     @objc private func restoreAppearance(_ sender: Any?) {

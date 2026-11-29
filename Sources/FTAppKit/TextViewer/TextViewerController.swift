@@ -10,7 +10,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     typealias Mode = ViewerPreference.Mode
 
     var mode: Mode {
-        didSet { refreshChrome() }
+        didSet {
+            updateFilmstripShown()
+            refreshChrome()
+        }
     }
     /// The pane was opened for the viewer, and closes with it.
     var ownsPane = false
@@ -41,13 +44,24 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var folderFiles: ViewerFolderFiles?
     /// The folder's files the filmstrip shows: a step among the same files moves its ring only.
     weak var filmstripFiles: ViewerFolderFiles?
+    /// The folder's files under whatever file shows, in place of the folder: shown or hidden for every kind of file
+    /// alike, as the viewer's settings keep it.
+    let filmstrip = FilmstripView()
+    /// The filmstrip has files to show: the viewer is in place of a folder that has some.
+    var filmstripApplies: Bool { mode == .inPlace && filmstripFiles?.files.isEmpty == false }
     var settings: TextViewerSettings {
         didSet {
             guard settings != oldValue else { return }
             pictures.settings = settings
+            updateFilmstripShown()
             applyLook()
         }
     }
+    /// After a tag key, the next file shows (Settings keeps it; the ⋯ menu sets it).
+    var showsNextAfterTagKey = false {
+        didSet { if showsNextAfterTagKey != oldValue { refreshChrome() } }
+    }
+    var onShowsNextAfterTagKeyChange: (Bool) -> Void = { _ in }
     /// What is drawn behind pictures, the app's.
     var pictureBackground = PictureBackground.window {
         didSet { if pictureBackground != oldValue { applyLook() } }
@@ -88,8 +102,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var keyLabel: (ShortcutCommandID) -> String? = { ShortcutDisplay.defaults.label($0) }
     /// Background Behind Pictures chosen in the ⋯ menu: the app's, shared with the Previews view.
     var onBackgroundChange: (PictureBackground) -> Void = { _ in }
-    /// Settings → Shortcuts, where the viewer's keys are set.
-    var onShortcutSettings: () -> Void = {}
     /// Compare asked for: the window finds the candidate, the file after the one shown, and begins it
     /// (`beginCompare`). Compare ended: the window selects the select again.
     var onCompare: (_ begins: Bool) -> Void = { _ in }
@@ -286,7 +298,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         imageView.onChange = { [weak self] in self?.zoomChanged() }
         pictures.onChange = { [weak self] in self?.picturesChanged() }
         pictures.room = { [weak self] in self?.pictureRoom ?? (CGSize(width: 3840, height: 2160), false) }
-        pictures.stage.filmstrip.onChoose = { [weak self] index in self?.onFilmstripChoice(index) }
+        filmstrip.onChoose = { [weak self] index in self?.onFilmstripChoice(index) }
+        filmstrip.isHidden = true
         pictures.settings = settings
         findBar.isHidden = true
         findBar.onChange = { [weak self] text in self?.finder?.find(text) }
@@ -296,6 +309,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         root.addSubview(conflictBar)
         root.addSubview(findBar)
         root.addSubview(body)
+        root.addSubview(filmstrip)
         conflictBar.isHidden = true
         conflictBar.onKeepMine = { [weak self] in self?.keepMine() }
         conflictBar.onUseDisk = { [weak self] in self?.useFileOnDisk() }
@@ -628,6 +642,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             refreshChrome()
             return
         }
+        // A picture after a picture is begun at once, before the file is read: stepping through a folder of pictures
+        // waits for the picture only. The read then finds it begun (a link's original is shown once it is found).
+        if shownBody == .image, PictureReader.isPicture(path: path) {
+            let (fit, scale) = pictureZoom
+            pictures.show(path, modified: nil, fit: fit, scale: scale)
+            labelPicture()
+        }
         refreshChrome()
         Task { [weak self] in
             let file = await ViewerFile.read(path)
@@ -693,15 +714,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 // Read again after it changed on disk, it keeps its zoom; another opens at the one kept. The picture
                 // itself is made off the main thread (`ViewerPictures`), a RAW's embedded JPEG first.
                 let again = keepingPlace && shownBody == .image
+                // Begun already, as a picture after a picture is (`show`): it goes on.
+                let begun =
+                    !keepingPlace && shownBody == .image
+                    && pictures.main.path.map { samePath($0, file.path) } == true
                 showBody(.image)
                 layoutViews()
-                let (fit, scale): (ViewerImageView.Fit, CGFloat) =
-                    switch keptZoom[.picture] {
-                    case nil: (.opening, 1)
-                    case .fit: (.fit, 1)
-                    case .scale(let scale): (.none, scale)
-                    }
-                pictures.show(file.path, modified: file.modified, fit: fit, scale: scale, again: again)
+                if !begun {
+                    let (fit, scale) = pictureZoom
+                    pictures.show(file.path, modified: file.modified, fit: fit, scale: scale, again: again)
+                }
                 labelPicture()
             } else if let pdf = file.pdf {
                 // Shown before its pages are set, so it has the pane's width to fit them to.
@@ -746,6 +768,18 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     private enum Body { case text, preview, quickLook, image, pdf, media, message }
 
+    /// The zoom the next picture opens at: the one the picture before was given, or as a picture opens.
+    private var pictureZoom: (ViewerImageView.Fit, CGFloat) {
+        switch keptZoom[.picture] {
+        case nil: (.opening, 1)
+        case .fit: (.fit, 1)
+        case .scale(let scale): (.none, scale)
+        }
+    }
+
+    /// A picture shows, the viewer's own: what is around it takes the background behind pictures.
+    var shownBodyIsPicture: Bool { shownBody == .image }
+
     private func showBody(_ shown: Body) {
         let before = shownBody
         // Hiding the text, the Preview, a PDF or Quick Look's preview takes the keyboard from it: the viewer keeps it.
@@ -757,6 +791,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewScroll.isHidden = shown != .preview
         message.isHidden = shown != .message
         shownBody = shown
+        updateFilmstripShown()
         pictures.stage.isHidden = shown != .image
         if shown != .image, pictures.main.path != nil { pictures.clear() }
         pdfView.isHidden = shown != .pdf
@@ -1075,7 +1110,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             onSettingsChange(next)
         case .tool(let command): if !runPictureCommand(command) { NSSound.beep() }
         case .background(let background): onBackgroundChange(background)
-        case .shortcutSettings: onShortcutSettings()
+        case .nextAfterTagKey(let on):
+            showsNextAfterTagKey = on
+            onShowsNextAfterTagKeyChange(on)
         }
     }
 
@@ -1110,11 +1147,17 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             return true
         }
         let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
-        // ⌥← and ⌥→: the file's own sideways movement, where text isn't being edited.
-        if flags == .option, let way = Self.pageStep(event), way == .forward || way == .back, hasKeyboard,
-            !keyStaysWithText(event), let plain = Self.withoutOption(event)
+        // ⌥← and ⌥→: the file's own sideways movement, where text isn't being edited; ⌥↑ and ⌥↓ move within a
+        // picture as they do, whatever its zoom.
+        if flags == .option, let way = Self.pageStep(event), hasKeyboard, !keyStaysWithText(event),
+            let plain = Self.withoutOption(event)
         {
-            return sideways(plain, forward: way == .forward)
+            switch way {
+            case .forward, .back: return sideways(plain, forward: way == .forward)
+            case .up where shownBody == .image, .down where shownBody == .image:
+                return imageView.arrowKeyDown(plain, horizontal: false)
+            default: break
+            }
         }
         guard keyboardInPages else { return false }
         if let pages = Self.pages(of: command) {
@@ -1298,6 +1341,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// Quick Look shows a Keynote, Pages or Numbers document as pictures of its slides, pages and sheets, with no text
     /// to find.
     private var showsPictures: Bool { fileType?.identifier.hasPrefix("com.apple.iwork.") == true }
+
+    /// Edit in Text Editor applies: to text, and to RTF, which Quick Look shows as the document it is.
+    private var opensInEditor: Bool {
+        isText || fileType.map { $0.conforms(to: .rtf) || $0.conforms(to: .rtfd) } == true
+    }
 
     /// Whether ⌘F finds in what shows: the text, the Preview, a PDF or a document.
     var canFind: Bool { shownBody == .text || finder != nil }
@@ -1645,6 +1693,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewScroll.backgroundColor = NSColor(theme.background)
         message.theme = theme
         pictures.stage.background = pictureBackground.color
+        updateFilmstripShown()
         coloring.theme = theme
         if !previewScroll.isHidden { renderPreview() }
         refreshChrome()
@@ -1684,6 +1733,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                         uniqueKeysWithValues: ViewerZoom.allCases.compactMap { zoom in
                             keyLabel(zoom.command).map { (zoom, $0) }
                         }), tools: pictureToolKeys), pictureBar: pictureBar, tools: pictureMenuTools,
+                filmstrip: mode == .inPlace
+                    ? ViewerHeaderView.Tool(enabled: filmstripApplies, on: settings.pictureTools.filmstrip) : nil,
+                showsNextAfterTagKey: showsNextAfterTagKey, opensInEditor: opensInEditor,
                 rawFiles: settings.rawFiles, background: pictureBackground))
         refreshFooter()
         onStateChange()
@@ -1758,7 +1810,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         guard hidden != barsHidden || header.isHidden != hidden else { return }
         barsHidden = hidden
         header.isHidden = hidden
-        pictures.stage.hidesBars = hidden
+        updateFilmstripShown()
         view.needsLayout = true
     }
 
@@ -1796,8 +1848,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             findBar.frame = NSRect(x: 0, y: top, width: bounds.width, height: ViewerFindBar.height)
             top += ViewerFindBar.height
         }
-        let bodyHeight = max(0, bounds.height - top)
+        let strip = filmstrip.isHidden ? 0 : FilmstripView.height
+        let bodyHeight = max(0, bounds.height - top - strip)
         body.frame = NSRect(x: 0, y: top, width: bounds.width, height: bodyHeight)
+        filmstrip.frame = NSRect(x: 0, y: top + bodyHeight, width: bounds.width, height: FilmstripView.height)
         for child in [scrollView, previewScroll, message, quickLook, pdfView, pictures.stage, mediaView] as [NSView] {
             child.frame = body.bounds
         }

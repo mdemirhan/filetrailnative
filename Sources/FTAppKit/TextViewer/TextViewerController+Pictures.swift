@@ -17,10 +17,11 @@ extension TextViewerController {
     /// Whether a picture shows now.
     var showsPicture: Bool { !pictures.stage.isHidden && pictures.showsPicture }
 
-    /// Whether `command`, a picture tool's, can run now.
+    /// Whether `command`, a picture tool's, can run now. The filmstrip is every file's, in place of a folder.
     func pictureCommandApplies(_ command: ShortcutCommandID) -> Bool {
+        if command == .viewerFilmstrip { return filmstripApplies }
         guard !pictures.stage.isHidden else { return false }
-        return pictures.applies(command, canCompare: mode == .inPlace && canCompare())
+        return pictures.applies(command, canCompare: command == .viewerCompare && mode == .inPlace && canCompare())
     }
 
     /// Runs a picture tool's command: Z, J, H, E, I, C, R and ⇧R, and the filmstrip. False when it doesn't apply now,
@@ -91,21 +92,33 @@ extension TextViewerController {
         }
     }
 
-    /// Makes the pictures among `paths`, the files on either side of the one shown, ready ahead.
-    func prepareAhead(_ paths: [String]) {
-        pictures.prepareAhead(paths)
+    /// Makes the pictures among `paths`, the files on either side of the one shown, ready ahead, with as much memory
+    /// as `memory` gives.
+    func prepareAhead(_ paths: [String], aheadCount: Int, memory: MemoryForSpeed) {
+        pictures.prepareAhead(paths, aheadCount: aheadCount, memory: memory)
     }
 
     /// The folder's files in the filmstrip, `current` ringed; none beside the list, where the list shows them. A step
     /// among the files it shows already moves its ring alone.
     func showFilmstrip(_ folder: ViewerFolderFiles, current: Int?) {
-        pictures.filmstripApplies = mode == .inPlace && !folder.files.isEmpty
         if filmstripFiles === folder {
-            pictures.stage.filmstrip.ring(current)
+            filmstrip.ring(current)
         } else {
             filmstripFiles = folder
-            pictures.showFilmstrip(folder.filmstripItems, current: current)
+            filmstrip.show(folder.filmstripItems, current: current)
         }
+        updateFilmstripShown()
+    }
+
+    /// The filmstrip shows where it applies and is turned on, but while the bars are hidden in full screen; on the
+    /// background behind pictures while a picture shows.
+    func updateFilmstripShown() {
+        guard isViewLoaded else { return }
+        let hidden = !(filmstripApplies && settings.pictureTools.filmstrip) || barsHidden
+        filmstrip.background = shownBodyIsPicture ? pictureBackground.color : nil
+        guard filmstrip.isHidden != hidden else { return }
+        filmstrip.isHidden = hidden
+        view.needsLayout = true
     }
 
     // MARK: The bar

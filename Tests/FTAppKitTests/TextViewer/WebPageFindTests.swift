@@ -25,18 +25,17 @@ struct WebPageFindTests {
     @Test func aWebViewThatNeverLoadsIsWaitedForOnce() async throws {
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         #expect(!web.isLoading && web.url == nil)
-        let wait: TimeInterval = 2
-        let find = WebPageFind(loadWait: wait) { web }
-        let started = Date()
+        let find = WebPageFind(loadWait: 0.5) { web }
         for typed in ["l", "li", "lig", "ligh", "light"] { find.find(typed) }
         #expect(await waitUntil(timeout: .seconds(30)) { !find.isFinding }, "still finding")
-        // One wait, not one for each letter; and only the last letter's find was sent to the page.
-        #expect(Date().timeIntervalSince(started) < wait * 2.5)
+        // One wait, not one for each of the ten calls (a stop and a find for each letter); and only the last
+        // letter's find was sent to the page.
+        #expect(find.waitsBegun == 1)
         #expect(find.sentCount == 1)
-        let again = Date()
         find.find("lighthouse")
         #expect(await waitUntil(timeout: .seconds(30)) { !find.isFinding }, "still finding")
-        #expect(Date().timeIntervalSince(again) < wait)
+        // Not waited for again.
+        #expect(find.waitsBegun == 1)
         #expect(find.sentCount == 2)
     }
 
