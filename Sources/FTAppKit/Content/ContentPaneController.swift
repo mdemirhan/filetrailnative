@@ -485,7 +485,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let redrawWaited = pendingFilterRedraw != nil
         readError = nil
         let sameFolder = DiskPath(path) == DiskPath(folderPath)
+        // The listing has the items' tags as they are now.
+        tagNamesChangedHere = [:]
         if !sameFolder {
+            tagNamesAwaited = []
             tags.startOver()
         } else {
             tags.markChanged(changedPaths)
@@ -901,7 +904,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         _ entry: DirectoryEntry, groups: Set<FilterGroup> = Set(FilterGroup.allCases), dates: DateGroups? = nil
     ) -> FilterFacts {
         let isFolder = entry.isDirectoryLike
-        let tags = groups.contains(.tags) ? entry.tagNames ?? (entry.firstTag.map { [$0] } ?? []) : []
+        let changed = tagNamesChangedHere.isEmpty ? nil : tagNamesChangedHere[DiskPath(entry.path)]
+        let tags = groups.contains(.tags) ? changed ?? entry.tagNames ?? (entry.firstTag.map { [$0] } ?? []) : []
         let kind: FilterValue =
             !groups.contains(.kind)
             ? .unread : isFolder ? .folders : .kind(PreviewKind.of(fileExtension: entry.fileExtension))
@@ -2217,6 +2221,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let belongs = NameKeys.Exact(listKey) == NameKeys.Exact(self.listKey)
             guard let readAgain = self.tags.finish(wanted, from: generation, answers: belongs ? colors : nil), belongs
             else { return }
+            self.tagsRead(colors)
             self.pane?.refresh(paths: Set(wanted.lazy.map(DiskPath.init)))
             if !readAgain.isEmpty { self.requestTags(for: readAgain) }
         }
@@ -2233,11 +2238,32 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         onTagsChanged?()
     }
 
-    /// This window changed the items' tags: they are read again now, before the change on disk is heard of.
+    /// This window changed the items' tags: they are read again now, before the change on disk is heard of, and the
+    /// bar's filters take them as they come, so a disk that sends no word of the change still filters the list again.
     func tagsChanged(_ paths: [String]) {
         tags.markChanged(paths)
+        tagNamesAwaited.formUnion(paths.map(DiskPath.init))
         requestTags(for: paths)
         onTagsChanged?()
+    }
+
+    /// Items whose tags this window changed, awaited from their read.
+    private var tagNamesAwaited = Set<DiskPath>()
+    /// The tags read of items this window changed since the folder was last listed, which the bar's filters take
+    /// over the listing's; the next listing has them, and this starts over.
+    private var tagNamesChangedHere: [DiskPath: [String]] = [:]
+
+    /// A read of tags came: those of items this window changed are the filters' now, and a list filtered by tags is
+    /// filtered again.
+    private func tagsRead(_ answers: [DiskPath: [FinderTag]]) {
+        guard !tagNamesAwaited.isEmpty else { return }
+        var any = false
+        for (key, found) in answers where tagNamesAwaited.remove(key) != nil {
+            tagNamesChangedHere[key] = found.map(\.name)
+            any = true
+        }
+        guard any, searchDisplay == nil, !paneFilters.chosenIDs(.tags).isEmpty else { return }
+        filterChanged(.kept(previousPaths: entryPaths))
     }
 
     // MARK: Folder sizes
