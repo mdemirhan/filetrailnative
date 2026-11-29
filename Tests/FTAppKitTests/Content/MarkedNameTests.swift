@@ -53,4 +53,47 @@ struct MarkedNameTests {
         }
         #expect(differing == 0)
     }
+
+    // A long extension leaves the stem its room only while that shows its start: below that the name is cut as one,
+    // in its middle, so "TestDisk1.sparseimage" never shows as "… .sparseimage", nor an extension wider than the room
+    // clipped with no ellipsis.
+    @Test func aNameIsCutAsOneWhereItsExtensionLeavesTooLittleOfIt() {
+        let font = NSFont.systemFont(ofSize: 12)
+        func width(_ text: String) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: font]).width) }
+        let stem = "TestDisk1"
+        let suffix = ".sparseimage"
+        let stemWidth = width(stem)
+        // Room for the stem whole, or for its start: the stem is cut and the extension kept.
+        #expect(!MarkedName.cutsWhole(stemWidth: stemWidth, stem: stem, suffix: suffix, room: stemWidth, font: font))
+        #expect(
+            !MarkedName.cutsWhole(stemWidth: stemWidth, stem: stem, suffix: suffix, room: width("Tes…"), font: font))
+        // Less than that, or none at all: the whole name is cut.
+        #expect(
+            MarkedName.cutsWhole(stemWidth: stemWidth, stem: stem, suffix: suffix, room: width("Te…"), font: font))
+        #expect(MarkedName.cutsWhole(stemWidth: stemWidth, stem: stem, suffix: suffix, room: 0, font: font))
+        // A name without an extension is cut at its end as before.
+        #expect(!MarkedName.cutsWhole(stemWidth: stemWidth, stem: stem, suffix: "", room: 0, font: font))
+    }
+
+    // A stem cut short is cut to the most characters that fit beside its ellipsis, so the extension drawn after it
+    // follows the ellipsis with no gap; a mark keeps to the characters left.
+    @Test func aCutStemIsAsWideAsWhatItShows() {
+        let font = NSFont.systemFont(ofSize: 12)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        func width(_ text: String) -> CGFloat { ceil((text as NSString).size(withAttributes: attributes).width) }
+        let stem = "a_DSC0392 kopya"
+        let room = width("a_DSC03…") + 1
+        let cut = MarkedName.cutStem(stem, marks: [], attributes: attributes, padding: 0, room: room)
+        #expect(cut.text.string == "a_DSC03…")
+        #expect(cut.width <= room)
+        #expect(width("a_DSC039…") > room)
+        let marked = MarkedName.cutStem(
+            stem, marks: [HighlightRange(start: 5, end: 12)], attributes: attributes, padding: 0, room: room)
+        #expect(marked.marks == [HighlightRange(start: 5, end: 7)])
+        #expect(MarkedName.cutStem(stem, marks: [], attributes: attributes, padding: 0, room: 0).text.string == "…")
+        // A cut that ends at a space leaves it off.
+        let spaced = MarkedName.cutStem(
+            "b_DSC0382 kopya", marks: [], attributes: attributes, padding: 0, room: width("b_DSC0382 …") + 1)
+        #expect(spaced.text.string == "b_DSC0382…")
+    }
 }

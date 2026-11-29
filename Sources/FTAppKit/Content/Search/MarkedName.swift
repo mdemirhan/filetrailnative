@@ -57,7 +57,7 @@ enum MarkedName {
     /// marks behind the text, or underlines under it.
     static func draw(
         _ line: Line, at origin: NSPoint, width: CGFloat, lineHeight: CGFloat, font: NSFont, color: NSColor,
-        underlined: Bool, truncates: Bool, in view: NSView
+        underlined: Bool, truncates: Bool, inTheMiddle: Bool = false, in view: NSView
     ) {
         let layout = layout
         let clipRight = origin.x + width
@@ -76,7 +76,7 @@ enum MarkedName {
         var text = line.text
         if truncates {
             let paragraph = NSMutableParagraphStyle()
-            paragraph.lineBreakMode = .byTruncatingTail
+            paragraph.lineBreakMode = inTheMiddle ? .byTruncatingMiddle : .byTruncatingTail
             // The marks are placed by measuring the text at its own spacing. Text cut with an ellipsis is otherwise
             // squeezed a little first, which leaves a mark far into a long name off to the right of its letters.
             paragraph.allowsDefaultTighteningForTruncation = false
@@ -129,15 +129,66 @@ enum MarkedName {
             attributes: [.font: font, .foregroundColor: suffixColor], padding: padding)
         let suffixWidth = suffixLine.width
         let stemRoom = max(0, bounds.width - suffixWidth)
-        let drawn = min(stemLine.width, stemRoom)
         let y = bounds.minY + (bounds.height - lineHeight) / 2
+        // An extension that leaves no room for the start of the name ("….sparseimage"), or is wider than the room: the
+        // name is cut as one, in its middle as Finder cuts it, or at its end where marks are placed from its start.
+        if cutsWhole(stemWidth: stemLine.width, stem: stem, suffix: suffix, room: stemRoom, font: font) {
+            let whole = Line(
+                stem + suffix, marks: NameHighlight.marks(in: stem + suffix, ranges: ranges),
+                attributes: [.font: font, .foregroundColor: color], padding: padding)
+            draw(
+                whole, at: NSPoint(x: bounds.minX, y: y), width: bounds.width, lineHeight: lineHeight, font: font,
+                color: color, underlined: underlined, truncates: true, inTheMiddle: ranges.isEmpty, in: view)
+            return
+        }
+        // A stem too long is cut here, to the most characters that fit beside the ellipsis, so the extension follows
+        // the ellipsis with no gap (text cut by the drawing is narrower than its box).
+        let stemShown =
+            stemLine.width > stemRoom
+            ? cutStem(
+                stem, marks: NameHighlight.marks(in: stem, ranges: ranges),
+                attributes: [.font: font, .foregroundColor: color], padding: padding, room: stemRoom)
+            : stemLine
+        let drawn = min(stemShown.width, stemRoom)
         draw(
-            stemLine, at: NSPoint(x: bounds.minX, y: y), width: drawn, lineHeight: lineHeight, font: font,
+            stemShown, at: NSPoint(x: bounds.minX, y: y), width: drawn, lineHeight: lineHeight, font: font,
             color: color, underlined: underlined, truncates: true, in: view)
         if !suffix.isEmpty {
             draw(
                 suffixLine, at: NSPoint(x: bounds.minX + drawn, y: y), width: suffixWidth, lineHeight: lineHeight,
                 font: font, color: suffixColor, underlined: underlined, truncates: false, in: view)
         }
+    }
+
+    /// The start of `stem` and an ellipsis, as many characters as fit `room`; the marks kept to what is left.
+    static func cutStem(
+        _ stem: String, marks: [HighlightRange], attributes: [NSAttributedString.Key: Any], padding: CGFloat,
+        room: CGFloat
+    ) -> Line {
+        let characters = Array(stem)
+        func line(keeping count: Int) -> Line {
+            // No space left before the ellipsis ("b_DSC0382 …").
+            var kept = String(characters.prefix(count))
+            while kept.last?.isWhitespace == true { kept.removeLast() }
+            let length = kept.utf16.count
+            let clipped = marks.compactMap { mark -> HighlightRange? in
+                mark.start < length ? HighlightRange(start: mark.start, end: min(mark.end, length)) : nil
+            }
+            return Line(kept + "…", marks: clipped, attributes: attributes, padding: padding)
+        }
+        var low = 0
+        var high = max(0, characters.count - 1)
+        while low < high {
+            let middle = (low + high + 1) / 2
+            if line(keeping: middle).width <= room { low = middle } else { high = middle - 1 }
+        }
+        return line(keeping: low)
+    }
+
+    /// Whether a name is cut as one: its stem doesn't fit the room its extension leaves, and that room is less than
+    /// the stem's first three characters and an ellipsis.
+    static func cutsWhole(stemWidth: CGFloat, stem: String, suffix: String, room: CGFloat, font: NSFont) -> Bool {
+        guard !suffix.isEmpty, stemWidth > room else { return false }
+        return room < ceil((String(stem.prefix(3)) + "…" as NSString).size(withAttributes: [.font: font]).width)
     }
 }

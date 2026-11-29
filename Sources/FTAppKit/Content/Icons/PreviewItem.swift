@@ -100,11 +100,13 @@ final class PreviewLayerView: PassThroughView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// A fade from clear at its top to dark at its foot.
+    /// A fade from clear at its top to dark at its foot, eased: it darkens slowly at first and most under the caption's
+    /// lines, so white text stays clear over a bright picture without a hard edge above it.
     static func fade() -> PreviewLayerView {
         let view = PreviewLayerView()
         let gradient = CAGradientLayer()
-        gradient.colors = [NSColor.black.withAlphaComponent(0).cgColor, NSColor.black.withAlphaComponent(0.62).cgColor]
+        gradient.colors = [0, 0.3, 0.72].map { NSColor.black.withAlphaComponent($0).cgColor }
+        gradient.locations = [0, 0.45, 1]
         // Which end is the foot is set as it is laid out (`PreviewItem.layoutParts`).
         view.layer = gradient
         view.wantsLayer = true
@@ -151,11 +153,27 @@ final class PreviewCaptionLabel: PictureLabel {
         paragraph.lineBreakMode = .byTruncatingTail
         let detailsHeight = CGFloat(PreviewPlaces.detailLineHeight)
         let glyphs = Self.detailsFont.ascender - Self.detailsFont.descender
-        (details as NSString).draw(
+        (Self.fitted(details, width: bounds.width) as NSString).draw(
             with: NSRect(
                 x: 0, y: lineHeight + (detailsHeight - glyphs) / 2, width: bounds.width, height: glyphs),
             options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
             attributes: [.font: Self.detailsFont, .foregroundColor: detailsColor, .paragraphStyle: paragraph])
+    }
+}
+
+extension PreviewCaptionLabel {
+    /// The details line as it fits `width`: whole, or with its last facts left off ("1/125 s · f/10 · ISO 1600" becomes
+    /// "1/125 s · f/10"), so no fact is cut short; only a first fact that doesn't fit alone is cut with an ellipsis.
+    static func fitted(_ details: String, width: CGFloat) -> String {
+        let separator = " · "
+        var parts = details.components(separatedBy: separator)
+        let attributes: [NSAttributedString.Key: Any] = [.font: detailsFont]
+        while parts.count > 1,
+            ceil((parts.joined(separator: separator) as NSString).size(withAttributes: attributes).width) > width
+        {
+            parts.removeLast()
+        }
+        return parts.joined(separator: separator)
     }
 }
 
@@ -502,7 +520,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
             : (NSColor(theme.palette.textPrimary), NSColor(theme.palette.textSecondary))
         caption.details = look.captions == .details ? look.details ?? "" : nil
         caption.marks = NameHighlight.mapToLabel(name: entry.name, label: entry.name, marks: host.nameMarks(entry.name))
-        caption.isHidden = look.captionFrame == nil || renaming
+        captionOff = look.captionFrame == nil || renaming
+        caption.isHidden = captionOff || captionCrowded
         badge.stringValue = look.badge ?? ""
         badge.isHidden = look.badge == nil
         let tags = host.tagColors(for: entry)
@@ -538,6 +557,15 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
 
     /// Whether the caption goes on top of the picture's foot: asked for, and over a picture (a photo, a movie's frame),
     /// not over a folder, a document's page or an icon, whose light shapes the dark fade spoils.
+    /// No caption: none chosen, or the name being edited.
+    private var captionOff = false
+    /// A caption on top of a picture too narrow to carry it, left off as Photos leaves it off small pictures.
+    private var captionCrowded = false
+
+    /// Whether a caption on top fits a picture drawn `width` wide: its name's start and its details' first fact.
+    static func carriesCaptionOnTop(width: CGFloat) -> Bool { width >= onTopLeastWidth }
+    static let onTopLeastWidth: CGFloat = 64
+
     private var captionOnTop: Bool {
         guard let look, look.captionPlace == .over, look.captionFrame != nil, iconView.isHidden else { return false }
         return picturePath != nil ? pictureIsOpaque : showsPictureKind
@@ -608,7 +636,9 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
             tagBackdrop.layer?.cornerRadius = height / 2
             tagDots.frame = NSRect(x: padding, y: padding, width: tagDots.dotsWidth, height: TagDotsView.diameter)
         }
-        fade.isHidden = !onTop
+        captionCrowded = onTop && !Self.carriesCaptionOnTop(width: shown.width)
+        caption.isHidden = captionOff || captionCrowded
+        fade.isHidden = !onTop || captionCrowded
         if var frame = look.captionFrame {
             if onTop {
                 // On top of the picture's foot, on a fade that reaches up from it over the caption's lines and a little
@@ -639,7 +669,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
             caption.frame = PictureLabel.onWholePixels(frame, scale: scale)
         }
         // Light on the fade; below, as the background wants.
-        let onFade = (NSColor.white.withAlphaComponent(0.96), NSColor.white.withAlphaComponent(0.78))
+        let onFade = (NSColor.white, NSColor.white.withAlphaComponent(0.85))
         let colors = onTop ? onFade : belowColors
         caption.textColor = colors.0
         caption.detailsColor = colors.1
