@@ -9,7 +9,7 @@ import os
 /// pixels: its shape upright, which Rows lays the picture out by, and the exposure its caption's details show; for a
 /// PDF, its first page's shape and how many pages it has. A file whose data is in iCloud only is not read, so nothing
 /// is downloaded for it.
-public struct PictureFacts: Sendable, Hashable {
+public struct PreviewFacts: Sendable, Hashable {
     /// Upright, in pixels (a PDF's page in points).
     public var width: Double
     public var height: Double
@@ -61,7 +61,7 @@ public struct PictureFacts: Sendable, Hashable {
 
     /// The facts of the file at `path`; nil when it is no picture or PDF, can't be read, or is in iCloud only. A few
     /// hundred bytes of its header are read, for a large RAW too.
-    public static func read(_ path: String) -> PictureFacts? {
+    public static func read(_ path: String) -> PreviewFacts? {
         guard let kind = kind(ofExtension: String(NodePath.extname(path).dropFirst())) else { return nil }
         var info = stat()
         guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
@@ -72,7 +72,7 @@ public struct PictureFacts: Sendable, Hashable {
         }
     }
 
-    private static func picture(_ url: URL) -> PictureFacts? {
+    private static func picture(_ url: URL) -> PreviewFacts? {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(url as CFURL, options),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any],
@@ -92,19 +92,19 @@ public struct PictureFacts: Sendable, Hashable {
         let offset =
             original != nil
             ? exif?[kCGImagePropertyExifOffsetTimeOriginal] : exif?[kCGImagePropertyExifOffsetTimeDigitized]
-        return PictureFacts(
+        return PreviewFacts(
             width: turned ? height : width, height: turned ? width : height, exposure: exposure,
             dateTakenMs: local.flatMap { DatesTaken.milliseconds(local: $0, offset: offset as? String) })
     }
 
-    private static func pdf(_ url: URL) -> PictureFacts? {
+    private static func pdf(_ url: URL) -> PreviewFacts? {
         guard let document = CGPDFDocument(url as CFURL), document.numberOfPages > 0,
             let page = document.page(at: 1)
         else { return nil }
         let box = page.getBoxRect(.cropBox)
         let turned = (page.rotationAngle / 90) % 2 != 0
         guard box.width > 0, box.height > 0 else { return nil }
-        return PictureFacts(
+        return PreviewFacts(
             width: Double(turned ? box.height : box.width), height: Double(turned ? box.width : box.height),
             pages: document.numberOfPages)
     }

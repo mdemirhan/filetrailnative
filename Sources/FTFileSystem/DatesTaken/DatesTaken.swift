@@ -23,7 +23,7 @@ public enum DatesTaken {
 
     /// When the photo at `path` was taken, in milliseconds since 1970; nil for anything else.
     public static func takenMilliseconds(_ path: String) -> Int64? {
-        guard PictureFacts.kind(ofExtension: String(NodePath.extname(path).dropFirst())) == .picture else { return nil }
+        guard PreviewFacts.kind(ofExtension: String(NodePath.extname(path).dropFirst())) == .picture else { return nil }
         var info = stat()
         guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0,
             let exif = exif(DiskPath(path).url(isDirectory: false)),

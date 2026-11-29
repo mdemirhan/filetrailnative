@@ -18,7 +18,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     case restoreSessionOnStartup, openTabs, activeTabIndex
     case treeRootPath, lastVisitedPath, lastVisitedFavoritePath, favorites, favoritesPlacement, favoritesExpanded
     case locationsExpanded, favoritesInitialized, singleClickExpandTreeItems, batchRenameSettings
-    case batchRenamePresets, listFilterMatch, convertImagesSettings, textViewerSettings, pictureBackground
+    case batchRenamePresets, listFilterMatch, convertImagesSettings, textViewerSettings
     case tabViews, windowViews, newTabViewID
 
     /// Preferences this app had and took away: a file's are dropped at the next write, not kept as a newer version's
@@ -102,7 +102,6 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .listFilterMatch: .of(\.listFilterMatch)
         case .convertImagesSettings: .of(\.convertImagesSettings)
         case .textViewerSettings: .of(\.textViewerSettings)
-        case .pictureBackground: .of(\.pictureBackground)
         case .tabViews: .of(\.tabViews)
         case .windowViews: .of(\.windowViews)
         case .newTabViewID: .of(\.newTabViewID)

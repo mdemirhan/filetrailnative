@@ -2099,11 +2099,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func dateTaken(of entry: DirectoryEntry) -> Date? {
         if let taken = entry.listedDateTakenAt { return taken }
         let created = ListCellText.createdAt(entry, details[entry.path])
-        guard !entry.isDirectoryLike, PictureFacts.kind(ofExtension: entry.fileExtension) == .picture else {
+        guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else {
             return created
         }
         let key = DiskPath(entry.path)
-        switch PictureFactsCache.shared.facts(of: key, entry) {
+        switch PreviewFactsCache.shared.facts(of: key, entry) {
         case .some(let facts): return facts?.dateTaken ?? created
         case .none:
             askDateTaken(key, entry)
@@ -2113,10 +2113,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// The photos whose dates taken were asked for and aren't read yet: read off the main thread as one list, once
     /// the main loop turns, and their rows drawn again as they come. Forgotten with the folder.
-    private var datesTakenWanted: [DiskPath: PictureFactsReading.Wanted] = [:]
+    private var datesTakenWanted: [DiskPath: PreviewFactsReading.Wanted] = [:]
     private var datesTakenFlushQueued = false
-    private lazy var datesTaken: PictureFactsReading = {
-        let reading = PictureFactsReading()
+    private lazy var datesTaken: PreviewFactsReading = {
+        let reading = PreviewFactsReading()
         reading.onRead = { [weak self] read in
             guard let self else { return }
             for key in read { self.datesTakenWanted[key] = nil }
@@ -2127,7 +2127,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     private func askDateTaken(_ key: DiskPath, _ entry: DirectoryEntry) {
         guard datesTakenWanted[key] == nil else { return }
-        datesTakenWanted[key] = .init(key: key, path: entry.path, stamp: PictureFactsCache.Stamp(entry))
+        datesTakenWanted[key] = .init(key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry))
         guard !datesTakenFlushQueued else { return }
         datesTakenFlushQueued = true
         Task { @MainActor [weak self] in

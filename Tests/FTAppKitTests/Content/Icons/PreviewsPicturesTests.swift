@@ -86,7 +86,7 @@ extension ExplorerWindowlessTests {
                 })
             // Read once, kept for the app.
             let key = DiskPath(try path(tab, "a wide.png"))
-            #expect(PictureFactsCache.shared.facts(of: key, tab.content.entries[0])??.aspect == 3)
+            #expect(PreviewFactsCache.shared.facts(of: key, tab.content.entries[0])??.aspect == 3)
             await harness.close()
         }
 

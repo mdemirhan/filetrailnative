@@ -7,8 +7,8 @@ import Foundation
 /// modification time and size as the folder read gave them, so a file changed since is read again. Fifty thousand at
 /// most, the least recently used let go first; what a file has none of is kept too, so it isn't read again.
 @MainActor
-final class PictureFactsCache {
-    static let shared = PictureFactsCache()
+final class PreviewFactsCache {
+    static let shared = PreviewFactsCache()
 
     /// What the folder read says of the file: a file with another is read again.
     struct Stamp: Hashable, Sendable {
@@ -23,11 +23,11 @@ final class PictureFactsCache {
 
     private struct Kept {
         var stamp: Stamp
-        var facts: PictureFacts?
+        var facts: PreviewFacts?
     }
 
     static let capacity = 50_000
-    private var kept = LRUCache<DiskPath, Kept>(capacity: PictureFactsCache.capacity)
+    private var kept = LRUCache<DiskPath, Kept>(capacity: PreviewFactsCache.capacity)
 
     init() {
         // A few bytes each: half go when macOS is short of memory, however short.
@@ -38,12 +38,12 @@ final class PictureFactsCache {
     }
 
     /// The facts read of the file as it is now: nil while they aren't known, `.some(nil)` when it has none.
-    func facts(of key: DiskPath, _ entry: DirectoryEntry) -> PictureFacts?? {
+    func facts(of key: DiskPath, _ entry: DirectoryEntry) -> PreviewFacts?? {
         guard let found = kept.peek(key), found.stamp == Stamp(entry) else { return nil }
         return .some(found.facts)
     }
 
-    func keep(_ facts: PictureFacts?, of key: DiskPath, stamp: Stamp) {
+    func keep(_ facts: PreviewFacts?, of key: DiskPath, stamp: Stamp) {
         _ = kept.write(Kept(stamp: stamp, facts: facts), for: key)
     }
 
@@ -56,15 +56,15 @@ final class PictureFactsCache {
 /// pane what it read every tenth of a second. A new list to read takes the place of what was left of the last, so
 /// what is read is always the folder on screen's, from the files in view outward; `stop` ends it.
 @MainActor
-final class PictureFactsReading {
+final class PreviewFactsReading {
     struct Wanted: Sendable {
         var key: DiskPath
         var path: String
-        var stamp: PictureFactsCache.Stamp
+        var stamp: PreviewFactsCache.Stamp
     }
 
-    private let cache: PictureFactsCache
-    private let read: @Sendable (String) -> PictureFacts?
+    private let cache: PreviewFactsCache
+    private let read: @Sendable (String) -> PreviewFacts?
     /// Told the paths whose facts were read.
     var onRead: ([DiskPath]) -> Void = { _ in }
     private var task: Task<Void, Never>?
@@ -72,8 +72,8 @@ final class PictureFactsReading {
     private var generation = 0
 
     init(
-        cache: PictureFactsCache = .shared,
-        read: @escaping @Sendable (String) -> PictureFacts? = { PictureFacts.read($0) }
+        cache: PreviewFactsCache = .shared,
+        read: @escaping @Sendable (String) -> PreviewFacts? = { PreviewFacts.read($0) }
     ) {
         self.cache = cache
         self.read = read
@@ -91,7 +91,7 @@ final class PictureFactsReading {
         generation += 1
         let generation = self.generation
         task = Task.detached(priority: .utility) { [weak self] in
-            var batch: [(Wanted, PictureFacts?)] = []
+            var batch: [(Wanted, PreviewFacts?)] = []
             var lastSent = ContinuousClock.now
             for item in wanted {
                 if Task.isCancelled { break }
@@ -108,7 +108,7 @@ final class PictureFactsReading {
         }
     }
 
-    private func keep(_ batch: [(Wanted, PictureFacts?)], of generation: Int, last: Bool = false) {
+    private func keep(_ batch: [(Wanted, PreviewFacts?)], of generation: Int, last: Bool = false) {
         if last, generation == self.generation { task = nil }
         guard !batch.isEmpty else { return }
         for (item, facts) in batch { cache.keep(facts, of: item.key, stamp: item.stamp) }

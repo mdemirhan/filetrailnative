@@ -426,7 +426,6 @@ public enum PreferencesSanitizer {
             listFilterMatch: choice(record, "listFilterMatch", defaults.listFilterMatch),
             convertImagesSettings: ConvertImagesSettings.sanitize(record["convertImagesSettings"]),
             textViewerSettings: TextViewerSettings.sanitize(record["textViewerSettings"]),
-            pictureBackground: choice(record, "pictureBackground", defaults.pictureBackground),
             // A record that doesn't hold them (a window's session read over the app's) keeps the ones it has.
             tabViews: record["tabViews"] == nil ? defaults.tabViews : TabViews.sanitize(record["tabViews"]),
             windowViews: record["windowViews"] == nil

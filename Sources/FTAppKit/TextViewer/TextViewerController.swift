@@ -1581,7 +1581,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewView.backgroundColor = NSColor(theme.background)
         previewScroll.backgroundColor = NSColor(theme.background)
         message.theme = theme
-        pictures.stage.background = pictureBackground.viewerColor
+        pictures.stage.background = pictureBackground.color
         coloring.theme = theme
         if !previewScroll.isHidden { renderPreview() }
         refreshChrome()

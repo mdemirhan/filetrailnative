@@ -333,7 +333,7 @@ final class ViewerHeaderView: NSView {
         let menu = NSMenu()
         menu.addItem(.sectionHeader(title: "Background Behind Pictures"))
         for background in PictureBackground.allCases {
-            let entry = ClosureMenuItem(title: background.viewerMenuTitle) { [weak self] in
+            let entry = ClosureMenuItem(title: background.title) { [weak self] in
                 self?.onAction(.background(background))
             }
             entry.state = state.background == background ? .on : .off

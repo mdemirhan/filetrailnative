@@ -182,7 +182,6 @@
             "pictureTools": {"histogram": false, "exposureWarnings": false, "info": false, "filmstrip": true},
             "rawFiles": "embeddedThenRaw"
           },
-          "pictureBackground": "window",
           "tabViews": [],
           "windowViews": [],
           "newTabViewID": null
@@ -427,7 +426,6 @@
             "pictureTools": {"histogram": false, "exposureWarnings": false, "info": false, "filmstrip": true},
             "rawFiles": "embeddedThenRaw"
           },
-          "pictureBackground": "window",
           "tabViews": [],
           "windowViews": [],
           "newTabViewID": null

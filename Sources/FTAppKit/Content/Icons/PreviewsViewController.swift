@@ -152,7 +152,7 @@ final class PreviewsViewController: IconViewController {
         }
         let aspect = shapes[key]
         let fills = metrics.layout == .rows && (aspect.map(PreviewPlaces.aspectRange.contains) ?? true)
-        let facts = PictureFactsCache.shared.facts(of: key, entry) ?? nil
+        let facts = PreviewFactsCache.shared.facts(of: key, entry) ?? nil
         let details =
             metrics.caption == .details
             ? PreviewCaptionText.details(
@@ -182,7 +182,7 @@ final class PreviewsViewController: IconViewController {
         var changed = false
         for key in read {
             guard let index = listed[key],
-                let aspect = (PictureFactsCache.shared.facts(of: key, entries[index]) ?? nil)?.aspect
+                let aspect = (PreviewFactsCache.shared.facts(of: key, entries[index]) ?? nil)?.aspect
             else { continue }
             if let known = shapes[key], abs(known - aspect) < 0.01 { continue }
             shapes[key] = aspect
@@ -225,7 +225,7 @@ final class PreviewsViewController: IconViewController {
 
     /// The facts of the folder's pictures and PDFs, read for the files in view first and then for the rest of the
     /// folder in order, off the main thread ("What the folder on screen needs is read for it, ahead of the scroll").
-    private let factsReading = PictureFactsReading()
+    private let factsReading = PreviewFactsReading()
 
     private func readFactsAhead() {
         guard view.window != nil, !entries.isEmpty else {
@@ -235,16 +235,16 @@ final class PreviewsViewController: IconViewController {
         let clip = scroll.contentView.bounds
         let shown = items(in: clip, viewport: clip.size)
         let order = Array(shown) + Array(0..<shown.lowerBound) + Array(shown.upperBound..<entries.count)
-        let cache = PictureFactsCache.shared
-        var wanted: [PictureFactsReading.Wanted] = []
+        let cache = PreviewFactsCache.shared
+        var wanted: [PreviewFactsReading.Wanted] = []
         var known: [DiskPath] = []
         for index in order {
             let entry = entries[index]
-            guard !entry.isDirectoryLike, PictureFacts.kind(ofExtension: entry.fileExtension) != nil else { continue }
+            guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil else { continue }
             if cache.facts(of: keys[index], entry) != nil {
                 known.append(keys[index])
             } else {
-                wanted.append(.init(key: keys[index], path: entry.path, stamp: PictureFactsCache.Stamp(entry)))
+                wanted.append(.init(key: keys[index], path: entry.path, stamp: PreviewFactsCache.Stamp(entry)))
             }
         }
         // What was read before, in this pane or another, is taken in at once.
@@ -288,7 +288,7 @@ final class PreviewsViewController: IconViewController {
     }
 
     /// The background's color; nil for the window's own.
-    var backgroundColor: NSColor? { background.white.map { NSColor(srgbRed: $0, green: $0, blue: $0, alpha: 1) } }
+    var backgroundColor: NSColor? { background.color }
 
     override var groupHeaderBackground: NSColor? { backgroundColor }
     override var groupHeaderLightText: Bool { background.wantsLightText }

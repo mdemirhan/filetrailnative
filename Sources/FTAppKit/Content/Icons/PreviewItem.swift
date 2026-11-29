@@ -309,7 +309,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         let unknown = !store.isKept(path: entry.path)
         let keepsPicture = unknown && picturePath == key
         let keepsIcon = unknown && iconPath == key
-        let isPicture = PictureFacts.kind(ofExtension: entry.fileExtension) == .picture
+        let isPicture = PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture
         let color = store.averageColor(forPath: entry.path)
         // Taken now: the answer is kept by the item's request, and the pane holds the item.
         let iconWait = isPicture ? nil : pane.iconWait

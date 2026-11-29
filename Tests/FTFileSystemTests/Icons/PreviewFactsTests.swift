@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 
 @testable import FTFileSystem
 
-@MainActor @Suite struct PictureFactsTests {
+@MainActor @Suite struct PreviewFactsTests {
     /// A JPEG `width` by `height`, of one color, with `properties` (EXIF, orientation).
     private func jpeg(
         _ url: URL, width: Int, height: Int, color: CGColor = CGColor(srgbRed: 0.8, green: 0.2, blue: 0.1, alpha: 1),
@@ -42,7 +42,7 @@ import UniformTypeIdentifiers
                     kCGImagePropertyExifOffsetTimeOriginal: "+00:00",
                 ]
             ])
-        let facts = try #require(PictureFacts.read(path.path))
+        let facts = try #require(PreviewFacts.read(path.path))
         #expect(facts.width == 300 && facts.height == 200 && facts.aspect == 1.5)
         #expect(facts.exposure == "1/250 · f/8 · ISO 100")
         #expect(facts.dateTakenMs == 1_791_969_150_000)
@@ -56,7 +56,7 @@ import UniformTypeIdentifiers
         defer { root.remove() }
         let path = root.appending("upright.jpg")
         try jpeg(path, width: 400, height: 300, properties: [kCGImagePropertyOrientation: 6])
-        let facts = try #require(PictureFacts.read(path.path))
+        let facts = try #require(PreviewFacts.read(path.path))
         #expect(facts.width == 300 && facts.height == 400)
         #expect(facts.exposure == nil && facts.dateTakenMs == nil)
     }
@@ -72,7 +72,7 @@ import UniformTypeIdentifiers
             context.endPDFPage()
         }
         context.closePDF()
-        let facts = try #require(PictureFacts.read(path.path))
+        let facts = try #require(PreviewFacts.read(path.path))
         #expect(facts.width == 612 && facts.height == 792 && facts.pages == 3)
     }
 
@@ -82,12 +82,12 @@ import UniformTypeIdentifiers
         defer { root.remove() }
         try Data("text".utf8).write(to: root.appending("notes.txt"))
         try Data("not a picture".utf8).write(to: root.appending("broken.jpg"))
-        #expect(PictureFacts.kind(ofExtension: "txt") == nil && PictureFacts.kind(ofExtension: "") == nil)
-        #expect(PictureFacts.kind(ofExtension: "JPG") == .picture && PictureFacts.kind(ofExtension: "pdf") == .pdf)
-        #expect(PictureFacts.kind(ofExtension: "cr3") == .picture)
-        #expect(PictureFacts.read(root.appending("notes.txt").path) == nil)
-        #expect(PictureFacts.read(root.appending("broken.jpg").path) == nil)
-        #expect(PictureFacts.read(root.appending("missing.jpg").path) == nil)
+        #expect(PreviewFacts.kind(ofExtension: "txt") == nil && PreviewFacts.kind(ofExtension: "") == nil)
+        #expect(PreviewFacts.kind(ofExtension: "JPG") == .picture && PreviewFacts.kind(ofExtension: "pdf") == .pdf)
+        #expect(PreviewFacts.kind(ofExtension: "cr3") == .picture)
+        #expect(PreviewFacts.read(root.appending("notes.txt").path) == nil)
+        #expect(PreviewFacts.read(root.appending("broken.jpg").path) == nil)
+        #expect(PreviewFacts.read(root.appending("missing.jpg").path) == nil)
     }
 
     // An opaque picture's average color is three bytes worked out from a small copy; one with transparency has none.
