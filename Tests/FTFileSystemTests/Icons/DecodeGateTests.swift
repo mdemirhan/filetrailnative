@@ -77,4 +77,37 @@ import os
         #expect(await task.value == nil)
         #expect(held.begun == 0)
     }
+
+    // A decode that never returns, as one reading a share gone away doesn't, gives up its place after a while, and
+    // those behind it go on; one that returns after all gives back no second place.
+    @Test func aDecodeThatNeverReturnsGivesUpItsPlace() async {
+        let gate = DecodeGate(limit: 1, stallAfter: 0.2, maxStalled: 1)
+        let hung = Held()
+        let stuck = Task { await gate.run { hung.work() } }
+        await pollUntil { hung.running == 1 }
+        let next = Task { await gate.run { 2 } }
+        #expect(await next.value == 2)
+        #expect(gate.stalledCount == 1)
+        // As many as may be stalled are: the next to hang keeps its place, so a third waits for it.
+        let alsoHung = Held()
+        let second = Task { await gate.run { alsoHung.work() } }
+        await pollUntil { alsoHung.running == 1 }
+        let third = Task { await gate.run { 3 } }
+        await pollUntil { gate.waitingCount == 1 }
+        try? await Task.sleep(for: .milliseconds(400))
+        #expect(gate.waitingCount == 1)
+        alsoHung.release(1)
+        #expect(await second.value == 1)
+        #expect(await third.value == 3)
+        // The first returns at last: no place more than the one there is.
+        hung.release(1)
+        #expect(await stuck.value == 1)
+        #expect(gate.stalledCount == 0)
+        let held = Held()
+        let tasks = (0..<3).map { _ in Task { await gate.run { held.work() } } }
+        await pollUntil { held.running == 1 && gate.waitingCount == 2 }
+        #expect(held.most == 1)
+        held.release(3)
+        for task in tasks { _ = await task.value }
+    }
 }
