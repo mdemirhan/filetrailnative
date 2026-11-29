@@ -108,6 +108,8 @@ public enum CommandPalette {
         .openWindowView1, .openWindowView2, .openWindowView3, .openWindowView4, .openWindowView5,
         .openWindowView1InThisWindow, .openWindowView2InThisWindow, .openWindowView3InThisWindow,
         .openWindowView4InThisWindow, .openWindowView5InThisWindow,
+        // Tag Key 1 to 9: the palette lists each that has a tag by its tag's name instead.
+        .tagKey1, .tagKey2, .tagKey3, .tagKey4, .tagKey5, .tagKey6, .tagKey7, .tagKey8, .tagKey9,
     ]
 
     /// Menu items with no row in the table that the palette leaves out: Services is the system's own submenu of other
@@ -216,10 +218,11 @@ public enum CommandPalette {
     ///   - tabViews: the tab views in their order.
     ///   - windowViews: the window views in their order.
     ///   - templates: the files of the Templates folder File ▸ New File lists, in its order.
+    ///   - tagKeys: the tag each tag key puts on (Settings → Shortcuts → Tags).
     public static func entries(
         bindings: ShortcutBindings, states: [String: ApplicationMenuItemState], menuTitles: [String: String] = [:],
         tabViews: [CommandPaletteSavedView] = [], windowViews: [CommandPaletteSavedView] = [],
-        templates: [String] = []
+        templates: [String] = [], tagKeys: TagKeyTags = [:]
     ) -> [CommandPaletteEntry] {
         var result: [CommandPaletteEntry] = []
         // In a tab with one pane the menu names Close Pane "Close Tab", as that is what it closes: Close Tab, which
@@ -250,6 +253,16 @@ public enum CommandPalette {
                     id: itemID, title: "New File “\(name)”", place: "File > New File", keys: [],
                     enabled: newFileState?.enabled ?? true, group: .files, icon: .newFile, run: .menuItem(itemID),
                     help: "Make a copy of this template in the folder you are in, and name it"))
+        }
+        // A tag key runs where Tags… can: on the items of a folder or of search results, or the file a viewer shows.
+        let tagsState = states[AppCommand.editTags.rawValue]
+        for command in TagKeys.slotCommands {
+            guard let tag = TagKeys.tag(of: command, in: tagKeys) else { continue }
+            result.append(
+                CommandPaletteEntry(
+                    id: command.rawValue, title: TagKeys.paletteTitle(tag), place: nil, keys: keys(bindings, command),
+                    enabled: tagsState?.enabled ?? true, group: .tags, icon: .tags, run: .windowKey(command),
+                    help: "Put this tag on the selected items, or take it off when they all have it"))
         }
         for (index, view) in tabViews.enumerated() {
             let itemID = ApplicationMenu.tabViewItemID(view.id)

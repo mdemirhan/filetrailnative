@@ -155,11 +155,14 @@ struct CommandPaletteTests {
 
     // MARK: Order
 
-    // With nothing typed: up to five recent commands, then every command under its group, in Settings' order.
+    // With nothing typed: up to five recent commands, then every command under its group, in Settings' order. Tags
+    // has a command only for a tag key that has a tag.
     @Test func listsTheRecentCommandsThenEveryGroupWhileNothingIsTyped() {
         let recent = ["copyPath", "gone", "toggleHiddenFiles", "newTab", "goBack", "swapPanes", "quit"]
         let sections = CommandPalette.sections(Self.entries(), query: "  ", recent: recent)
-        #expect(sections.map(\.title) == [CommandPalette.recentTitle] + ShortcutGroup.allCases.map(\.label))
+        #expect(
+            sections.map(\.title)
+                == [CommandPalette.recentTitle] + ShortcutGroup.allCases.filter { $0 != .tags }.map(\.label))
         #expect(
             sections[0].rows.map(\.entry.id) == ["copyPath", "toggleHiddenFiles", "newTab", "goBack", "swapPanes"])
         #expect(sections[1].rows.first?.entry.id == "goBack")

@@ -1,5 +1,6 @@
 // The Settings window built for a test: never shown, its writes recorded, its pickers answered by the test
 import AppKit
+import FTFileSystem
 import FTFoundation
 import Testing
 
@@ -20,6 +21,8 @@ final class SettingsRecorder {
     var pickedColor: String?
     /// The color the color picker was opened on, each time.
     var colorPickerStarts: [String] = []
+    /// The tags Spotlight answers are in use on this Mac, for the tag keys' pickers.
+    var tagsInUse: [FinderTag] = []
 
     /// Every change so far, merged.
     var saved: [String: JSONNode] { patches.reduce(into: [:]) { $0.merge($1) { _, new in new } } }
@@ -58,6 +61,9 @@ enum SettingsTestKit {
             return recorder.pickedDirectory
         }
         services.missingApps = { _ in recorder.missing }
+        // No tag is known before Spotlight answers, as at the app's first start.
+        services.knownTags = { [] }
+        services.tagsInUse = { recorder.tagsInUse }
         let controller = SettingsWindowController(
             tab: tab,
             load: {

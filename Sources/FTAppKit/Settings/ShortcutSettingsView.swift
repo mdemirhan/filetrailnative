@@ -1,4 +1,5 @@
 import AppKit
+import FTFileSystem
 import FTFoundation
 
 /// A key of a command in Settings › Shortcuts, which is also its recorder: a click starts recording, and while it records
@@ -192,11 +193,13 @@ final class ShortcutSlotView: TextControl {
 }
 
 /// A command's row: its label (and hint), Restore Default when it differs from the default, its keys, and the note
-/// under it.
+/// under it. A tag key's row has its tag's picker after the label, and says under it when no item has that tag.
 final class ShortcutRowView: ThemedView {
     let command: ShortcutCommandDefinition
     let labelText: ThemedText
-    let hintText: ThemedText?
+    private(set) var hintText: ThemedText?
+    /// A tag key's tag (`TagKeys`).
+    let tagPicker: TagKeyPicker?
     private(set) var slots: [ShortcutSlotView] = []
     private(set) var fixedKeys: [ShortcutFixedKey] = []
     private(set) var clearButtons: [ClearButton] = []
@@ -226,6 +229,7 @@ final class ShortcutRowView: ThemedView {
                 command.fixed ? $0.palette.textTertiary : $0.palette.textPrimary
             })
         hintText = hint.map { ThemedText($0, style: ShortcutSettingsView.hintStyle, wrapping: true) }
+        tagPicker = TagKeys.slot(of: command.id) != nil ? TagKeyPicker(label: "Tag for \(label)") : nil
         restoreButton = SystemButton.small("Restore Default", theme: theme)
         super.init(theme: theme)
         labelText.setAccessibilityIdentifier("settings.shortcuts.label")
@@ -237,12 +241,33 @@ final class ShortcutRowView: ThemedView {
         setAccessibilityIdentifier("settings.shortcuts.row")
         addSubview(labelText)
         if let hintText { addSubview(hintText) }
+        if let tagPicker {
+            tagPicker.onChange = { [weak self] tag in
+                guard let self else { return }
+                self.owner?.tagChosen(tag, for: self.command.id)
+            }
+            addSubview(tagPicker)
+        }
         addSubview(restoreButton)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     var label: String { ShortcutSettingsText.withoutEllipsis(command.label) }
+
+    /// The text under the label: a tag key's "Not in use", which comes and goes with its tag.
+    func setHint(_ text: String?) {
+        guard text != hintText?.stringValue else { return }
+        hintText?.removeFromSuperview()
+        hintText = text.map { ThemedText($0, style: ShortcutSettingsView.hintStyle, wrapping: true) }
+        hintText?.setAccessibilityIdentifier("settings.shortcuts.hint")
+        if let hintText { addSubview(hintText) }
+    }
+
+    /// The width of a tag key's label, the same for each so their pickers line up.
+    private static var tagLabelColumn: CGFloat {
+        ceil(SettingsGlyph.textWidth("Tag Key 8", ThemeFonts.sans(DesignTokens.typeScale.body)))
+    }
 
     /// Only a customized row has the button, and hidden it is no stop for Tab.
     private func showRestoreButton(_ shows: Bool) {
@@ -360,12 +385,25 @@ final class ShortcutRowView: ThemedView {
         for key in fixedKeys { parts.append((key, key.preferredWidth, SettingsMetrics.slotHeight)) }
         keysWidth =
             parts.reduce(0) { $0 + $1.1 } + CGFloat(max(0, parts.count - 1)) * SettingsMetrics.slotGap
-        let textWidth = max(0, width - keysWidth - SettingsMetrics.shortcutLineGap)
+        var textWidth = max(0, width - keysWidth - SettingsMetrics.shortcutLineGap)
+        // A tag key's picker comes after its label, as wide as every other's where the keys leave room.
+        var pickerSize = NSSize.zero
+        if let tagPicker {
+            let column = min(textWidth, Self.tagLabelColumn)
+            let room = max(0, textWidth - column - SettingsMetrics.shortcutLineGap)
+            pickerSize = tagPicker.preferredSize
+            pickerSize.width = min(pickerSize.width, room)
+            textWidth = column
+        }
         let labelHeight = labelText.height(forWidth: textWidth)
         let hintHeight = hintText?.height(forWidth: textWidth) ?? 0
         let keysHeight = parts.map(\.2).max() ?? 0
-        let lineHeight = max(SettingsMetrics.shortcutLineMinHeight, labelHeight + hintHeight, keysHeight)
+        let lineHeight = max(
+            SettingsMetrics.shortcutLineMinHeight, labelHeight + hintHeight, keysHeight, pickerSize.height)
         let top = border + padding
+        tagPicker?.frame = NSRect(
+            x: textWidth + SettingsMetrics.shortcutLineGap, y: top + ((lineHeight - pickerSize.height) / 2).rounded(),
+            width: pickerSize.width, height: pickerSize.height)
         let textTop = top + ((lineHeight - labelHeight - hintHeight) / 2).rounded()
         labelText.frame = NSRect(x: 0, y: textTop, width: min(textWidth, labelText.naturalWidth), height: labelHeight)
         hintText?.frame = NSRect(x: 0, y: textTop + labelHeight, width: textWidth, height: hintHeight)
@@ -487,7 +525,8 @@ final class ShortcutFixedKey: TextControl {
     }
 }
 
-/// A group of commands: its title over a card of rows; the Standard group starts with its note.
+/// A group of commands: its title over a card of rows; the Standard and Tags groups start with their notes. A card of
+/// settings of the group's own may follow (the tag keys' next item).
 final class ShortcutGroupView: ThemedView, SettingsBlock {
     let group: ShortcutGroup
     let titleText: ThemedText
@@ -495,15 +534,17 @@ final class ShortcutGroupView: ThemedView, SettingsBlock {
     let edge = SettingsCardEdge()
     let groupNote: ThemedText?
     private(set) var rows: [ShortcutRowView] = []
+    /// The card under the group's own, with its settings.
+    let settingsCard: SettingsCardView?
 
-    init(group: ShortcutGroup, rows: [ShortcutRowView], theme: Theme) {
+    init(group: ShortcutGroup, rows: [ShortcutRowView], settingsCard: SettingsCardView? = nil, theme: Theme) {
         self.group = group
         self.rows = rows
+        self.settingsCard = settingsCard
         titleText = ThemedText(ShortcutSettingsText.groupTitle(group), style: SettingsStyle.sectionTitle)
-        groupNote =
-            group == .standard
-            ? ThemedText(ShortcutSettingsText.standardGroupNote, style: ShortcutSettingsView.hintStyle, wrapping: true)
-            : nil
+        groupNote = ShortcutSettingsText.groupNote(group).map {
+            ThemedText($0, style: ShortcutSettingsView.hintStyle, wrapping: true)
+        }
         super.init(theme: theme)
         card.fill = { $0.palette.settingsCardBg }
         card.cornerRadius = SettingsMetrics.cardRadius
@@ -518,6 +559,7 @@ final class ShortcutGroupView: ThemedView, SettingsBlock {
         if let groupNote { card.addSubview(groupNote) }
         for row in rows { card.addSubview(row) }
         card.addSubview(edge)
+        if let settingsCard { addSubview(settingsCard) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -547,7 +589,11 @@ final class ShortcutGroupView: ThemedView, SettingsBlock {
         }
         card.frame = NSRect(x: 0, y: header, width: width, height: y)
         edge.frame = card.bounds
-        return header + y
+        guard let settingsCard else { return header + y }
+        let top = header + y + SettingsMetrics.sectionFooterGap
+        let height = settingsCard.arrange(width: width)
+        settingsCard.frame = NSRect(x: 0, y: top, width: width, height: height)
+        return top + height
     }
 }
 
@@ -556,6 +602,14 @@ final class ShortcutGroupView: ThemedView, SettingsBlock {
 final class ShortcutSettingsView: ThemedView, SettingsBlock {
     private(set) var model: ShortcutSettingsModel
     private(set) var returnKeyAction: ReturnKeyAction
+    /// The tag of each tag key, and the tags in use on this Mac they are chosen from (`tagsInUseRead`).
+    private(set) var tagKeys: TagKeyTags
+    private(set) var tagsInUse: [FinderTag]
+    /// Spotlight has answered: before, no tag is said to be not in use.
+    private(set) var tagsInUseKnown = false
+    /// After a tag key, the next item is selected: the switch under the tag keys.
+    let selectNextSwitch: SettingsSwitch
+    private let selectNextCard: SettingsCardView
     let searchField: ThemedSearchField
     private let intro: ThemedText
     private var empty: ThemedText?
@@ -563,6 +617,9 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     let restoreAllButton: SystemButton
     /// Saves the overrides.
     var onChange: (ShortcutOverrides) -> Void = { _ in }
+    /// Saves the tag keys' tags, and the setting under them.
+    var onTagKeysChange: (TagKeyTags) -> Void = { _ in }
+    var onSelectNextChange: (Bool) -> Void = { _ in }
     /// The page's height changed (a note came or went, the search changed the rows).
     var onLayoutChange: () -> Void = {}
     private var shownCommands: [ShortcutCommandID] = []
@@ -581,9 +638,20 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         }
     }
 
-    init(overrides: ShortcutOverrides, returnKeyAction: ReturnKeyAction, theme: Theme) {
+    init(
+        overrides: ShortcutOverrides, returnKeyAction: ReturnKeyAction, tagKeys: TagKeyTags = [:],
+        selectNext: Bool = false, tagsInUse: [FinderTag] = [], theme: Theme
+    ) {
         model = ShortcutSettingsModel(overrides: overrides)
         self.returnKeyAction = returnKeyAction
+        self.tagKeys = tagKeys
+        self.tagsInUse = tagsInUse
+        selectNextSwitch = SettingsSwitch(label: ShortcutSettingsText.selectNextTitle, isOn: selectNext, theme: theme)
+        selectNextCard = SettingsCardView(theme: theme)
+        selectNextCard.add(
+            SettingsRowView(
+                title: ShortcutSettingsText.selectNextTitle, description: ShortcutSettingsText.selectNextDescription,
+                control: selectNextSwitch, theme: theme))
         searchField = ThemedSearchField(placeholder: ShortcutSettingsText.searchPlaceholder, theme: theme)
         intro = ThemedText(
             ShortcutSettingsText.intro,
@@ -597,6 +665,9 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         restoreAllButton.setAccessibilityLabel("Restore Default Shortcuts")
         restoreAllButton.target = self
         restoreAllButton.action = #selector(restoreAllPressed(_:))
+        selectNextSwitch.setAccessibilityIdentifier("settings.shortcuts.selectNext")
+        selectNextSwitch.onChange = { [weak self] value in self?.onSelectNextChange(value) }
+        model.tagNames = Self.tagNames(tagKeys)
         setAccessibilityIdentifier("settings.shortcuts")
         addSubview(intro)
         addSubview(restoreAllButton)
@@ -623,7 +694,8 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
                     hint: ShortcutSettingsText.hint(command.id, returnKeyAction: returnKeyAction), owner: self,
                     theme: theme)
             }
-            return ShortcutGroupView(group: entry.group, rows: rows, theme: theme)
+            return ShortcutGroupView(
+                group: entry.group, rows: rows, settingsCard: entry.group == .tags ? selectNextCard : nil, theme: theme)
         }
         shownCommands = found.flatMap { $0.commands.map(\.id) }
         if found.isEmpty {
@@ -638,9 +710,19 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         refreshRows()
     }
 
-    /// Every row shows the model as it is now.
+    /// Every row shows the model as it is now, and a tag key's row its tag.
     private func refreshRows() {
-        for group in groups { for row in group.rows { row.update(model: model) } }
+        let choices = TagKeyChoices.choices(inUse: tagsInUse, saved: Array(tagKeys.values))
+        for group in groups {
+            for row in group.rows {
+                row.update(model: model)
+                guard let picker = row.tagPicker else { continue }
+                let tag = TagKeys.tag(of: row.command.id, in: tagKeys)
+                picker.update(choices: choices, tag: tag)
+                let gone = tag.map { tagsInUseKnown && !TagKeyChoices.isInUse($0, inUse: tagsInUse) } ?? false
+                row.setHint(gone ? ShortcutSettingsText.tagNotInUse : nil)
+            }
+        }
         restoreAllButton.isEnabled = model.anyCustomized
         if let slot = model.recording, let view = slotView(slot), window?.firstResponder !== view {
             window?.makeFirstResponder(view)
@@ -662,14 +744,37 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         row(slot.id)?.slots.first { $0.slot == slot }
     }
 
-    /// The keys or the Return key setting changed elsewhere.
-    func update(overrides: ShortcutOverrides, returnKeyAction: ReturnKeyAction) {
+    /// The keys, the Return key setting, the tag keys' tags or the setting under them changed elsewhere.
+    func update(
+        overrides: ShortcutOverrides, returnKeyAction: ReturnKeyAction, tagKeys: TagKeyTags? = nil,
+        selectNext: Bool? = nil
+    ) {
+        if let selectNext { selectNextSwitch.isOn = selectNext }
         let hintsChanged = returnKeyAction != self.returnKeyAction
+        let tagsChanged = tagKeys.map { $0 != self.tagKeys } ?? false
         self.returnKeyAction = returnKeyAction
+        if let tagKeys { self.tagKeys = tagKeys }
+        model.tagNames = Self.tagNames(self.tagKeys)
         let next = ShortcutCommands.resolve(overrides).bindings
-        guard next != model.bindings || hintsChanged else { return }
+        guard next != model.bindings || hintsChanged || tagsChanged else { return }
         model.setOverrides(overrides)
         if hintsChanged { rebuild() } else { modelChanged() }
+    }
+
+    /// Spotlight answered with the tags in use on this Mac: the pickers list them, and a tag key's tag no item has any
+    /// more says so.
+    func tagsInUseRead(_ tags: [FinderTag]) {
+        tagsInUse = tags
+        tagsInUseKnown = true
+        refreshRows()
+    }
+
+    private static func tagNames(_ tags: TagKeyTags) -> [ShortcutCommandID: String] {
+        var names: [ShortcutCommandID: String] = [:]
+        for command in TagKeys.slotCommands {
+            if let tag = TagKeys.tag(of: command, in: tags) { names[command] = tag.name }
+        }
+        return names
     }
 
     // MARK: What the rows ask
@@ -702,6 +807,17 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     }
 
     func removeKey(_ slot: ShortcutSlot) { save(model.remove(slot)) }
+
+    /// A tag chosen for a tag key, or None: saved, and the rows follow.
+    func tagChosen(_ tag: TagKeyTag?, for id: ShortcutCommandID) {
+        var next = tagKeys
+        next[id.rawValue] = tag
+        guard next != tagKeys else { return }
+        tagKeys = next
+        model.tagNames = Self.tagNames(next)
+        modelChanged()
+        onTagKeysChange(next)
+    }
 
     func rowEntered(_ entered: ShortcutRowView) {
         for row in rows where row !== entered { row.unhover() }

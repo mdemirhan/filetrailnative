@@ -31,7 +31,9 @@ struct PreferenceKeyTests {
                  "defaultTextEditor": {"appPath": "/Applications/Zed.app", "appName": "Zed"},
                  "openWithApplications": [{"id": "zed", "appPath": "/Applications/Zed.app", "appName": "Zed"}],
                  "fileActivationAction": "edit", "diskImageOpensIn": "tab", "returnKeyAction": "open",
-                 "shortcutOverrides": {"newTab": ["Cmd+Option+N"]}, "openItemLimit": 9, "includeHidden": true,
+                 "shortcutOverrides": {"newTab": ["Cmd+Option+N"]},
+                 "tagKeys": {"tagKey1": {"name": "Green", "color": 2}}, "selectNextAfterTagKey": true,
+                 "openItemLimit": 9, "includeHidden": true,
                  "searchPatternMode": "glob", "searchMatchScope": "path", "searchRecursive": false,
                  "searchSkipGitFolders": false, "searchResultsSortBy": "name",
                  "searchResultsSortDirection": "desc", "searchGroupBy": "kind", "searchGroupReversed": true,
@@ -55,7 +57,7 @@ struct PreferenceKeyTests {
     @Test func namesEveryFieldOfThePreferencesOnce() throws {
         let encoded = try #require(try JSONNode.of(AppPreferences.defaults()).object)
         #expect(Set(encoded.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 69)
+        #expect(PreferenceKey.allCases.count == 71)
         #expect(PreferenceKey(\AppPreferences.theme) == .theme)
         #expect(PreferenceKey(\AppPreferences.terminalApp) == .terminalApp)
         #expect(PreferenceKey(\AppPreferences.detailColumnWidths.name) == nil)

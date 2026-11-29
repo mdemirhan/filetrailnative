@@ -35,6 +35,10 @@
             "focusTreePane", "focusContentPane", "openHelp", "openKeyboardShortcuts",
         ]
 
+        /// Not one of the window's commands: Settings → Shortcuts at its Tags group, as the line that ends the Tags
+        /// menus opens it.
+        static let openTagKeySettings = "openTagKeySettings"
+
         /// The zoom commands, which this app leaves to the system.
         static let leftToTheSystem: Set<String> = ["zoomIn", "zoomOut", "resetZoom"]
 
@@ -44,6 +48,10 @@
         /// Carries out a command through the window's own command handler, as the menu bar reaches it. Help and
         /// Keyboard Shortcuts open the Help window, as the menu does.
         static func run(_ id: String, controller: MainWindowController, window: NSWindow) -> AutomationRunner.Outcome {
+            if id == openTagKeySettings {
+                controller.openTagKeySettings()
+                return .init(.ok)
+            }
             guard all.contains(id) else { return .init(.failed, "unknown command \(id)") }
             guard supported.contains(id), let command = AppCommand(rawValue: id) else {
                 return .init(.unsupported, "\(id) is left to the system here")

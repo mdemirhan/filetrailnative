@@ -23,6 +23,8 @@ public final class MainMenu {
     var windowViews: () -> [SavedViewMenuEntry] = { [] }
     /// The files of the Templates folder File ▸ New File lists; the menu is built again when they change.
     var templates: () -> [String] = { [] }
+    /// The tag each tag key puts on, which the palette lists them by.
+    var tagKeys: () -> TagKeyTags = { [:] }
     /// The commands run from the command palette, the last first, and what to do when one is run (the app's state
     /// file keeps them).
     var recentCommands: () -> [String] = { [] }
@@ -93,7 +95,7 @@ public final class MainMenu {
             menuTitles: titles,
             tabViews: tabViews().map { CommandPaletteSavedView(id: $0.id, name: $0.name) },
             windowViews: windowViews().map { CommandPaletteSavedView(id: $0.id, name: $0.name) },
-            templates: templates())
+            templates: templates(), tagKeys: tagKeys())
     }
 
     /// Runs a command chosen in the palette, as its menu item, its key or the system's own item would.

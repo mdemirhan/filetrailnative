@@ -1,0 +1,129 @@
+// Tag keys: Tag Key 1 to 9 put the tag Settings gave them on the selected items, or on the file a viewer shows, and
+// take it off when they all have it
+import AppKit
+import FTFileSystem
+import FTFoundation
+import FTOperations
+
+extension MainWindowController {
+    /// The key of a tag key, or the tag key chosen in the command palette: its tag goes on the selected items in the
+    /// active pane's list, or on the file the viewer with the keyboard shows, by the color row's rule, as one Undo.
+    /// The next item shown is selected after it when Settings says so, and whatever it says when the bar's filters come
+    /// to hide what was tagged. Nothing to act on, or no tag, beeps; another operation running is said, as for every
+    /// change of tags. True when `command` is a tag key.
+    @discardableResult
+    func pressTagKey(_ command: ShortcutCommandID) -> Bool {
+        guard TagKeys.slot(of: command) != nil else { return false }
+        guard let saved = TagKeys.tag(of: command, in: preferences.tagKeys), let target = tagKeyTarget() else {
+            NSSound.beep()
+            return true
+        }
+        // A press while this window's last tag key is still being written waits behind it, as the choices made in
+        // Tags… do; another operation running is said now.
+        if tagKeyWriting == nil, let actions = writeActions, actions.refuseWhileBusy(.operation(.changeTags)) {
+            return true
+        }
+        let tag = FinderTag(name: saved.name, color: FinderTagColor(rawValue: saved.color))
+        let movesOn = preferences.selectNextAfterTagKey
+        if movesOn { showNext(after: target, orBefore: false) }
+        let previous = tagKeyWriting
+        let coordinator = contextMenus
+        let write = Task { @MainActor [weak self] in
+            await previous?.value
+            let run = await coordinator.toggleTagKey(tag, paths: target.paths)
+            guard let self, let run, !movesOn else { return }
+            self.leaveWhatTheFiltersHide(run, target: target)
+        }
+        tagKeyWriting = write
+        Task { @MainActor [weak self] in
+            await write.value
+            if self?.tagKeyWriting == write { self?.tagKeyWriting = nil }
+        }
+        return true
+    }
+
+    /// What a tag key acts on, and where the selection goes after it.
+    struct TagKeyTarget {
+        /// The items tagged.
+        var paths: [String]
+        /// The pane whose list shows them: the active pane, or the one a viewer beside it follows.
+        weak var pane: BrowserPane?
+        /// The viewer that shows the file in place of its folder, which steps to the next file.
+        weak var viewer: TextViewerController?
+        /// The item after the last one tagged in the list as it showed them, and the one before the first.
+        var after: String?
+        var before: String?
+    }
+
+    /// The file the viewer with the keyboard shows; otherwise the items selected in the active pane's list, where
+    /// Tags… could act on them (a folder's items or search results, not the Trash's). Nil for nothing to tag.
+    private func tagKeyTarget() -> TagKeyTarget? {
+        if let pane = panes.first(where: { $0.viewer?.hasKeyboard == true }), let viewer = pane.viewer {
+            guard let path = viewer.path, !Paths.isInsideTrash(path, homePath: trashHomePath) else { return nil }
+            if viewer.mode == .inPlace {
+                let files = viewableFiles(of: pane)
+                let neighbors = Self.neighbors(of: [path], in: files)
+                return TagKeyTarget(
+                    paths: [path], pane: pane, viewer: viewer, after: neighbors.after, before: neighbors.before)
+            }
+            // The viewer beside follows the other pane's list: the next item there is selected, and shown.
+            let followed = panes.first { $0 !== pane }
+            let neighbors = Self.neighbors(of: [path], in: followed?.content.entries.map(\.path) ?? [])
+            return TagKeyTarget(
+                paths: [path], pane: followed, viewer: nil, after: neighbors.after, before: neighbors.before)
+        }
+        guard selectionAllows(.editTags) else { return nil }
+        let paths = content.selection.paths
+        let neighbors = Self.neighbors(of: paths, in: content.entries.map(\.path))
+        return TagKeyTarget(paths: paths, pane: activePane, after: neighbors.after, before: neighbors.before)
+    }
+
+    /// The item after the last of `paths` in `shown`, and the one before the first.
+    private static func neighbors(of paths: [String], in shown: [String]) -> (after: String?, before: String?) {
+        let tagged = Set(paths.map(DiskPath.init))
+        let selected = shown.indices.filter { tagged.contains(DiskPath(shown[$0])) }
+        let after = TagKeys.nextIndex(selected: selected, count: shown.count, orBefore: false)
+        let either = TagKeys.nextIndex(selected: selected, count: shown.count, orBefore: true)
+        return (after.map { shown[$0] }, either == after ? nil : either.map { shown[$0] })
+    }
+
+    /// Shows the item after what was tagged: selected in the list, or in the viewer in place of the folder. With
+    /// nothing after it and `orBefore`, the item before it, for what the filters are to hide.
+    private func showNext(after target: TagKeyTarget, orBefore: Bool) {
+        guard let pane = target.pane, let next = target.after ?? (orBefore ? target.before : nil) else { return }
+        if let viewer = target.viewer {
+            guard pane.viewer === viewer, let path = viewer.path else { return }
+            let files = viewableFiles(of: pane)
+            guard let from = files.firstIndex(where: { samePath($0, path) }),
+                let to = files.firstIndex(where: { samePath($0, next) })
+            else { return }
+            stepFile(by: to - from)
+        } else if pane.content.position(of: next) != nil {
+            pane.content.select(paths: [next])
+        }
+    }
+
+    /// After a tag key that didn't move on: when the bar's filters are to hide what it tagged, the next item is shown
+    /// in its place, as long as what was tagged is still what the list selects or the viewer shows.
+    private func leaveWhatTheFiltersHide(_ run: TagsWriteRun, target: TagKeyTarget) {
+        guard let pane = target.pane,
+            run.items.contains(where: { pane.content.filtersHide($0.path, withTags: $0.after.map(\.name)) })
+        else { return }
+        let tagged = Set(target.paths.map(DiskPath.init))
+        if let viewer = target.viewer {
+            guard pane.viewer === viewer, let path = viewer.path, tagged.contains(DiskPath(path)) else { return }
+        } else {
+            guard Set(pane.content.selection.paths.map(DiskPath.init)) == tagged else { return }
+        }
+        showNext(after: target, orBefore: true)
+    }
+
+    /// Settings → Shortcuts, at its Tags group: the line that ends the Tags menus opens it.
+    func openTagKeySettings() {
+        if let openTagKeySettingsHandler {
+            openTagKeySettingsHandler()
+        } else {
+            (NSApp.delegate as? AppDelegate)?.pageWindows?.openSettings(tab: .shortcuts, shortcutGroup: .tags)
+        }
+    }
+}

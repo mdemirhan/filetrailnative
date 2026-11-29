@@ -36,7 +36,8 @@ import Testing
         let (_, _, view) = try make()
         #expect(
             view.groups.map { $0.titleText.stringValue } == [
-                "Navigation", "Windows, Tabs and Panes", "Files", "Search", "View", "Viewer", "Standard Shortcuts",
+                "Navigation", "Windows, Tabs and Panes", "Files", "Tags", "Search", "View", "Viewer",
+                "Standard Shortcuts",
             ])
         #expect(view.rows.count == ShortcutCommands.all.count)
         #expect(texts("settings.shortcuts.intro", in: view) == [ShortcutSettingsText.intro])

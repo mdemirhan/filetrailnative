@@ -85,6 +85,10 @@ final class ListFilterBarView: NSView, TextStyleSource {
     var menuRows: (FilterGroup) -> [FilterMenuRow] = { _ in [] }
     /// A menu's popover is opening (the Tags menu has the folder's tags read, if they weren't).
     var onOpenGroup: (FilterGroup) -> Void = { _ in }
+    /// The tag keys' keys by tag (`FinderTag.key`), which Tags shows on its rows, and Settings opened at them from the
+    /// line at its foot.
+    var tagKeyLabels: () -> [String: String] = { [:] }
+    var onOpenTagKeySettings: () -> Void = {}
 
     var styleTextField: NSTextField? { value }
 
@@ -418,7 +422,9 @@ final class ListFilterBarView: NSView, TextStyleSource {
         let popover = FilterChoicesPopover(
             group: group, rows: { [weak self] in self?.menuRows(group) ?? [] },
             onToggle: { [weak self] id in self?.onToggleValue(group, id) },
-            onClearGroup: { [weak self] in self?.onClearGroup(group) })
+            onClearGroup: { [weak self] in self?.onClearGroup(group) },
+            keys: group == .tags ? tagKeyLabels() : [:],
+            openSettings: group == .tags ? { [weak self] in self?.onOpenTagKeySettings() } : nil)
         popover.onClose = { [weak self, weak popover] in
             guard let self, self.choices === popover else { return }
             self.choices = nil

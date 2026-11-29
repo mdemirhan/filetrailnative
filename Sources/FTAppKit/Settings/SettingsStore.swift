@@ -24,6 +24,9 @@ struct SettingsServices {
                 !lookup.pinnedApps.indices.contains($0.offset) || lookup.pinnedApps[$0.offset] == nil
             }.map(\.element))
     }
+    /// The tags in use on this Mac, as last read, and asked of Spotlight again: the tag keys' pickers list them.
+    var knownTags: () -> [FinderTag] = { TagCatalog.known }
+    var tagsInUse: () async -> [FinderTag] = { await TagCatalog.refresh() }
     init() {}
 }
 

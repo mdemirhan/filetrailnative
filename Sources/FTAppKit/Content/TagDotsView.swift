@@ -1,6 +1,7 @@
 // The colored dots of an item's Finder tags
 import AppKit
 import FTFileSystem
+import FTFoundation
 
 extension FinderTagColor {
     /// The color of a Finder dot: lighter than a tagged folder's, which is the system color, as measured on Finder's.
@@ -167,6 +168,12 @@ final class TagColorsMenuRow: NSView {
         for button in buttons { button.state = states[button.color] }
     }
 
+    /// Each color named with the key of the tag key that puts its tag on, if one does: `keys` by tag
+    /// (`FinderTag.key`), as `TagKeyLabel.labels` gives them.
+    func showKeys(_ keys: [String: String]) {
+        for button in buttons { button.key = keys[button.color.systemName.lowercased()] }
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil { onShow?() }
@@ -189,6 +196,13 @@ final class TagColorButton: NSView {
     }
     var state: FinderTagColorState? {
         didSet { needsDisplay = true }
+    }
+    /// The key of the tag key that puts this color's tag on: in its tooltip, as a toolbar button names its key.
+    var key: String? {
+        didSet {
+            toolTip = Tooltips.format(color.systemName, shortcutLabel: key)
+            setAccessibilityHelp(key.map { "Tag key \($0)" })
+        }
     }
 
     init(color: FinderTagColor, action: @escaping () -> Void) {

@@ -57,6 +57,11 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var returnKeyAction: ReturnKeyAction
     /// The keyboard shortcuts that differ from their defaults, by command.
     public var shortcutOverrides: ShortcutOverrides
+    /// The tag each tag key puts on (Settings → Shortcuts → Tags), by its command; none at first, as Finder has no tag
+    /// keys.
+    public var tagKeys: TagKeyTags
+    /// After a tag key, the next item shown is selected, or the next file shown in a viewer; off at first.
+    public var selectNextAfterTagKey: Bool
     public var openItemLimit: Int
     public var includeHidden: Bool
     public var searchPatternMode: SearchPatternModePreference
@@ -119,6 +124,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             topToolbarItems: ToolbarItems.defaultTopItems, terminalApp: nil,
             defaultTextEditor: AppPreferenceLimits.defaultTextEditor, openWithApplications: [],
             diskImageOpensIn: .window, returnKeyAction: .rename, shortcutOverrides: [:],
+            tagKeys: [:], selectNextAfterTagKey: false,
             openItemLimit: 5, includeHidden: false, searchPatternMode: .text, searchMatchScope: .name,
             searchRecursive: true, searchSkipGitFolders: true,
             searchResultsSortBy: .path, searchResultsSortDirection: .asc, searchGroupBy: .none,

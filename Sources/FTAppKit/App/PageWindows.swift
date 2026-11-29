@@ -45,10 +45,12 @@ public final class PageWindows {
     // MARK: Settings
 
     /// Settings opens on the tab asked for, or the one it was left on; one already open shows and focuses it, on the tab
-    /// asked for if any.
-    public func openSettings(tab: SettingsTab? = nil) {
+    /// asked for if any. `shortcutGroup`: the group of Settings → Shortcuts scrolled to the top (Tags, from the Tags
+    /// menus' line).
+    public func openSettings(tab: SettingsTab? = nil, shortcutGroup: ShortcutGroup? = nil) {
         if let settings {
             if let tab { settings.show(tab: tab) }
+            if let shortcutGroup { settings.show(shortcutGroup: shortcutGroup) }
             settings.present()
             return
         }
@@ -66,6 +68,7 @@ public final class PageWindows {
         lastSettingsTab = opening
         settings = controller
         controller.ordersWindow = presentsWindows
+        if let shortcutGroup { controller.show(shortcutGroup: shortcutGroup) }
         controller.present()
     }
 

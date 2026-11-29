@@ -44,6 +44,7 @@ final class MenuBarTagColors {
         row.show([:])
         shows += 1
         let show = shows
+        row.showKeys(tab.map { TagKeyLabel.labels($0.preferences) } ?? [:])
         let paths = tab?.selectedPaths ?? []
         row.isEnabled = !paths.isEmpty
         guard !paths.isEmpty, paths.count <= TagColorsMenuRow.stateLimit else { return }

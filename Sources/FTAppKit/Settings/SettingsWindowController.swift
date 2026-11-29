@@ -87,6 +87,12 @@ public final class SettingsWindowController: PageWindowController, SettingsPageH
         settingsView.select(tab: tab)
     }
 
+    /// Settings → Shortcuts with `group` at the top of the page, its search cleared so the group shows.
+    public func show(shortcutGroup group: ShortcutGroup) {
+        settingsView.select(tab: .shortcuts)
+        settingsView.reveal(shortcutGroup: group)
+    }
+
     public override func present() {
         super.present()
         guard monitor == nil else { return }

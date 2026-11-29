@@ -10,7 +10,8 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     case detailRowOpen, infoPanelPoppedOut, infoPanelPopOutShown, infoFoldedSections, topToolbarItems, terminalApp,
         defaultTextEditor,
         openWithApplications
-    case diskImageOpensIn, returnKeyAction, shortcutOverrides, openItemLimit, includeHidden, searchPatternMode
+    case diskImageOpensIn, returnKeyAction, shortcutOverrides, tagKeys, selectNextAfterTagKey, openItemLimit,
+        includeHidden, searchPatternMode
     case searchMatchScope, searchRecursive, searchSkipGitFolders, searchResultsSortBy
     case searchResultsSortDirection, searchGroupBy, searchGroupReversed, treeWidth, inspectorWidth
     case restoreSessionOnStartup, openTabs, activeTabIndex
@@ -63,6 +64,8 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .diskImageOpensIn: .of(\.diskImageOpensIn)
         case .returnKeyAction: .of(\.returnKeyAction)
         case .shortcutOverrides: .of(\.shortcutOverrides)
+        case .tagKeys: .of(\.tagKeys)
+        case .selectNextAfterTagKey: .of(\.selectNextAfterTagKey)
         case .openItemLimit: .of(\.openItemLimit)
         case .includeHidden: .of(\.includeHidden)
         case .searchPatternMode: .of(\.searchPatternMode)

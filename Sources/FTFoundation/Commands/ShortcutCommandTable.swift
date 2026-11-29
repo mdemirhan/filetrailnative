@@ -5,6 +5,7 @@ public enum ShortcutGroup: String, CaseIterable, Sendable, Hashable {
     case navigation
     case tabs
     case files
+    case tags
     case search
     case view
     case viewer
@@ -16,6 +17,7 @@ public enum ShortcutGroup: String, CaseIterable, Sendable, Hashable {
         case .navigation: "Navigation"
         case .tabs: "Windows, Tabs and Panes"
         case .files: "Files"
+        case .tags: "Tags"
         case .search: "Search"
         case .view: "View"
         case .viewer: "Viewer"
@@ -126,6 +128,15 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case showInFinder
     case toggleFavorite
     case editTags
+    case tagKey1
+    case tagKey2
+    case tagKey3
+    case tagKey4
+    case tagKey5
+    case tagKey6
+    case tagKey7
+    case tagKey8
+    case tagKey9
     case focusFileSearch
     case showLastSearchResults
     case advancedSearch
@@ -487,6 +498,17 @@ extension ShortcutCommands {
             menuPath: "File > Add to Favorites"),
         ShortcutCommandDefinition(
             id: .editTags, label: "Tags\u{2026}", group: .files, defaults: [], menuPath: "File > Tags\u{2026}"),
+        // Nine places for the user's own tags, each put on and taken off by its key (Settings → Shortcuts → Tags): no
+        // tag and no key to begin with, as Finder has no tag keys. ⌥ with a letter is enough for them.
+        ShortcutCommandDefinition(id: .tagKey1, label: "Tag Key 1", group: .tags, defaults: [], optionIsEnough: true),
+        ShortcutCommandDefinition(id: .tagKey2, label: "Tag Key 2", group: .tags, defaults: [], optionIsEnough: true),
+        ShortcutCommandDefinition(id: .tagKey3, label: "Tag Key 3", group: .tags, defaults: [], optionIsEnough: true),
+        ShortcutCommandDefinition(id: .tagKey4, label: "Tag Key 4", group: .tags, defaults: [], optionIsEnough: true),
+        ShortcutCommandDefinition(id: .tagKey5, label: "Tag Key 5", group: .tags, defaults: [], optionIsEnough: true),
+        ShortcutCommandDefinition(id: .tagKey6, label: "Tag Key 6", group: .tags, defaults: [], optionIsEnough: true),
+        ShortcutCommandDefinition(id: .tagKey7, label: "Tag Key 7", group: .tags, defaults: [], optionIsEnough: true),
+        ShortcutCommandDefinition(id: .tagKey8, label: "Tag Key 8", group: .tags, defaults: [], optionIsEnough: true),
+        ShortcutCommandDefinition(id: .tagKey9, label: "Tag Key 9", group: .tags, defaults: [], optionIsEnough: true),
         ShortcutCommandDefinition(
             id: .focusFileSearch, label: "Find Files…", group: .search, defaults: ["Cmd+F"],
             menuPath: "Edit > Find Files…"),

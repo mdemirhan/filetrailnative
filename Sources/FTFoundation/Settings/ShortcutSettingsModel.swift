@@ -39,6 +39,17 @@ public enum ShortcutSettingsText {
     public static let intro = "Click a shortcut or +, then press the new keys. Esc cancels, and ⌫ removes the shortcut."
     public static let standardGroupNote =
         "These are the same in every Mac app or shared with text fields, so they can’t be changed."
+    public static let tagsGroupNote =
+        "Each tag key puts its tag on the selected items, or takes it off when they all have it. A key needs ⌥, ⌃ "
+        + "or ⌘: plain letters start the filter. The tags listed are those in use on this Mac and the seven colors."
+    /// The setting under the tag keys, and what it does.
+    public static let selectNextTitle = "After a tag key, select the next item"
+    public static let selectNextDescription = "In a viewer, the next file is shown."
+    /// Under a tag key whose tag no item on this Mac has any more: its key still puts it on, in the color it was
+    /// chosen in.
+    public static let tagNotInUse = "Not in use"
+    /// The tag picker's choice of none.
+    public static let noTag = "None"
     public static let searchPlaceholder = "Search commands or keys"
 
     /// And Rename's while Return renames.
@@ -61,6 +72,15 @@ public enum ShortcutSettingsText {
         group == .standard ? "Standard Shortcuts" : group.label
     }
 
+    /// The note at the top of a group's card, for the groups that have one.
+    public static func groupNote(_ group: ShortcutGroup) -> String? {
+        switch group {
+        case .standard: standardGroupNote
+        case .tags: tagsGroupNote
+        default: nil
+        }
+    }
+
     /// The label without a trailing "…".
     public static func withoutEllipsis(_ label: String) -> String {
         label.hasSuffix("…") ? String(label.dropLast()) : label
@@ -77,12 +97,15 @@ public enum ShortcutSettingsText {
         let keys = ShortcutLabels.format(shortcut)
         switch refusal {
         case .needsCommandOrControl:
+            // A tag key takes ⌥ as well: nothing types ⌥ and a letter into the list.
+            let tagKey = ShortcutCommands.definition(id).optionIsEnough
+            let add = tagKey ? "Add ⌥, ⌃ or ⌘" : "Add ⌘ or ⌃"
             let keeping = ShortcutCommands.commandsKeeping(shortcut)
             if !keeping.isEmpty {
                 return "Only \(keeping.map(label).joined(separator: " or ")) can have \(keys) on its own. "
-                    + "Add ⌘ or ⌃ to use it for \(label(id))."
+                    + "\(add) to use it for \(label(id))."
             }
-            return "Typing \(keys) in the list filters it. Add ⌘ or ⌃ to use it as a shortcut."
+            return "Typing \(keys) in the list filters it. \(add) to use it as \(tagKey ? "a tag key" : "a shortcut")."
         case .needsModifier: return "The list already uses \(keys). Add ⌘, ⌃ or ⌥ to use it as a shortcut."
         case .fixedCommand(let command): return "\(keys) is always \(label(command)). Choose another key."
         case .cancelsDialogs: return "\(keys) cancels dialogs, as Esc does. Choose another key."
@@ -114,6 +137,8 @@ public struct ShortcutSettingsModel: Equatable, Sendable {
     public var recording: ShortcutSlot?
     public var note: ShortcutRowNote?
     public var query = ""
+    /// The tag of each tag key that has one, which the search finds it by too.
+    public var tagNames: [ShortcutCommandID: String] = [:]
 
     public init(overrides: ShortcutOverrides) {
         bindings = ShortcutCommands.resolve(overrides).bindings
@@ -137,7 +162,7 @@ public struct ShortcutSettingsModel: Equatable, Sendable {
 
     // MARK: Search
 
-    /// The groups with the commands whose label, group name or keys (as written or as shown) contain the text.
+    /// The groups with the commands whose label, group name, keys (as written or as shown) or tag contain the text.
     public var groups: [(group: ShortcutGroup, commands: [ShortcutCommandDefinition])] {
         let needle = JSString.trimmed(query).lowercased()
         return ShortcutGroup.allCases.compactMap { group in
@@ -145,7 +170,7 @@ public struct ShortcutSettingsModel: Equatable, Sendable {
                 guard command.group == group else { return false }
                 guard !needle.isEmpty else { return true }
                 let texts =
-                    [command.label, group.label]
+                    [command.label, group.label] + (tagNames[command.id].map { [$0] } ?? [])
                     + shortcuts(command.id).flatMap { [$0, ShortcutLabels.format($0)] }
                 return texts.contains { $0.lowercased().contains(needle) }
             }

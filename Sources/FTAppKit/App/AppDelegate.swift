@@ -308,6 +308,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.windowViews = { [weak self] in
             (self?.store?.preferences().windowViews ?? []).map { SavedViewMenuEntry(id: $0.id, name: $0.name) }
         }
+        menu.tagKeys = { [weak self] in self?.store?.preferences().tagKeys ?? [:] }
         // File ▸ New File lists the Templates folder's files, and is built again when they change.
         let templatesPath = AppStatePaths.templates(in: userDataDirectory ?? AppStatePaths.userDataDirectory()).path
         MainWindowController.templatesFolderPath = templatesPath

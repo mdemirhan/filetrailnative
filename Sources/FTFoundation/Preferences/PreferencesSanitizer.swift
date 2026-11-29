@@ -364,6 +364,8 @@ public enum PreferencesSanitizer {
             diskImageOpensIn: choice(record, "diskImageOpensIn", defaults.diskImageOpensIn),
             returnKeyAction: choice(record, "returnKeyAction", defaults.returnKeyAction),
             shortcutOverrides: ShortcutCommands.sanitizeOverrides(record["shortcutOverrides"]),
+            tagKeys: TagKeys.sanitize(record["tagKeys"]),
+            selectNextAfterTagKey: bool(record, "selectNextAfterTagKey", defaults.selectNextAfterTagKey),
             openItemLimit: AppPreferenceLimits.clampOpenItemLimit(
                 record["openItemLimit"]?.number ?? Double(defaults.openItemLimit)),
             includeHidden: bool(record, "includeHidden", defaults.includeHidden),

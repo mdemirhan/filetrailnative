@@ -45,7 +45,7 @@ These cases need a line in `CommandPalette` (`Sources/FTFoundation/Commands/Comm
   Nothing fails without it;
   the row has no symbol.
 - **A command the palette shouldn't list**: add it to `excludedCommands` or `excludedMenuItems`, with the reason beside it.
-  Today that is the palette itself, Services, and the fifteen saved-view keys (Tab View 1 to 5, Window View 1 to 5 and their "in This Window"), which the palette lists by the views' names instead.
+  Today that is the palette itself, Services, the fifteen saved-view keys (Tab View 1 to 5, Window View 1 to 5 and their "in This Window"), which the palette lists by the views' names instead, and Tag Key 1 to 9, which it lists by their tags' names ("Toggle Tag: Green").
 
 `CommandPaletteTests` walks the table and fails on any command that is neither in the palette nor excluded;
 `CommandPaletteMenuTests` does the same for the items of the built menu.

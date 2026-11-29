@@ -378,6 +378,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var openBatchRename: (([DirectoryEntry]) -> Void)?
     /// Opens Settings (⌘,, the toolbar's Settings button): the app's Settings window, unless a test puts its own.
     var openSettings: (() -> Void)?
+    /// Opens Settings → Shortcuts at its Tags group (`openTagKeySettings`): the app's Settings window, unless a test
+    /// puts its own.
+    var openTagKeySettingsHandler: (() -> Void)?
+    /// The last tag key's write while it runs: the next press waits behind it (`pressTagKey`).
+    var tagKeyWriting: Task<Void, Never>?
     /// The folder view's popover while it is open (`showFolderViewPopover`).
     var folderViewPopover: FolderViewPopover?
     /// Opens the Help window on a topic (`?`, the toolbar's Help): the app's, unless a test puts its own.
@@ -1214,6 +1219,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             if !isRepeat { applyTabView(slot: slot) }
             return true
         }
+        // A tag once a press: a key held down doesn't put it on and take it off again.
+        if TagKeys.slot(of: id) != nil {
+            if !isRepeat { pressTagKey(id) }
+            return true
+        }
         if let slot = WindowViews.slot(of: id) {
             if !isRepeat { group?.openWindowView(slot: slot) }
             return true
@@ -1444,6 +1454,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         content.shortcutsProvider = { [weak self] in
             ShortcutCommands.resolve(self?.preferences.shortcutOverrides ?? [:])
         }
+        content.tagKeyLabels = { [weak self] in self.map { TagKeyLabel.labels($0.preferences) } ?? [:] }
+        content.onOpenTagKeySettings = { [weak self] in self?.openTagKeySettings() }
         content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
         // The list that has the keyboard is the one acted on: after a right-click in the other pane, which gives it
         // the keyboard without making it the active one, Return opens or renames what is selected there.

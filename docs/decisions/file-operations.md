@@ -299,6 +299,27 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   A click opens Tags… from the row.
   The tags are read while the panel shows the items, for up to 1,000 of them, and read again when this window changes them or the folder changes;
   the home folder's Desktop, Documents and Downloads aren't read (macOS would ask, as for their dots).
+- **Tag keys put one's own tags on with a key** (the owner, 2026-11-29, `docs/plans/quick-filters.md`): nine rows of the shortcut table, Tag Key 1 to 9, each a tag and a key, as Tab View 1 to 5 are places that point at what the user chose.
+  Culling pictures is a key a picture, and it serves any folder.
+  - **Every tag key is empty at first**, no tag and no key, as Finder has no tag keys (the owner, 2026-11-29).
+  - **They are set in Settings → Shortcuts → Tags only** (the owner, 2026-11-29: setting them from the main window is unexpected): each row a tag picker and the usual key recorder, a note over them, and "After a tag key, select the next item" in a card under them.
+    The picker lists the tags Spotlight knows on this Mac and the seven colors, as Tags… lists them.
+    Tags… and the filter bar's Tags end with a line, "Keys for tags are set in Settings → Shortcuts → Tags…", which opens Settings with the group at the top.
+  - **A key needs ⌥, ⌃ or ⌘** (`ShortcutCommandDefinition.optionIsEnough`): a letter or a digit on its own is refused while recording, saying why, as typing it filters the list.
+    ⌥ and a letter is enough for a tag key, where every other command needs ⌘ or ⌃: nothing types ⌥ and a letter into the list, and only the viewer's ⌥← and ⌥→ had ⌥ without ⌘.
+  - **A key toggles by the color row's rule**: on every selected item, its tag comes off them all; otherwise it goes on those without it, in its color.
+    A tag is its name, case aside, as in Tags….
+    Each press is one Undo, named as the colors' are, and waits its turn behind a running operation, which is said;
+    a press while this window's last tag key is still being written waits behind it rather than being refused.
+    A key held down tags once a press.
+    It acts on the selection in the List, the Icons view, the Compact List and Previews, and on the file a viewer shows; text being edited in the viewer keeps ⌥ and a letter, which type there.
+    With nothing to act on, or no tag, it beeps.
+  - **"After a tag key, select the next item"**, off at first: on, the item after the last one tagged, as the list shows them after the filter bar's choices, is selected at once, and a viewer showing a file in place of its folder shows the next file.
+    An item the key makes the filter bar hide is left, and the next one selected (the one before it at the end of the list), whatever the setting: the item would otherwise stay selected unseen.
+  - **A tag key keeps its tag's name and color.**
+    A tag lives on the files that have it, and Finder's list of tags can't be read dependably, so a tag no item on this Mac has any more (renamed or removed in Finder) is still one a key may put on: its row says "Not in use", and its key puts it on in the color saved (the owner, 2026-11-29, an exception to "Tags aren't made here" for this case).
+  - **The tags show their keys**: each tag's row in Tags… and in the filter bar's Tags, and each color of the File menu's row in its tooltip.
+    The command palette lists each tag key that has a tag by it, "Toggle Tag: Green", as it lists tab views by name, dimmed where Tags… is.
 
 ## Aliases and symbolic links
 

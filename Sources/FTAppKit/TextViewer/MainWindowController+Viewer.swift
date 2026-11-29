@@ -67,7 +67,7 @@ extension MainWindowController {
         }
     }
 
-    private func viewableFiles(of pane: BrowserPane) -> [String] {
+    func viewableFiles(of pane: BrowserPane) -> [String] {
         // What the list shows, in its order: a file the filter hides would be selected, and selecting it takes the
         // filter away. An alias not looked up yet is stepped to as well: the viewer says so if it leads to a folder.
         pane.content.entries.filter { $0.kind.isViewableFile || $0.kind == .alias }.map(\.path)
@@ -530,7 +530,25 @@ extension MainWindowController {
     /// keyboard sees it (`TextViewerController.pagesKey`).
     func viewerPagesKey(_ event: NSEvent) -> Bool {
         guard !isDialogOpen else { return false }
+        if viewerTagKey(event) { return true }
         return panes.contains { $0.viewer?.pagesKey(event) == true }
+    }
+
+    /// A tag key pressed while a viewer has the keyboard: the file it shows is tagged (`pressTagKey`), before the view
+    /// with the keyboard takes the key. Text being edited keeps ⌥ and a letter, which type a character there.
+    private func viewerTagKey(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown, let viewer = panes.first(where: { $0.viewer?.hasKeyboard == true })?.viewer,
+            let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
+            let command = ShortcutCommands.resolve(preferences.shortcutOverrides).command(pressed: pressed),
+            TagKeys.slot(of: command) != nil
+        else { return false }
+        if let text = viewer.view.window?.firstResponder as? NSTextView, text.isEditable,
+            event.modifierFlags.intersection([.command, .control]).isEmpty
+        {
+            return false
+        }
+        if !event.isARepeat { pressTagKey(command) }
+        return true
     }
 
     /// A key let go reaches every viewer: one gliding with an arrow held down eases to a stop. It goes on as it would.

@@ -389,6 +389,21 @@ final class SettingsView: ThemedView {
         scroll.reflectScrolledClipView(clip)
     }
 
+    /// Scrolls Settings → Shortcuts so `group` starts at the top of what shows (as far as the page goes), its search
+    /// cleared first so the group is there.
+    func reveal(shortcutGroup group: ShortcutGroup) {
+        guard let shortcuts = page?.shortcuts else { return }
+        if !shortcuts.model.query.isEmpty { shortcuts.setQuery("") }
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+        guard let view = shortcuts.groups.first(where: { $0.group == group }) else { return }
+        let clip = scroll.contentView
+        let top = view.convert(view.bounds, to: document).minY - SettingsMetrics.pagePaddingTop
+        let most = max(0, document.frame.height - clip.bounds.height)
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: min(max(0, top), most)))
+        scroll.reflectScrolledClipView(clip)
+    }
+
     /// Where the page's top goes for `rect` to show: what shows whole stays, what is cut off comes to the near edge,
     /// and
     /// what is out of sight comes to the middle.

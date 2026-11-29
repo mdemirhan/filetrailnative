@@ -1,0 +1,282 @@
+// Tag keys in a window: a key puts its tag on the selection and takes it off, one Undo a press, the next item after it
+// when Settings says so or the filters come to hide what was tagged, the file a viewer shows, and the Tags menus'
+// keys and line to Settings
+import AppKit
+import FTFileSystem
+import FTFoundation
+import FTOperations
+import Foundation
+import Testing
+
+@testable import FTAppKit
+
+extension ExplorerWindowlessTests {
+    @MainActor
+    @Suite struct TagKeyPressTests {
+        static let green = TagKeyTag(name: "Green", color: FinderTagColor.green.rawValue)
+        /// A tag no item on this Mac has: its key still puts it on, in the color saved.
+        static let gone = TagKeyTag(name: "Kept By Key Only", color: FinderTagColor.purple.rawValue)
+
+        /// The harness's folder with three more files to tag, beside its note, and the app's file operations.
+        func opened(_ harness: ExplorerHarness) async throws -> MainWindowController {
+            for name in ["a.txt", "b.txt", "c.txt"] {
+                try "x".write(to: harness.folder.appending(name), atomically: true, encoding: .utf8)
+            }
+            let tab = try await harness.open()
+            #expect(await waitUntil { tab.content.entries.filter { !$0.kind.isDirectoryKind }.count >= 4 })
+            try harness.keepWriteOperations()
+            tab.content.focusList()
+            return tab
+        }
+
+        func files(_ tab: MainWindowController) -> [String] {
+            tab.content.entries.filter { !$0.kind.isDirectoryKind }.map(\.path)
+        }
+
+        /// Tag Key 1 puts on Green with ⌥1, Tag Key 2 the tag no item has with ⌥2, Tag Key 3 has a key and no tag.
+        func setKeys(_ tab: MainWindowController, selectNext: Bool = false) {
+            tab.updatePreferences {
+                $0.tagKeys = ["tagKey1": Self.green, "tagKey2": Self.gone]
+                $0.shortcutOverrides = ["tagKey1": ["Option+1"], "tagKey2": ["Option+2"], "tagKey3": ["Option+3"]]
+                $0.selectNextAfterTagKey = selectNext
+            }
+        }
+
+        /// ⌥ and a digit, as the keyboard sends it to the window.
+        func option(_ digit: Int, _ tab: MainWindowController, repeating: Bool = false) throws -> NSEvent {
+            let codes: [Int: UInt16] = [1: 18, 2: 19, 3: 20]
+            return try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [.option], timestamp: 0,
+                    windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "¡",
+                    charactersIgnoringModifiers: String(digit), isARepeat: repeating, keyCode: codes[digit] ?? 18))
+        }
+
+        /// Every tag key pressed so far, written.
+        func written(_ tab: MainWindowController) async {
+            #expect(await waitUntil { tab.tagKeyWriting == nil && !tab.isWriteLocked })
+        }
+
+        func read(_ path: String) -> [FinderTag] { (try? FinderTags.read(path)) ?? [] }
+
+        func undoTitle() -> String? { AppWriteOperations.current?.undoHistory.menu().undo }
+
+        // The key puts its tag on the selected items that don't have it, in its color; pressed again, with all of them
+        // having it, it takes it off. Each press is one Undo, named for what it changed, and Undo puts the tags back.
+        @Test func aTagKeyPutsItsTagOnAndTakesItOffAsOneUndoAPress() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness)
+            let paths = Array(files(tab).prefix(2))
+            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            let work = FinderTag(name: "Work", color: nil)
+            try FinderTags.write([work, FinderTag(name: "Green", color: .green)], to: paths[0])
+            setKeys(tab)
+            tab.content.select(paths: paths)
+
+            // The Icons view's own keys and the window's both reach it.
+            let icons = try #require(tab.content.pane as? ItemGridPane)
+            #expect(icons.handleKeyDown(try option(1, tab)))
+            await written(tab)
+            #expect(read(paths[0]) == [work, FinderTag(name: "Green", color: .green)])
+            #expect(read(paths[1]) == [FinderTag(name: "Green", color: .green)])
+            // Only the item that didn't have it changed.
+            #expect(undoTitle() == "Tags of \u{201C}\(NodePath.basename(paths[1]))\u{201D}")
+            // Selected as before: moving on is off at first.
+            #expect(tab.content.selection.paths == paths)
+
+            #expect(tab.windowKeyDown(try option(1, tab)))
+            await written(tab)
+            #expect(read(paths[0]) == [work])
+            #expect(read(paths[1]).isEmpty)
+            #expect(undoTitle() == "Tags of 2 Items")
+            // A key held down tags once a press.
+            #expect(tab.windowKeyDown(try option(1, tab, repeating: true)))
+            await written(tab)
+            #expect(read(paths[1]).isEmpty)
+
+            tab.perform(.undo)
+            #expect(await waitUntil { self.read(paths[1]) == [FinderTag(name: "Green", color: .green)] })
+            #expect(read(paths[0]) == [work, FinderTag(name: "Green", color: .green)])
+            await written(tab)
+
+            // The List's keys too.
+            tab.perform(.viewAsDetails)
+            tab.content.focusList()
+            let list = try #require(tab.content.pane as? ListViewController)
+            tab.content.select(paths: paths)
+            #expect(list.handleKeyDown(try option(1, tab)))
+            await written(tab)
+            #expect(read(paths[0]) == [work])
+            await harness.close()
+        }
+
+        // A tag no item has any more is still put on, in the color it was chosen in; a key with no tag, or nothing to
+        // act on, does nothing.
+        @Test func aTagNoItemHasIsPutOnInItsColor() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness)
+            let path = try #require(files(tab).first)
+            defer { try? FinderTags.write([], to: path) }
+            setKeys(tab)
+            tab.content.select(paths: [path])
+            #expect(tab.windowKeyDown(try option(2, tab)))
+            await written(tab)
+            #expect(read(path) == [FinderTag(name: Self.gone.name, color: .purple)])
+            #expect(undoTitle() == "Tags of \u{201C}\(NodePath.basename(path))\u{201D}")
+
+            // Tag Key 3 has a key and no tag: the key is its own, and nothing is written.
+            #expect(tab.windowKeyDown(try option(3, tab)))
+            await written(tab)
+            #expect(read(path) == [FinderTag(name: Self.gone.name, color: .purple)])
+            // Nothing selected: nothing to tag.
+            tab.content.applySelection(.empty)
+            #expect(tab.pressTagKey(.tagKey1))
+            await written(tab)
+            #expect(!files(tab).contains { !self.read($0).isEmpty && $0 != path })
+            #expect(!tab.pressTagKey(.editTags))
+            await harness.close()
+        }
+
+        // With After a tag key, select the next item on, the next item shown is selected at once; from the last one,
+        // the selection stays.
+        @Test func theNextItemIsSelectedWhenSettingsSaysSo() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness)
+            let paths = files(tab)
+            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            setKeys(tab, selectNext: true)
+            tab.content.select(paths: [paths[0]])
+            #expect(tab.windowKeyDown(try option(1, tab)))
+            #expect(tab.content.selection.paths == [paths[1]])
+            #expect(tab.windowKeyDown(try option(1, tab)))
+            #expect(tab.content.selection.paths == [paths[2]])
+            await written(tab)
+            #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
+            #expect(read(paths[1]) == [FinderTag(name: "Green", color: .green)])
+            #expect(read(paths[2]).isEmpty)
+            let last = try #require(tab.content.entries.last?.path)
+            tab.content.select(paths: [last])
+            #expect(tab.pressTagKey(.tagKey1))
+            #expect(tab.content.selection.paths == [last])
+            await written(tab)
+            try? FinderTags.write([], to: last)
+            await harness.close()
+        }
+
+        // The filter bar showing only items without tags: an item a tag key tags is left, and the next one selected,
+        // with moving on off; the last one left selects the one before it.
+        @Test func anItemTheFiltersComeToHideIsLeftForTheNext() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness)
+            defer { for path in files(tab) { try? FinderTags.write([], to: path) } }
+            setKeys(tab)
+            tab.perform(.toggleFilterBar)
+            #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
+            tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
+            let paths = files(tab)
+            #expect(paths.count >= 4)
+            tab.content.select(paths: [paths[1]])
+            #expect(tab.windowKeyDown(try option(1, tab)))
+            await written(tab)
+            #expect(read(paths[1]) == [FinderTag(name: "Green", color: .green)])
+            #expect(tab.content.selection.paths == [paths[2]])
+            // The last item shown: the one before it.
+            let last = try #require(tab.content.entries.last?.path)
+            let before = try #require(tab.content.entries.dropLast().last?.path)
+            tab.content.select(paths: [last])
+            #expect(tab.windowKeyDown(try option(1, tab)))
+            await written(tab)
+            #expect(tab.content.selection.paths == [before])
+            // The filters stay as they were.
+            #expect(tab.content.paneFilters.isFiltering)
+            await harness.close()
+        }
+
+        // The command palette runs a tag key that has a tag, by its tag's name.
+        @Test func thePaletteRunsATagKey() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness)
+            let path = try #require(files(tab).first)
+            defer { try? FinderTags.write([], to: path) }
+            setKeys(tab)
+            tab.content.select(paths: [path])
+            #expect(tab.runPaletteKeyCommand(.tagKey1))
+            await written(tab)
+            #expect(read(path) == [FinderTag(name: "Green", color: .green)])
+            await harness.close()
+        }
+
+        // In the viewer that shows a file in place of its folder, the key tags that file, and with moving on on, the
+        // next file is shown.
+        @Test func aTagKeyTagsTheFileTheViewerShows() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness)
+            let paths = files(tab)
+            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            setKeys(tab, selectNext: true)
+            let pane = tab.activePane
+            tab.content.select(paths: [paths[0]])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.path == paths[0] && viewer.isText })
+            tab.focusPane(pane)
+            #expect(await waitUntil { viewer.hasKeyboard })
+            #expect(tab.viewerPagesKey(try option(1, tab)))
+            #expect(await waitUntil { viewer.path == paths[1] })
+            await written(tab)
+            #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
+            #expect(read(paths[1]).isEmpty)
+            // Tag Key 3 has no tag: its key is still its own, and nothing is written.
+            #expect(tab.viewerPagesKey(try option(3, tab)))
+            await written(tab)
+            #expect(read(paths[1]).isEmpty)
+            await harness.close()
+        }
+
+        // The Tags… popover shows each tag's key on its row and ends with the line to Settings, which opens it at the
+        // tag keys; the filter bar's Tags does the same, and the File menu's colors name their keys.
+        @Test func theTagsMenusShowTheKeysAndLeadToSettings() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness)
+            let path = try #require(files(tab).first)
+            setKeys(tab)
+            var opened = 0
+            tab.openTagKeySettingsHandler = { opened += 1 }
+            var made: TagsPopover?
+            tab.shownTagsPopover = { made = $0 }
+            tab.editTags([path])
+            #expect(await waitUntil { made != nil })
+            let popover = try #require(made)
+            #expect(popover.keys == ["green": "⌥1", Self.gone.key: "⌥2"])
+            #expect(popover.view.settingsLink.accessibilityLabel() == TagKeysSettingsLink.text)
+            // Its place's spaces don't break, so it wraps whole.
+            #expect(
+                TagKeysSettingsLink.text.replacingOccurrences(of: "\u{00A0}", with: " ")
+                    == "Keys for tags are set in Settings → Shortcuts → Tags…")
+            popover.view.settingsLink.onOpen()
+            #expect(opened == 1)
+
+            tab.perform(.toggleFilterBar)
+            let bar = tab.content.container.filterBar
+            #expect(bar.tagKeyLabels() == ["green": "⌥1", Self.gone.key: "⌥2"])
+            bar.onOpenTagKeySettings()
+            #expect(opened == 2)
+            let choices = FilterChoicesPopover(
+                group: .tags, rows: { [] }, onToggle: { _ in }, onClearGroup: {}, keys: bar.tagKeyLabels(),
+                openSettings: bar.onOpenTagKeySettings)
+            #expect(choices.key(of: FilterValue.tag("Green")) == "⌥1")
+            #expect(choices.key(of: FilterValue.tag("Red")) == nil)
+            #expect(choices.key(of: FilterValue.noTags) == nil)
+            let kinds = FilterChoicesPopover(group: .kind, rows: { [] }, onToggle: { _ in }, onClearGroup: {})
+            #expect(kinds.key(of: FilterValue.tag("Green")) == nil)
+
+            let row = TagColorsMenuRow { _ in }
+            row.showKeys(TagKeyLabel.labels(tab.preferences))
+            let greenButton = try #require(row.buttons.first { $0.color == .green })
+            #expect(greenButton.toolTip == "\(FinderTagColor.green.systemName) (⌥1)")
+            #expect(row.buttons.first { $0.color == .red }?.toolTip == FinderTagColor.red.systemName)
+            popover.close()
+            await harness.close()
+        }
+    }
+}

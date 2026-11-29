@@ -323,10 +323,18 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         return await BlockingWork.run(qos: .userInitiated) { FinderTags.onItems(paths) }
     }
 
+    /// A tag key pressed: its tag goes on the items, or comes off when they all have it, as one Undo of its own. What
+    /// the write did, or nil when it couldn't start.
+    func toggleTagKey(_ tag: FinderTag, paths: [String]) async -> TagsWriteRun? {
+        await writeTags(.tag(tag), paths: paths, visit: TagsVisit())
+    }
+
     /// A change of tags, written through the app's file operations (refused while another one runs, and said), kept
     /// for Undo with `visit`'s other changes; the panes read the items again, and what couldn't be changed is said.
-    private func writeTags(_ change: TagsChange, paths: [String], visit: TagsVisit) async {
-        guard let coordinator = AppWriteOperations.current?.coordinator else { return }
+    /// What the write did, or nil when it couldn't start.
+    @discardableResult
+    private func writeTags(_ change: TagsChange, paths: [String], visit: TagsVisit) async -> TagsWriteRun? {
+        guard let coordinator = AppWriteOperations.current?.coordinator else { return nil }
         // The tab can have closed before this change's turn came, or close while the write runs (a choice is written
         // though Tags… closes): it is looked for again after (`liveTab`).
         weak let window = liveTab?.window
@@ -334,12 +342,14 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             let run = try await coordinator.changeTags(change, paths: paths, visit: visit)
             liveTab?.content.tagsChanged(paths)
             showTagFailures(run.failures, in: window)
+            return run
         } catch {
             let message = errorMessage(error)
             notices.show(
                 title: Self.tagsFailureTitle,
                 message: message.contains(WriteServiceMessages.writeOperationBusy) ? WriteDialogs.busyMessage : message,
                 in: window)
+            return nil
         }
     }
 

@@ -459,6 +459,9 @@ struct ShortcutsTests {
             (.addToCopied, ["Ctrl+Cmd+C"]), (.addToCut, ["Ctrl+Cmd+X"]), (.moveItemsHere, ["Cmd+Option+V"]),
             (.removeFromClipboard, []), (.showClipboard, ["Ctrl+Cmd+V"]), (.clearClipboard, []), (.showInFinder, []),
             (.toggleFavorite, ["Ctrl+Cmd+T"]), (.editTags, []),
+            // The tag keys start with no key, as with no tag.
+            (.tagKey1, []), (.tagKey2, []), (.tagKey3, []), (.tagKey4, []), (.tagKey5, []), (.tagKey6, []),
+            (.tagKey7, []), (.tagKey8, []), (.tagKey9, []),
             (.focusFileSearch, ["Cmd+F"]), (.showLastSearchResults, []),
             (.advancedSearch, ["Cmd+Option+F"]), (.clearSearchConditions, []), (.revealInFolder, []),
             (.viewAsIcons, ["Cmd+1"]), (.viewAsDetails, ["Cmd+2"]), (.viewAsList, ["Cmd+3"]),

@@ -345,6 +345,11 @@ extension HelpContent {
                             description:
                                 "Tagged items show colored dots by their name, before it in Icons view and after it in the lists, and a tagged folder takes the tag’s color; the pointer on the dots names the tags. Right-click items for Finder’s tag colors: a color goes on the items that don’t have it, or comes off when they all do. Tags…, under the colors and in the File menu, lists every tag in use on this Mac: click one, or type to narrow the list and press Return, to put it on the selected items, or take it off when they all have it. A check marks a tag on all of them, a dash one on some, with how many. The List’s Tags column, View > Sort By > Tags and the Info panel’s Tags row show them by name. The tags are Finder’s own, so Finder shows them too. Undo takes back a color chosen, or everything you chose while Tags… was open; while a copy or another file operation runs, tags can’t be changed until it ends."
                         ),
+                        HelpRow(
+                            label: "Tag keys",
+                            description:
+                                "Settings → Shortcuts → Tags has nine tag keys: give each a tag, one of yours or a color, and a key with Option, Control or Command (plain letters filter the list). The key puts its tag on the selected items, or takes it off when they all have it, in every view and on the file a viewer shows, and each press is one Undo. Turn on After a tag key, select the next item there to go through a folder of pictures a key each. An item the filters then hide is left, and the next one selected, either way. The Tags menus show each tag’s key, and end with a link to these settings. A tag no item has any more says Not in use, and its key still puts it on, in the color it was chosen in."
+                        ),
                     ]),
                 HelpSection(
                     title: "Archives",
@@ -1021,6 +1026,24 @@ extension HelpContent {
         HelpShortcutItem(
             group: .files, .command(.editTags), "Put tags on the selected items or take them off, from every tag in use"
         ),
+        HelpShortcutItem(
+            group: .files, .command(.tagKey1), "Put the first tag key’s tag on the selected items, or take it off"),
+        HelpShortcutItem(
+            group: .files, .command(.tagKey2), "Put the second tag key’s tag on the selected items, or take it off"),
+        HelpShortcutItem(
+            group: .files, .command(.tagKey3), "Put the third tag key’s tag on the selected items, or take it off"),
+        HelpShortcutItem(
+            group: .files, .command(.tagKey4), "Put the fourth tag key’s tag on the selected items, or take it off"),
+        HelpShortcutItem(
+            group: .files, .command(.tagKey5), "Put the fifth tag key’s tag on the selected items, or take it off"),
+        HelpShortcutItem(
+            group: .files, .command(.tagKey6), "Put the sixth tag key’s tag on the selected items, or take it off"),
+        HelpShortcutItem(
+            group: .files, .command(.tagKey7), "Put the seventh tag key’s tag on the selected items, or take it off"),
+        HelpShortcutItem(
+            group: .files, .command(.tagKey8), "Put the eighth tag key’s tag on the selected items, or take it off"),
+        HelpShortcutItem(
+            group: .files, .command(.tagKey9), "Put the ninth tag key’s tag on the selected items, or take it off"),
         HelpShortcutItem(group: .files, .fixed("Esc"), "Cancel a dialog (Cmd+. also works)"),
         HelpShortcutItem(
             group: .search, .command(.focusFileSearch), "Search the folder you are in, and the folders inside it"),

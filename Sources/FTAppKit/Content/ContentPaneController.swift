@@ -118,6 +118,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onToggleFilterMode: (() -> Void)?
     /// The keys of the commands, as Settings has them (the window wires its own).
     var shortcutsProvider: () -> ResolvedShortcuts = { ShortcutCommands.defaultResolved }
+    /// The tag keys' keys by tag, for the filter bar's Tags (the window wires its own), and Settings opened at them.
+    var tagKeyLabels: () -> [String: String] = { [:] }
+    var onOpenTagKeySettings: (() -> Void)?
     /// Return with an item selected (Open or Rename, as the Return key setting says), Tab, and a command the window runs
     /// for a key the menu does not listen for.
     var onReturn: (() -> Void)?
@@ -335,6 +338,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         bar.onSetName = { [weak self] index, name in self?.setNameFilter(at: index, to: name) }
         bar.menuRows = { [weak self] group in self?.filterMenuRows(group) ?? [] }
         bar.onOpenGroup = { [weak self] group in if group == .tags { self?.tagsMenuOpening() } }
+        bar.tagKeyLabels = { [weak self] in self?.tagKeyLabels() ?? [:] }
+        bar.onOpenTagKeySettings = { [weak self] in self?.onOpenTagKeySettings?() }
         container.stateView.onSearchSubfolders = onSearchSubfolders
         shell.onMovedToWindow = { [weak self] window in self?.observeWindow(window) }
         shell.pathBarRow.onSizeSlide = { [weak self] value, done in self?.sizeSlid(to: value, save: done) }
@@ -899,6 +904,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Date groups for a pass, made once, when the pass reads dates.
     private func dateGroups(for groups: Set<FilterGroup>) -> DateGroups? {
         groups.contains(.date) ? DateGroups(now: now()) : nil
+    }
+
+    /// Whether the bar's filters hide the item at `path` once it has the tags `names`, as a tag key just left it. Search
+    /// results aren't filtered by them.
+    func filtersHide(_ path: String, withTags names: [String]) -> Bool {
+        guard searchDisplay == nil, paneFilters.isFiltering, let entry = rowsByPath[DiskPath(path)] else {
+            return false
+        }
+        var facts = filterFacts(entry)
+        facts.tags = names.isEmpty ? [.noTags] : names.map(FilterValue.tag)
+        return !paneFilters.keeps(facts, matchers: paneFilters.nameMatchers(), cache: foldedNames)
     }
 
     /// The rows of one of the bar's menus, counted over the folder as the typed name leaves it.
