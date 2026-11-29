@@ -176,8 +176,10 @@ extension MainWindowController {
     /// while it is among the folder's files; nil beside the list, and for a file that went.
     var fileInPlaceToTrash: String? {
         let pane = activePane
+        // A file in the Trash already isn't moved there, as the list's selection in it isn't: ⌘⌫ would step on as
+        // if it went.
         guard let viewer = pane.viewer, viewer.mode == .inPlace, viewer.gone == nil, let target = viewer.targetPath,
-            pane.content.listedEntry(at: target) != nil
+            pane.content.listedEntry(at: target) != nil, !Paths.isInsideTrash(target, homePath: trashHomePath)
         else { return nil }
         return target
     }

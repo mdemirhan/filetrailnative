@@ -527,6 +527,32 @@ extension ExplorerWindowlessTests {
             #expect(smaller.rect.contains(picture.visiblePixelRect))
         }
 
+        // A file in the Trash, shown in place: Move to Trash doesn't apply to it, and ⌘⌫ neither steps on nor
+        // trashes it.
+        @Test func aFileShownInTheTrashIsntMovedToTheTrash() async throws {
+            PreparingSheet.isEnabled = false
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let trash = harness.folder.appending(".Trash")
+            try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+            for name in ["a", "b"] {
+                try TestPictures.writeJPEG(
+                    width: 200, height: 150, color: .blue, to: trash.appendingPathComponent("\(name).jpg"))
+            }
+            let tab = try await harness.open()
+            tab.trashHomePath = real(harness, "")
+            tab.go(to: trash.path)
+            let a = real(harness, ".Trash/a.jpg")
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: a) != nil })
+            let viewer = try open(a, in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            #expect(tab.fileInPlaceToTrash == nil)
+            #expect(!tab.canPerform(.trashSelection))
+            tab.perform(.trashSelection)
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(viewer.path == a && FileManager.default.fileExists(atPath: a))
+        }
+
         // The letters are the viewer's for every file, and beep where their tool doesn't apply; text being edited
         // keeps them, as it does ← and →.
         @Test func theLettersBeepWhereTheirToolDoesntApplyAndTextBeingEditedTypesThem() async throws {
