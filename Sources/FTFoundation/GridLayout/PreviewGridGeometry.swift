@@ -102,7 +102,9 @@ public struct PreviewPlaces: Equatable, Sendable {
     private var widths: [Double] = []
     private var rowOf: [Int32] = []
     /// Each item's shape (width over height) where known, held to `aspectRange` for Rows.
-    private let aspects: [Double?]
+    private var aspects: [Double?]
+    /// Whether the items are in groups, each with its header.
+    private let isGrouped: Bool
     public private(set) var contentHeight = 0.0
 
     /// `aspects`: each item's picture's shape, width over height, nil where it isn't known. `groupCounts`: how many
@@ -117,6 +119,7 @@ public struct PreviewPlaces: Equatable, Sendable {
         rowOf = Array(repeating: 0, count: count)
         let counts = groupCounts ?? [count]
         let grouped = groupCounts != nil
+        isGrouped = grouped
         var top = Self.paddingTop
         var first = 0
         for (number, groupCount) in counts.enumerated() {
@@ -127,7 +130,7 @@ public struct PreviewPlaces: Equatable, Sendable {
             let firstRow = rows.count
             switch metrics.layout {
             case .grid: top = placeGrid(items, group: number, top: top)
-            case .rows: top = placeRows(items, group: number, top: top)
+            case .rows: top = placeRows(items, group: number, top: top).top
             }
             groups.append(Group(headerTop: headerTop, rows: firstRow..<rows.count, items: items))
         }
@@ -176,7 +179,13 @@ public struct PreviewPlaces: Equatable, Sendable {
         return min(Self.aspectRange.upperBound, max(Self.aspectRange.lowerBound, aspect))
     }
 
-    private mutating func placeRows(_ items: Range<Int>, group: Int, top start: Double) -> Double {
+    /// Lays out the rows of `items` from the first of them, at `start`. `meets`, asked of each row's first item past
+    /// the first row, ends the laying out there (`reshape`): where the row it starts is one laid out before, all of it
+    /// after is as it was. Gives where the next row goes, and the item it stopped at (the end of `items` unless `meets`
+    /// stopped it).
+    private mutating func placeRows(
+        _ items: Range<Int>, group: Int, top start: Double, meets: ((Int) -> Bool)? = nil
+    ) -> (top: Double, end: Int) {
         let target = metrics.size
         let room = self.room
         var top = start
@@ -184,6 +193,7 @@ public struct PreviewPlaces: Equatable, Sendable {
         var shapes = 0.0
         var index = items.lowerBound
         while index < items.upperBound {
+            if index == rowStart, index > items.lowerBound, let meets, meets(index) { return (top, index) }
             let aspect = rowAspect(index)
             let count = index - rowStart + 1
             let natural = (shapes + aspect) * target + Self.gap * Double(count - 1)
@@ -210,7 +220,7 @@ public struct PreviewPlaces: Equatable, Sendable {
         if rowStart < items.upperBound {
             top = closeRow(rowStart..<items.upperBound, height: target, fills: false, group: group, top: top)
         }
-        return top
+        return (top, items.upperBound)
     }
 
     /// Places a row's pictures at `height`, on whole points, each as wide as its shape says; a row that `fills` ends
@@ -237,6 +247,92 @@ public struct PreviewPlaces: Equatable, Sendable {
         return top + extent(pictureHeight) + Self.gap
     }
 
+    // MARK: New shapes
+
+    /// Takes in the shapes of some items, `changes` giving each item's new shape (nil where it isn't known), and lays
+    /// out again only what they move, as a new `PreviewPlaces` would lay it out. In Grid nothing moves: a picture
+    /// sits whole in its square whatever its shape. In Rows each group with a change is laid out again from the row
+    /// of its first change until a row starts at an item where one started before, past its last change: from there
+    /// on its rows are as they were, and they and the groups after only move up or down. So shapes read a screen at a
+    /// time cost what they move, not what the folder holds. Gives the items whose places or pictures may have
+    /// changed besides moving: those to draw again.
+    @discardableResult
+    public mutating func reshape(_ changes: [(index: Int, aspect: Double?)]) -> Range<Int> {
+        let count = aspects.count
+        var changed: [Int] = []
+        changed.reserveCapacity(changes.count)
+        for (index, aspect) in changes where index >= 0 && index < count && aspects[index] != aspect {
+            aspects[index] = aspect
+            changed.append(index)
+        }
+        guard let lowest = changed.min(), let highest = changed.max() else { return 0..<0 }
+        guard metrics.layout == .rows, var firstRow = row(ofItem: lowest) else { return lowest..<(highest + 1) }
+        changed.sort()
+        var laidOut = lowest..<(highest + 1)
+        let old = rows
+        // A row looked at the picture after it, to choose between growing without it and shrinking to take it in:
+        // the row before a change's own may change too.
+        if firstRow > 0, old[firstRow - 1].group == old[firstRow].group { firstRow -= 1 }
+        let oldGroups = groups
+        rows.removeSubrange(firstRow...)
+        groups.removeSubrange(old[firstRow].group...)
+        var top = old[firstRow].top
+        // The next change not yet laid out, and the next old row not yet placed again.
+        var nextChange = changed.startIndex
+        var nextOld = firstRow
+        let firstGroup = old[firstRow].group
+        for number in firstGroup..<oldGroups.count {
+            let group = oldGroups[number]
+            // The group where the changes begin keeps its header and its rows before them.
+            let headerTop = number == firstGroup ? group.headerTop : top
+            if number != firstGroup, isGrouped { top += metrics.headerExtent }
+            let firstOfGroup = number == firstGroup ? group.rows.lowerBound : rows.count
+            while nextOld < old.count, old[nextOld].group == number {
+                let row = old[nextOld]
+                // A change in the row, or in the picture after it in the group, which the row looked at.
+                let hasChange =
+                    nextChange < changed.endIndex
+                    && (changed[nextChange] < row.items.upperBound
+                        || changed[nextChange] == row.items.upperBound && row.items.upperBound < group.items.upperBound)
+                guard hasChange else {
+                    // As it was, moved.
+                    let moved = Row(top: top, pictureHeight: row.pictureHeight, items: row.items, group: number)
+                    if rows.count != nextOld { for item in row.items { rowOf[item] = Int32(rows.count) } }
+                    rows.append(moved)
+                    // Summed as a new layout sums it, so the two come out the same to the last bit.
+                    top = top + extent(row.pictureHeight) + Self.gap
+                    nextOld += 1
+                    continue
+                }
+                // The group's last change: past it, a row that starts where an old one did is as it was.
+                var last = nextChange
+                while last + 1 < changed.endIndex, changed[last + 1] < group.items.upperBound { last += 1 }
+                let lastChange = changed[last]
+                nextChange = last + 1
+                var pointer = nextOld + 1
+                let start = row.items.lowerBound
+                let placed = placeRows(start..<group.items.upperBound, group: number, top: top) { item in
+                    guard item > lastChange else { return false }
+                    while pointer < old.count, old[pointer].group == number, old[pointer].items.lowerBound < item {
+                        pointer += 1
+                    }
+                    return pointer < old.count && old[pointer].group == number
+                        && old[pointer].items.lowerBound == item
+                }
+                top = placed.top
+                laidOut = min(laidOut.lowerBound, start)..<max(laidOut.upperBound, placed.end)
+                // The old rows from where it stopped go on as they were.
+                nextOld = pointer
+                while nextOld < old.count, old[nextOld].group == number, old[nextOld].items.lowerBound < placed.end {
+                    nextOld += 1
+                }
+            }
+            groups.append(Group(headerTop: headerTop, rows: firstOfGroup..<rows.count, items: group.items))
+        }
+        contentHeight = top - (rows.isEmpty ? 0 : Self.gap) + Self.paddingBottom
+        return laidOut
+    }
+
     // MARK: Places
 
     public var itemCount: Int { lefts.count }
@@ -245,6 +341,11 @@ public struct PreviewPlaces: Equatable, Sendable {
     public func row(ofItem index: Int) -> Int? {
         guard lefts.indices.contains(index) else { return nil }
         return Int(rowOf[index])
+    }
+
+    /// The shape an item is laid out by, width over height; nil where it isn't known.
+    public func aspect(ofItem index: Int) -> Double? {
+        aspects.indices.contains(index) ? aspects[index] : nil
     }
 
     /// The whole of an item's place: its picture's room and the caption under it.

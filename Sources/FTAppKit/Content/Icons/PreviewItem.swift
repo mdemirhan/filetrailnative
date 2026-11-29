@@ -23,7 +23,8 @@ struct PreviewItemLook: Equatable {
 }
 
 /// The picture: a layer showing the preview, in its own shape, with rounded corners. It fades in over the
-/// placeholder when it comes after the item was shown, unless motion is reduced.
+/// placeholder when it comes after the item was shown, unless motion is reduced; a sharper picture of the same file
+/// takes its place without a fade, and lets one under way end.
 final class PreviewPictureView: PassThroughView {
     private let imageLayer = CALayer()
 
@@ -46,12 +47,14 @@ final class PreviewPictureView: PassThroughView {
     /// Whether the picture comes without fading in: Reduce Motion, replaceable by a test.
     static var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    func show(_ image: NSImage?, fills: Bool, fadesIn: Bool) {
+    /// Shows `image`, fading it in or at once; `keepsFade` lets a fade under way go on, for another picture of the
+    /// file that is fading in.
+    func show(_ image: NSImage?, fills: Bool, fadesIn: Bool, keepsFade: Bool = false) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         imageLayer.contents = image
         imageLayer.contentsGravity = fills ? .resizeAspectFill : .resizeAspect
-        imageLayer.removeAnimation(forKey: "fade")
+        if !keepsFade || image == nil { imageLayer.removeAnimation(forKey: "fade") }
         CATransaction.commit()
         guard fadesIn, image != nil, !Self.reducesMotion() else { return }
         let fade = CABasicAnimation(keyPath: "opacity")
@@ -59,10 +62,22 @@ final class PreviewPictureView: PassThroughView {
         fade.toValue = 1
         fade.duration = Self.fadeDuration
         imageLayer.add(fade, forKey: "fade")
+        fades += 1
     }
 
-    /// Whether the picture is fading in now, for a test.
+    /// The picture fills its room or sits whole in it: nothing else changes, a fade under way included.
+    func setFills(_ fills: Bool) {
+        let gravity: CALayerContentsGravity = fills ? .resizeAspectFill : .resizeAspect
+        guard imageLayer.contentsGravity != gravity else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        imageLayer.contentsGravity = gravity
+        CATransaction.commit()
+    }
+
+    /// Whether the picture is fading in now, and how many times it began to, for a test.
     var isFadingIn: Bool { imageLayer.animation(forKey: "fade") != nil }
+    private(set) var fades = 0
 
     override func layout() {
         super.layout()
@@ -283,12 +298,11 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         applyLook(pane: pane, entry: entry, key: key)
     }
 
-    /// The pane's layout, captions or background changed: the parts are placed and drawn again.
+    /// The pane's layout, captions or background changed: the parts are placed and drawn again, the picture kept as
+    /// it is but for whether it fills its room.
     func relook(pane: PreviewsViewController, entry: DirectoryEntry, key: DiskPath) {
         look = pane.itemLook(for: entry, key: key)
-        if let picture = pane.thumbnailStore.loadedPicture(forPath: entry.path), picturePath == key {
-            self.picture.show(picture.image, fills: look?.fills ?? true, fadesIn: false)
-        }
+        if picturePath == key { picture.setFills(look?.fills ?? true) }
         applyLook(pane: pane, entry: entry, key: key)
     }
 
@@ -331,13 +345,16 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         atOnce.value = false
     }
 
+    /// Shows the file's picture, fading it in when it comes after the place was shown without one of this file: another
+    /// answer for the file it shows (its folder read again, a sharper size, another screen) takes its place at once.
     private func showPicture(_ shown: ThumbnailPicture, of path: DiskPath, fadesIn: Bool) {
         iconWait?.cancel()
         iconWait = nil
+        let sameFile = picturePath == path
         picturePath = path
         iconPath = nil
         pictureSize = shown.image.size
-        picture.show(shown.image, fills: look?.fills ?? true, fadesIn: fadesIn)
+        picture.show(shown.image, fills: look?.fills ?? true, fadesIn: fadesIn && !sameFile, keepsFade: sameFile)
         picture.isHidden = false
         iconView.isHidden = true
         placeholder.layer?.backgroundColor = shown.averageColor.map { Self.color($0).cgColor } ?? nil

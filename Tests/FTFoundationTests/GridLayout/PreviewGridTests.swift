@@ -185,6 +185,83 @@ struct PreviewGridTests {
         }
     }
 
+    // MARK: New shapes
+
+    // Shapes taken in a few at a time lay the places out exactly as a new layout of all the shapes would, in both
+    // layouts, grouped or not, whatever the changes.
+    @Test func newShapesTakenInLayOutAsANewLayoutWould() {
+        var random = SeededGenerator(seed: 20_261_130)
+        func shape() -> Double? { Bool.random(using: &random) ? nil : Double.random(in: 0.1...12, using: &random) }
+        for _ in 0..<400 {
+            let count = Int.random(in: 1...120, using: &random)
+            var aspects: [Double?] = (0..<count).map { _ in shape() }
+            let width = Double(Int.random(in: 200...2400, using: &random))
+            let layout: PreviewsLayout = Int.random(in: 0..<4, using: &random) == 0 ? .grid : .rows
+            let look = metrics(layout, size: Double(Int.random(in: 8...40, using: &random) * 8))
+            var groupCounts: [Int]?
+            if Bool.random(using: &random) {
+                var left = count
+                var counts: [Int] = []
+                while left > 0 {
+                    let next = min(left, Int.random(in: 0...30, using: &random))
+                    counts.append(next)
+                    left -= next
+                }
+                groupCounts = counts
+            }
+            var places = PreviewPlaces(metrics: look, width: width, aspects: aspects, groupCounts: groupCounts)
+            for _ in 0..<3 {
+                // A run of files read together, or a few anywhere.
+                let changes: [(index: Int, aspect: Double?)]
+                if Bool.random(using: &random) {
+                    let start = Int.random(in: 0..<count, using: &random)
+                    let end = min(count, start + Int.random(in: 1...20, using: &random))
+                    changes = (start..<end).map { ($0, shape()) }
+                } else {
+                    changes = (0..<Int.random(in: 1...4, using: &random)).map { _ in
+                        (Int.random(in: 0..<count, using: &random), shape())
+                    }
+                }
+                for (index, aspect) in changes { aspects[index] = aspect }
+                let before = places
+                let laidOut = places.reshape(changes)
+                let whole = PreviewPlaces(metrics: look, width: width, aspects: aspects, groupCounts: groupCounts)
+                #expect(places == whole)
+                // What is to be drawn again holds every item whose place or picture changed besides moving.
+                for index in 0..<count {
+                    guard let was = before.place(ofItem: index), let now = whole.place(ofItem: index),
+                        let wasPicture = before.picture(ofItem: index), let nowPicture = whole.picture(ofItem: index)
+                    else { continue }
+                    let moved = now.y - was.y
+                    let same =
+                        was.x == now.x && was.width == now.width && was.height == now.height
+                        && wasPicture.x == nowPicture.x && wasPicture.y + moved == nowPicture.y
+                        && wasPicture.width == nowPicture.width && wasPicture.height == nowPicture.height
+                    if !same { #expect(laidOut.contains(index)) }
+                }
+            }
+        }
+    }
+
+    // A change far down a long folder of mixed shapes lays out the rows from it until they fall in step with those
+    // laid out before, not the folder.
+    @Test func aChangeLaysOutOnlyTheRowsItMoves() {
+        var random = SeededGenerator(seed: 20_261_131)
+        let aspects: [Double?] = (0..<10_000).map { _ in [1.5, 0.67, 1, 1.78][Int.random(in: 0..<4, using: &random)] }
+        var places = PreviewPlaces(metrics: metrics(.rows), width: 1200, aspects: aspects)
+        let laidOut = places.reshape([(index: 5_000, aspect: 3)])
+        #expect(laidOut.lowerBound >= 4_980 && laidOut.upperBound < 9_000)
+        var changed = aspects
+        changed[5_000] = 3
+        #expect(places == PreviewPlaces(metrics: metrics(.rows), width: 1200, aspects: changed))
+        // In Grid a shape moves nothing: only the item changed is drawn again.
+        var grid = PreviewPlaces(metrics: metrics(.grid), width: 1200, aspects: aspects)
+        #expect(grid.reshape([(index: 5_000, aspect: 3)]) == 5_000..<5_001)
+        #expect(grid.aspect(ofItem: 5_000) == 3)
+        // The same shape again changes nothing.
+        #expect(grid.reshape([(index: 5_000, aspect: 3)]).isEmpty)
+    }
+
     // MARK: Groups
 
     // Each group has its header above its rows and starts a row of its own; the last row of each keeps the size.

@@ -129,6 +129,29 @@ import UniformTypeIdentifiers
         #expect(quickLook.paths.isEmpty)
     }
 
+    // The RAW's own JPEG is taken when it has nine tenths of the pixels across asked for: 500 across serves 555
+    // (4,995 tenths), not 556; then the sensor's data is read, at the size asked. Asked past the RAW's own size, the
+    // JPEG is measured against the RAW's size.
+    @Test func theOwnJPEGServesUpToNineTenthsOfTheSizeAsked() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let path = root.appending("DSC_0002.dng")
+        try dng(
+            path, width: 1000, height: 750, preview: try jpegData(width: 500, height: 375), previewWidth: 500,
+            previewHeight: 375)
+        let own = try #require(RawPreviewRenderer.embedded(path, side: 555))
+        #expect(own.width == 500)
+        #expect(RawPreviewRenderer.embedded(path, side: 556) == nil)
+        let sensor = try #require(RawPreviewRenderer.sensor(path, side: 556))
+        #expect(sensor.width == 556)
+        // A small RAW whose JPEG is as large as it is.
+        let small = root.appending("DSC_0003.dng")
+        try dng(
+            small, width: 520, height: 390, preview: try jpegData(width: 480, height: 360), previewWidth: 480,
+            previewHeight: 360)
+        #expect(RawPreviewRenderer.embedded(small, side: 4000)?.width == 480)
+    }
+
     // A JPEG, a text file and a RAW ImageIO can't read go to Quick Look.
     @Test func anythingElseGoesToQuickLook() async throws {
         let root = try TemporaryDirectory()

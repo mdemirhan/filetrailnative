@@ -98,33 +98,37 @@ final class PreviewsViewController: IconViewController {
     // MARK: The places
 
     private struct PlacesKey: Equatable {
-        var count: Int
-        var groups: [Int]
+        /// The entries' version (`entriesVersion`).
+        var entries: Int
         var width: Double
         var metrics: PreviewPlaces.Metrics
-        var shapes: Int
     }
     private var placesCache: (key: PlacesKey, places: PreviewPlaces)?
-    /// The listing the places were made for: another (the folder read again) makes them again.
-    private weak var placesListing: NSObject?
+    /// Counts the changes to the entries the places are made for: the folder read again, files put in or taken out.
+    private var entriesVersion = 0
+    /// Whether the shapes, the formats and the facts to read are still to be taken from the entries: the folder was
+    /// read again.
+    private var entriesToTake = true
 
-    /// The shapes of the pictures known, width over height, by path: read from the files' headers ahead of their
-    /// previews, or learned from the previews of what has no header to read (a document Quick Look draws).
-    private var shapes: [DiskPath: Double] = [:]
-    /// Counts the changes to `shapes`, which lay the places out again.
-    private var shapesVersion = 0
+    /// The shapes of the pictures known, width over height, in the entries' order, nil where none is known: read from
+    /// the files' headers ahead of their previews, or learned from the previews of what has no header to read (a
+    /// document Quick Look draws). Changed in place as they come, so that nothing is looked up again for every file.
+    private var aspects: [Double?] = []
+    /// The shapes learned from previews, by path, while the folder lists their files.
+    private var learnedShapes: [DiskPath: Double] = [:]
+    /// The items whose shapes are in `aspects` and not yet in the places: those away from the screen wait.
+    private var unplacedShapes = IndexSet()
 
     /// The places at a pane this wide.
     func places(width: CGFloat) -> PreviewPlaces {
+        takeEntriesIfNeeded()
+        let key = PlacesKey(entries: entriesVersion, width: Double(width), metrics: metrics)
+        if let cached = placesCache, cached.key == key { return cached.places }
         let grouped = groups.isEmpty ? nil : groups.map(\.range.count)
-        let key = PlacesKey(
-            count: entries.count, groups: grouped ?? [], width: Double(width), metrics: metrics,
-            shapes: shapesVersion)
-        if let cached = placesCache, cached.key == key, placesListing === listing { return cached.places }
-        let made = PreviewPlaces(
-            metrics: metrics, width: Double(width), aspects: keys.map { shapes[$0] }, groupCounts: grouped)
+        let made = PreviewPlaces(metrics: metrics, width: Double(width), aspects: aspects, groupCounts: grouped)
         placesCache = (key, made)
-        placesListing = listing
+        // Made with every shape known.
+        unplacedShapes = IndexSet()
         return made
     }
 
@@ -150,7 +154,7 @@ final class PreviewsViewController: IconViewController {
         func inItem(_ rect: GridRect) -> NSRect {
             NSRect(x: rect.x - place.x, y: rect.y - place.y, width: rect.width, height: rect.height)
         }
-        let aspect = shapes[key]
+        let aspect = places.aspect(ofItem: index)
         let fills = metrics.layout == .rows && (aspect.map(PreviewPlaces.aspectRange.contains) ?? true)
         let facts = PreviewFactsCache.shared.facts(of: key, entry) ?? nil
         let details =
@@ -165,29 +169,109 @@ final class PreviewsViewController: IconViewController {
             centred: metrics.layout == .grid, details: details, badge: badge, lightText: background.wantsLightText)
     }
 
+    // MARK: The entries
+
+    private func takeEntriesIfNeeded() {
+        if entriesToTake || aspects.count != entries.count { takeEntries() }
+    }
+
+    /// What a file's extension says, found once for each extension in a folder.
+    private struct ExtensionFacts {
+        var kind: PreviewFacts.Kind?
+        /// The picture's format's badge.
+        var format: String?
+        /// How many of the folder's pictures have it.
+        var pictures = 0
+    }
+
+    /// Takes the folder's files in, before any item is placed: the shapes known of them (from the facts read before,
+    /// in this pane or another, and from their previews), so a row is laid out once; the formats of its pictures;
+    /// and the files whose facts are still to be read, in order. One look at each file's extension, and one at what
+    /// is known of it.
+    private func takeEntries() {
+        entriesToTake = false
+        entriesVersion += 1
+        placesCache = nil
+        unplacedShapes = IndexSet()
+        let cache = PreviewFactsCache.shared
+        var slots: [String: Int] = [:]
+        var found: [ExtensionFacts] = []
+        var shapes: [Double?] = []
+        shapes.reserveCapacity(entries.count)
+        let learnedBefore = learnedShapes
+        var learned: [DiskPath: Double] = [:]
+        var wanted: [(index: Int, wanted: PreviewFactsReading.Wanted)] = []
+        for (index, entry) in entries.enumerated() {
+            let key = keys[index]
+            var aspect: Double?
+            if !entry.isDirectoryLike {
+                let slot: Int
+                if let known = slots[entry.fileExtension] {
+                    slot = known
+                } else {
+                    let kind = PreviewFacts.kind(ofExtension: entry.fileExtension)
+                    let format = kind == .picture ? PreviewCaptionText.format(ofExtension: entry.fileExtension) : nil
+                    found.append(ExtensionFacts(kind: kind, format: format))
+                    slot = found.count - 1
+                    slots[entry.fileExtension] = slot
+                }
+                if let kind = found[slot].kind {
+                    if kind == .picture { found[slot].pictures += 1 }
+                    switch cache.known(key, entry) {
+                    case .read(let facts): aspect = facts?.aspect
+                    case .inCloudOnly, .unknown:
+                        let stamp = PreviewFactsCache.Stamp(entry)
+                        wanted.append((index, .init(key: key, path: entry.path, stamp: stamp)))
+                    }
+                }
+            }
+            if aspect == nil, !learnedBefore.isEmpty, let shape = learnedBefore[key] {
+                aspect = shape
+                learned[key] = shape
+            }
+            shapes.append(aspect)
+        }
+        aspects = shapes
+        learnedShapes = learned
+        var formats: [String: Int] = [:]
+        for facts in found where facts.pictures > 0 {
+            if let format = facts.format { formats[format, default: 0] += facts.pictures }
+        }
+        formatCounts = formats
+        factsWanted = wanted
+        factsToSend = true
+    }
+
     // MARK: Shapes
 
     /// A preview came, and with it the shape of a file whose header said none: the places are laid out again for it,
-    /// once the main loop turns, all the shapes learned meanwhile together.
+    /// with the other shapes that came meanwhile.
     func pictureShapeKnown(of key: DiskPath, size: NSSize) {
-        guard size.width > 0, size.height > 0, shapes[key] == nil else { return }
-        shapes[key] = Double(size.width / size.height)
-        shapesChanged()
+        takeEntriesIfNeeded()
+        guard size.width > 0, size.height > 0, let index = indexByPath[key], aspects.indices.contains(index),
+            aspects[index] == nil
+        else { return }
+        let aspect = Double(size.width / size.height)
+        learnedShapes[key] = aspect
+        aspects[index] = aspect
+        shapesKnown(IndexSet(integer: index))
     }
 
     /// The facts of these files were read: their shapes are taken in, and the places laid out again where one changed.
     private func factsRead(_ read: [DiskPath]) {
+        takeEntriesIfNeeded()
         let listed = indexByPath
-        var changed = false
+        let cache = PreviewFactsCache.shared
+        var changed = IndexSet()
         for key in read {
-            guard let index = listed[key],
-                let aspect = (PreviewFactsCache.shared.facts(of: key, entries[index]) ?? nil)?.aspect
+            guard let index = listed[key], aspects.indices.contains(index),
+                let aspect = (cache.facts(of: key, entries[index]) ?? nil)?.aspect
             else { continue }
-            if let known = shapes[key], abs(known - aspect) < 0.01 { continue }
-            shapes[key] = aspect
-            changed = true
+            if let known = aspects[index], abs(known - aspect) < 0.01 { continue }
+            aspects[index] = aspect
+            changed.insert(index)
         }
-        if changed { shapesChanged() }
+        shapesKnown(changed)
         // The details shown come with the facts.
         if metrics.caption == .details {
             let keys = Set(read)
@@ -197,79 +281,187 @@ final class PreviewsViewController: IconViewController {
         }
     }
 
-    private var shapesWait = false
+    /// Shapes came: those of items near the screen are placed once the main loop turns; the others wait until the
+    /// scroll rests, and are placed at most once a second, so that a folder whose shapes are being read doesn't lay
+    /// itself out ten times a second for items no one sees.
+    private func shapesKnown(_ indices: IndexSet) {
+        guard !indices.isEmpty else { return }
+        unplacedShapes.formUnion(indices)
+        placeShapesSoon()
+    }
 
-    private func shapesChanged() {
-        guard !shapesWait else { return }
-        shapesWait = true
+    /// How long the shapes of items away from the screen wait to be placed, at the most often, and how long the scroll
+    /// rests before they are.
+    static var farShapesWait: TimeInterval = 1
+    static var scrollRest: TimeInterval = 0.2
+
+    private var nearShapesWait = false
+    private var farShapesWaits = false
+    private var lastFarShapes: TimeInterval?
+    /// When the pane last scrolled, by `ProcessInfo.systemUptime`.
+    private var lastScrolled: TimeInterval = 0
+
+    /// In view, and a screen above and below.
+    private var itemsNearTheScreen: Range<Int> {
+        let clip = scroll.contentView.bounds
+        guard clip.height > 0 else { return 0..<0 }
+        return items(in: clip.insetBy(dx: 0, dy: -clip.height), viewport: clip.size)
+    }
+
+    private func placeShapesSoon() {
+        guard !unplacedShapes.isEmpty else { return }
+        guard !nearShapesWait, unplacedShapes.intersects(integersIn: itemsNearTheScreen) else {
+            placeFarShapesLater()
+            return
+        }
+        nearShapesWait = true
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.shapesWait = false
-                self.layOutAgainKeepingPlace()
+                self.nearShapesWait = false
+                self.placeShapes(self.unplacedShapes.intersection(IndexSet(integersIn: self.itemsNearTheScreen)))
+                self.placeFarShapesLater()
             }
         }
     }
 
-    /// The places are laid out again where they are on screen now: the item at the top left stays where it is.
-    private func layOutAgainKeepingPlace() {
-        let anchor = scrollAnchor()
-        shapesVersion += 1
-        gridLayout.invalidateLayout()
-        placeItems()
-        anchor?()
-        forEachVisibleIndex { item, index in self.refreshLook(of: item, at: index) }
+    private func placeFarShapesLater() {
+        guard !farShapesWaits, !unplacedShapes.isEmpty else { return }
+        farShapesWaits = true
+        let now = ProcessInfo.processInfo.systemUptime
+        let wait = max(
+            lastFarShapes.map { Self.farShapesWait - (now - $0) } ?? Self.farShapesWait,
+            Self.scrollRest - (now - lastScrolled), 0)
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.farShapesWaits = false
+                guard !self.unplacedShapes.isEmpty else { return }
+                // Still scrolling: once it rests.
+                if ProcessInfo.processInfo.systemUptime - self.lastScrolled < Self.scrollRest {
+                    self.placeFarShapesLater()
+                    return
+                }
+                self.lastFarShapes = ProcessInfo.processInfo.systemUptime
+                self.placeShapes(self.unplacedShapes)
+            }
+        }
+    }
+
+    /// Whether shapes taken in wait to be placed, for a test.
+    var hasUnplacedShapes: Bool { !unplacedShapes.isEmpty }
+
+    /// Places the shapes of these items: the rows they move are laid out again where they are on screen now, the
+    /// item at the top left staying where it is, and the items whose places or pictures changed are drawn again.
+    private func placeShapes(_ wanted: IndexSet) {
+        let indices = wanted.intersection(unplacedShapes)
+        guard !indices.isEmpty else { return }
+        unplacedShapes.subtract(indices)
+        // No places yet: they are made with every shape known.
+        guard let key = placesCache?.key, key.entries == entriesVersion else { return }
+        let anchor = metrics.layout == .rows ? scrollAnchor() : nil
+        guard var places = placesCache?.places else { return }
+        // Changed in place: the cache lets go of its copy first.
+        placesCache = nil
+        let redrawn = places.reshape(
+            indices.map { (index: $0, aspect: aspects.indices.contains($0) ? aspects[$0] : nil) })
+        placesCache = (key, places)
+        guard !redrawn.isEmpty else { return }
+        if metrics.layout == .rows {
+            gridLayout.invalidateLayout()
+            placeItems()
+            anchor?()
+        }
+        forEachVisibleIndex { item, index in
+            if redrawn.contains(index) { self.refreshLook(of: item, at: index) }
+        }
         positionRenameField()
     }
 
-    /// The facts of the folder's pictures and PDFs, read for the files in view first and then for the rest of the
-    /// folder in order, off the main thread ("What the folder on screen needs is read for it, ahead of the scroll").
-    private let factsReading = PreviewFactsReading()
+    // MARK: Facts read ahead
 
+    /// The facts of the folder's pictures and PDFs, read for the files in view first and then for the rest of the
+    /// folder, off the main thread ("What the folder on screen needs is read for it, ahead of the scroll"); the files
+    /// coming into view are read first as the pane scrolls.
+    private let factsReading = PreviewFactsReading()
+    /// The files whose facts are to be read, in the entries' order, until they are sent to be read.
+    private var factsWanted: [(index: Int, wanted: PreviewFactsReading.Wanted)] = []
+    private var factsToSend = false
+
+    /// Sends the files whose facts are to be read: those in view first, then those after them and those before,
+    /// nearest first. Once the pane is in a window, where what is in view is known.
     private func readFactsAhead() {
-        guard view.window != nil, !entries.isEmpty else {
+        takeEntriesIfNeeded()
+        guard factsToSend, view.window != nil else { return }
+        factsToSend = false
+        let wanted = factsWanted
+        factsWanted = []
+        guard !wanted.isEmpty else {
             factsReading.stop()
             return
         }
         let clip = scroll.contentView.bounds
         let shown = items(in: clip, viewport: clip.size)
-        let order = Array(shown) + Array(0..<shown.lowerBound) + Array(shown.upperBound..<entries.count)
-        let cache = PreviewFactsCache.shared
-        var wanted: [PreviewFactsReading.Wanted] = []
-        var known: [DiskPath] = []
-        for index in order {
-            let entry = entries[index]
-            guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil else { continue }
-            if cache.facts(of: keys[index], entry) != nil {
-                known.append(keys[index])
-            } else {
-                wanted.append(.init(key: keys[index], path: entry.path, stamp: PreviewFactsCache.Stamp(entry)))
+        let firstShown = wanted.firstIndex { $0.index >= shown.lowerBound } ?? wanted.endIndex
+        let afterShown = wanted[firstShown...].firstIndex { $0.index >= shown.upperBound } ?? wanted.endIndex
+        let inView = wanted[firstShown..<afterShown].map(\.wanted)
+        let order = inView + wanted[afterShown...].map(\.wanted) + wanted[..<firstShown].reversed().map(\.wanted)
+        factsReading.read(order)
+        factsReading.readFirst(inView)
+    }
+
+    /// How long after the scroll moves the files coming into view are read first.
+    static var factsFirstDelay: TimeInterval = 0.1
+    private var factsFirstWaits = false
+
+    private func readFactsFirstSoon() {
+        guard !factsFirstWaits, factsReading.isReading else { return }
+        factsFirstWaits = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.factsFirstDelay) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.factsFirstWaits = false
+                self.readFactsFirst()
             }
         }
-        // What was read before, in this pane or another, is taken in at once.
-        if !known.isEmpty { factsRead(known) }
-        factsReading.read(wanted)
     }
+
+    /// The files in view whose facts aren't known, and those of the next screen the way the pane scrolls, are read
+    /// before the rest.
+    private func readFactsFirst() {
+        guard view.window != nil, factsReading.isReading else { return }
+        let clip = scroll.contentView.bounds
+        guard clip.height > 0 else { return }
+        let shown = items(in: clip, viewport: clip.size)
+        let next = NSRect(
+            x: clip.minX, y: wentUp ? clip.minY - clip.height : clip.maxY, width: clip.width, height: clip.height)
+        let page = items(in: next, viewport: clip.size).filter { !shown.contains($0) }
+        let cache = PreviewFactsCache.shared
+        var wanted: [PreviewFactsReading.Wanted] = []
+        for index in Array(shown) + (wentUp ? page.reversed() : page) where entries.indices.contains(index) {
+            let entry = entries[index]
+            guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil,
+                case .unknown = cache.known(keys[index], entry)
+            else { continue }
+            wanted.append(.init(key: keys[index], path: entry.path, stamp: PreviewFactsCache.Stamp(entry)))
+        }
+        factsReading.readFirst(wanted)
+    }
+
+    /// What reads the facts, for a test.
+    var factsReader: PreviewFactsReading { factsReading }
 
     // MARK: Formats
 
-    /// The listing whether the folder has more than one format was found for.
-    private weak var formatsListing: NSObject?
-    private var formatsShown = false
+    /// How many of the folder's pictures have each format.
+    private var formatCounts: [String: Int] = [:]
 
     /// Whether the pictures carry their format's badge, to tell a RAW from a JPEG of the same shot: only where the
     /// folder has pictures of more than one format. A document's page says what it is, and its preview's margins
     /// would leave a badge beside it.
     private var showsFormats: Bool {
-        if formatsListing === listing { return formatsShown }
-        var formats = Set<String>()
-        for entry in entries where isPicture(entry) {
-            if let format = PreviewCaptionText.format(ofExtension: entry.fileExtension) { formats.insert(format) }
-            if formats.count > 1 { break }
-        }
-        formatsListing = listing
-        formatsShown = formats.count > 1
-        return formatsShown
+        takeEntriesIfNeeded()
+        return formatCounts.count > 1
     }
 
     private func isPicture(_ entry: DirectoryEntry) -> Bool {
@@ -373,23 +565,37 @@ final class PreviewsViewController: IconViewController {
 
     // MARK: A pinch
 
-    /// The size at the start of a pinch.
+    /// The size at the start of a pinch, and how far the fingers have spread (above 0) or closed since.
     private var pinchStart: Double?
+    private var pinchScale = 0.0
 
     /// A pinch on the trackpad makes the previews bigger or smaller as the fingers spread or close, as the slider does,
     /// and the size is kept once it ends.
     override func magnify(_ event: NSEvent) -> Bool {
+        pinch(event.phase, by: Double(event.magnification))
+    }
+
+    /// Each event of a pinch says how far the fingers moved since the one before: the moves are added up, held to
+    /// the sizes there are, so that fingers turned back answer at once however far past the largest or the smallest
+    /// they went.
+    func pinch(_ phase: NSEvent.Phase, by magnification: Double) -> Bool {
         guard let host else { return false }
-        switch event.phase {
+        switch phase {
         case .began:
             pinchStart = metrics.size
+            pinchScale = 0
         case .changed:
             let start = pinchStart ?? metrics.size
             pinchStart = start
-            host.previewSizePinched(to: start * (1 + Double(event.magnification)), done: false)
+            let sizes = AppPreferenceLimits.previewSizeRange
+            pinchScale = min(
+                max(pinchScale + magnification, Double(sizes.lowerBound) / start - 1),
+                Double(sizes.upperBound) / start - 1)
+            host.previewSizePinched(to: start * (1 + pinchScale), done: false)
         case .ended, .cancelled:
             host.previewSizePinched(to: metrics.size, done: true)
             pinchStart = nil
+            pinchScale = 0
         default:
             break
         }
@@ -534,13 +740,17 @@ final class PreviewsViewController: IconViewController {
         outdated = [:]
     }
 
-    /// The pane scrolled: the next page is asked for the way it went.
+    /// The pane scrolled: the next page is asked for the way it went, the facts of the files coming into view are read
+    /// first, and the shapes waiting for the items coming near the screen are placed.
     private func scrolled() {
         let top = Double(scroll.contentView.bounds.origin.y)
         guard top != lastTop else { return }
         wentUp = top < lastTop
         lastTop = top
+        lastScrolled = ProcessInfo.processInfo.systemUptime
         prefetchSoon()
+        readFactsFirstSoon()
+        if !unplacedShapes.isEmpty { placeShapesSoon() }
     }
 
     /// The next pages' previews are checked again too.
@@ -552,12 +762,15 @@ final class PreviewsViewController: IconViewController {
     override func viewDidAppear() {
         super.viewDidAppear()
         prefetchSoon()
-        readFactsAhead()
+        if factsToSend { readFactsAhead() } else { factsReading.resume() }
     }
 
+    /// Out of sight, its tab in the background: the pages ahead are taken back, and the facts' reading is held where
+    /// it is until the pane shows again.
     override func viewDidDisappear() {
         super.viewDidDisappear()
-        factsReading.stop()
+        dropPrefetches()
+        factsReading.pause()
     }
 
     /// The folder was read again, or files in it changed: the previews a page away are asked for again, for the
@@ -592,19 +805,108 @@ final class PreviewsViewController: IconViewController {
         if isCounted { PreviewThumbnails.panes.disappeared() }
     }
 
-    /// Drawn again whole: the places of every item after one put in or taken out move.
-    override func apply(_ change: ListChange) -> Bool { false }
+    /// Files put in and taken out are taken in place, as in the Icons view: the shapes known of the others stay, the
+    /// places are made again from them, and the facts of those put in are read before the rest.
+    override func apply(_ change: ListChange) -> Bool {
+        guard let host else { return false }
+        takeEntriesIfNeeded()
+        let after = host.entries
+        let afterKeys = host.entryKeys
+        guard after.count == afterKeys.count, aspects.count == entries.count,
+            entries.count - change.removed.count + change.inserted.count == after.count,
+            change.removed.allSatisfy({ $0 < entries.count }), change.inserted.allSatisfy({ $0 < after.count })
+        else { return false }
+        let aspectsBefore = aspects
+        let formatsBefore = formatCounts
+        let showedFormats = showsFormats
+        // The shapes of those that stay, in their new places; those put in, as far as they are known.
+        let cache = PreviewFactsCache.shared
+        var shapes: [Double?] = []
+        shapes.reserveCapacity(after.count)
+        var wanted: [PreviewFactsReading.Wanted] = []
+        for gone in change.removed {
+            let entry = entries[gone]
+            guard isPicture(entry), let format = PreviewCaptionText.format(ofExtension: entry.fileExtension) else {
+                continue
+            }
+            formatCounts[format, default: 0] -= 1
+            if formatCounts[format] ?? 0 <= 0 { formatCounts[format] = nil }
+        }
+        var removed = change.removed.makeIterator()
+        var nextRemoved = removed.next()
+        var inserted = change.inserted.makeIterator()
+        var nextInserted = inserted.next()
+        var old = 0
+        for index in after.indices {
+            if index == nextInserted {
+                nextInserted = inserted.next()
+                let entry = after[index]
+                let key = afterKeys[index]
+                var aspect = learnedShapes[key]
+                if !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil {
+                    switch cache.known(key, entry) {
+                    case .read(let facts): aspect = facts?.aspect ?? aspect
+                    case .inCloudOnly, .unknown:
+                        wanted.append(.init(key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry)))
+                    }
+                }
+                if isPicture(entry), let format = PreviewCaptionText.format(ofExtension: entry.fileExtension) {
+                    formatCounts[format, default: 0] += 1
+                }
+                shapes.append(aspect)
+                continue
+            }
+            while let gone = nextRemoved, gone == old {
+                old += 1
+                nextRemoved = removed.next()
+            }
+            shapes.append(aspects[old])
+            old += 1
+        }
+        aspects = shapes
+        entriesVersion += 1
+        placesCache = nil
+        unplacedShapes = IndexSet()
+        guard super.apply(change) else {
+            aspects = aspectsBefore
+            formatCounts = formatsBefore
+            entriesVersion += 1
+            return false
+        }
+        factsReading.add(wanted)
+        if showsFormats != showedFormats { refreshLook() }
+        prefetchSoon()
+        return true
+    }
 
     /// Its pages ahead are its own (`prefetchNextPages`).
     override var asksForThePageAhead: Bool { false }
     override var fitsNamesAhead: Bool { false }
 
     override func reload(scrollToTop: Bool) {
+        // Taken in from the entries as the items are first placed.
+        entriesToTake = true
         super.reload(scrollToTop: scrollToTop)
-        let listed = indexByPath
-        shapes = shapes.filter { listed[$0.key] != nil }
         askAgainForPrefetches()
         readFactsAhead()
+    }
+
+    /// The same files in the same order, some of them changed: those whose facts are no longer known are read again,
+    /// before the rest.
+    override func reloadRows(paths: Set<DiskPath>) {
+        super.reloadRows(paths: paths)
+        let listed = indexByPath
+        let cache = PreviewFactsCache.shared
+        var wanted: [PreviewFactsReading.Wanted] = []
+        for key in paths {
+            guard let index = listed[key], entries.indices.contains(index) else { continue }
+            let entry = entries[index]
+            guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil,
+                case .unknown = cache.known(key, entry)
+            else { continue }
+            wanted.append(.init(key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry)))
+        }
+        factsReading.add(wanted)
     }
 
     override func columnsChanged() {

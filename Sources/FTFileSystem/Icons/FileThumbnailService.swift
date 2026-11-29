@@ -216,11 +216,13 @@ public struct QuickLookThumbnailRenderer: ThumbnailRendering {
     public func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
         let side = min(max(size, 16), 8192)
         // The file is read outside Swift's shared pool, as its disk may have stopped answering; Quick Look answers in
-        // its own time.
+        // its own time. A file in iCloud only isn't read by ImageIO, which would download it: Quick Look has the
+        // system's preview of it.
         let (url, showsPicture, imagePixels) = await BlockingWork.run {
             let url = DiskPath(path).fileURL()
             let showsPicture = Self.showsPicture(url)
-            return (url, showsPicture, showsPicture ? Self.imagePixels(url, side: side) : nil)
+            let readsPixels = showsPicture && !Self.isInCloudOnly(path)
+            return (url, showsPicture, readsPixels ? Self.imagePixels(url, side: side) : nil)
         }
         var image: CGImage?
         if let pixels = imagePixels {
@@ -319,6 +321,13 @@ public struct QuickLookThumbnailRenderer: ThumbnailRendering {
         }
         guard !Task.isCancelled else { return nil }
         return await decode()
+    }
+
+    /// Whether the file's data is in iCloud only (`SF_DATALESS`, its links followed): reading what is in it would
+    /// download it.
+    public static func isInCloudOnly(_ path: String) -> Bool {
+        var info = stat()
+        return stat(path, &info) == 0 && info.st_flags & UInt32(SF_DATALESS) != 0
     }
 
     /// The file a URL leads to, every link followed, spelled as its disk has it: what ImageIO is given to read.

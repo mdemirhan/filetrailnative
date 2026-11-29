@@ -49,27 +49,39 @@ public struct PreviewFacts: Sendable, Hashable {
         let type = UTType(filenameExtension: lowered)
         let kind: Kind? =
             type?.conforms(to: .pdf) == true ? .pdf : type?.conforms(to: .image) == true ? .picture : nil
-        kinds.withLock { $0[lowered] = Found(kind: kind) }
+        kinds.withLock { $0[lowered] = KnownKind(kind: kind) }
         return kind
     }
 
-    private struct Found: Sendable {
+    private struct KnownKind: Sendable {
         var kind: Kind?
     }
 
-    private static let kinds = OSAllocatedUnfairLock(initialState: [String: Found]())
+    private static let kinds = OSAllocatedUnfairLock(initialState: [String: KnownKind]())
 
-    /// The facts of the file at `path`; nil when it is no picture or PDF, can't be read, or is in iCloud only. A few
-    /// hundred bytes of its header are read, for a large RAW too.
-    public static func read(_ path: String) -> PreviewFacts? {
-        guard let kind = kind(ofExtension: String(NodePath.extname(path).dropFirst())) else { return nil }
+    /// What a read of a file's facts found.
+    public enum Found: Sendable, Hashable {
+        case facts(PreviewFacts)
+        /// No picture or PDF, or one that can't be read.
+        case none
+        /// Its data is in iCloud only, and reading it would download it: it is read again once it may have come.
+        case inCloudOnly
+    }
+
+    /// The facts of the file at `path`. A few hundred bytes of its header are read, for a large RAW too; nothing of a
+    /// file in iCloud only.
+    public static func find(_ path: String) -> Found {
+        guard let kind = kind(ofExtension: String(NodePath.extname(path).dropFirst())) else { return .none }
         var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        guard stat(path, &info) == 0 else { return .none }
+        guard info.st_flags & UInt32(SF_DATALESS) == 0 else { return .inCloudOnly }
         let url = DiskPath(path).url(isDirectory: false)
+        let facts: PreviewFacts?
         switch kind {
-        case .picture: return picture(url)
-        case .pdf: return pdf(url)
+        case .picture: facts = picture(url)
+        case .pdf: facts = pdf(url)
         }
+        return facts.map(Found.facts) ?? .none
     }
 
     private static func picture(_ url: URL) -> PreviewFacts? {

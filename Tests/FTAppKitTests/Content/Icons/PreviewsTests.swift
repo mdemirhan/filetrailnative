@@ -251,6 +251,44 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        /// A trackpad's magnify event, made and never posted: `magnification` is how far the fingers moved since the
+        /// last one. The gesture's fields are what macOS writes in such an event (its type, the zoom, the phase).
+        private func magnify(_ phase: NSEvent.Phase, by magnification: Double) throws -> NSEvent {
+            let event = try #require(CGEvent(source: nil))
+            event.type = try #require(CGEventType(rawValue: 29))
+            event.setIntegerValueField(try #require(CGEventField(rawValue: 110)), value: 8)
+            event.setDoubleValueField(try #require(CGEventField(rawValue: 113)), value: magnification)
+            let written: Int64 = phase == .began ? 1 : phase == .changed ? 2 : 4
+            event.setIntegerValueField(try #require(CGEventField(rawValue: 132)), value: written)
+            let made = try #require(NSEvent(cgEvent: event))
+            #expect(made.type == .magnify && made.phase == phase)
+            return made
+        }
+
+        // A pinch adds up its events, each the fingers' move since the last: five small spreads make the previews half
+        // as big again, not a tenth. Past the largest size, fingers turned back answer at once, and the size is kept
+        // once the pinch ends.
+        @Test func aPinchAddsUpItsMoves() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 12)
+            let previews = try #require(probe.pane as? PreviewsViewController)
+            tab.perform(.previewLayoutGrid)
+            #expect(previews.metrics.size == 160)
+            _ = previews.magnify(try magnify(.began, by: 0))
+            for _ in 0..<5 { _ = previews.magnify(try magnify(.changed, by: 0.1)) }
+            #expect(previews.metrics.size == 240)
+            _ = previews.magnify(try magnify(.changed, by: -0.2))
+            #expect(previews.metrics.size == 208)
+            for _ in 0..<20 { _ = previews.magnify(try magnify(.changed, by: 0.5)) }
+            #expect(previews.metrics.size == 512)
+            _ = previews.magnify(try magnify(.changed, by: -0.1))
+            #expect(previews.metrics.size == 496)
+            #expect(tab.preferences.previewSizes.standard == 160)
+            _ = previews.magnify(try magnify(.ended, by: 0))
+            #expect(tab.preferences.previewSizes.standard == 496)
+            await harness.close()
+        }
+
         @Test func eachPaneShowsItsOwnView() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, _) = try await harness.openGrid(.viewAsPreviews, files: 6)

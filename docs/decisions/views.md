@@ -237,9 +237,12 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     A file without a picture (a document Quick Look draws, a folder) takes its preview's shape, or a square;
     a shape past eight times as wide as high, or as high as wide, is laid out at that and drawn whole inside its place, so a panorama doesn't make a row a few points high.
     Grid has square places of the size, the columns sharing the pane's width, each picture whole and in the middle of its square.
-    The pictures' shapes are read from their files' headers (ImageIO's properties, never the pixels) ahead of their previews, the files in view first and then the rest of the folder, off the main thread ("What the folder on screen needs is read for it, ahead of the scroll" in decisions.md), so a row is laid out once;
-    a document's shape comes with its preview.
-    A file in iCloud only is not read.
+    The pictures' shapes are read from their files' headers (ImageIO's properties, never the pixels) ahead of their previews, the files in view first and then the rest of the folder, off the main thread and outside Swift's shared pool ("What the folder on screen needs is read for it, ahead of the scroll" in decisions.md), so a row is laid out once:
+    those known already are in place before the first row is laid out, the files in view are told of as soon as they are read, and as the pane scrolls the files coming into view, and the next screen the way it goes, are read before the rest.
+    A document's shape comes with its preview.
+    Shapes that come are laid out at once for the items within a screen of the view, from the row they change until the rows fall in step with those before; those further away wait until the scroll rests, at most once a second, so a folder being read doesn't lay itself out ten times a second for items no one sees.
+    Files put in or taken out go in place, as in the Icons view, the shapes known kept.
+    A file in iCloud only is not read, and is looked at again by the next reading of the folder, so its shape comes once it is on the Mac.
   - **Captions: what they show, None, Name or Details, and where, Under the picture or Over its foot on a dark fade.**
     Name under at first.
     Details is the name and a second line: the exposure for a picture with EXIF ("1/250 s · f/8 · ISO 100", written as the Info panel and the viewer write it), otherwise the file's size and, for a PDF, its pages.
@@ -253,10 +256,11 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **Groups** have their titles over their rows, held at the top as the group scrolls, as in the Icons view; each group starts a row of its own.
     The titles, and the captions under the pictures, are light over grey or black ("Background behind pictures").
   - **Each place shows its picture's average color at once, and the picture fades in over it in a tenth of a second**; no fade with Reduce Motion.
+    Another picture of the file a place shows (the folder read again, a sharper size, another screen) takes its place without a fade, and lets a fade under way end.
     The color is three bytes, worked out from a copy of the preview 16 pixels a side when it is made, and kept apart from the previews, fifty thousand at most, after the preview itself is let go: a place scrolled back to, or a folder gone back into, shows its color while Quick Look gives the picture again.
     The first time, before a color is known, a place shows a faint grey; a page or a cut-out, which has transparency, has no color behind it, and a file that isn't a picture shows its icon if its preview hasn't come in a fifth of a second.
   - Previews are asked of Quick Look at a square twice the size in Rows (which a picture up to twice as wide as high fills at the row's height) and the size in Grid, at most the screen's longer side, again once a new size has rested a quarter of a second;
-    a picture too large for Quick Look (about 3.5 million pixels) is read by the app, two at most at once.
+    a picture too large for Quick Look (about 3.5 million pixels) is read by the app, two at most at once, and so is a RAW read from its sensor's data, which the same two share; a file in iCloud only is left to Quick Look, which has the system's preview of it, as the app's read would download it.
     Four are asked at once.
     The pages after and before load ahead.
   - **A camera's RAW is read by ImageIO, every other file by Quick Look** (2026-11-29, from the numbers in `docs/records/previews-quick-look-and-imageio.md`).

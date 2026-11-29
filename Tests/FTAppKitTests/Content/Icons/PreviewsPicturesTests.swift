@@ -298,6 +298,81 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // Another answer for the file a place shows (its folder read again, its file checked again) takes the picture's
+        // place without a fade: the previews on screen never blink to their colors.
+        @Test func aSecondAnswerForTheSameFileDoesNotFadeAgain() async throws {
+            let reduces = PreviewPictureView.reducesMotion
+            defer { PreviewPictureView.reducesMotion = reduces }
+            PreviewPictureView.reducesMotion = { false }
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe, previews) = try await openPictures(harness, ["a.png", "b.png"], width: 300, height: 200)
+            let item = try #require(probe.previewItems["a.png"])
+            let fades = item.picture.fades
+            let path = try path(tab, "a.png")
+            let store = PreviewThumbnails.store
+            for _ in 0..<2 {
+                store.markChanged(nil)
+                previews.filesChanged(paths: nil)
+                tab.perform(.refreshOrApplySearchSort)
+                #expect(await waitUntil { store.isKept(path: path) && store.loadedPicture(forPath: path) != nil })
+                try? await Task.sleep(for: .milliseconds(100))
+                probe.layout()
+            }
+            #expect(item.picture.image != nil)
+            #expect(item.picture.fades == fades)
+            await harness.close()
+        }
+
+        // MARK: Folder changes
+
+        // A file put in the folder goes in place: the folder isn't drawn again whole, the shapes known stay, and the
+        // new file's shape is read and laid out.
+        @Test func aFilePutInGoesInPlaceKeepingTheShapes() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, _, previews) = try await openPictures(harness, ["a.png", "b.png"], width: 900, height: 300)
+            #expect(await waitUntil { abs((previews.places.place(ofItem: 0)?.width ?? 0) / (previews.places.rows.first?.pictureHeight ?? 1) - 3) < 0.05 })
+            let redraws = tab.content.wholeRedraws
+            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            try writePicture(folder.appendingPathComponent("c.png"), width: 200, height: 400)
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await waitUntil { tab.content.entries.count == 3 })
+            #expect(tab.content.wholeRedraws == redraws)
+            let places = previews.places
+            let height = places.rows[0].pictureHeight
+            #expect(abs((places.place(ofItem: 0)?.width ?? 0) / height - 3) < 0.05)
+            #expect(
+                await waitUntil {
+                    let places = previews.places
+                    return abs((places.place(ofItem: 2)?.width ?? 0) / places.rows[places.row(ofItem: 2) ?? 0].pictureHeight - 0.5) < 0.05
+                })
+            await harness.close()
+        }
+
+        // MARK: Shapes away from the screen
+
+        // Shapes read for items far below the screen wait to be placed, and are placed once the wait is over; the
+        // items in view are laid out at once.
+        @Test func shapesFarFromTheScreenArePlacedLater() async throws {
+            let wait = PreviewsViewController.farShapesWait
+            defer { PreviewsViewController.farShapesWait = wait }
+            PreviewsViewController.farShapesWait = 0.6
+            let harness = try ExplorerHarness.windowless()
+            let names = (0..<150).map { String(format: "%03d.png", $0) }
+            let (_, _, previews) = try await openPictures(harness, names, width: 40, height: 20, shown: 2)
+            let last = names.count - 1
+            // Read, but not yet placed: the last row is still squares.
+            #expect(await waitUntil { previews.hasUnplacedShapes || abs((previews.places.place(ofItem: last)?.width ?? 0) / (previews.places.rows.last?.pictureHeight ?? 1) - 2) < 0.05 })
+            #expect(abs((previews.places.place(ofItem: 0)?.width ?? 0) / (previews.places.rows[0].pictureHeight) - 2) < 0.05)
+            #expect(
+                await waitUntil {
+                    !previews.hasUnplacedShapes
+                        && abs(
+                            (previews.places.place(ofItem: last)?.width ?? 0)
+                                / (previews.places.rows.last?.pictureHeight ?? 1) - 2) < 0.05
+                })
+            await harness.close()
+        }
+
         // The picture fades in a tenth of a second when it comes after its place was shown; with Reduce Motion it
         // comes at once.
         @Test func thePictureFadesInUnlessMotionIsReduced() {
@@ -307,6 +382,10 @@ extension ExplorerWindowlessTests {
             let image = NSImage(size: NSSize(width: 4, height: 4))
             PreviewPictureView.reducesMotion = { false }
             view.show(image, fills: true, fadesIn: true)
+            #expect(view.isFadingIn)
+            // A sharper picture of the same file lets the fade go on; whether it fills changes nothing else.
+            view.show(image, fills: true, fadesIn: false, keepsFade: true)
+            view.setFills(false)
             #expect(view.isFadingIn)
             view.show(image, fills: true, fadesIn: false)
             #expect(!view.isFadingIn)

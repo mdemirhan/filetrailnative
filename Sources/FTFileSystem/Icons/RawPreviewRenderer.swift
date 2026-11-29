@@ -24,48 +24,75 @@ public struct RawPreviewRenderer: ThumbnailRendering {
 
     public func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
         let side = min(max(size, 16), 8192)
-        let picture = await BlockingWork.run { () -> ThumbnailPicture? in
-            guard let url = Self.readable(path), let image = Self.decoded(url, side: side),
-                let kept = QuickLookThumbnailRenderer.eightBitImage(image)
-            else { return nil }
-            let opaque = QuickLookThumbnailRenderer.isOpaque(kept)
-            return ThumbnailPicture(
-                cgImage: kept, isOpaque: opaque, averageColor: opaque ? PictureColor.average(of: kept) : nil)
+        // The RAW's own JPEG, read outside Swift's shared pool as its disk may have stopped answering; its sensor's
+        // data, which takes hundreds of megabytes and every core for a while, as a large picture's decode does: two at
+        // most at once.
+        let embedded = await BlockingWork.run { () -> (picture: ThumbnailPicture?, url: URL?) in
+            guard let url = Self.readable(path) else { return (nil, nil) }
+            return (Self.embedded(url, side: side).flatMap(Self.picture), url)
         }
-        if let picture { return picture }
+        if let picture = embedded.picture { return picture }
+        if let url = embedded.url, !Task.isCancelled,
+            let picture = await QuickLookThumbnailRenderer.decodes.run({ Self.sensor(url, side: side).flatMap(Self.picture) })
+        {
+            return picture
+        }
         guard !Task.isCancelled else { return nil }
         return await quickLook.renderThumbnail(path: path, size: size)
     }
 
+    /// The picture kept of `image`: at 8 bits a color, with its average color where it is opaque.
+    private static func picture(_ image: CGImage) -> ThumbnailPicture? {
+        guard let kept = QuickLookThumbnailRenderer.eightBitImage(image) else { return nil }
+        let opaque = QuickLookThumbnailRenderer.isOpaque(kept)
+        return ThumbnailPicture(
+            cgImage: kept, isOpaque: opaque, averageColor: opaque ? PictureColor.average(of: kept) : nil)
+    }
+
     /// The file's URL when it is a camera's RAW whose data is on this Mac; nil for anything else.
     static func readable(_ path: String) -> URL? {
-        guard isRaw(extension: String(NodePath.extname(path).dropFirst())) else { return nil }
-        var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        guard isRaw(extension: String(NodePath.extname(path).dropFirst())), !QuickLookThumbnailRenderer.isInCloudOnly(path)
+        else { return nil }
         return QuickLookThumbnailRenderer.linkTarget(of: DiskPath(path).fileURL())
     }
 
-    /// The RAW's picture upright, its longer side at most `side` and never larger than the image; nil when ImageIO
-    /// can't read it. Its own JPEG is taken when it has at least nine tenths of the pixels across asked for.
-    static func decoded(_ url: URL, side: Int) -> CGImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
-            CGImageSourceGetCount(source) > 0
-        else { return nil }
-        func thumbnail(always: Bool) -> CGImage? {
-            let options: [CFString: Any] = [
-                always ? kCGImageSourceCreateThumbnailFromImageAlways : kCGImageSourceCreateThumbnailFromImageIfAbsent:
-                    true,
-                kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: side,
-                kCGImageSourceShouldCacheImmediately: true, kCGImageSourceDecodeRequest: kCGImageSourceDecodeToSDR,
-            ]
-            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
-        }
+    /// The RAW's own JPEG upright, its longer side at most `side`, when it has at least nine tenths of the pixels
+    /// across asked for (never more than the RAW has); nil when it hasn't one that large, or ImageIO can't read it.
+    /// Nothing of the sensor's data is decoded.
+    static func embedded(_ url: URL, side: Int) -> CGImage? {
+        guard let source = source(url) else { return nil }
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         let longest = max(
             properties?[kCGImagePropertyPixelWidth] as? Int ?? 0, properties?[kCGImagePropertyPixelHeight] as? Int ?? 0)
         let wanted = longest > 0 ? min(side, longest) : side
-        if let own = thumbnail(always: false), max(own.width, own.height) * 10 >= wanted * 9 { return own }
-        return thumbnail(always: true)
+        // Neither of the keys that make a thumbnail from the image itself: only the one the file holds is taken.
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: side,
+            kCGImageSourceShouldCacheImmediately: true, kCGImageSourceDecodeRequest: kCGImageSourceDecodeToSDR,
+        ]
+        guard let own = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+            max(own.width, own.height) * 10 >= wanted * 9
+        else { return nil }
+        return own
+    }
+
+    /// The RAW's picture made from its sensor's data, upright, its longer side at most `side` and never larger than
+    /// the image; nil when ImageIO can't read it.
+    static func sensor(_ url: URL, side: Int) -> CGImage? {
+        guard let source = source(url) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: side, kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceDecodeRequest: kCGImageSourceDecodeToSDR,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    private static func source(_ url: URL) -> CGImageSource? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+            CGImageSourceGetCount(source) > 0
+        else { return nil }
+        return source
     }
 
     /// Whether files of the extension are a camera's RAW, found once per extension.
