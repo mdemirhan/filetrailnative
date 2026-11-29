@@ -178,7 +178,24 @@ func waitUntil(
     if condition() { return true }
     FileHandle.standardError.write(
         Data("waitUntil gave up after \(timeout) at \(sourceLocation.fileID):\(sourceLocation.line)\n".utf8))
+    sampleThreads(name: "\(sourceLocation.fileID):\(sourceLocation.line)")
     return false
+}
+
+/// With FILETRAIL_WAIT_SAMPLES naming a folder (`scripts/ci.sh` sets it), a wait that gave up samples the process's
+/// threads there: what the work waited for was doing at the moment, which the log alone doesn't say.
+private func sampleThreads(name: String) {
+    guard let folder = ProcessInfo.processInfo.environment["FILETRAIL_WAIT_SAMPLES"], !folder.isEmpty else { return }
+    let safe = name.map { $0.isLetter || $0.isNumber ? $0 : "-" }
+    let file = "\(folder)/wait-\(String(safe))-\(ProcessInfo.processInfo.processIdentifier).txt"
+    let sample = Process()
+    sample.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
+    sample.arguments = [String(ProcessInfo.processInfo.processIdentifier), "1", "-file", file]
+    sample.standardOutput = FileHandle.nullDevice
+    sample.standardError = FileHandle.nullDevice
+    guard (try? sample.run()) != nil else { return }
+    sample.waitUntilExit()
+    FileHandle.standardError.write(Data("waitUntil: the process's threads are in \(file)\n".utf8))
 }
 
 /// The explorer window's end-to-end suites: one at a time, as they share the app's menu and the screen. They put

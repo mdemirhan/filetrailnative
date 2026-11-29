@@ -329,8 +329,9 @@ full_tests() {
         # Opened to be added to, after being emptied: `watch_stalls` writes its note into the same log, and a process
         # that wrote from where it had got to would write over the note.
         : >"$dir/$name.log"
-        # The calls that ended the process (tools/silent-alerts), named below for one that stopped before its summary.
-        FILETRAIL_EXIT_LOG="$dir/$name.exit.txt" run_bundle "$@" --xunit-output "$dir/$name.xml" >>"$dir/$name.log" 2>&1 &
+        # The calls that ended the process (tools/silent-alerts), named below for one that stopped before its summary;
+        # the threads of one whose wait gave up (FILETRAIL_WAIT_SAMPLES, the windowless harness's `waitUntil`).
+        FILETRAIL_EXIT_LOG="$dir/$name.exit.txt" FILETRAIL_WAIT_SAMPLES="$dir" run_bundle "$@" --xunit-output "$dir/$name.xml" >>"$dir/$name.log" 2>&1 &
         pids+=($!)
         watch_stalls "$dir/$name.log" "$!" &
         disown $!
@@ -474,6 +475,7 @@ if grep -q '^FAIL test ' "$out"; then
     [ -z "$scope" ] && [ -d "$logs/bundles" ] && cp -R "$logs/bundles" "$kept/"
     echo "logs kept in $kept" >>"$out"
     find "$kept" -name '*.stall-*.txt' 2>/dev/null | sed 's/^/a test process stalled; its threads: /' >>"$out"
+    find "$kept" -name 'wait-*.txt' 2>/dev/null | sed 's/^/a wait gave up; the threads then: /' >>"$out"
     find "$HOME/Library/Logs/DiagnosticReports" -name 'swiftpm-testing-helper-*.ips' -newer "$started" 2>/dev/null |
         sed 's/^/crash report since the run began: /' >>"$out"
     # The five latest are enough.
