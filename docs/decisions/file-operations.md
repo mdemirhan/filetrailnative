@@ -312,7 +312,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     Each press is one Undo, named as the colors' are, and waits its turn behind a running operation, which is said;
     a press while this window's last tag key is still being written waits behind it rather than being refused.
     A key held down tags once a press.
-    It acts on the selection in the List, the Icons view, the Compact List and Previews, and on the file a viewer shows; text being edited in the viewer keeps ⌥ and a letter, which type there.
+    It acts on the selection in the List, the Icons view, the Compact List and Previews, and on the file a viewer shows (in Compare, the candidate, which the next picture replaces where the next item is to be selected); text being edited in the viewer keeps ⌥ and a letter, which type there.
     With nothing to act on, or no tag, it beeps.
   - **"After a tag key, select the next item"**, off at first: on, the item after the last one tagged, as the list shows them after the filter bar's choices, is selected at once, and a viewer showing a file in place of its folder shows the next file.
     An item the key makes the filter bar hide is left, and the next one selected (the one before it at the end of the list), whatever the setting: the item would otherwise stay selected unseen.
