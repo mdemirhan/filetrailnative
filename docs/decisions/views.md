@@ -257,7 +257,13 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     The first time, before a color is known, a place shows a faint grey; a page or a cut-out, which has transparency, has no color behind it, and a file that isn't a picture shows its icon if its preview hasn't come in a fifth of a second.
   - Previews are asked of Quick Look at a square twice the size in Rows (which a picture up to twice as wide as high fills at the row's height) and the size in Grid, at most the screen's longer side, again once a new size has rested a quarter of a second;
     a picture too large for Quick Look (about 3.5 million pixels) is read by the app, two at most at once.
+    Four are asked at once.
     The pages after and before load ahead.
+  - **A camera's RAW is read by ImageIO, every other file by Quick Look** (2026-11-29, from the numbers in `docs/records/previews-quick-look-and-imageio.md`).
+    A RAW is read from the JPEG it holds, as its camera shows it, when that has nine tenths of the pixels across asked for, and from its sensor's data otherwise; one ImageIO can't read, and one in iCloud only (which ImageIO would download), goes to Quick Look.
+    Of 2,000 RAWs at 160 pt, ImageIO brought the first screen in about twice as soon as Quick Look on a first visit (0.5 s against 1.1 s) and the whole folder in 12.7 s against 31.9 s; Quick Look was quicker only on a return while its cache still held the folder (0.16 s against 0.5 s), which it did for 200 RAWs and no longer for 2,000.
+    Of JPEGs and HEICs, ImageIO gained a quarter on a first visit (0.75 s against 1.0 s) and lost about ten times over on such a return (0.08 s against 0.75 s), so they stay with Quick Look.
+    Quick Look can't be asked whether it holds a picture without being asked to make it, so the two aren't mixed for one file; nor does the app keep a disk cache of its own.
     Their cache is apart from the Icons view's: a thirty-second of the Mac's memory, no less than 128 MB and no more than 1 GB, counting the pictures' bytes only, least recently used first, 8 bits a color;
     the oldest half is let go when macOS says memory is short, all of it when very short, and all of it ten seconds after the last Previews pane goes.
     Before (until 2026-11-28): a sixteenth of the memory, at most 1 GB, 500 previews at most, and all of it dropped whenever memory was short.

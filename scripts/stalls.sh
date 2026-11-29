@@ -1,10 +1,11 @@
 #!/bin/bash
-# Usage: scripts/stalls.sh [--views icons,list,compact] [--runs <n>] [--cold] [--out <file>] [--against <file>] [<folder>[:<views>]...]
+# Usage: scripts/stalls.sh [--views icons,list,compact,previews] [--runs <n>] [--cold] [--out <file>] [--against <file>] [<folder>[:<views>]...]
 #
 # Measures on demand how long the main thread is held while large folders are opened, gone back into and filtered: the
 # blocks scrolling's frame times never see (docs/decisions/code.md, "Speed is measured on demand, in the worst cases").
 # For each folder (the fixture large/files-3000 if none is named) and each view at its smallest size (Icons 32 pt, the
-# List with five columns, the Compact List 160 pt; a folder followed by :icons,compact is measured in those alone), in a
+# List with five columns, the Compact List 160 pt, the Previews view 64 pt in Rows, measured only when named; a folder
+# followed by :icons,compact is measured in those alone), in a
 # maximized window, each run:
 #   - launches into the folder, as a window kept maximized on it opens, and quits after 6 s;
 #   - starts on its parent, goes in for the first time, scrolls 8,000 points down and back, flicks 20,000 points down and
@@ -24,7 +25,7 @@ set -Eeuo pipefail
 CALLER_DIR="${PWD}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT_DIR}"
-USAGE="Usage: scripts/stalls.sh [--views icons,list,compact] [--runs <n>] [--cold] [--out <file>] [--against <file>] [<folder>[:<views>]...]"
+USAGE="Usage: scripts/stalls.sh [--views icons,list,compact,previews] [--runs <n>] [--cold] [--out <file>] [--against <file>] [<folder>[:<views>]...]"
 
 die() {
     echo "$1" >&2
@@ -60,7 +61,7 @@ while [[ $# -gt 0 ]]; do
             # A folder's own views follow it after a colon.
             own=""
             path="$1"
-            if [[ "$1" =~ ^(.+):((icons|list|compact)(,(icons|list|compact))*)$ ]]; then
+            if [[ "$1" =~ ^(.+):((icons|list|compact|previews)(,(icons|list|compact|previews))*)$ ]]; then
                 path="${BASH_REMATCH[1]}"
                 own="${BASH_REMATCH[2]}"
             fi
@@ -72,7 +73,7 @@ while [[ $# -gt 0 ]]; do
 done
 [[ "${RUNS}" =~ ^[1-9][0-9]*$ ]] || die "--runs takes a number of runs."
 for view in ${VIEWS//,/ }; do
-    [[ "${view}" == icons || "${view}" == list || "${view}" == compact ]] || die "No view called ${view}: icons, list or compact."
+    [[ "${view}" =~ ^(icons|list|compact|previews)$ ]] || die "No view called ${view}: icons, list, compact or previews."
 done
 command -v bun >/dev/null || die "Bun isn't installed: the runs are written and read with tools/stalls/stalls.ts (https://bun.sh)."
 [[ -z "${AGAINST}" || -r "${AGAINST}" ]] || die "${AGAINST} can't be read."

@@ -7,17 +7,19 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-type View = "icons" | "list" | "compact";
+type View = "icons" | "list" | "compact" | "previews";
 const views: Record<View, { viewMode: string; label: string }> = {
   icons: { viewMode: "icons", label: "Icons 32 pt" },
   list: { viewMode: "details", label: "List, 5 columns" },
   compact: { viewMode: "list", label: "Compact List 160 pt" },
+  previews: { viewMode: "previews", label: "Previews 64 pt, Rows" },
 };
 
 /** The smallest sizes, where a screen holds the most items. */
 const smallest = {
   iconSizes: { standard: 32, finder: 32 },
   compactListWidths: { standard: 160, finder: 160 },
+  previewSizes: { standard: 64, finder: 64 },
   detailColumns: {
     modified: true, size: true, kind: true, created: true, added: true, lastOpened: false, permissions: false,
     tags: false,
@@ -164,8 +166,8 @@ function navigationNumbers(events: Event[], measured: Measured, report: any): Nu
     blocks(events, step.t, next, prefix, numbers);
     if (name === "five keys at once" || name === "filter cleared") delete numbers[`${prefix} settled`];
     if (name === "first entry") {
-      // The Icons view's own previews: its queue loads 12 at a time.
-      const idle = events.filter((e) => e.ev === "previews" && e.queue === 12 && e.t >= step.t && e.t < next);
+      // The view's previews: the last time its queue had none left.
+      const idle = events.filter((e) => e.ev === "previews" && e.t >= step.t && e.t < next);
       if (idle.length) numbers[`${prefix} previews in`] = round(idle[idle.length - 1].t - step.t);
     }
   }

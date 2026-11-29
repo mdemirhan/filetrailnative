@@ -12,7 +12,10 @@ import FTFoundation
 enum PreviewThumbnails {
     static let memoryLimit = ThumbnailStore.previewMemoryLimit(
         physicalMemory: ProcessInfo.processInfo.physicalMemory)
-    static let store = ThumbnailStore(memoryLimit: memoryLimit, previewsAliasesOriginals: true)
+    /// A camera's RAWs are read by ImageIO, everything else by Quick Look (`RawPreviewRenderer`).
+    static let store = ThumbnailStore(
+        provider: FileThumbnailService(renderer: RawPreviewRenderer()), memoryLimit: memoryLimit,
+        previewsAliasesOriginals: true)
 
     /// The panes that show the Previews view now: the previews go once there are none.
     static let panes = PreviewPanes { store.dropCached() }
