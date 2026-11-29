@@ -84,9 +84,16 @@ public enum DatesTaken {
         guard parts.count == 6 else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
+        // A date no clock shows (the 13th month, 25 o'clock, 31 February) is no date, rather than rolled into another.
+        guard (1...12).contains(parts[1]), (1...31).contains(parts[2]), (0...23).contains(parts[3]),
+            (0...59).contains(parts[4]), (0...60).contains(parts[5])
+        else { return nil }
         let components = DateComponents(
             year: parts[0], month: parts[1], day: parts[2], hour: parts[3], minute: parts[4], second: parts[5])
-        return calendar.date(from: components).map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) }
+        guard let date = calendar.date(from: components),
+            calendar.component(.month, from: date) == parts[1], calendar.component(.day, from: date) == parts[2]
+        else { return nil }
+        return Int64((date.timeIntervalSince1970 * 1000).rounded())
     }
 
     /// EXIF's "+03:00" or "-05:30" as a time zone; nil for anything else.

@@ -269,7 +269,11 @@ public enum InfoDetailsReader {
             else { return nil }
             return InfoDetails.Image.Size(width: width, height: height)
         }
-        if let largest = sizes.max(by: { $0.width * $0.height < $1.width * $1.height }) { return largest }
+        // Compared as Doubles: a header may give sizes whose product no whole number holds.
+        if let largest = sizes.max(by: { Double($0.width) * Double($0.height) < Double($1.width) * Double($1.height) })
+        {
+            return largest
+        }
         guard !isRaw, CGImageSourceGetType(source).map({ $0 as String }) == UTType.jpeg.identifier else { return nil }
         return JPEGThumbnail.size(path)
     }

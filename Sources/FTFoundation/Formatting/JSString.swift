@@ -150,6 +150,8 @@ public enum JSString {
     /// up (away from zero), where C's `printf` rounds a tie to even: 2.25 gives "2.3", -9.96 to one decimal "-10.0";
     /// infinity and not-a-number are written as JavaScript writes them.
     static func toFixed(_ value: Double, _ digits: Int) -> String {
+        // JavaScript refuses fewer than none; here they are none.
+        let digits = max(0, digits)
         guard value.isFinite else { return value.isNaN ? "NaN" : value < 0 ? "-Infinity" : "Infinity" }
         // The sign apart, so a carry from rounding never reaches it; -0 is written as 0, as JavaScript writes it.
         if value < 0 { return "-" + toFixed(-value, digits) }

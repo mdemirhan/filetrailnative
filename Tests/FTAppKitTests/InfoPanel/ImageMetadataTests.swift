@@ -256,4 +256,16 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
     }
+
+    // A text written into a file can be of any length: a row shows its start and its tooltip a longer start, each cut
+    // with an ellipsis; a short one is whole.
+    @MainActor @Test func aLongValueIsCutInItsRowAndTooltip() {
+        let long = String(repeating: "word ", count: 2_000)
+        let shown = ImageMetadataView.shown(long, at: ImageMetadataView.longestShown)
+        #expect(shown.count == ImageMetadataView.longestShown + 1 && shown.hasSuffix("…"))
+        #expect(ImageMetadataView.shown("Canon", at: ImageMetadataView.longestShown) == "Canon")
+        #expect(
+            ImageMetadataView.shown(long, at: ImageMetadataView.longestTooltip).count
+                == ImageMetadataView.longestTooltip + 1)
+    }
 }

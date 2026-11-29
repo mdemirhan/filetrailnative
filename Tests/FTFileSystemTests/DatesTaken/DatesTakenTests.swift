@@ -65,6 +65,10 @@ import Testing
         // The camera's clock is read on this Mac's, whatever offset it wrote: 09:15 abroad is 09:15 here. The offset is
         // kept beside it for the Info panel, a malformed one dropped.
         #expect(DatesTaken.milliseconds(local: "2021-07-04T09:15:30") == expected)
+        // A date no clock shows is no date, not rolled into another.
+        #expect(DatesTaken.milliseconds(local: "2024-13-45T25:61:61") == nil)
+        #expect(DatesTaken.milliseconds(local: "2023-02-31T10:00:00") == nil)
+        #expect(DatesTaken.milliseconds(local: "2024-02-29T10:00:00") != nil)
         let taken = DatesTaken.taken(fromExif: [
             kCGImagePropertyExifDateTimeOriginal: "2021:07:04 09:15:30",
             kCGImagePropertyExifOffsetTimeOriginal: "-05:30",

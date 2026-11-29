@@ -192,16 +192,27 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
         case .field(let group, let index):
             let field = metadata.groups[group].fields[index]
             let isName = tableColumn?.identifier.rawValue == "name"
-            let cell = Self.cell(isName ? field.name : field.value, in: tableView, id: isName ? "name" : "value")
+            let value = Self.shown(field.value, at: Self.longestShown)
+            let cell = Self.cell(isName ? field.name : value, in: tableView, id: isName ? "name" : "value")
             cell.textField?.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
             cell.textField?.textColor = isName ? .secondaryLabelColor : .labelColor
-            // The name's tooltip is ImageIO's own; the value's its whole text, which a long one may not show.
-            cell.textField?.toolTip = isName ? field.key : field.value
+            // The name's tooltip is ImageIO's own; the value's its text, which a long one may not show (Copy has it
+            // whole).
+            cell.textField?.toolTip = isName ? field.key : Self.shown(field.value, at: Self.longestTooltip)
             return cell
         }
     }
 
     /// A cell of one line of text, cut short at its end.
+    /// A value of a field as a row shows it: a text written into a file can be of any length (a whole document in a
+    /// comment), and a row and its tooltip take its start, cut with an ellipsis.
+    static func shown(_ value: String, at most: Int) -> String {
+        value.count <= most ? value : String(value.prefix(most)) + "…"
+    }
+
+    static let longestShown = 300
+    static let longestTooltip = 2_000
+
     private static func cell(_ text: String, in tableView: NSTableView, id: String) -> NSTableCellView {
         let identifier = NSUserInterfaceItemIdentifier("metadataPopover.\(id)")
         if let reused = tableView.makeView(withIdentifier: identifier, owner: nil) as? NSTableCellView {

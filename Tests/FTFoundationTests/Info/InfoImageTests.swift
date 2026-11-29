@@ -368,6 +368,7 @@ struct InfoImageTests {
         #expect(JSString.toFixed(2.25, 1) == "2.3")
         #expect(JSString.toFixed(.infinity, 2) == "Infinity")
         #expect(JSString.toFixed(.nan, 2) == "NaN")
+        #expect(JSString.toFixed(1.5, -1) == "2")
         #expect(InfoText.decimal(-9.999_999_7, digits: 6) == "-10")
         #expect(InfoText.decimal(-0.04, digits: 1) == "0")
     }
