@@ -194,6 +194,27 @@ private final class Order: @unchecked Sendable {
         #expect(made.rendered == nil)
     }
 
+    // A RAW ImageIO refuses is scanned for its JPEG once: the JPEG found for its header is the one shown, without
+    // reading the file again (gone here before it is shown).
+    @Test func aRawMacOSCantReadIsScannedOnce() throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let url = folder.url.appending(path: "new.cr3")
+        let preview = try #require(TestPictures.image(width: 640, height: 480, color: .red))
+        var data = Data((0..<5000).map { UInt8(truncatingIfNeeded: $0 &* 37) })
+        data.append(try #require(TestPictures.jpeg(preview)))
+        data.append(Data(repeating: 0x5A, count: 4000))
+        try data.write(to: url)
+        #expect(PictureReader.header(url) == nil)
+        let raw = try #require(PictureReader.unsupportedRaw(url))
+        #expect(raw.header.pixelSize == CGSize(width: 640, height: 480) && !raw.header.readsInImageIO)
+        try FileManager.default.removeItem(at: url)
+        let shown = PictureReader.embedded(url, header: raw.header, longestSide: 320, found: raw.jpeg)
+        #expect(shown?.image.width == 320)
+        #expect(near(color(shown), .red))
+        #expect(PictureReader.embedded(url, header: raw.header, longestSide: 320) == nil)
+    }
+
     // A RAW's embedded JPEG asked for while the RAW renders: the two run side by side, each from what was kept when it
     // began, and whichever ends last keeps what the other made.
     @Test func twoJobsForOneFileKeepWhatEachMade() async throws {

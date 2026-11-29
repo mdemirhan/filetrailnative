@@ -92,8 +92,9 @@ enum PictureReader {
         return header
     }
 
-    /// The header of a RAW from a camera ImageIO doesn't know: its size is its embedded JPEG's, if it has one.
-    static func unsupportedRawHeader(_ url: URL) -> PictureHeader? {
+    /// The header of a RAW from a camera ImageIO doesn't know, and the JPEG in it found by the file's structure, which
+    /// `embedded` takes rather than reading the file again: its size is that JPEG's, if it has one.
+    static func unsupportedRaw(_ url: URL) -> (header: PictureHeader, jpeg: Data)? {
         guard isRaw(extension: url.pathExtension), let jpeg = embeddedJPEGData(url),
             let source = CGImageSourceCreateWithData(jpeg as CFData, sourceOptions),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, sourceOptions) as? [CFString: Any],
@@ -107,7 +108,7 @@ enum PictureReader {
         header.isRaw = true
         header.readsInImageIO = false
         header.facts = facts(properties)
-        return header
+        return (header, jpeg)
     }
 
     /// What the EXIF and TIFF fields say of how it was taken.
@@ -136,8 +137,9 @@ enum PictureReader {
     // MARK: The embedded JPEG
 
     /// A RAW's embedded JPEG, the camera's own picture of it, no larger than `longestSide`: ImageIO gives the preview
-    /// the file holds without rendering the RAW. Read from the file's own structure for a camera ImageIO doesn't know.
-    static func embedded(_ url: URL, header: PictureHeader, longestSide: Int) -> DecodedPicture? {
+    /// the file holds without rendering the RAW. Read from the file's own structure for a camera ImageIO doesn't know,
+    /// or `found` there already with its header (`unsupportedRaw`).
+    static func embedded(_ url: URL, header: PictureHeader, longestSide: Int, found: Data? = nil) -> DecodedPicture? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageIfAbsent: false, kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: max(1, longestSide), kCGImageSourceShouldCacheImmediately: true,
@@ -147,7 +149,8 @@ enum PictureReader {
         {
             return DecodedPicture(image: image, isHDR: false)
         }
-        guard let jpeg = embeddedJPEGData(url), let source = CGImageSourceCreateWithData(jpeg as CFData, sourceOptions)
+        guard let jpeg = found ?? embeddedJPEGData(url),
+            let source = CGImageSourceCreateWithData(jpeg as CFData, sourceOptions)
         else { return nil }
         var always = options
         always[kCGImageSourceCreateThumbnailFromImageAlways] = true
@@ -156,9 +159,11 @@ enum PictureReader {
         }
     }
 
-    /// The largest JPEG in the file that ImageIO reads, found by its structure (`EmbeddedJPEG`).
+    /// The largest JPEG in the file that ImageIO reads, found by its structure (`EmbeddedJPEG`), and copied out of it.
+    /// The file is mapped only where the system takes that to be safe: on a card or a server, one pulled out or gone
+    /// while it is scanned would end the app as a page of it is reached, so there it is read whole instead.
     private static func embeddedJPEGData(_ url: URL) -> Data? {
-        guard let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return nil }
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
         for range in EmbeddedJPEG.candidates(in: data) {
             let jpeg = data.subdata(in: range)
             if let source = CGImageSourceCreateWithData(jpeg as CFData, sourceOptions),

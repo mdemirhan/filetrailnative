@@ -443,18 +443,26 @@ final class PictureLoader {
         let url = DiskPath(path).url(isDirectory: false)
         switch step {
         case .first:
+            // A RAW ImageIO doesn't know: the JPEG found in it for its header is the one shown, the file scanned once.
+            var found: Data?
             if !made.headerTried {
                 made.modified =
                     (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
                     .contentModificationDate
-                made.header = PictureReader.header(url) ?? PictureReader.unsupportedRawHeader(url)
+                if let header = PictureReader.header(url) {
+                    made.header = header
+                } else if let raw = PictureReader.unsupportedRaw(url) {
+                    made.header = raw.header
+                    found = raw.jpeg
+                }
                 made.headerTried = true
             }
             guard let header = made.header else { return made }
             made.longestSide = longestSide(header, room: wants.room)
             if header.isRaw {
                 if wants.embedded || !header.readsInImageIO, !made.embeddedTried {
-                    made.embedded = PictureReader.embedded(url, header: header, longestSide: made.longestSide)
+                    made.embedded = PictureReader.embedded(
+                        url, header: header, longestSide: made.longestSide, found: found)
                     made.embeddedTried = true
                 }
                 if !header.readsInImageIO { made.renderTried = true }
