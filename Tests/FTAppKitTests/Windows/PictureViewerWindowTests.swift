@@ -401,6 +401,27 @@ extension ExplorerWindowlessTests {
             }
         }
 
+        // In full screen the bar and the filmstrip hide over a picture, and come back once a step shows a file that
+        // isn't one.
+        @Test func inFullScreenTheBarsComeBackForAFileThatIsntAPicture() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "t.txt") {
+                try TestPictures.writeJPEG(width: 400, height: 300, color: .red, to: harness.folder.appending("p.jpg"))
+                try "notes\n".write(to: harness.folder.appending("t.txt"), atomically: true, encoding: .utf8)
+            }
+            let viewer = try open(real(harness, "p.jpg"), in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            let header = try #require(identified("textViewer.header", in: viewer.view).first)
+            viewer.isInFullScreen = { _ in true }
+            // The pointer away from the top and the foot.
+            viewer.updateFullScreenBars(pointer: NSPoint(x: 100, y: viewer.view.bounds.midY))
+            #expect(viewer.barsHidden && header.isHidden && viewer.filmstrip.isHidden)
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.isText })
+            #expect(!viewer.barsHidden && !header.isHidden && !viewer.filmstrip.isHidden)
+        }
+
         // A picture changed on disk while another file was shown shows as it is now when stepped back to: the picture
         // begun at once from what was kept is checked against the file's date once the file is read.
         @Test func aPictureChangedWhileAnotherWasShownShowsAsItIsNow() async throws {

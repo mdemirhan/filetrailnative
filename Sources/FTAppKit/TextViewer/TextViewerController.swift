@@ -68,6 +68,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
     /// In full screen, the bar and the filmstrip hidden until the pointer nears them (`updateFullScreenBars`).
     private(set) var barsHidden = false
+    /// Whether a window is in full screen; a test says so of a window it never shows.
+    var isInFullScreen: (NSWindow) -> Bool = { $0.styleMask.contains(.fullScreen) }
 
     /// Esc in Read, Close Viewer: the pane shows its folder again.
     var onClose: () -> Void = {}
@@ -825,6 +827,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         keyboardAwaitsQuickLook = keyboard && quickLookItem != nil
         view.needsLayout = true
+        // In full screen the bars hide over a picture only: another file shown has them back.
+        updateFullScreenBars()
     }
 
     /// A picture's version came, or its tools changed: a picture neither ImageIO nor AppKit reads is Quick Look's to
@@ -1801,7 +1805,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// system hides them. The keys work as ever.
     func updateFullScreenBars(pointer: NSPoint? = nil) {
         guard isViewLoaded, let window = view.window else { return }
-        let fullScreen = window.styleMask.contains(.fullScreen) && showsPicture && mode == .inPlace
+        let fullScreen = isInFullScreen(window) && showsPicture && mode == .inPlace
         Self.autoHidesToolbar(fullScreen)
         var hidden = fullScreen
         if fullScreen, let pointer {
