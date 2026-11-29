@@ -245,9 +245,9 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Grid has square places of the size, the columns sharing the pane's width, each picture whole and in the middle of its square.
     The pictures' shapes are read from their files' headers (ImageIO's properties, never the pixels) ahead of their previews, the files in view first and then the rest of the folder, off the main thread and outside Swift's shared pool ("What the folder on screen needs is read for it, ahead of the scroll" in decisions.md), so a row is laid out once:
     those known already are in place before the first row is laid out, the files in view are told of as soon as they are read, and as the pane scrolls the files coming into view, and the next screen the way it goes, are read before the rest.
-    A document's shape comes with its preview.
+    A document's shape comes with its preview, and follows a new preview of another shape, as a document edited has.
     Shapes that come are laid out at once for the items within a screen of the view, from the row they change until the rows fall in step with those before; those further away wait until the scroll rests, at most once a second, so a folder being read doesn't lay itself out ten times a second for items no one sees.
-    Files put in or taken out go in place, as in the Icons view, the shapes known kept.
+    Files put in or taken out go in place, as in the Icons view, the shapes known kept; a file changed in place (a picture cropped or turned and saved, one still being copied in when it was first read) has its header read again.
     A file in iCloud only is not read, and is looked at again by the next reading of the folder, so its shape comes once it is on the Mac.
   - **Captions: what they show, None, Name or Details, and where, Below or On Top** (the owner, 2026-11-29; before, "Under the Picture" and "Over the Picture": captions are of every item, not only pictures).
     Name below at first.

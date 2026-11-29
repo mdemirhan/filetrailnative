@@ -89,6 +89,15 @@ final class PreviewFactsReading {
         var key: DiskPath
         var path: String
         var stamp: PreviewFactsCache.Stamp
+
+        /// The file as the folder read gave it: one asked for again with another stamp (changed in place, or still
+        /// being copied in when it was first read) is read again.
+        var version: Version { Version(key: key, stamp: stamp) }
+    }
+
+    struct Version: Hashable, Sendable {
+        var key: DiskPath
+        var stamp: PreviewFactsCache.Stamp
     }
 
     /// What is left to read, shared with the thread that reads it.
@@ -100,8 +109,8 @@ final class PreviewFactsReading {
             var next = 0
             var first: [Wanted] = []
             var nextFirst = 0
-            /// Those read or being read, of this list.
-            var taken = Set<DiskPath>()
+            /// Those read or being read, of this list, each as it was asked for.
+            var taken = Set<Version>()
             var paused = false
         }
 
@@ -117,12 +126,12 @@ final class PreviewFactsReading {
                 while state.nextFirst < state.first.count {
                     let wanted = state.first[state.nextFirst]
                     state.nextFirst += 1
-                    if state.taken.insert(wanted.key).inserted { return (wanted, true) }
+                    if state.taken.insert(wanted.version).inserted { return (wanted, true) }
                 }
                 while state.next < state.list.count {
                     let wanted = state.list[state.next]
                     state.next += 1
-                    if state.taken.insert(wanted.key).inserted { return (wanted, false) }
+                    if state.taken.insert(wanted.version).inserted { return (wanted, false) }
                 }
                 return nil
             }
@@ -131,7 +140,9 @@ final class PreviewFactsReading {
         /// Whether the files to read first are all read or being read.
         func firstAreTaken() -> Bool {
             state.withLock { state in
-                while state.nextFirst < state.first.count, state.taken.contains(state.first[state.nextFirst].key) {
+                while state.nextFirst < state.first.count,
+                    state.taken.contains(state.first[state.nextFirst].version)
+                {
                     state.nextFirst += 1
                 }
                 return state.nextFirst >= state.first.count
@@ -184,7 +195,7 @@ final class PreviewFactsReading {
     }
 
     /// Reads `wanted` before the rest of the list, in the place of those to read first before: the files in view as
-    /// the pane scrolls. Those already read are passed over, and those of the list stay in it.
+    /// the pane scrolls. Those already read as they are are passed over, and those of the list stay in it.
     func readFirst(_ wanted: [Wanted]) {
         queue.state.withLock { state in
             state.first = wanted
@@ -193,7 +204,8 @@ final class PreviewFactsReading {
         start()
     }
 
-    /// Reads `wanted` too, before the rest of the list: files that came into the folder.
+    /// Reads `wanted` too, before the rest of the list: files that came into the folder, or changed in it, which are
+    /// read again though they were read before for this list.
     func add(_ wanted: [Wanted]) {
         guard !wanted.isEmpty else { return }
         queue.state.withLock { state in

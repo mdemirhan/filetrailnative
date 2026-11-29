@@ -358,6 +358,66 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // MARK: A file that changes
+
+        // A picture saved again in place in another shape, as a crop or a turn does, while the folder is on screen: its
+        // header is read again and its place takes the new shape.
+        @Test func aPictureSavedInAnotherShapeTakesItsNewShape() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe, previews) = try await openPictures(harness, ["a.png", "b.png"], width: 600, height: 200)
+            func aspect() -> Double {
+                let places = previews.places
+                guard let place = places.place(ofItem: 0), let row = places.row(ofItem: 0) else { return 0 }
+                return place.width / places.rows[row].pictureHeight
+            }
+            #expect(await waitUntil { abs(aspect() - 3) < 0.05 })
+            let file = URL(fileURLWithPath: try path(tab, "a.png"))
+            try writePicture(file, width: 200, height: 600, red: 0.8)
+            tab.services.directoryService.cache.clear()
+            harness.windows.folderChanged(
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [file.path]))
+            #expect(
+                await waitUntil {
+                    probe.layout()
+                    return abs(aspect() - 1.0 / 3) < 0.05
+                })
+            await harness.close()
+        }
+
+        // A shape learned from a preview, of a file whose header says none, gives way to that of a new preview of
+        // another shape, as a document edited has; one read from a picture's header stands whatever a preview shows.
+        @Test func aShapeLearnedFromAPreviewFollowsANewPreview() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = try harness.makeFolder(named: "Learned", files: 0)
+            try Data((0..<64).map { UInt8($0) }).write(to: folder.appendingPathComponent("a.bin"))
+            try writePicture(folder.appendingPathComponent("b.png"), width: 600, height: 200)
+            let tab = try await harness.open(folder.path)
+            tab.perform(.viewAsPreviews)
+            let probe = GridProbe(tab: tab)
+            #expect(await waitUntil { tab.content.entries.count == 2 && probe.pane != nil })
+            harness.layout(tab)
+            probe.layout()
+            let previews = try #require(probe.pane as? PreviewsViewController)
+            func aspect(_ index: Int) -> Double {
+                let places = previews.places
+                guard let place = places.place(ofItem: index), let row = places.row(ofItem: index) else { return 0 }
+                return place.width / places.rows[row].pictureHeight
+            }
+            #expect(await waitUntil { abs(aspect(1) - 3) < 0.05 })
+            let document = DiskPath(try path(tab, "a.bin"))
+            previews.pictureShapeKnown(of: document, size: NSSize(width: 300, height: 200))
+            #expect(await waitUntil { abs(aspect(0) - 1.5) < 0.05 })
+            // A rounding's worth changes nothing; another shape is taken.
+            previews.pictureShapeKnown(of: document, size: NSSize(width: 301, height: 200))
+            previews.pictureShapeKnown(of: document, size: NSSize(width: 200, height: 300))
+            #expect(await waitUntil { abs(aspect(0) - 2.0 / 3) < 0.05 })
+            // The picture's header said 3:1: a preview of another shape doesn't move it.
+            previews.pictureShapeKnown(of: DiskPath(try path(tab, "b.png")), size: NSSize(width: 200, height: 200))
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(abs(aspect(1) - 3) < 0.05)
+            await harness.close()
+        }
+
         // MARK: Shapes away from the screen
 
         // Shapes read for items far below the screen wait to be placed, and are placed once the wait is over; the

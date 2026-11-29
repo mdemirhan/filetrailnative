@@ -284,13 +284,17 @@ final class PreviewsViewController: IconViewController {
     // MARK: Shapes
 
     /// A preview came, and with it the shape of a file whose header said none: the places are laid out again for it,
-    /// with the other shapes that came meanwhile.
+    /// with the other shapes that came meanwhile. A shape learned from an earlier preview gives way to a new one of
+    /// another shape, as the file changed (a document edited); one read from the file's header stands.
     func pictureShapeKnown(of key: DiskPath, size: NSSize) {
         takeEntriesIfNeeded()
-        guard size.width > 0, size.height > 0, let index = indexByPath[key], aspects.indices.contains(index),
-            aspects[index] == nil
-        else { return }
+        guard size.width > 0, size.height > 0, let index = indexByPath[key], aspects.indices.contains(index) else {
+            return
+        }
         let aspect = Double(size.width / size.height)
+        if let known = aspects[index] {
+            guard learnedShapes[key] != nil, abs(known - aspect) > 0.01 else { return }
+        }
         learnedShapes[key] = aspect
         aspects[index] = aspect
         shapesKnown(IndexSet(integer: index))
@@ -306,6 +310,8 @@ final class PreviewsViewController: IconViewController {
             guard let index = listed[key], aspects.indices.contains(index),
                 let aspect = (cache.facts(of: key, entries[index]) ?? nil)?.aspect
             else { continue }
+            // The header's shape stands from now on, whatever a preview showed.
+            learnedShapes[key] = nil
             if let known = aspects[index], abs(known - aspect) < 0.01 { continue }
             aspects[index] = aspect
             changed.insert(index)

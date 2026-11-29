@@ -1,6 +1,6 @@
 // Reading the facts of a folder's pictures ahead: a list read in its order and told in batches, the files in view
-// told at once and read before the rest, a new list in the place of the old, stop, pause, and a file in iCloud only
-// read again
+// told at once and read before the rest, a new list in the place of the old, stop, pause, a file in iCloud only
+// read again, and a file changed since it was read read again
 import FTFileSystem
 import FTFoundation
 import Foundation
@@ -164,5 +164,36 @@ import Testing
         reading.read(wanted(["cloud.jpg"]))
         #expect(await waitUntil { !reading.isReading })
         #expect(cache.facts(of: key, entry)??.width == 4)
+    }
+
+    // A file asked for again with another stamp (changed in place, or still being copied in when it was first read) is
+    // read again, added or among the files to read first; asked again as it was, it is passed over.
+    @Test func aFileChangedSinceItWasReadIsReadAgain() async {
+        let reads = Reads()
+        let cache = PreviewFactsCache()
+        let (reading, told) = reading(reads, cache: cache)
+        reading.read(wanted(["a.jpg", "b.jpg"]))
+        #expect(await waitUntil { !reading.isReading })
+        #expect(told.all == ["a.jpg", "b.jpg"])
+        reading.add(wanted(["a.jpg"]))
+        reading.readFirst(wanted(["b.jpg"]))
+        #expect(await waitUntil { !reading.isReading })
+        #expect(told.all == ["a.jpg", "b.jpg"])
+
+        func changed(_ name: String) -> PreviewFactsReading.Wanted {
+            var entry = ContentModelTests.entry(name)
+            entry.modifiedMs = (entry.modifiedMs ?? 0) + 1000
+            return .init(key: DiskPath(entry.path), path: entry.path, stamp: PreviewFactsCache.Stamp(entry))
+        }
+        reads.found = { _ in .facts(PreviewFacts(width: 2, height: 3)) }
+        reading.add([changed("a.jpg")])
+        #expect(await waitUntil { told.all.count == 3 })
+        reading.readFirst([changed("b.jpg")])
+        #expect(await waitUntil { told.all.count == 4 })
+        #expect(await waitUntil { !reading.isReading })
+        #expect(told.all == ["a.jpg", "b.jpg", "a.jpg", "b.jpg"])
+        var entry = ContentModelTests.entry("a.jpg")
+        entry.modifiedMs = (entry.modifiedMs ?? 0) + 1000
+        #expect(cache.facts(of: DiskPath(entry.path), entry)??.height == 3)
     }
 }
