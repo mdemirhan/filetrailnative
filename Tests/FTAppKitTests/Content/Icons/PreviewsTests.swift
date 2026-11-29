@@ -321,9 +321,9 @@ extension ExplorerWindowlessTests {
             #expect(previews.metrics.size == 512)
             _ = previews.magnify(try magnify(.changed, by: -0.1))
             #expect(previews.metrics.size == 496)
-            #expect(tab.preferences.previewSizes.standard == 160)
+            #expect(tab.preferences.previewPointSizes.standard == 160)
             _ = previews.magnify(try magnify(.ended, by: 0))
-            #expect(tab.preferences.previewSizes.standard == 496)
+            #expect(tab.preferences.previewPointSizes.standard == 496)
             await harness.close()
         }
 
