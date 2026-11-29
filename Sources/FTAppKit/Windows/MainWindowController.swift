@@ -390,6 +390,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var shownTagsPopover: ((TagsPopover) -> Void)?
     /// Told of each permissions popover made, whether or not it could come on screen (tests).
     var shownPermissionsPopover: ((PermissionsPopover) -> Void)?
+    /// Told of each All Metadata… popover made, whether or not it could come on screen (tests).
+    var shownMetadataPopover: ((ImageMetadataPopover) -> Void)?
     /// Carries out a rename and answers with its outcome, in place of the write coordinator (tests). Without it the
     /// coordinator renames (`WindowWriteActions.commitRename`), or, in a window without the app's file operations, the
     /// file system itself.
@@ -631,7 +633,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// Whether a text field of the tab (the search field, the results' filter, a rename) has the keyboard.
     var isTextFieldEditing: Bool {
-        guard let editor = textEditingWindow?.firstResponder as? NSTextView else { return false }
+        let responder = textEditingWindow?.firstResponder
+        // A picture's All Metadata… list: ⌘C copies its fields and ⌘A selects them all, as in a text.
+        if responder is MetadataTableView { return true }
+        guard let editor = responder as? NSTextView else { return false }
         // The viewer's text, and any text typed in (the Advanced Search box's), is edited as a field is: ⌘C, ⌘V, ⌘A and
         // ⌘Z act on its text, not on files.
         return editor.isFieldEditor || editor.isEditable || editor is ViewerTextView

@@ -162,7 +162,6 @@ public enum InfoDetailsReader {
     private static func fillFromSpotlight(_ image: inout InfoDetails.Image, _ spotlight: Spotlight) {
         image.width = spotlight.int(kMDItemPixelWidth)
         image.height = spotlight.int(kMDItemPixelHeight)
-        image.dpi = spotlight.number(kMDItemResolutionWidthDPI)
         image.colorProfile = spotlight.string(kMDItemProfileName)
         image.colorModel = spotlight.string(kMDItemColorSpace)
         image.bitsPerChannel = spotlight.int(kMDItemBitsPerSample)
@@ -173,8 +172,11 @@ public enum InfoDetailsReader {
         image.exposureSeconds = spotlight.number(kMDItemExposureTimeSeconds)
         image.fNumber = spotlight.number(kMDItemFNumber)
         image.iso = spotlight.int(kMDItemISOSpeed)
-        image.flash = spotlight.bool(kMDItemFlashOnOff)
+        // Spotlight keeps only whether it fired: EXIF's first bit.
+        image.flash = spotlight.bool(kMDItemFlashOnOff).map { $0 ? 1 : 0 }
+        image.focalLength = spotlight.number(kMDItemFocalLength)
         image.focalLength35mm = spotlight.number(kMDItemFocalLength35mm)
+        image.whiteBalance = spotlight.int(kMDItemWhiteBalance)
         image.taken = spotlight.date(kMDItemContentCreationDate)
         image.latitude = spotlight.number(kMDItemLatitude)
         image.longitude = spotlight.number(kMDItemLongitude)
@@ -198,9 +200,9 @@ public enum InfoDetailsReader {
         guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, options),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any]
         else { return }
+        image.readFromFile = true
         image.width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue
         image.height = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue
-        image.dpi = (properties[kCGImagePropertyDPIWidth] as? NSNumber)?.doubleValue
         image.colorProfile = properties[kCGImagePropertyProfileName] as? String
         image.colorModel = properties[kCGImagePropertyColorModel] as? String
         image.bitsPerChannel = (properties[kCGImagePropertyDepth] as? NSNumber)?.intValue
@@ -210,15 +212,27 @@ public enum InfoDetailsReader {
                 make: tiff[kCGImagePropertyTIFFMake] as? String, model: tiff[kCGImagePropertyTIFFModel] as? String)
         }
         if let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any] {
-            image.lens = exif[kCGImagePropertyExifLensModel] as? String
-            image.exposureSeconds = (exif[kCGImagePropertyExifExposureTime] as? NSNumber)?.doubleValue
-            image.fNumber = (exif[kCGImagePropertyExifFNumber] as? NSNumber)?.doubleValue
+            func number(_ key: CFString) -> Double? { (exif[key] as? NSNumber)?.doubleValue }
+            func code(_ key: CFString) -> Int? { (exif[key] as? NSNumber)?.intValue }
+            image.lens = text(exif[kCGImagePropertyExifLensModel])
+            image.focalLength = number(kCGImagePropertyExifFocalLength)
+            image.focalLength35mm = number(kCGImagePropertyExifFocalLenIn35mmFilm)
+            image.exposureSeconds = number(kCGImagePropertyExifExposureTime)
+            image.fNumber = number(kCGImagePropertyExifFNumber)
             image.iso = ((exif[kCGImagePropertyExifISOSpeedRatings] as? [NSNumber])?.first)?.intValue
-            image.focalLength35mm = (exif[kCGImagePropertyExifFocalLenIn35mmFilm] as? NSNumber)?.doubleValue
-            if let flash = (exif[kCGImagePropertyExifFlash] as? NSNumber)?.intValue { image.flash = flash & 1 == 1 }
+            image.exposureBias = number(kCGImagePropertyExifExposureBiasValue)
+            image.exposureProgram = code(kCGImagePropertyExifExposureProgram)
+            image.meteringMode = code(kCGImagePropertyExifMeteringMode)
+            image.whiteBalance = code(kCGImagePropertyExifWhiteBalance)
+            image.lightSource = code(kCGImagePropertyExifLightSource)
+            image.flash = code(kCGImagePropertyExifFlash)
             if let taken = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
                 image.taken = exifDate(taken, offset: exif[kCGImagePropertyExifOffsetTimeOriginal] as? String)
             }
+        }
+        // Some cameras name the lens only in EXIF's auxiliary dictionary.
+        if image.lens == nil, let aux = properties[kCGImagePropertyExifAuxDictionary] as? [CFString: Any] {
+            image.lens = text(aux[kCGImagePropertyExifAuxLensModel])
         }
         if let gps = properties[kCGImagePropertyGPSDictionary] as? [CFString: Any],
             let lat = (gps[kCGImagePropertyGPSLatitude] as? NSNumber)?.doubleValue,
@@ -227,6 +241,46 @@ public enum InfoDetailsReader {
             image.latitude = (gps[kCGImagePropertyGPSLatitudeRef] as? String) == "S" ? -lat : lat
             image.longitude = (gps[kCGImagePropertyGPSLongitudeRef] as? String) == "W" ? -lon : lon
         }
+        image.isRaw = CGImageSourceGetType(source).flatMap { UTType($0 as String) }?.conforms(to: .rawImage) == true
+        image.embedded = embedded(source, path: path, isRaw: image.isRaw)
+    }
+
+    /// A text of the metadata, trimmed; nil where it is empty.
+    private static func text(_ value: Any?) -> String? {
+        let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text?.isEmpty == false ? text : nil
+    }
+
+    /// The largest picture the file keeps beside its own. ImageIO says what a RAW's embedded JPEGs are (`{raw}`'s
+    /// Thumbnails, among the source's properties) and a HEIC's thumbnails (its file contents) without decoding them;
+    /// a JPEG's EXIF thumbnail is found in its header (`JPEGThumbnail`), as ImageIO doesn't say.
+    static func embedded(_ source: CGImageSource, path: String, isRaw: Bool) -> InfoDetails.Image.Size? {
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        let properties = CGImageSourceCopyProperties(source, options) as? [CFString: Any] ?? [:]
+        var pictures: [[CFString: Any]] = []
+        // Not a constant of ImageIO's: the RAW reader's own dictionary of the file.
+        if let raw = properties["{raw}" as CFString] as? [CFString: Any],
+            let thumbnails = raw["Thumbnails" as CFString] as? [[CFString: Any]]
+        {
+            pictures += thumbnails
+        }
+        if let contents = properties[kCGImagePropertyFileContentsDictionary] as? [CFString: Any],
+            let images = contents[kCGImagePropertyImages] as? [[CFString: Any]]
+        {
+            let primary = CGImageSourceGetPrimaryImageIndex(source)
+            let image =
+                images.first { ($0[kCGImagePropertyImageIndex] as? NSNumber)?.intValue == primary } ?? images.first
+            pictures += image?[kCGImagePropertyThumbnailImages] as? [[CFString: Any]] ?? []
+        }
+        let sizes = pictures.compactMap { picture -> InfoDetails.Image.Size? in
+            guard let width = (picture[kCGImagePropertyWidth] as? NSNumber)?.intValue,
+                let height = (picture[kCGImagePropertyHeight] as? NSNumber)?.intValue, width > 0, height > 0
+            else { return nil }
+            return InfoDetails.Image.Size(width: width, height: height)
+        }
+        if let largest = sizes.max(by: { $0.width * $0.height < $1.width * $1.height }) { return largest }
+        guard !isRaw, CGImageSourceGetType(source).map({ $0 as String }) == UTType.jpeg.identifier else { return nil }
+        return JPEGThumbnail.size(path)
     }
 
     /// EXIF's "2026:11:24 09:12:03", in its offset ("+03:00") where it has one, else in the Mac's time zone.

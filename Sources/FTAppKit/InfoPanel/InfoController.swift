@@ -84,6 +84,8 @@ final class InfoController {
     private var tagPaths: [String] = []
     /// The items the panel describes, for the permissions popover its Sharing & Permissions title opens.
     private var permissionPaths: [String] = []
+    /// The picture the panel describes, for the popover its All Metadata… opens.
+    private var metadataPath: String?
     let actions: InfoActions
     /// Whether Option is held as the Open With menu opens, which opens it as Always Open With: the keyboard's own
     /// state, replaceable so a test doesn't go by the keys someone is holding.
@@ -183,6 +185,10 @@ final class InfoController {
         panel.onEditPermissions = { [weak self] anchor in
             guard let self, !self.permissionPaths.isEmpty else { return }
             self.host.editPermissions(self.permissionPaths, from: anchor)
+        }
+        panel.onShowAllMetadata = { [weak self] anchor in
+            guard let self, let path = self.metadataPath else { return }
+            self.host.showAllMetadata(path, from: anchor)
         }
         panel.onCalculate = { [weak self] in self?.calculate(forced: false) }
         panel.onRecalculate = { [weak self] in self?.calculate(forced: true) }
@@ -578,14 +584,17 @@ final class InfoController {
         }
         // The row's fact of a kind comes from the details too, with the panel closed.
         if !panelOpen, selection == nil, let path = targetPath, path != folderPath { _ = detailsState(path) }
-        // What Tags… and Edit… act on is what the panel shows: while it keeps the item before, they keep it too.
+        // What Tags…, Edit… and All Metadata… act on is what the panel shows: while it keeps the item before, they
+        // keep it too.
         let shownTagPaths = tagPaths
         let shownPermissionPaths = permissionPaths
+        let shownMetadataPath = metadataPath
         let panelNext = panelOpen ? panelDisplay(preferences, shortcuts, selection) : nil
         let rowNext = rowDisplay(selection)
         guard paints(displayKey(selection), ready: answersReady(selection)) else {
             tagPaths = shownTagPaths
             permissionPaths = shownPermissionPaths
+            metadataPath = shownMetadataPath
             return
         }
         if let panelNext { shownPanel.show(panelNext) }
@@ -715,6 +724,7 @@ final class InfoController {
         -> InfoPanelDisplay
     {
         permissionPaths = []
+        metadataPath = nil
         if let selection {
             permissionPaths = selection.entries.map(\.path)
             let files = selection.entries.filter { $0.kind != .directory }.count
@@ -756,6 +766,7 @@ final class InfoController {
             isVolumeRoot: isVolume, hasFolderSize: folderSize != nil, folderSize: folderSize, opensWith: opens,
             dates: .shared, homePath: homePath, startupDiskName: startupDiskName, tags: tags,
             details: detailsState(item.path), signing: signingState(item))
+        if content.section(.image)?.allMetadata == true { metadataPath = item.path }
         let app =
             isFile ? lookup.answer(for: item.path)?.defaultApp.map { InfoOpenApp(path: $0.path, name: $0.name) } : nil
         return InfoPanelDisplay(

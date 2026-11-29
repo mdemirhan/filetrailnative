@@ -154,7 +154,8 @@ final class InfoSectionTitleView: NSView {
     }
 }
 
-/// Sharing & Permissions' Edit…: the system's small push button, which VoiceOver presses as a click does.
+/// The panel's small push buttons, Sharing & Permissions' Edit… and a picture's All Metadata…, which VoiceOver presses
+/// as a click does.
 final class InfoEditButton: NSButton {
     override func accessibilityPerformPress() -> Bool {
         guard isEnabled else { return false }
@@ -259,6 +260,8 @@ final class InfoPanelContentView: NSView {
         var id: InfoSection.ID
         var title: InfoSectionTitleView
         var rows: [RowViews]
+        /// All Metadata…, at a picture's section's end.
+        var allMetadata: NSButton?
     }
 
     override var isFlipped: Bool { true }
@@ -327,7 +330,7 @@ final class InfoPanelContentView: NSView {
     /// What the rows are, not their values: the same shape is updated in place.
     private static func shape(_ sections: [InfoSection]) -> [String] {
         sections.flatMap { section in
-            [section.id.rawValue + (section.editable ? "+edit" : "")]
+            [section.id.rawValue + (section.editable ? "+edit" : "") + (section.allMetadata ? "+metadata" : "")]
                 + section.rows.map { row in
                     let kind: String
                     switch row.value {
@@ -437,6 +440,7 @@ final class InfoPanelContentView: NSView {
         body = next
         for section in sectionViews {
             section.title.removeFromSuperview()
+            section.allMetadata?.removeFromSuperview()
             for views in section.rows {
                 views.label.removeFromSuperview()
                 if views.value !== cell, views.value !== opensWith { views.value.removeFromSuperview() }
@@ -537,9 +541,28 @@ final class InfoPanelContentView: NSView {
             }
             addSubview(title)
             let rows = section.rows.map { buildRow($0, folderSize: folderSize, opensWith: app, kind: kind) }
-            sectionViews.append(SectionViews(id: section.id, title: title, rows: rows))
+            sectionViews.append(
+                SectionViews(
+                    id: section.id, title: title, rows: rows,
+                    allMetadata: section.allMetadata ? allMetadataButton() : nil))
         }
     }
+
+    /// All Metadata…: the system's small push button, as Edit… is, at the end of a picture's section, where its
+    /// values end.
+    private func allMetadataButton() -> NSButton {
+        let button = InfoEditButton(title: "All Metadata\u{2026}", target: self, action: #selector(allMetadataClicked))
+        button.bezelStyle = .push
+        button.controlSize = .small
+        button.font = ChromeColors.font(size: DesignTokens.typeScale.small, weight: 400)
+        button.refusesFirstResponder = true
+        button.toolTip = "Show every field of the picture\u{2019}s metadata"
+        button.setAccessibilityIdentifier("infoPanel.allMetadata")
+        addSubview(button)
+        return button
+    }
+
+    @objc private func allMetadataClicked(_ sender: NSButton) { owner?.onShowAllMetadata(sender) }
 
     private func valueField(_ text: String, wraps: Bool) -> SelectableTextField {
         let field = SelectableTextField.label(text, wraps: wraps)
@@ -904,6 +927,17 @@ final class InfoPanelContentView: NSView {
                 rowBands.append(
                     ((top - InfoMetrics.rowPaddingBlock)...(top + rowHeight + InfoMetrics.rowPaddingBlock), views))
                 y = top + rowHeight + InfoMetrics.rowPaddingBlock
+            }
+            if let button = section.allMetadata {
+                // Under the last row, its right edge where the values end.
+                button.isHidden = folded
+                if !folded {
+                    let size = button.fittingSize
+                    y += InfoMetrics.rowPaddingBlock
+                    button.frame = NSRect(
+                        x: inset + width - size.width, y: y, width: min(size.width, width), height: size.height)
+                    y += size.height
+                }
             }
         }
         frame.size.height = y + 18

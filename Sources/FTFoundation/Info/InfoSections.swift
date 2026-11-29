@@ -1,13 +1,13 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// A section of the Info panel. The sections every item has come first and keep their rows from item to item, so
-/// what is read moving from one item to the next stays in its place; the sections only some items have come after.
+/// A section of the Info panel, in the panel's order: General and Dates, which every item has; the section of what
+/// the item is, for the items that have one; Sharing & Permissions; then Downloaded and More.
 public struct InfoSection: Equatable, Sendable {
     public enum ID: String, Codable, Sendable, CaseIterable {
-        case general, dates, permissions
+        case general, dates
         case image, movie, sound, document, text, application, volume, diskImage
-        case downloaded, more
+        case permissions, downloaded, more
 
         public var title: String {
             switch self {
@@ -33,11 +33,14 @@ public struct InfoSection: Equatable, Sendable {
     public var rows: [InfoRow]
     /// Whether its title has Edit…: Sharing & Permissions, but not a disk's.
     public var editable: Bool
+    /// Whether All Metadata… ends it: a picture's, once its own file was read.
+    public var allMetadata: Bool
 
-    public init(id: ID, rows: [InfoRow], editable: Bool = false) {
+    public init(id: ID, rows: [InfoRow], editable: Bool = false, allMetadata: Bool = false) {
         self.id = id
         self.rows = rows
         self.editable = editable
+        self.allMetadata = allMetadata
     }
 
     public var title: String { id.title }
@@ -124,11 +127,130 @@ public enum InfoText {
     /// "4032 × 3024".
     public static func dimensions(_ width: Int, _ height: Int) -> String { "\(width) × \(height)" }
 
-    /// "1/120 s", "2.5 s".
+    /// "1/120 s", "0.4 s", "2.5 s": a fraction where a shutter speed is one, as cameras write it.
     public static func exposure(_ seconds: Double) -> String {
         guard seconds > 0 else { return pending }
-        if seconds < 1 { return "1/\(Int((1 / seconds).rounded())) s" }
-        return "\(JSString.toFixed(seconds, seconds.rounded() == seconds ? 0 : 1)) s"
+        if seconds < 1 {
+            let denominator = (1 / seconds).rounded()
+            if seconds < 0.25 || abs(1 / seconds - denominator) < 0.01 * denominator {
+                return "1/\(Int(denominator)) s"
+            }
+        }
+        return "\(decimal(seconds, digits: 1)) s"
+    }
+
+    /// `value` with at most `digits` decimals, none where they are zeros: "8", "1.8", "6.77".
+    public static func decimal(_ value: Double, digits: Int) -> String {
+        var text = JSString.toFixed(value, digits)
+        if text.contains(".") {
+            while text.hasSuffix("0") { text.removeLast() }
+            if text.hasSuffix(".") { text.removeLast() }
+        }
+        return text == "-0" ? "0" : text
+    }
+
+    /// "f/8", "f/1.8".
+    public static func fNumber(_ value: Double) -> String { "f/\(decimal(value, digits: 1))" }
+
+    /// "50 mm", "6.8 mm".
+    public static func focalLength(_ millimetres: Double) -> String { "\(decimal(millimetres, digits: 1)) mm" }
+
+    /// "1/250 s · f/8 · ISO 200": what of the three the picture says.
+    public static func exposureSettings(seconds: Double?, fNumber value: Double?, iso: Int?) -> String? {
+        let parts = [seconds.map(exposure), value.map(fNumber), iso.map { "ISO \($0)" }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// Exposure compensation as cameras step it, in thirds and halves where it is one: "+2/3 EV", "−1 1/3 EV",
+    /// "0 EV"; otherwise in tenths, "+0.7 EV".
+    public static func exposureBias(_ ev: Double) -> String {
+        let size = abs(ev)
+        guard size >= 0.005 else { return "0 EV" }
+        let sign = ev < 0 ? "\u{2212}" : "+"
+        var whole = Int(size.rounded(.down))
+        let fraction = size - Double(whole)
+        var amount = decimal(size, digits: 1)
+        for denominator in [2, 3] {
+            var numerator = Int((fraction * Double(denominator)).rounded())
+            guard abs(fraction - Double(numerator) / Double(denominator)) < 0.02 else { continue }
+            if numerator == denominator {
+                whole += 1
+                numerator = 0
+            }
+            let part = numerator == 0 ? nil : "\(numerator)/\(denominator)"
+            amount = [whole > 0 || part == nil ? "\(whole)" : nil, part].compactMap { $0 }.joined(separator: " ")
+            break
+        }
+        return "\(sign)\(amount) EV"
+    }
+
+    /// EXIF's exposure program, in words; nil for "not defined" and a code EXIF doesn't name.
+    public static func exposureProgram(_ code: Int) -> String? {
+        let names = [
+            1: "Manual", 2: "Program", 3: "Aperture priority", 4: "Shutter priority", 5: "Creative", 6: "Action",
+            7: "Portrait", 8: "Landscape",
+        ]
+        return names[code]
+    }
+
+    /// EXIF's metering mode, in words; nil for "unknown".
+    public static func meteringMode(_ code: Int) -> String? {
+        let names = [
+            1: "Average", 2: "Center-weighted", 3: "Spot", 4: "Multi-spot", 5: "Pattern", 6: "Partial", 255: "Other",
+        ]
+        return names[code]
+    }
+
+    /// The light EXIF says the white balance was set for: "Daylight", "Tungsten"; nil for "unknown".
+    public static func lightSource(_ code: Int) -> String? {
+        let names = [
+            1: "Daylight", 2: "Fluorescent", 3: "Tungsten", 4: "Flash", 9: "Fine weather", 10: "Cloudy", 11: "Shade",
+            12: "Daylight fluorescent", 13: "Day white fluorescent", 14: "Cool white fluorescent",
+            15: "White fluorescent", 16: "Warm white fluorescent", 17: "Standard light A", 18: "Standard light B",
+            19: "Standard light C", 20: "D55", 21: "D65", 22: "D75", 23: "D50", 24: "ISO studio tungsten",
+            255: "Other",
+        ]
+        return names[code]
+    }
+
+    /// The white balance, with the light it was set for where the picture says: "Manual (Daylight)", and "Manual"
+    /// where that doesn't fit.
+    public static func whiteBalance(_ code: Int?, lightSource source: Int?) -> (full: String, short: String)? {
+        let mode: String? =
+            switch code {
+            case 0: "Auto"
+            case 1: "Manual"
+            default: nil
+            }
+        let light = source.flatMap(lightSource)
+        guard let main = mode ?? light else { return nil }
+        guard mode != nil, let light else { return (main, main) }
+        return ("\(main) (\(light))", main)
+    }
+
+    /// EXIF's flash bits in words: whether it fired, how it was set and red-eye reduction, or "No flash" for a camera
+    /// without one. Its short form says only whether it fired.
+    public static func flash(_ bits: Int) -> (full: String, short: String) {
+        if bits & 0x20 != 0 { return ("No flash", "No flash") }
+        let mode = bits >> 3 & 3
+        guard bits & 1 == 1 else {
+            switch mode {
+            case 2: return ("Off", "Off")
+            case 3: return ("Auto, did not fire", "Did not fire")
+            default: return ("Did not fire", "Did not fire")
+            }
+        }
+        let parts = ["Fired", mode == 3 ? "auto" : nil, bits & 0x40 != 0 ? "red-eye reduction" : nil]
+        return (parts.compactMap { $0 }.joined(separator: ", "), "Fired")
+    }
+
+    /// What a picture's file holds: "Embedded JPEG 8192 × 5464 · RAW" for a camera RAW, "JPEG 8192 × 5464 · RAW" where
+    /// that doesn't fit; "Thumbnail 160 × 120" for a picture with one of its own; nil for a picture with neither.
+    public static func previews(isRaw: Bool, embedded: InfoDetails.Image.Size?) -> (full: String, short: String)? {
+        let size = embedded.map { dimensions($0.width, $0.height) }
+        guard isRaw else { return size.map { ("Thumbnail \($0)", "Thumbnail \($0)") } }
+        guard let size else { return ("RAW", "RAW") }
+        return ("Embedded JPEG \(size) · RAW", "JPEG \(size) · RAW")
     }
 
     /// "38.7223° N, 9.1393° W".

@@ -38,7 +38,7 @@ struct InfoPanelModelTests {
 
     @Test func aFilesSectionsAreInTheDocumentedOrder() {
         let content = Self.content(Self.file(), opens: .available)
-        #expect(content.sections.map(\.id) == [.general, .dates, .permissions, .text, .more])
+        #expect(content.sections.map(\.id) == [.general, .dates, .text, .permissions, .more])
         #expect(Self.labels(content, .general) == ["Kind", "Opens with", "Size", "Where"])
         #expect(Self.labels(content, .dates) == ["Created", "Modified", "Last opened", "Added"])
         #expect(Self.labels(content, .permissions) == ["Owner", "Group", "Everyone", "Mode"])
@@ -202,7 +202,7 @@ struct InfoPanelModelTests {
         #expect(Self.labels(waiting, .general) == ["Kind", "Capacity", "Used", "Available"])
         // The listing calls it a folder; it is a disk.
         #expect(Self.row(waiting, .general, "Kind")?.value == .text("Volume"))
-        #expect(waiting.sections.map(\.id) == [.general, .dates, .permissions, .volume, .more])
+        #expect(waiting.sections.map(\.id) == [.general, .dates, .volume, .permissions, .more])
         #expect(Self.row(waiting, .general, "Used")?.value == .text("—"))
         let known = Self.content(
             item, volume: InfoVolume(totalBytes: 500_000_000_000, availableBytes: 200_000_000_000), root: true)
@@ -318,7 +318,7 @@ struct InfoPanelModelTests {
         let read = content(
             "Installer.dmg",
             .init(format: .compressed("LZFSE"), fileSystems: ["APFS"], capacity: 734_003_200, encrypted: false))
-        #expect(read.sections.map(\.id) == [.general, .dates, .permissions, .diskImage, .more])
+        #expect(read.sections.map(\.id) == [.general, .dates, .diskImage, .permissions, .more])
         #expect(Self.labels(read, .diskImage) == ["Format", "File system", "Capacity", "Encrypted"])
         #expect(
             read.section(.diskImage)?.rows.map(\.value)
@@ -375,21 +375,21 @@ struct InfoPanelModelTests {
         #expect(
             Self.row(content, .image, "Color")?.value
                 == .fitting(full: "Display P3 · 8-bit, alpha", shorter: ["Display P3 · 8-bit", "Display P3"]))
-        #expect(
-            Self.row(content, .image, "Camera")?.value
-                == .fitting(full: "iPhone 15 Pro · Back camera", shorter: ["iPhone 15 Pro"]))
+        #expect(Self.row(content, .image, "Camera")?.value == .text("iPhone 15 Pro"))
+        #expect(Self.row(content, .image, "Lens")?.value == .text("Back camera"))
         // Without alpha, a lens or a depth: what there is, on one line.
         details.image?.hasAlpha = false
         details.image?.lens = nil
         let plain = read(details)
         #expect(
             Self.row(plain, .image, "Color")?.value == .fitting(full: "Display P3 · 8-bit", shorter: ["Display P3"]))
-        #expect(Self.row(plain, .image, "Camera")?.value == .text("iPhone 15 Pro"))
+        #expect(Self.labels(plain, .image) == ["Dimensions", "Color", "Camera"])
         details.image?.bitsPerChannel = nil
         #expect(Self.row(read(details), .image, "Color")?.value == .text("Display P3"))
-        // Unread: dashes.
+        // Unread: dashes, and none of the rows of EXIF.
         #expect(Self.row(Self.content(item), .image, "Dimensions")?.value == .text("—"))
         #expect(Self.row(Self.content(item), .image, "Color")?.value == .text("—"))
+        #expect(Self.labels(Self.content(item), .image) == ["Dimensions", "Color"])
     }
 
     @Test func aFolderGetsTheFolderSizeCellAndAPackageToo() {

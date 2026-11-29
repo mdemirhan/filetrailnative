@@ -34,7 +34,7 @@ import Testing
             kindLabel: "HEIF Image", createdAt: Date(timeIntervalSince1970: 1_700_000_000),
             modifiedAt: Date(timeIntervalSince1970: 1_700_000_000), sizeBytes: 2_000_000, sizeStatus: .ready,
             permissionMode: 0o644)
-        // Details not read: most rows of Image show a dash.
+        // Details not read: the rows of Image show a dash.
         let content = InfoPanelModel.itemContent(
             item: item, pending: false, volume: nil, isVolumeRoot: false, hasFolderSize: false, folderSize: nil,
             opensWith: .available, tags: .read(InfoTags(tags: [], itemCount: 1, editable: true)))
@@ -104,6 +104,6 @@ import Testing
         #expect(copied == [[whole, "Size"]])
         #expect(whole != sizeField.stringValue && whole.contains("bytes"))
         #expect(view.copyText(forRow: "Opens with") == "Preview")
-        #expect(view.copyText(forRow: "Camera")?.hasPrefix("—") == true)
+        #expect(view.copyText(forRow: "Color")?.hasPrefix("—") == true)
     }
 }

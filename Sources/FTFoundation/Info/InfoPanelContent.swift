@@ -54,11 +54,11 @@ extension InfoPanelModel {
     /// - General: Kind; Opens with (a file), Contains (a folder) or Original (a link or an alias) in one place; Size;
     ///   Tags; Where, the folder it is in. A disk: Kind, Capacity, Used, Available, Tags.
     /// - Dates: Created, Modified, Last opened, Added.
+    /// - Image, Movie, Sound, Document, Text, Application, Volume or Disk Image, by what the item is: each with the
+    ///   same rows for every item that has it, a dash where it has none; a picture's EXIF only where it has it.
     /// - Sharing & Permissions: Owner and Group (who, and what they may do), Everyone, Mode; Locked, Hidden and Extension
     ///   hidden when set. A disk's has no Edit…: Ownership, and Owner, Group and Everyone where it is respected.
     /// - Every value is one line, shortened to the room it has: what was a second line goes first.
-    /// - Image, Movie, Sound, Document, Text, Application or Volume, by what the item is: each with the same rows for
-    ///   every item that has it, a dash where it has none.
     /// - Downloaded, for a file that says where it came from; More (folded at first).
     /// Until the details are read their values are dashes, in their places.
     public static func itemContent(
@@ -133,14 +133,7 @@ extension InfoPanelModel {
         }
         sections.append(InfoSection(id: .dates, rows: dateRows))
 
-        if isVolumeRoot {
-            sections.append(InfoSection(id: .permissions, rows: volumePermissionRows(item, details: details)))
-        } else {
-            sections.append(
-                InfoSection(id: .permissions, rows: permissionRows(item, details: details), editable: true))
-        }
-
-        // What the item is.
+        // What the item is, after its dates.
         if isVolumeRoot {
             sections.append(InfoSection(id: .volume, rows: volumeRows(details?.volume)))
         } else if item.kind == .bundle, item.fileExtension.lowercased() == "app" {
@@ -155,13 +148,25 @@ extension InfoPanelModel {
             sections.append(InfoSection(id: .diskImage, rows: diskImageRows(details?.diskImage)))
         } else if isFile {
             switch InfoContentKind.of(extension: item.fileExtension) {
-            case .image: sections.append(InfoSection(id: .image, rows: imageRows(details?.image)))
+            case .image:
+                // All Metadata… reads the file again: only one whose header ImageIO read, never one kept only in the
+                // cloud, which reading would download.
+                let read = details?.image?.readFromFile == true && details?.more.cloud != .cloudOnly
+                sections.append(
+                    InfoSection(id: .image, rows: imageRows(details?.image, dates: dates), allMetadata: read))
             case .movie: sections.append(InfoSection(id: .movie, rows: movieRows(details?.media)))
             case .sound: sections.append(InfoSection(id: .sound, rows: soundRows(details?.media)))
             case .pdf, .document: sections.append(InfoSection(id: .document, rows: documentRows(details?.document)))
             case .text: sections.append(InfoSection(id: .text, rows: textRows(details?.text)))
             case .diskImage, .other: break
             }
+        }
+
+        if isVolumeRoot {
+            sections.append(InfoSection(id: .permissions, rows: volumePermissionRows(item, details: details)))
+        } else {
+            sections.append(
+                InfoSection(id: .permissions, rows: permissionRows(item, details: details), editable: true))
         }
         if let download = details?.download {
             sections.append(InfoSection(id: .downloaded, rows: downloadRows(download)))
@@ -276,7 +281,9 @@ extension InfoPanelModel {
 
     // MARK: What the item is
 
-    private static func imageRows(_ image: InfoDetails.Image?) -> [InfoRow] {
+    /// Dimensions and Color for every picture, a dash until read; then what its EXIF says, each row only where the
+    /// picture has it, and what else the file holds.
+    private static func imageRows(_ image: InfoDetails.Image?, dates: DateText) -> [InfoRow] {
         let size: String? = image?.width.flatMap { width in image?.height.map { InfoText.dimensions(width, $0) } }
         let megapixels: String? = image?.width.flatMap { width in
             image?.height.map { "(\(JSString.toFixed(Double(width * $0) / 1_000_000, 1)) MP)" }
@@ -284,27 +291,57 @@ extension InfoPanelModel {
         let color = image.flatMap { $0.colorProfile ?? $0.colorModel }
         let bits = image?.bitsPerChannel.map { "\($0)-bit" }
         let alpha = image?.hasAlpha == true
-        var exposure: [String] = []
-        if let seconds = image?.exposureSeconds { exposure.append(InfoText.exposure(seconds)) }
-        if let f = image?.fNumber { exposure.append("f/\(JSString.toFixed(f, 1))") }
-        if let iso = image?.iso { exposure.append("ISO \(iso)") }
-        if let flash = image?.flash { exposure.append(flash ? "flash" : "no flash") }
-        var lens = image?.lens
-        if let focal = image?.focalLength35mm, focal > 0 {
-            lens = [lens, "\(Int(focal.rounded())) mm"].compactMap { $0 }.joined(separator: " · ")
-        }
-        let location: String? = image?.latitude.flatMap { lat in
-            image?.longitude.map { InfoText.location(latitude: lat, longitude: $0) }
-        }
-        return [
-            fitting("Dimensions", size, more: megapixels, joiner: " "),
-            row("Resolution", image?.dpi.map { "\(Int($0.rounded())) dpi" }),
-            colorRow(color, bits: bits, alpha: alpha),
-            fitting("Camera", image?.camera, more: lens),
-            row("Exposure", exposure.isEmpty ? nil : exposure.joined(separator: " · ")),
-            row("Taken", image?.taken.map { DateText.shared.dateTime($0) }),
-            row("Location", location),
+        var rows = [
+            fitting("Dimensions", size, more: megapixels, joiner: " "), colorRow(color, bits: bits, alpha: alpha),
         ]
+        guard let image else { return rows }
+        func add(_ label: String, _ text: String?) {
+            if let text { rows.append(row(label, text)) }
+        }
+        func add(_ label: String, _ texts: (full: String, short: String)?) {
+            guard let texts else { return }
+            rows.append(
+                texts.full == texts.short
+                    ? row(label, texts.full) : fitting(label, texts.full, shorter: [texts.short]))
+        }
+        add("Camera", image.camera)
+        add("Lens", image.lens)
+        add("Focal Length", focalLengthTexts(image.focalLength, equivalent: image.focalLength35mm))
+        let exposure = InfoText.exposureSettings(seconds: image.exposureSeconds, fNumber: image.fNumber, iso: image.iso)
+        add("Exposure", exposure)
+        add("Compensation", image.exposureBias.map(InfoText.exposureBias))
+        add("Mode", image.exposureProgram.flatMap(InfoText.exposureProgram))
+        add("Metering", image.meteringMode.flatMap(InfoText.meteringMode))
+        add("White Balance", InfoText.whiteBalance(image.whiteBalance, lightSource: image.lightSource))
+        add("Flash", image.flash.map(InfoText.flash))
+        add("Taken", image.taken.map { dates.dateTime($0) })
+        let location: String? = image.latitude.flatMap { lat in
+            image.longitude.map { InfoText.location(latitude: lat, longitude: $0) }
+        }
+        add("Location", location)
+        add("Previews", InfoText.previews(isRaw: image.isRaw, embedded: image.embedded))
+        return rows
+    }
+
+    /// "50 mm (75 mm equivalent)", and "50 mm" where that doesn't fit; one length alone where the two are the same or
+    /// the picture gives only one ("75 mm equivalent" for the equivalent alone).
+    static func focalLengthTexts(_ focal: Double?, equivalent: Double?) -> (full: String, short: String)? {
+        let focal = focal.flatMap { $0 > 0 ? $0 : nil }
+        let equivalent = equivalent.flatMap { $0 > 0 ? $0 : nil }
+        switch (focal, equivalent) {
+        case (let focal?, let equivalent?):
+            let short = InfoText.focalLength(focal)
+            let other = InfoText.focalLength(equivalent)
+            return other == short ? (short, short) : ("\(short) (\(other) equivalent)", short)
+        case (let focal?, nil):
+            let text = InfoText.focalLength(focal)
+            return (text, text)
+        case (nil, let equivalent?):
+            let text = "\(InfoText.focalLength(equivalent)) equivalent"
+            return (text, text)
+        case (nil, nil):
+            return nil
+        }
     }
 
     /// "Display P3 · 8-bit, alpha", then "Display P3 · 8-bit", then "Display P3" where it doesn't fit.

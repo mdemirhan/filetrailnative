@@ -16,6 +16,8 @@ public final class DateText: @unchecked Sendable {
 
     /// The locale the dates are written in.
     public let locale: Locale
+    /// The time zone they are written in.
+    public let timeZone: TimeZone
     private let calendar: Calendar
     private let time: DateFormatter
     private let weekday: DateFormatter
@@ -24,9 +26,11 @@ public final class DateText: @unchecked Sendable {
     private let full: DateFormatter
     private let exact: DateFormatter
     private let short: DateFormatter
+    private let seconds: DateFormatter
 
     public init(locale: Locale = FormatLocale.current, timeZone: TimeZone = .autoupdatingCurrent) {
         self.locale = locale
+        self.timeZone = timeZone
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         calendar.locale = locale
@@ -51,6 +55,7 @@ public final class DateText: @unchecked Sendable {
         full = make(dateStyle: .medium, timeStyle: .short, commaGlue: true)
         exact = make(dateStyle: .full, timeStyle: .medium, commaGlue: false)
         short = make(template: "MMMdHHmmss")
+        seconds = make(dateStyle: .medium, timeStyle: .medium, commaGlue: true)
     }
 
     // `commaGlue`: the short and medium forms join date and time with a comma where macOS says "at"
@@ -121,6 +126,11 @@ public final class DateText: @unchecked Sendable {
             return "\(day.string(from: date)), \(clock)"
         }
         return dayYear.string(from: date)
+    }
+
+    /// A date as `dateTime` writes it, with its seconds: "Nov 24, 2026, 9:12:03 AM", for a picture's metadata.
+    public func dateTimeToTheSecond(_ date: Date) -> String {
+        seconds.string(from: date)
     }
 
     /// The whole date, to the second, for the tooltip of a relative one.

@@ -72,6 +72,8 @@ final class InfoPanelView: NSView {
     var onEditTags: (NSView) -> Void = { _ in }
     /// Sharing & Permissions' Edit… was clicked: the permissions popover hangs from its title.
     var onEditPermissions: (NSView) -> Void = { _ in }
+    /// A picture's All Metadata… was clicked: the popover of its every field hangs from it.
+    var onShowAllMetadata: (NSView) -> Void = { _ in }
     var onCalculate: () -> Void = {}
     var onRecalculate: () -> Void = {}
     var onCancel: () -> Void = {}

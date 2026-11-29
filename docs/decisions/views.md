@@ -417,15 +417,29 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   It is read for the one item shown, from the Icons view's store.
   The List's rows and the Info Row keep the icon.
 - **The Info panel shows all an item has, in sections that keep their places** (the owner, 2026-11-26, from the page "File Trail Info Proposals").
-  General (Kind; in one place, Opens with for a file, Contains for a folder, Original for a link or an alias; Size, with its size on disk where there is room and its exact bytes in its tooltip and its Copy, an alias's own; Tags; Where), Dates (Created, Modified, Last opened, Added; a disk's only Created and Modified), Sharing & Permissions (Owner and Group, each who it is and what it may do on one line; Everyone; Mode as `644 · rw-r--r--`; Locked, Hidden and a hidden extension when set), then a section for what the item is (Image, Movie, Sound, Document, Text, Application, Volume or Disk Image), Downloaded for a file that says where it came from, and More (the path, its type, iCloud, its Disk, its file ID and links, its extended attributes, Finder's comments).
+  General (Kind; in one place, Opens with for a file, Contains for a folder, Original for a link or an alias; Size, with its size on disk where there is room and its exact bytes in its tooltip and its Copy, an alias's own; Tags; Where), Dates (Created, Modified, Last opened, Added; a disk's only Created and Modified), a section for what the item is (Image, Movie, Sound, Document, Text, Application, Volume or Disk Image), Sharing & Permissions (Owner and Group, each who it is and what it may do on one line; Everyone; Mode as `644 · rw-r--r--`; Locked, Hidden and a hidden extension when set), Downloaded for a file that says where it came from, and More (the path, its type, iCloud, its Disk, its file ID and links, its extended attributes, Finder's comments).
   Original takes the second row of a link or an alias, where a file has Opens with and a folder Contains, so every item but a disk has the same five rows in General in the same places;
   a link or an alias has no Opens with, as Finder's Get Info has none for an alias, the Open button and Open With having the app (the owner, 2026-11-26: Original last and nothing in the second row moved Size, Tags and Where up a row from a file to an alias).
   An alias's Size is its own, as Finder's (the owner, 2026-11-26).
   More's Disk was Volume, a word the disk's own section and Kind now have (the owner, 2026-11-26).
   Attributes are named in words where macOS or Finder keeps them (Quarantined, Downloaded from, Download date, Tags, Finder comment, Finder info, Resource fork, Last opened date, Text encoding, App access, Protected by macOS, Code signature once for all its parts), any other by its own name, and com.apple.provenance, which macOS puts on nearly every file, is left out;
   their own names are the row's tooltip (the owner, 2026-11-26: the raw names were noise for most files).
-  The sections every item has come first and keep their rows from item to item, a dash where a value isn't known or read yet, so moving from item to item moves nothing;
-  the section of what a file is comes from its name, so it is there, with its dashes, before anything is read, and has the same rows for every file of its kind.
+  The item's own section comes right after Dates, before Sharing & Permissions, for every kind (the owner, 2026-11-29, with the plan for pictures: what a picture is, its camera and exposure, is what is looked for first in a folder of photos; replaced the section after Sharing & Permissions, where Sharing & Permissions kept its place from a file to a folder, which General and Dates still do).
+  General and Dates keep their rows from item to item, a dash where a value isn't known or read yet, so moving from item to item moves nothing there;
+  the section of what a file is comes from its name, so it is there, with its dashes, before anything is read, and has the same rows for every file of its kind, but for a picture's EXIF.
+  - **Image is Dimensions and Color for every picture, then what its EXIF says, each row only where the picture has it** (the owner, 2026-11-29, from the plan "The Previews view and the viewer for pictures"): Camera, Lens, Focal Length (`50 mm (75 mm equivalent)`, the 35 mm equivalent where the file gives one that differs), Exposure (`1/250 s · f/8 · ISO 200`), Compensation (in thirds and halves, `−2/3 EV`), Mode (the exposure program), Metering, White Balance (`Manual (Daylight)`), Flash (`Fired, auto, red-eye reduction`, `Off`), Taken, Location, and Previews, what the file holds besides its picture: `Embedded JPEG 8192 × 5464 · RAW` for a camera RAW, `Thumbnail 160 × 120` for a JPEG or a HEIC with one of its own.
+    The EXIF rows come in with the rest of the picture's details, in the panel's one change, so a picture without EXIF (a screenshot) has no rows of dashes.
+    Resolution (its dpi) went: it says nothing of a photo, and All Metadata… has it.
+    Replaced Camera with its lens on one line and an Exposure that said the flash.
+    All of it is read from the picture's header by ImageIO, off the main thread, for the one item shown: a RAW (CR2, CR3, NEF, ARW, RAF, DNG…) too, whose embedded JPEG's size ImageIO's RAW reader gives without decoding it (its `{raw}` thumbnails), as a HEIC's thumbnails are in its file contents;
+    a JPEG's EXIF thumbnail is found in its own header, in its first 256 KB, as ImageIO doesn't say whether there is one and asking it for one decodes the whole picture where there is none.
+    A picture kept only in the cloud has what Spotlight says of it.
+  - **All Metadata… ends Image** (the owner, 2026-11-29): the system's small push button, as Edit… is, at the section's end where the values end, for a picture whose header ImageIO read (never one kept only in the cloud, which reading would download).
+    It opens a popover beside the panel, read when it opens, of every field ImageIO reads of the picture, grouped by where the file keeps it (Image, the plain values, then EXIF, EXIF Aux, TIFF, GPS, IPTC, DNG, then any other A to Z), A to Z within each, its name in words (ImageIO's own its tooltip) and its value as people read it: an exposure, an aperture, a focal length and a compensation as the rows say them, a mode in words, a date as the app writes one with its seconds, a version with dots, a list joined with commas.
+    A maker's own notes (`{MakerCanon}`, `{MakerApple}`) are left out: their fields are the maker's, mostly numbers no one can read.
+    A right-click on a field copies its value, on a group's name its fields, a "Name: value" line each, on one of several fields selected those fields;
+    ⌘C copies the fields selected and ⌘A selects them all, as in a text.
+    It is not a command of the menus or the palette, as Edit… isn't: it acts on what the panel shows.
   A click on a section's title folds it;
   what is folded stays folded for every item and every window, and from one launch to the next, a preference (`infoFoldedSections`);
   More is folded until it is first opened (the owner, 2026-11-26: first only while the app ran, which brought More back folded at each launch).
@@ -451,7 +465,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   What was a second line goes first where a value doesn't fit (the owner, 2026-11-26): Size `18 KB (20 KB on disk)`, then `18 KB`;
   Dimensions `4032 × 3024 (12.2 MP)`, then `4032 × 3024`;
   Color `Display P3 · 8-bit, alpha`, then `Display P3 · 8-bit`, then `Display P3`;
-  Camera with its lens, then the camera;
+  Focal Length with its equivalent, then the length; White Balance with its light, then the balance; a RAW's Previews, `Embedded JPEG 8192 × 5464 · RAW`, then `JPEG 8192 × 5464 · RAW`;
   Available with what is purgeable, then the space;
   From the site, the whole address in its tooltip and its Copy.
   A disk's Sharing & Permissions has no Edit…: it says whether the disk respects ownership, and only where it does Owner, Group and Everyone (the owner, 2026-11-26: the startup disk is the system's, owned by root on a disk that can only be read, so Edit… led to a popover that changes nothing and looked dangerous; a disk that ignores ownership gives its owner and mode no say).

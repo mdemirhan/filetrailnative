@@ -220,7 +220,8 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 - **Activity**: while something runs in the background, a ring at the end of the toolbar's title shows it, filling as a copy, move or delete goes on, with "+2" when more runs or waits;
   a click lists them, the file operation and the folder sizes being measured or waiting, each with Stop.
 - **The Activity list keeps its rows in place** while it is open: one that ended stays where it was, dimmed, saying how it ended, so Stop is never under the wrong row.
-- **The Info panel** shows everything an item has, in sections that fold: its kind, size, place and tags, its dates, who may read and write it, what it is (a picture's size and camera, a movie's length, a document's pages, an app's version and who signed it, a disk's format, a disk image's format and file system), where a download came from, and more.
+- **The Info panel** shows everything an item has, in sections that fold: its kind, size, place and tags, its dates, what it is (a picture's size, camera, lens and exposure, a movie's length, a document's pages, an app's version and who signed it, a disk's format, a disk image's format and file system), who may read and write it, where a download came from, and more.
+  A photo's camera, lens, focal length, exposure, compensation, mode, metering, white balance, flash, when and where it was taken, and the preview a camera RAW holds come right after its dates, and **All Metadata…** lists every field of its EXIF, TIFF, GPS and IPTC, each one to copy.
   A disk image shows its format, file system and capacity, or that it is encrypted, without being opened, and an alias or a link its original.
   Several items are summed up on one line each.
   Every value keeps to one line: point at it to see it whole, and Copy in its right-click menu copies it whole, the exact bytes or a download's full address;

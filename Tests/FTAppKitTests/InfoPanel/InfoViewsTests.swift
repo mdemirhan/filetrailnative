@@ -213,11 +213,11 @@ struct InfoPanelViewTests {
         // More starts folded.
         #expect(
             labels == [
-                "Kind", "Opens with", "Size", "Where", "Created", "Modified", "Last opened", "Added", "Owner", "Group",
-                "Everyone", "Mode", "Lines", "Encoding", "Line endings",
+                "Kind", "Opens with", "Size", "Where", "Created", "Modified", "Last opened", "Added", "Lines",
+                "Encoding", "Line endings", "Owner", "Group", "Everyone", "Mode",
             ])
         let titles = findViews("infoPanel.section.title", in: view).map(fieldText)
-        #expect(titles == ["General", "Dates", "Sharing & Permissions", "Text", "More"])
+        #expect(titles == ["General", "Dates", "Text", "Sharing & Permissions", "More"])
         #expect(findViews("infoPanel.row.value", in: view).map(fieldText).contains("644 · rw-r--r--"))
     }
 
@@ -312,9 +312,9 @@ struct InfoPanelViewTests {
             wantsSpinner: false)
     }
 
-    /// The tops of the rows every item has: General, Dates and Sharing & Permissions.
+    /// The tops of the rows every item has in the same places: General and Dates, before the section of what it is.
     func rowTops(_ view: NSView) -> [Double] {
-        Array(findViews("infoPanel.row.label", in: view).map { Double($0.frame.minY) }.prefix(12))
+        Array(findViews("infoPanel.row.label", in: view).map { Double($0.frame.minY) }.prefix(8))
     }
 
     // Every row is in the same place for an unmeasured folder, a measured one and a file.

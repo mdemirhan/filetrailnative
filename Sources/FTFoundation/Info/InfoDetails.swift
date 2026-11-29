@@ -98,28 +98,54 @@ public struct InfoDetails: Equatable, Sendable {
         }
     }
 
+    /// A picture's header and its EXIF: each nil where the file doesn't say.
     public struct Image: Equatable, Sendable {
         public var width: Int?
         public var height: Int?
-        public var dpi: Double?
         public var colorProfile: String?
         public var colorModel: String?
         public var bitsPerChannel: Int?
         public var hasAlpha: Bool?
         public var camera: String?
         public var lens: String?
+        /// In millimetres, and what it would be on a 35 mm frame.
+        public var focalLength: Double?
+        public var focalLength35mm: Double?
         public var exposureSeconds: Double?
         public var fNumber: Double?
         public var iso: Int?
-        public var flash: Bool?
-        public var focalLength35mm: Double?
+        /// Exposure compensation, in EV.
+        public var exposureBias: Double?
+        /// EXIF's ExposureProgram, MeteringMode, WhiteBalance and LightSource codes, and its Flash bits.
+        public var exposureProgram: Int?
+        public var meteringMode: Int?
+        public var whiteBalance: Int?
+        public var lightSource: Int?
+        public var flash: Int?
         public var taken: Date?
         public var latitude: Double?
         public var longitude: Double?
+        /// A camera RAW, whose picture is rendered from its sensor's data.
+        public var isRaw = false
+        /// The largest picture the file keeps beside its own: a RAW's embedded JPEG, a JPEG's or a HEIC's thumbnail.
+        public var embedded: Size?
+        /// ImageIO read the file's own header, so All Metadata… has its fields to list; not for what Spotlight said
+        /// of a file kept only in the cloud, or of one ImageIO can't read.
+        public var readFromFile = false
 
         public init() {}
 
         public var isEmpty: Bool { self == Image() }
+
+        public struct Size: Equatable, Sendable {
+            public var width: Int
+            public var height: Int
+
+            public init(width: Int, height: Int) {
+                self.width = width
+                self.height = height
+            }
+        }
     }
 
     public struct Media: Equatable, Sendable {
