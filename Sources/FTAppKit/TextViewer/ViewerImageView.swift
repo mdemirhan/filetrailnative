@@ -295,6 +295,9 @@ final class ViewerImageView: NSScrollView {
     /// An arrow held or let go moves the picture now.
     var isGliding: Bool { keyScroller.isMoving }
 
+    /// The picture stops where it is.
+    func stopGliding() { keyScroller.stop() }
+
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         if newWindow == nil {
             keyScroller.stop()
@@ -377,21 +380,35 @@ private final class PictureCanvas: NSView {
         set { marksLayer.contents = newValue }
     }
 
+    /// The part `rect` of the picture, in its upright pixels from its top left, drawn over that place of it.
     func setDetail(_ picture: DecodedPicture?, rect: CGRect) {
         detailLayer.contents = picture?.image
         detailLayer.preferredDynamicRange = picture?.isHDR == true ? .high : .standard
-        detailLayer.frame = picture == nil ? .zero : rect
+        detailLayer.frame = picture == nil ? .zero : Self.layerRect(of: rect, height: pictureLayer.bounds.height)
         detailRect = picture == nil ? nil : rect
+    }
+
+    /// `rect`, from the picture's top left, as the picture layer places its sublayers: from its foot. The layer is
+    /// flipped against the canvas, which AppKit flips already, so its contents show upright; its sublayers' places
+    /// then run up from its foot. Placed from the top, a part made of the top of the picture was drawn over its foot,
+    /// and one made of a place scrolled to stayed over another, a band of the picture shown twice.
+    static func layerRect(of rect: CGRect, height: CGFloat) -> CGRect {
+        CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
     }
 
     /// The layers at the picture's size, turned about its middle.
     func layOut(pixelSize: CGSize, rotation: PictureRotation) {
         pictureLayer.bounds = CGRect(origin: .zero, size: pixelSize)
         pictureLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
-        pictureLayer.setAffineTransform(CGAffineTransform(rotationAngle: rotation.radians))
+        // The canvas's layer runs down, as AppKit flips a flipped view's: there an angle turns the other way from the
+        // counter-clockwise one the rotation gives, so Rotate Right turns the picture right on screen, as the part
+        // shown is found for (`uprightRect`).
+        pictureLayer.setAffineTransform(CGAffineTransform(rotationAngle: -rotation.radians))
         marksLayer.frame = pictureLayer.bounds
-        // The picture's own places are from its top left, as the parts made of it are.
+        // Flipped against the canvas, which AppKit flips already, so its contents show upright; the parts made of it
+        // are placed for that (`layerRect`), at its size now.
         pictureLayer.isGeometryFlipped = true
+        if let detailRect { detailLayer.frame = Self.layerRect(of: detailRect, height: pixelSize.height) }
     }
 
     /// `rect` of the canvas, in the picture's upright pixels from its top left.
