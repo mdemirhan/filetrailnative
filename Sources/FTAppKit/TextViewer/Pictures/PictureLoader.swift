@@ -351,13 +351,19 @@ final class PictureLoader {
         }
     }
 
+    /// How many may run at once, the work for files stepped past among them: `atOnce`, and room for the file shown
+    /// beside two of those, whose work can't be stopped. Holding → would otherwise begin one for each file stepped
+    /// past, all running side by side.
+    var mostRunning: Int { atOnce + 2 }
+
     /// The file shown's work first, then the rest in the order asked, each as soon as it may start: while there is
     /// room for it, and for a RAW's rendering while no other RAW is rendered and the file shown waits for no
-    /// rendering of its own.
+    /// rendering of its own. The file shown's work waiting for room stays first, and is taken back if it is stepped
+    /// past before it begins (`keep(only:)`).
     private func nextJob() -> Int? {
         let shownBusy = running.filter { !$0.ahead }.count
         func mayStart(_ job: Job) -> Bool {
-            guard (job.ahead ? running.count : shownBusy) < atOnce else { return false }
+            guard (job.ahead ? running.count : shownBusy) < atOnce, running.count < mostRunning else { return false }
             guard job.step == .render else { return true }
             guard !rendersRaw, partsWaiting.isEmpty else { return false }
             return !job.ahead || job.path == shown || !shownAwaitsRendering

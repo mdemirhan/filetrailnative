@@ -359,6 +359,48 @@ private final class Order: @unchecked Sendable {
         #expect(!pictures.main.versions.isUnreadable)
     }
 
+    // Holding → steps faster than pictures are made: each file landed on begins at once, but the work begun for those
+    // stepped past, which runs to its end, never piles up past the room the file shown and those ahead have.
+    @Test func steppingFastDoesntPileUpWorkForFilesSteppedPast() async throws {
+        let order = Order()
+        let work: PictureLoader.Work = { _, path, _, kept in
+            order.begin(path)
+            // A large picture's decoding: the processor kept busy a quarter of a second.
+            let until = Date().addingTimeInterval(0.25)
+            var spin = 0.0
+            while Date() < until { spin += sin(spin) }
+            order.end()
+            var made = kept
+            made.headerTried = true
+            made.renderTried = spin.isNaN
+            return made
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        let paths = (0..<40).map { "/\($0).jpg" }
+        var token: Int?
+        var shown: String?
+        // Thirty steps a second, as a key held repeats; each takes back the work not begun for those left behind.
+        for path in paths {
+            if let shown { loader.stopListening(shown, token) }
+            token = loader.load(path, wants: wants(), ahead: false) { _ in }
+            shown = path
+            loader.keep(only: [path])
+            try await Task.sleep(for: .milliseconds(33))
+        }
+        let landed = Date()
+        let last = try #require(paths.last)
+        #expect(await waitUntil { loader.versions(of: last) != nil })
+        let waited = Date().timeIntervalSince(landed)
+        #expect(await waitUntil { loader.workCount == 0 })
+        print(
+            "Stepping 40 files at 30 a second: \(order.mostAtOnce) at once at most, \(order.begun.count) begun, the last made \(Int(waited * 1000)) ms after landing"
+        )
+        #expect(order.mostAtOnce <= loader.atOnce + 2, "\(order.mostAtOnce) at once")
+        #expect(order.begun.count < paths.count, "\(order.begun.count) begun")
+        #expect(order.begun.last == last)
+        loader.stopListening(last, token)
+    }
+
     // RAWs are rendered one at a time, the file shown's first, and a file far ahead asks for its embedded JPEG only:
     // its RAW isn't rendered ahead.
     @Test func rawsAreRenderedOneAtATimeTheFileShownsFirst() async throws {
