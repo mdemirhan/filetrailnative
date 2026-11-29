@@ -550,7 +550,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let lookup = paths.isEmpty ? [:] : rowsByPath
             setSelection(ContentSelection.of(paths.filter { lookup[DiskPath($0)] != nil }), notify: true)
         } else {
-            resanitizeSelection(previousPaths: sameFolder ? orderBefore ?? previousPaths : previousPaths)
+            // A selected item that changed on disk (another app's tags) and that the bar's filters now hide leaves the
+            // selection, as one the filters come to hide does; one selected outside the filter on purpose (renamed,
+            // pasted) and unchanged stays.
+            let changedOutOfSight =
+                sameFolder && paneFilters.isFiltering
+                && selectedHidden(among: changedPaths.map { Set($0.map(DiskPath.init)) })
+            resanitizeSelection(
+                previousPaths: sameFolder ? orderBefore ?? previousPaths : previousPaths,
+                keepingHidden: !changedOutOfSight)
         }
         closeRenameIfItemLeft()
         // Other groups are another order, whose rows are all drawn again.
@@ -2263,7 +2271,16 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             any = true
         }
         guard any, searchDisplay == nil, !paneFilters.chosenIDs(.tags).isEmpty else { return }
-        filterChanged(.kept(previousPaths: entryPaths))
+        // What its new tags hide leaves the selection, so no key acts on an item out of sight (Tags…, the colors).
+        filterChanged(.keptWhereShown(previousPaths: entryPaths))
+    }
+
+    /// Whether a selected item the list doesn't show is among `changed` (nil: every item changed).
+    private func selectedHidden(among changed: Set<DiskPath>?) -> Bool {
+        selection.paths.contains { path in
+            let key = DiskPath(path)
+            return position(of: path) == nil && rowsByPath[key] != nil && changed.map { $0.contains(key) } ?? true
+        }
     }
 
     // MARK: Folder sizes

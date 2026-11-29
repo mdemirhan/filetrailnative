@@ -211,6 +211,32 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // Showing only items without tags, items tagged another way than a tag key (Tags…, the colors) leave the list
+        // and the selection with it, so Move to Trash can't act on them out of sight.
+        @Test func itemsTaggedByTagsLeaveTheSelectionAsTheyLeaveTheList() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = try harness.makeFolder(named: "Picks", files: 0)
+            for name in ["a.txt", "b.txt", "c.txt"] {
+                try "x".write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8)
+            }
+            let tab = try await harness.open(folder.path)
+            tab.content.focusList()
+            #expect(await waitUntil { tab.content.entries.count == 3 })
+            tab.perform(.toggleFilterBar)
+            #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
+            tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
+            let paths = tab.content.entries.map(\.path)
+            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            let tagged = Array(paths.prefix(2))
+            tab.content.select(paths: tagged)
+            for path in tagged { try FinderTags.write([FinderTag(name: "Green", color: .green)], to: path) }
+            tab.content.tagsChanged(tagged)
+            #expect(await waitUntil { tab.content.entries.map(\.path) == [paths[2]] })
+            #expect(tab.content.selection.paths.allSatisfy { !tagged.contains($0) })
+            #expect(!tab.canPerform(.trashSelection))
+            await harness.close()
+        }
+
         // In a folder of files only, showing those without tags: every one tagged at once leaves nothing shown after
         // or before them, and the list lets go of them, so nothing out of sight is left for ⌘⌫ or another key.
         @Test func everyItemTheFiltersComeToHideIsLetGo() async throws {
