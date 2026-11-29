@@ -393,14 +393,18 @@ public final class LinkButton: TextControl {
         }
     }
 
+    /// Dimmed, it is the tertiary text color and isn't underlined under the pointer.
+    public override var isEnabled: Bool {
+        didSet { applyStyle() }
+    }
+
     private func applyStyle() {
         let font = ThemeFonts.sans(fontSize)
-        var attributes: [NSAttributedString.Key: Any] = [
-            .font: font, .foregroundColor: NSColor(theme.accent.solid),
-        ]
-        if super.isHovering { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        let color = isEnabled ? NSColor(theme.accent.solid) : NSColor.tertiaryLabelColor
+        var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+        if super.isHovering, isEnabled { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
         self.font = font
-        textColor = NSColor(theme.accent.solid)
+        textColor = color
         attributedStringValue = NSAttributedString(string: stringValue, attributes: attributes)
     }
 

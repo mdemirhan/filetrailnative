@@ -195,7 +195,7 @@ extension ExplorerWindowlessTests {
             try await openResult(place)
             // In the folder, a filter switched to Contains in its bar.
             content.applyFilterKey(.type("x"))
-            content.container.filterBar.modes.press(.contains)
+            content.container.filterBar.chooseMode(.contains)
             #expect(place.tab.preferences.listFilterMatch == .contains)
             #expect(content.filterMode == .contains)
 

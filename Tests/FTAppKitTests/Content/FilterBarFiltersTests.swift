@@ -1,0 +1,245 @@
+// The filter bar's filters in a pane: a name added stays in every folder, typing opens the bar and its end closes it,
+// hiding keeps the choices, the menus list the whole folder and count what choosing would leave
+import AppKit
+import FTFileSystem
+import FTFoundation
+import Foundation
+import Testing
+
+@testable import FTAppKit
+
+extension ExplorerWindowlessTests {
+    @MainActor
+    @Suite struct FilterBarFiltersTests {
+        /// Desk: two screenshots, a note and Projects (a screenshot, a plan and Archive).
+        private func desk(_ harness: ExplorerHarness) throws -> String {
+            let desk = harness.folder.url.appendingPathComponent("Desk")
+            let projects = desk.appendingPathComponent("Projects")
+            try FileManager.default.createDirectory(
+                at: projects.appendingPathComponent("Archive"), withIntermediateDirectories: true)
+            for (folder, name) in [
+                (desk, "Screenshot 09.12.png"), (desk, "Screenshot 10.02.png"), (desk, "notes.md"),
+                (projects, "Screenshot 11.31.png"), (projects, "plan.md"),
+            ] {
+                try "x".write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8)
+            }
+            let path = desk.path
+            guard let resolved = realpath(path, nil) else { return path }
+            defer { free(resolved) }
+            return String(cString: resolved)
+        }
+
+        private func names(_ tab: MainWindowController) -> [String] { tab.content.entries.map(\.name) }
+
+        private func type(_ text: String, _ content: ContentPaneController) {
+            for letter in text { content.applyFilterKey(.type(String(letter))) }
+        }
+
+        private func arrived(_ pane: BrowserPane) async {
+            #expect(await waitUntil { pane.loaded && pane.hasShownFolder && !pane.isNavigating })
+            await settle()
+        }
+
+        private func rows(_ tab: MainWindowController, _ group: FilterGroup) -> [String: Int] {
+            Dictionary(uniqueKeysWithValues: tab.content.filterMenuRows(group).map { ($0.value.title, $0.count) })
+        }
+
+        @Test func addingTheNameTypedKeepsWhatIsOnScreenAndTheBar() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open(try desk(harness))
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            #expect(!tab.canPerform(.togglePinFilter))
+            #expect(!tab.content.container.filterBar.isShowingFilter)
+
+            type("scr", tab.content)
+            #expect(names(tab) == ["Screenshot 09.12.png", "Screenshot 10.02.png"])
+            #expect(tab.canPerform(.togglePinFilter))
+            #expect(tab.content.container.filterBar.isShowingFilter)
+
+            tab.perform(.togglePinFilter)
+            #expect(tab.content.paneFilters.names == [NameFilter(text: "scr", mode: .fuzzy)])
+            #expect(tab.content.filter.isEmpty)
+            // The name matches folders as it did while typed: nothing on screen changes.
+            #expect(names(tab) == ["Screenshot 09.12.png", "Screenshot 10.02.png"])
+            #expect(tab.menuState.filterBarShown)
+            #expect(tab.content.container.filterBar.isShowingFilter)
+            // Esc has no name to clear and leaves the bar's filters.
+            tab.content.applyFilterKey(.clear)
+            #expect(names(tab).count == 2)
+        }
+
+        @Test func typingOpensTheBarAndItsEndClosesItUnlessSomethingIsChosen() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open(try desk(harness))
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            let bar = tab.content.container.filterBar
+
+            type("n", tab.content)
+            #expect(bar.isShowingFilter)
+            tab.content.applyFilterKey(.clear)
+            #expect(!bar.isShowingFilter)
+            type("n", tab.content)
+            tab.content.applyFilterKey(.erase)
+            #expect(!bar.isShowingFilter)
+
+            // Text chosen in Kind, then the bar hidden: nothing filters, and the choice is kept.
+            tab.perform(.toggleFilterBar)
+            #expect(bar.isShowingFilter)
+            tab.content.toggleFilterValue(FilterValue.kind(.text).id, in: .kind)
+            #expect(names(tab) == ["notes.md"])
+            tab.perform(.toggleFilterBar)
+            #expect(!bar.isShowingFilter)
+            #expect(names(tab).count == 4)
+            #expect(tab.content.paneFilters.hasChoices)
+
+            // Typing brings the bar back with its choice on, and it stays when the name ends.
+            type("n", tab.content)
+            #expect(bar.isShowingFilter)
+            #expect(names(tab) == ["notes.md"])
+            tab.content.applyFilterKey(.clear)
+            #expect(bar.isShowingFilter)
+            #expect(names(tab) == ["notes.md"])
+        }
+
+        @Test func aNameAddedFollowsThePaneAndATypedOneEndsWithItsFolder() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let path = try desk(harness)
+            let tab = try await harness.open(path)
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            type("scr", tab.content)
+            tab.perform(.togglePinFilter)
+
+            await tab.activePane.navigate(to: path + "/Projects", cause: .command)
+            #expect(tab.content.paneFilters.names.first?.text == "scr")
+            // Archive's name doesn't match: a name filters folders too.
+            #expect(names(tab) == ["Screenshot 11.31.png"])
+
+            tab.perform(.goBack)
+            await arrived(tab.activePane)
+            #expect(tab.shownFolderPath == path)
+            #expect(names(tab) == ["Screenshot 09.12.png", "Screenshot 10.02.png"])
+
+            // A name typed and not added ends with its folder, and the bar typing opened goes with it.
+            tab.perform(.clearFilters)
+            tab.perform(.toggleFilterBar)
+            #expect(!tab.content.container.filterBar.isShowingFilter)
+            type("scr", tab.content)
+            await tab.activePane.navigate(to: path + "/Projects", cause: .command)
+            #expect(tab.content.filter.isEmpty)
+            #expect(!tab.content.container.filterBar.isShowingFilter)
+            #expect(names(tab).count == 3)
+        }
+
+        @Test func eachPaneHasItsOwnBar() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let path = try desk(harness)
+            let tab = try await harness.open(path)
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            let left = tab.activePane
+            type("scr", left.content)
+            tab.perform(.togglePinFilter)
+
+            let right = tab.openSecondPane(at: path)
+            await arrived(right)
+            harness.layout(tab)
+            #expect(right.content.paneFilters == PaneFilters())
+            #expect(right.content.entries.count == 4)
+
+            tab.perform(.swapPanes)
+            #expect(tab.panes.first === right)
+            #expect(left.content.paneFilters.names.first?.text == "scr")
+            tab.focusPane(right)
+            #expect(!tab.menuState.filterBarShown)
+            #expect(!tab.canPerform(.togglePinFilter))
+            #expect(!tab.canPerform(.clearFilters))
+            tab.focusPane(left)
+            #expect(tab.menuState.filterBarShown)
+            #expect(tab.canPerform(.clearFilters))
+        }
+
+        // An item the bar hides that is to be shown (selected here) hides the bar's filters, kept; shown again, they
+        // hide it, and it leaves the selection.
+        @Test func showingAnItemTheBarHidesHidesTheBarAndShowingItAgainLetsGoOfIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let path = try desk(harness)
+            let tab = try await harness.open(path)
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            type("scr", tab.content)
+            tab.perform(.togglePinFilter)
+
+            tab.content.select(paths: [path + "/notes.md"])
+            #expect(!tab.content.paneFilters.isShown)
+            #expect(tab.content.paneFilters.hasChoices)
+            #expect(tab.content.selection.paths == [path + "/notes.md"])
+            #expect(names(tab).count == 4)
+
+            tab.perform(.toggleFilterBar)
+            #expect(names(tab).count == 2)
+            #expect(tab.content.selection.paths.isEmpty)
+
+            tab.perform(.clearFilters)
+            #expect(!tab.content.paneFilters.hasChoices)
+            #expect(tab.content.container.filterBar.isShowingFilter)
+            #expect(names(tab).count == 4)
+        }
+
+        @Test func theMenusListTheWholeFolderAndCountWhatChoosingWouldLeave() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open(try desk(harness))
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            tab.perform(.toggleFilterBar)
+            #expect(rows(tab, .kind) == ["Folders": 1, "Pictures": 2, "Text": 1])
+            #expect(tab.content.filterMenuRows(.fileExtension).map(\.value.title) == ["md", "png"])
+            #expect(rows(tab, .date) == ["Today": 3])
+
+            // A name typed changes the counts, not which values are listed.
+            type("scr", tab.content)
+            #expect(rows(tab, .kind) == ["Folders": 0, "Pictures": 2, "Text": 0])
+
+            // A value chosen in a folder that has none is listed, with no items.
+            tab.content.applyFilterKey(.clear)
+            tab.content.toggleFilterValue(FilterValue.fileExtension("pdf").id, in: .fileExtension)
+            let missing = tab.content.filterMenuRows(.fileExtension).last
+            #expect(missing?.isMissing == true && missing?.isChosen == true && missing?.count == 0)
+            #expect(names(tab) == ["Projects"])
+        }
+
+        @Test func theFolderIsReadWithItsTagsWhileTheBarShows() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let path = try desk(harness)
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: path + "/notes.md")
+            try FinderTags.write([FinderTag(name: "Work", color: nil)], to: path + "/Screenshot 09.12.png")
+            let tab = try await harness.open(path)
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            #expect(tab.content.listed.allSatisfy { $0.tagNames == nil })
+
+            tab.perform(.toggleFilterBar)
+            #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
+            #expect(rows(tab, .tags) == ["Work": 1, "Red": 1, "No Tags": 1])
+            tab.content.toggleFilterValue(FilterValue.tag("Red").id, in: .tags)
+            // Projects shows: only a name and Kind hide folders.
+            #expect(names(tab) == ["Projects", "notes.md"])
+        }
+
+        @Test func duplicateTabKeepsTheBarAndANewTabStartsWithout() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let path = try desk(harness)
+            let tab = try await harness.open(path)
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            type("scr", tab.content)
+            tab.perform(.togglePinFilter)
+
+            #expect(tab.activePane.liveView?.paneFilters?.names.first?.text == "scr")
+            let snapshot = tab.snapshot
+            #expect(ExplorerTabs.newTab(from: snapshot).view?.paneFilters == nil)
+        }
+    }
+}

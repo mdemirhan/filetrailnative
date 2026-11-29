@@ -104,8 +104,10 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     public var ejectTargetPath: String?
     /// Which of View ▸ Make Bigger, Make Smaller and Default Size would change the view on screen (nil: all of them).
     public var viewSizeSteps: ViewSize.Steps?
-    /// View ▸ Pin Filter can act: a filter is typed in the folder, or one is pinned (nil: it can).
+    /// View ▸ Add Name to Filters can act: a name is typed in the folder (nil: it can).
     public var filterPinnable: Bool?
+    /// View ▸ Clear Filters can act: the filter bar has a name or a value chosen, or a name is typed (nil: it can).
+    public var filtersClearable: Bool?
     /// The folder's view (nil: every Folder View command can act).
     public var folderView: FolderViewCommandState?
     /// The active pane shows a file in place of its folder (Open in Viewer): what acts on the folder or its items
@@ -131,7 +133,7 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
         otherPaneFolder: String? = nil, trashPath: String? = nil,
         homePath: String? = nil,
         trashIsEmpty: Bool? = nil, ejectTargetPath: String? = nil, trashIsFavorite: Bool = false,
-        viewSizeSteps: ViewSize.Steps? = nil, filterPinnable: Bool? = nil,
+        viewSizeSteps: ViewSize.Steps? = nil, filterPinnable: Bool? = nil, filtersClearable: Bool? = nil,
         systemClipboard: PasteAsFileChoice? = nil, folderView: FolderViewCommandState? = nil
     ) {
         self.shortcutContext = shortcutContext
@@ -162,6 +164,7 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
         self.trashIsFavorite = trashIsFavorite
         self.viewSizeSteps = viewSizeSteps
         self.filterPinnable = filterPinnable
+        self.filtersClearable = filtersClearable
         self.systemClipboard = systemClipboard
         self.folderView = folderView
     }
@@ -392,7 +395,8 @@ public enum CommandAvailability {
             .showAddedColumn, .showLastOpenedColumn, .showPermissionsColumn, .showTagsColumn, .showFolderColumn,
             .rememberFolderView, .updateFolderView,
             .revertFolderView,
-            .folderViewOptions, .resetFolderView, .togglePinFilter, .focusFileSearch, .showLastSearchResults,
+            .folderViewOptions, .resetFolderView, .togglePinFilter, .toggleFilterBar, .clearFilters, .focusFileSearch,
+            .showLastSearchResults,
             .advancedSearch, .clearSearchConditions,
             .refreshOrApplySearchSort, .newFolder, .newTextFile, .pasteSelection, .pasteAsFile, .moveItemsHere,
             .calculateSize, .showFolderInOtherPane, .copyToOtherPane, .moveToOtherPane,
@@ -600,6 +604,11 @@ public enum CommandAvailability {
             return !context.isSearchMode
         case .togglePinFilter:
             return context.filterPinnable != false
+        // The bar's filters narrow a folder; search results keep their own field for now.
+        case .toggleFilterBar:
+            return !context.isSearchMode
+        case .clearFilters:
+            return context.filtersClearable != false
         // A folder's columns, or search results' own while they show: Folder is theirs alone.
         case .showModifiedColumn, .showSizeColumn, .showKindColumn, .showCreatedColumn, .showAddedColumn,
             .showLastOpenedColumn, .showPermissionsColumn, .showTagsColumn:

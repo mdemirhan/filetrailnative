@@ -1471,8 +1471,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             self?.renameNotice(title: WriteStartAction.operation(.rename).failureTitle, message: refusal)
         }
         content.onSearchSubfolders = { [weak self] in self?.focusFileSearch() }
-        // Pin Filter follows the filter typed, cleared or pinned.
+        // The View menu's filter items follow the name typed and the bar's filters.
         content.onFilterStateChanged = { [weak self] in self?.notify(.commands) }
+        // The tab keeps the bar; a bar on screen has the folder read again for its items' tags, which only it needs.
+        content.onFilterBarShownChanged = { [weak self] _ in
+            guard let self else { return }
+            self.group?.tabChanged(self)
+        }
+        content.onNeedsTagNames = { [weak pane] in pane?.readAgain() }
         // The chip switches the view on screen and its filter, and makes its mode the one new views start with.
         content.onToggleFilterMode = { [weak self, weak pane] in
             guard let self, let pane else { return }
@@ -1757,7 +1763,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             hiddenFilesShown: includeHidden,
             folderTreeOpen: panels?.folderTreeOpen ?? true, infoPanelOpen: infoPanelShown,
             infoRowOpen: panels?.detailRowOpen ?? false, twoPanesShown: showsTwoPanes,
-            filterPinned: content.pinnedFilter != nil,
+            filterBarShown: content.filterBarShows,
             favoriteIsSet: favoriteTargetPath.map { sidebar.isFavorite($0) } ?? false,
             textEditing: isTextFieldEditing,
             pasteAsFileKind: context.systemClipboard?.kind,
@@ -1969,7 +1975,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// Un-maximize goes back to the window's normal frame, from any tab (`ExplorerTabGroup.unzoomFrame`).
     func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool {
-        guard let normal = group?.unzoomFrame(for: window, toward: newFrame) else { return true }
+        guard let normal = group?.unzoomFrame(for: window, toward: newFrame) else {
+            group?.willZoom(window, to: newFrame)
+            return true
+        }
+        group?.willZoom(window, to: normal)
         window.setFrame(normal, display: true, animate: window.isVisible)
         return false
     }
@@ -2152,6 +2162,10 @@ extension MainWindowController: ExplorerWindowHandle {
             }
         case .togglePinFilter:
             content.togglePin()
+        case .toggleFilterBar:
+            content.toggleFilterBar()
+        case .clearFilters:
+            content.clearFilters()
         // Search results have columns of their own, the pane's, Folder among them: a folder's aren't changed from
         // there, nor theirs from a folder.
         case .showFolderColumn, .showModifiedColumn, .showSizeColumn, .showKindColumn, .showCreatedColumn,
@@ -2440,6 +2454,7 @@ extension MainWindowController: ExplorerWindowContext {
             trashIsEmpty: trashIsEmpty, ejectTargetPath: ejectTargetPath,
             trashIsFavorite: sidebar.isFavorite(FavoriteLabel.trashPath(homePath: home)),
             viewSizeSteps: content.viewSize?.steps ?? .unavailable, filterPinnable: content.canTogglePin,
+            filtersClearable: content.canClearFilters,
             // While a text field has the keyboard, what is on the clipboard is for it.
             systemClipboard: isTextFieldEditing ? nil : systemClipboard.choice,
             folderView: FolderViewCommandState(

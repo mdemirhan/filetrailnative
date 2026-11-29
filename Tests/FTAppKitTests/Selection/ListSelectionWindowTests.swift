@@ -228,7 +228,7 @@ extension ExplorerWindowlessTests {
             #expect(list.rowNames == ["my doc.txt"])
             #expect(fake.presented == 0)
             let bar = tab.content.container.filterBar
-            bar.frame.size.width = 600
+            bar.frame.size.width = 900
             bar.layoutSubtreeIfNeeded()
             #expect(bar.showsSpaceHint)
             // Too narrow for it, the hint gives way to the text.
@@ -247,7 +247,7 @@ extension ExplorerWindowlessTests {
             tab.content.shortcutsProvider = { ShortcutCommands.resolve(unassigned) }
             list.key("Space")
             #expect(tab.content.filter == "my d ")
-            bar.frame.size.width = 600
+            bar.frame.size.width = 900
             bar.layoutSubtreeIfNeeded()
             #expect(!bar.showsSpaceHint)
             list.key("Backspace")
@@ -259,7 +259,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.container.stateView.kind == .noMatches(query: "my dzzz"))
             #expect(identified("list.header", in: tab.content.container).isEmpty)
             #expect(tab.content.container.topInset == 0)
-            let clear = try #require(identified("listFilter.clear", in: tab.content.container).first as? ClearButton)
+            let clear = try #require(identified("listFilter.clear", in: tab.content.container).first as? LinkButton)
             clear.perform()
             #expect(tab.content.filter.isEmpty)
             #expect(list.rowNames.count == 5)

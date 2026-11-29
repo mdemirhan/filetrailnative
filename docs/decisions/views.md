@@ -239,7 +239,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Before (until 2026-11-28): a sixteenth of the memory, at most 1 GB, 500 previews at most, and all of it dropped whenever memory was short.
     The share was halved on purpose (the owner, 2026-11-28): a 16 GB Mac keeps 512 MB instead of 1 GB, and those let go come back from Quick Look's cache on disk.
     Quick Look's own disk cache is left alone.
-  - Dropped: a triage mode with single-letter keys, kind chips in the filter, Trash Others on Page, retake groups, copying an image or its text, renaming from the text in a picture, live previews, a magnifier while ⌥ is held.
+  - Dropped: a triage mode with single-letter keys (tag keys with ⌥ do it, in every view), kind chips in the filter (back as the filter bar's Kind, in every view: "The filter bar is across the top of the pane"), Trash Others on Page, retake groups, copying an image or its text, renaming from the text in a picture, live previews, a magnifier while ⌥ is held.
 
 ## The viewer
 

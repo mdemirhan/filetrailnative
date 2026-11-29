@@ -247,7 +247,8 @@ enum ExplorerListing {
     /// their own paths (the Trash of each disk); one that can't be read has nothing to add.
     static func snapshot(
         path: String, includeHidden: Bool, sortBy: DirectorySortKey, sortDirection: SortDirection,
-        foldersFirst: Bool, groupRead: DirectoryGroupRead = .none, alsoListing: [String] = [],
+        foldersFirst: Bool, groupRead: DirectoryGroupRead = .none, tagNames readsTagNames: Bool = false,
+        alsoListing: [String] = [],
         trash: TrashFolders? = nil,
         _ fileSystem: any ExplorerFileSystem, kinds: KindLabeler, order: NameOrder
     ) throws -> DirectorySnapshot {
@@ -321,11 +322,15 @@ enum ExplorerListing {
                     entry.tagColors = fileSystem.tagColors(entryPath)
                     tagsLeft -= 1
                 }
-                // Not in the folder read: one look at each item, only while sorted or grouped by them; its names A to Z,
-                // so items with the same tags sit together whatever order they were put on in.
+                // Not in the folder read: one look at each item, only while sorted or grouped by them or the filter bar
+                // shows; its names A to Z, so items with the same tags sit together whatever order they were put on in.
                 let names =
-                    sortBy == .tags || groupRead == .tags
+                    sortBy == .tags || groupRead == .tags || readsTagNames
                     ? TagNameList.sorted(fileSystem.tagNames(entryPath), order: order) : nil
+                if readsTagNames {
+                    entry.tagNames =
+                        names?.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) ?? []
+                }
                 switch groupRead {
                 case .modified: entry.groupTimeMs = stats?.mtimeMs
                 case .created: entry.groupTimeMs = stats?.birthtimeMs

@@ -4,8 +4,8 @@ import Foundation
 public enum SelectionLayout {
     /// The filter bar: across the foot of the list it narrows, which ends above it.
     public enum FilterBar {
-        /// 30 tall, its 1 pt top edge included.
-        public static let height = 30.0
+        /// 36 tall, its 1 pt edge included: room for the pane bars' 24 pt controls.
+        public static let height = 36.0
         public static let edgeWidth = 1.0
         /// The gap between the symbol, the text, the count, the modes, the pin and the clear button.
         public static let gap = 8.0

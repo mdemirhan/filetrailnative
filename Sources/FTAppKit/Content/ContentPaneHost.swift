@@ -104,11 +104,6 @@ protocol ContentPaneHost: AnyObject {
     /// Draws the list for a filter typed in a large folder, if that waits for the typing to pause: before a key or a
     /// click acts on what the list shows.
     func applyPendingFilter()
-    /// The filter pinned to the pane, if one is: typing then selects names instead.
-    var pinnedFilter: PinnedListFilter? { get }
-    /// A character typed with the filter pinned selects the first name that starts with the letters typed so far; nil
-    /// (Esc) lets go of them.
-    func typeToSelect(_ text: String?)
     /// Return with an item selected: Open or Rename, as the Return key setting says.
     func pressedReturn()
     /// Tab: the keyboard goes to the other pane.

@@ -13,6 +13,8 @@ enum ContentStateKind: Equatable {
     case empty(text: String)
     /// A filter nothing matches.
     case noMatches(query: String)
+    /// The filter bar's filters leave nothing of the folder: its name, and how many items they hide.
+    case filtersMatchNothing(folder: String, hidden: Int)
     /// Search results with no rows (`SearchResultsState`).
     case search(SearchResultsState)
 }
@@ -134,6 +136,11 @@ final class ContentStateView: NSView {
                 addSubview(push)
                 searchButton = push
             }
+        case .filtersMatchNothing(let folder, let hidden):
+            card.isHidden = false
+            card.borderColor = nil
+            title = text(ContentStateText.filtersMatchNothing(folder: folder), emptyTitle, id: "emptyState.title")
+            line = text(ContentStateText.filtersHide(hidden), quiet, id: "content.state.empty")
         }
         card.applyTheme(theme)
         needsLayout = true
@@ -150,7 +157,7 @@ final class ContentStateView: NSView {
             return
         case .loading, .error, .fullDiskAccess, .search(.searching), .search(.failed):
             layoutCard(width: width)
-        case .noMatches:
+        case .noMatches, .filtersMatchNothing:
             layoutNoMatches(width: width)
         case .empty, .search:
             layoutQuiet(width: width)

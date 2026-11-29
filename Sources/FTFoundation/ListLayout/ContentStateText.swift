@@ -26,6 +26,13 @@ public enum ContentStateText {
 
     public static func noMatches(query: String) -> String { "No items match “\(query)”" }
     public static let noMatchesMessage = "Nothing in this folder has that in its name."
+    /// The filter bar's filters leave nothing of a folder.
+    public static func filtersMatchNothing(folder: String) -> String { "Nothing in “\(folder)” matches the filters" }
+    public static func filtersHide(_ hidden: Int) -> String {
+        let shown =
+            hidden == 1 ? "item is hidden. Clear Filters shows it" : "items are hidden. Clear Filters shows them"
+        return "\(FormatLocale.count(hidden)) \(shown), or ⇧⌘F hides the bar."
+    }
     public static let searchSubfolders = "Search Subfolders"
 }
 

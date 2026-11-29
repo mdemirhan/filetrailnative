@@ -84,8 +84,8 @@ extension ExplorerWindowlessTests {
         }
 
         // The first tab of a window with others, closed and reopened: it is first again, in front, where it was
-        // scrolled, with its pinned filter, its selection and the tree's opened folders.
-        @Test func aReopenedFirstTabComesBackFirstWithItsScrollPinnedFilterAndOpenedBranches() async throws {
+        // scrolled, with its filter bar, its selection and the tree's opened folders.
+        @Test func aReopenedFirstTabComesBackFirstWithItsScrollFilterBarAndOpenedBranches() async throws {
             let harness = try ExplorerHarness.windowless()
             for index in 100..<400 {
                 try "x".write(to: harness.folder.appending("f\(index).txt"), atomically: false, encoding: .utf8)
@@ -94,8 +94,8 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             tab.content.setFilter("f1")
             tab.perform(.togglePinFilter)
-            let pin = try #require(tab.content.pinnedFilter)
-            #expect(pin.query == "f1")
+            let filters = tab.content.paneFilters
+            #expect(filters.names.first?.text == "f1")
             #expect(tab.content.filter.isEmpty)
             let chosen = real(harness, "f150.txt")
             tab.content.select(paths: [chosen])
@@ -124,7 +124,7 @@ extension ExplorerWindowlessTests {
             harness.layout(back)
 
             #expect(back.shownFolderPath == real(harness, ""))
-            #expect(back.content.pinnedFilter == pin)
+            #expect(back.content.paneFilters == filters)
             #expect(back.content.filter.isEmpty)
             #expect(back.content.entries.map(\.path) == shown)
             #expect(back.selectedPaths == [chosen])

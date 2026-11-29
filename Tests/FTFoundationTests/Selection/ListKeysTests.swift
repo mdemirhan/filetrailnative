@@ -69,41 +69,23 @@ struct ContentKeysTests {
 
     private func action(
         _ key: String, code: String = "", meta: Bool = false, ctrl: Bool = false, alt: Bool = false,
-        shift: Bool = false, filter: ListFilterTyping = ListFilterTyping(), entries: Bool = true, selected: Bool = true,
-        pinned: Bool = false
+        shift: Bool = false, filter: ListFilterTyping = ListFilterTyping(), entries: Bool = true, selected: Bool = true
     ) -> ContentKeyAction? {
         ContentKeys.action(
             for: ShortcutKeyEvent(key: key, code: code, metaKey: meta, ctrlKey: ctrl, altKey: alt, shiftKey: shift),
-            shortcuts: shortcuts, filter: filter, hasEntries: entries, hasSelection: selected, pinned: pinned)
+            shortcuts: shortcuts, filter: filter, hasEntries: entries, hasSelection: selected)
     }
 
-    @Test func withThePinTypingSelectsNamesAndLeavesTheFilterAlone() {
-        #expect(action("s", code: "KeyS", pinned: true) == .typeToSelect("s"))
-        #expect(action("S", code: "KeyS", shift: true, pinned: true) == .typeToSelect("S"))
-        // Esc lets go of the letters; Backspace and ⌥⌫ have nothing to take back.
-        #expect(action("Escape", code: "Escape", pinned: true) == .typeToSelect(nil))
-        #expect(action("Backspace", code: "Backspace", pinned: true) == nil)
-        #expect(action("Backspace", code: "Backspace", alt: true, pinned: true) == nil)
-        // Space stays Open in Viewer, the arrows move, and ⌘ with a letter is still its command.
-        #expect(action(" ", code: "Space", pinned: true) == .command(.viewFile))
-        #expect(action("ArrowDown", code: "ArrowDown", pinned: true) == .move(.down, extend: false))
-        #expect(action("t", code: "KeyT", meta: true, pinned: true) == .command(.newTab))
-    }
-
-    // Over search results the results' own field may hold a filter while one is pinned: the list's keys leave that
-    // text alone too.
-    @Test func withThePinTheKeysLeaveTheResultsFilterAlone() {
+    // A name typed is always the typed filter's: a name kept as a filter is in the filter bar, and leaves typing alone.
+    @Test func typingFiltersAndSpaceKeepsItsCommand() {
+        #expect(action("s", code: "KeyS") == .filter(.type("s")))
         var typed = ListFilterTyping()
         typed.set("rep")
         #expect(action("Backspace", code: "Backspace", filter: typed) == .filter(.erase))
-        #expect(action("Backspace", code: "Backspace", filter: typed, pinned: true) == nil)
-        #expect(action("Backspace", code: "Backspace", alt: true, filter: typed, pinned: true) == nil)
-        #expect(action("Escape", code: "Escape", filter: typed, pinned: true) == .typeToSelect(nil))
-        #expect(action("s", code: "KeyS", filter: typed, pinned: true) == .typeToSelect("s"))
-        // Space is Open in Viewer and ⇧Space types into the field's text; with the pin both leave the text alone.
+        #expect(action("Escape", code: "Escape", filter: typed) == .filter(.clear))
+        // Space is Open in Viewer and ⇧Space types into the filter.
         #expect(action(" ", code: "Space", filter: typed) == .command(.viewFile))
         #expect(action(" ", code: "Space", shift: true, filter: typed) == .filter(.type(" ")))
-        #expect(action(" ", code: "Space", filter: typed, pinned: true) == .command(.viewFile))
     }
 
     @Test func arrowsHomeAndEndMoveTheSelectionAndShiftExtendsIt() {

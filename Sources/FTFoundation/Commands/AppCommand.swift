@@ -145,6 +145,8 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case resetFolderView
     case manageFolderViews
     case togglePinFilter
+    case toggleFilterBar
+    case clearFilters
     case goBack
     case goForward
     case goEnclosingFolder

@@ -238,6 +238,9 @@ extension ExplorerWindowlessTests {
             #expect(list.selectedNames == ["Readme.md"])
             let bar = try #require(shown("listFilter", tab).first)
             #expect(!bar.isHidden)
+            // Wide enough for the count, which gives way early in a narrow pane.
+            bar.frame.size.width = 900
+            bar.layoutSubtreeIfNeeded()
             let count = identified("listFilter.count", in: bar).compactMap { ($0 as? NSTextField)?.stringValue }
             #expect(count == ["2 of 5"])
             #expect(tab.content.filter == "re")

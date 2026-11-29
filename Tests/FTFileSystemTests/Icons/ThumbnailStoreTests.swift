@@ -971,17 +971,19 @@ private func request(
     @Test func keepsTheMostRecentlyUsedWithinTheBudget() async {
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1:1", unchanged: false, picture: picture()) }
         let queue = ThumbnailLoadQueue()
-        // Room for 500 pictures of 4 by 4 pixels.
+        // Room for 50 pictures of 4 by 4 pixels.
         let store = ThumbnailStore(
-            provider: provider, queue: queue, memoryLimit: 500 * 4 * 4 * 4, pressure: MemoryPressure())
+            provider: provider, queue: queue, memoryLimit: 50 * 4 * 4 * 4, pressure: MemoryPressure())
         let listing = Listing()
         let receiver = Receiver()
-        for index in 0...500 {
+        // One at a time: the queue loads several at once, and under load they can arrive in another order than asked,
+        // which would make another than the first the least recently used.
+        for index in 0...50 {
             _ = request(store, "/p/\(index).png", listing: listing, into: receiver)
+            await idle(queue)
         }
-        await idle(queue)
-        let paths = (0...500).map { "/p/\($0).png" }
-        #expect(paths.filter { store.loadedPicture(forPath: $0) != nil }.count == 500)
+        let paths = (0...50).map { "/p/\($0).png" }
+        #expect(paths.filter { store.loadedPicture(forPath: $0) != nil }.count == 50)
         #expect(store.loadedPicture(forPath: "/p/0.png") == nil)
         store.reset()
         #expect(paths.allSatisfy { store.loadedPicture(forPath: $0) == nil })

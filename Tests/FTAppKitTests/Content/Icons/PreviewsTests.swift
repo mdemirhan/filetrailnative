@@ -572,15 +572,16 @@ extension ExplorerWindowlessTests {
             await readAgain { listed("zzz.txt") && !listed("item-003b.txt") }
             #expect(probe.selectedNames == ["item-004.txt"] && onScreen() == "item-004.txt")
 
-            // A pinned filter leaves folders alone; unpinned, it hides the folder selected.
+            // A folder the bar's name hides is shown when selected, the bar hidden; shown again, it hides the folder.
             try FileManager.default.createDirectory(atPath: folder + "/Sub", withIntermediateDirectories: false)
             await readAgain { listed("Sub") }
             for character in "item-0" { tab.content.applyFilterKey(.type(String(character))) }
-            tab.content.pinFilter()
+            tab.content.togglePin()
+            #expect(!listed("Sub"))
             tab.content.select(paths: [folder + "/Sub"])
             probe.layout()
             #expect(probe.selectedNames == ["Sub"] && onScreen() == "Sub")
-            tab.content.unpinFilter()
+            tab.content.setFilterBarShown(true)
             probe.layout()
             #expect(!listed("Sub"))
             #expect(probe.selectedNames.count == 1 && probe.selectedNames.first == onScreen())

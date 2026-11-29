@@ -96,7 +96,7 @@ struct ApplicationMenuTests {
                 "sortByKind": false, "sortByTags": false,
                 "toggleFoldersFirst": false,
                 "toggleHiddenFiles": true, "toggleInfoPanel": true, "toggleInfoRow": false, "toggleTwoPanes": false,
-                "togglePinFilter": false, "viewAsPreviews": false, "showPreviews9": false, "showPreviews4": false,
+                "viewAsPreviews": false, "showPreviews9": false, "showPreviews4": false,
                 "showPreviews2": false, "showPreviews1": false, "rememberFolderView": false,
                 "showFolderColumn": false, "showModifiedColumn": false, "showSizeColumn": false,
                 "showKindColumn": false,

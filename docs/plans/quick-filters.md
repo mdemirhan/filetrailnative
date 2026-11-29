@@ -9,13 +9,17 @@ It came out of making File Trail a good picture browser without a mode for it: c
 
 ### The bar
 
-- **One bar across the top of the pane's list**, under the path, in this order: the typed name (a field with no caret), Fuzzy or Contains, Add to Filters, a divider, the chips of name filters added, then a menu each for Tags, Kind, Date and Extension, and Clear at the right end.
-- **View ▸ Show Filters, ⇧⌘F**, and a funnel in the toolbar with no text ("Show Filters (⇧⌘F)", "Hide Filters (⇧⌘F)").
+- **One bar across the top of the pane's list.**
+  From the left: the name typed (a field with no caret), its count, how it matches (a menu of Fuzzy and Contains) and Add to Filters while a name is typed.
+  From the right: a ✕ that hides the bar, Clear (a link, always there, dimmed with nothing to clear), then a button for the names added and one each for Tags, Kind, Date and Ext.
+- **Every button that opens something looks the same**: a symbol, a title while there is room, no arrow; highlighted while something is chosen in it.
+- **Tags, Kind, Date and Ext open popovers that stay open** while values are chosen (`FilterChoicesPopover`), with a field for a long list and a Clear link of their own.
+  While one is open the bar's buttons keep their titles and places, catching up as it closes.
+- **One line, giving way a step at a time** where the pane is narrow: the titles of the menus with nothing chosen, the count of items, values as counts, then the names and menus one at a time from the right end into a » menu, and how a name matches last.
+- **View ▸ Show Filters, ⇧⌘F**, and a funnel in the toolbar with no text.
   Show Last Search Results gives up ⇧⌘F and has no default key; it stays in the Go menu, the palette and Settings → Shortcuts.
-- **It is the pane's**: each pane has its own bar, shown or not, and its own choices.
-  Both are kept with the pane in its tab, in tab views (a new item in Tab View Options) and at quit, as the pane's view is.
+- **It is the pane's**: each pane has its own bar, shown or not, and its own choices, carried with the pane as its view is.
 - **The bar at the foot of the list goes**, with its pin and ✕.
-  The "⇧Space types a space" hint moves into the top bar's name field.
 
 ### The typed name
 
@@ -41,17 +45,13 @@ It came out of making File Trail a good picture browser without a mode for it: c
 
 ### Room
 
-- **The bar is always one line.**
-  In a narrow pane it gives way in this order: a button with several values shows only its group's name and count;
-  the name field shrinks to its smallest;
-  then the menus fold into one, "Filters · 4", with each group inside.
-  Clear stays at the row's end while anything filters.
-- `PinnedListFilter` becomes a list of name filters with a mode and a negation, saved with the pane's other choices.
+- **The bar is always one line**, giving way as "The bar" says; Clear and the ✕ always stay.
+- `PinnedListFilter` became a list of name filters with a mode and a negation (`PaneFilters`).
 
 ### The menus
 
-- **Each menu lists what the folder on screen has**: the tags its items have and No Tags; the kinds present; the date groups that have items; the extensions present.
-  Not every tag on the Mac.
+- **Each menu lists what the folder on screen has**, the whole folder whatever name is typed: the tags its items have and No Tags; the kinds present; the date groups that have items; the extensions present, in lowercase.
+  Not every tag on the Mac. A name typed changes the counts, not the values.
 - **Each value has a checkmark and a count**, counted with the other groups applied (and the typed name and chips), so a count is what choosing it would leave.
   A value that would leave nothing is shown in the secondary color.
 - **A chosen value stays listed where nothing has it**, with 0, under "Not in this folder", so a filter carried from another folder can be seen and taken off.

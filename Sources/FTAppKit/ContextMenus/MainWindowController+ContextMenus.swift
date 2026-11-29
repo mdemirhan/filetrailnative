@@ -46,7 +46,7 @@ extension MainWindowController {
             // A file a pane shows takes Space itself: a PDF or a document scrolls, a movie plays.
             !panes.contains(where: { $0.viewer?.hasKeyboard == true }),
             !content.selection.isEmpty,
-            !content.listFilter.isActive || content.pinnedFilter != nil
+            !content.listFilter.isActive
         else { return false }
         if command == .quickLookSelection {
             quickLookSelection()

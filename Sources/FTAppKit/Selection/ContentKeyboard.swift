@@ -107,15 +107,12 @@ final class ContentKeyboard {
         guard
             let action = ContentKeys.action(
                 for: Self.shortcutEvent(event), shortcuts: host.shortcuts, filter: host.listFilter,
-                hasEntries: !paths.isEmpty, hasSelection: !host.selection.isEmpty, pinned: host.pinnedFilter != nil)
+                hasEntries: !paths.isEmpty, hasSelection: !host.selection.isEmpty)
         else { return false }
         if case .filter = action {} else { host.applyPendingFilter() }
         switch action {
         case .filter(let key):
             host.applyFilterKey(key)
-            return true
-        case .typeToSelect(let text):
-            host.typeToSelect(text)
             return true
         case .page(let forward, let size, let extend):
             return pagedMove(forward: forward, size: size, extend: extend, host: host, navigation: navigation)

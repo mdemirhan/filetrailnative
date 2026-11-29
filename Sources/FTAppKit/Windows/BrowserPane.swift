@@ -323,7 +323,7 @@ final class BrowserPane {
             view.contentSelection = shown.selection
             view.listFilterQuery = content.filter
             view.listFilterMode = content.filter.isEmpty ? nil : content.filterMode
-            view.pinnedListFilter = content.pinnedFilter
+            view.paneFilters = content.paneFilters
             view.contentScroll = CGPoint(x: shown.scrollLeft, y: shown.scrollTop)
         }
         return view
@@ -805,10 +805,12 @@ final class BrowserPane {
         let hidden = includeHidden
         let first = order.foldersFirst
         let groupRead = order.groupBy.listingRead
+        // Every item's tags, only while the filter bar needs them for its Tags menu and filter.
+        let tagNames = content.wantsTagNames
         return await Result {
             try await service.snapshot(
                 path: path, includeHidden: hidden, sortBy: key, sortDirection: direction, foldersFirst: first,
-                groupRead: groupRead)
+                groupRead: groupRead, tagNames: tagNames)
         }
     }
 
@@ -843,7 +845,7 @@ final class BrowserPane {
 
     /// What the folder just shown takes from the view the pane was started with, besides what `content.show` restored.
     private func showCarried(_ carried: TabViewState, folderWasRead: Bool) {
-        content.setPinnedFilter(carried.pinnedListFilter)
+        content.setPaneFilters(carried.paneFilters ?? PaneFilters())
         content.setFilter(carried.listFilterQuery, mode: carried.listFilterMode)
         // Something selected outside the filter shows the whole list again.
         if let lead = content.selection.leadPath.map(DiskPath.init), !content.filter.isEmpty,

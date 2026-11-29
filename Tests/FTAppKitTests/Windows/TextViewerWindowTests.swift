@@ -119,14 +119,14 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.filter == ".swift")
             #expect(viewer.position.map { [$0.index, $0.count] } == [1, 2])
 
-            pane.content.pinFilter()
-            #expect(pane.content.pinnedFilter != nil)
+            pane.content.togglePin()
+            #expect(pane.content.paneFilters.isFiltering)
             tab.stepFile(by: 1)
             #expect(await waitUntil { viewer.path == a && viewer.isText }, "\(shown(viewer))")
-            #expect(pane.content.pinnedFilter?.query == ".swift")
+            #expect(pane.content.paneFilters.names.first?.text == ".swift")
             tab.stepFile(by: -1)
             #expect(await waitUntil { viewer.path == c && viewer.isText }, "\(shown(viewer))")
-            #expect(pane.content.pinnedFilter?.query == ".swift")
+            #expect(pane.content.paneFilters.names.first?.text == ".swift")
             #expect(pane.content.selection.paths == [c])
         }
 

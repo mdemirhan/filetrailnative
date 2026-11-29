@@ -49,7 +49,8 @@ public final class DirectoryService: Sendable {
     @concurrent
     public func snapshot(
         path: String, includeHidden: Bool = false, sortBy: DirectorySortKey = .name,
-        sortDirection: SortDirection = .ascending, foldersFirst: Bool = true, groupRead: DirectoryGroupRead = .none
+        sortDirection: SortDirection = .ascending, foldersFirst: Bool = true, groupRead: DirectoryGroupRead = .none,
+        tagNames: Bool = false
     ) async throws -> DirectorySnapshot {
         let listed = trash.listedFolder(for: path)
         func read(_ path: String, alsoListing: [String]) async throws -> DirectorySnapshot {
@@ -59,13 +60,13 @@ public final class DirectoryService: Sendable {
             let order = order
             let key = ListingKey(
                 path: path, includeHidden: includeHidden, sortBy: sortBy, sortDirection: sortDirection,
-                foldersFirst: foldersFirst, groupRead: groupRead)
+                foldersFirst: foldersFirst, groupRead: groupRead, tagNames: tagNames)
             return try await cache.directorySnapshot(key) {
                 try await BlockingWork.run {
                     try ExplorerListing.snapshot(
                         path: path, includeHidden: includeHidden, sortBy: sortBy, sortDirection: sortDirection,
-                        foldersFirst: foldersFirst, groupRead: groupRead, alsoListing: alsoListing, trash: trash,
-                        fileSystem, kinds: kinds, order: order)
+                        foldersFirst: foldersFirst, groupRead: groupRead, tagNames: tagNames,
+                        alsoListing: alsoListing, trash: trash, fileSystem, kinds: kinds, order: order)
                 }
             }
         }

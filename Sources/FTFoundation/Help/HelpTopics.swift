@@ -194,7 +194,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Type in the list",
                             description:
-                                "Narrows the folder to the names with the letters you type in that order, marks them and selects the best match; a plain letter also finds its accented forms. The bar under the list shows what you typed, with Fuzzy and Contains: click Contains to keep only the names with the letters side by side. Your choice stays for the next filters typed in this list, and panes and windows opened later start with it; those already open keep their own. Backspace takes a character back, and Option-Backspace a word. While there is a filter Space and {viewFile} still open the selected file in the viewer (Space is Quick Look instead if Settings → Shortcuts gave it Space), and Shift-Space types a space, as the bar under the list says; with Space given to neither, Space types the space. Esc shows everything again and keeps the selection. {focusFileSearch} looks for the same text in the subfolders."
+                                "Narrows the folder to the names with the letters you type in that order, marks them and selects the best match; a plain letter also finds its accented forms. The filter bar over the list shows what you typed and how it matches: choose Contains there to keep only the names with the letters side by side. Your choice stays for the next filters typed in this list, and panes and windows opened later start with it; those already open keep their own. Backspace takes a character back, and Option-Backspace a word. While there is a filter Space and {viewFile} still open the selected file in the viewer (Space is Quick Look instead if Settings → Shortcuts gave it Space), and Shift-Space types a space, as the filter bar says; with Space given to neither, Space types the space. Esc shows everything again and keeps the selection. The name typed is for this folder: going to another ends it. {focusFileSearch} looks for the same text in the subfolders."
                         ),
                         HelpRow(
                             label: "Type in the folder tree",
@@ -761,9 +761,9 @@ extension HelpContent {
                                 "Files whose names start with a dot, and items macOS marks as hidden, are hidden as in Finder. {toggleHiddenFiles} shows them in the tab on screen, with their icons faded; search follows this setting too."
                         ),
                         HelpRow(
-                            label: "Pin Filter",
+                            label: "Filters",
                             description:
-                                "View > Pin Filter, or the pin in the filter bar, keeps the filter you typed while the pane goes to other folders and searches. A pinned filter narrows files only, so folders always show, and typing selects the first name that starts with what you type, leaving the filter as it is. Choose Pin Filter again or click the pin to unpin it; the ✕ in the bar removes the filter."
+                                "{toggleFilterBar} shows the filter bar over the list, and hides it. Tags, Kind, Date and Ext list what the folder has, each with how many items choosing it would leave: choose as many as you like, and the list narrows to items with any of a menu's choices and all of the menus'. While the bar shows, its filters stay as the pane goes to other folders; hidden, nothing is filtered and they wait for it to show again. {togglePinFilter}, the + beside a name you typed, keeps that name as a filter in every folder; click it in the bar to match it otherwise or to keep the names it doesn't match. Clear takes every filter off. A name, or Kind without Folders, hides folders; the other menus leave them showing so you can still go into them."
                         ),
                         HelpRow(
                             label: "Dates",
@@ -1044,8 +1044,11 @@ extension HelpContent {
             group: .views, .command(.toggleHiddenFiles),
             "Show or hide files whose names start with a dot, and other hidden items"),
         HelpShortcutItem(
-            group: .views, .command(.togglePinFilter),
-            "Keep the typed filter when you go to other folders, or turn that off"),
+            group: .views, .command(.toggleFilterBar),
+            "Show or hide the filter bar over the list: names, tags, kind, date, extension"),
+        HelpShortcutItem(
+            group: .views, .command(.togglePinFilter), "Keep the typed name as a filter in every folder"),
+        HelpShortcutItem(group: .views, .command(.clearFilters), "Take every name and value off the filter bar"),
         HelpShortcutItem(
             group: .views, .command(.viewAsIcons), "View as large icons, with previews of photos and documents"),
         HelpShortcutItem(group: .views, .command(.viewAsDetails), "View as a list, with columns"),

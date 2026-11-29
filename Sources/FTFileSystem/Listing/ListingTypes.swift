@@ -108,6 +108,9 @@ public struct DirectoryEntry: Sendable, Hashable, Codable {
     public var groupTimeMs: Int64?
     /// Only when listed for groups of tags: the name of the item's first tag; nil for one without tags.
     public var firstTag: String?
+    /// Only when listed with its tags' names (the filter bar shows, or the order or groups are by tags): the names,
+    /// A to Z; empty for an item without tags. Nil when not read.
+    public var tagNames: [String]?
 }
 
 public struct DirectorySnapshot: Sendable, Hashable, Codable {

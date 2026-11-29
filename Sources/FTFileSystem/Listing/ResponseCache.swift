@@ -10,10 +10,13 @@ public struct ListingKey: Sendable, Hashable {
     public var sortDirection: SortDirection
     public var foldersFirst: Bool
     public var groupRead: DirectoryGroupRead
+    /// The items' tags' names are read with them (`DirectoryEntry.tagNames`).
+    public var tagNames: Bool
 
     public init(
         path: String, includeHidden: Bool = false, sortBy: DirectorySortKey = .name,
-        sortDirection: SortDirection = .ascending, foldersFirst: Bool = true, groupRead: DirectoryGroupRead = .none
+        sortDirection: SortDirection = .ascending, foldersFirst: Bool = true, groupRead: DirectoryGroupRead = .none,
+        tagNames: Bool = false
     ) {
         self.path = DiskPath(path)
         self.includeHidden = includeHidden
@@ -21,6 +24,7 @@ public struct ListingKey: Sendable, Hashable {
         self.sortDirection = sortDirection
         self.foldersFirst = foldersFirst
         self.groupRead = groupRead
+        self.tagNames = tagNames
     }
 }
 

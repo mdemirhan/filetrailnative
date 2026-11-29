@@ -622,9 +622,24 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         return normalFrame
     }
 
+    /// A zoom in or out on its way, and where it goes: the frames the window is drawn at on the way there are neither
+    /// zoomed nor normal, and none of them is the normal frame to come back to. Let go of on arrival, or after a
+    /// second in case the window ends elsewhere (a screen too small for it).
+    private var zoom: (target: NSRect, since: TimeInterval)?
+
+    /// The window is about to zoom to `frame`, or back from it: the frame it has now is the normal one when zooming in.
+    func willZoom(_ window: NSWindow, to frame: NSRect) {
+        if !window.isZoomed, !window.styleMask.contains(.fullScreen) { normalFrame = window.frame }
+        zoom = (frame, ProcessInfo.processInfo.systemUptime)
+    }
+
     func tabBoundsChanged(_ tab: MainWindowController) {
         guard tab === selected, let window = tab.window, isMaterialized, !isArranging else { return }
-        if !window.isZoomed, !window.styleMask.contains(.fullScreen) { normalFrame = window.frame }
+        if let zoom {
+            if window.frame == zoom.target || ProcessInfo.processInfo.systemUptime - zoom.since > 1 { self.zoom = nil }
+        } else if !window.isZoomed, !window.styleMask.contains(.fullScreen) {
+            normalFrame = window.frame
+        }
         events.boundsChanged()
     }
 

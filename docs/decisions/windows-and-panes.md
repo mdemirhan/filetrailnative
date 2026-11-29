@@ -270,7 +270,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   | ⇧⌘C | Go ▸ Computer | Copy Contents | It pairs with Paste as File's ⇧⌘V, and pressed out of habit only replaces the clipboard. |
   | ⇧⌘P | Show Preview | Command Palette | Sublime Text's and VS Code's key; the app has no preview column. |
   | ⇧⌘T | Show Tab Bar | Reopen Closed Tab | Safari's key; the tab bar shows whenever there are tabs (inferred). |
-  | ⇧⌘F | Recents | Show Last Search Results | (no reason recorded) |
+  | ⇧⌘F | Recents | Show Filters | The filter bar is shown and hidden far more often than the last results are brought back, and the key sits with ⌘F and ⌥⌘F; Show Last Search Results has no key until one is set (the owner, 2026-11-29) |
   | ⇧⌘I | iCloud Drive | Info Row | (no reason recorded) |
   | ⇧⌘R | AirDrop | Use as Tree Root | (no reason recorded) |
   | ⌥⌘T | Hide Toolbar | Open in Terminal | (no reason recorded) |
@@ -293,7 +293,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     then the one run from the palette most recently;
     then a command whose whole name begins another's.
     With nothing typed it lists up to five run lately, then every command by group.
-  - **Help's lines say more than the command's name**, so a command whose name isn't enough (Two Panes, Pin Filter, Copy Contents) is explained where it is found.
+  - **Help's lines say more than the command's name**, so a command whose name isn't enough (Two Panes, Add Name to Filters, Copy Contents) is explained where it is found.
   - **The pointer selects the row it is over only once it has clearly moved** since the keyboard last chose a row, so a hand brushing the trackpad on its way to Return doesn't change the command Return runs.
   - **The command goes as its menu item does**: the box closes first and gives the keyboard back to what had it.
     From Settings or Help, ⇧⌘P brings the browsing window in front and opens the box there.

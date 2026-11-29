@@ -395,10 +395,21 @@
             case .failure(let failure): return Outcome(.failed, failure.message)
             case .success(let found): match = found
             }
+            // The filter bar's menus are popovers: their values are chosen as a click on a row does.
+            if let bar = match.view.superview as? ListFilterBarView, let chosen = bar.choose(item, in: match.view) {
+                return chosen ? Outcome(.ok) : Outcome(.failed, "no \u{201C}\(item)\u{201D} in \(ref)")
+            }
             guard let popup = match.view as? NSPopUpButton else { return Outcome(.failed, "\(ref) is no pop-up") }
             guard popup.isEnabled else { return Outcome(.failed, "\(ref) is dimmed") }
+            // A menu made as it opens (the filter bar's) is made first, as opening it would.
+            if let menu = popup.menu { menu.delegate?.menuNeedsUpdate?(menu) }
             guard let index = popup.itemTitles.firstIndex(of: item) else {
                 return Outcome(.failed, "no \u{201C}\(item)\u{201D} in \(popup.itemTitles)")
+            }
+            // An item with an action of its own (a pull-down's) runs it, as a click on it does.
+            if let chosen = popup.item(at: index), let action = chosen.action {
+                NSApp.sendAction(action, to: chosen.target, from: chosen)
+                return Outcome(.ok)
             }
             popup.selectItem(at: index)
             if let action = popup.action { NSApp.sendAction(action, to: popup.target, from: popup) }

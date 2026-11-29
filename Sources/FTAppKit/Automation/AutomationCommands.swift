@@ -29,7 +29,8 @@
             "groupBySize", "groupByKind", "groupByTags", "groupByFolder", "reverseGroupOrder",
             "sortByName", "sortByFolder",
             "sortByModified", "sortByCreated", "sortByAdded", "sortByLastOpened", "sortBySize", "sortByKind",
-            "sortByTags", "toggleFoldersFirst", "toggleHiddenFiles", "togglePinFilter", "goBack", "goForward",
+            "sortByTags", "toggleFoldersFirst", "toggleHiddenFiles", "togglePinFilter", "toggleFilterBar",
+            "clearFilters", "goBack", "goForward",
             "goEnclosingFolder",
             "focusTreePane", "focusContentPane", "openHelp", "openKeyboardShortcuts",
         ]

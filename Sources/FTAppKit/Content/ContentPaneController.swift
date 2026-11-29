@@ -47,7 +47,7 @@ final class ContentContainerView: NSView {
     let stateView = ContentStateView()
     /// The ring of a pane that takes a drop into the folder on screen.
     let dropRing = PaneDropRingView()
-    /// What has been typed to narrow the list, in a bar across its foot.
+    /// The pane's filter bar, across the top of the list.
     let filterBar = ListFilterBarView()
     var topInset = 0.0 {
         didSet { needsLayout = true }
@@ -73,14 +73,14 @@ final class ContentContainerView: NSView {
         dropRing.frame = bounds
     }
 
-    /// The view and the states end above the filter bar while it shows, so nothing in the list is under it. Done at
-    /// once when a filter comes or goes, so the selection is brought into view in the list's new height.
+    /// The view and the states start under the filter bar while it shows, so nothing in the list is under it. Done at
+    /// once when the bar comes or goes, so the selection is brought into view in the list's new height.
     func layoutFilterBar() {
         let bar = filterBar.isShowingFilter ? min(bounds.height, CGFloat(ListFilterBarView.height)) : 0
-        let above = max(0, bounds.height - bar)
-        paneView?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: above)
-        stateView.frame = NSRect(x: 0, y: topInset, width: bounds.width, height: max(0, above - topInset))
-        filterBar.frame = NSRect(x: 0, y: above, width: bounds.width, height: bar)
+        filterBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bar)
+        paneView?.frame = NSRect(x: 0, y: bar, width: bounds.width, height: max(0, bounds.height - bar))
+        stateView.frame = NSRect(
+            x: 0, y: bar + topInset, width: bounds.width, height: max(0, bounds.height - bar - topInset))
     }
 
     override func menu(for event: NSEvent) -> NSMenu? { backgroundMenu() }
@@ -210,10 +210,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The filter typed matches nothing: the state says so in place of the view.
     private var nothingMatches = false
     var filter: String { listFilter.query }
-    /// The filter pinned to the pane: it holds through Esc, other folders and searches, shows every folder, and turns
-    /// typing into type-to-select.
-    private(set) var pinnedFilter: PinnedListFilter?
-    private var typedToSelect = ListTypeToSelect()
     private(set) var inlineRename: InlineRenameState?
     /// Counted for the whole app, not per tab: the drafts of renames are kept by this number, and a rename left open in
     /// one tab must not lend what was typed to another tab's.
@@ -326,11 +322,19 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         shell.list = container
         container.backgroundMenu = { [weak self] in self?.contextMenu(for: nil) }
         container.stateView.onOpenPrivacySettings = { [weak self] in self?.loaders.openPrivacySettings() }
-        // The bar's ✕ brings the list back as Esc does, a pinned filter too; the list keeps the keyboard.
-        container.filterBar.onFocusList = { [weak self] in self?.focusList() }
-        container.filterBar.onClear = { [weak self] in self?.removeFilter() }
-        container.filterBar.onTogglePin = { [weak self] in self?.togglePin() }
-        container.filterBar.onToggleMode = { [weak self] in self?.onToggleFilterMode?() }
+        // The bar's controls leave the keyboard with the list.
+        let bar = container.filterBar
+        bar.onFocusList = { [weak self] in self?.focusList() }
+        bar.onClear = { [weak self] in self?.clearFilters() }
+        bar.onAddName = { [weak self] in self?.togglePin() }
+        // Of two ways of matching, choosing the other is switching.
+        bar.onChooseMode = { [weak self] _ in self?.onToggleFilterMode?() }
+        bar.onToggleValue = { [weak self] group, id in self?.toggleFilterValue(id, in: group) }
+        bar.onClearGroup = { [weak self] group in self?.clearFilterGroup(group) }
+        bar.onHide = { [weak self] in self?.setFilterBarShown(false) }
+        bar.onSetName = { [weak self] index, name in self?.setNameFilter(at: index, to: name) }
+        bar.menuRows = { [weak self] group in self?.filterMenuRows(group) ?? [] }
+        bar.onOpenGroup = { [weak self] group in if group == .tags { self?.tagsMenuOpening() } }
         container.stateView.onSearchSubfolders = onSearchSubfolders
         shell.onMovedToWindow = { [weak self] window in self?.observeWindow(window) }
         shell.pathBarRow.onSizeSlide = { [weak self] value, done in self?.sizeSlid(to: value, save: done) }
@@ -493,6 +497,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         endLoading()
         if !sameFolder {
             listFilter.clear()
+            typedNameEnded()
             startDetailsOver()
             hiddenItemCount = 0
         } else {
@@ -518,9 +523,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let groupsBefore = groups
         let orderBefore = takeOrderBeforeRemoval()
         listed = newEntries
+        tagNamesAsked = false
         rowsCache = nil
         queuedAdded = [:]
         reorder()
+        askForTagNames()
         // Nil keeps the selection that still exists (a quiet read); a list of paths is the new selection.
         if let memory {
             // Back and Forward restore the exact selection, checked against the listing read now: what is gone drops,
@@ -594,7 +601,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         endLoading()
         readError = nil
-        if !sameFolder { listFilter.clear() }
+        if !sameFolder {
+            listFilter.clear()
+            typedNameEnded()
+        }
         folderPath = path
         listNothing()
         startDetailsOver()
@@ -626,6 +636,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // Nothing of the folder stays, as for another folder: its tags, filter and hidden count, and its rows.
         tags.startOver()
         listFilter.clear()
+        typedNameEnded()
         hiddenItemCount = 0
         startDetailsOver()
         listNothing()
@@ -690,98 +701,200 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard !filter.isEmpty else { return }
         let previous = entryPaths
         listFilter.clear()
+        typedNameEnded()
         filterChanged(.kept(previousPaths: previous))
     }
 
-    // MARK: Pinned filter
+    /// The typed name ended (Esc, Backspace to nothing, another folder): a bar that typing alone opened goes with it,
+    /// unless something is chosen in it.
+    private func typedNameEnded() {
+        guard barOpenedByTyping else { return }
+        barOpenedByTyping = false
+        guard !paneFilters.hasChoices else { return }
+        paneFilters.isShown = false
+    }
 
-    /// Whether View ▸ Pin Filter can act: a filter typed in a folder can be pinned, and a pinned one unpinned.
-    var canTogglePin: Bool { pinnedFilter != nil || (!filter.isEmpty && searchDisplay == nil) }
+    // MARK: The filter bar's filters
 
-    /// View ▸ Pin Filter and the filter bar's pin: the filter typed in the folder is pinned, or the pinned one goes back to
-    /// being typed text.
+    /// The pane's filter bar: whether it shows, the names added to it and the values chosen in its menus. Shown, they
+    /// narrow every folder the pane goes to; hidden, they are kept and nothing filters.
+    private(set) var paneFilters = PaneFilters()
+    /// The bar shows only because a name was typed while it was hidden: it goes again when the name ends, unless
+    /// something was chosen in it meanwhile.
+    private var barOpenedByTyping = false
+    /// The bar was shown or hidden: the tab keeps it.
+    var onFilterBarShownChanged: ((Bool) -> Void)?
+    /// The bar is on screen and the folder was read without its items' tags, which only the bar needs: it is to be
+    /// read again with them.
+    var onNeedsTagNames: (() -> Void)?
+    /// A read for the tags was asked for this listing: asked once, until the next listing comes.
+    private var tagNamesAsked = false
+    /// The bar's Tags menu was opened since the bar was last shown: its values need the items' tags.
+    private var tagsMenuOpened = false
+
+    /// The folder's items' tags are needed: the bar was shown on purpose (not only by typing), a tag is chosen, or
+    /// its Tags menu was opened. Typing alone never reads them, as it opens the bar at every first letter.
+    var wantsTagNames: Bool {
+        searchDisplay == nil && paneFilters.isShown
+            && (!barOpenedByTyping || tagsMenuOpened || !paneFilters.chosenIDs(.tags).isEmpty)
+    }
+
+    /// The bar's Tags menu opens: the folder is read with its items' tags if it wasn't.
+    func tagsMenuOpening() {
+        tagsMenuOpened = true
+        askForTagNames()
+    }
+
+    /// Whether View ▸ Add Name to Filters can act: a name is typed in a folder.
+    var canTogglePin: Bool { !filter.isEmpty && searchDisplay == nil }
+    /// Whether View ▸ Clear Filters can act: something is chosen or added in the bar, or a name is typed.
+    var canClearFilters: Bool { paneFilters.hasChoices || !filter.isEmpty }
+    /// The bar is on screen: shown, or opened by typing.
+    var filterBarShows: Bool { searchDisplay == nil && (paneFilters.isShown || !filter.isEmpty) }
+
+    /// View ▸ Add Name to Filters and the bar's button: the name typed joins the bar's filters, matching as it did, so
+    /// nothing on screen changes; the bar stays from then on.
     func togglePin() {
-        if pinnedFilter != nil { unpinFilter() } else { pinFilter() }
+        guard canTogglePin else { return }
+        let previous = entryPaths
+        paneFilters.names.append(NameFilter(text: filter, mode: filterMode))
+        barOpenedByTyping = false
+        let wasShown = paneFilters.isShown
+        paneFilters.isShown = true
+        listFilter.clear()
+        filterChanged(.kept(previousPaths: previous))
+        if !wasShown { onFilterBarShownChanged?(true) }
     }
 
-    /// The typed filter becomes the pane's pinned one: it now leaves folders alone, and typing selects names.
-    func pinFilter() {
-        guard pinnedFilter == nil, !filter.isEmpty, searchDisplay == nil else { return }
+    /// View ▸ Show Filters (⇧⌘F) and the toolbar's funnel: the bar shows with the choices it had, or hides, which turns
+    /// them off and keeps them. A name typed ends with it.
+    func toggleFilterBar() {
+        setFilterBarShown(!paneFilters.isShown || barOpenedByTyping)
+    }
+
+    func setFilterBarShown(_ shown: Bool) {
+        let wasOnScreen = filterBarShows
+        barOpenedByTyping = false
+        guard shown != paneFilters.isShown || (!shown && wasOnScreen) else { return }
         let previous = entryPaths
-        pinnedFilter = PinnedListFilter(query: filter, mode: filterMode)
+        paneFilters.isShown = shown
+        if !shown {
+            listFilter.clear()
+            tagsMenuOpened = false
+        }
+        // Shown again, what its filters hide leaves the selection, so nothing out of sight is acted on.
+        filterChanged(shown ? .keptWhereShown(previousPaths: previous) : .kept(previousPaths: previous))
+        onFilterBarShownChanged?(shown)
+    }
+
+    /// Clear and View ▸ Clear Filters: every name and value goes, and the name typed; the bar stays as it is.
+    func clearFilters() {
+        guard canClearFilters else { return }
+        let previous = entryPaths
+        paneFilters.clear()
         listFilter.clear()
-        typedToSelect.clear()
         filterChanged(.kept(previousPaths: previous))
     }
 
-    /// The pinned filter goes back to being typed text, to be edited or cleared, in a folder; over search results it
-    /// is let go of, as their own field holds what is typed there.
-    func unpinFilter() {
-        guard let pin = pinnedFilter else { return }
+    /// A value of one of the bar's menus chosen, or taken off.
+    func toggleFilterValue(_ id: String, in group: FilterGroup) {
         let previous = entryPaths
-        pinnedFilter = nil
-        typedToSelect.clear()
-        if searchDisplay == nil {
-            typedFilterMode = pin.mode
-            listFilter.set(pin.query)
-        }
+        paneFilters.toggle(id, in: group)
+        if paneFilters.isChosen(id, in: group) { chosenTitles[id] = filterValueTitle(id, in: group) }
+        barOpenedByTyping = false
         filterChanged(.keptWhereShown(previousPaths: previous))
     }
 
-    /// The filter bar's ✕: the filter goes, pinned or typed.
-    func removeFilter() {
-        guard pinnedFilter != nil || !filter.isEmpty else { return }
+    /// A menu's Clear: its values all come off.
+    func clearFilterGroup(_ group: FilterGroup) {
+        guard !paneFilters.chosenIDs(group).isEmpty else { return }
         let previous = entryPaths
-        pinnedFilter = nil
-        typedToSelect.clear()
-        listFilter.clear()
+        paneFilters.chosen[group] = nil
         filterChanged(.kept(previousPaths: previous))
     }
 
-    /// A pane started from another (Duplicate Tab, a tab moved to another window) takes its pinned filter.
-    func setPinnedFilter(_ pin: PinnedListFilter?) {
-        guard pin != pinnedFilter else { return }
+    /// A name filter of the bar changed (its way of matching, Matches or Doesn't match) or was removed (nil).
+    func setNameFilter(at index: Int, to name: NameFilter?) {
+        guard paneFilters.names.indices.contains(index) else { return }
         let previous = entryPaths
-        pinnedFilter = pin
-        typedToSelect.clear()
+        if let name { paneFilters.names[index] = name } else { paneFilters.names.remove(at: index) }
+        filterChanged(.keptWhereShown(previousPaths: previous))
+    }
+
+    /// A pane started from another (Duplicate Tab, a tab moved to another window) takes its bar as it was.
+    func setPaneFilters(_ filters: PaneFilters) {
+        guard filters != paneFilters else { return }
+        let previous = entryPaths
+        let shownBefore = paneFilters.isShown
+        paneFilters = filters
+        barOpenedByTyping = false
         filterChanged(.kept(previousPaths: previous))
+        if filters.isShown != shownBefore { onFilterBarShownChanged?(filters.isShown) }
     }
 
     /// An item a filter hides is to be shown (Reveal, Go To a file, a paste, a rename): what hides it goes, and only
-    /// that. The pin goes when the pin is what hides the item, and a toast says so; the typed filter (the results'
-    /// own, over search results) is cleared when it hides the item.
+    /// that. When the bar's filters hide it they are hidden, kept for when the bar is shown again, and a toast says
+    /// so; the typed name (the results' own, over search results) is cleared when it hides the item.
     private func showHidden(_ path: String) {
         guard position(of: path) == nil, let entry = rowsByPath[DiskPath(path)],
-            !filter.isEmpty || pinnedFilter != nil
+            !filter.isEmpty || paneFilters.isFiltering
         else { return }
-        var dropped: PinnedListFilter?
-        if let pin = pinnedFilter,
-            ListFilter.filterPinned([entry], pin: pin, isFolder: \.isDirectoryLike, cache: foldedNames).isEmpty
+        var barHidden = false
+        if searchDisplay == nil, paneFilters.isFiltering,
+            !paneFilters.keeps(filterFacts(entry), matchers: paneFilters.nameMatchers(), cache: foldedNames)
         {
-            dropped = pin
-            pinnedFilter = nil
-            typedToSelect.clear()
-            // Whether the typed filter hides it too shows once the pin is gone.
+            barHidden = true
+            paneFilters.isShown = false
+            barOpenedByTyping = false
+            // Whether the typed name hides it too shows once the bar's filters are off.
             if !filter.isEmpty { reorder() }
         }
-        if !filter.isEmpty, dropped == nil || position(of: path) == nil { listFilter.clear() }
+        if !filter.isEmpty, !barHidden || position(of: path) == nil { listFilter.clear() }
         filterChanged(.untouched)
-        if let dropped {
+        if barHidden {
+            onFilterBarShownChanged?(false)
             _ = NotificationOverlay.push(
-                .info, title: "The filter “\(dropped.query)” is no longer pinned, to show an item it hid",
+                .info, title: "Filters hidden to show “\(entry.name)”", message: "Show Filters (⇧⌘F) brings them back.",
                 in: view.window)
         }
     }
 
-    func typeToSelect(_ text: String?) {
-        guard let text else {
-            typedToSelect.clear()
-            return
-        }
-        let query = typedToSelect.type(text, at: ProcessInfo.processInfo.systemUptime)
-        guard let match = ListTypeToSelect.match(in: entries, query: query, cache: foldedNames) else { return }
-        setSelection(.single(match.path), notify: true)
-        pane?.syncSelection()
+    // MARK: What the bar's filters read of each item
+
+    /// The titles of the values chosen, kept so a value chosen in another folder is still named in its menu.
+    private var chosenTitles: [String: String] = [:]
+    /// The list as the typed name left it, before the bar's filters: what the next letter typed narrows.
+    private var beforeBarFilters: [DirectoryEntry] = []
+
+    /// What the bar's filters ask of an entry, from what the folder read gave: its tags (read while the bar shows),
+    /// its kind as Settings → Previews names kinds, its Date Modified in Group By's date groups, its extension.
+    func filterFacts(_ entry: DirectoryEntry, dates: DateGroups? = nil) -> FilterFacts {
+        let isFolder = entry.isDirectoryLike
+        let tags = entry.tagNames ?? (entry.firstTag.map { [$0] } ?? [])
+        let dateGroups = dates ?? DateGroups(now: now())
+        return FilterFacts(
+            name: entry.name, isFolder: isFolder, tags: tags.map(FilterValue.tag),
+            kind: isFolder ? .folders : .kind(PreviewKind.of(fileExtension: entry.fileExtension)),
+            date: .date(dateGroups.key(milliseconds: entry.modifiedMs, missing: "No Date")),
+            fileExtension: isFolder ? nil : .fileExtension(entry.fileExtension))
+    }
+
+    /// The rows of one of the bar's menus, counted over the folder as the typed name leaves it.
+    func filterMenuRows(_ group: FilterGroup) -> [FilterMenuRow] {
+        let dates = DateGroups(now: now())
+        // Every item of the folder gives its values, so a name typed changes the counts and not the menu.
+        let typed = searchDisplay == nil && !filter.isEmpty ? NameMatcher(filter, mode: filterMode) : nil
+        let all = searchDisplay == nil ? listed : beforeBarFilters
+        let rows = paneFilters.menu(
+            group, items: all.map { filterFacts($0, dates: dates) },
+            counted: typed.map { matcher in all.map { matcher.matches($0.name, cache: foldedNames) } },
+            titles: chosenTitles, cache: foldedNames)
+        for row in rows where row.isChosen && !row.isMissing { chosenTitles[row.value.id] = row.value.title }
+        return rows
+    }
+
+    private func filterValueTitle(_ id: String, in group: FilterGroup) -> String? {
+        filterMenuRows(group).first { $0.value.id == id }?.value.title
     }
 
     /// What becomes of the selection when the filter changes.
@@ -826,6 +939,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         refreshState()
         updateStatus()
         onFilterStateChanged?()
+        askForTagNames()
+    }
+
+    /// While the bar is on screen, the folder's items need their tags for its Tags menu and filter: a listing read
+    /// without them is read again, once.
+    private func askForTagNames() {
+        guard wantsTagNames, !tagNamesAsked, let first = listed.first, first.tagNames == nil else { return }
+        tagNamesAsked = true
+        onNeedsTagNames?()
     }
 
     // MARK: Typing a filter in a large folder
@@ -905,11 +1027,18 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             return
         case .type(let text):
             startFilter()
+            // A name typed with the bar hidden opens it, the choices it kept back on and in sight.
+            if filter.isEmpty, !paneFilters.isShown, searchDisplay == nil {
+                paneFilters.isShown = true
+                barOpenedByTyping = true
+            }
             listFilter.type(text)
         case .erase:
             listFilter.eraseCharacter()
+            if filter.isEmpty { typedNameEnded() }
         case .eraseWord:
             listFilter.eraseWord()
+            if filter.isEmpty { typedNameEnded() }
         }
         filterChanged(.bestMatch, coalescing: true)
     }
@@ -951,9 +1080,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The filter's matcher for the text and mode now (the pinned filter's while none is typed), its marks forgotten
     /// when either changed.
     private func refreshFilterMatcher() {
+        let kept = paneFilters.isFiltering && searchDisplay == nil ? paneFilters.names.first { !$0.excludes } : nil
         let matcher =
             filter.isEmpty
-            ? pinnedFilter.flatMap { NameMatcher($0.query, mode: $0.mode) } : NameMatcher(filter, mode: filterMode)
+            ? kept.flatMap { NameMatcher($0.text, mode: $0.mode) } : NameMatcher(filter, mode: filterMode)
         if matcher?.text != filterMatcher?.text || matcher?.mode != filterMatcher?.mode { filterMarks.removeAll() }
         filterMatcher = matcher
     }
@@ -971,7 +1101,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let filtered = ListFilter.filterSearchResults(pool, query: filter, mode: filterMode, cache: foldedNames)
             lastFiltered = filter.isEmpty ? nil : (filter, filterMode, sourceVersion, filtered)
             entries = filter.isEmpty ? listed : filtered.map(SearchResults.entry)
-            applyPin()
+            beforeBarFilters = []
             orderByValues(searchDisplay)
             applyGroups()
             keyEntries()
@@ -980,14 +1110,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             return
         }
         var contents = FolderContents(path: folderPath, listed: listed, filter: filter, filterMode: filterMode)
-        contents.candidates = narrowing ? entries : nil
+        contents.candidates = narrowing ? beforeBarFilters : nil
         contents.foldedNames = foldedNames
         lastFiltered = filter.isEmpty ? nil : (filter, filterMode, sourceVersion, nil)
         let sizes = folderSizes
         entries = contents.shown(
             sortBy: sortBy, direction: sortDirection, foldersFirst: foldersFirst
         ) { sizes.readySize($0) }
-        applyPin()
+        applyBarFilters()
         applyGroups()
         keyEntries()
         barScaleCache = nil
@@ -1169,23 +1299,26 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         regroup()
     }
 
-    /// The pinned filter keeps the folders and the files it matches of what the typed filter left.
-    private func applyPin() {
-        guard pinnedFilter != nil else { return }
-        entries = ListFilter.filterPinned(entries, pin: pinnedFilter, isFolder: \.isDirectoryLike, cache: foldedNames)
+    /// The bar's filters narrow what the typed name left, while the bar shows; what they narrowed is kept for their
+    /// menus' counts and for the next typed letter to narrow.
+    private func applyBarFilters() {
+        beforeBarFilters = entries
+        guard paneFilters.isFiltering else { return }
+        let dates = DateGroups(now: now())
+        entries = paneFilters.filter(entries, facts: { filterFacts($0, dates: dates) }, cache: foldedNames)
     }
 
     private func updateFilterBar() {
-        // Search results are narrowed in the results bar's own field; a pinned filter shows over them too.
-        if let pinnedFilter {
-            container.filterBar.show(
-                query: pinnedFilter.query, mode: pinnedFilter.mode, shown: entries.count, total: listed.count,
-                theme: theme, pinned: true)
-        } else {
-            container.filterBar.show(
-                query: searchDisplay == nil ? filter : "", mode: filterMode, shown: entries.count,
-                total: listed.count, theme: theme, spaceCommand: spaceCommandOverFilter)
-        }
+        var state = FilterBarState()
+        state.query = searchDisplay == nil ? filter : ""
+        state.mode = filterMode
+        state.shown = entries.count
+        state.total = listed.count
+        state.filters = paneFilters
+        state.spaceCommand = spaceCommandOverFilter
+        let titles = chosenTitles
+        state.title = { titles[$0] }
+        container.filterBar.show(filterBarShows, state: state, theme: theme)
         container.layoutFilterBar()
     }
 
@@ -1213,8 +1346,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         case .loaded:
             if listed.isEmpty {
                 kind = .empty(text: ContentStateText.empty(path: folderPath, hiddenItemCount: hiddenItemCount))
-            } else if entries.isEmpty, let query = filter.isEmpty ? pinnedFilter?.query : filter {
-                kind = .noMatches(query: query)
+            } else if entries.isEmpty, !filter.isEmpty {
+                kind = .noMatches(query: filter)
+            } else if entries.isEmpty, paneFilters.isFiltering {
+                kind = .filtersMatchNothing(
+                    folder: DiskPath(folderPath).name, hidden: listed.count)
             } else {
                 kind = .none
             }
@@ -2017,7 +2153,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 itemsRead: searchDisplay.itemsRead)
         } else {
             status.stringValue = StatusSummary.content(
-                itemCount: listed.count, shownCount: filter.isEmpty && pinnedFilter == nil ? nil : entries.count,
+                itemCount: listed.count,
+                shownCount: filter.isEmpty && !(paneFilters.isFiltering && searchDisplay == nil) ? nil : entries.count,
                 selectedCount: selection.paths.count,
                 size: size)
         }

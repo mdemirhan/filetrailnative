@@ -251,7 +251,10 @@ enum ApplicationMenuBuilder {
             columns.submenu = columnsMenu
             menu.addItem(columns)
             menu.addItem(.separator())
-            menu.addItem(context.command(.togglePinFilter, "Pin Filter"))
+            // "Hide Filters" while the bar shows.
+            menu.addItem(context.command(.toggleFilterBar, "Show Filters"))
+            menu.addItem(context.command(.togglePinFilter, "Add Name to Filters"))
+            menu.addItem(context.command(.clearFilters, "Clear Filters"))
             menu.addItem(context.command(.refreshOrApplySearchSort, "Refresh"))
             menu.addItem(.separator())
             // "Show Folder Tree" while the tree is hidden.

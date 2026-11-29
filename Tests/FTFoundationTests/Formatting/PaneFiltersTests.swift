@@ -1,0 +1,185 @@
+// The filter bar's choices: names added, values chosen in its menus, the folder rule, and the menus' counts
+import Foundation
+import Testing
+
+@testable import FTFoundation
+
+struct PaneFiltersTests {
+    private static let today = EntryGroupKey(group: EntryGroup(id: "today", title: "Today"), rank: .number(300))
+    private static let older = EntryGroupKey(group: EntryGroup(id: "month-3", title: "March"), rank: .number(100))
+
+    private static func item(
+        _ name: String, folder: Bool = false, tags: [String] = [], kind: PreviewKind = .pictures,
+        today: Bool = true
+    ) -> FilterFacts {
+        let ext = folder ? nil : String(name.split(separator: ".").last ?? "")
+        return FilterFacts(
+            name: name, isFolder: folder, tags: tags.map(FilterValue.tag),
+            kind: folder ? .folders : .kind(kind), date: .date(today ? Self.today : Self.older),
+            fileExtension: ext.map(FilterValue.fileExtension))
+    }
+
+    private let items = [
+        item("Exports", folder: true, tags: ["Green"]),
+        item("Receipts", folder: true),
+        item("IMG_1.CR3", tags: ["Green"]),
+        item("IMG_2.CR3", tags: ["Red"]),
+        item("IMG_3.HEIC", tags: ["Green", "Print"], today: false),
+        item("itinerary.pdf", tags: ["Orange"], kind: .pdfs),
+        item("notes.md", kind: .text, today: false),
+    ]
+
+    private func kept(_ filters: PaneFilters) -> [String] {
+        filters.filter(items, facts: { $0 }).map(\.name)
+    }
+
+    private func shown(_ configure: (inout PaneFilters) -> Void) -> PaneFilters {
+        var filters = PaneFilters(isShown: true)
+        configure(&filters)
+        return filters
+    }
+
+    @Test func nothingChosenKeepsEverything() {
+        #expect(kept(PaneFilters(isShown: true)) == items.map(\.name))
+    }
+
+    @Test func hiddenFiltersFilterNothingButAreKept() {
+        var filters = shown { $0.toggle(FilterValue.tag("Green").id, in: .tags) }
+        filters.isShown = false
+        #expect(kept(filters) == items.map(\.name))
+        #expect(filters.hasChoices)
+        #expect(!filters.isFiltering)
+    }
+
+    @Test func valuesInAMenuAreOrAndMenusAreAnd() {
+        let filters = shown {
+            $0.toggle(FilterValue.tag("Green").id, in: .tags)
+            $0.toggle(FilterValue.tag("Red").id, in: .tags)
+            $0.toggle(FilterValue.fileExtension("cr3").id, in: .fileExtension)
+        }
+        // The folders stay, as only a name or Kind hides them.
+        #expect(kept(filters) == ["Exports", "Receipts", "IMG_1.CR3", "IMG_2.CR3"])
+    }
+
+    @Test func noTagsIsAValue() {
+        let filters = shown { $0.toggle(FilterValue.noTags.id, in: .tags) }
+        #expect(kept(filters) == ["Exports", "Receipts", "notes.md"])
+    }
+
+    @Test func aTagIsItsNameCaseAside() {
+        #expect(FilterValue.tag("green").id == FilterValue.tag("Green").id)
+    }
+
+    @Test func kindWithoutFoldersHidesThem() {
+        let filters = shown { $0.toggle(FilterValue.kind(.pictures).id, in: .kind) }
+        #expect(kept(filters) == ["IMG_1.CR3", "IMG_2.CR3", "IMG_3.HEIC"])
+    }
+
+    @Test func kindFoldersFiltersFoldersByTagsAndDate() {
+        let filters = shown {
+            $0.toggle(FilterValue.folders.id, in: .kind)
+            $0.toggle(FilterValue.tag("Green").id, in: .tags)
+        }
+        #expect(kept(filters) == ["Exports"])
+    }
+
+    @Test func aNameAppliesToFoldersToo() {
+        // "rts" has its letters in order in both folders' names and in no file's.
+        let filters = shown { $0.names = [NameFilter(text: "rts", mode: .fuzzy)] }
+        #expect(kept(filters) == ["Exports", "Receipts"])
+    }
+
+    @Test func aNameCanExclude() {
+        let filters = shown { $0.names = [NameFilter(text: "img", mode: .contains, excludes: true)] }
+        #expect(kept(filters) == ["Exports", "Receipts", "itinerary.pdf", "notes.md"])
+    }
+
+    @Test func everyNameMustHold() {
+        let filters = shown {
+            $0.names = [NameFilter(text: "img", mode: .fuzzy), NameFilter(text: "heic", mode: .contains)]
+        }
+        #expect(kept(filters) == ["IMG_3.HEIC"])
+    }
+
+    @Test func toggleTakesAValueOffAndDropsAnEmptyMenu() {
+        var filters = PaneFilters(isShown: true)
+        let id = FilterValue.tag("Green").id
+        filters.toggle(id, in: .tags)
+        #expect(filters.isChosen(id, in: .tags))
+        filters.toggle(id, in: .tags)
+        #expect(!filters.hasChoices)
+        #expect(filters.chosen[.tags] == nil)
+    }
+
+    @Test func clearEmptiesButKeepsTheBarShown() {
+        var filters = shown {
+            $0.names = [NameFilter(text: "a", mode: .fuzzy)]
+            $0.toggle(FilterValue.noTags.id, in: .tags)
+        }
+        filters.clear()
+        #expect(!filters.hasChoices)
+        #expect(filters.isShown)
+    }
+
+    // MARK: Menus
+
+    @Test func tagsMenuListsOwnTagsThenColorsThenNoTags() {
+        let rows = PaneFilters(isShown: true).menu(.tags, items: items)
+        #expect(rows.map(\.value.title) == ["Print", "Red", "Orange", "Green", "No Tags"])
+    }
+
+    @Test func countsLeaveFoldersOutUnlessKindShowsThem() {
+        let rows = PaneFilters(isShown: true).menu(.tags, items: items)
+        let green = rows.first { $0.value.title == "Green" }
+        // Two green files; the green folder shows whatever is chosen, so it isn't counted.
+        #expect(green?.count == 2)
+        let withFolders = shown { $0.toggle(FilterValue.folders.id, in: .kind) }
+        #expect(withFolders.menu(.tags, items: items).first { $0.value.title == "Green" }?.count == 1)
+    }
+
+    @Test func countsApplyTheOtherMenusButNotTheirOwn() {
+        let filters = shown {
+            $0.toggle(FilterValue.tag("Green").id, in: .tags)
+            $0.toggle(FilterValue.kind(.pictures).id, in: .kind)
+        }
+        let tags = filters.menu(.tags, items: items)
+        #expect(tags.first { $0.value.title == "Red" }?.count == 1)
+        #expect(tags.first { $0.value.title == "Orange" }?.count == 0)
+        #expect(tags.first { $0.value.title == "Green" }?.isChosen == true)
+        let kinds = filters.menu(.kind, items: items)
+        #expect(kinds.map(\.value.title) == ["Folders", "Pictures", "PDFs", "Text"])
+        #expect(kinds.first { $0.value.title == "Pictures" }?.count == 2)
+    }
+
+    @Test func aChosenValueNoItemHasIsListedLast() {
+        let filters = shown { $0.toggle(FilterValue.tag("Paid").id, in: .tags) }
+        let rows = filters.menu(.tags, items: items, titles: [FilterValue.tag("Paid").id: "Paid"])
+        #expect(rows.last == FilterMenuRow(value: rows.last!.value, count: 0, isChosen: true, isMissing: true))
+        #expect(rows.last?.value.title == "Paid")
+    }
+
+    @Test func datesNewestFirstAndExtensionsAToZ() {
+        let filters = PaneFilters(isShown: true)
+        #expect(filters.menu(.date, items: items).map(\.value.title) == ["Today", "March"])
+        #expect(filters.menu(.fileExtension, items: items).map(\.value.title) == ["cr3", "heic", "md", "pdf"])
+    }
+
+    @Test func savedAndReadBack() throws {
+        let filters = shown {
+            $0.names = [NameFilter(text: "img", mode: .contains, excludes: true)]
+            $0.toggle(FilterValue.tag("Green").id, in: .tags)
+        }
+        let data = try JSONEncoder().encode(filters)
+        #expect(try JSONDecoder().decode(PaneFilters.self, from: data) == filters)
+    }
+}
+
+extension PaneFiltersTests {
+    // A name typed changes the counts, never which values a menu lists.
+    @Test func itemsLeftOutOfTheCountsStillGiveTheirValues() {
+        let counted = items.map { $0.name.hasPrefix("IMG") }
+        let rows = PaneFilters(isShown: true).menu(.kind, items: items, counted: counted)
+        #expect(rows.map(\.value.title) == ["Folders", "Pictures", "PDFs", "Text"])
+        #expect(rows.map(\.count) == [0, 3, 0, 0])
+    }
+}

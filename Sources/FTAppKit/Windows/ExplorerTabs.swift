@@ -13,8 +13,8 @@ public struct TabViewState: Equatable, Sendable {
     public var listFilterQuery = ""
     /// The typed filter's own mode, which a tab started from this one keeps; nil for none typed.
     public var listFilterMode: NameMatchMode?
-    /// The pane's pinned filter, kept while the app runs (Duplicate Tab); never saved.
-    public var pinnedListFilter: PinnedListFilter?
+    /// The pane's filter bar: shown or not, and its names and values, kept while the app runs (Duplicate Tab).
+    public var paneFilters: PaneFilters?
     public var contentScroll = CGPoint.zero
     public var treeScrollTop: Double = 0
     public var sidebarSectionsScrollTop: Double = 0
@@ -24,7 +24,7 @@ public struct TabViewState: Equatable, Sendable {
     public init() {}
 
     /// The view as a closed tab or pane comes back with it while it showed search results: the search isn't brought
-    /// back, so the results' selection, filter and scroll go with it. The pinned filter and the places Back and
+    /// back, so the results' selection, filter and scroll go with it. The filter bar and the places Back and
     /// Forward go back to stay.
     public func leavingSearchResults() -> TabViewState {
         var left = self
@@ -313,7 +313,7 @@ public enum ExplorerTabs {
         new.view?.contentSelection = .empty
         new.view?.listFilterQuery = ""
         new.view?.listFilterMode = nil
-        new.view?.pinnedListFilter = nil
+        new.view?.paneFilters = nil
         new.view?.contentScroll = .zero
         new.view?.folderViewMemories = [:]
         return new

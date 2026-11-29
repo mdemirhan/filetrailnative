@@ -286,45 +286,28 @@ struct FilterNarrowingTests {
         #expect(content.inlineRename?.path == "/f/item-007.txt")
     }
 
-    // Over search results a pinned filter and the results' own can both hide items: showing one takes away only the
-    // filter that hides it.
-    @Test func showingAnItemDropsThePinOnlyWhenThePinIsWhatHidesIt() {
+    // Over search results the bar's filters don't apply, and showing an item the results' own filter hides clears
+    // that filter, leaving the bar's as they were for the folder.
+    @Test func overSearchResultsOnlyTheResultsFilterHidesAndIsCleared() {
         let content = pane()
         content.applyFilterKey(.type("m"))
         content.applyFilterKey(.type("d"))
-        content.pinFilter()
-        #expect(content.pinnedFilter?.query == "md")
+        content.togglePin()
+        #expect(content.paneFilters.names.first?.text == "md")
         content.showSearch(results(["report.txt", "Readme.md", "notes.md", "plan.md", "sub/"]))
-        #expect(content.entries.map(\.name) == ["Readme.md", "notes.md", "plan.md", "sub"])
+        #expect(content.entries.map(\.name) == ["report.txt", "Readme.md", "notes.md", "plan.md", "sub"])
         content.setSearchFilter("no")
         #expect(content.entries.map(\.name) == ["notes.md"])
         let (texts, _) = heard(content)
 
-        // The results' filter hides it, the pin doesn't: the pin stays.
         content.select(paths: ["/f/plan.md"])
-        #expect(content.pinnedFilter?.query == "md")
         #expect(content.filter.isEmpty)
         #expect(texts() == [""])
-        #expect(content.entries.map(\.name) == ["Readme.md", "notes.md", "plan.md", "sub"])
-
-        // The pin hides it, the results' filter doesn't: the filter stays.
-        content.setSearchFilter("r")
-        #expect(content.entries.map(\.name) == ["Readme.md"])
-        content.select(paths: ["/f/report.txt"])
-        #expect(content.pinnedFilter == nil)
-        #expect(content.filter == "r")
-        #expect(content.entries.map(\.name) == ["report.txt", "Readme.md"])
-
-        // Both hide it: both go.
-        content.setPinnedFilter(PinnedListFilter(query: "md", mode: .fuzzy))
-        content.setSearchFilter("no")
-        content.select(paths: ["/f/report.txt"])
-        #expect(content.pinnedFilter == nil)
-        #expect(content.filter.isEmpty)
-        #expect(content.selection.paths == ["/f/report.txt"])
+        #expect(content.paneFilters.isFiltering)
+        #expect(content.entries.count == 5)
     }
 
-    @Test func theStatusCountsWhatAPinnedFilterShows() {
+    @Test func theStatusCountsWhatTheBarsFiltersShow() {
         let content = pane(["report.txt", "Readme.md", "notes.md", "plan.md"])
         let status = content.contentShell.pathBarRow.status
         #expect(status.stringValue.hasPrefix("4 items"))
@@ -332,11 +315,11 @@ struct FilterNarrowingTests {
         content.applyFilterKey(.type("d"))
         content.applySelection(.empty)
         #expect(status.stringValue.hasPrefix("3 of 4 items"))
-        content.pinFilter()
+        content.togglePin()
         #expect(content.filter.isEmpty)
         #expect(status.stringValue.hasPrefix("3 of 4 items"))
-        #expect(content.container.filterBar.isPinned)
-        content.removeFilter()
+        #expect(content.container.filterBar.isShowingFilter)
+        content.clearFilters()
         #expect(status.stringValue.hasPrefix("4 items"))
     }
 }

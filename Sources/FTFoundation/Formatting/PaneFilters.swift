@@ -1,0 +1,266 @@
+import Foundation
+
+/// A name kept as one of the pane's filters (Add to Filters): its text, how it matches, and whether it keeps the names
+/// it matches or the others ("Doesn't match").
+public struct NameFilter: Codable, Equatable, Hashable, Sendable {
+    public var text: String
+    public var mode: NameMatchMode
+    /// Keeps the names it doesn't match instead: to hide every "copy", or `._` files.
+    public var excludes: Bool
+
+    public init(text: String, mode: NameMatchMode, excludes: Bool = false) {
+        self.text = text
+        self.mode = mode
+        self.excludes = excludes
+    }
+
+    /// "Name is “img”", "Name isn’t “copy” (contains)": what the bar's chip and the Names menu say.
+    public var title: String {
+        let verb = excludes ? "isn’t" : "is"
+        let how = mode == .contains ? " (contains)" : ""
+        return "Name \(verb) “\(text)”\(how)"
+    }
+}
+
+/// A group of the filter bar's menus.
+public enum FilterGroup: String, CaseIterable, Codable, Hashable, Sendable {
+    case tags, kind, date, fileExtension
+
+    /// The menu's title while nothing in it is chosen.
+    public var title: String {
+        switch self {
+        case .tags: "Tags"
+        case .kind: "Kind"
+        case .date: "Date"
+        case .fileExtension: "Extension"
+        }
+    }
+}
+
+/// One value of a group as an item has it: what is kept when it is chosen (`id`), what the menu says (`title`), and
+/// where it goes in the menu (`rank`, smaller first).
+public struct FilterValue: Hashable, Sendable {
+    public var id: String
+    public var title: String
+    public var rank: [Double]
+
+    public init(id: String, title: String, rank: [Double]) {
+        self.id = id
+        self.title = title
+        self.rank = rank
+    }
+
+    // MARK: The values the app gives each group
+
+    /// The value of an item without tags.
+    public static let noTags = FilterValue(id: "tag:none", title: "No Tags", rank: [3])
+    /// Finder's color tags, in the order of its row of colors.
+    public static let colorTagNames = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray"]
+
+    /// A tag by its name: one's own tags first, A to Z, then the seven colors in the color row's order, as Tags…
+    /// lists them; a tag is its name, case aside.
+    public static func tag(_ name: String) -> FilterValue {
+        let key = name.lowercased()
+        if let color = colorTagNames.firstIndex(where: { $0.lowercased() == key }) {
+            return FilterValue(id: "tag:" + key, title: name, rank: [2, Double(color)])
+        }
+        return FilterValue(id: "tag:" + key, title: name, rank: [1])
+    }
+
+    /// Folders, first in the Kind menu.
+    public static let folders = FilterValue(id: "kind:folders", title: "Folders", rank: [0])
+
+    /// A file's kind, as Settings → Previews names its kinds and in its order.
+    public static func kind(_ kind: PreviewKind) -> FilterValue {
+        let position = PreviewKind.allCases.firstIndex(of: kind) ?? PreviewKind.allCases.count
+        return FilterValue(id: "kind:" + kind.rawValue, title: kind.label, rank: [1, Double(position)])
+    }
+
+    /// A date group, as Group By's (Today, Previous 7 Days, a month, a year): the newest first, no date last.
+    public static func date(_ key: EntryGroupKey) -> FilterValue {
+        let newest: Double
+        switch key.rank {
+        case .number(let value): newest = -Double(value)
+        case .text: newest = 0
+        }
+        return FilterValue(id: "date:" + key.group.id, title: key.group.title, rank: [key.isLast ? 1 : 0, newest])
+    }
+
+    /// A file's extension, A to Z, files without one last.
+    public static func fileExtension(_ name: String) -> FilterValue {
+        guard !name.isEmpty else { return FilterValue(id: "ext:", title: "No Extension", rank: [1]) }
+        let lowered = name.lowercased()
+        return FilterValue(id: "ext:" + lowered, title: lowered, rank: [0])
+    }
+}
+
+/// What the filters ask of one item: whether it is a folder, and its value in each group. Made by whoever lists the
+/// items, from what the folder read gave.
+public struct FilterFacts: Sendable {
+    public var name: String
+    public var isFolder: Bool
+    public var tags: [FilterValue]
+    public var kind: FilterValue
+    public var date: FilterValue
+    public var fileExtension: FilterValue?
+
+    public init(
+        name: String, isFolder: Bool, tags: [FilterValue], kind: FilterValue, date: FilterValue,
+        fileExtension: FilterValue?
+    ) {
+        self.name = name
+        self.isFolder = isFolder
+        self.tags = tags.isEmpty ? [.noTags] : tags
+        self.kind = kind
+        self.date = date
+        self.fileExtension = fileExtension
+    }
+
+    /// The item's values in `group`: none for a folder's extension.
+    public func values(_ group: FilterGroup) -> [FilterValue] {
+        switch group {
+        case .tags: tags
+        case .kind: [kind]
+        case .date: [date]
+        case .fileExtension: fileExtension.map { [$0] } ?? []
+        }
+    }
+}
+
+/// A row of a filter menu: a value the folder's items have, or one chosen that none here has, with how many items
+/// choosing it would leave.
+public struct FilterMenuRow: Equatable, Sendable {
+    public var value: FilterValue
+    public var count: Int
+    public var isChosen: Bool
+    /// None of the items here has it: a value chosen in another folder, listed so it can be taken off.
+    public var isMissing: Bool
+}
+
+/// The filters of a pane's bar: the names added to it, and the values chosen in its menus. Shown, they apply in every
+/// folder the pane goes to; hidden, nothing filters and they are kept for when it is shown again. Values in one menu
+/// are OR, the menus and the names AND.
+///
+/// Folders: a name applies to them as to any item. The other menus leave them showing, so the tree can still be walked,
+/// unless Kind is chosen: without Folders among its values they are hidden, with it they are filtered by Tags and Date.
+public struct PaneFilters: Codable, Equatable, Sendable {
+    public var isShown: Bool
+    public var names: [NameFilter]
+    /// The ids chosen in each menu (`FilterValue.id`), in the order they were chosen.
+    public var chosen: [FilterGroup: [String]]
+
+    public init(isShown: Bool = false, names: [NameFilter] = [], chosen: [FilterGroup: [String]] = [:]) {
+        self.isShown = isShown
+        self.names = names
+        self.chosen = chosen.filter { !$0.value.isEmpty }
+    }
+
+    /// Something is chosen or added, shown or not.
+    public var hasChoices: Bool { !names.isEmpty || !chosen.isEmpty }
+    /// The filters are shown and narrow the list.
+    public var isFiltering: Bool { isShown && hasChoices }
+
+    public func chosenIDs(_ group: FilterGroup) -> [String] { chosen[group] ?? [] }
+
+    public func isChosen(_ id: String, in group: FilterGroup) -> Bool { chosenIDs(group).contains(id) }
+
+    /// Chooses a value, or takes it off when chosen.
+    public mutating func toggle(_ id: String, in group: FilterGroup) {
+        var ids = chosenIDs(group)
+        if let index = ids.firstIndex(of: id) { ids.remove(at: index) } else { ids.append(id) }
+        chosen[group] = ids.isEmpty ? nil : ids
+    }
+
+    /// Clear: every name and every value goes; whether the bar shows stays.
+    public mutating func clear() {
+        names = []
+        chosen = [:]
+    }
+
+    // MARK: Filtering
+
+    /// The names, made into matchers once for a pass over many items; a name that folds to nothing is left out.
+    public func nameMatchers() -> [(matcher: NameMatcher, excludes: Bool)] {
+        names.compactMap { name in NameMatcher(name.text, mode: name.mode).map { ($0, name.excludes) } }
+    }
+
+    /// Whether the filters keep an item, all of them or all but `except` (for a menu's counts). Applies whether shown
+    /// or not: the caller asks only while they are shown.
+    public func keeps(
+        _ facts: FilterFacts, except: FilterGroup? = nil, matchers: [(matcher: NameMatcher, excludes: Bool)],
+        cache: FoldedNameCache? = nil
+    ) -> Bool {
+        for (matcher, excludes) in matchers where matcher.matches(facts.name, cache: cache) == excludes {
+            return false
+        }
+        let kinds = chosenIDs(.kind)
+        if facts.isFolder {
+            // Folders show whatever Tags, Date and Extension say, unless Kind is chosen.
+            if kinds.isEmpty || except == .kind { return kinds.isEmpty || except == .kind }
+            guard kinds.contains(FilterValue.folders.id) else { return false }
+            for group in [FilterGroup.tags, .date] where group != except && !holds(facts, group) { return false }
+            return true
+        }
+        for group in FilterGroup.allCases where group != except && !holds(facts, group) { return false }
+        return true
+    }
+
+    private func holds(_ facts: FilterFacts, _ group: FilterGroup) -> Bool {
+        let ids = chosenIDs(group)
+        guard !ids.isEmpty else { return true }
+        return facts.values(group).contains { ids.contains($0.id) }
+    }
+
+    /// The items the filters keep, in their order.
+    public func filter<T>(_ items: [T], facts: (T) -> FilterFacts, cache: FoldedNameCache? = nil) -> [T] {
+        guard isFiltering else { return items }
+        let matchers = nameMatchers()
+        return items.filter { keeps(facts($0), matchers: matchers, cache: cache) }
+    }
+
+    /// A menu's rows for the items here: every value they have, in its order, with how many items choosing it would
+    /// leave (the other menus and the names applied), then the values chosen that none of them has. The values come
+    /// from every item, so the menu stays the same while a name is typed; `counted` leaves out of the counts the items
+    /// the name typed hides (nil: every item is counted). A folder is counted only where Kind would show it: in
+    /// Kind's own menu, or with Folders chosen in Kind.
+    public func menu(
+        _ group: FilterGroup, items: [FilterFacts], counted: [Bool]? = nil, titles chosenTitles: [String: String] = [:],
+        cache: FoldedNameCache? = nil
+    ) -> [FilterMenuRow] {
+        let matchers = nameMatchers()
+        let countsFolders = group == .kind || isChosen(FilterValue.folders.id, in: .kind)
+        var counts: [String: Int] = [:]
+        var values: [String: FilterValue] = [:]
+        for (index, facts) in items.enumerated() {
+            let itemValues = facts.values(group)
+            for value in itemValues where values[value.id] == nil { values[value.id] = value }
+            if facts.isFolder && !countsFolders { continue }
+            if let counted, index < counted.count, !counted[index] { continue }
+            guard keeps(facts, except: group, matchers: matchers, cache: cache) else { continue }
+            for value in itemValues { counts[value.id, default: 0] += 1 }
+        }
+        let here = values.values.sorted { left, right in
+            left.rank != right.rank
+                ? left.rank.lexicographicallyPrecedes(right.rank)
+                : left.title.localizedStandardCompare(right.title) == .orderedAscending
+        }
+        let ids = chosenIDs(group)
+        var rows = here.map {
+            FilterMenuRow(value: $0, count: counts[$0.id] ?? 0, isChosen: ids.contains($0.id), isMissing: false)
+        }
+        for id in ids where values[id] == nil {
+            let title = chosenTitles[id] ?? Self.fallbackTitle(id)
+            rows.append(
+                FilterMenuRow(
+                    value: FilterValue(id: id, title: title, rank: []), count: 0, isChosen: true, isMissing: true))
+        }
+        return rows
+    }
+
+    /// The words of an id chosen in another folder, when its title wasn't kept: the part after its group's prefix.
+    public static func fallbackTitle(_ id: String) -> String {
+        guard let colon = id.firstIndex(of: ":") else { return id }
+        let rest = String(id[id.index(after: colon)...])
+        return rest.isEmpty ? id : rest.prefix(1).uppercased() + rest.dropFirst()
+    }
+}

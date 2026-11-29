@@ -21,8 +21,8 @@ public struct ApplicationMenuState: Equatable, Sendable {
     public var infoRowOpen: Bool
     /// The tab shows two panes.
     public var twoPanesShown: Bool
-    /// The active pane's filter is pinned.
-    public var filterPinned: Bool
+    /// The active pane shows its filter bar.
+    public var filterBarShown: Bool
     /// Whether the folder the Favorites item acts on is a favorite already.
     public var favoriteIsSet: Bool
     /// A text field has the keyboard: Undo and Redo are its own, and always on.
@@ -54,7 +54,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
         previewCount: Int = PreviewGrid.defaultCount, sortBy: SortByPreference = .name,
         foldersFirst: Bool = true, hiddenFilesShown: Bool = false, folderTreeOpen: Bool = true,
         infoPanelOpen: Bool = false, infoRowOpen: Bool = false, twoPanesShown: Bool = false,
-        filterPinned: Bool = false, favoriteIsSet: Bool = false,
+        filterBarShown: Bool = false, favoriteIsSet: Bool = false,
         textEditing: Bool = false, pasteAsFileKind: PasteAsFileKind? = nil, copyContentsGuess: CopyContentsGuess? = nil,
         compressTitle: String? = nil, convertImagesCount: Int = 0, folderViewRemembered: Bool = false,
         shownColumns: Set<OptionalDetailColumnKey> = [], clipboardCutCount: Int = 0, clipboardCopiedCount: Int = 0
@@ -71,7 +71,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
         self.infoPanelOpen = infoPanelOpen
         self.infoRowOpen = infoRowOpen
         self.twoPanesShown = twoPanesShown
-        self.filterPinned = filterPinned
+        self.filterBarShown = filterBarShown
         self.favoriteIsSet = favoriteIsSet
         self.textEditing = textEditing
         self.pasteAsFileKind = pasteAsFileKind
@@ -92,7 +92,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
         resultsSortBy: SearchResultsSortByPreference? = nil, groupBy: GroupByPreference = .none,
         groupReversed: Bool = false, foldersFirst: Bool, hiddenFilesShown: Bool,
         folderTreeOpen: Bool, infoPanelOpen: Bool, infoRowOpen: Bool, twoPanesShown: Bool = false,
-        filterPinned: Bool = false, favoriteIsSet: Bool, textEditing: Bool,
+        filterBarShown: Bool = false, favoriteIsSet: Bool, textEditing: Bool,
         pasteAsFileKind: PasteAsFileKind? = nil,
         copyContentsGuess: CopyContentsGuess? = nil, compressTitle: String? = nil, convertImagesCount: Int = 0,
         folderViewRemembered: Bool = false, shownColumns: Set<OptionalDetailColumnKey> = [],
@@ -109,7 +109,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
             disabledCommands: disabled, viewMode: viewMode, previewCount: previewCount, sortBy: sortBy,
             foldersFirst: foldersFirst,
             hiddenFilesShown: hiddenFilesShown, folderTreeOpen: folderTreeOpen, infoPanelOpen: infoPanelOpen,
-            infoRowOpen: infoRowOpen, twoPanesShown: twoPanesShown, filterPinned: filterPinned,
+            infoRowOpen: infoRowOpen, twoPanesShown: twoPanesShown, filterBarShown: filterBarShown,
             favoriteIsSet: favoriteIsSet,
             textEditing: textEditing, pasteAsFileKind: pasteAsFileKind, copyContentsGuess: copyContentsGuess,
             compressTitle: compressTitle, convertImagesCount: convertImagesCount,
@@ -281,7 +281,6 @@ public enum ApplicationMenu {
             case .toggleInfoPanel: state.infoPanelOpen
             case .toggleInfoRow: state.infoRowOpen
             case .toggleTwoPanes: state.twoPanesShown
-            case .togglePinFilter: state.filterPinned
             case .rememberFolderView: state.folderViewRemembered
             case .showModifiedColumn, .showSizeColumn, .showKindColumn, .showCreatedColumn, .showAddedColumn,
                 .showLastOpenedColumn, .showPermissionsColumn, .showTagsColumn:
@@ -297,6 +296,7 @@ public enum ApplicationMenu {
             case .redo: textUndo ? "Redo" : window.undoLabels?.redo ?? "Redo"
             case .toggleFavorite: state.favoriteIsSet ? "Remove from Favorites" : "Add to Favorites"
             case .toggleFolderTree: state.folderTreeOpen ? "Hide Folder Tree" : "Show Folder Tree"
+            case .toggleFilterBar: state.filterBarShown ? "Hide Filters" : "Show Filters"
             // ⌘W closes the pane it is in while the tab shows two, and the tab otherwise. With another window in
             // front (Settings, Help) no pane is named: ⌘W closes that window.
             case .closePane: window.explorerFocused && state.twoPanesShown ? "Close Pane" : "Close Tab"

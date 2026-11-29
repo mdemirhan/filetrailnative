@@ -41,13 +41,27 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - The selection goes to the first name starting with the text, then the first containing it, then the best fit.
     An item selected by hand that the filter comes to hide leaves the selection, so no key acts on an item out of sight.
   - A filter that only grew looks only through what it kept, unless a key changed a letter typed before (a mark after "ạ" makes "ậ"): then it looks through everything.
-- **The filter is a bar across the foot of the list** (2026-11-15).
-  While a filter is typed or pinned, an opaque bar 30 pt tall lies under the list: the text, the count, Fuzzy and Contains as a segmented control, the pin and the ✕, and while Space has a command, a hint that ⇧Space types a space (below).
-  The list ends above it, so no item is under it.
-  Text that matches nothing turns it red.
+- **The filter bar is across the top of the pane, for the typed name and the filters chosen** (the owner, 2026-11-29; the plan is `docs/plans/quick-filters.md`, the mocks `docs/mocks/quick-filters.html`).
+  From the left: the name typed (no caret), its count, how it matches (a menu of Fuzzy and Contains) and Add to Filters while a name is typed;
+  from the right: a button that hides the bar, Clear, then a button for the names added and one each for Tags, Kind, Date and Extension.
+  The list starts under it, so no item is under it; text typed that matches nothing turns it red.
   Its controls take only clicks, so typing stays in the list, and a press anywhere on it makes its pane the active one.
-  Replaced a glass pill floating over the foot of the list, which covered items.
-  Dropped: a find bar with a field and Done, the path bar turning into the filter, the filter as a token in the path bar.
+  - **Every button that opens something looks the same**: a symbol, a title while there is room, no arrow (the owner, 2026-11-29: an up-down arrow on one, a down arrow on another and none on the rest read as three kinds of control).
+    A menu with something chosen is highlighted, and names it ("● Green", "Pictures", "Tags · 2").
+  - **Tags, Kind, Date and Extension open popovers that stay open** while values are chosen, each value with a ✓, a tag's dot and how many items choosing it would leave (the owner, 2026-11-29: a menu that closed after each choice made several tags a trip each).
+    A long list has a field to narrow it, and each has a Clear of its own, a link as the bar's Clear is.
+    While one is open the bar's buttons keep their titles and places, so the popover doesn't move under the pointer; they catch up as it closes.
+  - **The menus list what the whole folder has**, and a name typed changes their counts, never which values they list (the owner, 2026-11-29: filters are about the folder, not about what typing left).
+    A value chosen that no item here has stays listed, under "Not in This Folder", with 0.
+    Kind uses Settings → Previews' kinds and Folders; Date, Date Modified in Group By's groups; Extension, the extensions in lowercase (the owner, 2026-11-29).
+    Values in a menu are either, the menus and the names all.
+  - **Clear is always there**, a link, dimmed with nothing to clear, so nothing moves when the first value is chosen; it never becomes an icon (the owner, 2026-11-29: an icon for it read as a close button).
+    A separate ✕ hides the bar.
+  - **It is one line, and gives way a step at a time**: the titles of the menus with nothing chosen, the count of items, values as counts, then the names and menus one at a time from the right end into a » menu, as the toolbar's items go, and how a name matches last (the owner, 2026-11-29: folding all of them at once was all or nothing).
+  - **Only a name, or Kind without Folders, hides folders** (the owner, 2026-11-29): Tags, Date and Extension leave them showing so the pane can still be walked; Kind ▸ Folders filters folders by Tags and Date too.
+  - The folder is read with its items' tags only while the bar shows.
+  Replaced a bar across the foot of the list for the typed filter alone, with Fuzzy and Contains, a pin and a ✕ (2026-11-15), which had replaced a glass pill over the foot of the list.
+  Dropped: a find bar with a field and Done, the path bar turning into the filter, the filter as a token in the path bar, the filters in the sidebar (a sidebar is the window's, a filter the pane's), tokens typed in the filter (`tag:red` filtered by "t", "a", "g" on its way).
 - **Space keeps its command while a filter is typed, and ⇧Space types a space** (the owner, 2026-11-25).
   Space never starts a filter.
   Once one is typed, in a folder or over search results, Space runs the command Settings → Shortcuts gives it, as without a filter (Open in Viewer, or Quick Look), and the filter stays;
@@ -56,24 +70,23 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   it gives way first when the pane is narrow.
   Over search results the filter is in the results bar's field, not the bar, and Help says it.
   With Space given to no command, Space types the space and the bar says nothing of it.
-  A pinned filter leaves Space to its command and shows no hint, as its typing only selects by first letters.
   The arrows always move the selection;
   the filter has no caret. ⌥⌫ takes the filter's last word back.
   Replaced Space typing a space whenever a filter was typed (2026-11-21), which left Space unable to open the file found until Esc ended the filter;
   a space is rarely needed, as Fuzzy finds the letters in order with anything between them.
   That had replaced a Space that typed a space for a second after each key and was Quick Look after that, which was hard to foresee: "my", a pause, then Space opened Quick Look where a space was meant.
-- **A filter can be pinned to its pane.**
-  View ▸ Pin Filter, or the pin in the filter bar, pins the filter typed;
-  it belongs to its pane, not the tab or a folder, and applies to every folder the pane goes to and to its search results until it is unpinned or removed.
-  Pin Filter has no default key.
-  - While pinned it applies to files only, so folders always show and the pane can still be walked.
-  - It is locked: typing selects by first letters, as the sidebar's type-to-select, Backspace does nothing, and the mode can't be changed.
-    Unpinned, the text is an ordinary typed filter again.
-  - Showing or renaming an item it hides (Reveal, Go To a file, a paste) unpins it, and a toast says so.
-  - It is carried where a typed filter is (Swap Panes, Duplicate Tab) and left behind where one is (a tab moved or merged, Reopen Closed Tab, New Tab, New Window). ⌘F doesn't carry it into the search field, and nothing of it is saved at quit.
-  - Dropped: a pin per folder, a second filter typed on top of the pinned one, saving a pinned filter to the Favorites.
-
-## Search
+- **The name typed is for its folder; Add to Filters keeps it** (the owner, 2026-11-29).
+  Typing opens the bar when it is hidden; the name ends with its folder (any way of leaving it) or Esc, and a bar typing alone opened goes with it unless something is chosen in it.
+  It can't be kept by default, as typing to find a folder and going into it would filter that folder by what was typed.
+  Esc clears only the name typed, never the filters chosen.
+  - **Add to Filters** (View ▸ Add Name to Filters, the + beside the name) moves the name into the bar's filters, matching folders as it did while typed, so nothing on screen changes (the owner, 2026-11-29: Pin Filter showed every folder at once, which looked as if the filter broke).
+    One name shows by its text, several as "Names · 2"; each can match otherwise, keep the names it doesn't match, or be removed.
+  - **Shown, the bar's filters apply in every folder the pane goes to; hidden, nothing filters and they are kept** (the owner, 2026-11-29: they came back empty, which lost a culling set to a key).
+    Only Clear empties them. Typing brings a hidden bar back with them on.
+  - **Each pane has its own bar**, carried where a pane's view is (Duplicate Tab, Reopen Closed Tab, Swap Panes); a new tab or window starts without.
+  - **Showing an item the bar's filters hide** (Reveal, Go To a file, a paste, a rename) hides them, kept, and a toast says so.
+  - Search results keep their own filter field; the bar is for folders.
+  Replaced Pin Filter, which pinned the typed filter to its pane, showed every folder while pinned, and turned typing into type-to-select.
 
 - **Search walks the disk itself** (the owner, 2026-11-24).
   A search runs in the app on 4 threads (`Sources/CFileTrail/search.c`, `WalkSearchRuntime`): each lists its folder with `readdir`, which reads the folder's own entries and not the items, and hands each name to the search's matcher (`SearchNameMatch`).

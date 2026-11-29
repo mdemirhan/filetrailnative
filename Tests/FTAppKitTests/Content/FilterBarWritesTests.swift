@@ -1,5 +1,5 @@
-// A pinned filter while the folder changes under it: a file pasted or renamed out of what it shows, the folder read
-// again, and search results brought back where they were scrolled
+// The filter bar's filters while the folder changes under them: a file pasted or renamed out of what they show, the
+// folder read again, and search results brought back where they were scrolled
 import AppKit
 import FTFileSystem
 import FTFoundation
@@ -11,11 +11,12 @@ import Testing
 @testable import FTOperations
 
 extension ExplorerWindowlessTests {
-    @MainActor @Suite struct PinnedFilterWritesTests {
-        private static let unpinnedToast = "The filter “no” is no longer pinned, to show an item it hid"
+    @MainActor @Suite struct FilterBarWritesTests {
+        private static func hiddenToast(_ name: String) -> String { "Filters hidden to show “\(name)”" }
 
-        /// A tab on the harness's folder with the app's file operations, "no" pinned: note.txt and the folders show.
-        private func pinned() async throws -> (ExplorerHarness, MainWindowController, AppWriteOperations) {
+        /// A tab on the harness's folder with the app's file operations, the name "no" added to its bar: note.txt
+        /// shows of its files.
+        private func filtered() async throws -> (ExplorerHarness, MainWindowController, AppWriteOperations) {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let operations = AppWriteOperations(
@@ -26,7 +27,7 @@ extension ExplorerWindowlessTests {
             operations.dialogs.confirm = { _, _ in false }
             for letter in "no" { tab.content.applyFilterKey(.type(String(letter))) }
             tab.perform(.togglePinFilter)
-            #expect(tab.content.pinnedFilter == PinnedListFilter(query: "no", mode: .fuzzy))
+            #expect(tab.content.paneFilters.names == [NameFilter(text: "no", mode: .fuzzy)])
             #expect(shownFiles(tab) == ["note.txt"])
             return (harness, tab, operations)
         }
@@ -39,9 +40,10 @@ extension ExplorerWindowlessTests {
             tab.notifications?.toasts.entries.map(\.title) ?? []
         }
 
-        // The file Paste as File makes is named in its row; one the pin would hide lets the pin go, and says so.
-        @Test func pasteAsFileOfANameThePinHidesUnpinsAndOpensTheNameInItsRow() async throws {
-            let (harness, tab, operations) = try await pinned()
+        // The file Paste as File makes is named in its row; one the bar's filters would hide hides them, kept, and a
+        // toast says so.
+        @Test func pasteAsFileOfANameTheBarHidesHidesTheBarAndOpensTheNameInItsRow() async throws {
+            let (harness, tab, operations) = try await filtered()
             harness.pasteboard.clearContents()
             harness.pasteboard.setString("milk\neggs", forType: .string)
 
@@ -51,20 +53,21 @@ extension ExplorerWindowlessTests {
             let made = tab.folderPath + "/Pasted Text.txt"
             #expect(tab.content.inlineRename?.path == made)
             #expect(try String(contentsOfFile: made, encoding: .utf8) == "milk\neggs")
-            #expect(tab.content.pinnedFilter == nil)
+            #expect(!tab.content.paneFilters.isShown)
+            #expect(tab.content.paneFilters.hasChoices)
             #expect(tab.content.filter.isEmpty)
-            #expect(!tab.menuState.filterPinned)
+            #expect(!tab.menuState.filterBarShown)
             #expect(!tab.content.container.filterBar.isShowingFilter)
-            #expect(toasts(tab).contains(Self.unpinnedToast))
+            #expect(toasts(tab).contains(Self.hiddenToast("Pasted Text.txt")))
             #expect(shownFiles(tab).contains("Pasted Text.txt"))
             withExtendedLifetime(operations) {}
             await harness.close()
         }
 
         // Several items selected at once (a paste, a move's results), the lead one shown and another hidden by the
-        // pin: the pin goes for the hidden one too, so nothing is selected out of sight.
-        @Test func selectingSeveralShowsEveryOneThePinHides() async throws {
-            let (harness, tab, operations) = try await pinned()
+        // bar: its filters are hidden for the hidden one too, so nothing is selected out of sight.
+        @Test func selectingSeveralShowsEveryOneTheBarHides() async throws {
+            let (harness, tab, operations) = try await filtered()
             let shown = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path)
             let hidden = tab.folderPath + "/zebra.txt"
             try "x".write(toFile: hidden, atomically: true, encoding: .utf8)
@@ -76,51 +79,52 @@ extension ExplorerWindowlessTests {
 
             // The lead, the last one, is in sight.
             tab.content.select(paths: [hidden, shown])
-            #expect(tab.content.pinnedFilter == nil)
+            #expect(!tab.content.paneFilters.isShown)
             #expect(tab.content.entries.contains { samePath($0.path, hidden) })
             #expect(tab.content.selection.paths.count == 2)
-            #expect(toasts(tab) == [Self.unpinnedToast])
+            #expect(toasts(tab) == [Self.hiddenToast("zebra.txt")])
             withExtendedLifetime(operations) {}
             await harness.close()
         }
 
-        // An item renamed to a name the pin doesn't match is selected where it is now: the pin goes, with its toast.
-        @Test func renamingAnItemToANameThePinHidesUnpins() async throws {
-            let (harness, tab, operations) = try await pinned()
+        // An item renamed to a name the bar hides is selected where it is now: the bar's filters are hidden, with the
+        // toast.
+        @Test func renamingAnItemToANameTheBarHidesHidesTheBar() async throws {
+            let (harness, tab, operations) = try await filtered()
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path)
             tab.content.select(paths: [note])
             tab.renameSelected()
             #expect(tab.content.inlineRename?.path == note)
-            #expect(tab.content.pinnedFilter != nil)
+            #expect(tab.content.paneFilters.isShown)
             #expect(toasts(tab).isEmpty)
 
             tab.content.renameSubmitted("zebra.txt")
             #expect(await waitUntil { tab.content.selection.leadPath?.hasSuffix("/zebra.txt") == true })
-            #expect(tab.content.pinnedFilter == nil)
+            #expect(!tab.content.paneFilters.isShown)
             #expect(shownFiles(tab).contains("zebra.txt"))
-            #expect(toasts(tab).contains(Self.unpinnedToast))
+            #expect(toasts(tab).contains(Self.hiddenToast("zebra.txt")))
             withExtendedLifetime(operations) {}
             await harness.close()
         }
 
-        // A name the pin still matches leaves it pinned.
-        @Test func renamingAnItemToANameThePinMatchesKeepsThePin() async throws {
-            let (harness, tab, operations) = try await pinned()
+        // A name the bar still matches leaves its filters on.
+        @Test func renamingAnItemToANameTheBarMatchesKeepsTheBar() async throws {
+            let (harness, tab, operations) = try await filtered()
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path)
             tab.content.select(paths: [note])
             tab.renameSelected()
             tab.content.renameSubmitted("another note.txt")
             #expect(await waitUntil { tab.content.selection.leadPath?.hasSuffix("/another note.txt") == true })
-            #expect(tab.content.pinnedFilter?.query == "no")
+            #expect(tab.content.paneFilters.isFiltering)
             #expect(shownFiles(tab) == ["another note.txt"])
             #expect(toasts(tab).isEmpty)
             withExtendedLifetime(operations) {}
             await harness.close()
         }
 
-        // Renaming an item the pin hides (from the tree, a search, Info) shows it first: the name opens in its row.
-        @Test func startingARenameOfAnItemThePinHidesUnpinsAndOpensTheName() async throws {
-            let (harness, tab, operations) = try await pinned()
+        // Renaming an item the bar hides (from the tree, a search, Info) shows it first: the name opens in its row.
+        @Test func startingARenameOfAnItemTheBarHidesHidesTheBarAndOpensTheName() async throws {
+            let (harness, tab, operations) = try await filtered()
             let hidden = tab.folderPath + "/zebra.txt"
             try "x".write(toFile: hidden, atomically: true, encoding: .utf8)
             tab.services.directoryService.cache.clear()
@@ -131,16 +135,16 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.beginRename(path: hidden))
             #expect(tab.content.inlineRename?.path == hidden)
             #expect(tab.content.position(of: hidden) != nil)
-            #expect(tab.content.pinnedFilter == nil)
-            #expect(toasts(tab) == [Self.unpinnedToast])
+            #expect(!tab.content.paneFilters.isShown)
+            #expect(toasts(tab) == [Self.hiddenToast("zebra.txt")])
             tab.content.renameCancelled()
             withExtendedLifetime(operations) {}
             await harness.close()
         }
 
-        // The folder watch reads the folder again: the pin holds, and what arrived is shown or not as the pin says.
-        @Test func aFolderReadAgainWhilePinnedKeepsThePinAndShowsOnlyWhatItMatches() async throws {
-            let (harness, tab, operations) = try await pinned()
+        // The folder watch reads the folder again: the filters hold, and what arrived is shown or not as they say.
+        @Test func aFolderReadAgainKeepsTheFiltersAndShowsOnlyWhatTheyKeep() async throws {
+            let (harness, tab, operations) = try await filtered()
             let folder = tab.folderPath
             let listedBefore = tab.content.listed.count
             try "x".write(toFile: folder + "/nomad.txt", atomically: true, encoding: .utf8)
@@ -153,11 +157,11 @@ extension ExplorerWindowlessTests {
                     path: folder, changedPaths: [folder + "/nomad.txt", folder + "/zebra.txt", folder + "/Zoo"]))
 
             #expect(await waitUntil { tab.content.listed.count == listedBefore + 3 })
-            #expect(tab.content.pinnedFilter == PinnedListFilter(query: "no", mode: .fuzzy))
+            #expect(tab.content.paneFilters.names == [NameFilter(text: "no", mode: .fuzzy)])
             #expect(shownFiles(tab) == ["nomad.txt", "note.txt"])
-            // Folders show whatever their names.
-            #expect(tab.content.entries.contains { $0.name == "Zoo" })
-            #expect(tab.content.container.filterBar.isPinned)
+            // A name filters folders as it does files.
+            #expect(!tab.content.entries.contains { $0.name == "Zoo" })
+            #expect(tab.content.container.filterBar.isShowingFilter)
             tab.content.applySelection(.empty)
             let status = tab.content.contentShell.pathBarRow.status.stringValue
             #expect(status.hasPrefix("\(tab.content.entries.count) of \(listedBefore + 3) items"))

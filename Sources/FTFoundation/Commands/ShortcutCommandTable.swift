@@ -181,6 +181,8 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case resetFolderView
     case manageFolderViews
     case togglePinFilter
+    case toggleFilterBar
+    case clearFilters
     case toggleFolderTree
     case toggleInfoPanel
     case toggleInfoRow
@@ -489,7 +491,7 @@ extension ShortcutCommands {
             id: .focusFileSearch, label: "Find Files…", group: .search, defaults: ["Cmd+F"],
             menuPath: "Edit > Find Files…"),
         ShortcutCommandDefinition(
-            id: .showLastSearchResults, label: "Show Last Search Results", group: .search, defaults: ["Cmd+Shift+F"],
+            id: .showLastSearchResults, label: "Show Last Search Results", group: .search, defaults: [],
             menuPath: "Edit > Show Last Search Results"),
         ShortcutCommandDefinition(
             id: .advancedSearch, label: "Advanced Search…", group: .search, defaults: ["Cmd+Option+F"],
@@ -641,8 +643,15 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .manageFolderViews, label: "Manage Folder Views…", group: .view, defaults: [],
             menuPath: "Layout > Manage Folder Views…"),
+        // Pin Filter's row, under its new name, so a key set for it keeps working.
         ShortcutCommandDefinition(
-            id: .togglePinFilter, label: "Pin Filter", group: .view, defaults: [], menuPath: "View > Pin Filter"),
+            id: .togglePinFilter, label: "Add Name to Filters", group: .view, defaults: [],
+            menuPath: "View > Add Name to Filters"),
+        ShortcutCommandDefinition(
+            id: .toggleFilterBar, label: "Filters", group: .view, defaults: ["Cmd+Shift+F"],
+            menuPath: "View > Show Filters"),
+        ShortcutCommandDefinition(
+            id: .clearFilters, label: "Clear Filters", group: .view, defaults: [], menuPath: "View > Clear Filters"),
         ShortcutCommandDefinition(
             id: .toggleFolderTree, label: "Folder Tree", group: .view, defaults: ["Ctrl+Cmd+S"],
             menuPath: "View > Hide Folder Tree"),

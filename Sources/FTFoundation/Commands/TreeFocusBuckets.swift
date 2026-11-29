@@ -34,7 +34,9 @@ extension ShortcutPolicy {
             .showCreatedColumn,
             .showAddedColumn, .showLastOpenedColumn, .showPermissionsColumn, .showTagsColumn, .rememberFolderView,
             .updateFolderView,
-            .revertFolderView, .folderViewOptions, .resetFolderView, .manageFolderViews, .togglePinFilter, .goBack,
+            .revertFolderView, .folderViewOptions, .resetFolderView, .manageFolderViews, .togglePinFilter,
+            .toggleFilterBar,
+            .clearFilters, .goBack,
             .goForward, .goEnclosingFolder, .focusTreePane,
             .focusContentPane, .openHelp, .openKeyboardShortcuts:
             .globalExplorer

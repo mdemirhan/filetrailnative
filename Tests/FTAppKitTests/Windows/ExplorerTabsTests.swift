@@ -81,17 +81,17 @@ import Testing
         #expect(ExplorerTabs.reopenable(snapshot) == expected)
     }
 
-    @Test func aViewLeavingSearchResultsKeepsThePinnedFilterAndTheFoldersPlacesOnly() {
+    @Test func aViewLeavingSearchResultsKeepsTheFilterBarAndTheFoldersPlacesOnly() {
         var view = TabViewState()
         view.contentSelection = .single("/Users/demo/work/a")
         view.listFilterQuery = "a"
         view.listFilterMode = .contains
         view.contentScroll = CGPoint(x: 3, y: 40)
-        view.pinnedListFilter = PinnedListFilter(query: "no", mode: .fuzzy)
+        view.paneFilters = PaneFilters(isShown: true, names: [NameFilter(text: "no", mode: .fuzzy)])
         view.folderViewMemories = ["/Users/demo": FolderViewMemory(selection: .single("/Users/demo/work"))]
 
         var expected = TabViewState()
-        expected.pinnedListFilter = view.pinnedListFilter
+        expected.paneFilters = view.paneFilters
         expected.folderViewMemories = view.folderViewMemories
         #expect(view.leavingSearchResults() == expected)
     }
