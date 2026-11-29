@@ -206,6 +206,10 @@ extension ExplorerWindowlessTests {
             let delay = panes.delay
             defer { panes.delay = delay }
             let harness = try ExplorerHarness.windowless()
+            // A pane an earlier test let go of is freed a moment after it: waited for, so only one kept for good counts.
+            #expect(
+                await waitUntil { panes.shown == 0 },
+                "a pane of an earlier test still counts as showing the Previews view")
             let before = panes.shown
             let (tab, _, _) = try await openPictures(harness, ["a.png"], width: 300, height: 200)
             let picture = try path(tab, "a.png")
@@ -235,7 +239,6 @@ extension ExplorerWindowlessTests {
             let color = try #require(PreviewThumbnails.store.averageColor(forPath: picture))
             #expect(abs(Int(color.green) - 128) <= 2 && abs(Int(color.red) - 51) <= 2)
             await harness.close()
-            #expect(before == 0, "a pane of an earlier test still counts as showing the Previews view")
         }
 
         // MARK: Waiting for the previews
