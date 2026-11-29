@@ -435,7 +435,9 @@ public enum CommandAvailability {
         if context.writeOperationLocked, writeLockedCommands.contains(command) {
             return false
         }
-        if context.paneShowsFile, command == .trashSelection {
+        // Move to Trash and Remove All Tags (and a tag key, which the palette lists as Remove All Tags is) act on the
+        // file shown in place, as long as it is one of the folder's.
+        if context.paneShowsFile, command == .trashSelection || command == .removeAllTags {
             return context.fileShownCanGoToTrash
         }
         if context.paneShowsFile, waitsWhileAFileShows(command) {

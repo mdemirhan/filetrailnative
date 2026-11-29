@@ -155,12 +155,17 @@ struct TagKeysTests {
         #expect(entries.first { $0.id == "tagKey5" }?.keys == [])
         #expect(!entries.contains { $0.id == "tagKey1" })
         #expect(CommandPalette.entries(bindings: bindings, states: states).allSatisfy { $0.group != .tags })
-        // Dimmed where Tags… is.
+        // Dimmed where Remove All Tags is; on where only Tags… is dimmed (a file the viewer shows in place).
         var locked = ApplicationMenuState.initial
-        locked.disabledCommands = [.editTags]
+        locked.disabledCommands = [.removeAllTags]
         let dimmed = CommandPalette.entries(
             bindings: bindings, states: CommandPaletteTests.states(locked), tagKeys: tags)
         #expect(dimmed.first { $0.id == "tagKey2" }?.enabled == false)
+        var viewer = ApplicationMenuState.initial
+        viewer.disabledCommands = [.editTags]
+        let shown = CommandPalette.entries(
+            bindings: bindings, states: CommandPaletteTests.states(viewer), tagKeys: tags)
+        #expect(shown.first { $0.id == "tagKey2" }?.enabled == true)
     }
 
     // Help has a line for each tag key, shown once it has a key, and the topic says what they do.

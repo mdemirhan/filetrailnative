@@ -523,6 +523,20 @@ struct CommandAvailabilityTests {
         #expect(!Self.run(.zoomToFit, text))
     }
 
+    // Remove All Tags (and the palette's tag keys with it) acts on the file shown in place, as Move to Trash does, and
+    // on nothing while the file isn't one of the folder's.
+    @Test func removeAllTagsActsOnTheFileShownInPlace() {
+        #expect(
+            Self.run(
+                .removeAllTags,
+                Self.context {
+                    $0.paneShowsFile = true
+                    $0.fileShownCanGoToTrash = true
+                }))
+        #expect(!Self.run(.removeAllTags, Self.context { $0.paneShowsFile = true }))
+        #expect(!Self.run(.editTags, Self.context { $0.paneShowsFile = true }))
+    }
+
     // Go to Page runs while the pane shows a file of more than one page or slide.
     @Test func goToPageNeedsAFileOfPages() {
         #expect(!Self.run(.goToPage, Self.context { $0.filePageCount = 12 }))
