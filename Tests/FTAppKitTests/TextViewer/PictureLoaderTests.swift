@@ -194,6 +194,79 @@ private final class Order: @unchecked Sendable {
         #expect(made.rendered == nil)
     }
 
+    // A part of a picture is made at its own pixels, or at a share of them, of the place asked for; the share is the
+    // screen's rounded up to a step of a half of a power of two.
+    @Test func aPartIsMadeAtTheShareAskedFor() throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let url = folder.url.appending(path: "p.jpg")
+        try TestPictures.writeJPEG(
+            width: 1000, height: 600, color: .grey, exif: nil, blackColumns: 500, to: url)
+        let header = try #require(PictureReader.header(url))
+        // The right half, grey.
+        let rect = CGRect(x: 600, y: 100, width: 300, height: 400)
+        let full = try #require(PictureReader.part(url, header: header, rect: rect, hdr: false))
+        #expect(full.image.width == 300 && full.image.height == 400)
+        #expect(near(color(full), .grey, within: 0.1), "\(String(describing: color(full)))")
+        let half = try #require(PictureReader.part(url, header: header, rect: rect, hdr: false, resolution: 0.5))
+        #expect(half.image.width == 150 && half.image.height == 200)
+        #expect(near(color(half), .grey, within: 0.1), "\(String(describing: color(half)))")
+        // The left half, black: the place is the one asked for.
+        let left = PictureReader.part(
+            url, header: header, rect: CGRect(x: 100, y: 100, width: 200, height: 200), hdr: false, resolution: 0.5)
+        #expect(color(left).map { $0.red < 0.1 && $0.green < 0.1 } == true)
+
+        // A RAW's part, rendered at the share asked for.
+        let dng = folder.url.appending(path: "shot.dng")
+        try TestPictures.writeDNG(
+            width: 600, height: 400, raw: .green, embedded: .red, embeddedWidth: 300, to: dng)
+        let raw = try #require(PictureReader.header(dng))
+        let square = CGRect(x: 200, y: 100, width: 200, height: 200)
+        let rawHalf = try #require(PictureReader.part(dng, header: raw, rect: square, hdr: false, resolution: 0.5))
+        #expect(abs(rawHalf.image.width - 100) <= 1 && abs(rawHalf.image.height - 100) <= 1)
+        #expect(color(rawHalf).map { $0.green > $0.red && $0.green > $0.blue } == true)
+        let rawFull = try #require(PictureReader.part(dng, header: raw, rect: square, hdr: false))
+        #expect(abs(rawFull.image.width - 200) <= 1)
+
+        #expect(PictureSlot.partResolution(shown: 1.5) == 1)
+        #expect(PictureSlot.partResolution(shown: 1) == 1)
+        #expect(abs(PictureSlot.partResolution(shown: 0.6) - 0.7071) < 0.001)
+        #expect(PictureSlot.partResolution(shown: 0.5) == 0.5)
+        #expect(abs(PictureSlot.partResolution(shown: 0.3) - 0.3536) < 0.001)
+    }
+
+    // The parts at their own pixels the slots keep are counted in the pictures' memory: the pictures kept give way
+    // to them, down to a quarter of it, and take it back once they go.
+    @Test func thePartsKeptAreCountedInThePicturesMemory() async throws {
+        let image = try #require(TestPictures.image(width: 100, height: 100, color: .red))
+        let work: PictureLoader.Work = { _, _, _, kept in
+            var made = kept
+            made.headerTried = true
+            made.header = PictureHeader(pixelSize: CGSize(width: 100, height: 100))
+            made.rendered = DecodedPicture(image: image, isHDR: false)
+            made.renderTried = true
+            return made
+        }
+        let bytes = DecodedPicture(image: image, isHDR: false).bytes
+        let loader = PictureLoader(memoryLimit: bytes * 8, pressure: MemoryPressure(), work: work)
+        let paths = (0..<6).map { "/\($0).jpg" }
+        for path in paths { loader.load(path, wants: wants(), ahead: true) }
+        #expect(await waitUntil { loader.workCount == 0 })
+        #expect(loader.memoryUsed == 6 * bytes)
+        let slot = ObjectIdentifier(Started())
+        loader.holdParts(bytes * 5, for: slot)
+        #expect(loader.partsHeld == bytes * 5)
+        #expect(loader.memoryUsed == 3 * bytes, "\(loader.memoryUsed / bytes)")
+        // Never below a quarter.
+        loader.holdParts(bytes * 100, for: slot)
+        #expect(loader.memoryUsed == 2 * bytes, "\(loader.memoryUsed / bytes)")
+        loader.holdParts(0, for: slot)
+        #expect(loader.partsHeld == 0)
+        for path in paths { loader.load(path, wants: wants(), ahead: true) }
+        #expect(await waitUntil { loader.workCount == 0 })
+        #expect(loader.memoryUsed == 6 * bytes)
+    }
+
     // A RAW ImageIO refuses is scanned for its JPEG once: the JPEG found for its header is the one shown, without
     // reading the file again (gone here before it is shown).
     @Test func aRawMacOSCantReadIsScannedOnce() throws {

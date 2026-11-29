@@ -118,6 +118,8 @@ final class ViewerImageView: NSScrollView {
 
     /// The part made at its own pixels, if any.
     var detailRect: CGRect? { canvas.detailRect }
+    /// The part's picture drawn over the picture, for a test.
+    var detailImage: CGImage? { canvas.detailImage }
 
     /// The exposure warnings over the picture, the picture's shape; nil takes them away.
     var marks: CGImage? {
@@ -332,6 +334,7 @@ private final class PictureCanvas: NSView {
     /// The exposure warnings, over both.
     private let marksLayer = CALayer()
     private(set) var detailRect: CGRect?
+    var detailImage: CGImage? { detailLayer.contents.map { $0 as! CGImage } }
     private var pressedAt: NSPoint?
     private var dragged = false
     /// The animation playing, which stops once told.

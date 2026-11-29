@@ -487,6 +487,46 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { slot.imageView.detailRect != nil }, "\(slot.partsBegun) parts")
         }
 
+        // A picture too large to be made whole has the part shown made, a quarter more on each side, at the share of
+        // its pixels the screen shows, and counted in the pictures' memory.
+        @Test func aLargePictureHasThePartShownMadeAtTheScreensShare() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "big.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 10_000, height: 5_200, color: .green, exif: nil, to: harness.folder.appending("big.jpg"))
+            }
+            #expect(10_000 * 5_200 > PictureSlot.wholePartPixels)
+            let viewer = try open(real(harness, "big.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            let picture = slot.imageView
+            #expect(await waitUntil(timeout: .seconds(60)) { slot.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            let backing = try #require(tab.window).backingScaleFactor
+            try press("z", 6, in: tab)
+            #expect(picture.isActualSize)
+            #expect(await waitUntil(timeout: .seconds(60)) { slot.partDrawn != nil })
+            let full = try #require(slot.partDrawn)
+            let whole = CGRect(x: 0, y: 0, width: 10_000, height: 5_200)
+            #expect(full.rect != whole && full.rect.contains(picture.visiblePixelRect))
+            #expect(full.rect.width <= picture.visiblePixelRect.width * 1.5 + 2)
+            #expect(full.resolution == 1 && full.size == full.rect.size)
+            #expect(PictureLoader.shared.partsHeld >= Int(full.size.width * full.size.height) * 4)
+            #expect(isGreen(TestPictures.middleColor(of: try #require(slot.imageView.detailImage))))
+
+            // Between the size drawn and 100%: the part at the share the screen shows, up to twice as many pixels.
+            let drawn = CGFloat(try #require(slot.drawn).image.width)
+            picture.show(place: (min(0.9, 1.5 * drawn / 10_000) / backing, CGPoint(x: 0.5, y: 0.5)))
+            #expect(
+                await waitUntil(timeout: .seconds(60)) { (slot.partDrawn?.resolution ?? 1) < 1 },
+                "\(String(describing: slot.partDrawn))")
+            let smaller = try #require(slot.partDrawn)
+            let shown = picture.scale * backing
+            #expect(smaller.resolution >= shown && smaller.resolution <= shown * 1.42)
+            #expect(abs(smaller.size.width - smaller.rect.width * smaller.resolution) <= 1)
+            #expect(smaller.rect.contains(picture.visiblePixelRect))
+        }
+
         // The letters are the viewer's for every file, and beep where their tool doesn't apply; text being edited
         // keeps them, as it does ← and →.
         @Test func theLettersBeepWhereTheirToolDoesntApplyAndTextBeingEditedTypesThem() async throws {

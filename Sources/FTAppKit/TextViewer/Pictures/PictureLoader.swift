@@ -162,6 +162,10 @@ final class PictureLoader {
     private var level: MemoryForSpeed?
 
     private var cache: CostLimitedCache<String, PictureVersions>
+    /// The memory the pictures and the parts at their own pixels may take together.
+    private var budget: Int
+    /// The parts at their own pixels the slots keep, by slot, counted in `budget`: the pictures kept give way to them.
+    private var parts: [ObjectIdentifier: Int] = [:]
     /// Those waiting for each file's pictures, told of each one made.
     private var listeners: [String: [Int: (PictureVersions) -> Void]] = [:]
     private var listenerCount = 0
@@ -201,10 +205,8 @@ final class PictureLoader {
     init(memoryLimit: Int? = nil, pressure: MemoryPressure = .shared, work: @escaping Work = PictureLoader.work) {
         self.work = work
         level = memoryLimit == nil ? .standard : nil
-        cache = CostLimitedCache(
-            costLimit: memoryLimit ?? Self.memoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory),
-            freeLimit: 256
-        ) { $0.bytes }
+        budget = memoryLimit ?? Self.memoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory)
+        cache = CostLimitedCache(costLimit: budget, freeLimit: 256) { $0.bytes }
         pressure.subscribe(self) { [weak self] level in self?.cache.relieve(level) }
     }
 
@@ -214,9 +216,25 @@ final class PictureLoader {
         atOnce = next.picturesAtOnce
         if level != nil {
             level = next
-            cache.setCostLimit(Self.memoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory, next))
+            budget = Self.memoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory, next)
+            fitParts()
         }
         pump()
+    }
+
+    /// The parts at their own pixels `slot` keeps now take `bytes`, which the pictures kept make room for, down to a
+    /// quarter of the budget, so the files on either side are still kept.
+    func holdParts(_ bytes: Int, for slot: ObjectIdentifier) {
+        guard parts[slot] ?? 0 != bytes else { return }
+        parts[slot] = bytes > 0 ? bytes : nil
+        fitParts()
+    }
+
+    /// What the parts at their own pixels take, for a test.
+    var partsHeld: Int { parts.values.reduce(0, +) }
+
+    private func fitParts() {
+        cache.setCostLimit(max(budget / 4, budget - partsHeld))
     }
 
     /// What is kept of `path` now.

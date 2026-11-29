@@ -224,19 +224,24 @@ enum PictureReader {
     }
 
     /// The part `rect` of the picture at its own pixels (in its upright pixels, from the top left), for a picture
-    /// zoomed past the size it was decoded at: a RAW rendered from its data, any other decoded whole and cut.
-    static func part(_ url: URL, header: PictureHeader, rect: CGRect, hdr: Bool) -> DecodedPicture? {
+    /// zoomed past the size it was decoded at, or at `resolution`, a share of them: a RAW rendered from its data, any
+    /// other decoded and cut, Core Image reading a JPEG's part without decoding the whole.
+    static func part(
+        _ url: URL, header: PictureHeader, rect: CGRect, hdr: Bool, resolution: CGFloat = 1
+    ) -> DecodedPicture? {
         let bounds = CGRect(origin: .zero, size: header.pixelSize)
         let wanted = rect.integral.intersection(bounds)
         guard !wanted.isEmpty else { return nil }
         // Core Image's places are from the bottom left.
         let flipped = CGRect(
             x: wanted.minX, y: bounds.height - wanted.maxY, width: wanted.width, height: wanted.height)
+        let resolution = min(max(resolution, 0.01), 1)
         if header.isRaw {
-            // The RAW rendered may crop the sensor's edges that ImageIO counts: the part is taken in proportion.
-            guard let filter = rawFilter(url, header: header), let native = filter.outputImage?.extent else {
-                return nil
-            }
+            // The RAW rendered may crop the sensor's edges that ImageIO counts: the part is taken in proportion, of
+            // the RAW rendered at the share of its pixels asked for.
+            guard let filter = rawFilter(url, header: header) else { return nil }
+            if resolution < 1 { filter.scaleFactor = Float(resolution) }
+            guard let native = filter.outputImage?.extent else { return nil }
             let (sx, sy) = (native.width / bounds.width, native.height / bounds.height)
             let part = CGRect(
                 x: native.minX + flipped.minX * sx, y: native.minY + flipped.minY * sy, width: flipped.width * sx,
@@ -247,7 +252,17 @@ enum PictureReader {
         let wantsHDR = hdr && header.hasGainMap
         if wantsHDR { options[.expandToHDR] = true }
         guard let image = CIImage(contentsOf: url, options: options) else { return nil }
-        return render(image.cropped(to: flipped), hdr: wantsHDR)
+        let part = image.cropped(to: flipped)
+        guard resolution < 1 else { return render(part, hdr: wantsHDR) }
+        // Cut first, then made smaller, its edges carried on so none comes out dark: only the part is read.
+        let size = CGSize(
+            width: max(1, (flipped.width * resolution).rounded()),
+            height: max(1, (flipped.height * resolution).rounded()))
+        let smaller = part.transformed(by: CGAffineTransform(translationX: -flipped.minX, y: -flipped.minY))
+            .clampedToExtent()
+            .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: resolution])
+            .cropped(to: CGRect(origin: .zero, size: size))
+        return render(smaller, hdr: wantsHDR)
     }
 
     private static func render(_ filter: CIRAWFilter, part: CGRect?, hdr: Bool) -> DecodedPicture? {

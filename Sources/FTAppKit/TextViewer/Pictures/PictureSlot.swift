@@ -48,19 +48,30 @@ final class PictureSlot {
     private let analysisWork = LatestWork()
     /// How many parts at their own pixels were begun, for a test.
     var partsBegun: Int { detailWork.startedCount }
+    /// The part drawn now: where in the picture, at what share of its pixels, and its own size, for a test.
+    var partDrawn: (rect: CGRect, resolution: CGFloat, size: CGSize)? {
+        partShown.map {
+            ($0.rect, $0.resolution, CGSize(width: $0.picture.image.width, height: $0.picture.image.height))
+        }
+    }
     /// The part last asked for at its own pixels, and of which version drawn.
-    private var detailAsked: (rect: CGRect, image: CGImage)?
-    /// A part at its own pixels: of which file, where in it, and of which version drawn.
+    private var detailAsked: (rect: CGRect, resolution: CGFloat, image: CGImage)?
+    /// A part at its own pixels: of which file, where in it, at what share of its pixels, and of which version drawn.
     private struct Part {
         let path: String
         let rect: CGRect
+        let resolution: CGFloat
         let picture: DecodedPicture
         let image: CGImage
     }
     /// The part drawn now.
-    private var partShown: Part?
+    private var partShown: Part? {
+        didSet { partsChanged() }
+    }
     /// The part of the file shown before, kept with More memory for speed so a step back and Z show it at once.
-    private var partBehind: Part?
+    private var partBehind: Part? {
+        didSet { partsChanged() }
+    }
     /// More memory for speed: the part of the file stepped away from is kept (`partBehind`).
     var keepsPartBehind = false {
         didSet { if !keepsPartBehind { partBehind = nil } }
@@ -89,6 +100,10 @@ final class PictureSlot {
         imageView.onSettled = { [weak self] in self?.settled() }
         // The part kept of the file before is given back when macOS is short of memory, as the pictures are.
         MemoryPressure.shared.subscribe(self) { [weak self] _ in self?.partBehind = nil }
+    }
+
+    isolated deinit {
+        loader.holdParts(0, for: ObjectIdentifier(self))
     }
 
     var header: PictureHeader? { versions.header }
@@ -264,9 +279,17 @@ final class PictureSlot {
 
     // MARK: Zoomed past the picture made
 
+    /// The most pixels a picture other than a RAW has to be made whole at its own pixels once zoomed past the size
+    /// it was made at, which a pan then needs nothing more for; a larger one has the part shown made, as a RAW has.
+    /// 50 megapixels, 200 MB, a camera's picture; a panorama of 150 megapixels made whole took 600 MB, and as much
+    /// again while it was decoded.
+    static let wholePartPixels: CGFloat = 50_000_000
+
     /// The zoom and the place rested: the part shown is made at its own pixels if the picture drawn has fewer than
-    /// the screen shows of it. A RAW's part is rendered from its data; any other picture is decoded whole once, as
-    /// decoding a part of a JPEG costs what the whole does.
+    /// the screen shows of it. A RAW's part is rendered from its data; any other picture is decoded whole once, up
+    /// to `wholePartPixels`. A RAW's part, and a larger picture's, is the part shown and a quarter more on each side,
+    /// made at the share of its pixels the screen shows (`partResolution`), so it takes what the screen does, not
+    /// what the picture does.
     private func settled() {
         guard let path, let header = versions.header, let drawn, imageView.window != nil else { return }
         if header.isRaw, drawn.image !== versions.rendered?.image { return }
@@ -279,26 +302,54 @@ final class PictureSlot {
         }
         let visible = imageView.visiblePixelRect
         guard !visible.isEmpty else { return }
-        if let detail = imageView.detailRect, detail.contains(visible) { return }
-        // Asked for already, of the picture drawn: it is on its way.
-        if let asked = detailAsked, asked.image === drawn.image, asked.rect.contains(visible) { return }
         let whole = CGRect(origin: .zero, size: header.pixelSize)
+        let byPart = header.isRaw || header.pixelSize.width * header.pixelSize.height > Self.wholePartPixels
+        let resolution = byPart ? Self.partResolution(shown: imageView.scale * backing) : 1
+        if let shown = partShown, shown.image === drawn.image, shown.rect.contains(visible),
+            shown.resolution >= resolution
+        {
+            return
+        }
+        // Asked for already, of the picture drawn: it is on its way.
+        if let asked = detailAsked, asked.image === drawn.image, asked.rect.contains(visible),
+            asked.resolution >= resolution
+        {
+            return
+        }
         // A quarter of the part shown more on each side, so a small move needs nothing new.
         let wanted =
-            header.isRaw
-            ? visible.insetBy(dx: -visible.width / 4, dy: -visible.height / 4).intersection(whole) : whole
+            byPart ? visible.insetBy(dx: -visible.width / 4, dy: -visible.height / 4).intersection(whole) : whole
         let url = DiskPath(path).url(isDirectory: false)
         let hdr = drawn.isHDR
-        detailAsked = (wanted, drawn.image)
+        detailAsked = (wanted, resolution, drawn.image)
         let loader = loader
         detailWork.run { [weak self] isCurrent in
             // A RAW's part is a rendering of the RAW: one at a time with the RAWs rendered ahead, before them.
-            let read = { @Sendable in PictureReader.part(url, header: header, rect: wanted, hdr: hdr) }
+            let read = { @Sendable in
+                PictureReader.part(url, header: header, rect: wanted, hdr: hdr, resolution: resolution)
+            }
             let part = header.isRaw ? await loader.renderingPart(read) : await PictureWork.run(read)
             guard isCurrent(), let self, self.path == path, self.drawn?.image === drawn.image, let part else { return }
             self.imageView.setDetail(part, rect: wanted.integral)
-            self.partShown = Part(path: path, rect: wanted.integral, picture: part, image: drawn.image)
+            self.partShown = Part(
+                path: path, rect: wanted.integral, resolution: resolution, picture: part, image: drawn.image)
         }
+    }
+
+    /// The share of its pixels a part is made at when the screen shows `shown` of them: all of them from 100% on,
+    /// and below, `shown` rounded up to a step of a half of a power of two (1, 0.71, 0.5, 0.35…), so a little more
+    /// zoom needs nothing new and a part never has more than twice the pixels the screen shows.
+    nonisolated static func partResolution(shown: CGFloat) -> CGFloat {
+        guard shown < 1 else { return 1 }
+        let halfSteps = (2 * log2(max(shown, 0.001))).rounded(.up)
+        return min(1, pow(2, halfSteps / 2))
+    }
+
+    /// The parts kept are counted in the pictures' memory, which gives way to them.
+    private func partsChanged() {
+        var bytes = partShown?.picture.bytes ?? 0
+        if let behind = partBehind, behind.picture.image !== partShown?.picture.image { bytes += behind.picture.bytes }
+        loader.holdParts(bytes, for: ObjectIdentifier(self))
     }
 
     /// Whether a part at its own pixels shows more than the picture drawn, `drawnWidth` pixels wide: the screen
