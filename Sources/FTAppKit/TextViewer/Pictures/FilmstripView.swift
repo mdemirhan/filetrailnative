@@ -168,8 +168,22 @@ final class FilmstripView: NSView {
         NSRect(x: 0, y: 0, width: bounds.width, height: 1).fill()
     }
 
+    /// The places of `count` that `shown`, a part of the strip, shows, and a screen's width either side: none past
+    /// the last, where the strip is scrolled further than its places go (a list grown shorter, before the strip is
+    /// laid out again).
+    static func range(shown: NSRect, count: Int) -> Range<Int> {
+        guard count > 0 else { return 0..<0 }
+        let visible = shown.insetBy(dx: -max(shown.width, 1), dy: 0)
+        let step = place + gap
+        let first = min(count, max(0, Int(((visible.minX - inset) / step).rounded(.down))))
+        let last = min(count, Int(((visible.maxX - inset) / step).rounded(.up)) + 1)
+        return first..<max(first, last)
+    }
+
     /// The previews drawn, for a test.
     var previewCount: Int { strip.previews.count }
+    /// The files whose previews are kept, for a test.
+    var previewPaths: Set<String> { Set(strip.previews.keys) }
     /// How many lists of files it was given, for a test: a step among the same files gives none.
     private(set) var listsShown = 0
 }
@@ -208,22 +222,21 @@ private final class FilmstripStrip: NSView {
     /// The places on screen, and a screen's width either side: what the strip's scroll view shows of it, which is
     /// known before the strip is in a window or shown.
     private var shownRange: Range<Int> {
-        guard !items.isEmpty else { return 0..<0 }
-        let shown = (superview as? NSClipView)?.bounds ?? visibleRect
-        let visible = shown.insetBy(dx: -max(shown.width, 1), dy: 0)
-        let step = FilmstripView.place + FilmstripView.gap
-        let first = max(0, Int(((visible.minX - FilmstripView.inset) / step).rounded(.down)))
-        let last = min(items.count, Int(((visible.maxX - FilmstripView.inset) / step).rounded(.up)) + 1)
-        return first..<max(first, last)
+        FilmstripView.range(shown: (superview as? NSClipView)?.bounds ?? visibleRect, count: items.count)
     }
 
-    /// Asks for the previews of the places shown, and takes back those asked for places scrolled away from.
+    /// Asks for the previews of the places shown, and takes back those asked for places scrolled away from. The
+    /// previews of places scrolled away from are let go: the previews' cache keeps them under its budget, and gives
+    /// one back at once when its place comes on screen again.
     func askForShown() {
         let range = shownRange
         let wanted = Set(items[range].map(\.path))
         for (path, handle) in loads where !wanted.contains(path) {
             handle.cancel()
             loads[path] = nil
+        }
+        if previews.keys.contains(where: { !wanted.contains($0) }) {
+            previews = previews.filter { wanted.contains($0.key) }
         }
         let size = ThumbnailStore.pixelSize(forIconSize: Double(FilmstripView.place))
         for index in range where previews[items[index].path] == nil && loads[items[index].path] == nil {
