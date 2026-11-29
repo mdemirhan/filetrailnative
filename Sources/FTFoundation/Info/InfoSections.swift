@@ -113,7 +113,9 @@ public enum InfoText {
 
     /// "2:31", "1:02:03".
     public static func duration(_ seconds: Double) -> String {
-        let total = Int(seconds.rounded())
+        // A length no file has (not a number, infinite, negative or past a century) is said to be unknown.
+        guard seconds.isFinite, seconds >= 0, seconds < 3_155_760_000, let total = Int(exactly: seconds.rounded())
+        else { return pending }
         let (hours, minutes, rest) = (total / 3600, total / 60 % 60, total % 60)
         let tail = String(format: "%02d", rest)
         return hours > 0 ? "\(hours):\(String(format: "%02d", minutes)):\(tail)" : "\(minutes):\(tail)"
@@ -133,7 +135,9 @@ public enum InfoText {
         if seconds < 1 {
             let denominator = (1 / seconds).rounded()
             if seconds < 0.25 || abs(1 / seconds - denominator) < 0.01 * denominator {
-                return "1/\(Int(denominator)) s"
+                // A time too short for any shutter says what it is, rather than a fraction no number holds.
+                guard denominator < 1e9, let whole = Int(exactly: denominator) else { return "\(seconds) s" }
+                return "1/\(whole) s"
             }
         }
         return "\(decimal(seconds, digits: 1)) s"
@@ -320,6 +324,7 @@ public enum InfoText {
 
     /// "8.4 Mbit/s".
     public static func bitRate(_ bitsPerSecond: Double) -> String {
+        guard bitsPerSecond.isFinite, bitsPerSecond >= 0 else { return pending }
         if bitsPerSecond >= 1_000_000 { return "\(JSString.toFixed(bitsPerSecond / 1_000_000, 1)) Mbit/s" }
         return "\(Int((bitsPerSecond / 1000).rounded())) kbit/s"
     }
@@ -343,6 +348,7 @@ public enum InfoText {
             ("A3", 842, 1191), ("A4", 595, 842), ("A5", 420, 595), ("Letter", 612, 792), ("Legal", 612, 1008),
             ("Tabloid", 792, 1224),
         ]
+        guard width.isFinite, height.isFinite, width > 0, height > 0, max(width, height) < 1e7 else { return pending }
         let short = min(width, height)
         let long = max(width, height)
         let paper = papers.first { abs($0.1 - short) <= 2 && abs($0.2 - long) <= 2 }?.0

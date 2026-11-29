@@ -330,6 +330,41 @@ struct InfoImageTests {
         #expect(value("Image", "PixelWidth") == "8192")
     }
 
+    // A value no camera would write is shown as the number it is, never as "—", "f/0" or a crash: 0 for unknown, a
+    // code too large for a whole number, an exposure too short for a fraction.
+    @Test func allMetadataShowsAValueNoCameraWritesAsItIs() {
+        let metadata = ImageMetadata(
+            properties: [
+                "{Exif}": .group([
+                    "ExposureTime": .number(0), "FNumber": .number(0), "FocalLength": .integer(0),
+                    "MeteringMode": .number(.infinity), "ExposureProgram": .number(1e30),
+                ])
+            ], dates: Self.dates)
+        func value(_ key: String) -> String? {
+            metadata.groups.first { $0.name == "EXIF" }?.fields.first { $0.key == key }?.value
+        }
+        #expect(value("ExposureTime") == "0")
+        #expect(value("FNumber") == "0")
+        #expect(value("FocalLength") == "0")
+        #expect(value("MeteringMode") != nil)
+        #expect(value("ExposureProgram") != nil)
+        #expect(InfoText.exposure(1e-20) == "1e-20 s")
+        #expect(InfoText.duration(.nan) == "—")
+        #expect(InfoText.duration(.infinity) == "—")
+        #expect(InfoText.duration(151) == "2:31")
+        #expect(InfoText.bitRate(.nan) == "—")
+        #expect(InfoText.pageSize(width: .infinity, height: 842) == "—")
+        // Decimals round away from zero and carry past the sign; what isn't a number is said as JavaScript says it.
+        #expect(JSString.toFixed(-9.96, 1) == "-10.0")
+        #expect(JSString.toFixed(-0.04, 1) == "-0.0")
+        #expect(JSString.toFixed(-0.0, 1) == "0.0")
+        #expect(JSString.toFixed(2.25, 1) == "2.3")
+        #expect(JSString.toFixed(.infinity, 2) == "Infinity")
+        #expect(JSString.toFixed(.nan, 2) == "NaN")
+        #expect(InfoText.decimal(-9.999_999_7, digits: 6) == "-10")
+        #expect(InfoText.decimal(-0.04, digits: 1) == "0")
+    }
+
     // A field is named in words from ImageIO's name, its own name its tooltip; a group's Copy is a line a field.
     @Test func allMetadataNamesTheFields() {
         #expect(ImageMetadata.fieldName("ExposureTime") == "Exposure Time")

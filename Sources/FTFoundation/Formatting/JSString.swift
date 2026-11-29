@@ -146,9 +146,14 @@ public enum JSString {
         return after >= scalars.count || !scalars[after].properties.isCased
     }
 
-    /// `value` with `digits` decimals, for a finite value of at least 1. The exact decimal expansion is rounded half
-    /// up, where C's `printf` rounds a tie to even: 2.25 gives "2.3".
+    /// `value` with `digits` decimals, as JavaScript's `toFixed` writes it. The exact decimal expansion is rounded half
+    /// up (away from zero), where C's `printf` rounds a tie to even: 2.25 gives "2.3", -9.96 to one decimal "-10.0";
+    /// infinity and not-a-number are written as JavaScript writes them.
     static func toFixed(_ value: Double, _ digits: Int) -> String {
+        guard value.isFinite else { return value.isNaN ? "NaN" : value < 0 ? "-Infinity" : "Infinity" }
+        // The sign apart, so a carry from rounding never reaches it; -0 is written as 0, as JavaScript writes it.
+        if value < 0 { return "-" + toFixed(-value, digits) }
+        if value == 0, value.sign == .minus { return toFixed(0, digits) }
         let exact = String(format: "%.60f", value)
         let parts = exact.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
         let integerDigits = Array(parts[0].utf8)

@@ -149,13 +149,15 @@ public struct ImageMetadata: Equatable, Sendable {
                 if case .integer(let integer) = items[0] { Double(integer) } else { nil }
             default: nil
             }
-        let code = number.flatMap { $0.rounded() == $0 ? Int($0) : nil }
+        let code = number.flatMap { Int(exactly: $0) }
         let isExif = group == "{Exif}" || group == "{ExifAux}"
         switch key {
-        case "ExposureTime" where isExif: if let number { return InfoText.exposure(number) }
-        case "FNumber" where isExif: if let number { return InfoText.fNumber(number) }
+        // Only a value a camera could have is written in its way: 0 (unknown to the camera) shows as the number it
+        // is, not as "—" or "f/0".
+        case "ExposureTime" where isExif: if let number, number > 0 { return InfoText.exposure(number) }
+        case "FNumber" where isExif: if let number, number > 0, number.isFinite { return InfoText.fNumber(number) }
         case "FocalLength" where isExif, "FocalLenIn35mmFilm" where isExif:
-            if let number { return InfoText.focalLength(number) }
+            if let number, number > 0, number.isFinite { return InfoText.focalLength(number) }
         case "ExposureBiasValue" where isExif: if let number { return InfoText.exposureBias(number) }
         case "ExposureProgram" where isExif: if let code, let words = InfoText.exposureProgram(code) { return words }
         case "MeteringMode" where isExif: if let code, let words = InfoText.meteringMode(code) { return words }
