@@ -76,6 +76,12 @@ final class ViewerPictures {
         main.confirm(modified: modified)
     }
 
+    /// The file shown was moved or renamed from `old` to `new`: its picture follows it.
+    func moved(from old: String, to new: String) {
+        if let path = main.path, samePath(path, old) { main.moved(to: new) }
+        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
+    }
+
     /// Nothing shown: another kind of file is.
     func clear() {
         if isComparing { endCompare() }
@@ -123,6 +129,8 @@ final class ViewerPictures {
         stage.comparing = true
         stage.layoutSubtreeIfNeeded()
         candidate.show(path, modified: modified, rawFiles: settings.rawFiles, fit: main.imageView.fit, scale: 1)
+        // Shown from what is kept of it: checked against the disk, as another app may have saved it since.
+        if modified == nil { candidate.confirmWithDisk() }
         main.panel.caption.isHidden = false
         candidate.panel.caption.isHidden = false
         loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
@@ -133,6 +141,7 @@ final class ViewerPictures {
     func stepCandidate(to path: String) {
         guard isComparing else { return }
         candidate.show(path, modified: nil, rawFiles: settings.rawFiles, fit: main.imageView.fit, scale: 1)
+        candidate.confirmWithDisk()
         loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
         onChange()
     }

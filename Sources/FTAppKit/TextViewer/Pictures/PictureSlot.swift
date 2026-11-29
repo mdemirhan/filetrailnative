@@ -162,6 +162,45 @@ final class PictureSlot {
         onChange()
     }
 
+    /// The file shown was moved or renamed to `new`: the picture follows it, its zoom, place and turn kept, so what
+    /// is made of it from now on (a part at its own pixels, the RAW rendered) is read where it is.
+    func moved(to new: String) {
+        guard let old = path, !samePath(old, new) else { return }
+        loader.stopListening(old, token)
+        loader.move(old, to: new)
+        token = nil
+        shows += 1
+        let number = shows
+        path = new
+        detailWork.cancel()
+        detailAsked = nil
+        partShown = partShown.map {
+            Part(path: new, rect: $0.rect, resolution: $0.resolution, picture: $0.picture, image: $0.image)
+        }
+        let token = loader.load(new, wants: currentWants, ahead: false) { [weak self] made in
+            guard let self, self.shows == number else { return }
+            self.arrived(made)
+        }
+        guard shows == number else { return loader.stopListening(new, token) }
+        self.token = token
+        settled()
+    }
+
+    /// The date the disk gives the file shown, read off the main thread, for a picture shown before its file was
+    /// read (Compare's candidate): one made of the file as it was is made again (`confirm`).
+    func confirmWithDisk() {
+        guard let path else { return }
+        let number = shows
+        Task { [weak self] in
+            let modified = await PictureWork.run {
+                (try? DiskPath(path).url(isDirectory: false).resourceValues(forKeys: [.contentModificationDateKey]))?
+                    .contentModificationDate
+            }
+            guard let self, self.shows == number else { return }
+            self.confirm(modified: modified)
+        }
+    }
+
     /// What is asked of the loader now: the RAW rendered unless only its embedded JPEG is wanted.
     private var currentWants: PictureWants {
         let (size, hdr) = room()

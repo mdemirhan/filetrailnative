@@ -307,6 +307,16 @@ final class PictureLoader {
         pending.removeAll { !all.contains($0.path) }
     }
 
+    /// `old` was moved or renamed to `new`: what is kept of it goes with it, and its work not begun is taken back,
+    /// to be asked for again by its new name.
+    func move(_ old: String, to new: String) {
+        if let kept = cache.peek(old) {
+            cache.remove(old)
+            cache.write(kept, for: new)
+        }
+        pending.removeAll { $0.path == old }
+    }
+
     /// Forgets what is kept of `path`, which changed on disk.
     func forget(_ path: String) {
         cache.remove(path)

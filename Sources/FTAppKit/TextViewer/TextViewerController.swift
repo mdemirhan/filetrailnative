@@ -1620,7 +1620,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private func fileMoved(from old: String, to new: String) {
         let shownItself = path.map { samePath($0, old) } ?? false
         file?.path = new
-        if shownItself { path = new }
+        if shownItself {
+            path = new
+            if shownBody == .image { pictures.moved(from: old, to: new) }
+        }
         stopWatching?()
         stopWatching = nil
         // Once it runs, the watch looks at the file's date: one changed meanwhile is read again.

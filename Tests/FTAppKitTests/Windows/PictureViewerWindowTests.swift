@@ -527,6 +527,29 @@ extension ExplorerWindowlessTests {
             #expect(smaller.rect.contains(picture.visiblePixelRect))
         }
 
+        // A picture renamed while it is shown: the picture follows it, so a part at its own pixels is read from where
+        // the file is now.
+        @Test func aPictureRenamedWhileShownIsReadWhereItIsNow() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "a.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 12_000, height: 600, color: .green, to: harness.folder.appending("a.jpg"))
+            }
+            let viewer = try open(real(harness, "a.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil && viewer.file != nil })
+            try #require(tab.window).layoutIfNeeded()
+            let renamed = harness.folder.path + "/b.jpg"
+            try FileManager.default.moveItem(atPath: real(harness, "a.jpg"), toPath: renamed)
+            let b = real(harness, "b.jpg")
+            #expect(await waitUntil { viewer.path == b }, "\(viewer.path ?? "")")
+            #expect(slot.path == b, "\(slot.path ?? "")")
+            #expect(slot.drawn != nil)
+            for _ in 0..<10 { slot.imageView.zoomInStep() }
+            #expect(await waitUntil { slot.imageView.detailRect != nil }, "\(slot.partsBegun) parts")
+        }
+
         // A file in the Trash, shown in place: Move to Trash doesn't apply to it, and ⌘⌫ neither steps on nor
         // trashes it.
         @Test func aFileShownInTheTrashIsntMovedToTheTrash() async throws {
@@ -551,6 +574,33 @@ extension ExplorerWindowlessTests {
             tab.perform(.trashSelection)
             try await Task.sleep(for: .milliseconds(300))
             #expect(viewer.path == a && FileManager.default.fileExists(atPath: a))
+        }
+
+        // Compare's candidate changed on disk while another was shown shows as it is now when stepped back to.
+        @Test func aCandidateChangedOnDiskShowsAsItIsNow() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "3.jpg") {
+                for (index, color) in [TestPictures.Color.red, .blue, .grey].enumerated() {
+                    try TestPictures.writeJPEG(
+                        width: 400, height: 300, color: color, to: harness.folder.appending("\(index + 1).jpg"))
+                }
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let candidate = viewer.pictures.candidate
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try press("c", 8, in: tab)
+            let two = real(harness, "2.jpg")
+            #expect(await waitUntil { candidate.path == two && candidate.drawn != nil })
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { candidate.path == real(harness, "3.jpg") && candidate.drawn != nil })
+            try TestPictures.writeJPEG(width: 400, height: 300, color: .green, to: URL(fileURLWithPath: two))
+            try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: two)
+            #expect(PictureLoader.shared.versions(of: two) != nil)
+            try arrow(right: false, in: tab)
+            #expect(await waitUntil { candidate.path == two })
+            #expect(
+                await waitUntil { self.isGreen(candidate.drawn.flatMap { TestPictures.middleColor(of: $0.image) }) })
         }
 
         // The letters are the viewer's for every file, and beep where their tool doesn't apply; text being edited
