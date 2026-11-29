@@ -143,6 +143,8 @@ public final class ThumbnailStore {
     private var keptFolders: [KeptFolder] = []
 
     private struct KeptFolder {
+        /// The folder: one left again takes the place it had.
+        var folder: DiskPath
         var previews: [DiskPath: Cached] = [:]
         var cost = 0
     }
@@ -205,22 +207,37 @@ public final class ThumbnailStore {
         fitKeptFolders()
     }
 
-    /// A pane left a folder whose files are `paths`, those to keep first (the ones it showed, then the ones nearest):
-    /// their previews are kept apart, as many as half the memory limit holds, when folders are kept at all.
-    public func keepFolder(_ paths: [DiskPath]) {
+    /// How many pictures are kept in memory now, beside those of the folders kept: a pane leaving a folder offers no
+    /// more than about this many of its files, the nearest to the screen.
+    public var picturesKept: Int { cache.costingCount }
+
+    /// A pane left `folder`, whose files are `paths`, those to keep first (the ones it showed, then the ones nearest):
+    /// their previews are kept apart, as many as half the memory limit holds, when folders are kept at all. A folder
+    /// kept before takes this one's place, the newest of them, with what is left of it after these.
+    public func keepFolder(_ folder: DiskPath, _ paths: [DiskPath]) {
         guard foldersKept > 0 else { return }
         let budget = memoryLimit / 2
-        var folder = KeptFolder()
-        for path in paths {
-            guard let cached = cache.peek(path), cached.picture != nil else { continue }
+        var before = keptFolders.firstIndex { $0.folder == folder }.map { keptFolders.remove(at: $0).previews } ?? [:]
+        var kept = KeptFolder(folder: folder)
+        func take(_ path: DiskPath, _ cached: Cached) -> Bool {
             let price = Self.cost(cached)
-            guard folder.cost + price <= budget else { break }
-            cache.remove(path)
-            folder.previews[path] = cached
-            folder.cost += price
+            guard kept.cost + price <= budget else { return false }
+            kept.previews[path] = cached
+            kept.cost += price
+            return true
         }
-        guard !folder.previews.isEmpty else { return }
-        keptFolders.append(folder)
+        for path in paths {
+            if let cached = before.removeValue(forKey: path) {
+                guard take(path, cached) else { break }
+            } else if let cached = cache.peek(path), cached.picture != nil {
+                guard take(path, cached) else { break }
+                cache.remove(path)
+            }
+        }
+        for (path, cached) in before where kept.previews[path] == nil {
+            guard take(path, cached) else { break }
+        }
+        if !kept.previews.isEmpty { keptFolders.append(kept) }
         fitKeptFolders()
     }
 

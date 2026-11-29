@@ -1091,23 +1091,27 @@ final class PreviewsViewController: IconViewController {
     private var shownFolder: DiskPath?
 
     /// Another folder is shown: the previews of the one left are kept apart for a Back, with More memory for speed
-    /// (`ThumbnailStore.keepFolder`), those that were on screen first, then the nearest to them.
+    /// (`ThumbnailStore.keepFolder`), those that were on screen first, then the nearest to them: as many files as the
+    /// store keeps pictures, twice over, and no more, so that leaving a folder of 100,000 doesn't go through them all
+    /// on the main thread (32 ms in a debug build, against 2.5 ms offering 6,300 for a store of 3,000 pictures).
     private func keepTheFolderLeft() {
         let folder = host.map { DiskPath($0.folderPath) }
         defer { shownFolder = folder }
         guard let left = shownFolder, left != folder, !keys.isEmpty, thumbnailStore.foldersKept > 0 else { return }
         let clip = scroll.contentView.bounds
         let shown = clip.height > 0 ? items(in: clip, viewport: clip.size).clamped(to: 0..<keys.count) : 0..<0
+        let offered = min(keys.count, shown.count + 2 * thumbnailStore.picturesKept)
         var order = Array(shown)
+        order.reserveCapacity(offered)
         var below = shown.upperBound
         var above = shown.lowerBound - 1
-        while below < keys.count || above >= 0 {
+        while order.count < offered, below < keys.count || above >= 0 {
             if below < keys.count { order.append(below) }
             if above >= 0 { order.append(above) }
             below += 1
             above -= 1
         }
-        thumbnailStore.keepFolder(order.map { keys[$0] })
+        thumbnailStore.keepFolder(left, order.prefix(offered).map { keys[$0] })
     }
 
     /// Settings → General changed how far ahead the previews are read: the pages ahead are asked for again.

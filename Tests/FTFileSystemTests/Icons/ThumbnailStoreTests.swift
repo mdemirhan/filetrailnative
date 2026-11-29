@@ -210,7 +210,7 @@ private func request(
         for kept in [3, 0] {
             let (store, provider, queue, listing) = storeKeeping(kept)
             await load(["a1", "a2", "a3"], in: store, queue, listing)
-            store.keepFolder(["/a1.png", "/a2.png", "/a3.png"].map(DiskPath.init))
+            store.keepFolder("/a", ["/a1.png", "/a2.png", "/a3.png"].map(DiskPath.init))
             await load((1...8).map { "b\($0)" }, in: store, queue, listing)
             #expect(store.memoryUsed <= store.memoryLimit)
             let asked = provider.calls.count
@@ -234,27 +234,50 @@ private func request(
         let (store, _, queue, listing) = storeKeeping(3)
         for folder in ["a", "b", "c", "d"] {
             await load(["\(folder)1"], in: store, queue, listing)
-            store.keepFolder([DiskPath("/\(folder)1.png")])
+            store.keepFolder(DiskPath("/\(folder)"), [DiskPath("/\(folder)1.png")])
         }
         #expect(store.keptFolderPaths == ["b", "c", "d"].map { [DiskPath("/\($0)1.png")] })
         // A folder of six, of which the other half of the memory, beside the three folders kept, held the last five:
         // the four that half the memory holds, the first of them; the oldest folders went for them.
         let six = (1...6).map { "e\($0)" }
         await load(six, in: store, queue, listing)
-        store.keepFolder(six.map { DiskPath("/\($0).png") })
+        store.keepFolder("/e", six.map { DiskPath("/\($0).png") })
         #expect(store.keptFolderPaths == [Set((2...5).map { DiskPath("/e\($0).png") })])
         #expect(store.loadedPicture(forPath: "/e6.png") != nil && store.loadedPicture(forPath: "/e1.png") == nil)
         // Fewer kept: the oldest go at once.
         await load(["f1"], in: store, queue, listing)
-        store.keepFolder([DiskPath("/f1.png")])
+        store.keepFolder("/f", [DiskPath("/f1.png")])
         store.foldersKept = 1
         #expect(store.keptFolderPaths == [[DiskPath("/f1.png")]])
         store.dropCached()
         #expect(store.keptFolderPaths.isEmpty && store.memoryUsed == 0)
         store.foldersKept = 0
         await load(["g1"], in: store, queue, listing)
-        store.keepFolder([DiskPath("/g1.png")])
+        store.keepFolder("/g", [DiskPath("/g1.png")])
         #expect(store.keptFolderPaths.isEmpty && store.loadedPicture(forPath: "/g1.png") != nil)
+    }
+
+    // A folder gone back into and left again takes the one place it had, with what was left of it and what was
+    // shown again: Back to the folder before it still finds its pictures.
+    @Test func aFolderLeftAgainTakesTheOnePlaceItHad() async {
+        let (store, _, queue, listing) = storeKeeping(3)
+        await load(["a1", "a2"], in: store, queue, listing)
+        store.keepFolder("/a", ["/a1.png", "/a2.png"].map(DiskPath.init))
+        await load(["b1", "b2"], in: store, queue, listing)
+        store.keepFolder("/b", ["/b1.png", "/b2.png"].map(DiskPath.init))
+        // Back into b, which shows b1 again, and out of it once more.
+        await load(["b1"], in: store, queue, listing)
+        store.keepFolder("/b", ["/b1.png", "/b2.png"].map(DiskPath.init))
+        #expect(
+            store.keptFolderPaths == [
+                Set(["/a1.png", "/a2.png"].map(DiskPath.init)), Set(["/b1.png", "/b2.png"].map(DiskPath.init)),
+            ])
+        await load(["c1"], in: store, queue, listing)
+        store.keepFolder("/c", [DiskPath("/c1.png")])
+        await load(["d1"], in: store, queue, listing)
+        store.keepFolder("/d", [DiskPath("/d1.png")])
+        // Three folders kept: a, the oldest, went for d, and b is still there.
+        #expect(store.keptFolderPaths.count == 3 && store.keptFolderPaths.first?.contains("/b1.png") == true)
     }
 
     // Told memory is short, the folders kept go first, then half of the rest.
@@ -266,7 +289,7 @@ private func request(
         store.foldersKept = 3
         let listing = Listing()
         await load(["a1", "a2"], in: store, queue, listing)
-        store.keepFolder(["/a1.png", "/a2.png"].map(DiskPath.init))
+        store.keepFolder("/a", ["/a1.png", "/a2.png"].map(DiskPath.init))
         await load(["b1", "b2", "b3", "b4"], in: store, queue, listing)
         pressure.tell(.warning)
         #expect(store.keptFolderPaths.isEmpty)
