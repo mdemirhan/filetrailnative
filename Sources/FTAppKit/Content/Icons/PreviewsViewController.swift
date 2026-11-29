@@ -315,15 +315,24 @@ final class PreviewsViewController: IconViewController {
             return
         }
         nearShapesWait = true
-        DispatchQueue.main.async { [weak self] in
+        // At most once in `nearShapesEvery`: the files in view are told of as soon as they are read, which while the
+        // pane scrolls into files not read yet is many times a second.
+        let now = ProcessInfo.processInfo.systemUptime
+        let wait = max(0, lastNearShapes + Self.nearShapesEvery - now)
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.nearShapesWait = false
+                self.lastNearShapes = ProcessInfo.processInfo.systemUptime
                 self.placeShapes(self.unplacedShapes.intersection(IndexSet(integersIn: self.itemsNearTheScreen)))
                 self.placeFarShapesLater()
             }
         }
     }
+
+    /// How often the shapes of the items near the screen are placed, at most.
+    static var nearShapesEvery: TimeInterval = 0.1
+    private var lastNearShapes: TimeInterval = 0
 
     private func placeFarShapesLater() {
         guard !farShapesWaits, !unplacedShapes.isEmpty else { return }
@@ -367,13 +376,20 @@ final class PreviewsViewController: IconViewController {
             indices.map { (index: $0, aspect: aspects.indices.contains($0) ? aspects[$0] : nil) })
         placesCache = (key, places)
         guard !redrawn.isEmpty else { return }
+        // Drawn again: the items whose shapes changed, and those of the rows laid out again that changed size; the
+        // others only move.
+        var sizes: [Int: NSSize] = [:]
+        forEachVisibleIndex { item, index in
+            if redrawn.contains(index) { sizes[index] = item.view.frame.size }
+        }
         if metrics.layout == .rows {
             gridLayout.invalidateLayout()
             placeItems()
             anchor?()
         }
         forEachVisibleIndex { item, index in
-            if redrawn.contains(index) { self.refreshLook(of: item, at: index) }
+            guard redrawn.contains(index) else { return }
+            if indices.contains(index) || sizes[index] != item.view.frame.size { self.refreshLook(of: item, at: index) }
         }
         positionRenameField()
     }
@@ -725,8 +741,11 @@ final class PreviewsViewController: IconViewController {
 
     /// How many pages past the one on screen are asked for ahead, the way the pane last went and the other way: the
     /// rows a scroll brings in show their pictures, not their colors. Their previews stay in the store (its share of
-    /// memory, `PreviewThumbnails.memoryLimit`).
+    /// memory, `PreviewThumbnails.memoryLimit`). The second page ahead only while a page holds at most
+    /// `pagesAheadItems`: at the smallest sizes a page holds hundreds, whose pictures, coming in as the pane scrolls,
+    /// held its frames up (32% of a slow scroll's frames late at 64 pt in a folder of 20,000, against 21% with one).
     static var pagesAhead = 2
+    static var pagesAheadItems = 120
     static var pagesBehind = 1
 
     /// The previews asked for ahead of need, by path.
@@ -761,8 +780,9 @@ final class PreviewsViewController: IconViewController {
         if view.window != nil, !entries.isEmpty, clip.height > 0 {
             let shown = items(in: clip, viewport: clip.size)
             // As many pages the way the pane goes as `pagesAhead`, and `pagesBehind` the other way.
-            let down = CGFloat(wentUp ? Self.pagesBehind : Self.pagesAhead)
-            let up = CGFloat(wentUp ? Self.pagesAhead : Self.pagesBehind)
+            let ahead = shown.count <= Self.pagesAheadItems ? Self.pagesAhead : min(1, Self.pagesAhead)
+            let down = CGFloat(wentUp ? Self.pagesBehind : ahead)
+            let up = CGFloat(wentUp ? ahead : Self.pagesBehind)
             let below = items(
                 in: NSRect(x: 0, y: clip.maxY, width: clip.width, height: clip.height * down), viewport: clip.size)
             let above = items(

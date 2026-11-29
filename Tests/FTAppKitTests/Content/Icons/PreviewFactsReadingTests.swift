@@ -76,7 +76,7 @@ import Testing
 
     // The files to read first are read before the rest of the list and told as soon as they are, without waiting for
     // a tenth of a second of the others.
-    @Test func theFilesInViewAreReadFirstAndToldAtOnce() async {
+    @Test func theFilesInViewAreReadFirstAndToldAtOnce() async throws {
         let reads = Reads()
         reads.delay = 0.002
         let cache = PreviewFactsCache()
@@ -88,8 +88,12 @@ import Testing
         // Asked while the first file is being read: those first.
         reading.readFirst(wanted([all[200], all[201], all[0]]))
         reads.letGo()
-        #expect(await waitUntil { !told.batches.isEmpty })
-        #expect(told.batches[0] == [all[0], all[200], all[201]])
+        // Told in a batch that ends with them, without the rest of the list after them. (The file being read when
+        // they were asked may have been told alone before them, its tenth of a second gone while its read was held.)
+        #expect(await waitUntil { told.all.contains(all[201]) })
+        let batch = try #require(told.batches.first { $0.contains(all[200]) })
+        #expect(batch.suffix(2) == [all[200], all[201]])
+        #expect(batch.allSatisfy { [all[0], all[200], all[201]].contains($0) })
         #expect(await waitUntil { !reading.isReading })
         #expect(Array(reads.read.prefix(3)) == ["/f/" + all[0], "/f/" + all[200], "/f/" + all[201]])
         #expect(told.all.count == 300 && Set(told.all).count == 300)

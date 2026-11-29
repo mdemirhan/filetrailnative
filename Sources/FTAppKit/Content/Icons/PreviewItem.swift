@@ -39,8 +39,8 @@ final class PreviewPictureView: PassThroughView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// The picture shown; the layer is given its bitmap, which it draws as it is, with nothing made again as the item
-    /// comes into view.
+    /// The picture shown. The layer is given the image itself: given its bitmap, Core Animation prepared it on the main
+    /// thread at each item's commit, which held a scroll up.
     private(set) var image: NSImage?
 
     /// How long the picture takes to fade in.
@@ -54,8 +54,7 @@ final class PreviewPictureView: PassThroughView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         self.image = image
-        let bitmap: CGImage? = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        imageLayer.contents = bitmap ?? image
+        imageLayer.contents = image
         imageLayer.contentsGravity = fills ? .resizeAspectFill : .resizeAspect
         if !keepsFade || image == nil { imageLayer.removeAnimation(forKey: "fade") }
         CATransaction.commit()
@@ -198,9 +197,9 @@ extension IconItem: ThumbnailItem {}
 /// An item of the Previews view. Its place shows the picture's average color at once, kept from the last time its
 /// preview was made, and the picture fades in over it when it comes late; a file with no preview shows its icon. The
 /// selection is a ring in the accent on the edge of what is drawn, the picture or the icon, a thin gap of the
-/// background inside it, and a light tint over it. The caption goes below what is drawn, in its middle, or on top of a picture's foot, as the pane says: a
-/// folder, a document or an icon keeps its caption below. The format, the tags and the clipboard's badge sit on the
-/// top corners of what is drawn.
+/// background inside it, and a light tint over it. The caption goes below what is drawn, in its middle, or on top of a
+/// picture's foot, as the pane says: a folder, a document or an icon keeps its caption below. The format, the tags and
+/// the clipboard's badge sit on the top corners of what is drawn.
 final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, QuickLookPictureItem, ThumbnailItem {
     static let identifier = NSUserInterfaceItemIdentifier("previews.item")
     /// The pictures' corners.
@@ -224,9 +223,11 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     let tagBackdrop = PreviewLayerView()
     let ring = PreviewLayerView()
     /// The gap between the ring and what it is around, in the background's color.
-    let ringGapView = PreviewLayerView()
-    /// The selection's tint, over the picture or under the icon.
-    let tint = PreviewLayerView()
+    /// The gap inside the ring, and the selection's tint over the picture or under the icon: made the first time the
+    /// item is selected, as most items never are and every view costs as a folder scrolls.
+    private var selectionParts: (gap: PreviewLayerView, tint: PreviewLayerView)?
+    var ringGapView: PreviewLayerView? { selectionParts?.gap }
+    var tint: PreviewLayerView? { selectionParts?.tint }
     let clipboardBadge = ClipboardBadgeView()
     /// Marks the selected item, and the one a drag would drop into, for automation.
     let selectedMarker = GridMarkerView(id: "previews.item.selected")
@@ -267,16 +268,12 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         placeholder.layer?.cornerRadius = Self.radius
         ring.layer?.cornerRadius = Self.radius
         ring.layer?.borderWidth = Self.ringWidth
-        ringGapView.layer?.cornerRadius = max(0, Self.radius - Self.ringWidth)
-        ringGapView.layer?.borderWidth = Self.ringGap
-        tint.layer?.cornerRadius = Self.radius
-        tint.isHidden = true
         tagBackdrop.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.35).cgColor
         selectedMarker.source = caption
         dropMarker.source = caption
         // What comes as a folder scrolls (the picture, the caption, the tags) is in every item, hidden while there is
         // none; what shows only when someone acts (the ring, the markers, the clipboard's badge) only while it shows.
-        for part in [placeholder, picture, tint, iconView, fade, caption, badge, tagBackdrop] as [NSView] {
+        for part in [placeholder, picture, iconView, fade, caption, badge, tagBackdrop] as [NSView] {
             root.addSubview(part)
         }
         tagBackdrop.addSubview(tagDots)
@@ -477,11 +474,26 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         ring.layer?.borderColor = color.cgColor
         ring.isHidden = !selected
         ring.keep(in: root)
-        ringGapView.layer?.borderColor = (pane.backgroundColor ?? NSColor(theme.palette.bgBase)).cgColor
-        ringGapView.isHidden = !selected
-        ringGapView.keep(in: root)
-        tint.layer?.backgroundColor = color.withAlphaComponent(Self.tintAlpha).cgColor
-        tint.isHidden = !selected
+        if selected, selectionParts == nil {
+            let gap = PreviewLayerView()
+            gap.layer?.cornerRadius = max(0, Self.radius - Self.ringWidth)
+            gap.layer?.borderWidth = Self.ringGap
+            let tint = PreviewLayerView()
+            tint.layer?.cornerRadius = Self.radius
+            selectionParts = (gap, tint)
+        }
+        if let (gap, tint) = selectionParts {
+            gap.layer?.borderColor = (pane.backgroundColor ?? NSColor(theme.palette.bgBase)).cgColor
+            gap.isHidden = !selected
+            gap.keep(in: root)
+            tint.layer?.backgroundColor = color.withAlphaComponent(Self.tintAlpha).cgColor
+            tint.isHidden = !selected
+            if !selected {
+                tint.removeFromSuperview()
+            } else if tint.superview !== root {
+                root.addSubview(tint, positioned: .above, relativeTo: picture)
+            }
+        }
         selectedMarker.isHidden = !selected
         selectedMarker.keep(in: root)
         belowColors =
@@ -573,8 +585,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         let drawn = iconView.isHidden ? shown : icon
         // The ring on the edge of what is drawn, and the gap inside it, so neither reaches past the place.
         ring.frame = drawn
-        ringGapView.frame = drawn.insetBy(dx: Self.ringWidth, dy: Self.ringWidth)
-        tint.frame = drawn
+        selectionParts?.gap.frame = drawn.insetBy(dx: Self.ringWidth, dy: Self.ringWidth)
+        selectionParts?.tint.frame = drawn
         let inset: CGFloat = drawn.width < 80 ? 3 : 5
         if !badge.isHidden {
             let size = badge.badgeSize

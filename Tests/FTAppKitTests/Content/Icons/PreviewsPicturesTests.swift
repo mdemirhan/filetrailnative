@@ -462,8 +462,8 @@ extension ExplorerWindowlessTests {
             #expect(selected.ring.layer?.borderWidth == PreviewItem.ringWidth)
             // On the picture's edge, the gap inside it, and a tint over it: all within the place.
             #expect(selected.ring.frame == selected.pictureFrame)
-            #expect(selected.ringGapView.frame == selected.pictureFrame.insetBy(dx: 3, dy: 3))
-            #expect(!selected.tint.isHidden && other.tint.isHidden)
+            #expect(selected.ringGapView?.frame == selected.pictureFrame.insetBy(dx: 3, dy: 3))
+            #expect(selected.tint?.isHidden == false && other.tint?.isHidden != false)
             #expect(selected.view.bounds.contains(selected.ring.frame))
             await harness.close()
         }
