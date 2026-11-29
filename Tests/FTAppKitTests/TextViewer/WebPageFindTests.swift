@@ -20,6 +20,26 @@ struct WebPageFindTests {
         #expect(find.matchIndex == 0)
     }
 
+    // A web view that never shows a page (Quick Look showed it in another): a word typed a letter at a time while the
+    // first letter waits is looked for once, the last, and once the wait has run out the next find doesn't wait.
+    @Test func aWebViewThatNeverLoadsIsWaitedForOnce() async throws {
+        let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
+        #expect(!web.isLoading && web.url == nil)
+        let wait: TimeInterval = 2
+        let find = WebPageFind(loadWait: wait) { web }
+        let started = Date()
+        for typed in ["l", "li", "lig", "ligh", "light"] { find.find(typed) }
+        #expect(await waitUntil(timeout: .seconds(30)) { !find.isFinding }, "still finding")
+        // One wait, not one for each letter; and only the last letter's find was sent to the page.
+        #expect(Date().timeIntervalSince(started) < wait * 2.5)
+        #expect(find.sentCount == 1)
+        let again = Date()
+        find.find("lighthouse")
+        #expect(await waitUntil(timeout: .seconds(30)) { !find.isFinding }, "still finding")
+        #expect(Date().timeIntervalSince(again) < wait)
+        #expect(find.sentCount == 2)
+    }
+
     // A page already shown is looked in at once.
     @Test func aPageShownIsLookedInAtOnce() async throws {
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))

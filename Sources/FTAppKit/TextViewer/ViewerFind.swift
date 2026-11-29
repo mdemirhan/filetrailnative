@@ -147,8 +147,20 @@ final class WebPageFind: ViewerFinding {
     var onFindChange: () -> Void = {}
     /// Each request's number: the answer to one asked before the last is left alone.
     private var generation = 0
+    /// Counts the finds and the stops: a find or a step asked before the last of them isn't sent to the page once its
+    /// turn comes, as its answer would be left alone, so a word typed a letter at a time while the page loads is
+    /// looked for once.
+    private var findNumber = 0
+    /// How long a find waits for the page to load (`loadWait`).
+    private let loadWait: TimeInterval
+    /// Web views that showed no page in `loadWait`: Quick Look showed its page in another one. Each is asked at once
+    /// from then on while it still shows none, and waited for again once it loads.
+    private let neverLoaded = NSHashTable<WKWebView>.weakObjects()
+    /// The finds and steps sent to the page, for a test.
+    private(set) var sentCount = 0
 
-    init(webView: @escaping () -> WKWebView?) {
+    init(loadWait: TimeInterval = WebPageFind.loadWait, webView: @escaping () -> WKWebView?) {
+        self.loadWait = loadWait
         self.webView = webView
     }
 
@@ -171,11 +183,12 @@ final class WebPageFind: ViewerFinding {
 
     func stopFinding() {
         generation += 1
+        findNumber += 1
         matchCount = 0
         matchIndex = nil
         isFinding = false
         guard let webView = webView() else { return }
-        _ = call(webView, ["action": "stop"])
+        _ = call(webView, ["action": "stop"], lapses: false)
     }
 
     /// The last call to the page's script asked: each waits for the one before it, so the page takes them in the order
@@ -183,13 +196,24 @@ final class WebPageFind: ViewerFinding {
     private var lastCall: Task<Void, Never>?
 
     /// Asks the page's script, once the calls asked before have run and the page has loaded: a page still loading has
-    /// nothing to find in yet, and would answer that nothing is there.
+    /// nothing to find in yet, and would answer that nothing is there. `lapses`: a find or a step, which isn't sent
+    /// once a find or a stop was asked after it; a stop is always sent, in its turn.
     /// Its answer: how many matches there are, and the one shown (-1 for none).
-    private func call(_ webView: WKWebView, _ arguments: [String: Any]) -> Task<(count: Int, index: Int), Never> {
+    private func call(_ webView: WKWebView, _ arguments: [String: Any], lapses: Bool = true) -> Task<
+        (count: Int, index: Int), Never
+    > {
         let previous = lastCall
-        let call = Task { () -> (count: Int, index: Int) in
+        let number = findNumber
+        let call = Task { [weak self] () -> (count: Int, index: Int) in
             await previous?.value
-            await Self.loaded(webView)
+            @MainActor func lapsed() -> Bool {
+                guard lapses else { return false }
+                return self?.findNumber != number
+            }
+            guard !lapsed() else { return (0, -1) }
+            await self?.loaded(webView)
+            guard !lapsed() else { return (0, -1) }
+            if lapses { self?.sentCount += 1 }
             let answer = try? await QuickLookPageScript.call(webView, arguments)
             return (
                 (answer?["count"] as? NSNumber)?.intValue ?? 0, (answer?["index"] as? NSNumber)?.intValue ?? -1
@@ -197,6 +221,17 @@ final class WebPageFind: ViewerFinding {
         }
         lastCall = Task { _ = await call.value }
         return call
+    }
+
+    /// Waits until `web` shows a page, at most `loadWait`; at once for a web view that showed none in that time
+    /// before and still shows none, rather than once for each call.
+    private func loaded(_ web: WKWebView) async {
+        if !web.isLoading, web.url == nil, neverLoaded.contains(web) { return }
+        if await Self.loaded(web, within: loadWait) {
+            neverLoaded.remove(web)
+        } else {
+            neverLoaded.add(web)
+        }
     }
 
     private func run(_ arguments: [String: Any]) {
@@ -220,16 +255,18 @@ final class WebPageFind: ViewerFinding {
         }
     }
 
-    /// Waits until `web` shows a page: its load has begun and ended. At most `loadWait`, after which it is asked as it is:
-    /// a page Quick Look shows in a new web view leaves this one never loading.
-    static func loaded(_ web: WKWebView) async {
-        guard web.isLoading || web.url == nil else { return }
-        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-            let wait = LoadWait(done)
-            wait.observation = web.observe(\.isLoading) { web, _ in
-                MainActor.assumeIsolated { if !web.isLoading, web.url != nil { wait.end() } }
+    /// Waits until `web` shows a page: its load has begun and ended. At most `wait`, after which it is asked as it is:
+    /// a page Quick Look shows in a new web view leaves this one never loading. True when it shows a page.
+    static func loaded(_ web: WKWebView, within wait: TimeInterval) async -> Bool {
+        guard web.isLoading || web.url == nil else { return true }
+        return await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in
+            let load = LoadWait(done)
+            load.observation = web.observe(\.isLoading) { web, _ in
+                MainActor.assumeIsolated { if !web.isLoading, web.url != nil { load.end(loaded: true) } }
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + loadWait) { MainActor.assumeIsolated { wait.end() } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak web] in
+                MainActor.assumeIsolated { load.end(loaded: web.map { !$0.isLoading && $0.url != nil } ?? false) }
+            }
         }
     }
 
@@ -238,15 +275,15 @@ final class WebPageFind: ViewerFinding {
     /// One wait for a page's load, ended once, by the load or by the time running out.
     @MainActor
     private final class LoadWait {
-        private var done: CheckedContinuation<Void, Never>?
+        private var done: CheckedContinuation<Bool, Never>?
         var observation: NSKeyValueObservation?
 
-        init(_ done: CheckedContinuation<Void, Never>) { self.done = done }
+        init(_ done: CheckedContinuation<Bool, Never>) { self.done = done }
 
-        func end() {
+        func end(loaded: Bool) {
             observation?.invalidate()
             observation = nil
-            done?.resume()
+            done?.resume(returning: loaded)
             done = nil
         }
     }
