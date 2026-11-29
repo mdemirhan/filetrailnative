@@ -841,7 +841,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         else { return }
         var barHidden = false
         if searchDisplay == nil, paneFilters.isFiltering,
-            !paneFilters.keeps(filterFacts(entry), matchers: paneFilters.nameMatchers(), cache: foldedNames)
+            !paneFilters.keeps(
+                filterFacts(entry, groups: groupsRead()), matchers: paneFilters.nameMatchers(), cache: foldedNames)
         {
             barHidden = true
             paneFilters.isShown = false
@@ -867,26 +868,48 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private var beforeBarFilters: [DirectoryEntry] = []
 
     /// What the bar's filters ask of an entry, from what the folder read gave: its tags (read while the bar shows),
-    /// its kind as Settings → Previews names kinds, its Date Modified in Group By's date groups, its extension.
-    func filterFacts(_ entry: DirectoryEntry, dates: DateGroups? = nil) -> FilterFacts {
+    /// its kind as Settings → Previews names kinds, its Date Modified in Group By's date groups, its extension. Only
+    /// the groups in `groups` are worked out, a pass over thousands of items asking only those it reads; the others
+    /// are left as `FilterValue.unread`.
+    func filterFacts(
+        _ entry: DirectoryEntry, groups: Set<FilterGroup> = Set(FilterGroup.allCases), dates: DateGroups? = nil
+    ) -> FilterFacts {
         let isFolder = entry.isDirectoryLike
-        let tags = entry.tagNames ?? (entry.firstTag.map { [$0] } ?? [])
-        let dateGroups = dates ?? DateGroups(now: now())
+        let tags = groups.contains(.tags) ? entry.tagNames ?? (entry.firstTag.map { [$0] } ?? []) : []
+        let kind: FilterValue =
+            !groups.contains(.kind)
+            ? .unread : isFolder ? .folders : .kind(PreviewKind.of(fileExtension: entry.fileExtension))
+        let date: FilterValue =
+            groups.contains(.date)
+            ? .date((dates ?? DateGroups(now: now())).key(milliseconds: entry.modifiedMs, missing: "No Date")) : .unread
+        let fileExtension: FilterValue? =
+            isFolder ? nil : groups.contains(.fileExtension) ? .fileExtension(entry.fileExtension) : .unread
         return FilterFacts(
-            name: entry.name, isFolder: isFolder, tags: tags.map(FilterValue.tag),
-            kind: isFolder ? .folders : .kind(PreviewKind.of(fileExtension: entry.fileExtension)),
-            date: .date(dateGroups.key(milliseconds: entry.modifiedMs, missing: "No Date")),
-            fileExtension: isFolder ? nil : .fileExtension(entry.fileExtension))
+            name: entry.name, isFolder: isFolder, tags: tags.map(FilterValue.tag), kind: kind, date: date,
+            fileExtension: fileExtension)
+    }
+
+    /// The groups the bar's filters read of each item: those with something chosen, and `menu`'s own for its values.
+    private func groupsRead(adding menu: FilterGroup? = nil) -> Set<FilterGroup> {
+        var groups = Set(paneFilters.chosen.keys)
+        if let menu { groups.insert(menu) }
+        return groups
+    }
+
+    /// Date groups for a pass, made once, when the pass reads dates.
+    private func dateGroups(for groups: Set<FilterGroup>) -> DateGroups? {
+        groups.contains(.date) ? DateGroups(now: now()) : nil
     }
 
     /// The rows of one of the bar's menus, counted over the folder as the typed name leaves it.
     func filterMenuRows(_ group: FilterGroup) -> [FilterMenuRow] {
-        let dates = DateGroups(now: now())
+        let groups = groupsRead(adding: group)
+        let dates = dateGroups(for: groups)
         // Every item of the folder gives its values, so a name typed changes the counts and not the menu.
         let typed = searchDisplay == nil && !filter.isEmpty ? NameMatcher(filter, mode: filterMode) : nil
         let all = searchDisplay == nil ? listed : beforeBarFilters
         let rows = paneFilters.menu(
-            group, items: all.map { filterFacts($0, dates: dates) },
+            group, items: all.map { filterFacts($0, groups: groups, dates: dates) },
             counted: typed.map { matcher in all.map { matcher.matches($0.name, cache: foldedNames) } },
             titles: chosenTitles, cache: foldedNames)
         for row in rows where row.isChosen && !row.isMissing { chosenTitles[row.value.id] = row.value.title }
@@ -1304,8 +1327,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private func applyBarFilters() {
         beforeBarFilters = entries
         guard paneFilters.isFiltering else { return }
-        let dates = DateGroups(now: now())
-        entries = paneFilters.filter(entries, facts: { filterFacts($0, dates: dates) }, cache: foldedNames)
+        let groups = groupsRead()
+        let dates = dateGroups(for: groups)
+        entries = paneFilters.filter(
+            entries, facts: { filterFacts($0, groups: groups, dates: dates) }, cache: foldedNames)
     }
 
     private func updateFilterBar() {

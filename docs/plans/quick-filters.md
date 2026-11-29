@@ -137,3 +137,5 @@ When it is built, in `docs/decisions/`:
 4. **Commands**: Show Filters (⇧⌘F), Add Name to Filters (Pin Filter's row renamed), Clear Filters; Show Last Search Results without a default; menus, palette, Help and Settings as `docs/process/commands.md` says.
 5. **Tag keys**: the nine slots in the table, Settings → Shortcuts → Tags, the line in Tags… and the Tags menu that opens it, the toggle with Undo, the next-item setting.
 6. **Measure**: `scripts/stalls.sh` on a large folder with the bar shown and Tags chosen, going in and out and filtering, to see that reading every item's tags and counting stays off the main thread.
+   Measured 2026-11-29 on 5,000 files, a third tagged Green, in the List (the optimized app, a scenario of the bar's steps beside one without the bar): a typed key with Green and an extension chosen holds the main thread as long as without the bar (64–79 ms, the list's own redraw), and a value chosen 61–76 ms.
+   Working out only the groups something is chosen in took a choice from 85–110 ms and the bar's typed keys from 78–90 ms there.

@@ -73,6 +73,9 @@ public struct FilterValue: Hashable, Sendable {
 
     // MARK: The values the app gives each group
 
+    /// A group's value left unread for a pass that doesn't ask it: no menu lists it, and nothing chosen is it.
+    public static let unread = FilterValue(id: "", title: "", rank: [])
+
     /// The value of an item without tags.
     public static let noTags = FilterValue(id: "tag:none", title: "No Tags", rank: [3])
     /// Finder's color tags, in the order of its row of colors.
