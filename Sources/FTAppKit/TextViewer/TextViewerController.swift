@@ -360,15 +360,22 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// Quick Look shows what it made of the file: the keyboard goes on into it if the viewer had it, and the zoom
     /// commands say whether it zooms.
+    ///
+    /// Quick Look may say the file before has loaded after the next was asked for, on a busy Mac: the keyboard is in
+    /// its view then, which the next file's load takes away. So the keyboard waits for Quick Look until it is moved
+    /// into its view, or is somewhere else, not at the first load said.
     private func quickLookLoaded() {
-        let awaited = keyboardAwaitsQuickLook
-        keyboardAwaitsQuickLook = false
         if !quickLook.isHidden, let window = view.window {
             let responder = window.firstResponder
             let lost = responder === window || (responder as? NSView)?.window == nil
-            if responder === view || responder === quickLook.preview || (awaited && lost) {
+            if responder === view || responder === quickLook.preview || (keyboardAwaitsQuickLook && lost) {
                 window.makeFirstResponder(keyboardView)
+                keyboardAwaitsQuickLook = false
+            } else if (responder as? NSView)?.isDescendant(of: quickLook) != true {
+                keyboardAwaitsQuickLook = false
             }
+        } else {
+            keyboardAwaitsQuickLook = false
         }
         // A document opens at its page's width, as a PDF does, or at the zoom the one before it was given.
         switch keptZoom[.document] {

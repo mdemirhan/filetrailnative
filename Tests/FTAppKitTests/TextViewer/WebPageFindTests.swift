@@ -24,8 +24,8 @@ struct WebPageFindTests {
     @Test func aPageShownIsLookedInAtOnce() async throws {
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         web.loadHTMLString("<p>one lighthouse</p>", baseURL: nil)
-        await WebPageFind.loaded(web)
-        #expect(!web.isLoading && web.url != nil)
+        // As long as other tests wait: a busy Mac can take more than the find's own wait to load a page.
+        #expect(await waitUntil { !web.isLoading && web.url != nil })
         let find = WebPageFind { web }
         find.find("lighthouse")
         #expect(await waitUntil { !find.isFinding })

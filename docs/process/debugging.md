@@ -60,6 +60,12 @@ Six causes found so far, worth a look first:
   Why quicklookd quit so early in a full run wasn't found: the log has no sign of memory pressure at those moments, and a single test beside every core kept busy never brought it on.
   A page that comes empty is now asked of Quick Look again (`QuickLookHost.checkEmptyPage`), as the app on a busy Mac can meet it too;
   `aWordDocumentsPageThatComesEmptyIsAskedForAgain` empties the page itself to stand in for it, as stopping the user's quicklookd in a run would stop it for every other test process too.
+- **A late notice from a framework, taken for the one awaited.**
+  Quick Look says it has shown a file by a change of its view's `displayedDisplayBundle`, and on a busy Mac the change for one file can come after the next was asked for, naming the file before.
+  The viewer took it for the next file's, let go of its "the keyboard goes into Quick Look" mark, and the next file's own load then replaced the view with the keyboard in it: the window kept the keyboard (`theKeyboardGoesFromOneQuickLookPreviewToTheNext`, 2026-11-29, older than the change it showed up beside).
+  The test alone, 15 times with every core kept busy by `yes`, failed about one time in five, and so did a checkout without the change: that told older from new.
+  Printing each load and where the keyboard was showed the two loads for one file, the first naming the file before.
+  The mark is now let go only once the keyboard is moved, or is outside Quick Look's view (`TextViewerController.quickLookLoaded`); 25 runs under the same load, none failed.
 
 ## A Desktop, Documents or Downloads permission question
 
