@@ -68,11 +68,17 @@ public enum ToolbarItems {
     }
 
     /// The items every top toolbar holds, in the default's order.
+    /// The default toolbars of earlier versions: before Filters was in it.
+    static let earlierDefaults: [[ToolbarItemID]] = [defaultTopItems.filter { $0 != .filters }]
+
     private static let requiredTopItems = defaultTopItems.filter(isRequiredTopItem)
 
     /// Every top toolbar holds the title and a search field; a list without one of them gets it at the end. Compact Search is the search field as much as Search is, and a list holds one of them: of both, the first.
     public static func sanitizeTopItems(_ value: JSONNode?) -> [ToolbarItemID] {
         var next = sanitizeItemList(value)
+        // Saved as an earlier version's default, the toolbar was never customized: it takes today's default, which
+        // adds Filters left of Search (2026-11-29). One customized keeps its items.
+        if earlierDefaults.contains(next) { return defaultTopItems }
         if let search = next.firstIndex(of: .search), let compact = next.firstIndex(of: .compactSearch) {
             next.remove(at: max(search, compact))
         }

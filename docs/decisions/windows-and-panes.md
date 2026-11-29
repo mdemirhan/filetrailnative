@@ -201,9 +201,9 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   A toolbar not customized holds the folder tree;
   Back, Forward, the title and the clipboard;
   the View Mode Menu and Sort;
-  Search;
+  Filters and Search;
   View Options, Two Panes and the Info panel, each group a glass pill of its own.
-  A toolbar saved before keeps its items.
+  A toolbar saved before keeps its items; one saved as an earlier version's default, never customized, takes today's (Filters came so, 2026-11-29).
   The title says where the window is, and ⌘F needs a search item on the toolbar.
   View ▸ Customize Toolbar… and a right-click on the toolbar customize it.
 - **Customize Toolbar offers the items in groups, as the menus group them** (2026-11-17): going about, the title, how the folder is shown, the search field, the panes and panels, opening the selection, changing files, the clipboard, undoing, where items are, the app, and the space last, where the system puts its own.
