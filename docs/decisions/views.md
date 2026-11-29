@@ -228,9 +228,15 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   View ▸ as Previews (⌘4) shows a pane's files as large previews.
   Everything else is the Icons view's: selection, keys, drags, rename, every command; it scrolls, selects and keeps its place as the other views do.
   The plan is [plans/previews-and-viewer.md](../plans/previews-and-viewer.md).
-  - **Any size from 64 to 512 pt**, in steps of 8, by the status bar's slider, Make Bigger and Make Smaller (⌘+, ⌘-) and a pinch on the trackpad; Default Size gives 160.
+  - **Any size from 64 to 512 pt** by the status bar's slider, Make Bigger and Make Smaller (⌘+, ⌘-) and a pinch on the trackpad; Default Size gives 160.
     The size is a row's height in Rows and a place's side in Grid.
     It is kept at each density, as the Icons view's is.
+    Grid goes in steps of 8 points.
+    **Rows go by the pictures a row holds** (the owner, 2026-11-29: "I press zoom in or out so many times before I see any effect… then bam, a large jump"; "let's try"): a row filled to the pane's width changes only when a picture more or fewer fits, so steps of 8 points did nothing for several presses and then took a picture out of every row at once.
+    Each step of Make Bigger and Make Smaller, the slider and a pinch goes to the next size, in steps of 8 points, at which a full row of the pictures in view and a screen below holds half a picture fewer or more on average than at the step before: one picture a row where they are of one shape, and about that where they are mixed (a step of 8 points is more than a picture's worth only at the smallest sizes).
+    The steps are worked out from the folder's own shapes as they are, so no typical shape is assumed, and from the pane's width.
+    What is kept is still the size in points, so a tab, a folder's view, Folder View Options and the slider keep working in points; a wider pane holds more pictures a row at the same size, as it holds more icons, rather than making them larger.
+    Replaced: steps of 8 points in Rows.
   - **Two layouts: Rows at first, and Grid.**
     Rows lays every picture at the row's height and its width by its own shape, and fills each row to the pane's width by growing its height a little, or shrinking it where that is the nearer to the size chosen (taking the next picture in), as Photos and Lightroom lay out;
     the last row of each group keeps the size chosen.
@@ -243,26 +249,28 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Shapes that come are laid out at once for the items within a screen of the view, from the row they change until the rows fall in step with those before; those further away wait until the scroll rests, at most once a second, so a folder being read doesn't lay itself out ten times a second for items no one sees.
     Files put in or taken out go in place, as in the Icons view, the shapes known kept.
     A file in iCloud only is not read, and is looked at again by the next reading of the folder, so its shape comes once it is on the Mac.
-  - **Captions: what they show, None, Name or Details, and where, Under the picture or Over its foot on a dark fade.**
-    Name under at first.
+  - **Captions: what they show, None, Name or Details, and where, Below or On Top** (the owner, 2026-11-29; before, "Under the Picture" and "Over the Picture": captions are of every item, not only pictures).
+    Name below at first.
     Details is the name and a second line: the exposure for a picture with EXIF ("1/250 s · f/8 · ISO 100", written as the Info panel and the viewer write it), otherwise the file's size and, for a PDF, its pages.
-    Under is below the picture in both layouts: in Grid the picture and its caption sit together in the middle of the place, so the caption is right under the picture whatever its shape (the owner, 2026-11-29: the mock had it beside the picture in Grid, which it isn't).
-    A caption over the picture is white on a fade from clear to dark at the picture's foot, over the icon or page of a file without a picture too.
+    Below is right under what is drawn, the picture or the icon, in its middle, in both layouts: in Grid the picture or the icon and its caption sit together in the middle of the place, so the caption is right under it whatever its shape (the owner, 2026-11-29: the mock had it beside the picture in Grid, which it isn't; and a folder's name sat at the foot of its square, far under its icon, which it no longer does); in Rows it is in the middle under each picture.
+    On Top is white on a fade from clear to dark at the picture's foot, for pictures and movies' frames only (the owner, 2026-11-29, to try): a folder, a document's page or an icon keeps its caption below it, inside its place, with no fade, as the dark fade spoiled their light shapes.
     The name keeps its extension and loses the middle of its stem where it doesn't fit, with what a search matched marked.
   - The status bar has the layout (two segments) and the captions (a pull-down) left of the slider, small as the slider is; View ▸ Layout and View ▸ Captions have the same, under as Previews, dimmed in the other views, and the captions' place is dimmed while they show nothing.
   - **The layout, the captions and their place are kept with the size** (the owner, 2026-11-29: "persist them like any other view options"): the pane's own, the app's as set last, kept with its tab, by a tab view that keeps the Previews size and by a folder's view that keeps the size (Folder View Options' Size row has the size, the layout and the captions), and at quit.
     Search results have their own, as their size.
-  - **On the pictures: the format at the top left, only where the folder has pictures of more than one format** (to tell a RAW from a JPEG of the same shot; a document's page says what it is; RAW for a camera's RAW, JPG for a JPEG, the extension in capitals for the rest), **the tags at the top right as dots** on a dark backdrop, and the selection as a ring in the accent around the picture (grey where the pane hasn't the keyboard).
+  - **On the pictures: the format at the top left, only where the folder has pictures of more than one format** (to tell a RAW from a JPEG of the same shot; a document's page says what it is; RAW for a camera's RAW, JPG for a JPEG, the extension in capitals for the rest), **the tags at the top right as dots** on a dark backdrop, and the clipboard's badge beside them, on the corners of what is drawn, the picture or the icon (an icon is two thirds of its place: the corners of the place left them far from it).
+  - **The selection is a ring of 3 points in the accent on the edge of what is drawn, a thin gap of the background inside it, and a light tint of the accent over it**, as Photos marks a picture (the owner, 2026-11-29: a ring of 3 points around the picture was "almost invisible" on photos); grey where the pane hasn't the keyboard or the window is behind.
+    The ring stays within the place, so it never reaches over the next.
   - **Groups** have their titles over their rows, held at the top as the group scrolls, as in the Icons view; each group starts a row of its own.
     The titles, and the captions under the pictures, are light over grey or black ("Background behind pictures").
-  - **Each place shows its picture's average color at once, and the picture fades in over it in a tenth of a second**; no fade with Reduce Motion.
+  - **Each place shows its picture's average color at once, and the picture fades in over it in a tenth of a second when it comes late**, 0.15 s or more after its place showed; one that comes sooner shows at once, as those read ahead of the scroll do (the owner, 2026-11-29: scrolling down showed "almost like a thick line going over my entire screen from top down", every row fading in from its color); no fade with Reduce Motion.
     Another picture of the file a place shows (the folder read again, a sharper size, another screen) takes its place without a fade, and lets a fade under way end.
     The color is three bytes, worked out from a copy of the preview 16 pixels a side when it is made, and kept apart from the previews, fifty thousand at most, after the preview itself is let go: a place scrolled back to, or a folder gone back into, shows its color while Quick Look gives the picture again.
     The first time, before a color is known, a place shows a faint grey; a page or a cut-out, which has transparency, has no color behind it, and a file that isn't a picture shows its icon if its preview hasn't come in a fifth of a second.
   - Previews are asked of Quick Look at a square twice the size in Rows (which a picture up to twice as wide as high fills at the row's height) and the size in Grid, at most the screen's longer side, again once a new size has rested a quarter of a second;
     a picture too large for Quick Look (about 3.5 million pixels) is read by the app, two at most at once, and so is a RAW read from its sensor's data, which the same two share; a file in iCloud only is left to Quick Look, which has the system's preview of it, as the app's read would download it.
     Four are asked at once.
-    The pages after and before load ahead.
+    Two pages ahead load the way the pane last scrolled, and one the other way, so the rows a scroll brings in have their pictures; the layer is given the preview's bitmap, which it draws as it is.
   - **A camera's RAW is read by ImageIO, every other file by Quick Look** (2026-11-29, from the numbers in `docs/records/previews-quick-look-and-imageio.md`).
     A RAW is read from the JPEG it holds, as its camera shows it, when that has nine tenths of the pixels across asked for, and from its sensor's data otherwise; one ImageIO can't read, and one in iCloud only (which ImageIO would download), goes to Quick Look.
     Of 2,000 RAWs at 160 pt, ImageIO brought the first screen in about twice as soon as Quick Look on a first visit (0.5 s against 1.1 s) and the whole folder in 12.7 s against 31.9 s; Quick Look was quicker only on a return while its cache still held the folder (0.16 s against 0.5 s), which it did for 200 RAWs and no longer for 2,000.

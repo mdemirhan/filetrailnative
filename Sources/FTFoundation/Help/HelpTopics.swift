@@ -738,7 +738,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Previews",
                             description:
-                                "Shows the files as large previews, from 64 to 512 points: the slider in the status bar, {increaseSize} and {decreaseSize}, or a pinch on the trackpad choose the size. In Rows every picture is the row’s height and keeps its own shape, each row filling the pane; in Grid each picture sits whole in a square place. The captions show nothing, the name, or the name and the exposure (a document’s size and pages), under the picture or over its foot. The status bar and View → Layout and View → Captions choose them, and the pane keeps them as it keeps its size. A picture’s format shows at its top left where the folder has more than one, and its tags as dots at its top right. View → Background Behind Pictures puts the pictures, here and in the viewer, on the window’s background, a neutral grey or black. Everything else works as in the Icons view."
+                                "Shows the files as large previews, from 64 to 512 points: the slider in the status bar, {increaseSize} and {decreaseSize}, or a pinch on the trackpad choose the size. In Rows every picture is the row’s height and keeps its own shape, each row filling the pane, and each step of the size takes a picture out of a row or puts one in; in Grid each picture sits whole in a square place. The captions show nothing, the name, or the name and the exposure (a document’s size and pages), below each item or on top of a picture’s foot; a folder, a document or an icon keeps its caption below. The status bar and View → Layout and View → Captions choose them, and the pane keeps them as it keeps its size. A picture’s format shows at its top left where the folder has more than one, and its tags as dots at its top right. View → Background Behind Pictures puts the pictures, here and in the viewer, on the window’s background, a neutral grey or black. Everything else works as in the Icons view."
                         ),
                         HelpRow(
                             label: "Columns in List view",
@@ -1113,9 +1113,9 @@ extension HelpContent {
         HelpShortcutItem(group: .views, .command(.previewCaptionName), "Show each preview’s name as its caption"),
         HelpShortcutItem(
             group: .views, .command(.previewCaptionDetails), "Show each preview’s name and its exposure or size"),
-        HelpShortcutItem(group: .views, .command(.previewCaptionsUnder), "Put the previews’ captions under them"),
+        HelpShortcutItem(group: .views, .command(.previewCaptionsUnder), "Put the previews’ captions below them"),
         HelpShortcutItem(
-            group: .views, .command(.previewCaptionsOver), "Put the previews’ captions over their foot, on a dark fade"),
+            group: .views, .command(.previewCaptionsOver), "Put the pictures’ captions on top of their foot, on a dark fade"),
         HelpShortcutItem(
             group: .views, .command(.pictureBackgroundWindow), "Show pictures on the window’s own background"),
         HelpShortcutItem(

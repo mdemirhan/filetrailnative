@@ -330,7 +330,12 @@ extension ExplorerWindowlessTests {
         @Test func aFilePutInGoesInPlaceKeepingTheShapes() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, _, previews) = try await openPictures(harness, ["a.png", "b.png"], width: 900, height: 300)
-            #expect(await waitUntil { abs((previews.places.place(ofItem: 0)?.width ?? 0) / (previews.places.rows.first?.pictureHeight ?? 1) - 3) < 0.05 })
+            #expect(
+                await waitUntil {
+                    abs(
+                        (previews.places.place(ofItem: 0)?.width ?? 0)
+                            / (previews.places.rows.first?.pictureHeight ?? 1) - 3) < 0.05
+                })
             let redraws = tab.content.wholeRedraws
             let folder = URL(fileURLWithPath: tab.content.folderPath)
             try writePicture(folder.appendingPathComponent("c.png"), width: 200, height: 400)
@@ -343,7 +348,9 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     let places = previews.places
-                    return abs((places.place(ofItem: 2)?.width ?? 0) / places.rows[places.row(ofItem: 2) ?? 0].pictureHeight - 0.5) < 0.05
+                    return abs(
+                        (places.place(ofItem: 2)?.width ?? 0) / places.rows[places.row(ofItem: 2) ?? 0].pictureHeight
+                            - 0.5) < 0.05
                 })
             await harness.close()
         }
@@ -361,8 +368,16 @@ extension ExplorerWindowlessTests {
             let (_, _, previews) = try await openPictures(harness, names, width: 40, height: 20, shown: 2)
             let last = names.count - 1
             // Read, but not yet placed: the last row is still squares.
-            #expect(await waitUntil { previews.hasUnplacedShapes || abs((previews.places.place(ofItem: last)?.width ?? 0) / (previews.places.rows.last?.pictureHeight ?? 1) - 2) < 0.05 })
-            #expect(abs((previews.places.place(ofItem: 0)?.width ?? 0) / (previews.places.rows[0].pictureHeight) - 2) < 0.05)
+            #expect(
+                await waitUntil {
+                    previews.hasUnplacedShapes
+                        || abs(
+                            (previews.places.place(ofItem: last)?.width ?? 0)
+                                / (previews.places.rows.last?.pictureHeight ?? 1) - 2) < 0.05
+                })
+            #expect(
+                abs((previews.places.place(ofItem: 0)?.width ?? 0) / (previews.places.rows[0].pictureHeight) - 2) < 0.05
+            )
             #expect(
                 await waitUntil {
                     !previews.hasUnplacedShapes
@@ -435,7 +450,7 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // The selection is a ring in the accent around the picture.
+        // The selection is a ring in the accent on the picture's edge, a gap of the background inside it, and a tint.
         @Test func theSelectionIsARingAroundThePicture() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, _) = try await openPictures(harness, ["a.png", "b.png"], width: 300, height: 200)
@@ -445,7 +460,77 @@ extension ExplorerWindowlessTests {
             let other = try #require(probe.previewItems["b.png"])
             #expect(!selected.ring.isHidden && selected.ring.superview != nil && other.ring.superview == nil)
             #expect(selected.ring.layer?.borderWidth == PreviewItem.ringWidth)
-            #expect(selected.ring.frame.insetBy(dx: 1, dy: 1) == selected.pictureFrame)
+            // On the picture's edge, the gap inside it, and a tint over it: all within the place.
+            #expect(selected.ring.frame == selected.pictureFrame)
+            #expect(selected.ringGapView.frame == selected.pictureFrame.insetBy(dx: 3, dy: 3))
+            #expect(!selected.tint.isHidden && other.tint.isHidden)
+            #expect(selected.view.bounds.contains(selected.ring.frame))
+            await harness.close()
+        }
+
+        // A folder's caption is right under its icon, in its middle, in Grid and in Rows; On Top puts a picture's caption
+        // on its foot on the fade, and leaves a folder's below its icon, inside its place, with no fade. The tags go on
+        // the icon's corner, not the place's.
+        @Test func captionsGoRightUnderWhatIsDrawnAndOnTopOnlyOnPictures() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe, _) = try await openPictures(harness, ["a.png"], width: 300, height: 200)
+            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            try FileManager.default.createDirectory(
+                at: folder.appendingPathComponent("Album"), withIntermediateDirectories: false)
+            try FinderTags.write(
+                [FinderTag(name: "Red", color: .red)], to: folder.appendingPathComponent("Album").path)
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(
+                await waitUntil {
+                    probe.layout()
+                    return probe.previewItems["Album"]?.iconView.isHidden == false
+                })
+            tab.content.tagsChanged([folder.appendingPathComponent("Album").path])
+            for layout in [AppCommand.previewLayoutGrid, .previewLayoutRows] {
+                tab.perform(layout)
+                tab.perform(.previewCaptionsUnder)
+                probe.layout()
+                let album = try #require(probe.previewItems["Album"])
+                album.view.layoutSubtreeIfNeeded()
+                let icon = album.iconView.frame
+                #expect(abs(album.caption.frame.minY - (icon.maxY + CGFloat(PreviewPlaces.captionGap))) <= 1)
+                #expect(abs(album.caption.frame.midX - icon.midX) <= 1 && album.caption.centred)
+                tab.perform(.previewCaptionsOver)
+                probe.layout()
+                album.view.layoutSubtreeIfNeeded()
+                #expect(album.fade.isHidden && album.caption.centred)
+                #expect(album.caption.frame.minY >= album.iconView.frame.maxY)
+                #expect(album.caption.frame.maxY <= album.view.bounds.maxY + 1)
+                let picture = try #require(probe.previewItems["a.png"])
+                picture.view.layoutSubtreeIfNeeded()
+                #expect(!picture.fade.isHidden && !picture.caption.centred)
+                #expect(picture.caption.frame.maxY <= picture.pictureFrame.maxY)
+            }
+            #expect(
+                await waitUntil {
+                    probe.layout()
+                    return probe.previewItems["Album"]?.tagBackdrop.isHidden == false
+                })
+            let album = try #require(probe.previewItems["Album"])
+            album.view.layoutSubtreeIfNeeded()
+            #expect(album.iconView.frame.contains(album.tagBackdrop.frame))
+            await harness.close()
+        }
+
+        // A picture that comes soon after its place showed shows at once; one that comes late fades in.
+        @Test func onlyALatePictureFadesIn() async throws {
+            let reduces = PreviewPictureView.reducesMotion
+            let after = PreviewItem.fadeAfter
+            defer {
+                PreviewPictureView.reducesMotion = reduces
+                PreviewItem.fadeAfter = after
+            }
+            PreviewPictureView.reducesMotion = { false }
+            PreviewItem.fadeAfter = 30
+            let harness = try ExplorerHarness.windowless()
+            let (_, probe, _) = try await openPictures(harness, ["a.png"], width: 300, height: 200)
+            let item = try #require(probe.previewItems["a.png"])
+            #expect(item.picture.fades == 0)
             await harness.close()
         }
 

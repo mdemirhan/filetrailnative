@@ -2,6 +2,7 @@
 import AppKit
 import FTFileSystem
 import FTFoundation
+import UniformTypeIdentifiers
 
 /// What the Previews view gives an item to draw, besides its entry: where its parts go in it, and what they show.
 struct PreviewItemLook: Equatable {
@@ -12,8 +13,6 @@ struct PreviewItemLook: Equatable {
     var captions: PreviewCaption
     /// The picture fills its room (Rows), or sits whole inside it (Grid, and a shape Rows can't lay out).
     var fills: Bool
-    /// Grid centres its captions under the pictures; Rows starts them at the picture's left edge.
-    var centred: Bool
     /// The details line, for captions that show it.
     var details: String?
     /// The format's badge, where the folder has more than one format.
@@ -40,7 +39,9 @@ final class PreviewPictureView: PassThroughView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    var image: NSImage? { imageLayer.contents as? NSImage }
+    /// The picture shown; the layer is given its bitmap, which it draws as it is, with nothing made again as the item
+    /// comes into view.
+    private(set) var image: NSImage?
 
     /// How long the picture takes to fade in.
     static let fadeDuration: CFTimeInterval = 0.1
@@ -52,7 +53,9 @@ final class PreviewPictureView: PassThroughView {
     func show(_ image: NSImage?, fills: Bool, fadesIn: Bool, keepsFade: Bool = false) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        imageLayer.contents = image
+        self.image = image
+        let bitmap: CGImage? = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        imageLayer.contents = bitmap ?? image
         imageLayer.contentsGravity = fills ? .resizeAspectFill : .resizeAspect
         if !keepsFade || image == nil { imageLayer.removeAnimation(forKey: "fade") }
         CATransaction.commit()
@@ -103,9 +106,7 @@ final class PreviewLayerView: PassThroughView {
         let view = PreviewLayerView()
         let gradient = CAGradientLayer()
         gradient.colors = [NSColor.black.withAlphaComponent(0).cgColor, NSColor.black.withAlphaComponent(0.62).cgColor]
-        // Flipped or not, the dark end is at the foot of what is shown.
-        gradient.startPoint = CGPoint(x: 0.5, y: 1)
-        gradient.endPoint = CGPoint(x: 0.5, y: 0)
+        // Which end is the foot is set as it is laid out (`PreviewItem.layoutParts`).
         view.layer = gradient
         view.wantsLayer = true
         return view
@@ -195,15 +196,20 @@ protocol ThumbnailItem: AnyObject {
 extension IconItem: ThumbnailItem {}
 
 /// An item of the Previews view. Its place shows the picture's average color at once, kept from the last time its
-/// preview was made, and the picture fades in over it; a file with no preview shows its icon. The selection is a ring
-/// in the accent around the picture. The caption goes under the picture or over its foot, as the pane says, and the
-/// format and the tags sit on the picture's top corners.
+/// preview was made, and the picture fades in over it when it comes late; a file with no preview shows its icon. The
+/// selection is a ring in the accent on the edge of what is drawn, the picture or the icon, a thin gap of the
+/// background inside it, and a light tint over it. The caption goes below what is drawn, in its middle, or on top of a picture's foot, as the pane says: a
+/// folder, a document or an icon keeps its caption below. The format, the tags and the clipboard's badge sit on the
+/// top corners of what is drawn.
 final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, QuickLookPictureItem, ThumbnailItem {
     static let identifier = NSUserInterfaceItemIdentifier("previews.item")
     /// The pictures' corners.
     static let radius: CGFloat = 4
-    /// The selection's ring.
+    /// The selection's ring, and the gap between it and what it is around, in the background's color as Photos has it.
     static let ringWidth: CGFloat = 3
+    static let ringGap: CGFloat = 2
+    /// How strongly the selection tints what is selected.
+    static let tintAlpha: CGFloat = 0.18
 
     let root = IconItemRootView()
     /// The average color, or a faint fill while none is known.
@@ -217,6 +223,10 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     /// The dots' backdrop, so they read over any picture.
     let tagBackdrop = PreviewLayerView()
     let ring = PreviewLayerView()
+    /// The gap between the ring and what it is around, in the background's color.
+    let ringGapView = PreviewLayerView()
+    /// The selection's tint, over the picture or under the icon.
+    let tint = PreviewLayerView()
     let clipboardBadge = ClipboardBadgeView()
     /// Marks the selected item, and the one a drag would drop into, for automation.
     let selectedMarker = GridMarkerView(id: "previews.item.selected")
@@ -236,6 +246,16 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     /// Shows the icon of a file that isn't a picture once its preview has been waited for long enough.
     private var iconWait: DispatchWorkItem?
     private var pictureSize = NSSize.zero
+    /// Whether the picture drawn is opaque (a photo, a movie's frame), which a caption may go on top of; a page or a
+    /// cut-out has its caption below.
+    private var pictureIsOpaque = false
+    /// Whether the file is a picture or a movie, whose caption may go on top while its preview is still to come.
+    private var showsPictureKind = false
+    /// The caption's colors below what is drawn, from the theme and the background.
+    private var belowColors: (name: NSColor, details: NSColor) = (.labelColor, .secondaryLabelColor)
+    /// When the place began to wait for its picture, by `ProcessInfo.systemUptime`: one that comes soon after shows
+    /// without a fade.
+    private var waitingSince: TimeInterval?
 
     override func loadView() {
         root.setAccessibilityIdentifier("previews.item")
@@ -245,14 +265,18 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         tagDots.setAccessibilityIdentifier("previews.item.tags")
         clipboardBadge.setAccessibilityIdentifier("previews.item.badge")
         placeholder.layer?.cornerRadius = Self.radius
-        ring.layer?.cornerRadius = Self.radius + 1
+        ring.layer?.cornerRadius = Self.radius
         ring.layer?.borderWidth = Self.ringWidth
+        ringGapView.layer?.cornerRadius = max(0, Self.radius - Self.ringWidth)
+        ringGapView.layer?.borderWidth = Self.ringGap
+        tint.layer?.cornerRadius = Self.radius
+        tint.isHidden = true
         tagBackdrop.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.35).cgColor
         selectedMarker.source = caption
         dropMarker.source = caption
         // What comes as a folder scrolls (the picture, the caption, the tags) is in every item, hidden while there is
         // none; what shows only when someone acts (the ring, the markers, the clipboard's badge) only while it shows.
-        for part in [placeholder, picture, iconView, fade, caption, badge, tagBackdrop] as [NSView] {
+        for part in [placeholder, picture, tint, iconView, fade, caption, badge, tagBackdrop] as [NSView] {
             root.addSubview(part)
         }
         tagBackdrop.addSubview(tagDots)
@@ -289,6 +313,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         root.toolTip = pane.toolTip(for: entry)
         caption.stringValue = entry.name
         caption.fileExtension = entry.fileExtension
+        showsPictureKind = !entry.isDirectoryLike && Self.isPictureOrMovie(extension: entry.fileExtension)
         if changed || iconView.image == nil {
             iconRequest?.cancel()
             iconRequest = GridIcons.show(entry, in: iconView, host: host) { [weak self] in self?.key == key }
@@ -345,16 +370,24 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         atOnce.value = false
     }
 
-    /// Shows the file's picture, fading it in when it comes after the place was shown without one of this file: another
+    /// How long a place waits for its picture before the picture fades in when it comes: one that comes sooner, as
+    /// those read ahead of the scroll do, shows at once, so a scroll shows pictures and not a sweep of colors.
+    static var fadeAfter: TimeInterval = 0.15
+
+    /// Shows the file's picture, fading it in when it comes late to a place shown without one of this file: another
     /// answer for the file it shows (its folder read again, a sharper size, another screen) takes its place at once.
     private func showPicture(_ shown: ThumbnailPicture, of path: DiskPath, fadesIn: Bool) {
         iconWait?.cancel()
         iconWait = nil
         let sameFile = picturePath == path
+        let late = waitingSince.map { ProcessInfo.processInfo.systemUptime - $0 >= Self.fadeAfter } ?? false
+        waitingSince = nil
         picturePath = path
         iconPath = nil
         pictureSize = shown.image.size
-        picture.show(shown.image, fills: look?.fills ?? true, fadesIn: fadesIn && !sameFile, keepsFade: sameFile)
+        pictureIsOpaque = shown.isOpaque
+        picture.show(
+            shown.image, fills: look?.fills ?? true, fadesIn: fadesIn && late && !sameFile, keepsFade: sameFile)
         picture.isHidden = false
         iconView.isHidden = true
         placeholder.layer?.backgroundColor = shown.averageColor.map { Self.color($0).cgColor } ?? nil
@@ -369,6 +402,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         iconWait = nil
         picturePath = nil
         iconPath = key
+        pictureIsOpaque = false
         picture.show(nil, fills: true, fadesIn: false)
         picture.isHidden = true
         placeholder.isHidden = true
@@ -381,6 +415,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     private func waitForPicture(of path: DiskPath, color: PictureColor?, showsIconAfter delay: TimeInterval?) {
         picturePath = nil
         iconPath = nil
+        pictureIsOpaque = false
+        waitingSince = ProcessInfo.processInfo.systemUptime
         picture.show(nil, fills: true, fadesIn: false)
         picture.isHidden = true
         iconView.isHidden = true
@@ -401,6 +437,17 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         iconWait = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
+
+    /// Whether files of the extension are pictures or movies, whose previews are what they show: found once for each.
+    private static func isPictureOrMovie(extension fileExtension: String) -> Bool {
+        if let known = picturesOrMovies[fileExtension] { return known }
+        let type = UTType(filenameExtension: fileExtension.lowercased())
+        let found = type.map { $0.conforms(to: .image) || $0.conforms(to: .audiovisualContent) } ?? false
+        picturesOrMovies[fileExtension] = found
+        return found
+    }
+
+    private static var picturesOrMovies: [String: Bool] = [:]
 
     /// A place whose picture's color isn't known yet.
     static let emptyPlace = NSColor.gray.withAlphaComponent(0.12)
@@ -423,23 +470,27 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         let theme = host.theme
         let renaming = pane.renamingPath == key
         let selected = pane.isSelected(key) || renaming
-        let colors = GridSelectionColors.make(
-            theme: theme, selected: selected, paneFocused: pane.paneFocused && !renaming,
-            windowActive: pane.windowActive)
-        ring.layer?.borderColor = colors.background.map { NSColor($0).cgColor }
-        ring.isHidden = colors.background == nil
+        // The accent where the pane has the keyboard in the window in front, grey otherwise: a ring that reads on
+        // any picture, and a light tint of the same.
+        let focused = pane.paneFocused && !renaming && pane.windowActive
+        let color = focused ? NSColor(theme.accent.solid) : NSColor.systemGray
+        ring.layer?.borderColor = color.cgColor
+        ring.isHidden = !selected
         ring.keep(in: root)
+        ringGapView.layer?.borderColor = (pane.backgroundColor ?? NSColor(theme.palette.bgBase)).cgColor
+        ringGapView.isHidden = !selected
+        ringGapView.keep(in: root)
+        tint.layer?.backgroundColor = color.withAlphaComponent(Self.tintAlpha).cgColor
+        tint.isHidden = !selected
         selectedMarker.isHidden = !selected
         selectedMarker.keep(in: root)
-        let over = look.captionPlace == .over
-        let light = over || look.lightText
-        caption.textColor = light ? NSColor.white.withAlphaComponent(0.96) : NSColor(theme.palette.textPrimary)
-        caption.detailsColor = light ? NSColor.white.withAlphaComponent(0.78) : NSColor(theme.palette.textSecondary)
-        caption.centred = look.centred && !over
+        belowColors =
+            look.lightText
+            ? (NSColor.white.withAlphaComponent(0.96), NSColor.white.withAlphaComponent(0.78))
+            : (NSColor(theme.palette.textPrimary), NSColor(theme.palette.textSecondary))
         caption.details = look.captions == .details ? look.details ?? "" : nil
         caption.marks = NameHighlight.mapToLabel(name: entry.name, label: entry.name, marks: host.nameMarks(entry.name))
         caption.isHidden = look.captionFrame == nil || renaming
-        fade.isHidden = !over || look.captionFrame == nil
         badge.stringValue = look.badge ?? ""
         badge.isHidden = look.badge == nil
         let tags = host.tagColors(for: entry)
@@ -473,6 +524,13 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
 
     // MARK: Layout
 
+    /// Whether the caption goes on top of the picture's foot: asked for, and over a picture (a photo, a movie's frame),
+    /// not over a folder, a document's page or an icon, whose light shapes the dark fade spoils.
+    private var captionOnTop: Bool {
+        guard let look, look.captionPlace == .over, look.captionFrame != nil, iconView.isHidden else { return false }
+        return picturePath != nil ? pictureIsOpaque : showsPictureKind
+    }
+
     private func layoutParts() {
         guard let look else { return }
         let scale = PictureLabel.scale(of: root)
@@ -481,57 +539,100 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         let room = look.picture
-        // A picture whose shape is known sits whole in its room unless it fills it; an icon is two thirds of the
-        // room's shorter side, in its middle.
-        var shown = room
-        if !look.fills, picturePath != nil, pictureSize.width > 0, pictureSize.height > 0 {
+        let onTop = captionOnTop
+        let captionHeight = look.captionFrame?.height ?? 0
+        let gap = CGFloat(PreviewPlaces.captionGap)
+        // A caption that would be on top of what isn't a picture goes below it, inside the place.
+        let belowInside = look.captionPlace == .over && look.captionFrame != nil && !onTop
+        var pictureRoom = room
+        if belowInside { pictureRoom.size.height = max(0, room.height - gap - captionHeight) }
+        // A picture whose shape is known sits whole in its room unless it fills it.
+        var shown = pictureRoom
+        if picturePath != nil, pictureSize.width > 0, pictureSize.height > 0, !look.fills || belowInside {
             let fitted = PreviewPlaces.fitted(
-                aspect: Double(pictureSize.width / pictureSize.height), in: GridRect(room))
+                aspect: Double(pictureSize.width / pictureSize.height), in: GridRect(pictureRoom))
             shown = NSRect(fitted)
         }
         picture.frame = shown
         placeholder.frame = shown
-        let side = min(room.width, room.height) * 2 / 3
-        iconView.frame = NSRect(x: room.midX - side / 2, y: room.midY - side / 2, width: side, height: side)
-        ring.frame = shown.insetBy(dx: -1, dy: -1)
-        let inset: CGFloat = 5
+        // An icon is two thirds of its room's shorter side, and it and its caption below it are together in the
+        // middle of the place, the caption right under the icon.
+        var icon: NSRect
+        if let frame = look.captionFrame, !onTop {
+            let area = belowInside ? room : room.union(frame)
+            let side = min(room.width, room.height) * 2 / 3
+            let fit = min(side, max(0, area.height - gap - captionHeight))
+            let top = (area.minY + (area.height - fit - gap - captionHeight) / 2).rounded()
+            icon = NSRect(x: (room.midX - fit / 2).rounded(), y: top, width: fit, height: fit)
+        } else {
+            let side = min(room.width, room.height) * 2 / 3
+            icon = NSRect(x: room.midX - side / 2, y: room.midY - side / 2, width: side, height: side)
+        }
+        iconView.frame = icon
+        // What is drawn: the selection, the format, the tags and the clipboard's badge go on it.
+        let drawn = iconView.isHidden ? shown : icon
+        // The ring on the edge of what is drawn, and the gap inside it, so neither reaches past the place.
+        ring.frame = drawn
+        ringGapView.frame = drawn.insetBy(dx: Self.ringWidth, dy: Self.ringWidth)
+        tint.frame = drawn
+        let inset: CGFloat = drawn.width < 80 ? 3 : 5
         if !badge.isHidden {
             let size = badge.badgeSize
             badge.frame = PictureLabel.onWholePixels(
-                NSRect(x: shown.minX + inset, y: shown.minY + inset, width: size.width, height: size.height),
+                NSRect(x: drawn.minX + inset, y: drawn.minY + inset, width: size.width, height: size.height),
                 scale: scale)
         }
-        var right = shown.maxX - inset
+        var right = drawn.maxX - inset
         if !clipboardBadge.isHidden {
             let size = CGFloat(DesignTokens.iconGrid(density: .standard).clipboardBadgeSize)
-            clipboardBadge.frame = NSRect(x: right - size, y: shown.minY + inset, width: size, height: size)
+            clipboardBadge.frame = NSRect(x: right - size, y: drawn.minY + inset, width: size, height: size)
             right -= size + 4
         }
         if !tagBackdrop.isHidden {
             let padding: CGFloat = 3
             let width = tagDots.dotsWidth + padding * 2
             let height = TagDotsView.diameter + padding * 2
-            tagBackdrop.frame = NSRect(x: right - width, y: shown.minY + inset, width: width, height: height)
+            tagBackdrop.frame = NSRect(x: right - width, y: drawn.minY + inset, width: width, height: height)
             tagBackdrop.layer?.cornerRadius = height / 2
             tagDots.frame = NSRect(x: padding, y: padding, width: tagDots.dotsWidth, height: TagDotsView.diameter)
         }
+        fade.isHidden = !onTop
         if var frame = look.captionFrame {
-            if look.captionPlace == .over {
-                // Over the foot of what is drawn, the picture or the icon, on a fade that reaches up from it over the
-                // caption's lines and a little above them.
-                let drawn = iconView.isHidden ? shown : iconView.frame
+            if onTop {
+                // On top of the picture's foot, on a fade that reaches up from it over the caption's lines and a little
+                // above them.
                 let inset = CGFloat(PreviewPlaces.overInset)
                 frame = NSRect(
-                    x: drawn.minX + inset, y: drawn.maxY - inset - frame.height,
-                    width: max(0, drawn.width - inset * 2), height: frame.height)
-                let height = min(drawn.height, drawn.maxY - frame.minY + CGFloat(PreviewPlaces.overFadeRise))
-                fade.frame = NSRect(x: drawn.minX, y: drawn.maxY - height, width: drawn.width, height: height)
-                fade.layer?.cornerRadius = iconView.isHidden ? Self.radius : 0
-                fade.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+                    x: shown.minX + inset, y: shown.maxY - inset - frame.height,
+                    width: max(0, shown.width - inset * 2), height: frame.height)
+                let height = min(shown.height, shown.maxY - frame.minY + CGFloat(PreviewPlaces.overFadeRise))
+                fade.frame = NSRect(x: shown.minX, y: shown.maxY - height, width: shown.width, height: height)
+                fade.layer?.cornerRadius = Self.radius
+                // Clear at its top and dark at its foot, with the picture's corners at its foot, whichever way up the
+                // layer draws.
+                if let gradient = fade.layer as? CAGradientLayer {
+                    let flipped = gradient.contentsAreFlipped()
+                    gradient.startPoint = CGPoint(x: 0.5, y: flipped ? 0 : 1)
+                    gradient.endPoint = CGPoint(x: 0.5, y: flipped ? 1 : 0)
+                    gradient.maskedCorners =
+                        flipped
+                        ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+                }
+            } else {
+                // Right under what is drawn, as wide as the place, the name in its middle.
+                let below = iconView.isHidden ? shown : icon
+                frame = NSRect(
+                    x: room.minX, y: below.maxY + gap, width: room.width, height: frame.height)
             }
             caption.frame = PictureLabel.onWholePixels(frame, scale: scale)
         }
-        selectedMarker.frame = shown
+        // Light on the fade; below, as the background wants.
+        let onFade = (NSColor.white.withAlphaComponent(0.96), NSColor.white.withAlphaComponent(0.78))
+        let colors = onTop ? onFade : belowColors
+        caption.textColor = colors.0
+        caption.detailsColor = colors.1
+        caption.centred = !onTop
+        selectedMarker.frame = drawn
         dropMarker.frame = root.bounds
     }
 

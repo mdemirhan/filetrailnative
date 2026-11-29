@@ -487,3 +487,70 @@ extension PreviewPlaces: GroupNavigation {
         return candidates.min { abs(lefts[$0] + widths[$0] / 2 - middle) < abs(lefts[$1] + widths[$1] / 2 - middle) }
     }
 }
+
+// MARK: Rows' steps
+
+extension PreviewPlaces {
+    /// How many pictures a full row of `aspects` holds on average at a row height of `size`, the last row left out;
+    /// nil when they all fit in one row, which keeps the size chosen.
+    static func picturesPerRow(_ aspects: [Double?], size: Int, width: Double, metrics: Metrics) -> Double? {
+        var look = metrics
+        look.size = Double(size)
+        look.layout = .rows
+        let places = PreviewPlaces(metrics: look, width: width, aspects: aspects)
+        let full = places.rows.dropLast()
+        guard !full.isEmpty else { return nil }
+        let count = full.reduce(0) { $0 + $1.items.count }
+        return Double(count) / Double(full.count)
+    }
+
+    /// How much the pictures a row must change for a step of Rows' sizes.
+    static let rowsStepChange = 0.5
+
+    /// Rows' sizes, from the smallest up, for the pictures `aspects` (those around the screen): each the first, in
+    /// steps of `step` points, at which a full row holds half a picture fewer on average than at the one before, so
+    /// that every step of Make Bigger and Make Smaller, the slider and a pinch shows, and none jumps further than a
+    /// picture or so a row. A row filled to the pane's width changes only when a picture more or fewer fits, which
+    /// steps of 8 points alone reach only now and then, after several that change nothing. Where the pictures all fit
+    /// in one row, which keeps the size chosen, every step of points is one.
+    public static func rowsSizes(
+        aspects: [Double?], width: Double, metrics: Metrics, sizes: ClosedRange<Int>, step: Int
+    ) -> [Int] {
+        var found = [sizes.lowerBound]
+        var last = picturesPerRow(aspects, size: sizes.lowerBound, width: width, metrics: metrics)
+        var size = sizes.lowerBound + step
+        while size <= sizes.upperBound {
+            let now = picturesPerRow(aspects, size: size, width: width, metrics: metrics)
+            if let now, let before = last {
+                if before - now >= rowsStepChange - 1e-9 {
+                    found.append(size)
+                    last = now
+                }
+            } else {
+                found.append(size)
+                last = now
+            }
+            size += step
+        }
+        return found
+    }
+
+    /// The size Make Bigger or Make Smaller goes to in Rows from `size`: the next of `rowsSizes` either way; `size`
+    /// itself when there is none.
+    public static func rowsSize(
+        after size: Int, bigger: Bool, aspects: [Double?], width: Double, metrics: Metrics, sizes: ClosedRange<Int>,
+        step: Int
+    ) -> Int {
+        let ladder = rowsSizes(aspects: aspects, width: width, metrics: metrics, sizes: sizes, step: step)
+        let next = bigger ? ladder.first { $0 > size } : ladder.last { $0 < size }
+        return next ?? size
+    }
+
+    /// The size the slider or a pinch at `size` stands for in Rows: the nearest of `rowsSizes`.
+    public static func rowsSize(
+        snapping size: Int, aspects: [Double?], width: Double, metrics: Metrics, sizes: ClosedRange<Int>, step: Int
+    ) -> Int {
+        let ladder = rowsSizes(aspects: aspects, width: width, metrics: metrics, sizes: sizes, step: step)
+        return ladder.min { abs($0 - size) < abs($1 - size) } ?? size
+    }
+}

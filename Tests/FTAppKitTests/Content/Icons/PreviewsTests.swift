@@ -27,13 +27,15 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // Make Bigger, Make Smaller, Default Size and the slider set any size from 64 to 512 in steps of 8, which is
-        // the pane's and the app's, apart from the icons'.
+        // In Grid, Make Bigger, Make Smaller, Default Size and the slider set any size from 64 to 512 in steps of 8,
+        // which is the pane's and the app's, apart from the icons'. The size shows left of the layout and captions'
+        // controls while it changes, never over them.
         @Test func theSizeGoesFrom64To512InStepsOf8AndIsSaved() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 12)
             let previews = try #require(probe.pane as? PreviewsViewController)
             let bar = tab.content.contentShell.pathBarRow
+            tab.perform(.previewLayoutGrid)
             #expect(bar.showsSizeSlider && bar.sizeSlider.minValue == 64 && bar.sizeSlider.maxValue == 512)
             #expect(bar.sizeSlider.doubleValue == 160 && bar.sizeSlider.numberOfTickMarks == 0)
             #expect(tab.menuState.disabledCommands.filter { ViewSize.Change($0) != nil } == [.resetSize])
@@ -42,6 +44,10 @@ extension ExplorerWindowlessTests {
             #expect(previews.metrics.size == 168)
             #expect(tab.preferences.previewPointSizes == DensitySizes(standard: 168, finder: 160))
             #expect(bar.sizeLabel.stringValue == "168 pt")
+            bar.layoutSubtreeIfNeeded()
+            #expect(!bar.sizeLabel.isHidden && !bar.previewControls.isHidden)
+            #expect(bar.sizeLabel.frame.maxX <= bar.previewControls.frame.minX)
+            #expect(bar.previewControls.frame.maxX <= bar.sizeSlider.frame.minX)
             // The slider: a size between steps goes to the nearest.
             tab.content.previewSizeChanged(301, save: true)
             probe.layout()
@@ -116,19 +122,19 @@ extension ExplorerWindowlessTests {
             let details = try #require(menu.items.first { $0.title == "Details" })
             menu.performActionForItem(at: menu.index(of: details))
             #expect(previews.metrics.caption == .details)
-            let over = try #require(controls.captionsButton.menu?.items.first { $0.title == "Over the Picture" })
+            let over = try #require(controls.captionsButton.menu?.items.first { $0.title == "On Top" })
             #expect(over.isEnabled)
             let none = try #require(controls.captionsButton.menu?.items.first { $0.title == "None" })
             try #require(controls.captionsButton.menu).performActionForItem(
                 at: try #require(controls.captionsButton.menu).index(of: none))
             #expect(previews.metrics.caption == .none)
-            #expect(controls.captionsButton.menu?.items.first { $0.title == "Over the Picture" }?.isEnabled == false)
+            #expect(controls.captionsButton.menu?.items.first { $0.title == "On Top" }?.isEnabled == false)
             #expect(tab.preferences.previewLook.layout == .grid && tab.preferences.previewLook.caption == .none)
             await harness.close()
         }
 
-        // A caption under the picture is below it in both layouts, and over the picture it sits on the picture's foot
-        // over a fade: as the item draws them.
+        // A caption below is right under what is drawn in both layouts; On Top leaves the caption of what isn't a
+        // picture (these are documents) below it, inside its place, with no fade.
         @Test func captionsAreUnderThePictureInBothLayoutsAndOverItsFoot() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 6)
@@ -146,10 +152,10 @@ extension ExplorerWindowlessTests {
                 probe.layout()
                 for item in probe.previewItems.values {
                     item.view.layoutSubtreeIfNeeded()
-                    #expect(!item.caption.isHidden && !item.fade.isHidden)
+                    #expect(!item.caption.isHidden && item.fade.isHidden)
                     let drawn = item.iconView.isHidden ? item.pictureFrame : item.iconView.frame
-                    #expect(item.caption.frame.maxY <= drawn.maxY && item.caption.frame.minY >= drawn.minY)
-                    #expect(item.fade.frame.maxY == drawn.maxY)
+                    #expect(item.caption.frame.minY >= drawn.maxY)
+                    #expect(item.caption.frame.maxY <= item.view.bounds.maxY + 1)
                 }
             }
             tab.perform(.previewCaptionNone)
@@ -248,6 +254,38 @@ extension ExplorerWindowlessTests {
             let lead = try #require(tab.content.position(of: tab.content.selection.leadPath))
             #expect((previews.places.row(ofItem: lead) ?? 0) > 1)
             #expect(previews.isWhollyInView(index: lead))
+            await harness.close()
+        }
+
+        // In Rows each Make Bigger takes a picture or so out of every full row, and Make Smaller puts them back: no
+        // step goes by without a change, as steps of 8 points did while the rows still held as many.
+        @Test func rowsStepByThePicturesTheyHold() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 80)
+            let previews = try #require(probe.pane as? PreviewsViewController)
+            #expect(previews.metrics.layout == .rows)
+            // How many a full row holds on average.
+            func perRow() -> Double {
+                let full = previews.places.rows.dropLast()
+                return full.isEmpty ? 0 : Double(full.reduce(0) { $0 + $1.items.count }) / Double(full.count)
+            }
+            for _ in 0..<12 { tab.perform(.decreaseSize) }
+            probe.layout()
+            var counts = [perRow()]
+            // Until no step holds fewer: the next would be past the largest size.
+            while previews.metrics.size < 512, counts.count < 40 {
+                let size = previews.metrics.size
+                tab.perform(.increaseSize)
+                probe.layout()
+                guard previews.metrics.size != size else { break }
+                counts.append(perRow())
+            }
+            #expect(counts.count > 5)
+            // Fewer at every step, and never more than two or so fewer at once.
+            for (before, after) in zip(counts, counts.dropFirst()) where after > 1 {
+                #expect(after < before && before - after <= 2.5, "\(counts)")
+            }
+            #expect(Int(previews.metrics.size) % 8 == 0)
             await harness.close()
         }
 

@@ -54,14 +54,15 @@ public enum PreviewCaption: String, Codable, CaseIterable, Sendable, Hashable {
     }
 }
 
-/// Where a caption goes: below the picture, or over its foot on a dark fade. Below is below in both layouts.
+/// Where a caption goes: below the item, or on top of a picture's foot on a dark fade. Below is below in both layouts;
+/// what isn't a picture (a folder, a document, an icon) keeps its caption below whatever is chosen.
 public enum PreviewCaptionPlace: String, Codable, CaseIterable, Sendable, Hashable {
     case under, over
 
     public var title: String {
         switch self {
-        case .under: "Under the Picture"
-        case .over: "Over the Picture"
+        case .under: "Below"
+        case .over: "On Top"
         }
     }
 

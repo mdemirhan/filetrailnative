@@ -165,8 +165,8 @@ final class PreviewsViewController: IconViewController {
         let badge = showsFormats && isPicture(entry) ? PreviewCaptionText.format(ofExtension: entry.fileExtension) : nil
         return PreviewItemLook(
             picture: inItem(room), captionFrame: places.caption(ofItem: index).map(inItem),
-            captionPlace: metrics.captionPlace, captions: metrics.caption, fills: fills,
-            centred: metrics.layout == .grid, details: details, badge: badge, lightText: background.wantsLightText)
+            captionPlace: metrics.captionPlace, captions: metrics.caption, fills: fills, details: details, badge: badge,
+            lightText: background.wantsLightText)
     }
 
     // MARK: The entries
@@ -563,6 +563,41 @@ final class PreviewsViewController: IconViewController {
         places.hits(box: box, entryPaths: entryPaths)
     }
 
+    // MARK: Rows' steps
+
+    /// The pictures Rows' steps are measured on: those in view and a screen below, a few hundred at most, or the
+    /// folder's first ones.
+    private var stepSample: [Double?] {
+        takeEntriesIfNeeded()
+        let clip = scroll.contentView.bounds
+        var shown =
+            clip.height > 0
+            ? items(
+                in: NSRect(x: clip.minX, y: clip.minY, width: clip.width, height: clip.height * 2), viewport: clip.size)
+            : 0..<0
+        if shown.isEmpty { shown = 0..<min(aspects.count, 300) }
+        let end = min(shown.upperBound, shown.lowerBound + 300, aspects.count)
+        return shown.lowerBound < end ? Array(aspects[shown.lowerBound..<end]) : []
+    }
+
+    /// The size Make Bigger or Make Smaller goes to from `size`: in Rows, the nearest at which a row holds one picture
+    /// fewer or more (`PreviewPlaces.rowsSize`); nil in Grid, whose size is in points.
+    func previewSize(after size: Int, bigger: Bool) -> Int? {
+        guard metrics.layout == .rows, viewport.width > 0 else { return nil }
+        return PreviewPlaces.rowsSize(
+            after: size, bigger: bigger, aspects: stepSample, width: Double(viewport.width), metrics: metrics,
+            sizes: AppPreferenceLimits.previewSizeRange, step: AppPreferenceLimits.previewSizeStep)
+    }
+
+    /// The size the slider or a pinch at `size` stands for: in Rows, the smallest that holds as many pictures a row,
+    /// so they move in Make Bigger's steps; nil in Grid.
+    func previewSize(snapping size: Double) -> Int? {
+        guard metrics.layout == .rows, viewport.width > 0 else { return nil }
+        return PreviewPlaces.rowsSize(
+            snapping: AppPreferenceLimits.clampPreviewSize(size), aspects: stepSample, width: Double(viewport.width),
+            metrics: metrics, sizes: AppPreferenceLimits.previewSizeRange, step: AppPreferenceLimits.previewSizeStep)
+    }
+
     // MARK: A pinch
 
     /// The size at the start of a pinch, and how far the fingers have spread (above 0) or closed since.
@@ -591,7 +626,8 @@ final class PreviewsViewController: IconViewController {
             pinchScale = min(
                 max(pinchScale + magnification, Double(sizes.lowerBound) / start - 1),
                 Double(sizes.upperBound) / start - 1)
-            host.previewSizePinched(to: start * (1 + pinchScale), done: false)
+            let size = start * (1 + pinchScale)
+            host.previewSizePinched(to: previewSize(snapping: size).map(Double.init) ?? size, done: false)
         case .ended, .cancelled:
             host.previewSizePinched(to: metrics.size, done: true)
             pinchStart = nil
@@ -687,6 +723,12 @@ final class PreviewsViewController: IconViewController {
 
     // MARK: The next pages
 
+    /// How many pages past the one on screen are asked for ahead, the way the pane last went and the other way: the
+    /// rows a scroll brings in show their pictures, not their colors. Their previews stay in the store (its share of
+    /// memory, `PreviewThumbnails.memoryLimit`).
+    static var pagesAhead = 2
+    static var pagesBehind = 1
+
     /// The previews asked for ahead of need, by path.
     private var prefetched: [DiskPath: LoadHandle] = [:]
     private var prefetchWaits = false
@@ -710,18 +752,21 @@ final class PreviewsViewController: IconViewController {
         }
     }
 
-    /// The previews of the page after the one on screen, the way the pane last went, then of the page before, are
-    /// asked for ahead of need: behind every preview on screen, so they never hold one up. Those no longer a page
-    /// away are taken back if they have not started.
+    /// The previews of the pages after the one on screen, the way the pane last went, then of the page before, are
+    /// asked for ahead of need: behind every preview on screen, so they never hold one up. Those no longer that near
+    /// are taken back if they have not started.
     func prefetchNextPages() {
         let clip = scroll.contentView.bounds
         var wanted: [Int] = []
         if view.window != nil, !entries.isEmpty, clip.height > 0 {
             let shown = items(in: clip, viewport: clip.size)
+            // As many pages the way the pane goes as `pagesAhead`, and `pagesBehind` the other way.
+            let down = CGFloat(wentUp ? Self.pagesBehind : Self.pagesAhead)
+            let up = CGFloat(wentUp ? Self.pagesAhead : Self.pagesBehind)
             let below = items(
-                in: NSRect(x: 0, y: clip.maxY, width: clip.width, height: clip.height), viewport: clip.size)
+                in: NSRect(x: 0, y: clip.maxY, width: clip.width, height: clip.height * down), viewport: clip.size)
             let above = items(
-                in: NSRect(x: 0, y: clip.minY - clip.height, width: clip.width, height: clip.height),
+                in: NSRect(x: 0, y: clip.minY - clip.height * up, width: clip.width, height: clip.height * up),
                 viewport: clip.size)
             let after = below.filter { !shown.contains($0) }
             let before = above.filter { !shown.contains($0) }.reversed()

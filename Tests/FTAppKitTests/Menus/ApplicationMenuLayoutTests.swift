@@ -414,7 +414,7 @@ import Testing
                 "Captions",
                 [
                     ("None", .previewCaptionNone), ("Name", .previewCaptionName), ("Details", .previewCaptionDetails),
-                    ("Under the Picture", .previewCaptionsUnder), ("Over the Picture", .previewCaptionsOver),
+                    ("Below", .previewCaptionsUnder), ("On Top", .previewCaptionsOver),
                 ]
             ),
             (

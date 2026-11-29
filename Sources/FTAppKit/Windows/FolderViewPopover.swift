@@ -574,7 +574,7 @@ final class FolderViewPopover {
         [(.none, .under, "No Captions")]
         + [PreviewCaption.name, .details].flatMap { caption in
             PreviewCaptionPlace.allCases.map { place in
-                (caption, place, "\(caption.title) \(place == .under ? "Under" : "Over")")
+                (caption, place, "\(caption.title) \(place.title)")
             }
         }
 

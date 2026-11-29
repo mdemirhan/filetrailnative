@@ -576,11 +576,11 @@ extension ShortcutCommands {
             id: .previewCaptionDetails, label: "Captions: Details", group: .view, defaults: [],
             menuPath: "View > Captions > Details"),
         ShortcutCommandDefinition(
-            id: .previewCaptionsUnder, label: "Captions Under the Picture", group: .view, defaults: [],
-            menuPath: "View > Captions > Under the Picture"),
+            id: .previewCaptionsUnder, label: "Captions Below", group: .view, defaults: [],
+            menuPath: "View > Captions > Below"),
         ShortcutCommandDefinition(
-            id: .previewCaptionsOver, label: "Captions Over the Picture", group: .view, defaults: [],
-            menuPath: "View > Captions > Over the Picture"),
+            id: .previewCaptionsOver, label: "Captions On Top", group: .view, defaults: [],
+            menuPath: "View > Captions > On Top"),
         ShortcutCommandDefinition(
             id: .pictureBackgroundWindow, label: "Background Behind Pictures: Window", group: .view, defaults: [],
             menuPath: "View > Background Behind Pictures > Window"),

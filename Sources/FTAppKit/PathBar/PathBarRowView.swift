@@ -383,14 +383,6 @@ final class PathBarRowView: NSView {
             sizeSlider.frame = NSRect(
                 x: right, y: contentTop + ((contentHeight - height) / 2), width: Self.sizeSliderWidth,
                 height: height)
-            // Over the end of the status text, right next to the slider; it takes no room of its own.
-            // As wide as the size it shows, and at least the widest in points: "9 at a time" is wider than "600 pt".
-            let labelWidth = ceil(
-                max(textExtent("600 pt", sizeLabel.font), textExtent(sizeLabel.stringValue, sizeLabel.font)))
-            let labelHeight = lineBox(sizeLabel.font)
-            sizeLabel.frame = NSRect(
-                x: right - Self.sizeLabelGap - labelWidth, y: contentTop + ((contentHeight - labelHeight) / 2),
-                width: labelWidth, height: labelHeight)
             right -= InfoMetrics.pathRowGap
         }
         if previewLook != nil && !isEditing {
@@ -398,6 +390,19 @@ final class PathBarRowView: NSView {
             right -= width
             previewControls.frame = NSRect(x: right, y: contentTop, width: width, height: contentHeight)
             right -= InfoMetrics.pathRowGap
+        }
+        if showsSizeSlider && !isEditing {
+            // Over the end of the status text, right of it and left of the controls beside the slider (the Previews
+            // view's layout and captions): it takes no room of its own, and the status text fades while it shows.
+            // As wide as the size it shows, and at least the widest in points.
+            let labelWidth = ceil(
+                max(textExtent("600 pt", sizeLabel.font), textExtent(sizeLabel.stringValue, sizeLabel.font)))
+            let labelHeight = lineBox(sizeLabel.font)
+            // Next to the slider, or a row's gap left of the controls.
+            let labelRight = previewLook != nil ? right : right + InfoMetrics.pathRowGap - Self.sizeLabelGap
+            sizeLabel.frame = NSRect(
+                x: labelRight - labelWidth, y: contentTop + ((contentHeight - labelHeight) / 2), width: labelWidth,
+                height: labelHeight)
         }
         let width = max(0, right - left)
         if isEditing {

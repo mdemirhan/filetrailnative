@@ -1922,7 +1922,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// the slider moves, even when it is already at its end.
     func stepViewSize(_ change: ViewSize.Change) {
         guard let size = viewSize else { return }
-        let next = Double(size.stepped(change))
+        // Rows go by one picture more or fewer a row.
+        let rows = change == .reset ? nil : previews?.previewSize(after: size.value, bigger: change == .bigger)
+        let next = Double(rows ?? size.stepped(change))
         switch mode {
         case .icons: iconSizeChanged(next, save: true)
         case .list: compactListWidthChanged(next, save: true)
@@ -1941,10 +1943,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         case .list:
             compactListWidthChanged(Double(AppPreferenceLimits.stepCompactListWidth(value)), save: save)
             if save { syncSizeSlider() }
-        case .previews: previewSizeChanged(value, save: save)
+        case .previews:
+            // Rows move in Make Bigger's steps, and the slider with them.
+            let stepped = previews?.previewSize(snapping: value).map(Double.init) ?? value
+            previewSizeChanged(stepped, save: save)
+            if stepped != value { shell.pathBarRow.sizeSlider.doubleValue = stepped }
         case .details: break
         }
     }
+
+    /// The pane, while it shows the Previews view.
+    private var previews: PreviewsViewController? { pane as? PreviewsViewController }
 
     /// The slider shows the icon size in the Icons view and the column width in the Compact List, for the density on
     /// screen; the List has none.
