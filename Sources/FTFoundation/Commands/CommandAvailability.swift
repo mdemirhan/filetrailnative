@@ -391,7 +391,7 @@ public enum CommandAvailability {
 
     /// What waits while the active pane shows a file: what acts on the items of the list or on the folder on screen,
     /// and how the folder is shown. Neither is on screen, and acting on the file shown instead would act out of sight.
-    static func waitsWhileAFileShows(_ command: AppCommand) -> Bool {
+    public static func waitsWhileAFileShows(_ command: AppCommand) -> Bool {
         if ShortcutPolicy.treeFocusBucket(of: command) == .contentOnly { return true }
         switch command {
         case .viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviews, .previewLayoutGrid, .previewLayoutRows,

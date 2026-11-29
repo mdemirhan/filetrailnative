@@ -51,6 +51,27 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // While the pane shows a file in place, Show Filters (dimmed: the folder isn't on screen) takes its key and
+        // beeps, rather than show or hide the folder's bar out of sight.
+        @Test func showFiltersKeyChangesNothingWhileAFileShows() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = try harness.makeFolder(named: "Shots", files: 0)
+            let picture = folder.appendingPathComponent("shot.jpg")
+            try TestPictures.writeJPEG(width: 64, height: 48, color: .blue, to: picture)
+            let tab = try await harness.open(folder.path)
+            let pane = tab.activePane
+            #expect(await waitUntil { tab.content.entries.count == 1 })
+            tab.content.select(paths: [picture.path])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.showsPicture })
+            #expect(!tab.canPerform(.toggleFilterBar))
+            let shown = tab.content.paneFilters.isShown
+            #expect(tab.keyOfDimmedItem(try key(3, "f", [.command, .shift])))
+            #expect(tab.content.paneFilters.isShown == shown)
+            await harness.close()
+        }
+
         // An item that is on keeps its own key: the window leaves it to the menu.
         @Test func theKeyOfAnItemThatIsOnIsLeftToTheMenu() async throws {
             let harness = try ExplorerHarness.windowless()

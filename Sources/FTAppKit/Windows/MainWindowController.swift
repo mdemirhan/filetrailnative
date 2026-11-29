@@ -1294,6 +1294,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             id != .openSelectedItem, let command = AppCommand(rawValue: id.rawValue), !canPerform(command),
             ShortcutPolicy.canHandle(command, shortcutContext)
         else { return false }
+        // What waits while the pane shows a file acts on the folder or its list, neither on screen: its key beeps,
+        // rather than change them out of sight (Show Filters, the Previews' layout).
+        if activePane.viewer != nil, CommandAvailability.waitsWhileAFileShows(command) {
+            NSSound.beep()
+            return true
+        }
         if WriteStartingShortcuts.runs(id.rawValue, isRepeat: event.isARepeat) { perform(command) }
         return true
     }
