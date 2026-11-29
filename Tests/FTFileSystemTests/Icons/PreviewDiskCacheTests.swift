@@ -253,7 +253,7 @@ import os
         let threads = OSAllocatedUnfairLock(initialState: [Bool]())
         let cache = PreviewDiskCache(
             directory: DiskPath(root.appending("cache").path), limit: 1 << 30,
-            walked: { onMain in threads.withLock { $0.append(onMain) } })
+            walked: { onMain in threads.withLock { $0.append(onMain) } }, firstWalkAfter: 0)
         let reads = Reads()
         let setup = Setup(
             root: root, cache: cache, reads: reads,
@@ -265,7 +265,7 @@ import os
         let total = each.reduce(0, +)
         #expect(cache.trimNow() == PreviewDiskCache.Walk(bytes: 0, removed: 0))
         #expect(threads.withLock { $0 } == [true])
-        // Room for about six: down to 80%, which holds four.
+        // Room for about six, not yet walked: walked at once here (`firstWalkAfter`), down to 80%, which holds four.
         cache.limit = total * 6 / 10
         cache.waitForWork()
         #expect(threads.withLock { $0 } == [true, false])
@@ -290,6 +290,7 @@ import os
         let setup = try setup(limit: MemoryForSpeed.more.previewDiskLimit)
         defer { setup.root.remove() }
         let sources = try await fill(setup, count: 4)
+        setup.cache.trimNow()
         setup.cache.limit = MemoryForSpeed.standard.previewDiskLimit
         setup.cache.waitForWork()
         #expect(sources.allSatisfy { FileManager.default.fileExists(atPath: setup.cache.entryPath($0, bucket: 256)) })
@@ -345,5 +346,25 @@ import os
             #expect(FileManager.default.fileExists(atPath: cache.entryPath(source, bucket: 256)) == kept)
             #expect(cache.keeps(source) == kept)
         }
+    }
+
+    // Before the first walk, the setting given at launch (More's 2 GB, or Standard's 1 GB) waits for the walk at
+    // launch, a while after it, as Standard's did; known to be over, a lowered limit is walked at once.
+    @Test func theLimitSetAtLaunchWaitsForTheFirstWalk() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let walks = OSAllocatedUnfairLock(initialState: [TimeInterval]())
+        let cache = PreviewDiskCache(
+            directory: DiskPath(root.appending("cache").path), limit: 1 << 30,
+            walked: { _ in walks.withLock { $0.append(ProcessInfo.processInfo.systemUptime) } }, firstWalkAfter: 0.5)
+        let asked = ProcessInfo.processInfo.systemUptime
+        cache.limit = MemoryForSpeed.more.previewDiskLimit
+        cache.walkSoon()
+        await pollUntil { !walks.withLock { $0 }.isEmpty }
+        cache.waitForWork()
+        // Once, and not before the wait was over (a walk asked at once would have come within a few milliseconds).
+        let times = walks.withLock { $0 }
+        #expect(times.count == 1)
+        #expect((times.first ?? asked) - asked >= 0.45)
     }
 }

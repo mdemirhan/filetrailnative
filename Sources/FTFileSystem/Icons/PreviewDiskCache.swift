@@ -122,12 +122,14 @@ public final class PreviewDiskCache: Sendable {
 
     /// A cache in `directory` under `limit` bytes. `now` is the clock its dates are read by (a test's).
     /// `ownVolume` is the token of the volume the cache is on, found from `directory` when nil; `encrypted` says
-    /// whether a file's volume is encrypted (a test's stands for one).
+    /// whether a file's volume is encrypted (a test's stands for one). `firstWalkAfter` is how long after it is asked
+    /// the first walk waits (`walkSoon`).
     public init(
         directory: DiskPath, limit: Int, now: @escaping @Sendable () -> TimeInterval = { Date().timeIntervalSince1970 },
         walked: (@Sendable (_ onMain: Bool) -> Void)? = nil, ownVolume: String? = nil,
-        encrypted: @escaping @Sendable (Source) -> Bool = { $0.onEncryptedVolume }
+        encrypted: @escaping @Sendable (Source) -> Bool = { $0.onEncryptedVolume }, firstWalkAfter: TimeInterval = 20
     ) {
+        self.firstWalkAfter = firstWalkAfter
         self.directory = directory
         state = OSAllocatedUnfairLock(initialState: State(limit: limit))
         queue = DispatchQueue(label: "filetrail.previews.disk", qos: .utility)
@@ -139,6 +141,13 @@ public final class PreviewDiskCache: Sendable {
 
     private let encrypted: @Sendable (Source) -> Bool
     private let givenVolume: String?
+    private let firstWalkAfter: TimeInterval
+
+    /// The first walk of the entries, at launch: `firstWalkAfter` seconds on, once the first window's pictures are in,
+    /// whatever the limit (a limit set before then waits for it too).
+    public func walkSoon() {
+        trimSoon(after: firstWalkAfter)
+    }
 
     /// The volume the cache is on: of its folder, or of the nearest folder above it while it isn't made yet.
     private var ownVolume: String? {
@@ -163,13 +172,17 @@ public final class PreviewDiskCache: Sendable {
     public var limit: Int {
         get { state.withLock { $0.limit } }
         set {
-            let over = state.withLock { state -> Bool in
+            let over = state.withLock { state -> Bool? in
                 state.limit = newValue
-                // Not walked yet, what it holds isn't known: it is walked.
-                guard let known = state.knownTotal else { return true }
+                // Not walked yet, what it holds isn't known: it is walked as at launch, once the first pictures are in.
+                guard let known = state.knownTotal else { return nil }
                 return known + state.writtenSinceCheck > newValue
             }
-            if over { trimSoon(after: 0) }
+            switch over {
+            case true?: trimSoon(after: 0)
+            case nil: walkSoon()
+            case false?: break
+            }
         }
     }
 

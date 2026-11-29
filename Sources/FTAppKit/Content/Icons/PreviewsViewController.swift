@@ -53,7 +53,7 @@ enum PreviewThumbnails {
     /// pictures are in, trimming it if it passes its limit.
     static func start(_ memory: MemoryForSpeed) {
         apply(memory)
-        diskCache.trimSoon(after: 20)
+        diskCache.walkSoon()
     }
 
     /// The panes that show the Previews view now: the previews go once there are none.
