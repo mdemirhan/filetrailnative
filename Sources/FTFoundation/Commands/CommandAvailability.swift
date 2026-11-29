@@ -113,6 +113,9 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     /// The active pane shows a file in place of its folder (Open in Viewer): what acts on the folder or its items
     /// waits, as neither is on screen.
     public var paneShowsFile = false
+    /// The file shown in place of the folder is there to move to the Trash: Move to Trash acts on it (on Compare's
+    /// candidate in Compare), and the viewer goes on to the next file.
+    public var fileShownCanGoToTrash = false
     /// Which of Make Bigger, Make Smaller, Default Size and Zoom to Fit would zoom the file the pane shows, a PDF or a
     /// document Quick Look draws: they act on it in place of the folder's view while it shows.
     public var fileZoom: Set<AppCommand> = []
@@ -424,6 +427,9 @@ public enum CommandAvailability {
         }
         if context.writeOperationLocked, writeLockedCommands.contains(command) {
             return false
+        }
+        if context.paneShowsFile, command == .trashSelection {
+            return context.fileShownCanGoToTrash
         }
         if context.paneShowsFile, waitsWhileAFileShows(command) {
             return false

@@ -1251,6 +1251,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             guard activePane.viewer?.mode == .inPlace else { return false }
             stepFile(by: id == .nextViewerFile ? 1 : -1)
             return true
+        case _ where TextViewerController.pictureCommands.contains(id):
+            return commandViewer?.runPictureCommand(id) ?? false
         default:
             break
         }
@@ -2481,6 +2483,7 @@ extension MainWindowController: ExplorerWindowContext {
                 unsaved: activePane.shownFolderView?.hasUnsavedChanges == true))
         context.listIsGrouped = activePane.activeGroupBy != .none
         context.paneShowsFile = activePane.viewer != nil
+        context.fileShownCanGoToTrash = fileInPlaceToTrash != nil
         context.fileZoom = Set(
             (commandViewer?.zoomSteps ?? []).compactMap { AppCommand(rawValue: $0.command.rawValue) })
         context.filePageCount = commandViewer?.pageCount ?? 0

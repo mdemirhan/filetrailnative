@@ -41,15 +41,27 @@ public typealias ShortcutBindings = [ShortcutCommandID: [String]]
 
 public struct ResolvedShortcuts: Sendable, Equatable {
     public var bindings: ShortcutBindings
-    /// The command a key press runs. Fixed commands are not in it; they have handlers of their own.
+    /// The command a key press runs. Fixed commands are not in it; they have handlers of their own, and neither are
+    /// the keys only the viewer's commands may have, which are `viewerCommandByShortcut`.
     public var commandByShortcut: [String: ShortcutCommandID]
     /// The keys of `commandByShortcut` in the order they were claimed.
     public var shortcutOrder: [String]
+    /// The viewer's commands given a key no other command may have (Z, ←): theirs only while the viewer has the
+    /// keyboard, so the list, the tree and the window never take them for commands, and a letter typed in the list
+    /// still filters it.
+    public var viewerCommandByShortcut: [String: ShortcutCommandID] = [:]
+    /// The keys of `viewerCommandByShortcut` in the order they were claimed.
+    public var viewerShortcutOrder: [String] = []
 
     /// The command of a key as it was pressed. ⌘⇧= pressed is the ⌘+ a command has, when nothing has ⌘⇧= itself: a
     /// press names the key by its place on the keyboard while Shift is down, and Settings records it as ⌘+.
     public func command(pressed: String) -> ShortcutCommandID? {
         commandByShortcut[pressed] ?? commandByShortcut[Shortcuts.plusForShiftEquals(pressed)]
+    }
+
+    /// The command of a key pressed while the viewer has the keyboard: one of the viewer's own keys, or any other.
+    public func viewerCommand(pressed: String) -> ShortcutCommandID? {
+        viewerCommandByShortcut[pressed] ?? command(pressed: pressed)
     }
 }
 
@@ -149,6 +161,22 @@ public enum ShortcutCommands {
         return nil
     }
 
+    /// Why a key can not be given to a command of `group`, or nil when it can. The viewer's commands may also have a
+    /// letter, a digit or a punctuation mark on its own, with Shift or not, and ← and →: the viewer never filters, and
+    /// those keys are its own only while it has the keyboard (`isViewerOnlyKey`).
+    public static func refusal(for shortcut: String, in group: ShortcutGroup, optionIsEnough: Bool = false) -> Refusal? {
+        if group == .viewer, isViewerOnlyKey(shortcut) { return nil }
+        return refusal(for: shortcut, optionIsEnough: optionIsEnough)
+    }
+
+    /// A key only the viewer's commands may have: one the list types or moves with, but for Space, which moves within
+    /// a file as ↑ and ↓ do.
+    public static func isViewerOnlyKey(_ shortcut: String) -> Bool {
+        guard let parsed = Shortcuts.parse(shortcut), !parsed.cmd, !parsed.ctrl, !parsed.option else { return false }
+        if parsed.key == "Left" || parsed.key == "Right" { return true }
+        return isTypingKey(parsed.key) && parsed.key != "Space" && fixedCommandByShortcut[shortcut] == nil
+    }
+
     /// macOS may take the key before the app sees it; it works once that is
     /// switched off.
     public static func isUsedByMacOSByDefault(_ shortcut: String) -> Bool {
@@ -158,7 +186,7 @@ public enum ShortcutCommands {
     /// A command keeps a key of its own that could not be given out today (Space for Open in Viewer or Quick Look, ?
     /// for Help).
     private static func isAllowed(_ command: ShortcutCommandDefinition, _ shortcut: String) -> Bool {
-        if refusal(for: shortcut, optionIsEnough: command.optionIsEnough) == nil {
+        if refusal(for: shortcut, in: command.group, optionIsEnough: command.optionIsEnough) == nil {
             return true
         }
         return has(normalizeAll(command.ownKeys), shortcut)
@@ -212,15 +240,18 @@ public enum ShortcutCommands {
         for command in all where bindings[command.id] == nil {
             claim(command, defaultBindings[command.id] ?? [])
         }
-        var commandByShortcut: [String: ShortcutCommandID] = [:]
-        var order: [String] = []
+        var resolved = ResolvedShortcuts(bindings: bindings, commandByShortcut: [:], shortcutOrder: [])
         for shortcut in takenOrder {
-            if let id = taken[shortcut], !definition(id).fixed {
-                commandByShortcut[shortcut] = id
-                order.append(shortcut)
+            guard let id = taken[shortcut], !definition(id).fixed else { continue }
+            if definition(id).group == .viewer, isViewerOnlyKey(shortcut) {
+                resolved.viewerCommandByShortcut[shortcut] = id
+                resolved.viewerShortcutOrder.append(shortcut)
+            } else {
+                resolved.commandByShortcut[shortcut] = id
+                resolved.shortcutOrder.append(shortcut)
             }
         }
-        return ResolvedShortcuts(bindings: bindings, commandByShortcut: commandByShortcut, shortcutOrder: order)
+        return resolved
     }
 
     /// `resolve` for overrides held as a dictionary.
@@ -287,7 +318,7 @@ public enum ShortcutCommands {
         if has(bindings[id] ?? [], shortcut) {
             return .unchanged
         }
-        if let refusal = refusal(for: shortcut, optionIsEnough: command.optionIsEnough),
+        if let refusal = refusal(for: shortcut, in: command.group, optionIsEnough: command.optionIsEnough),
             !has(normalizeAll(command.ownKeys), shortcut)
         {
             return .refused(refusal)

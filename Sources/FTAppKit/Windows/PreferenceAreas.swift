@@ -75,7 +75,7 @@ extension PreferenceKey {
             .treeWidth, .inspectorWidth, .restoreSessionOnStartup, .openTabs, .activeTabIndex, .treeRootPath,
             .lastVisitedPath, .lastVisitedFavoritePath, .favoritesExpanded, .locationsExpanded,
             .batchRenameSettings, .batchRenamePresets, .listFilterMatch, .convertImagesSettings,
-            .textViewerSettings, .tabViews, .windowViews, .newTabViewID:
+            .textViewerSettings, .pictureBackground, .tabViews, .windowViews, .newTabViewID:
             .commands
         }
     }

@@ -181,8 +181,17 @@
           "openHelp": ["?"],
           "openKeyboardShortcuts": [],
           "saveViewerFile": ["Cmd+S"],
-          "nextViewerFile": ["Option+Right", "Cmd+Option+]"],
-          "previousViewerFile": ["Option+Left", "Cmd+Option+["],
+          "nextViewerFile": ["Right", "Cmd+Option+]"],
+          "previousViewerFile": ["Left", "Cmd+Option+["],
+          "viewerZoom": ["Z"],
+          "viewerRawPreview": ["J"],
+          "viewerHistogram": ["H"],
+          "viewerExposureWarnings": ["E"],
+          "viewerInfo": ["I"],
+          "viewerCompare": ["C"],
+          "viewerFilmstrip": [],
+          "viewerRotateRight": ["R"],
+          "viewerRotateLeft": ["Shift+R"],
           "deselectAll": ["Cmd+Option+A"],
           "invertSelection": [],
           "newFolderWithSelection": ["Ctrl+Cmd+N"],
@@ -280,10 +289,20 @@
           ["Cmd+Shift+P", "showCommandPalette"],
           ["?", "openHelp"],
           ["Cmd+S", "saveViewerFile"],
-          ["Option+Right", "nextViewerFile"],
           ["Cmd+Option+]", "nextViewerFile"],
-          ["Option+Left", "previousViewerFile"],
           ["Cmd+Option+[", "previousViewerFile"]
+        ],
+        "viewerCommandByShortcut": [
+          ["Right", "nextViewerFile"],
+          ["Left", "previousViewerFile"],
+          ["Z", "viewerZoom"],
+          ["J", "viewerRawPreview"],
+          ["H", "viewerHistogram"],
+          ["E", "viewerExposureWarnings"],
+          ["I", "viewerInfo"],
+          ["C", "viewerCompare"],
+          ["R", "viewerRotateRight"],
+          ["Shift+R", "viewerRotateLeft"]
         ],
         "sanitized": {},
         "probes": [],
@@ -2508,8 +2527,7 @@
           "customizeToolbar": ["Cmd+K"],
           "openLocationSheet": [],
           "pageDown": [],
-          "resetSize": [],
-          "previousViewerFile": ["Cmd+Option+["]
+          "resetSize": []
         },
         "commandByShortcut": {
           "$remove": [
@@ -2518,8 +2536,7 @@
             ["PageDown", "pageDown"],
             ["Ctrl+U", "halfPageUp"],
             ["Ctrl+D", "halfPageDown"],
-            ["Cmd+0", "resetSize"],
-            ["Option+Left", "previousViewerFile"]
+            ["Cmd+0", "resetSize"]
           ],
           "$insert": [
             [null, ["PageDown", "halfPageDown"]],
@@ -2536,8 +2553,7 @@
           "halfPageDown": ["PageDown", "Cmd+0"],
           "resetSize": [],
           "sortBySize": ["Cmd+Shift+G", "Option+Left"],
-          "customizeToolbar": ["Cmd+K"],
-          "previousViewerFile": ["Cmd+Option+["]
+          "customizeToolbar": ["Cmd+K"]
         },
         "probes": [
           {
@@ -2980,6 +2996,7 @@
             "assigned": {
               "refreshOrApplySearchSort": [],
               "clearClipboard": ["Right"],
+              "nextViewerFile": ["Cmd+Option+]"],
               "openInTerminal": [],
               "toggleFavorite": ["Cmd+R"]
             },

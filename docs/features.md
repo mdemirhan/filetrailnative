@@ -180,7 +180,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 - **Open in Viewer (Space or ⇧⌘E)** shows a file's text in place of the folder, with colors for nearly 80 languages and formats, to read or to edit and save, in Read or Edit as you last chose;
   the code inside a web page, a Vue or Svelte file or a Markdown code block is colored as its own language;
   in Read the arrows glide the text as a web page's do.
-  It's a step of Back and Forward, so Back returns to the folder with the file selected, and ⌥→ and ⌥← (or the viewer's bar) step to the next and previous file.
+  It's a step of Back and Forward, so Back returns to the folder with the file selected, and → and ← (or the viewer's bar) step to the next and previous file, whatever its kind.
 - **Open in Other Pane (⌥⌘↓ or ⌥⌘E)** on a file shows it in the other pane, which then follows the list as you move through it: text with colors, Markdown as it reads, pictures and other files as Quick Look shows them.
   It keeps following while you edit, and asks to save before it moves on.
   A tab view can keep it, and your tabs come back with it and the file it showed when File Trail opens again.
@@ -191,12 +191,17 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   it shows as its description.
 - **The viewer's own bar and menu**: Read or Edit, Save, Follow, and a ⋯ menu with Find, the zoom, the language, light or dark whatever the app's appearance, one of three themes for each, the text size, wrapped lines and line numbers.
 - **PDFs, pictures and documents in the viewer** take the keyboard as they open, so the arrows, Space and the page and half-page keys move them at once, the arrows gliding as a web page's do;
-  ← and → go to the next or previous page or slide, and Go to Page (⌥⌘G) to one by its number. ⌘+, ⌘- and ⌘0 zoom a PDF, a picture, a Word document or a spreadsheet, and make text bigger or smaller;
+  ↑ and ↓ step a presentation's slides, ⌥← and ⌥→ move a wide page sideways, and Go to Page (⌥⌘G) goes to a page by its number. ⌘+, ⌘- and ⌘0 zoom a PDF, a picture, a Word document or a spreadsheet, and make text bigger or smaller;
   A PDF or a Word document opens with its page as wide as the pane, and ⌘9 (View ▸ Zoom to Fit) takes it back there or fits a picture in the pane.
   The next file opens at the same zoom, and a picture can be shown at its actual size.
   ⌘F finds in a PDF, a Word, Excel, OpenDocument or RTF document and a Markdown preview, with every match marked, and an RTF document shows formatted.
   Text can be selected in a PDF, a Word document or a spreadsheet, and Copy copies it.
-- **Movies and sounds play in the viewer**: Space plays and pauses, ← and → go five seconds back and forward.
+- **Movies and sounds play in the viewer**: Space plays and pauses, ⌥← and ⌥→ go five seconds back and forward.
+- **Pictures in the viewer, made for culling**: → and ← step through the folder's pictures at once, as the ones on either side are made ready ahead.
+  A camera's RAW file shows its embedded JPEG the moment it is chosen, then the RAW rendered in its place (J shows either), and one from a camera macOS doesn't know still shows its JPEG.
+  Plain keys show the tools: Z 100% and back to fit (or click where to zoom, and drag), H a histogram, E blown highlights in red and blocked shadows in blue, I the camera, lens, exposure and time over the picture, R and ⇧R turn it on screen, and C compares it side by side with the next ones, zoom and place together.
+  A filmstrip of the folder runs under the picture, ⌘⌫ moves a picture to the Trash and goes on to the next, HDR photos show with the display's extra brightness, and the background can be the window's, a neutral grey or black.
+  The keys can be changed in Settings → Shortcuts → Viewer.
 - **Groups**: put a folder's items in groups by name, a date (Today, Yesterday, Previous 7 Days and on), size, kind or tag, in every view, under a title for each, with the sort ordering the items inside each group, and the groups' own order reversed when you want the oldest or largest first.
   Search results group by any of these or by folder, and sort by a date or size too, and a folder can keep its grouping in its own view.
 - **Sorting** by name, date modified, date created, date last opened, date added, size, kind or tags, with folders kept first when you want them, and hidden files on a key (⇧⌘.).

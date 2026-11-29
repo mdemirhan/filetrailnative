@@ -1,0 +1,415 @@
+import AppKit
+import FTFoundation
+import FTTestSupport
+import Foundation
+import Testing
+
+@testable import FTAppKit
+
+extension ExplorerWindowlessTests {
+    /// Pictures in the viewer: a RAW's embedded JPEG then the RAW rendered, the files on either side made ahead, the
+    /// tools and their letters, Compare, rotation for viewing, the filmstrip, the menus' dimming, and Move to Trash
+    /// going on to the next file.
+    @MainActor
+    @Suite struct PictureViewerWindowTests {
+        private func real(_ harness: ExplorerHarness, _ name: String) -> String {
+            let path = harness.folder.path + "/" + name
+            guard let resolved = realpath(path, nil) else { return path }
+            defer { free(resolved) }
+            return String(cString: resolved)
+        }
+
+        /// A tab on the harness's folder, its files written by `write` and read.
+        private func tab(_ harness: ExplorerHarness, last: String, _ write: () throws -> Void) async throws
+            -> MainWindowController
+        {
+            try write()
+            let tab = try await harness.open()
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, last)) != nil })
+            return tab
+        }
+
+        private func open(_ path: String, in tab: MainWindowController) throws -> TextViewerController {
+            tab.activePane.content.select(paths: [path])
+            tab.perform(.viewFile)
+            return try #require(tab.activePane.viewer)
+        }
+
+        /// Sends a key as it is pressed, to the window, as the system would.
+        private func press(
+            _ characters: String, _ keyCode: UInt16, _ flags: NSEvent.ModifierFlags = [], in tab: MainWindowController
+        ) throws {
+            let window = try #require(tab.window)
+            let ignoring = flags.contains(.shift) ? characters.uppercased() : characters
+            window.sendEvent(
+                try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                        windowNumber: window.windowNumber, context: nil, characters: characters,
+                        charactersIgnoringModifiers: ignoring, isARepeat: false, keyCode: keyCode)))
+        }
+
+        private func arrow(right: Bool, _ flags: NSEvent.ModifierFlags = [], in tab: MainWindowController) throws {
+            let key = String(UnicodeScalar(UInt16(right ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey))!)
+            try press(key, right ? 124 : 123, flags.union([.function, .numericPad]), in: tab)
+        }
+
+        /// The color at the middle of the picture a panel draws.
+        private func shownColor(_ slot: PictureSlot) -> TestPictures.Color? {
+            slot.drawn.flatMap { TestPictures.middleColor(of: $0.image) }
+        }
+
+        private func isGreen(_ color: TestPictures.Color?) -> Bool {
+            color.map { $0.green > 0.4 && $0.green > $0.red + 0.2 } ?? false
+        }
+
+        private func isRed(_ color: TestPictures.Color?) -> Bool {
+            color.map { $0.red > 0.6 && $0.red > $0.green + 0.3 } ?? false
+        }
+
+        /// The ⋯ menu's item called `title`.
+        private func menuItem(_ title: String, in viewer: TextViewerController) -> NSMenuItem? {
+            let button = identified("textViewer.menu", in: viewer.view).first as? NSPopUpButton
+            return button?.menu?.items.first {
+                $0.title == title || $0.attributedTitle?.string.hasPrefix(title) == true
+            }
+        }
+
+        // A RAW shows its embedded JPEG at once, the badge saying so, then the RAW rendered in its place; J switches
+        // between them, and the next file's work is made ahead.
+        @Test func aRawShowsItsEmbeddedJPEGThenTheRawRenderedAndJSwitches() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "c.jpg") {
+                try TestPictures.writeJPEG(width: 300, height: 200, color: .blue, to: harness.folder.appending("a.jpg"))
+                try TestPictures.writeDNG(
+                    width: 900, height: 600, raw: .green, embedded: .red, embeddedWidth: 450,
+                    to: harness.folder.appending("b.dng"))
+                try TestPictures.writeJPEG(width: 300, height: 200, color: .grey, to: harness.folder.appending("c.jpg"))
+            }
+            let (a, b, c) = (real(harness, "a.jpg"), real(harness, "b.dng"), real(harness, "c.jpg"))
+            let viewer = try open(b, in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            // The embedded JPEG first, unless the RAW was rendered already by then.
+            let first = slot.badge
+            #expect(first == .embedded || first == .raw)
+            #expect(viewer.imageView.pixelSize == NSSize(width: 900, height: 600))
+            #expect(await waitUntil { slot.badge == .raw && !slot.isRendering })
+            #expect(isGreen(shownColor(slot)), "\(String(describing: shownColor(slot)))")
+            #expect(
+                identified("textViewer.badge", in: viewer.view).first.map { ($0 as? NSTextField)?.stringValue }
+                    == "RAW")
+            // The files on either side are made ahead.
+            #expect(await waitUntil { PictureLoader.shared.versions(of: c)?.renderTried == true })
+            #expect(await waitUntil { PictureLoader.shared.versions(of: a)?.renderTried == true })
+
+            try press("j", 38, in: tab)
+            #expect(slot.badge == .embedded)
+            #expect(isRed(shownColor(slot)), "\(String(describing: shownColor(slot)))")
+            #expect(menuItem("Embedded Preview or RAW", in: viewer)?.state == .on)
+            try press("j", 38, in: tab)
+            #expect(await waitUntil { slot.badge == .raw })
+
+            // A picture that isn't a RAW: J doesn't apply, its item is dimmed and the key beeps.
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.path == c && slot.drawn != nil })
+            #expect(slot.badge == nil)
+            #expect(menuItem("Embedded Preview or RAW", in: viewer)?.isEnabled == false)
+            #expect(!viewer.runPictureCommand(.viewerRawPreview))
+        }
+
+        // RAW Only shows nothing until the RAW is rendered; Embedded JPEG Only never renders it until J asks.
+        @Test func theRawSettingSaysWhatARawShows() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "d.dng") {
+                try TestPictures.writeDNG(
+                    width: 600, height: 400, raw: .green, embedded: .red, embeddedWidth: 300,
+                    to: harness.folder.appending("d.dng"))
+            }
+            let d = real(harness, "d.dng")
+            tab.updatePreferences { $0.textViewerSettings.rawFiles = .embeddedOnly }
+            let viewer = try open(d, in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(slot.badge == .embedded && !slot.isRendering)
+            #expect(PictureLoader.shared.versions(of: d)?.renderTried == false)
+            #expect(isRed(shownColor(slot)))
+            #expect(viewer.runPictureCommand(.viewerRawPreview))
+            #expect(await waitUntil { slot.badge == .raw })
+            #expect(isGreen(shownColor(slot)))
+
+            PictureLoader.shared.forget(d)
+            tab.updatePreferences { $0.textViewerSettings.rawFiles = .rawOnly }
+            await tab.closeViewer(in: tab.activePane)
+            let again = try open(d, in: tab)
+            #expect(await waitUntil { again.pictures.main.drawn != nil })
+            #expect(again.pictures.main.badge == .raw)
+            #expect(PictureLoader.shared.versions(of: d)?.embedded == nil)
+        }
+
+        // A RAW macOS can't render shows its embedded JPEG, the badge saying "Not supported by macOS"; J is dimmed.
+        @Test func aRawMacOSCantRenderShowsItsEmbeddedJPEG() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "e.dng") {
+                try TestPictures.writeDNG(
+                    width: 600, height: 400, raw: .green, embedded: .red, embeddedWidth: 300, make: "Unknown",
+                    to: harness.folder.appending("e.dng"))
+            }
+            let viewer = try open(real(harness, "e.dng"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.badge == .unsupported }, "\(String(describing: slot.badge))")
+            #expect(isRed(shownColor(slot)))
+            #expect(
+                identified("textViewer.badge", in: viewer.view).first.map { ($0 as? NSTextField)?.stringValue }
+                    == "Not supported by macOS")
+            #expect(!viewer.pictureCommandApplies(.viewerRawPreview))
+        }
+
+        // H, E and I turn the histogram, the warnings and the info on and off for the app; they show over a picture
+        // and say what it holds.
+        @Test func theToolsLettersShowTheHistogramWarningsAndInfo() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "p.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 400, height: 200, color: .grey, blackColumns: 40, whiteColumns: 80,
+                    to: harness.folder.appending("p.jpg"))
+            }
+            let viewer = try open(real(harness, "p.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            let panel = slot.panel
+            #expect(panel.histogram.isHidden && panel.info.isHidden && slot.imageView.marks == nil)
+            // The bar shows the tools while a picture shows, each key in its tooltip.
+            let histogramButton = try #require(
+                identified("textViewer.tool.histogram", in: viewer.view).first as? NSButton)
+            #expect(!histogramButton.isHidden && histogramButton.toolTip == "Histogram (H)")
+
+            try press("h", 4, in: tab)
+            #expect(tab.preferences.textViewerSettings.pictureTools.histogram)
+            #expect(await waitUntil { !panel.histogram.isHidden && panel.histogram.histogram != nil })
+            let histogram = try #require(panel.histogram.histogram)
+            #expect(abs(histogram.blockedShare - 0.1) < 0.02 && abs(histogram.blownShare - 0.2) < 0.02)
+            #expect(panel.histogram.captionText == histogram.clippedText)
+            #expect(histogramButton.state == .on)
+
+            try press("e", 14, in: tab)
+            #expect(await waitUntil { slot.imageView.marks != nil })
+            try press("e", 14, in: tab)
+            #expect(await waitUntil { slot.imageView.marks == nil })
+
+            try press("i", 34, in: tab)
+            #expect(await waitUntil { !panel.info.isHidden })
+            #expect(
+                panel.info.shownLines == [
+                    "p.jpg", "Canon EOS R5 · RF24-70mm F2.8 L IS USM", "1/250 s · f/8 · ISO 100 · 35 mm",
+                    "May 1, 2026, 10:20 AM",
+                ])
+            try press("i", 34, in: tab)
+            #expect(panel.info.isHidden)
+            try press("h", 4, in: tab)
+            #expect(panel.histogram.isHidden && !tab.preferences.textViewerSettings.pictureTools.histogram)
+        }
+
+        // Z: 100% at the middle and back to fit; R and ⇧R turn the picture on screen only.
+        @Test func zZoomsTo100AndBackAndRTurnsThePicture() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "w.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 3000, height: 1000, color: .blue, to: harness.folder.appending("w.jpg"))
+            }
+            let w = real(harness, "w.jpg")
+            let before = try Data(contentsOf: URL(fileURLWithPath: w))
+            let viewer = try open(w, in: tab)
+            let picture = viewer.imageView
+            #expect(await waitUntil { picture.image != nil })
+            try #require(tab.window).layoutIfNeeded()
+            #expect(picture.scale < 1)
+            try press("z", 6, in: tab)
+            #expect(picture.isActualSize)
+            try press("z", 6, in: tab)
+            #expect(picture.fits)
+
+            try press("r", 15, in: tab)
+            #expect(picture.rotation.quarters == 1)
+            #expect(picture.documentView?.frame.size == NSSize(width: 1000, height: 3000))
+            #expect(picture.fits)
+            try press("R", 15, [.shift], in: tab)
+            try press("R", 15, [.shift], in: tab)
+            #expect(picture.rotation.quarters == 3)
+            // Nothing is written.
+            #expect(try Data(contentsOf: URL(fileURLWithPath: w)) == before)
+            // ⌥→ moves a picture wider than the pane sideways; → would be the next file.
+            try press("r", 15, in: tab)
+            #expect(picture.rotation.quarters == 0)
+            try press("z", 6, in: tab)
+            #expect(picture.isLargerThanPane && !picture.isGliding)
+            try arrow(right: true, .option, in: tab)
+            #expect(picture.isGliding)
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(viewer.path == w)
+        }
+
+        // C: the picture shown stays on the left as the select; ← → step the candidate on the right, which the list
+        // selects; zoom, place and rotation move together; Esc ends it, the select alone again.
+        @Test func compareKeepsTheSelectAndStepsTheCandidate() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "4.jpg") {
+                try "notes\n".write(to: harness.folder.appending("0.txt"), atomically: true, encoding: .utf8)
+                for (index, color) in [TestPictures.Color.red, .green, .blue, .grey].enumerated() {
+                    try TestPictures.writeJPEG(
+                        width: 1600, height: 1200, color: color, to: harness.folder.appending("\(index + 1).jpg"))
+                }
+            }
+            let one = real(harness, "1.jpg")
+            let viewer = try open(one, in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            #expect(viewer.pictureCommandApplies(.viewerCompare))
+            try press("c", 8, in: tab)
+            #expect(viewer.isComparing)
+            #expect(viewer.comparePath == real(harness, "2.jpg"))
+            #expect(tab.activePane.content.selection.paths == [real(harness, "2.jpg")])
+            let candidate = viewer.pictures.candidate
+            #expect(await waitUntil { candidate.drawn != nil })
+            #expect(!candidate.panel.isHidden && candidate.panel.caption.stringValue == "Candidate: 2.jpg")
+            #expect(viewer.pictures.main.panel.caption.stringValue == "Select: 1.jpg")
+
+            // → steps the candidate through the pictures, past the select and the text file.
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.comparePath == real(harness, "3.jpg") })
+            try arrow(right: true, in: tab)
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.comparePath == real(harness, "2.jpg") }, "\(viewer.comparePath ?? "")")
+            #expect(viewer.path == one)
+            #expect(await waitUntil { candidate.drawn != nil })
+
+            // Zoom, place and rotation move together.
+            try press("z", 6, in: tab)
+            #expect(viewer.imageView.isActualSize && candidate.imageView.isActualSize)
+            try press("r", 15, in: tab)
+            #expect(candidate.imageView.rotation.quarters == 1)
+            viewer.imageView.show(place: (1, CGPoint(x: 0.25, y: 0.75)))
+            let middle = candidate.imageView.place.middle
+            #expect(abs(middle.x - viewer.imageView.place.middle.x) < 0.02)
+            #expect(abs(middle.y - viewer.imageView.place.middle.y) < 0.02)
+
+            try press("\u{1b}", 53, in: tab)
+            #expect(!viewer.isComparing && candidate.panel.isHidden)
+            #expect(tab.activePane.viewer === viewer && viewer.path == one)
+            #expect(tab.activePane.content.selection.paths == [one])
+            try press("c", 8, in: tab)
+            #expect(viewer.isComparing)
+            try press("c", 8, in: tab)
+            #expect(!viewer.isComparing)
+        }
+
+        // The letters are the viewer's for every file, and beep where their tool doesn't apply; text being edited
+        // keeps them, as it does ← and →.
+        @Test func theLettersBeepWhereTheirToolDoesntApplyAndTextBeingEditedTypesThem() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "t.txt") {
+                try "abc\n".write(to: harness.folder.appending("t.txt"), atomically: true, encoding: .utf8)
+            }
+            let viewer = try open(real(harness, "t.txt"), in: tab)
+            #expect(await waitUntil { viewer.isText })
+            tab.focusPane(tab.activePane)
+            // Text in Read: the tools don't apply, their items are dimmed and the bar has no tool buttons.
+            for command in TextViewerController.pictureCommands {
+                #expect(!viewer.pictureCommandApplies(command), "\(command)")
+            }
+            #expect(menuItem("Histogram", in: viewer)?.isEnabled == false)
+            #expect(menuItem("Compare", in: viewer)?.isEnabled == false)
+            let toolButtons = identified("textViewer.tool.histogram", in: viewer.view)
+            #expect(toolButtons.allSatisfy { $0.isHidden }, "\(toolButtons.map { $0.isHidden })")
+            try press("h", 4, in: tab)
+            #expect(!tab.preferences.textViewerSettings.pictureTools.histogram)
+            // In Edit the text types them.
+            viewer.setEditing(true)
+            viewer.textView.setSelectedRange(NSRange(location: 0, length: 0))
+            try press("z", 6, in: tab)
+            #expect(viewer.textView.string == "zabc\n")
+        }
+
+        // The filmstrip shows the folder's files under the picture, the one shown ringed; a click goes there. It is
+        // shown at first, and F set in Settings → Shortcuts hides it.
+        @Test func theFilmstripShowsTheFolderAndAClickGoesThere() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "c.jpg") {
+                for name in ["a", "b", "c"] {
+                    try TestPictures.writeJPEG(
+                        width: 200, height: 150, color: .blue, to: harness.folder.appending("\(name).jpg"))
+                }
+            }
+            tab.updatePreferences { $0.shortcutOverrides = ["viewerFilmstrip": ["F"]] }
+            let viewer = try open(real(harness, "a.jpg"), in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            let strip = viewer.pictures.stage.filmstrip
+            #expect(!strip.isHidden)
+            #expect(
+                strip.items.map(\.path) == ["a.jpg", "b.jpg", "c.jpg", "note.txt"].map { real(harness, $0) },
+                "\(strip.items.map { NodePath.basename($0.path) })")
+            #expect(strip.current == 0)
+            strip.onChoose(2)
+            #expect(
+                await waitUntil {
+                    viewer.path == real(harness, "c.jpg") && strip.current == 2 && viewer.pictures.main.drawn != nil
+                })
+            #expect(tab.activePane.content.selection.paths == [real(harness, "c.jpg")])
+            try press("f", 3, in: tab)
+            #expect(strip.isHidden && !tab.preferences.textViewerSettings.pictureTools.filmstrip)
+            try press("f", 3, in: tab)
+            #expect(!strip.isHidden)
+        }
+
+        // Background Behind Pictures, shared with the Previews view: the viewer draws it behind the picture.
+        @Test func theBackgroundBehindPicturesIsDrawnBehindThePicture() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "a.jpg") {
+                try TestPictures.writeJPEG(width: 200, height: 150, color: .blue, to: harness.folder.appending("a.jpg"))
+            }
+            let viewer = try open(real(harness, "a.jpg"), in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            let stage = viewer.pictures.stage
+            #expect(stage.layer?.backgroundColor == nil)
+            tab.updatePreferences { $0.pictureBackground = .black }
+            #expect(await waitUntil { stage.layer?.backgroundColor == NSColor.black.cgColor })
+            tab.updatePreferences { $0.pictureBackground = .neutralGrey }
+            #expect(await waitUntil { (stage.layer?.backgroundColor?.components?.first ?? 0) > 0.45 })
+            #expect(menuItem("Pictures", in: viewer)?.submenu?.items.first { $0.title == "Neutral Grey" }?.state == .on)
+        }
+
+        // ⌘⌫ on a file shown in place: the next file shows, and the file goes to the Trash.
+        @Test func moveToTrashGoesOnToTheNextFile() async throws {
+            PreparingSheet.isEnabled = false
+            let harness = try ExplorerHarness.windowless()
+            let writes = try harness.writeOperations()
+            defer { withExtendedLifetime(writes) {} }
+            let tab = try await tab(harness, last: "c.jpg") {
+                for name in ["a", "b", "c"] {
+                    try TestPictures.writeJPEG(
+                        width: 200, height: 150, color: .blue, to: harness.folder.appending("\(name).jpg"))
+                }
+            }
+            let (a, b) = (real(harness, "a.jpg"), real(harness, "b.jpg"))
+            let viewer = try open(a, in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            #expect(tab.canPerform(.trashSelection))
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { viewer.path == b })
+            #expect(await waitUntil { !FileManager.default.fileExists(atPath: a) && !tab.isWriteLocked })
+            #expect(tab.activePane.viewer === viewer && viewer.gone == nil)
+            await harness.close()
+        }
+    }
+}

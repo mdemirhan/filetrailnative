@@ -47,7 +47,7 @@ struct PreferenceKeyTests {
                  "favoritesInitialized": true, "batchRenameSettings": {"mode": "format", "digits": "auto"},
                  "batchRenamePresets": [{"name": "Photos", "settings": {"mode": "add"}}], "listFilterMatch": "contains",
                  "convertImagesSettings": {"format": "heic"},
-                 "textViewerSettings": {"appearance": "dark", "darkTheme": "ink"},
+                 "textViewerSettings": {"appearance": "dark", "darkTheme": "ink"}, "pictureBackground": "neutralGrey",
                  "tabViews": [{"id": "tab-1", "name": "Compare", "keeps": {"panes": 2}}],
                  "windowViews": [{"id": "window-1", "name": "Research", "tabs": ["tab-1", null]}],
                  "newTabViewID": "tab-1"}
@@ -57,7 +57,7 @@ struct PreferenceKeyTests {
     @Test func namesEveryFieldOfThePreferencesOnce() throws {
         let encoded = try #require(try JSONNode.of(AppPreferences.defaults()).object)
         #expect(Set(encoded.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 71)
+        #expect(PreferenceKey.allCases.count == 72)
         #expect(PreferenceKey(\AppPreferences.theme) == .theme)
         #expect(PreferenceKey(\AppPreferences.terminalApp) == .terminalApp)
         #expect(PreferenceKey(\AppPreferences.detailColumnWidths.name) == nil)

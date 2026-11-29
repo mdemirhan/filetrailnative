@@ -951,7 +951,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.isText })
             tab.focusPane(pane)
             #expect(viewer.keyLabel(.nextViewerFile) == "⌥⌘N")
-            #expect(viewer.keyLabel(.previousViewerFile) == "⌥←")
+            #expect(viewer.keyLabel(.previousViewerFile) == "←")
             let window = try #require(tab.window)
             func press(_ key: String, _ keyCode: UInt16, _ flags: NSEvent.ModifierFlags) throws -> Bool {
                 let event = try #require(
@@ -978,9 +978,9 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.isDirty)
         }
 
-        // ⌥→ and ⌥← step through the folder's files in Read, from the text and from a file Quick Look shows, before
-        // the view with the keyboard can take them; in Edit they move the caret by a word.
-        @Test func optionArrowsStepTheFilesInReadAndMoveByWordInEdit() async throws {
+        // → and ← step through the folder's files in Read, from the text and from a file Quick Look shows, before
+        // the view with the keyboard can take them; in Edit they move the caret, and ⌥→ moves it by a word.
+        @Test func arrowsStepTheFilesInReadAndMoveTheCaretInEdit() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             try Data([0, 1, 2, 3, 0, 0xFF, 0xFE, 0]).write(to: harness.folder.appending("c.bin"))
@@ -989,11 +989,11 @@ extension ExplorerWindowlessTests {
             let (a, b, c) = (real(harness, "a.swift"), real(harness, "b.json"), real(harness, "c.bin"))
             #expect(await waitUntil { pane.content.listedEntry(at: c) != nil })
             let window = try #require(tab.window)
-            func optionArrow(right: Bool) throws {
+            func arrow(right: Bool, _ flags: NSEvent.ModifierFlags = []) throws {
                 let scalar = try #require(UnicodeScalar(right ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey))
                 let event = try #require(
                     NSEvent.keyEvent(
-                        with: .keyDown, location: .zero, modifierFlags: [.option, .function, .numericPad],
+                        with: .keyDown, location: .zero, modifierFlags: flags.union([.function, .numericPad]),
                         timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: String(scalar),
                         charactersIgnoringModifiers: String(scalar), isARepeat: false, keyCode: right ? 124 : 123))
                 window.sendEvent(event)
@@ -1004,25 +1004,32 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.isText })
             tab.focusPane(pane)
             #expect(viewer.textHasKeyboard)
-            #expect(identified("textViewer.next", in: viewer.view).first?.toolTip == "Next File (⌥→)")
-            #expect(identified("textViewer.previous", in: viewer.view).first?.toolTip == "Previous File (⌥←)")
+            #expect(identified("textViewer.next", in: viewer.view).first?.toolTip == "Next File (→)")
+            #expect(identified("textViewer.previous", in: viewer.view).first?.toolTip == "Previous File (←)")
 
-            try optionArrow(right: true)
+            try arrow(right: true)
             #expect(await waitUntil { viewer.path == b && viewer.isText }, "\(shown(viewer))")
-            try optionArrow(right: true)
+            try arrow(right: true)
             #expect(await waitUntil { viewer.path == c && viewer.quickLook.preview != nil }, "\(shown(viewer))")
             #expect(await waitUntil { viewer.hasKeyboard })
-            try optionArrow(right: false)
+            try arrow(right: false)
             #expect(await waitUntil { viewer.path == b && viewer.isText }, "\(shown(viewer))")
+            // ⌥→ no longer steps: it is the file's own sideways movement.
+            try arrow(right: true, .option)
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(viewer.path == b)
 
-            // In Edit the text keeps them.
+            // In Edit the text keeps them: → moves the caret, ⌥→ by a word.
             viewer.setEditing(true)
             #expect(viewer.textHasKeyboard)
             viewer.textView.setSelectedRange(NSRange(location: 0, length: 0))
-            try optionArrow(right: true)
+            try arrow(right: true)
             try await Task.sleep(for: .milliseconds(300))
             #expect(viewer.path == b)
-            #expect(viewer.textView.selectedRange().location > 0)
+            #expect(viewer.textView.selectedRange().location == 1)
+            try arrow(right: true, .option)
+            #expect(viewer.textView.selectedRange().location > 1)
+            #expect(viewer.path == b)
         }
 
         /// A file shown in place is kept for the next launch as soon as it shows, and a file closed is gone from what
@@ -1430,9 +1437,9 @@ extension ExplorerWindowlessTests {
         }
 
         /// A PDF is drawn by the viewer itself: it takes the keyboard as it opens at the pane's width, the size commands
-        /// zoom it and Zoom to Fit takes it back to the pane's width, ← and → step its pages, the half-page keys move it, and Tab goes
-        /// on to the next pane. Nothing else the viewer shows zooms.
-        @Test func aPDFTakesTheKeyboardZoomsAndStepsItsPages() async throws {
+        /// zoom it and Zoom to Fit takes it back to the pane's width, ← and → go to the next and previous file, the
+        /// half-page keys move it, and Tab goes on to the next pane. Nothing else the viewer shows zooms.
+        @Test func aPDFTakesTheKeyboardZoomsAndGoesOnToTheNextFile() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             try writePDF(pages: 3, to: harness.folder.appending("d.pdf"))
@@ -1478,13 +1485,15 @@ extension ExplorerWindowlessTests {
                             windowNumber: window.windowNumber, context: nil, characters: characters,
                             charactersIgnoringModifiers: ignoring, isARepeat: false, keyCode: keyCode)))
             }
-            func page() -> Int { pdf.currentPage.flatMap { pdf.document?.index(for: $0) } ?? -1 }
+            // → and ← are the next and the previous file, from a PDF too; Go to Page and the page keys move its pages.
             let right = String(UnicodeScalar(UInt16(NSRightArrowFunctionKey))!)
             let left = String(UnicodeScalar(UInt16(NSLeftArrowFunctionKey))!)
             try send(right, right, 124, [.function, .numericPad])
-            #expect(await waitUntil { page() == 1 })
+            #expect(await waitUntil { viewer.path != d && viewer.file != nil && viewer.pdfView.document == nil })
             try send(left, left, 123, [.function, .numericPad])
-            #expect(await waitUntil { page() == 0 })
+            #expect(await waitUntil { viewer.path == d && viewer.pdfView.document?.pageCount == 3 })
+            #expect(await waitUntil { window.firstResponder === pdf })
+            window.layoutIfNeeded()
 
             let clip = try #require(pdf.documentView?.enclosingScrollView?.contentView)
             let top = clip.bounds.origin.y
@@ -1664,7 +1673,7 @@ extension ExplorerWindowlessTests {
             try data.write(to: url)
         }
 
-        /// A sound or a movie plays in the pane, paused as it opens: Space plays and pauses, → and ← go five seconds
+        /// A sound or a movie plays in the pane, paused as it opens: Space plays and pauses, ⌥→ and ⌥← go five seconds
         /// forward and back, and it stops as the viewer closes.
         @Test func aSoundPlaysWithSpaceAndSeeksWithTheArrows() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -1698,9 +1707,9 @@ extension ExplorerWindowlessTests {
             let right = String(UnicodeScalar(UInt16(NSRightArrowFunctionKey))!)
             let left = String(UnicodeScalar(UInt16(NSLeftArrowFunctionKey))!)
             let start = media.player?.currentTime().seconds ?? 0
-            try send(right, 124, [.function, .numericPad])
+            try send(right, 124, [.option, .function, .numericPad])
             #expect(await waitUntil { (media.player?.currentTime().seconds ?? 0) >= start + 4.9 })
-            try send(left, 123, [.function, .numericPad])
+            try send(left, 123, [.option, .function, .numericPad])
             #expect(await waitUntil { abs((media.player?.currentTime().seconds ?? 0) - start) < 0.1 })
 
             try send(" ", 49)

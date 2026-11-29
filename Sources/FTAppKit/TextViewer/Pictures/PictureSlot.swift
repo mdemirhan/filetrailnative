@@ -1,0 +1,265 @@
+// One picture the viewer shows: which of its versions is drawn, the part made at its own pixels, and what the tools
+// read of it
+import AppKit
+import FTFileSystem
+import FTFoundation
+
+/// What the bar's badge says of a RAW shown.
+enum PictureBadge: Equatable {
+    case embedded
+    case raw
+    /// A camera macOS can't render: its embedded JPEG shows.
+    case unsupported
+
+    var text: String {
+        switch self {
+        case .embedded: "Embedded JPEG"
+        case .raw: "RAW"
+        case .unsupported: "Not supported by macOS"
+        }
+    }
+}
+
+/// One picture shown in a panel: the file, which of its versions is drawn (a RAW's embedded JPEG or the RAW rendered,
+/// any other decoded), the part made at its own pixels once it is zoomed past the size it was made at, and the
+/// histogram and exposure warnings of what is drawn, each made off the main thread for the file shown only.
+@MainActor
+final class PictureSlot {
+    let panel: PicturePanel
+    var imageView: ViewerImageView { panel.imageView }
+    private let loader: PictureLoader
+    private(set) var path: String?
+    private(set) var versions = PictureVersions()
+    private var token: Int?
+    /// J: the embedded JPEG rather than the RAW rendered, for this picture.
+    private(set) var prefersEmbedded = false
+    private var rawFiles = RawFilesShow.embeddedThenRaw
+    /// The zoom the picture opens at once its first version comes.
+    private var opening: (fit: ViewerImageView.Fit, scale: CGFloat)?
+    /// The version drawn now.
+    private(set) var drawn: DecodedPicture?
+    private var detailTask: Task<Void, Never>?
+    private var analysisTask: Task<Void, Never>?
+    /// What the tools read of the version drawn, and which version that was.
+    private(set) var analysis: PictureAnalysis?
+    private var analysed: (image: ObjectIdentifier, marks: Bool)?
+    /// The tools that read the picture: the histogram, the warnings, the info.
+    var tools = PictureToolsShown() {
+        didSet { if tools != oldValue { toolsChanged() } }
+    }
+    /// The name and tags the info shows.
+    var label: (name: String, tags: [FinderTagColor], tagNames: [String]) = ("", [], []) {
+        didSet { if label != oldValue { showInfo() } }
+    }
+    /// A version came or went, the badge or the zoom changed: the bar and the menus follow.
+    var onChange: () -> Void = {}
+    /// The first version of a picture is drawn: the place it opens at may be set.
+    var onFirstDrawn: () -> Void = {}
+    /// The screen the picture is made for, in pixels, and whether it shows light above white.
+    var room: () -> (size: CGSize, hdr: Bool) = { (CGSize(width: 3840, height: 2160), false) }
+
+    init(panel: PicturePanel, loader: PictureLoader) {
+        self.panel = panel
+        self.loader = loader
+        imageView.onSettled = { [weak self] in self?.settled() }
+    }
+
+    var header: PictureHeader? { versions.header }
+
+    /// Shows the picture at `path` (nil: none), at `fit` and `scale` once it comes, or keeping the zoom of the one
+    /// shown when `again`, the same file changed on disk.
+    func show(
+        _ path: String?, modified: Date?, rawFiles: RawFilesShow, fit: ViewerImageView.Fit, scale: CGFloat,
+        again: Bool = false
+    ) {
+        if let old = self.path { loader.stopListening(old, token) }
+        token = nil
+        detailTask?.cancel()
+        analysisTask?.cancel()
+        analysis = nil
+        analysed = nil
+        self.rawFiles = rawFiles
+        prefersEmbedded = rawFiles == .embeddedOnly
+        if again, let path { loader.forget(path) }
+        self.path = path
+        versions = PictureVersions()
+        if again {
+            opening = nil
+        } else {
+            opening = (fit, scale)
+            drawn = nil
+            imageView.show(nil, pixelSize: .zero, kept: fit, scale: scale)
+        }
+        panel.histogram.histogram = nil
+        guard let path else { return }
+        token = loader.load(path, wants: currentWants, modified: modified, ahead: false) { [weak self] made in
+            self?.arrived(made)
+        }
+        onChange()
+    }
+
+    /// What is asked of the loader now: the RAW rendered unless only its embedded JPEG is wanted.
+    private var currentWants: PictureWants {
+        let (size, hdr) = room()
+        return PictureWants(
+            embedded: rawFiles.showsEmbedded || prefersEmbedded, rendered: !prefersEmbedded, room: size, hdr: hdr)
+    }
+
+    /// What `rawFiles` asks of the files ahead, the files on either side, for the screen the viewer is on.
+    func wantsAhead(_ rawFiles: RawFilesShow) -> PictureWants {
+        let (size, hdr) = room()
+        return PictureWants(
+            embedded: rawFiles.showsEmbedded, rendered: rawFiles.rendersRaw, room: size, hdr: hdr)
+    }
+
+    /// Nothing shown.
+    func clear() {
+        show(nil, modified: nil, rawFiles: rawFiles, fit: .opening, scale: 1)
+    }
+
+    private func arrived(_ made: PictureVersions) {
+        versions = made
+        redraw()
+        onChange()
+    }
+
+    /// The version to draw: the RAW rendered or its embedded JPEG as J says, the other while it is being made
+    /// unless RAW Only is chosen; any other picture decoded.
+    private var toDraw: DecodedPicture? {
+        guard let header = versions.header else { return nil }
+        guard header.isRaw else { return versions.rendered }
+        if prefersEmbedded || isUnsupported { return versions.embedded ?? versions.rendered }
+        return versions.rendered ?? (rawFiles == .rawOnly && !versions.renderTried ? nil : versions.embedded)
+    }
+
+    /// A RAW macOS can't render: its embedded JPEG shows.
+    var isUnsupported: Bool {
+        guard let header = versions.header, header.isRaw else { return false }
+        return !header.readsInImageIO || (versions.renderTried && versions.rendered == nil)
+    }
+
+    private func redraw() {
+        guard let header = versions.header, let picture = toDraw else { return }
+        guard picture.image !== drawn?.image else { return }
+        let first = drawn == nil
+        // The part at its own pixels is the RAW rendered's: one drawn over the embedded JPEG would hide it.
+        imageView.setDetail(nil, rect: .zero)
+        drawn = picture
+        if first, let opening {
+            imageView.show(picture, pixelSize: header.pixelSize, kept: opening.fit, scale: opening.scale)
+            if header.frames > 1, let path { imageView.animate(DiskPath(path).url(isDirectory: false)) }
+            onFirstDrawn()
+        } else if header.pixelSize != imageView.pixelSize {
+            // Changed on disk to another size: shown anew at the zoom it had.
+            imageView.show(picture, pixelSize: header.pixelSize, kept: imageView.fit, scale: imageView.scale)
+        } else {
+            imageView.replace(picture)
+        }
+        opening = nil
+        toolsChanged()
+        settled()
+    }
+
+    // MARK: The badge and J
+
+    /// What the bar's badge says: nil for a picture that isn't a RAW.
+    var badge: PictureBadge? {
+        guard let header = versions.header, header.isRaw else { return nil }
+        if isUnsupported { return .unsupported }
+        if let drawn, drawn.image === versions.rendered?.image { return .raw }
+        return .embedded
+    }
+
+    /// The RAW is being rendered, to show in place of its embedded JPEG.
+    var isRendering: Bool {
+        guard let header = versions.header, header.isRaw, !isUnsupported else { return false }
+        return !prefersEmbedded && !versions.renderTried
+    }
+
+    /// Whether J does anything: a RAW macOS renders.
+    var switchesRaw: Bool { versions.header?.isRaw == true && !isUnsupported }
+
+    /// J: the embedded JPEG, or the RAW rendered, made now if it wasn't.
+    func switchRaw() {
+        guard switchesRaw, let path else { return }
+        prefersEmbedded = badge == .raw
+        if !prefersEmbedded {
+            loader.load(path, wants: currentWants, ahead: false)
+        } else if versions.embedded == nil {
+            loader.load(path, wants: currentWants, ahead: false)
+        }
+        redraw()
+        onChange()
+    }
+
+    // MARK: Zoomed past the picture made
+
+    /// The zoom and the place rested: the part shown is made at its own pixels if the picture drawn has fewer than
+    /// the screen shows of it. A RAW's part is rendered from its data; any other picture is decoded whole once, as
+    /// decoding a part of a JPEG costs what the whole does.
+    private func settled() {
+        guard let path, let header = versions.header, let drawn, imageView.window != nil else { return }
+        if header.isRaw, drawn.image !== versions.rendered?.image { return }
+        let backing = imageView.window?.backingScaleFactor ?? 2
+        let needed = imageView.scale * backing * header.pixelSize.width
+        guard needed > CGFloat(drawn.image.width) * 1.05 else { return }
+        let visible = imageView.visiblePixelRect
+        guard !visible.isEmpty else { return }
+        if let detail = imageView.detailRect, detail.contains(visible) { return }
+        let whole = CGRect(origin: .zero, size: header.pixelSize)
+        // A quarter of the part shown more on each side, so a small move needs nothing new.
+        let wanted =
+            header.isRaw
+            ? visible.insetBy(dx: -visible.width / 4, dy: -visible.height / 4).intersection(whole) : whole
+        let url = DiskPath(path).url(isDirectory: false)
+        let hdr = drawn.isHDR
+        detailTask?.cancel()
+        detailTask = Task { [weak self] in
+            let part = await PictureWork.run { PictureReader.part(url, header: header, rect: wanted, hdr: hdr) }
+            guard !Task.isCancelled, let self, self.path == path, self.drawn?.image === drawn.image, let part else {
+                return
+            }
+            self.imageView.setDetail(part, rect: wanted.integral)
+        }
+    }
+
+    // MARK: The tools
+
+    private func toolsChanged() {
+        panel.histogram.isHidden = !tools.histogram || drawn == nil
+        panel.info.isHidden = !tools.info || drawn == nil
+        showInfo()
+        guard tools.histogram || tools.exposureWarnings, let drawn else {
+            imageView.marks = nil
+            return
+        }
+        let id = ObjectIdentifier(drawn.image)
+        if let analysed, analysed.image == id, analysed.marks || !tools.exposureWarnings {
+            showAnalysis()
+            return
+        }
+        let withMarks = tools.exposureWarnings
+        let image = drawn.image
+        let picture = drawn
+        analysisTask?.cancel()
+        analysisTask = Task { [weak self] in
+            let made = await PictureWork.run { PictureAnalysis.of(picture.image, withMarks: withMarks) }
+            guard !Task.isCancelled, let self, self.drawn?.image === image else { return }
+            self.analysis = made
+            self.analysed = (id, withMarks)
+            self.showAnalysis()
+        }
+    }
+
+    private func showAnalysis() {
+        panel.histogram.histogram = analysis?.histogram
+        imageView.marks = tools.exposureWarnings ? analysis?.marks : nil
+    }
+
+    private func showInfo() {
+        guard tools.info else { return }
+        panel.info.show(
+            name: label.name, facts: versions.header?.facts ?? PictureFacts(), tags: label.tags,
+            tagNames: label.tagNames)
+    }
+}

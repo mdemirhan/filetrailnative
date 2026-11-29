@@ -156,7 +156,7 @@ struct AppPreferencesTests {
         // Every preference key is listed.
         let preferenceKeys = (try? JSONNode.of(AppPreferences.defaults()))?.object ?? [:]
         #expect(Set(preferenceKeys.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 71)
+        #expect(PreferenceKey.allCases.count == 72)
     }
 
     // Every kind shows its previews at first, as in Finder; the kinds turned off are read back known ones only, each

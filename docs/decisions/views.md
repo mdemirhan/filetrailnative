@@ -250,18 +250,23 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     File ▸ Open in Viewer (⇧⌘E, and Space), and a file's right-click menu after Open With, for one file.
     Open in Other Pane (⌥⌘↓, and ⌥⌘E) takes a file as well as a folder: the file shows in the other pane's viewer, which follows the list.
     Dropped: View File, a Viewer Pane toggle, Follow Selection, Next and Previous File, Edit Text and Save in the menus (dimmed items, and a toggle that could disagree with Two Panes).
-  - **What the viewer does is in the viewer**: its bar shows what applies now (Read or Edit, Save while there are edits, Follow beside the list, the next and previous file in place), and its ⋯ menu the rest, with the keys it takes while it has the keyboard (⌘S, ⌘F, ⌥→ and ⌥←, Esc).
-    Save File, Next File and Previous File can be given other keys in Settings → Shortcuts.
+  - **What the viewer does is in the viewer**: its bar shows what applies now (Read or Edit, Save while there are edits, Follow beside the list, the next and previous file in place, the picture's tools over a picture), and its ⋯ menu the rest, with the keys it takes while it has the keyboard (⌘S, ⌘F, → and ←, the picture's letters, Esc).
+    Save File, Next File, Previous File and the picture's tools can be given other keys in Settings → Shortcuts.
   - **A ✕ at the bar's right end closes the viewer** (the owner, 2026-11-26), after the ⋯ menu, in place and beside the list, with the tooltip "Close Viewer (Esc)".
     It is Close Viewer: edits not saved are asked about first, in Read or Edit, and the pane shows its folder again.
     It stays where it is as Save comes and goes, and a narrow bar never leaves it out.
     At the left end, macOS's side for closing, it would sit beside Previous File, one click too far from closing while stepping through a folder.
     Before, only Esc and the ⋯ menu closed the viewer, and Back one in place: beside the list there was nothing to click for it.
-  - **⌥→ and ⌥← go to the next and previous file of a file in place** (the owner, 2026-11-23), with ⌥⌘] and ⌥⌘[ as their second keys.
-    They work the same over every kind of file in Read, taken before the view with the keyboard (a movie, Quick Look's preview) can keep them; in text being edited and in the find bar they move by a word, as in any text.
-    Plain → and ← stay the file's (a page, a slide, five seconds of a movie, a picture moved), ⌘→ and ⌘← are Back and Forward, and ⌃→ and ⌃← are macOS's for Spaces.
+  - **→ and ← go to the next and previous file of a file in place, for every kind** (the owner, 2026-11-29), with ⌥⌘] and ⌥⌘[ as their second keys, and the list's order after the filter bar's choices.
+    They work the same over every kind of file in Read, taken before the view with the keyboard (a movie, Quick Look's preview) can keep them; in text being edited and in the find bar they move the caret, as in any text.
+    Within a file, ↑ and ↓, Space, ⇧Space and the page keys move it: they glide a PDF, a picture or text, and step a presentation's slides and Keynote's and Pages' pages.
+    ⌥→ and ⌥← are the file's sideways movement: five seconds of a movie, and a picture or a PDF's page wider than the pane moved sideways; in text being edited they move by a word.
+    A PDF's pages are stepped by the page keys and Go to Page, no longer by the arrows.
+    ⌘→ and ⌘← are Back and Forward, and ⌃→ and ⌃← are macOS's for Spaces.
+    Beside the list, where there is no next file, → and ← stay the file's (a page, a slide, a picture moved).
     The bar's buttons are ← and → arrows, which name their keys, and not chevrons, which the toolbar's Back and Forward are.
-    Replaced ⌥⌘] and ⌥⌘[ alone, and ↑ and ↓ chevrons in the bar.
+    Replaced ⌥→ and ⌥← for the files (2026-11-23 to 2026-11-29), which left plain → and ← to the file: stepping through a folder of pictures is the commonest use of the viewer, and ⌥ letters and digits are the tag keys'.
+    Before that, ⌥⌘] and ⌥⌘[ alone, and ↑ and ↓ chevrons in the bar.
     Its appearance and theme are its own, one for the app, in that menu.
   - **A file shown in place is a step of the pane's Back and Forward**, and while it shows, what acts on the folder or its items (views, sorting, groups, filters, file commands, the Go menu's places, the toolbar's search field) is dimmed or waits, as it would act out of sight.
     The pane's bottom bar tells of the file (its line, language and format) in place of the folder's path.
@@ -303,7 +308,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Every other file that isn't text or a picture is Quick Look's preview, as before.
     As the file opens the keyboard goes into it, a PDF at once and Quick Look's preview once it has loaded, so the arrows and Space move it with no click;
     only when the viewer had the keyboard, so a viewer following the list never takes it from the list.
-    The app's page and half-page keys move it, → and ← go to the next and previous page or slide (a PDF's page while it is no wider than the pane, sideways past that), Tab goes on to the next pane and Esc closes the viewer, all taken before the view with the keyboard sees them.
+    The app's page and half-page keys move it, ↑ and ↓ step a presentation's slides, ⌥→ and ⌥← move a page wider than the pane sideways (→ and ← beside the list, where they also step the pages and slides), Tab goes on to the next pane and Esc closes the viewer, all taken before the view with the keyboard sees them.
     Before, the keyboard stayed on the viewer itself and the arrows did nothing until the file was clicked.
     - **The View menu's size commands zoom the file a pane shows**: Make Bigger, Make Smaller and Default Size are Zoom In, Zoom Out and Actual Size, with ⌘+, ⌘- and ⌘0 (⌘= too, which the viewer takes before the view with the keyboard keeps it), and View ▸ Zoom to Fit (⌘9) fits it.
       A PDF opens at the pane's width, as Quick Look showed it;
@@ -323,7 +328,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     - **↑ and ↓ glide a PDF, a picture and text in Read, as a web page's arrows do** (the owner, 2026-11-23: a PDF scrolled "very slow and choppy" where a Word document was smooth, and then text in Read "too slowly", a line for each key repeat).
       In Edit they move the caret, as in any text.
       The speeds are about two thirds of a web view's, timed on one (the owner: 2,400 points a second at first was too fast, and a web view's own speeds felt faster than a Word document's preview, so a fifth slower twice): a press moves about 30 points, a key held reaches about 665 points a second within a sixth of a second, and letting go stops it within about 25 points;
-      → and ← too where the page or picture is wider than the pane.
+      ⌥→ and ⌥← too where the page or picture is wider than the pane.
       Before, PDFKit moved a line for each key repeat, jumping a few times a second, and a picture a tenth of the pane;
       Quick Look's web view does this itself.
     - **In text they are Bigger Text, Smaller Text and Default Text Size**, the viewer's one text size, which Settings keeps, as the ⋯ menu's Bigger Text and Smaller Text set it;
@@ -332,7 +337,50 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       Actual Size shows its pixels as points, as a browser does (and as Markdown's Preview draws one);
       Zoom to Fit fits it in the pane, enlarging a small one;
       a pinch zooms it.
-      The arrows move one larger than the pane, Space and Shift-Space a page, and the bottom bar gives its size in pixels and its scale.
+      ↑ and ↓, and ⌥→ and ⌥←, move one larger than the pane, Space and Shift-Space a page, a drag moves it, and the bottom bar gives its size in pixels and its scale.
+    - **A picture's tools are plain letters while the viewer has the keyboard** (the owner, 2026-11-29), as the viewer never filters; text being edited and the find bar type them.
+      Z shows 100% at the middle and goes back to fit, and a click zooms to 100% at the point clicked and back;
+      J switches a RAW between its embedded JPEG and the RAW rendered;
+      H the histogram, E the exposure warnings, I the info over the picture, C Compare;
+      R and ⇧R turn the picture right and left (⌘R is Refresh, so Preview's keys can't be used).
+      The Filmstrip has no key until one is set.
+      Each is a row of the shortcut table under Viewer, so Settings → Shortcuts changes it; a viewer's command may be given a letter or an arrow on its own, which is the viewer's only while it has the keyboard, so the list still filters by it, and no other command may.
+      The same keys for every file: a tool that doesn't apply is dimmed in the ⋯ menu and its key beeps.
+    - **Where the tools are** (the owner, 2026-11-29): the bar shows the symbols of Histogram, Exposure Warnings, Info, Compare and Filmstrip only while a picture shows, each key in its tooltip, so text, PDFs and documents keep their quiet bar;
+      the ⋯ menu lists every tool with its key for every file, dimmed where it doesn't apply, then Pictures (Background Behind Pictures, RAW Files Show) and "Set Keys in Settings → Shortcuts → Viewer…", which opens Settings there.
+      The tools remember themselves for the app, with the viewer's look: the filmstrip shown at first, the histogram, the warnings and the info hidden.
+      Left out of the bar when it is narrow, after Source or Preview and the RAW's badge, before the place among the folder's files.
+    - **The histogram** is red, green and blue over the picture's top right, with how much of it is clipped in the shadows and the highlights, counted from what is shown (the embedded JPEG or the RAW rendered).
+      Blown is a pixel whose brightest channel is at 254 or 255, blocked one whose brightest is at 0 or 1, so a deep blue sky with no red in it is neither; the bars are drawn against the highest level but the two ends, which much black or white would make tower.
+      **The exposure warnings** draw blown highlights in red and blocked shadows in blue over the picture, a block for each pixel, following its zoom and its turn.
+      **The info** is the name, the camera and lens, the exposure and focal length ("1/250 s · f/8 · ISO 100 · 35 mm") and the time taken at the bottom left, and the tags at the bottom right, on the system's dark HUD panel, so it reads over a light picture and a dark one.
+    - **The filmstrip** shows the folder's files under the picture, after the filter bar's choices and in the list's order, each with its tags, the file shown ringed in the accent; a click shows that file.
+      Its previews are the Icons view's, from Quick Look, asked for the strip on screen and a screen either side only, so a folder of thousands costs what a screen of it does.
+      Only in place of the folder: beside the list, the list is the strip.
+    - **A RAW shows its embedded JPEG at once, then the RAW rendered in its place** (the owner, 2026-11-29).
+      The camera's own JPEG is read by ImageIO without rendering the RAW; Core Image's RAW filter renders the RAW off the main thread, and the picture changes in place, its zoom and place kept.
+      The bar's badge says which is shown, "Embedded JPEG" or "RAW", with a spinner while rendering.
+      Settings: RAW Files Show Embedded JPEG, Then RAW (at first), Embedded JPEG Only, or RAW Only, in the ⋯ menu's Pictures; J shows the other for the picture shown.
+      A camera macOS doesn't know shows its embedded JPEG, read from the file's own structure where ImageIO refuses the file, the badge saying "Not supported by macOS"; LibRaw waits.
+    - **Pictures are made off the main thread at the screen's size, and the files on either side ahead** (the owner, 2026-11-29: "performance is the top priority").
+      A picture is decoded no larger than it shows fitted to the screen the viewer is on, so a 24-megapixel picture on a 3456-pixel-wide screen is decoded at 3351 pixels wide;
+      the file after and the one before are made ahead, both kinds of a RAW, the way the last step went first, so → and ← show a picture at once.
+      Two are made at a time, the file shown's first; a step takes back the work not begun for the files left behind, while work begun runs to its end (ImageIO and Core Image can't be stopped part way) and is kept, so a step back finds it.
+      Zoomed past the size it was made at, the part shown is made at its own pixels and drawn over it once the zoom and the place have rested a moment: a RAW's part rendered from its data, any other picture decoded whole once, as a JPEG's part costs what the whole does.
+      They are kept under a thirty-second of the Mac's memory, from 256 MB to 1 GB, the least recently used first out, half let go when macOS says memory is short and all when very short, as the other caches do.
+      An animation (a GIF) plays; a kind ImageIO can't read is Quick Look's.
+    - **Compare (C)**: the picture shown stays on the left as the select, and the next picture shows on the right as the candidate (the owner, 2026-11-29);
+      → and ← step the candidate through the folder's pictures, past the select, and the list selects it, so the tag keys and Move to Trash act on it, with no step of Back.
+      Zoom, place and rotation move together, by the share of each picture, so the same part of two pictures of other sizes shows.
+      Esc or C ends it, the select alone again and selected; another file shown ends it too.
+      Survey, 2 to 6 pictures side by side, comes later.
+    - **Rotate for viewing (R, ⇧R)**: the picture turns on screen only, a quarter at a time, while the viewer shows it; nothing is written, and the next picture opens upright.
+    - **HDR as HDR**: a picture with a gain map, and a ProRAW, are made with the light above white they hold and drawn with the display's extra brightness where the display has it (Core Animation's high dynamic range); on another display, and for any other picture, as before.
+    - **Full screen is the system's (⌃⌘F)**: with a picture shown in place, the viewer's bar and the filmstrip hide until the pointer nears the top or the foot, and the window's toolbar hides with the menu bar, as the system hides them; the keys work as ever.
+    - **The background behind pictures** is the app's one setting shared with the Previews view (View ▸ Background Behind Pictures: Window, Neutral Grey, Black), in the viewer's ⋯ menu too.
+      Neutral grey is 18% of white's light, the photographer's middle grey, which sRGB writes as 46%, the same in light and dark.
+    - **⌘⌫ moves the file shown in place to the Trash and goes on to the next file** (the owner, 2026-11-29), in Compare the candidate and on to the next picture, as culling wants; the last file goes and the viewer says it was moved to the Trash.
+      Undo brings it back. Edits not saved are asked about first.
     - **The next file of a kind opens at the zoom the one before was given** (the owner, 2026-11-23): stepping through a folder of PDFs, pictures or documents, with Next File or a viewer following the list, keeps Zoom to Fit, Actual Size or a scale chosen, each kind its own.
       A viewer opened anew starts as a file opens.
     - **⌘F finds in what the viewer shows, in its own bar** (2026-11-24): a PDF, Markdown's Preview (where the system's find bar would leave for the source), and a document Quick Look shows: a Word document, a spreadsheet, a web archive, OpenDocument text, RTF and RTFD.
@@ -354,10 +402,10 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       The bottom bar says "Page 3 of 12", or "Slide 3 of 40", as the page changes.
     - **Keynote's slides and Pages' pages step as a presentation's do** (2026-11-24).
       Quick Look shows them as pictures one below another in a web view;
-      the viewer reads them as pages, so → and ← step a slide or a page, Go to Page goes to one, and the bottom bar says "Slide 2 of 3" or "Page 2 of 3" as the page scrolls.
+      the viewer reads them as pages, so ↑ and ↓ step a slide or a page (→ and ← beside the list), Go to Page goes to one, and the bottom bar says "Slide 2 of 3" or "Page 2 of 3" as the page scrolls.
     - **RTF is shown as the document it is, by Quick Look** (2026-11-24), not as its markup: the system calls it text, but its text is RTF's codes.
       Edit in Text Editor opens it in the app that edits it.
-    - **A movie or a sound plays in the pane, with AVKit's player**, paused as it opens: Space plays and pauses, and → and ← go five seconds forward and back.
+    - **A movie or a sound plays in the pane, with AVKit's player**, paused as it opens: Space plays and pauses, and ⌥→ and ⌥← go five seconds forward and back (→ and ← beside the list).
       It stops when the viewer shows another file or leaves the window, so nothing plays out of sight.
       A kind the system can't play (an AVI, an MKV) is Quick Look's.
       Before, Quick Look's player, whose place in the file can't be read, played it.

@@ -148,6 +148,11 @@ extension MainWindowController {
             guard let target = pasteAsFileTargetPath(actions) else { return true }
             Task { _ = await actions.pasteAsFile(in: target, from: systemClipboard) }
         case .trashSelection:
+            // A file shown in place: it goes, and the viewer goes on to the next file.
+            if activePane.viewer != nil {
+                trashFileInPlace(actions)
+                return true
+            }
             let paths = selectedPaths
             guard !paths.isEmpty else { return true }
             Task { _ = await actions.trash(paths) }

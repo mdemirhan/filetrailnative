@@ -38,8 +38,18 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         didSet { refreshChrome() }
     }
     var settings: TextViewerSettings {
-        didSet { if settings != oldValue { applyLook() } }
+        didSet {
+            guard settings != oldValue else { return }
+            pictures.settings = settings
+            applyLook()
+        }
     }
+    /// What is drawn behind pictures, the app's.
+    var pictureBackground = PictureBackground.window {
+        didSet { if pictureBackground != oldValue { applyLook() } }
+    }
+    /// In full screen, the bar and the filmstrip hidden until the pointer nears them (`updateFullScreenBars`).
+    private(set) var barsHidden = false
 
     /// Esc in Read, Close Viewer: the pane shows its folder again.
     var onClose: () -> Void = {}
@@ -72,6 +82,19 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var commandForKey: (NSEvent) -> ShortcutCommandID? = { _ in nil }
     /// A command's key as Settings → Shortcuts has it, written as the menus write it ("⌘S"), for the ⋯ menu.
     var keyLabel: (ShortcutCommandID) -> String? = { ShortcutDisplay.defaults.label($0) }
+    /// Background Behind Pictures chosen in the ⋯ menu: the app's, shared with the Previews view.
+    var onBackgroundChange: (PictureBackground) -> Void = { _ in }
+    /// Settings → Shortcuts, where the viewer's keys are set.
+    var onShortcutSettings: () -> Void = {}
+    /// Compare asked for: the window finds the candidate, the file after the one shown, and begins it
+    /// (`beginCompare`). Compare ended: the window selects the select again.
+    var onCompare: (_ begins: Bool) -> Void = { _ in }
+    /// Whether there is another picture to compare the one shown with.
+    var canCompare: () -> Bool = { false }
+    /// A file clicked in the filmstrip, by its place in it.
+    var onFilmstripChoice: (Int) -> Void = { _ in }
+    /// The colors and the names of a file's tags, as its folder's listing has them.
+    var tagsOf: (String) -> (colors: [FinderTagColor], names: [String]) = { _ in ([], []) }
     /// Nil until the first is told: even an empty one hides the folder's path.
     private var lastStatus: String?
 
@@ -119,8 +142,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     let quickLook = QuickLookHost()
     private let message = ViewerMessageView()
     /// A picture, a PDF, a movie and a sound are shown by the viewer itself; other files that aren't text by Quick
-    /// Look's view.
-    let imageView = ViewerImageView()
+    /// Look's view. A picture with its tools, its filmstrip and Compare.
+    let pictures = ViewerPictures()
+    /// The picture shown, the select in Compare.
+    var imageView: ViewerImageView { pictures.main.imageView }
     let pdfView = ViewerPDFView()
     let mediaView = ViewerMediaView()
     /// Finds text in a PDF; the text's own find bar finds in the text.
@@ -236,7 +261,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         body.addSubview(scrollView)
         body.addSubview(previewScroll)
         body.addSubview(message)
-        body.addSubview(imageView)
+        body.addSubview(pictures.stage)
         body.addSubview(pdfView)
         body.addSubview(mediaView)
         mediaView.isHidden = true
@@ -251,8 +276,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewFind.onFindChange = { [weak self] in self?.findChanged() }
         quickLook.onLoad = { [weak self] in self?.quickLookLoaded() }
         quickLook.onPageChange = { [weak self] in self?.refreshFooter() }
-        imageView.isHidden = true
+        pictures.stage.isHidden = true
         imageView.onChange = { [weak self] in self?.zoomChanged() }
+        pictures.onChange = { [weak self] in self?.picturesChanged() }
+        pictures.room = { [weak self] in self?.pictureRoom ?? (CGSize(width: 3840, height: 2160), false) }
+        pictures.stage.filmstrip.onChoose = { [weak self] index in self?.onFilmstripChoice(index) }
+        pictures.settings = settings
         findBar.isHidden = true
         findBar.onChange = { [weak self] text in self?.finder?.find(text) }
         findBar.onStep = { [weak self] forward in self?.finder?.stepMatch(forward: forward) }
@@ -272,6 +301,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         root.onFocusChange = { [weak self] in self?.onFocusChange() }
         message.onOpenInEditor = { [weak self] in
             if let path = self?.path { self?.onOpenInEditor(path) }
+        }
+        root.onMouseMoved = { [weak self] point in self?.updateFullScreenBars(pointer: point) }
+        for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(fullScreenChanged(_:)), name: name, object: nil)
         }
         themeObservation = AppearanceModel.shared.observe { [weak self] _ in self?.applyLook() }
         applyLook()
@@ -301,7 +335,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// Whether the keyboard is in the viewer but not in its text, its preview or its find bar.
     private var keyboardOutsideText: Bool {
         guard let responder = view.window?.firstResponder as? NSView else { return false }
-        return responder === view || keyboardInPages || responder.isDescendant(of: imageView)
+        return responder === view || keyboardInPages || responder.isDescendant(of: pictures.stage)
             || responder.isDescendant(of: message)
     }
 
@@ -309,7 +343,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// from the viewer.
     var keyboardInPages: Bool {
         guard let responder = view.window?.firstResponder as? NSView else { return false }
-        return [pdfView, quickLook, imageView, mediaView].contains { responder.isDescendant(of: $0) }
+        return [pdfView, quickLook, pictures.stage, mediaView].contains { responder.isDescendant(of: $0) }
     }
 
     /// What takes the keyboard when the pane is focused: the text or its Preview while it shows, a PDF, Quick Look's
@@ -318,7 +352,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if !scrollView.isHidden { return textView }
         if !previewScroll.isHidden { return previewView }
         if !pdfView.isHidden { return pdfView }
-        if !imageView.isHidden { return imageView.keyboardView }
+        if !pictures.stage.isHidden { return imageView.keyboardView }
         if !mediaView.isHidden { return mediaView }
         if !quickLook.isHidden, let preview = quickLook.keyboardView { return preview }
         return view
@@ -367,7 +401,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             previewView.page(pages)
         } else if !pdfView.isHidden {
             pdfView.scroll(pages: pages)
-        } else if !imageView.isHidden {
+        } else if !pictures.stage.isHidden {
             return imageView.scroll(pages: pages)
         } else if !quickLook.isHidden {
             return quickLook.scroll(pages: pages)
@@ -541,7 +575,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// Esc. In Edit it goes to Read, keeping the keyboard. In Read it closes the viewer, in place and beside the list:
     /// the pane shows its folder again.
     private func cancel() -> Bool {
-        if isEditing {
+        if pictures.isComparing {
+            endCompare()
+        } else if isEditing {
             setEditing(false)
         } else {
             onClose()
@@ -640,19 +676,20 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 previewView.scrollLineToTop(0)
             }
         case .other:
-            if let image = file.image {
-                // Read again after it changed on disk, it keeps its zoom; another opens at the one kept.
-                let kept: KeptZoom? =
-                    keepingPlace && shownBody == .image
-                    ? (imageView.fit == .none ? .scale(imageView.scale) : imageView.fit == .fit ? .fit : nil)
-                    : keptZoom[.picture]
+            if file.isPicture {
+                // Read again after it changed on disk, it keeps its zoom; another opens at the one kept. The picture
+                // itself is made off the main thread (`ViewerPictures`), a RAW's embedded JPEG first.
+                let again = keepingPlace && shownBody == .image
                 showBody(.image)
                 layoutViews()
-                switch kept {
-                case nil: imageView.show(image, kept: .opening, scale: 1)
-                case .fit: imageView.show(image, kept: .fit, scale: 1)
-                case .scale(let scale): imageView.show(image, kept: .none, scale: scale)
-                }
+                let (fit, scale): (ViewerImageView.Fit, CGFloat) =
+                    switch keptZoom[.picture] {
+                    case nil: (.opening, 1)
+                    case .fit: (.fit, 1)
+                    case .scale(let scale): (.none, scale)
+                    }
+                pictures.show(file.path, modified: file.modified, fit: fit, scale: scale, again: again)
+                labelPicture()
             } else if let pdf = file.pdf {
                 // Shown before its pages are set, so it has the pane's width to fit them to.
                 let again = keepingPlace && shownBody == .pdf
@@ -707,8 +744,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewScroll.isHidden = shown != .preview
         message.isHidden = shown != .message
         shownBody = shown
-        imageView.isHidden = shown != .image
-        if shown != .image { imageView.image = nil }
+        pictures.stage.isHidden = shown != .image
+        if shown != .image, pictures.main.path != nil { pictures.clear() }
         pdfView.isHidden = shown != .pdf
         if shown != before { stopFinding(in: before) }
         if shown != .pdf { pdfView.document = nil }
@@ -737,6 +774,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         keyboardAwaitsQuickLook = keyboard && quickLookItem != nil
         view.needsLayout = true
+    }
+
+    /// A picture's version came, or its tools changed: a picture neither ImageIO nor AppKit reads is Quick Look's to
+    /// show, and the bar follows.
+    private func picturesChanged() {
+        if shownBody == .image, pictures.main.versions.isUnreadable {
+            showBody(.quickLook)
+        }
+        updateFullScreenBars()
+        refreshChrome()
     }
 
     private func showMessage(_ kind: ViewerMessageView.Kind) {
@@ -1013,51 +1060,76 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             change(&next)
             settings = next
             onSettingsChange(next)
+        case .tool(let command): if !runPictureCommand(command) { NSSound.beep() }
+        case .background(let background): onBackgroundChange(background)
+        case .shortcutSettings: onShortcutSettings()
         }
     }
 
-    /// A key pressed while the keyboard is in a PDF, a picture, a movie or Quick Look's preview, before the view with it
-    /// sees the key: the app's page and half-page keys move the pages, → and ← step a page or a slide, or go five
-    /// seconds forward or back in a movie, Space plays and pauses one, Tab goes on to the next pane and Esc closes the
-    /// viewer. Each view would take these for something else, or for nothing. False for any other key,
-    /// and when the keyboard is elsewhere.
+    /// A key pressed while the keyboard is in the viewer, before the view with it sees the key: the picture's tools'
+    /// letters, Next File and Previous File (← and →) for every kind of file, and the file's own sideways movement
+    /// (⌥← and ⌥→); text being edited and the find bar keep the keys they type and move the caret with. With the
+    /// keyboard in a PDF, a picture, a movie or Quick Look's preview, the app's page and half-page keys move the
+    /// pages, ↑ and ↓ step a presentation's slides, Space plays and pauses a movie, Tab goes on to the next pane and Esc
+    /// ends Compare, then closes the viewer. Each view would take these for something else, or for nothing. False for
+    /// any other key, and when the keyboard is elsewhere.
     func pagesKey(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown else { return false }
         let command = commandForKey(event)
+        let inFindBar = (view.window?.firstResponder as? NSView)?.isDescendant(of: findBar) == true
         // The zoom keys the menu doesn't listen for (⌘=, ⌘+'s other key) would reach the window only through the view
         // with the keyboard, which keeps them: the text's too. Not the find bar's field, which types.
         if let command, let id = AppCommand(rawValue: command.rawValue), let zoom = ViewerZoom(id), hasKeyboard,
-            (view.window?.firstResponder as? NSView)?.isDescendant(of: findBar) != true
+            !inFindBar
         {
             if !self.zoom(zoom) { NSSound.beep() }
             return true
         }
-        // Next File and Previous File, ⌥→ and ⌥←, from whatever shows the file: before a movie or Quick Look's preview
+        // The picture's tools, for every file: a tool that doesn't apply beeps.
+        if let command, Self.pictureCommands.contains(command), hasKeyboard, !keyStaysWithText(event) {
+            if !event.isARepeat, !runPictureCommand(command) { NSSound.beep() }
+            return true
+        }
+        // Next File and Previous File, ← and →, from whatever shows the file: before a movie or Quick Look's preview
         // can take the key for something else.
         if let step = fileStep(command, event), hasKeyboard {
             step()
             return true
+        }
+        let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
+        // ⌥← and ⌥→: the file's own sideways movement, where text isn't being edited.
+        if flags == .option, let way = Self.pageStep(event), way == .forward || way == .back, hasKeyboard,
+            !keyStaysWithText(event), let plain = Self.withoutOption(event)
+        {
+            return sideways(plain, forward: way == .forward)
         }
         guard keyboardInPages else { return false }
         if let pages = Self.pages(of: command) {
             if !page(pages) { NSSound.beep() }
             return true
         }
-        let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
         switch Self.pageStep(event) {
         case .tab where flags.isEmpty || flags == .shift:
             // On to the next pane, as from the text: a web view would keep Tab for its links.
             onTab()
             return true
         case .forward where flags.isEmpty, .back where flags.isEmpty:
+            // Beside the list, where ← and → don't step through the files, they step a PDF's page or a document's
+            // slide, and move what is wider than the pane sideways.
             let forward = Self.pageStep(event) == .forward
             switch shownBody {
             case .pdf: return pdfView.stepPage(forward: forward) || pdfView.arrowKeyDown(event)
-            case .image: return imageView.arrowKeyDown(event)
-            case .media:
-                mediaView.seek(by: (forward ? 1 : -1) * ViewerMediaView.seekStep)
-                return true
             case .quickLook: return quickLook.step(by: forward ? 1 : -1)
+            default: return sideways(event, forward: forward)
+            }
+        case .up where flags.isEmpty, .down where flags.isEmpty:
+            // ↑ and ↓ step a presentation's slides and Keynote's and Pages' pages; they glide a PDF or a picture, as a
+            // web view's do.
+            switch shownBody {
+            case .pdf: return pdfView.arrowKeyDown(event)
+            case .image: return imageView.arrowKeyDown(event, horizontal: false)
+            case .quickLook where showsSlides || showsPictures:
+                return quickLook.step(by: Self.pageStep(event) == .down ? 1 : -1)
             default: return false
             }
         case .space where flags.isEmpty && shownBody == .media:
@@ -1066,24 +1138,58 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .escape where flags.isEmpty:
             return cancel()
         default:
-            // ↑ and ↓ glide a PDF or a picture, as a web view's do.
-            switch shownBody {
-            case .pdf: return pdfView.arrowKeyDown(event)
-            case .image: return imageView.arrowKeyDown(event)
-            default: return false
-            }
+            return false
         }
+    }
+
+    /// ⌥← and ⌥→: five seconds of a movie, and a picture or a PDF's page wider than the pane moved sideways; `event`
+    /// is the arrow without ⌥. False for a file that has no such movement, whose view the key goes on to.
+    private func sideways(_ event: NSEvent, forward: Bool) -> Bool {
+        switch shownBody {
+        case .pdf: return pdfView.arrowKeyDown(event)
+        case .image: return imageView.arrowKeyDown(event)
+        case .media:
+            mediaView.seek(by: (forward ? 1 : -1) * ViewerMediaView.seekStep)
+            return true
+        default: return false
+        }
+    }
+
+    /// The commands of the picture's tools, taken while the viewer has the keyboard.
+    static let pictureCommands: Set<ShortcutCommandID> = [
+        .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerCompare,
+        .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
+    ]
+
+    /// Whether a key stays with the text that has the keyboard: one it types or moves the caret with, in text being
+    /// edited or the find bar's field.
+    private func keyStaysWithText(_ event: NSEvent) -> Bool {
+        guard let text = view.window?.firstResponder as? NSTextView, text.isEditable,
+            let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event))
+        else { return false }
+        return ShortcutCommands.isViewerOnlyKey(pressed) || Shortcuts.isTextEditingShortcut(pressed)
+    }
+
+    /// The same arrow key without ⌥.
+    private static func withoutOption(_ event: NSEvent) -> NSEvent? {
+        NSEvent.keyEvent(
+            with: event.type, location: event.locationInWindow, modifierFlags: event.modifierFlags.subtracting(.option),
+            timestamp: event.timestamp, windowNumber: event.windowNumber, context: nil,
+            characters: event.charactersIgnoringModifiers ?? "",
+            charactersIgnoringModifiers: event
+                .charactersIgnoringModifiers ?? "", isARepeat: event.isARepeat, keyCode: event.keyCode)
     }
 
     /// A key let go: an arrow held down in a PDF or a picture eases to a stop.
     func arrowKeyUp(_ event: NSEvent) {
         pdfView.arrowKeyUp(event)
         imageView.arrowKeyUp(event)
+        pictures.candidate.imageView.arrowKeyUp(event)
         textView.arrowKeyUp(event)
         previewView.arrowKeyUp(event)
     }
 
-    private enum PageStep { case forward, back, tab, escape, space }
+    private enum PageStep { case forward, back, up, down, tab, escape, space }
 
     /// How far the app's page and half-page keys move what is shown.
     private static func pages(of command: ShortcutCommandID?) -> CGFloat? {
@@ -1096,11 +1202,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
-    /// → and ← step a PDF's pages and a presentation's slides; Tab and Shift-Tab go on to the next pane; Esc.
+    /// The arrows; Tab and Shift-Tab go on to the next pane; Esc; Space.
     private static func pageStep(_ event: NSEvent) -> PageStep? {
         switch event.charactersIgnoringModifiers?.unicodeScalars.first.map({ Int($0.value) }) {
         case NSRightArrowFunctionKey: .forward
         case NSLeftArrowFunctionKey: .back
+        case NSUpArrowFunctionKey: .up
+        case NSDownArrowFunctionKey: .down
         case 0x09, 0x19: .tab
         case 0x1B: .escape
         case 0x20: .space
@@ -1109,7 +1217,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Next File or Previous File for a file in place, if `command` is one of them and the key is the viewer's now: a
-    /// key text uses for itself (⌥← and ⌥→ move by word) stays with text being edited, the file's in Edit or the find
+    /// key text uses for itself (← and → move the caret) stays with text being edited, the file's in Edit or the find
     /// bar's.
     private func fileStep(_ command: ShortcutCommandID?, _ event: NSEvent) -> (() -> Void)? {
         guard mode == .inPlace else { return nil }
@@ -1119,13 +1227,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .previousViewerFile: step = onPrevious
         default: return nil
         }
-        if let text = view.window?.firstResponder as? NSTextView, text.isEditable,
-            let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
-            Shortcuts.isTextEditingShortcut(pressed)
-        {
-            return nil
-        }
-        return step
+        return keyStaysWithText(event) ? nil : step
     }
 
     /// ⌘S, ⌘F, and for a file in place Next File and Previous File, while the keyboard is in the viewer.
@@ -1479,6 +1581,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewView.backgroundColor = NSColor(theme.background)
         previewScroll.backgroundColor = NSColor(theme.background)
         message.theme = theme
+        pictures.stage.background = pictureBackground.viewerColor
         coloring.theme = theme
         if !previewScroll.isHidden { renderPreview() }
         refreshChrome()
@@ -1514,7 +1617,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                     zoom: Dictionary(
                         uniqueKeysWithValues: ViewerZoom.allCases.compactMap { zoom in
                             keyLabel(zoom.command).map { (zoom, $0) }
-                        }))))
+                        }), tools: pictureToolKeys), pictureBar: pictureBar, tools: pictureMenuTools,
+                rawFiles: settings.rawFiles, background: pictureBackground))
         refreshFooter()
         onStateChange()
         view.needsLayout = true
@@ -1569,10 +1673,54 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return scale.map { Int(($0 * 100).rounded()) }
     }
 
+    // MARK: Full screen
+
+    /// In full screen, a picture shown in place has the screen to itself: its bar and the filmstrip hide until the
+    /// pointer nears the top or the foot of the viewer, and the window's toolbar hides with the menu bar, as the
+    /// system hides them. The keys work as ever.
+    func updateFullScreenBars(pointer: NSPoint? = nil) {
+        guard isViewLoaded, let window = view.window else { return }
+        let fullScreen = window.styleMask.contains(.fullScreen) && showsPicture && mode == .inPlace
+        Self.autoHidesToolbar(fullScreen)
+        var hidden = fullScreen
+        if fullScreen, let pointer {
+            let near = ViewerHeaderView.height + 16
+            hidden = pointer.y > near && pointer.y < view.bounds.height - FilmstripView.height - 16
+        } else if fullScreen {
+            hidden = barsHidden
+        }
+        guard hidden != barsHidden || header.isHidden != hidden else { return }
+        barsHidden = hidden
+        header.isHidden = hidden
+        pictures.stage.hidesBars = hidden
+        view.needsLayout = true
+    }
+
+    @objc private func fullScreenChanged(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === view.window else { return }
+        updateFullScreenBars()
+    }
+
+    override func viewDidDisappear() {
+        super.viewDidDisappear()
+        // The toolbar shows again once no picture has the screen.
+        if barsHidden || header.isHidden { Self.autoHidesToolbar(false) }
+    }
+
+    /// The system hides the toolbar of a window in full screen with the menu bar, while a picture has the screen.
+    private static func autoHidesToolbar(_ hides: Bool) {
+        var options = NSApp.presentationOptions
+        guard options.contains(.fullScreen), options.contains(.autoHideMenuBar),
+            options.contains(.autoHideToolbar) != hides
+        else { return }
+        if hides { options.insert(.autoHideToolbar) } else { options.remove(.autoHideToolbar) }
+        NSApp.presentationOptions = options
+    }
+
     private func layoutViews() {
         let bounds = view.bounds
-        let headerHeight = ViewerHeaderView.height
-        header.frame = NSRect(x: 0, y: 0, width: bounds.width, height: headerHeight)
+        let headerHeight = barsHidden ? 0 : ViewerHeaderView.height
+        header.frame = NSRect(x: 0, y: 0, width: bounds.width, height: ViewerHeaderView.height)
         var top = headerHeight
         if !conflictBar.isHidden {
             conflictBar.frame = NSRect(x: 0, y: top, width: bounds.width, height: ViewerConflictBar.height)
@@ -1584,7 +1732,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         let bodyHeight = max(0, bounds.height - top)
         body.frame = NSRect(x: 0, y: top, width: bounds.width, height: bodyHeight)
-        for child in [scrollView, previewScroll, message, quickLook, pdfView, imageView, mediaView] as [NSView] {
+        for child in [scrollView, previewScroll, message, quickLook, pdfView, pictures.stage, mediaView] as [NSView] {
             child.frame = body.bounds
         }
         scrollView.tile()
@@ -1625,6 +1773,23 @@ extension NSView {
 final class ViewerRootView: NSView {
     var onLayout: () -> Void = {}
     var onKey: (NSEvent) -> Bool = { _ in false }
+    /// The pointer moved over the viewer, to the point in it: bars hidden in full screen show near it.
+    var onMouseMoved: (NSPoint) -> Void = { _ in }
+    private var tracking: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil)
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        onMouseMoved(convert(event.locationInWindow, from: nil))
+        super.mouseMoved(with: event)
+    }
     /// Esc and Tab while the viewer itself has the keyboard, with no text shown, or from its preview.
     var onCancel: () -> Bool = { false }
     var onTab: () -> Void = {}

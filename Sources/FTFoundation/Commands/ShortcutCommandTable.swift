@@ -204,6 +204,15 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case saveViewerFile
     case nextViewerFile
     case previousViewerFile
+    case viewerZoom
+    case viewerRawPreview
+    case viewerHistogram
+    case viewerExposureWarnings
+    case viewerInfo
+    case viewerCompare
+    case viewerFilmstrip
+    case viewerRotateRight
+    case viewerRotateLeft
     case undo
     case redo
     case cut
@@ -692,12 +701,27 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .openKeyboardShortcuts, label: "Keyboard Shortcuts", group: .view, defaults: [],
             menuPath: "Help > Keyboard Shortcuts"),
-        // The viewer's own keys, taken while it has the keyboard; its ⋯ menu shows them.
+        // The viewer's own keys, taken while it has the keyboard; its ⋯ menu shows them. A letter on its own and ← →
+        // are theirs only there (`ShortcutCommands.isViewerOnlyKey`), and text being edited keeps them.
         ShortcutCommandDefinition(id: .saveViewerFile, label: "Save File", group: .viewer, defaults: ["Cmd+S"]),
         ShortcutCommandDefinition(
-            id: .nextViewerFile, label: "Next File", group: .viewer, defaults: ["Option+Right", "Cmd+Option+]"]),
+            id: .nextViewerFile, label: "Next File", group: .viewer, defaults: ["Right", "Cmd+Option+]"]),
         ShortcutCommandDefinition(
-            id: .previousViewerFile, label: "Previous File", group: .viewer, defaults: ["Option+Left", "Cmd+Option+["]),
+            id: .previousViewerFile, label: "Previous File", group: .viewer, defaults: ["Left", "Cmd+Option+["]),
+        // The picture's tools: Z and C are Lightroom's keys for Zoom and Compare, the rest a letter of the tool's name
+        // (J for the JPEG the camera put in a RAW).
+        ShortcutCommandDefinition(id: .viewerZoom, label: "Zoom to 100% or to Fit", group: .viewer, defaults: ["Z"]),
+        ShortcutCommandDefinition(
+            id: .viewerRawPreview, label: "Embedded Preview or RAW", group: .viewer, defaults: ["J"]),
+        ShortcutCommandDefinition(id: .viewerHistogram, label: "Histogram", group: .viewer, defaults: ["H"]),
+        ShortcutCommandDefinition(
+            id: .viewerExposureWarnings, label: "Exposure Warnings", group: .viewer, defaults: ["E"]),
+        ShortcutCommandDefinition(id: .viewerInfo, label: "Info over Picture", group: .viewer, defaults: ["I"]),
+        ShortcutCommandDefinition(id: .viewerCompare, label: "Compare", group: .viewer, defaults: ["C"]),
+        ShortcutCommandDefinition(id: .viewerFilmstrip, label: "Filmstrip", group: .viewer, defaults: []),
+        // ⌘R is Refresh, so Preview's rotate keys can't be used.
+        ShortcutCommandDefinition(id: .viewerRotateRight, label: "Rotate Right", group: .viewer, defaults: ["R"]),
+        ShortcutCommandDefinition(id: .viewerRotateLeft, label: "Rotate Left", group: .viewer, defaults: ["Shift+R"]),
         ShortcutCommandDefinition(id: .undo, label: "Undo", group: .standard, defaults: ["Cmd+Z"], fixed: true),
         ShortcutCommandDefinition(id: .redo, label: "Redo", group: .standard, defaults: ["Cmd+Shift+Z"], fixed: true),
         ShortcutCommandDefinition(id: .cut, label: "Cut", group: .standard, defaults: ["Cmd+X"], fixed: true),

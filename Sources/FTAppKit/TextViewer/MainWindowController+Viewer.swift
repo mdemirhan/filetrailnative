@@ -54,32 +54,158 @@ extension MainWindowController {
         guard let pane = panes.first(where: { $0.viewer?.mode == .inPlace && $0.viewer === commandViewer }),
             let viewer = pane.viewer, let path = viewer.path
         else { return }
+        // In Compare the candidate steps through the folder's pictures; the select stays.
+        if let candidate = viewer.comparePath {
+            let pictures = pictureFiles(of: pane)
+            guard let index = pictures.firstIndex(where: { samePath($0, candidate) }), pictures.count > 1 else {
+                return
+            }
+            var next = pictures[(index + step + pictures.count) % pictures.count]
+            // Past the select, which is on the left already.
+            if samePath(next, path), pictures.count > 2 {
+                next = pictures[(index + 2 * step + 2 * pictures.count) % pictures.count]
+            }
+            showCandidate(next, in: viewer, of: pane, forward: step > 0)
+            return
+        }
         let files = viewableFiles(of: pane)
         guard let index = files.firstIndex(where: { samePath($0, path) }), files.count > 1 else { return }
-        let next = files[(index + step + files.count) % files.count]
+        showInPlace(files[(index + step + files.count) % files.count], in: viewer, of: pane, forward: step > 0)
+    }
+
+    /// The file in place shows `next`, of its folder, which the list selects under it so Back lands on it, after
+    /// asking about edits.
+    private func showInPlace(_ next: String, in viewer: TextViewerController, of pane: BrowserPane, forward: Bool) {
         Task { [weak self] in
             guard await viewer.confirmLeave(), let self, pane.viewer === viewer else { return }
             pane.content.select(paths: [next])
             pane.navigationHistory.record(next, mode: .replace)
             viewer.show(next, focus: true)
-            self.updatePosition(of: viewer, in: pane)
+            self.updatePosition(of: viewer, in: pane, forward: forward)
             self.paneChanged(.history, in: pane)
         }
     }
 
-    func viewableFiles(of pane: BrowserPane) -> [String] {
-        // What the list shows, in its order: a file the filter hides would be selected, and selecting it takes the
-        // filter away. An alias not looked up yet is stepped to as well: the viewer says so if it leads to a folder.
-        pane.content.entries.filter { $0.kind.isViewableFile || $0.kind == .alias }.map(\.path)
+    /// Compare's candidate steps to `next`, which the list selects, so the tag keys act on it; no step of Back.
+    private func showCandidate(_ next: String, in viewer: TextViewerController, of pane: BrowserPane, forward: Bool) {
+        pane.content.select(paths: [next])
+        viewer.stepCompare(to: next)
+        updatePosition(of: viewer, in: pane, forward: forward)
     }
 
-    private func updatePosition(of viewer: TextViewerController, in pane: BrowserPane) {
+    func viewableFiles(of pane: BrowserPane) -> [String] {
+        viewableEntries(of: pane).map(\.path)
+    }
+
+    private func viewableEntries(of pane: BrowserPane) -> [DirectoryEntry] {
+        // What the list shows, in its order: a file the filter hides would be selected, and selecting it takes the
+        // filter away. An alias not looked up yet is stepped to as well: the viewer says so if it leads to a folder.
+        pane.content.entries.filter { $0.kind.isViewableFile || $0.kind == .alias }
+    }
+
+    /// The folder's pictures, as the list shows them: what Compare steps through.
+    private func pictureFiles(of pane: BrowserPane) -> [String] {
+        viewableFiles(of: pane).filter { PictureReader.isPicture(extension: String(NodePath.extname($0).dropFirst())) }
+    }
+
+    /// The file's place among the folder's files, the files on either side made ahead, and the filmstrip: of
+    /// Compare's candidate while it compares. `forward`: the last step went to the next file, whose next is made
+    /// first.
+    private func updatePosition(of viewer: TextViewerController, in pane: BrowserPane, forward: Bool = true) {
+        let entries = viewableEntries(of: pane)
+        let files = entries.map(\.path)
+        let shown = viewer.comparePath ?? viewer.path
+        let index = shown.flatMap { shown in files.firstIndex { samePath($0, shown) } }
+        viewer.position = index.map { ($0, files.count) }
+        guard viewer.mode == .inPlace else { return }
+        viewer.prepareAhead(
+            index.map { PictureNeighbours.around($0, count: files.count, forward: forward) }?
+                .map { files[$0] } ?? [])
+        viewer.showFilmstrip(
+            entries.map {
+                FilmstripItem(path: $0.path, kind: $0.iconEntry.kind, tagColors: $0.tagColors ?? [])
+            }, current: index)
+        viewer.labelPicture()
+    }
+
+    /// A file clicked in the filmstrip: it shows in place, or as Compare's candidate.
+    private func filmstripChose(_ index: Int, in viewer: TextViewerController, of pane: BrowserPane) {
         let files = viewableFiles(of: pane)
-        if let path = viewer.path, let index = files.firstIndex(where: { samePath($0, path) }) {
-            viewer.position = (index, files.count)
-        } else {
-            viewer.position = nil
+        guard files.indices.contains(index), let path = viewer.path else { return }
+        let chosen = files[index]
+        if viewer.isComparing {
+            guard PictureReader.isPicture(extension: String(NodePath.extname(chosen).dropFirst())),
+                !samePath(chosen, path)
+            else { return NSSound.beep() }
+            showCandidate(chosen, in: viewer, of: pane, forward: true)
+        } else if !samePath(chosen, path) {
+            showInPlace(chosen, in: viewer, of: pane, forward: true)
         }
+        window?.makeFirstResponder(viewer.keyboardView)
+    }
+
+    /// C: Compare begins with the picture after the one shown as the candidate, or ends, the select selected again.
+    private func compare(_ begins: Bool, in viewer: TextViewerController, of pane: BrowserPane) {
+        guard let path = viewer.path else { return }
+        guard begins else {
+            if pane.content.listedEntry(at: path) != nil { pane.content.select(paths: [path]) }
+            updatePosition(of: viewer, in: pane)
+            return
+        }
+        let pictures = pictureFiles(of: pane)
+        guard pictures.count > 1 else { return NSSound.beep() }
+        let index = pictures.firstIndex { samePath($0, path) } ?? -1
+        let candidate = pictures[(index + 1) % pictures.count]
+        viewer.beginCompare(candidate: candidate)
+        pane.content.select(paths: [candidate])
+        updatePosition(of: viewer, in: pane)
+    }
+
+    /// The file Move to Trash takes while the active pane shows one in place: Compare's candidate, or the file shown,
+    /// while it is among the folder's files; nil beside the list, and for a file that went.
+    var fileInPlaceToTrash: String? {
+        let pane = activePane
+        guard let viewer = pane.viewer, viewer.mode == .inPlace, viewer.gone == nil, let target = viewer.targetPath,
+            pane.content.listedEntry(at: target) != nil
+        else { return nil }
+        return target
+    }
+
+    /// Move to Trash (⌘⌫) on a file shown in place: the viewer goes on to the next file first, Compare's candidate to
+    /// the next picture, and the file goes to the Trash, which Undo brings back. The last file goes and the viewer
+    /// says so. Edits not saved are asked about first.
+    func trashFileInPlace(_ actions: WindowWriteActions) {
+        let pane = activePane
+        guard let viewer = pane.viewer, let target = fileInPlaceToTrash else { return NSSound.beep() }
+        guard !actions.refuseWhileBusy(.operation(.trash)) else { return }
+        Task { [weak self] in
+            guard await viewer.confirmLeave(), let self, pane.viewer === viewer else { return }
+            if viewer.isComparing {
+                // The candidate goes; the next picture takes its place, or Compare ends with none left to compare.
+                if self.pictureFiles(of: pane).count > 2 {
+                    self.stepFile(by: 1)
+                } else {
+                    viewer.endCompare()
+                }
+            } else {
+                let files = self.viewableFiles(of: pane)
+                if let index = files.firstIndex(where: { samePath($0, target) }), files.count > 1 {
+                    let next = files[(index + 1) % files.count]
+                    pane.content.select(paths: [next])
+                    pane.navigationHistory.record(next, mode: .replace)
+                    viewer.show(next, focus: true)
+                    self.updatePosition(of: viewer, in: pane)
+                    self.paneChanged(.history, in: pane)
+                }
+            }
+            _ = await actions.trash([target])
+        }
+    }
+
+    /// The tags of the file at `path`, as its folder's listing has them.
+    private func tags(of path: String, in pane: BrowserPane) -> (colors: [FinderTagColor], names: [String]) {
+        guard let entry = pane.content.listedEntry(at: path) else { return ([], []) }
+        return (entry.tagColors ?? [], entry.tagNames ?? [])
     }
 
     /// Back, Forward or a jump in the history to a file: its folder, then the file in place of it. A file shown in
@@ -454,7 +580,29 @@ extension MainWindowController {
             guard let self, let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)) else {
                 return nil
             }
-            return ShortcutCommands.resolve(self.preferences.shortcutOverrides).command(pressed: pressed)
+            // The viewer's own letters and arrows too, which are no other command's.
+            return ShortcutCommands.resolve(self.preferences.shortcutOverrides).viewerCommand(pressed: pressed)
+        }
+        viewer.pictureBackground = preferences.pictureBackground
+        viewer.onBackgroundChange = { [weak self] background in
+            self?.updatePreferences { $0.pictureBackground = background }
+        }
+        viewer.onShortcutSettings = { (NSApp.delegate as? AppDelegate)?.pageWindows?.openSettings(tab: .shortcuts) }
+        viewer.onCompare = { [weak self, weak pane, weak viewer] begins in
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return }
+            self.compare(begins, in: viewer, of: pane)
+        }
+        viewer.canCompare = { [weak self, weak pane] in
+            guard let self, let pane else { return false }
+            return self.pictureFiles(of: pane).count > 1
+        }
+        viewer.onFilmstripChoice = { [weak self, weak pane, weak viewer] index in
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return }
+            self.filmstripChose(index, in: viewer, of: pane)
+        }
+        viewer.tagsOf = { [weak self, weak pane] path in
+            guard let self, let pane else { return ([], []) }
+            return self.tags(of: path, in: pane)
         }
         viewer.keyLabel = { [weak self] id in
             guard let self else { return nil }
@@ -625,6 +773,7 @@ extension MainWindowController {
     func viewerSettingsChanged() {
         for pane in panes {
             pane.viewer?.settings = preferences.textViewerSettings
+            pane.viewer?.pictureBackground = preferences.pictureBackground
             // Its ⋯ menu writes the keys Settings → Shortcuts has now.
             pane.viewer?.refreshChrome()
         }

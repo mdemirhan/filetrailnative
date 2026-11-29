@@ -1,0 +1,318 @@
+// Reading a picture for the viewer off the main thread: its header, a RAW's embedded JPEG, the picture made at the
+// screen's size, and a part of it at its own pixels
+import AppKit
+import CoreImage
+import FTFoundation
+import ImageIO
+import UniformTypeIdentifiers
+
+/// A picture made ready to draw. Unchecked as a `CGImage` is made off the main thread and only read after.
+struct DecodedPicture: @unchecked Sendable {
+    let image: CGImage
+    /// Made with the light above white a gain map or a ProRAW holds, to show with the display's extra brightness.
+    let isHDR: Bool
+
+    /// What it takes in memory.
+    var bytes: Int { image.bytesPerRow * image.height }
+}
+
+/// What a picture file says of itself, read without decoding it.
+struct PictureHeader: Equatable, Sendable {
+    /// Its size in pixels, upright as its orientation turns it: what 100% shows.
+    var pixelSize: CGSize
+    /// A camera's RAW file.
+    var isRaw = false
+    /// ImageIO reads the file; false for a RAW from a camera macOS doesn't know, whose embedded JPEG is found by the
+    /// file's own structure.
+    var readsInImageIO = true
+    /// A RAW an iPhone made as ProRAW, which holds light above white.
+    var isProRaw = false
+    /// It has a gain map, which holds light above white.
+    var hasGainMap = false
+    /// Frames of an animation, shown one after another; 1 for a still picture.
+    var frames = 1
+    var facts = PictureFacts()
+
+    /// Whether it has light above white to show where the display can.
+    var holdsHDR: Bool { hasGainMap || isProRaw }
+}
+
+/// Reads pictures for the viewer, each call off the main thread: ImageIO for the header, a RAW's embedded JPEG and a
+/// picture decoded at the screen's size; Core Image for a RAW rendered and for a part shown at 100%.
+enum PictureReader {
+    /// One context for every rendering, as making one is costly; it keeps no images between renderings.
+    static let context = CIContext(options: [.cacheIntermediates: false, .name: "viewer"])
+
+    private static var sourceOptions: CFDictionary { [kCGImageSourceShouldCache: false] as CFDictionary }
+
+    /// Whether a file of this extension is a picture the viewer shows.
+    static func isPicture(extension ext: String) -> Bool {
+        UTType(filenameExtension: ext)?.conforms(to: .image) == true
+    }
+
+    /// Whether a file of this extension is a camera's RAW file.
+    static func isRaw(extension ext: String) -> Bool {
+        UTType(filenameExtension: ext)?.conforms(to: .rawImage) == true
+    }
+
+    // MARK: The header
+
+    /// The file's header; nil for a file ImageIO can't read, which may still be a RAW with an embedded JPEG
+    /// (`unsupportedRawHeader`).
+    static func header(_ url: URL) -> PictureHeader? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions), CGImageSourceGetCount(source) > 0,
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, sourceOptions) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
+        else { return nil }
+        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        let upright =
+            (5...8).contains(orientation)
+            ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
+        var header = PictureHeader(pixelSize: upright)
+        header.facts = facts(properties)
+        let type = (CGImageSourceGetType(source) as String?).flatMap(UTType.init)
+        header.isRaw = type?.conforms(to: .rawImage) == true || isRaw(extension: url.pathExtension)
+        if header.isRaw {
+            header.isProRaw = header.facts.make?.hasPrefix("Apple") == true
+        } else {
+            header.hasGainMap =
+                CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeISOGainMap) != nil
+                || CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeHDRGainMap) != nil
+            let animates = type.map { [UTType.gif, .png, .webP].contains(where: $0.conforms) } ?? false
+            if animates { header.frames = CGImageSourceGetCount(source) }
+        }
+        return header
+    }
+
+    /// The header of a RAW from a camera ImageIO doesn't know: its size is its embedded JPEG's, if it has one.
+    static func unsupportedRawHeader(_ url: URL) -> PictureHeader? {
+        guard isRaw(extension: url.pathExtension), let jpeg = embeddedJPEGData(url),
+            let source = CGImageSourceCreateWithData(jpeg as CFData, sourceOptions),
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, sourceOptions) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
+        else { return nil }
+        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        var header = PictureHeader(
+            pixelSize: (5...8).contains(orientation)
+                ? CGSize(width: height, height: width) : CGSize(width: width, height: height))
+        header.isRaw = true
+        header.readsInImageIO = false
+        header.facts = facts(properties)
+        return header
+    }
+
+    /// What the EXIF and TIFF fields say of how it was taken.
+    static func facts(_ properties: [CFString: Any]) -> PictureFacts {
+        let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
+        let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
+        let aux = properties[kCGImagePropertyExifAuxDictionary] as? [CFString: Any] ?? [:]
+        func number(_ value: Any?) -> Double? { (value as? NSNumber)?.doubleValue }
+        let iso = (exif[kCGImagePropertyExifISOSpeedRatings] as? [NSNumber])?.first?.intValue
+        return PictureFacts(
+            make: tiff[kCGImagePropertyTIFFMake] as? String, model: tiff[kCGImagePropertyTIFFModel] as? String,
+            lens: exif[kCGImagePropertyExifLensModel] as? String ?? aux[kCGImagePropertyExifAuxLensModel] as? String,
+            exposureTime: number(exif[kCGImagePropertyExifExposureTime]),
+            fNumber: number(exif[kCGImagePropertyExifFNumber]), iso: iso,
+            focalLength: number(exif[kCGImagePropertyExifFocalLength]),
+            focalLength35: number(exif[kCGImagePropertyExifFocalLenIn35mmFilm]),
+            taken: exif[kCGImagePropertyExifDateTimeOriginal] as? String)
+    }
+
+    // MARK: The embedded JPEG
+
+    /// A RAW's embedded JPEG, the camera's own picture of it, no larger than `longestSide`: ImageIO gives the preview
+    /// the file holds without rendering the RAW. Read from the file's own structure for a camera ImageIO doesn't know.
+    static func embedded(_ url: URL, header: PictureHeader, longestSide: Int) -> DecodedPicture? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageIfAbsent: false, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(1, longestSide), kCGImageSourceShouldCacheImmediately: true,
+        ]
+        if header.readsInImageIO, let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions),
+            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        {
+            return DecodedPicture(image: image, isHDR: false)
+        }
+        guard let jpeg = embeddedJPEGData(url), let source = CGImageSourceCreateWithData(jpeg as CFData, sourceOptions)
+        else { return nil }
+        var always = options
+        always[kCGImageSourceCreateThumbnailFromImageAlways] = true
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, always as CFDictionary).map {
+            DecodedPicture(image: $0, isHDR: false)
+        }
+    }
+
+    /// The largest JPEG in the file that ImageIO reads, found by its structure (`EmbeddedJPEG`).
+    private static func embeddedJPEGData(_ url: URL) -> Data? {
+        guard let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return nil }
+        for range in EmbeddedJPEG.candidates(in: data) {
+            let jpeg = data.subdata(in: range)
+            if let source = CGImageSourceCreateWithData(jpeg as CFData, sourceOptions),
+                CGImageSourceGetStatus(source) == .statusComplete, CGImageSourceGetCount(source) > 0
+            {
+                return jpeg
+            }
+        }
+        return nil
+    }
+
+    // MARK: The picture
+
+    /// Core Image's RAW filter for the file; nil for a camera macOS doesn't know.
+    static func rawFilter(_ url: URL, header: PictureHeader) -> CIRAWFilter? {
+        guard header.isRaw, header.readsInImageIO, let filter = CIRAWFilter(imageURL: url),
+            let extent = filter.outputImage?.extent, !extent.isEmpty, !extent.isInfinite
+        else { return nil }
+        return filter
+    }
+
+    /// The picture whole, no larger than `longestSide`: a RAW rendered by Core Image from its data, any other decoded
+    /// by ImageIO at that size; nil for a RAW macOS can't render. `hdr`: with the light above white it holds, for a
+    /// display that shows it.
+    static func rendered(_ url: URL, header: PictureHeader, longestSide: Int, hdr: Bool) -> DecodedPicture? {
+        if header.isRaw {
+            guard let filter = rawFilter(url, header: header), let native = filter.outputImage?.extent.size else {
+                return nil
+            }
+            filter.scaleFactor = Float(min(1, CGFloat(longestSide) / max(native.width, native.height, 1)))
+            return render(filter, part: nil, hdr: hdr && header.isProRaw)
+        }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions) else { return nil }
+        var options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(1, longestSide), kCGImageSourceShouldCacheImmediately: true,
+        ]
+        let wantsHDR = hdr && header.hasGainMap
+        if wantsHDR { options[kCGImageSourceDecodeRequest] = kCGImageSourceDecodeToHDR }
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            // A kind ImageIO reads only as a whole (a vector picture): AppKit draws it at the size.
+            return drawnByAppKit(url, longestSide: longestSide)
+        }
+        return DecodedPicture(image: image, isHDR: wantsHDR && image.contentHeadroom > 1)
+    }
+
+    /// A picture only AppKit draws (an SVG, an EPS), drawn at `longestSide`.
+    private static func drawnByAppKit(_ url: URL, longestSide: Int) -> DecodedPicture? {
+        guard let image = NSImage(contentsOf: url), image.isValid, image.size.width > 0, image.size.height > 0 else {
+            return nil
+        }
+        let scale = CGFloat(longestSide) / max(image.size.width, image.size.height)
+        var rect = CGRect(
+            origin: .zero, size: CGSize(width: image.size.width * scale, height: image.size.height * scale))
+        return image.cgImage(forProposedRect: &rect, context: nil, hints: nil).map {
+            DecodedPicture(image: $0, isHDR: false)
+        }
+    }
+
+    /// The part `rect` of the picture at its own pixels (in its upright pixels, from the top left), for a picture
+    /// zoomed past the size it was decoded at: a RAW rendered from its data, any other decoded whole and cut.
+    static func part(_ url: URL, header: PictureHeader, rect: CGRect, hdr: Bool) -> DecodedPicture? {
+        let bounds = CGRect(origin: .zero, size: header.pixelSize)
+        let wanted = rect.integral.intersection(bounds)
+        guard !wanted.isEmpty else { return nil }
+        // Core Image's places are from the bottom left.
+        let flipped = CGRect(
+            x: wanted.minX, y: bounds.height - wanted.maxY, width: wanted.width, height: wanted.height)
+        if header.isRaw {
+            // The RAW rendered may crop the sensor's edges that ImageIO counts: the part is taken in proportion.
+            guard let filter = rawFilter(url, header: header), let native = filter.outputImage?.extent else {
+                return nil
+            }
+            let (sx, sy) = (native.width / bounds.width, native.height / bounds.height)
+            let part = CGRect(
+                x: native.minX + flipped.minX * sx, y: native.minY + flipped.minY * sy, width: flipped.width * sx,
+                height: flipped.height * sy)
+            return render(filter, part: part, hdr: hdr && header.isProRaw)
+        }
+        var options: [CIImageOption: Any] = [.applyOrientationProperty: true]
+        let wantsHDR = hdr && header.hasGainMap
+        if wantsHDR { options[.expandToHDR] = true }
+        guard let image = CIImage(contentsOf: url, options: options) else { return nil }
+        return render(image.cropped(to: flipped), hdr: wantsHDR)
+    }
+
+    private static func render(_ filter: CIRAWFilter, part: CGRect?, hdr: Bool) -> DecodedPicture? {
+        if hdr { filter.extendedDynamicRangeAmount = 1 }
+        guard var output = filter.outputImage else { return nil }
+        if let part { output = output.cropped(to: part) }
+        return render(output, hdr: hdr)
+    }
+
+    private static func render(_ image: CIImage, hdr: Bool) -> DecodedPicture? {
+        let extent = image.extent.integral
+        guard !extent.isEmpty, !extent.isInfinite else { return nil }
+        if hdr, let space = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3),
+            let made = context.createCGImage(image, from: extent, format: .RGBAh, colorSpace: space, deferred: false)
+        {
+            // Tagged with how far above white it goes, so the display shows it with its extra brightness.
+            let headroom = image.contentHeadroom > 1 ? image.contentHeadroom : made.calculatedContentHeadroom
+            let tagged = CGImageCreateCopyWithContentHeadroom(headroom, made) ?? made
+            return DecodedPicture(image: tagged, isHDR: true)
+        }
+        let space = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+        return context.createCGImage(image, from: extent, format: .RGBA8, colorSpace: space, deferred: false).map {
+            DecodedPicture(image: $0, isHDR: false)
+        }
+    }
+}
+
+/// What the histogram and the exposure warnings show of a picture shown, made off the main thread from the picture
+/// as it is drawn (the embedded JPEG or the RAW rendered).
+struct PictureAnalysis: @unchecked Sendable {
+    let histogram: PictureHistogram
+    /// Red over blown highlights and blue over blocked shadows, clear elsewhere, the picture's shape; nil with
+    /// nothing marked, or when not asked for.
+    let marks: CGImage?
+
+    /// The longest side the histogram is counted at: enough for its shape, and quick.
+    static let histogramSide = 512
+    /// The longest side the marks are made at, drawn over the picture whatever its zoom.
+    static let marksSide = 2048
+
+    /// The histogram of `image`, and its marks when `withMarks`.
+    static func of(_ image: CGImage, withMarks: Bool) -> PictureAnalysis? {
+        guard let small = pixels(of: image, longestSide: histogramSide) else { return nil }
+        let histogram = small.data.withUnsafeBytes {
+            PictureHistogram(rgba: $0, width: small.width, height: small.height, bytesPerRow: small.width * 4)
+        }
+        guard withMarks, histogram.blown + histogram.blocked > 0,
+            let large = pixels(of: image, longestSide: marksSide)
+        else { return PictureAnalysis(histogram: histogram, marks: nil) }
+        var marks = Data(count: large.width * large.height * 4)
+        let marked = marks.withUnsafeMutableBytes { target in
+            large.data.withUnsafeBytes { source in
+                ExposureMarks.draw(
+                    rgba: source, width: large.width, height: large.height, bytesPerRow: large.width * 4, into: target)
+            }
+        }
+        guard marked > 0, let provider = CGDataProvider(data: marks as CFData),
+            let image = CGImage(
+                width: large.width, height: large.height, bitsPerComponent: 8, bitsPerPixel: 32,
+                bytesPerRow: large.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider,
+                decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        else { return PictureAnalysis(histogram: histogram, marks: nil) }
+        return PictureAnalysis(histogram: histogram, marks: image)
+    }
+
+    /// `image` drawn in 8-bit sRGB, no larger than `longestSide`: what a histogram and the marks read, light above
+    /// white counted as white.
+    private static func pixels(of image: CGImage, longestSide: Int) -> (data: Data, width: Int, height: Int)? {
+        let scale = min(1, Double(longestSide) / Double(max(image.width, image.height, 1)))
+        let width = max(1, Int((Double(image.width) * scale).rounded()))
+        let height = max(1, Int((Double(image.height) * scale).rounded()))
+        var data = Data(count: width * height * 4)
+        let drawn = data.withUnsafeMutableBytes { buffer -> Bool in
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                let context = CGContext(
+                    data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                    space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+            else { return false }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return drawn ? (data, width, height) : nil
+    }
+}

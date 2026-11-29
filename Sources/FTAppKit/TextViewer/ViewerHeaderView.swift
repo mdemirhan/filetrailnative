@@ -27,6 +27,12 @@ final class ViewerHeaderView: NSView {
         /// The keys chosen in Settings → Shortcuts for Save, Next File, Previous File and the zoom, as the menu writes
         /// them.
         var keys = Keys()
+        /// The picture's tools in the bar: nil for a file that isn't a picture, whose bar stays as it was.
+        var pictureBar: PictureBar?
+        /// The picture's tools in the ⋯ menu, for every file: dimmed where they don't apply.
+        var tools: [ShortcutCommandID: Tool] = [:]
+        var rawFiles = RawFilesShow.embeddedThenRaw
+        var background = PictureBackground.window
     }
 
     struct Keys: Equatable {
@@ -34,7 +40,32 @@ final class ViewerHeaderView: NSView {
         var next: String?
         var previous: String?
         var zoom: [ViewerZoom: String] = [:]
+        /// The picture's tools' keys.
+        var tools: [ShortcutCommandID: String] = [:]
     }
+
+    /// A picture tool in the ⋯ menu.
+    struct Tool: Equatable {
+        var enabled: Bool
+        var on: Bool
+    }
+
+    /// The tools the bar shows over a picture, and its badge.
+    struct PictureBar: Equatable {
+        /// The tools turned on, and those that can be used now.
+        var on: Set<PictureTool>
+        var enabled: Set<PictureTool>
+        /// "Embedded JPEG", "RAW", "Not supported by macOS"; nil for a picture that isn't a RAW.
+        var badge: String?
+        /// The RAW is being rendered: a spinner beside the badge.
+        var rendering: Bool
+    }
+
+    /// The tools of the ⋯ menu, in its order, with the separator before Rotate.
+    static let menuTools: [ShortcutCommandID] = [
+        .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerCompare,
+        .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
+    ]
 
     struct Position: Equatable {
         var index: Int
@@ -53,6 +84,11 @@ final class ViewerHeaderView: NSView {
         case zoom(ViewerZoom)
         case openInEditor, close
         case settings((inout TextViewerSettings) -> Void)
+        /// A picture tool's command, from its button or its item.
+        case tool(ShortcutCommandID)
+        case background(PictureBackground)
+        /// Settings → Shortcuts, where the tools' keys are set.
+        case shortcutSettings
     }
 
     var onAction: (Action) -> Void = { _ in }
@@ -73,14 +109,20 @@ final class ViewerHeaderView: NSView {
         labels: ["Read", "Edit"], trackingMode: .selectOne, target: nil, action: nil)
     private let menuButton = ViewerMenuButton(frame: .zero, pullsDown: true)
     private let closeButton = NSButton()
+    /// The picture's tools, in the order the bar shows them.
+    private let toolButtons: [PictureTool: NSButton] = Dictionary(
+        uniqueKeysWithValues: PictureTool.allCases.map { ($0, NSButton()) })
+    private let badge = FlushTextField(labelWithString: "")
+    private let spinner = NSProgressIndicator()
     private var state: State?
     /// The controls the state shows; layout leaves out those that don't fit.
     private var stateShown = Set<ObjectIdentifier>()
+    private var tools: [NSView] { PictureTool.allCases.compactMap { toolButtons[$0] } }
     private var managed: [NSView] {
         [
             editedLabel, previousButton, positionLabel, nextButton, followButton, saveButton, previewSwitch, editSwitch,
-            menuButton, closeButton,
-        ]
+            menuButton, closeButton, badge, spinner,
+        ] + tools
     }
 
     override init(frame: NSRect) {
@@ -131,10 +173,28 @@ final class ViewerHeaderView: NSView {
 
         menuButton.controlSize = .regular
         menuButton.bezelStyle = .push
-        menuButton.toolTip = "Save, other files, find, zoom, language and the viewer’s look"
+        menuButton.toolTip = "Save, other files, find, zoom, the picture’s tools, language and the viewer’s look"
         menuButton.setAccessibilityIdentifier("textViewer.menu")
         menuButton.setAccessibilityLabel("Viewer")
         addSubview(menuButton)
+
+        for tool in PictureTool.allCases {
+            guard let button = toolButtons[tool] else { continue }
+            configure(button, symbol: tool.symbol, tip: tool.label, action: #selector(toolPressed(_:)))
+            button.setButtonType(.pushOnPushOff)
+            button.setAccessibilityIdentifier("textViewer.tool.\(tool.rawValue)")
+            button.isHidden = true
+        }
+        badge.font = ThemeFonts.sans(DesignTokens.typeScale.callout)
+        badge.setAccessibilityIdentifier("textViewer.badge")
+        badge.isHidden = true
+        addSubview(badge)
+        spinner.style = .spinning
+        spinner.controlSize = .small
+        spinner.isDisplayedWhenStopped = false
+        spinner.isHidden = true
+        spinner.toolTip = "Rendering the RAW"
+        addSubview(spinner)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -176,6 +236,18 @@ final class ViewerHeaderView: NSView {
         previewSwitch.selectedSegment = next.showsPreview ? 1 : 0
         editSwitch.isHidden = !next.isText
         editSwitch.selectedSegment = next.isEditing ? 1 : 0
+        // The tools' symbols while a picture shows, each with its key in its tooltip.
+        for tool in PictureTool.allCases {
+            guard let button = toolButtons[tool] else { continue }
+            button.isHidden = next.pictureBar == nil
+            button.state = next.pictureBar?.on.contains(tool) == true ? .on : .off
+            button.isEnabled = next.pictureBar?.enabled.contains(tool) == true
+            button.toolTip = Tooltips.format(tool.label, shortcutLabel: next.keys.tools[tool.command])
+        }
+        badge.stringValue = next.pictureBar?.badge ?? ""
+        badge.isHidden = next.pictureBar?.badge == nil
+        spinner.isHidden = next.pictureBar?.rendering != true
+        if spinner.isHidden { spinner.stopAnimation(nil) } else { spinner.startAnimation(nil) }
         menuButton.menu = viewerMenu(next)
         stateShown = Set(managed.filter { !$0.isHidden }.map(ObjectIdentifier.init))
         needsLayout = true
@@ -226,6 +298,17 @@ final class ViewerHeaderView: NSView {
                 add(each.title, .zoom(each), key: state.keys.zoom[each], enabled: zoom.contains(each))
             }
         }
+        // The picture's tools, for every file, dimmed where they don't apply, then what pictures show.
+        menu.addItem(.separator())
+        for command in Self.menuTools {
+            if command == .viewerRotateRight { menu.addItem(.separator()) }
+            let tool = state.tools[command] ?? Tool(enabled: false, on: false)
+            add(
+                ShortcutCommands.definition(command).label, .tool(command), key: state.keys.tools[command],
+                enabled: tool.enabled, on: tool.on)
+        }
+        menu.addItem(pictureItem(state))
+        add("Set Keys in Settings → Shortcuts → Viewer…", .shortcutSettings)
         menu.addItem(.separator())
         menu.addItem(appearanceItem(state.settings))
         // View ▸ Zoom In and Zoom Out's keys while text shows.
@@ -242,6 +325,30 @@ final class ViewerHeaderView: NSView {
         add("Edit in Text Editor", .openInEditor)
         add("Close Viewer", .close, key: "⎋")
         return menu
+    }
+
+    /// Pictures: the background behind them, shared with the Previews view, and what a RAW shows.
+    private func pictureItem(_ state: State) -> NSMenuItem {
+        let item = NSMenuItem(title: "Pictures", action: nil, keyEquivalent: "")
+        let menu = NSMenu()
+        menu.addItem(.sectionHeader(title: "Background Behind Pictures"))
+        for background in PictureBackground.allCases {
+            let entry = ClosureMenuItem(title: background.viewerMenuTitle) { [weak self] in
+                self?.onAction(.background(background))
+            }
+            entry.state = state.background == background ? .on : .off
+            menu.addItem(entry)
+        }
+        menu.addItem(.sectionHeader(title: "RAW Files Show"))
+        for shown in RawFilesShow.allCases {
+            let entry = ClosureMenuItem(title: shown.label) { [weak self] in
+                self?.onAction(.settings { $0.rawFiles = shown })
+            }
+            entry.state = state.rawFiles == shown ? .on : .off
+            menu.addItem(entry)
+        }
+        item.submenu = menu
+        return item
     }
 
     private func appearanceItem(_ settings: TextViewerSettings) -> NSMenuItem {
@@ -267,6 +374,13 @@ final class ViewerHeaderView: NSView {
         return item
     }
 
+    @objc private func toolPressed(_ sender: NSButton) {
+        guard let tool = toolButtons.first(where: { $0.value === sender })?.key else { return }
+        // The button shows the tool's state, which the viewer sets: a press that does nothing leaves it as it was.
+        sender.state = state?.pictureBar?.on.contains(tool) == true ? .on : .off
+        onAction(.tool(tool.command))
+    }
+
     @objc private func previous() { onAction(.previous) }
     @objc private func next() { onAction(.next) }
     @objc private func followChanged() { onAction(.follow(followButton.state == .on)) }
@@ -284,35 +398,46 @@ final class ViewerHeaderView: NSView {
         super.layout()
         let palette = infoTheme.palette
         nameLabel.textColor = ChromeColors.color(palette.textPrimary)
-        for label in [editedLabel, positionLabel] {
+        for label in [editedLabel, positionLabel, badge] {
             label.textColor = ChromeColors.color(palette.textSecondary)
         }
         backdrop.frame = NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - 1))
         let centerY = DesignTokens.paneContentTop + 12
         let gap = 8.0
         func place(_ view: NSView, x: Double, width: Double) {
-            let height = view is NSTextField ? view.intrinsicContentSize.height : 24
+            let height = view is NSTextField ? view.intrinsicContentSize.height : view === spinner ? 16 : 24
             view.frame = NSRect(x: x, y: (centerY - height / 2).rounded(), width: width, height: height)
         }
         func fitting(_ view: NSView) -> Double { Double(ceil(view.fittingSize.width)) }
+        let toolViews = tools
         func width(of view: NSView) -> Double {
             if view === menuButton { return 44 }
             if view === previousButton || view === nextButton || view === closeButton { return 28 }
+            if view === spinner { return 16 }
+            if toolViews.contains(where: { $0 === view }) { return 28 }
             return fitting(view)
         }
+        // The tools' buttons sit closer together, as one group.
+        func spacing(after view: NSView) -> Double {
+            toolViews.dropFirst().contains(where: { $0 === view }) ? 4 : gap
+        }
         // The name keeps at least this much; what doesn't fit beside it is left out, Source or Preview first, then
-        // the place among the folder's files. The ⋯ menu holds all of it. Close Viewer is never left out.
+        // the badge, the picture's tools and the place among the folder's files. The ⋯ menu holds all of it. Close
+        // Viewer is never left out.
         let nameMinimum = 90.0
-        let rightViews: [NSView] = [closeButton, menuButton, editSwitch, saveButton, previewSwitch]
+        let rightViews: [NSView] =
+            [closeButton, menuButton] + toolViews.reversed() + [editSwitch, saveButton, previewSwitch]
         // The steps to the previous and next file come first, at a place that doesn't move: after them the count and
         // the name, whose widths change from file to file.
         let beforeName: [NSView] = [previousButton, nextButton, positionLabel]
-        let afterName: [NSView] = [editedLabel, followButton]
+        let afterName: [NSView] = [editedLabel, followButton, badge, spinner]
         var shown = stateShown
         func total(_ views: [NSView]) -> Double {
-            views.filter { shown.contains(ObjectIdentifier($0)) }.reduce(0) { $0 + width(of: $1) + gap }
+            views.filter { shown.contains(ObjectIdentifier($0)) }.reduce(0) { $0 + width(of: $1) + spacing(after: $1) }
         }
-        for view in [previewSwitch, positionLabel, previousButton, nextButton] as [NSView] {
+        let leftOut: [NSView] =
+            [previewSwitch, spinner, badge] + toolViews + [positionLabel, previousButton, nextButton]
+        for view in leftOut {
             if 24 + total(rightViews) + total(beforeName) + total(afterName) + nameMinimum <= Double(bounds.width) {
                 break
             }
@@ -325,7 +450,7 @@ final class ViewerHeaderView: NSView {
             let size = width(of: view)
             right -= size
             place(view, x: right, width: size)
-            right -= gap
+            right -= spacing(after: view)
         }
         var left = 14.0
         for view in beforeName where shown.contains(ObjectIdentifier(view)) {

@@ -225,13 +225,53 @@
           {"group": "files", "shortcut": "Cmd+S", "description": "Save the file the viewer shows, in its pane"},
           {
             "group": "files",
-            "shortcut": "Option+Right",
+            "shortcut": "Right",
             "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
           },
           {
             "group": "files",
-            "shortcut": "Option+Left",
+            "shortcut": "Left",
             "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+          },
+          {
+            "group": "files",
+            "shortcut": "Z",
+            "description": "Show the picture in the viewer at 100% from its middle, or fit it again"
+          },
+          {
+            "group": "files",
+            "shortcut": "J",
+            "description": "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"
+          },
+          {
+            "group": "files",
+            "shortcut": "H",
+            "description": "Show or hide the histogram over the picture in the viewer"
+          },
+          {
+            "group": "files",
+            "shortcut": "E",
+            "description": "Mark the picture’s blown highlights in red and blocked shadows in blue"
+          },
+          {
+            "group": "files",
+            "shortcut": "I",
+            "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+          },
+          {
+            "group": "files",
+            "shortcut": "C",
+            "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+          },
+          {
+            "group": "files",
+            "shortcut": "R",
+            "description": "Turn the picture in the viewer a quarter right, on screen only"
+          },
+          {
+            "group": "files",
+            "shortcut": "Shift+R",
+            "description": "Turn the picture in the viewer a quarter left, on screen only"
           },
           {
             "group": "files",
@@ -840,13 +880,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -1217,7 +1262,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -1605,13 +1656,53 @@
           {"group": "files", "shortcut": "Cmd+S", "description": "Save the file the viewer shows, in its pane"},
           {
             "group": "files",
-            "shortcut": "Option+Right",
+            "shortcut": "Right",
             "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
           },
           {
             "group": "files",
-            "shortcut": "Option+Left",
+            "shortcut": "Left",
             "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+          },
+          {
+            "group": "files",
+            "shortcut": "Z",
+            "description": "Show the picture in the viewer at 100% from its middle, or fit it again"
+          },
+          {
+            "group": "files",
+            "shortcut": "J",
+            "description": "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"
+          },
+          {
+            "group": "files",
+            "shortcut": "H",
+            "description": "Show or hide the histogram over the picture in the viewer"
+          },
+          {
+            "group": "files",
+            "shortcut": "E",
+            "description": "Mark the picture’s blown highlights in red and blocked shadows in blue"
+          },
+          {
+            "group": "files",
+            "shortcut": "I",
+            "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+          },
+          {
+            "group": "files",
+            "shortcut": "C",
+            "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+          },
+          {
+            "group": "files",
+            "shortcut": "R",
+            "description": "Turn the picture in the viewer a quarter right, on screen only"
+          },
+          {
+            "group": "files",
+            "shortcut": "Shift+R",
+            "description": "Turn the picture in the viewer a quarter left, on screen only"
           },
           {
             "group": "files",
@@ -2217,13 +2308,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -2594,7 +2690,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -2821,8 +2923,8 @@
             [
               {
                 "group": "files",
-                "shortcut": "Option+Left",
-                "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                "shortcut": "Shift+R",
+                "description": "Turn the picture in the viewer a quarter left, on screen only"
               },
               {
                 "group": "files",
@@ -3260,13 +3362,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -3631,7 +3738,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -4339,13 +4452,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -4715,7 +4833,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -4955,8 +5079,8 @@
             [
               {
                 "group": "files",
-                "shortcut": "Option+Left",
-                "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                "shortcut": "Shift+R",
+                "description": "Turn the picture in the viewer a quarter left, on screen only"
               },
               {
                 "group": "files",
@@ -5394,13 +5518,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -5764,7 +5893,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -6225,8 +6360,8 @@
             [
               {
                 "group": "files",
-                "shortcut": "Option+Left",
-                "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                "shortcut": "Shift+R",
+                "description": "Turn the picture in the viewer a quarter left, on screen only"
               },
               {
                 "group": "files",
@@ -6543,13 +6678,18 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -6844,7 +6984,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -7498,13 +7644,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -7871,7 +8022,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -8114,8 +8271,8 @@
             [
               {
                 "group": "files",
-                "shortcut": "Option+Left",
-                "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                "shortcut": "Shift+R",
+                "description": "Turn the picture in the viewer a quarter left, on screen only"
               },
               {
                 "group": "files",
@@ -8565,13 +8722,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -8936,7 +9098,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -9231,8 +9399,8 @@
             [
               {
                 "group": "files",
-                "shortcut": "Option+Left",
-                "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                "shortcut": "Shift+R",
+                "description": "Turn the picture in the viewer a quarter left, on screen only"
               },
               {
                 "group": "files",
@@ -9682,13 +9850,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -10040,7 +10213,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -10272,8 +10451,8 @@
             [
               {
                 "group": "files",
-                "shortcut": "Option+Left",
-                "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                "shortcut": "Shift+R",
+                "description": "Turn the picture in the viewer a quarter left, on screen only"
               },
               {
                 "group": "files",
@@ -10716,13 +10895,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -11087,7 +11271,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -11359,8 +11549,8 @@
             [
               {
                 "group": "files",
-                "shortcut": "Option+Left",
-                "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                "shortcut": "Shift+R",
+                "description": "Turn the picture in the viewer a quarter left, on screen only"
               },
               {
                 "group": "files",
@@ -11818,13 +12008,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -12177,7 +12372,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -12909,13 +13110,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -13286,7 +13492,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -13542,8 +13754,8 @@
             [
               {
                 "group": "files",
-                "shortcut": "Option+Left",
-                "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                "shortcut": "Shift+R",
+                "description": "Turn the picture in the viewer a quarter left, on screen only"
               },
               {
                 "group": "files",
@@ -13993,13 +14205,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -14364,7 +14581,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -14638,8 +14861,8 @@
             [
               {
                 "group": "files",
-                "shortcut": "Option+Left",
-                "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                "shortcut": "Shift+R",
+                "description": "Turn the picture in the viewer a quarter left, on screen only"
               },
               {
                 "group": "files",
@@ -15073,13 +15296,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -15437,7 +15665,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],
@@ -16001,8 +16235,8 @@
             [
               {
                 "group": "files",
-                "shortcut": "Option+Left",
-                "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                "shortcut": "Shift+R",
+                "description": "Turn the picture in the viewer a quarter left, on screen only"
               },
               {
                 "group": "files",
@@ -16483,13 +16717,18 @@
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Right",
+                  "shortcut": "Right",
                   "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "Option+Left",
+                  "shortcut": "Left",
                   "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "C",
+                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
                 },
                 {
                   "group": "files",
@@ -16853,7 +17092,13 @@
               "rows": [["Two panes", "Two Panes"], ["Windows", "Each window"], ["Windows", "Window views"]]
             },
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "files",
+                  "shortcut": "I",
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                }
+              ],
               "topic": "files",
               "rows": [
                 ["Opening", "Open With"],

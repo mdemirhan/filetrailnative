@@ -1,0 +1,103 @@
+// The viewer's tools for pictures, and what of them the app keeps
+import Foundation
+
+/// A tool the viewer has for pictures. The bar shows each one's symbol while a picture is shown; the ⋯ menu lists
+/// them all for every file, dimmed where they don't apply.
+public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
+    case histogram, exposureWarnings, info, compare, filmstrip
+
+    /// The name in the bar's tooltips and the ⋯ menu.
+    public var label: String {
+        switch self {
+        case .histogram: "Histogram"
+        case .exposureWarnings: "Exposure Warnings"
+        case .info: "Info over Picture"
+        case .compare: "Compare"
+        case .filmstrip: "Filmstrip"
+        }
+    }
+
+    /// The SF Symbol of its button in the bar.
+    public var symbol: String {
+        switch self {
+        case .histogram: "chart.bar.xaxis"
+        case .exposureWarnings: "exclamationmark.triangle"
+        case .info: "info.circle"
+        case .compare: "rectangle.split.2x1"
+        case .filmstrip: "film"
+        }
+    }
+
+    /// Its row of the shortcut table.
+    public var command: ShortcutCommandID {
+        switch self {
+        case .histogram: .viewerHistogram
+        case .exposureWarnings: .viewerExposureWarnings
+        case .info: .viewerInfo
+        case .compare: .viewerCompare
+        case .filmstrip: .viewerFilmstrip
+        }
+    }
+}
+
+/// Which of the tools that stay on are shown, for the whole app: the filmstrip at first, the histogram, the exposure
+/// warnings and the info over the picture not. Compare isn't kept: it is begun for a picture, and ends with it.
+public struct PictureToolsShown: Codable, Equatable, Sendable {
+    public var histogram = false
+    public var exposureWarnings = false
+    public var info = false
+    public var filmstrip = true
+
+    public init() {}
+
+    public subscript(tool: PictureTool) -> Bool {
+        get {
+            switch tool {
+            case .histogram: histogram
+            case .exposureWarnings: exposureWarnings
+            case .info: info
+            case .filmstrip: filmstrip
+            case .compare: false
+            }
+        }
+        set {
+            switch tool {
+            case .histogram: histogram = newValue
+            case .exposureWarnings: exposureWarnings = newValue
+            case .info: info = newValue
+            case .filmstrip: filmstrip = newValue
+            case .compare: break
+            }
+        }
+    }
+
+    /// A saved value read back: anything not understood takes its default.
+    public static func sanitize(_ value: JSONNode?) -> PictureToolsShown {
+        let record = value?.object ?? [:]
+        var shown = PictureToolsShown()
+        for tool in PictureTool.allCases where tool != .compare {
+            if let on = record[tool.rawValue]?.bool { shown[tool] = on }
+        }
+        return shown
+    }
+}
+
+/// What the viewer shows of a camera's RAW file: its embedded JPEG at once and then the RAW rendered from its data,
+/// only the JPEG, or only the RAW rendered.
+public enum RawFilesShow: String, CaseIterable, Codable, Sendable {
+    case embeddedThenRaw, embeddedOnly, rawOnly
+
+    /// The name in Settings and the ⋯ menu.
+    public var label: String {
+        switch self {
+        case .embeddedThenRaw: "Embedded JPEG, Then RAW"
+        case .embeddedOnly: "Embedded JPEG Only"
+        case .rawOnly: "RAW Only"
+        }
+    }
+
+    /// Whether the embedded JPEG is shown first.
+    public var showsEmbedded: Bool { self != .rawOnly }
+    /// Whether the RAW is rendered once the file is chosen.
+    public var rendersRaw: Bool { self != .embeddedOnly }
+}

@@ -1,0 +1,197 @@
+// The viewer's pictures: the one shown, the files ahead, the tools, Compare and the filmstrip
+import AppKit
+import FTFileSystem
+import FTFoundation
+
+/// The pictures of a viewer: the one shown, or two side by side in Compare, the files on either side made ahead, the
+/// tools and their keys, and the filmstrip. The viewer's controller hands it the file shown and the folder's files,
+/// and asks it what its tools can do now.
+@MainActor
+final class ViewerPictures {
+    let stage = PictureStageView()
+    let main: PictureSlot
+    /// Compare's picture stepped through, on the right.
+    let candidate: PictureSlot
+    private let loader: PictureLoader
+    /// Compare is on: the picture shown stays on the left as the select, and ← → step the candidate.
+    private(set) var isComparing = false
+    /// The files made ready ahead.
+    private(set) var ahead: [String] = []
+    /// A picture's zoom and place moving the other's, so the second move doesn't move the first again.
+    private var linking = false
+
+    var settings = TextViewerSettings() {
+        didSet {
+            main.tools = settings.pictureTools
+            candidate.tools = settings.pictureTools
+            stage.showsFilmstrip = settings.pictureTools.filmstrip && filmstripApplies
+        }
+    }
+    /// The filmstrip has files to show: the viewer is in place of a folder.
+    var filmstripApplies = false {
+        didSet { stage.showsFilmstrip = settings.pictureTools.filmstrip && filmstripApplies }
+    }
+    /// The bar and the menus follow what changed.
+    var onChange: () -> Void = {}
+
+    init(loader: PictureLoader = .shared) {
+        self.loader = loader
+        main = PictureSlot(panel: stage.main, loader: loader)
+        candidate = PictureSlot(panel: stage.candidate, loader: loader)
+        for slot in [main, candidate] {
+            slot.onChange = { [weak self] in self?.onChange() }
+        }
+        main.imageView.onViewChange = { [weak self] in self?.link(from: self?.main, to: self?.candidate) }
+        candidate.imageView.onViewChange = { [weak self] in self?.link(from: self?.candidate, to: self?.main) }
+        // The candidate opens at the select's zoom, place and turn.
+        candidate.onFirstDrawn = { [weak self] in
+            guard let self, self.isComparing else { return }
+            self.candidate.imageView.rotation = self.main.imageView.rotation
+            self.link(from: self.main, to: self.candidate)
+        }
+    }
+
+    /// The screen the pictures are made for, given by the viewer.
+    var room: () -> (size: CGSize, hdr: Bool) = { (CGSize(width: 3840, height: 2160), false) } {
+        didSet {
+            main.room = room
+            candidate.room = room
+        }
+    }
+
+    // MARK: The picture shown
+
+    /// Shows the picture at `path`, opening at `fit` and `scale`; `again`: the same file changed on disk, its zoom
+    /// kept. Compare ends with another file.
+    func show(_ path: String, modified: Date?, fit: ViewerImageView.Fit, scale: CGFloat, again: Bool = false) {
+        if !again, isComparing { endCompare() }
+        main.show(
+            path, modified: modified, rawFiles: settings.rawFiles, fit: fit, scale: scale, again: again)
+        loader.keep(only: wantedPaths)
+    }
+
+    /// Nothing shown: another kind of file is.
+    func clear() {
+        if isComparing { endCompare() }
+        main.clear()
+        candidate.clear()
+    }
+
+    /// Makes `paths` ready ahead, the files on either side of the one shown, both kinds a RAW has; the work for any
+    /// other file not begun is taken back.
+    func prepareAhead(_ paths: [String]) {
+        ahead = paths.filter { PictureReader.isPicture(extension: String(NodePath.extname($0).dropFirst())) }
+        loader.keep(only: wantedPaths)
+        let wants = main.wantsAhead(settings.rawFiles)
+        for path in ahead { loader.load(path, wants: wants, ahead: true) }
+    }
+
+    private var wantedPaths: Set<String> {
+        Set([main.path, candidate.path].compactMap { $0 } + ahead)
+    }
+
+    /// The slots that show a picture now.
+    private var slots: [PictureSlot] { isComparing ? [main, candidate] : [main] }
+
+    // MARK: Compare
+
+    /// Compare begins: the picture shown stays on the left, and `path` shows on the right as the candidate.
+    func beginCompare(candidate path: String, modified: Date? = nil) {
+        isComparing = true
+        stage.comparing = true
+        stage.layoutSubtreeIfNeeded()
+        candidate.show(path, modified: modified, rawFiles: settings.rawFiles, fit: main.imageView.fit, scale: 1)
+        main.panel.caption.isHidden = false
+        candidate.panel.caption.isHidden = false
+        loader.keep(only: wantedPaths)
+        onChange()
+    }
+
+    /// ← and → in Compare: the candidate steps to `path`, at the select's zoom and place.
+    func stepCandidate(to path: String) {
+        guard isComparing else { return }
+        candidate.show(path, modified: nil, rawFiles: settings.rawFiles, fit: main.imageView.fit, scale: 1)
+        loader.keep(only: wantedPaths)
+        onChange()
+    }
+
+    /// Esc or C: one picture again, the select.
+    func endCompare() {
+        guard isComparing else { return }
+        isComparing = false
+        stage.comparing = false
+        candidate.clear()
+        main.panel.caption.isHidden = true
+        candidate.panel.caption.isHidden = true
+        loader.keep(only: wantedPaths)
+        onChange()
+    }
+
+    /// The names over the two pictures.
+    func setCaptions(select: String, candidate name: String) {
+        main.panel.caption.stringValue = "Select: \(select)"
+        candidate.panel.caption.stringValue = "Candidate: \(name)"
+        main.panel.needsLayout = true
+        candidate.panel.needsLayout = true
+    }
+
+    /// The other picture shows the part `from` shows, at its scale and turned as it is.
+    private func link(from: PictureSlot?, to: PictureSlot?) {
+        guard isComparing, !linking, let from, let to, from.drawn != nil, to.drawn != nil else { return }
+        linking = true
+        defer { linking = false }
+        if to.imageView.rotation != from.imageView.rotation { to.imageView.rotation = from.imageView.rotation }
+        if from.imageView.fit != .none {
+            to.imageView.fit(like: from.imageView)
+        } else {
+            to.imageView.show(place: from.imageView.place)
+        }
+    }
+
+    // MARK: The tools
+
+    /// Whether a picture is shown, to which the tools apply.
+    var showsPicture: Bool { main.drawn != nil }
+
+    /// Whether `tool` can be used now; Compare also needs another file to compare with (`canCompare`).
+    func applies(_ command: ShortcutCommandID, canCompare: Bool) -> Bool {
+        switch command {
+        case .viewerZoom, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerRotateRight,
+            .viewerRotateLeft:
+            showsPicture
+        case .viewerRawPreview: showsPicture && slots.contains { $0.switchesRaw }
+        case .viewerCompare: isComparing || (showsPicture && canCompare)
+        case .viewerFilmstrip: showsPicture && filmstripApplies
+        default: false
+        }
+    }
+
+    /// Whether `tool` is on now, for its checkmark.
+    func isOn(_ tool: PictureTool) -> Bool {
+        tool == .compare ? isComparing : settings.pictureTools[tool]
+    }
+
+    /// Runs a tool's command that `applies`; Compare's and the tools that are kept are the viewer's to run.
+    func run(_ command: ShortcutCommandID) {
+        switch command {
+        case .viewerZoom: main.imageView.zoomToggle()
+        case .viewerRawPreview: for slot in slots where slot.switchesRaw { slot.switchRaw() }
+        case .viewerRotateRight, .viewerRotateLeft:
+            // Both turn together, by the select's turn.
+            var turned = main.imageView.rotation
+            if command == .viewerRotateRight { turned.turnRight() } else { turned.turnLeft() }
+            for slot in slots { slot.imageView.rotation = turned }
+        default: break
+        }
+        onChange()
+    }
+
+    /// The bar's badge, for the picture on the left.
+    var badge: PictureBadge? { main.badge }
+    var isRendering: Bool { slots.contains { $0.isRendering } }
+
+    /// Shows the files in the filmstrip, `current` ringed.
+    func showFilmstrip(_ items: [FilmstripItem], current: Int?) {
+        stage.filmstrip.show(items, current: current)
+    }
+}

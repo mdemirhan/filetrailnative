@@ -1,0 +1,136 @@
+// A picture in the viewer: its tools and their keys, Compare, the filmstrip and the files made ahead
+import AppKit
+import FTFileSystem
+import FTFoundation
+
+extension TextViewerController {
+    /// The screen the viewer is on, in pixels, which pictures are made for, and whether it shows light above white.
+    var pictureRoom: (size: CGSize, hdr: Bool) {
+        guard let screen = view.window?.screen ?? NSScreen.main else {
+            return (CGSize(width: 3840, height: 2160), false)
+        }
+        let scale = screen.backingScaleFactor
+        let size = CGSize(width: screen.frame.width * scale, height: screen.frame.height * scale)
+        return (size, screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1)
+    }
+
+    /// Whether a picture shows now.
+    var showsPicture: Bool { !pictures.stage.isHidden && pictures.showsPicture }
+
+    /// Whether `command`, a picture tool's, can run now.
+    func pictureCommandApplies(_ command: ShortcutCommandID) -> Bool {
+        guard !pictures.stage.isHidden else { return false }
+        return pictures.applies(command, canCompare: mode == .inPlace && canCompare())
+    }
+
+    /// Runs a picture tool's command: Z, J, H, E, I, C, R and ⇧R, and the filmstrip. False when it doesn't apply now,
+    /// for the key to beep.
+    @discardableResult
+    func runPictureCommand(_ command: ShortcutCommandID) -> Bool {
+        guard pictureCommandApplies(command) else { return false }
+        switch command {
+        case .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerFilmstrip:
+            guard let tool = PictureTool.allCases.first(where: { $0.command == command }) else { return false }
+            var next = settings
+            next.pictureTools[tool].toggle()
+            settings = next
+            onSettingsChange(next)
+        case .viewerCompare:
+            if pictures.isComparing { endCompare() } else { onCompare(true) }
+        default:
+            pictures.run(command)
+        }
+        refreshChrome()
+        return true
+    }
+
+    // MARK: Compare
+
+    var isComparing: Bool { pictures.isComparing }
+
+    /// The candidate Compare shows on the right; nil without Compare.
+    var comparePath: String? { pictures.isComparing ? pictures.candidate.path : nil }
+
+    /// The file a key that acts on the file shown acts on: Compare's candidate, or the file shown.
+    var targetPath: String? { comparePath ?? path }
+
+    /// Compare begins with `candidate` on the right; the picture shown stays on the left.
+    func beginCompare(candidate: String) {
+        guard showsPicture else { return }
+        pictures.beginCompare(candidate: candidate)
+        labelPicture()
+        refreshChrome()
+    }
+
+    /// ← and → in Compare: the candidate steps to `path`.
+    func stepCompare(to path: String) {
+        pictures.stepCandidate(to: path)
+        labelPicture()
+        refreshChrome()
+    }
+
+    /// Esc or C: Compare ends, and the picture shown, the select, is alone again.
+    func endCompare() {
+        guard pictures.isComparing else { return }
+        pictures.endCompare()
+        onCompare(false)
+        refreshChrome()
+    }
+
+    // MARK: What is shown with the picture
+
+    /// The names and tags the info and Compare's captions show, as the folder's listing has them now.
+    func labelPicture() {
+        guard let path = path else { return }
+        let tags = tagsOf(path)
+        pictures.main.label = (NodePath.basename(path), tags.colors, tags.names)
+        if let candidate = comparePath {
+            let candidateTags = tagsOf(candidate)
+            pictures.candidate.label = (NodePath.basename(candidate), candidateTags.colors, candidateTags.names)
+            pictures.setCaptions(select: NodePath.basename(path), candidate: NodePath.basename(candidate))
+        }
+    }
+
+    /// Makes the pictures among `paths`, the files on either side of the one shown, ready ahead.
+    func prepareAhead(_ paths: [String]) {
+        pictures.prepareAhead(paths)
+    }
+
+    /// The folder's files in the filmstrip, `current` ringed; none beside the list, where the list shows them.
+    func showFilmstrip(_ items: [FilmstripItem], current: Int?) {
+        pictures.filmstripApplies = mode == .inPlace && !items.isEmpty
+        pictures.showFilmstrip(items, current: current)
+    }
+
+    // MARK: The bar
+
+    /// The tools' symbols in the bar while a picture shows, and the RAW's badge.
+    var pictureBar: ViewerHeaderView.PictureBar? {
+        guard showsPicture else { return nil }
+        var on = Set<PictureTool>()
+        var enabled = Set<PictureTool>()
+        for tool in PictureTool.allCases {
+            if pictures.isOn(tool) { on.insert(tool) }
+            if pictureCommandApplies(tool.command) { enabled.insert(tool) }
+        }
+        return ViewerHeaderView.PictureBar(
+            on: on, enabled: enabled, badge: pictures.badge?.text, rendering: pictures.isRendering)
+    }
+
+    /// Every tool in the ⋯ menu, dimmed where it doesn't apply, checked where it is on.
+    var pictureMenuTools: [ShortcutCommandID: ViewerHeaderView.Tool] {
+        var tools: [ShortcutCommandID: ViewerHeaderView.Tool] = [:]
+        for command in ViewerHeaderView.menuTools {
+            let tool = PictureTool.allCases.first { $0.command == command }
+            let on =
+                tool.map(pictures.isOn) ?? (command == .viewerRawPreview && pictures.badge == .embedded && showsPicture)
+            tools[command] = ViewerHeaderView.Tool(enabled: pictureCommandApplies(command), on: on)
+        }
+        return tools
+    }
+
+    /// The tools' keys, as Settings → Shortcuts has them.
+    var pictureToolKeys: [ShortcutCommandID: String] {
+        Dictionary(uniqueKeysWithValues: ViewerHeaderView.menuTools.compactMap { id in keyLabel(id).map { (id, $0) } })
+    }
+}

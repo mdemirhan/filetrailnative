@@ -950,6 +950,31 @@ extension HelpContent {
             group: .files, .command(.previousViewerFile),
             "Show the previous file of the folder, in a file shown in place"),
         HelpShortcutItem(
+            group: .files, .command(.viewerZoom),
+            "Show the picture in the viewer at 100% from its middle, or fit it again"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerRawPreview),
+            "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerHistogram), "Show or hide the histogram over the picture in the viewer"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerExposureWarnings),
+            "Mark the picture’s blown highlights in red and blocked shadows in blue"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerInfo),
+            "Show or hide the camera, lens, exposure and time over the picture in the viewer"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerCompare),
+            "Compare the picture shown with the folder’s others, side by side in the viewer"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerFilmstrip), "Show or hide the folder’s files in a strip under the picture"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerRotateRight),
+            "Turn the picture in the viewer a quarter right, on screen only"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerRotateLeft),
+            "Turn the picture in the viewer a quarter left, on screen only"),
+        HelpShortcutItem(
             group: .files, .command(.calculateSize),
             "Calculate the size of the selected folders, or of the folder on screen"),
         HelpShortcutItem(

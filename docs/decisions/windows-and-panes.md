@@ -279,6 +279,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   | ⌥⌘W | Close All (Close Other Tabs in a window of tabs) | Close Tab | ⌘W closes the pane first ("⌘W closes the pane it is in first"). |
   | ⌥⌘⌫ | Delete Immediately, anywhere | Delete Immediately, in the Trash only, always asking Finder's question first | Outside the Trash the key does nothing, whichever way it arrives, so a slip can't delete for good. |
   | ⌃⌘1–⌃⌘5 | Group By, Sort By | Open a window view | The window views' keys; Sort By and Group By have none. |
+  | ← → in the viewer | In Quick Look, the previous and next item | The previous and next file of a file shown in place, for every kind of file; ⌥← ⌥→ move the file sideways (a movie's five seconds, a picture or a PDF page wider than the pane) | Stepping through a folder of pictures is what the viewer is most used for, and it has the keyboard while it shows a file (the owner, 2026-11-29); replaced ⌥← ⌥→ for the files. |
+  | Z, J, H, E, I, C, R, ⇧R in the viewer | Type to select | The picture's tools: 100% or fit, embedded JPEG or RAW, histogram, exposure warnings, info, Compare, rotate right and left | The viewer never filters, so its letters are free while it has the keyboard; Z and C are Lightroom's, and ⌘R is Refresh (the owner, 2026-11-29). |
 
   Keys Finder has for the same command here too include ⌃⌘T (Add to Sidebar, here Add to Favorites), ⌃⌘A (Make Alias), ⌃⌘N (New Folder with Selection), ⌥⌘V (Move Items Here) and ⌘J (View Options).
   Keys of the app's own that Finder doesn't use: ⌥⌘1 to ⌥⌘5 Tab View 1 to 5, ⇧⌘E Open in Viewer, ⇧⌘V Paste as File, ⌘U Swap Panes, ⌘\\ Two Panes, ⌃⌘C, ⌃⌘X and ⌃⌘V for the clipboard you add to, F2, F5 and F6, ⌘9 Zoom to Fit and ⌥⌘G Go to Page, Preview's keys.

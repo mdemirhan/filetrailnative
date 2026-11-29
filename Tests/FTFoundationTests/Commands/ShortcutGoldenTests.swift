@@ -61,6 +61,7 @@ struct ShortcutGoldenTests {
     struct Output: Codable, Equatable, Sendable {
         let bindings: [String: [String]]
         let commandByShortcut: [[String]]
+        let viewerCommandByShortcut: [[String]]
         let sanitized: [String: [String]]
         let probes: [Probe]
         let assignments: [AssignmentResult]
@@ -127,6 +128,9 @@ struct ShortcutGoldenTests {
         return Output(
             bindings: named(resolved.bindings),
             commandByShortcut: resolved.shortcutOrder.map { [$0, resolved.commandByShortcut[$0]?.rawValue ?? ""] },
+            viewerCommandByShortcut: resolved.viewerShortcutOrder.map {
+                [$0, resolved.viewerCommandByShortcut[$0]?.rawValue ?? ""]
+            },
             sanitized: ShortcutCommands.sanitizeOverrides(input.overrides), probes: probes, assignments: assignments,
             events: events)
     }
@@ -166,11 +170,22 @@ struct ShortcutGoldenTests {
                     )
                     holder[shortcut] = command
                     if !ShortcutCommands.definition(command).fixed {
-                        #expect(resolved.commandByShortcut[shortcut] == command, "\(shortcut) runs \(command)")
+                        // The viewer's letters and arrows run only in the viewer; every other key anywhere.
+                        let viewers =
+                            ShortcutCommands.definition(command).group == .viewer
+                            && ShortcutCommands.isViewerOnlyKey(shortcut)
+                        let runs = viewers ? resolved.viewerCommandByShortcut : resolved.commandByShortcut
+                        #expect(runs[shortcut] == command, "\(shortcut) runs \(command)")
+                        #expect(resolved.viewerCommand(pressed: shortcut) == command, "\(shortcut) runs \(command)")
+                        if viewers {
+                            #expect(resolved.command(pressed: shortcut) == nil, "\(shortcut) is the viewer's")
+                        }
                     }
                 }
             }
-            for (shortcut, command) in resolved.commandByShortcut {
+            for (shortcut, command) in resolved.commandByShortcut.merging(
+                resolved.viewerCommandByShortcut, uniquingKeysWith: { a, _ in a })
+            {
                 #expect(resolved.bindings[command]?.contains(shortcut) == true, "\(shortcut) isn't \(command)'s")
             }
             let again = ShortcutCommands.resolve(ShortcutCommands.overrides(for: resolved.bindings))

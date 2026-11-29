@@ -63,6 +63,10 @@ public enum ShortcutSettingsText {
         case .closePane: "Closes the tab when it has one pane."
         case .closeTab: "Closes the tab with both its panes."
         case .duplicatePane: "Opens a copy of this pane beside it, in place of the other pane if there is one."
+        case .nextViewerFile, .previousViewerFile: "Text being edited keeps the arrows for its caret."
+        case .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerCompare,
+            .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft:
+            "A letter on its own is the viewer’s only while it has the keyboard; the list still filters by it."
         default: nil
         }
     }
@@ -106,6 +110,8 @@ public enum ShortcutSettingsText {
                     + "\(add) to use it for \(label(id))."
             }
             return "Typing \(keys) in the list filters it. \(add) to use it as \(tagKey ? "a tag key" : "a shortcut")."
+        case .needsModifier where ShortcutCommands.definition(id).group == .viewer:
+            return "The viewer moves within a file with \(keys). Add ⌘, ⌃ or ⌥ to use it as a shortcut."
         case .needsModifier: return "The list already uses \(keys). Add ⌘, ⌃ or ⌥ to use it as a shortcut."
         case .fixedCommand(let command): return "\(keys) is always \(label(command)). Choose another key."
         case .cancelsDialogs: return "\(keys) cancels dialogs, as Esc does. Choose another key."

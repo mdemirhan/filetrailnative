@@ -1,0 +1,109 @@
+// The viewer's picture tools, what the app keeps of them, and their keys of the viewer's own
+import Foundation
+import Testing
+
+@testable import FTFoundation
+
+@Suite struct PictureToolsTests {
+    // The filmstrip shows at first; the histogram, the warnings and the info don't. Compare isn't kept.
+    @Test func theFilmstripShowsAtFirstAndTheRestDont() {
+        let shown = TextViewerSettings().pictureTools
+        #expect(shown.filmstrip && !shown.histogram && !shown.exposureWarnings && !shown.info)
+        #expect(!shown[.compare])
+        var changed = shown
+        changed[.compare] = true
+        #expect(changed == shown)
+        changed[.histogram] = true
+        #expect(changed.histogram && changed[.histogram])
+        #expect(TextViewerSettings().rawFiles == .embeddedThenRaw)
+    }
+
+    // Saved and read back; what isn't understood takes its default.
+    @Test func theToolsAndTheRawSettingAreSavedAndReadBack() throws {
+        var settings = TextViewerSettings()
+        settings.pictureTools.histogram = true
+        settings.pictureTools.filmstrip = false
+        settings.rawFiles = .rawOnly
+        let saved = try JSONDecoder().decode(JSONNode.self, from: JSONEncoder().encode(settings))
+        #expect(TextViewerSettings.sanitize(saved) == settings)
+        let odd = JSONNode.object([
+            "pictureTools": .object(["histogram": .string("yes"), "info": .bool(true), "compare": .bool(true)]),
+            "rawFiles": .string("sometimes"),
+        ])
+        let read = TextViewerSettings.sanitize(odd)
+        #expect(read.pictureTools.info && !read.pictureTools.histogram && read.pictureTools.filmstrip)
+        #expect(read.rawFiles == .embeddedThenRaw)
+    }
+
+    @Test func eachToolHasItsNameSymbolAndCommand() {
+        #expect(Set(PictureTool.allCases.map(\.command)).count == PictureTool.allCases.count)
+        for tool in PictureTool.allCases {
+            #expect(ShortcutCommands.definition(tool.command).group == .viewer)
+            #expect(ShortcutCommands.definition(tool.command).label == tool.label)
+            #expect(!tool.symbol.isEmpty)
+        }
+        #expect(RawFilesShow.embeddedThenRaw.showsEmbedded && RawFilesShow.embeddedThenRaw.rendersRaw)
+        #expect(RawFilesShow.embeddedOnly.showsEmbedded && !RawFilesShow.embeddedOnly.rendersRaw)
+        #expect(!RawFilesShow.rawOnly.showsEmbedded && RawFilesShow.rawOnly.rendersRaw)
+    }
+
+    @Test func theBackgroundBehindPicturesIsTheWindowsAtFirst() throws {
+        #expect(AppPreferences.defaults().pictureBackground == .window)
+        #expect(PictureBackground.allCases == [.window, .neutralGrey, .black])
+        let defaults = AppPreferences.defaults()
+        let saved = PreferencesSanitizer.sanitize(.object(["pictureBackground": .string("black")]), defaults: defaults)
+        #expect(saved.pictureBackground == .black)
+        let odd = PreferencesSanitizer.sanitize(.object(["pictureBackground": .string("pink")]), defaults: defaults)
+        #expect(odd.pictureBackground == .window)
+    }
+
+    // The viewer's tools have plain letters and ← → as keys, which no other command can have: the list types them.
+    @Test func theViewersLettersAndArrowsAreItsOwn() {
+        let resolved = ShortcutCommands.defaultResolved
+        #expect(resolved.viewerCommand(pressed: "Z") == .viewerZoom)
+        #expect(resolved.viewerCommand(pressed: "J") == .viewerRawPreview)
+        #expect(resolved.viewerCommand(pressed: "H") == .viewerHistogram)
+        #expect(resolved.viewerCommand(pressed: "E") == .viewerExposureWarnings)
+        #expect(resolved.viewerCommand(pressed: "I") == .viewerInfo)
+        #expect(resolved.viewerCommand(pressed: "C") == .viewerCompare)
+        #expect(resolved.viewerCommand(pressed: "R") == .viewerRotateRight)
+        #expect(resolved.viewerCommand(pressed: "Shift+R") == .viewerRotateLeft)
+        #expect(resolved.viewerCommand(pressed: "Right") == .nextViewerFile)
+        #expect(resolved.viewerCommand(pressed: "Left") == .previousViewerFile)
+        #expect(resolved.viewerCommand(pressed: "Cmd+Option+]") == .nextViewerFile)
+        #expect(resolved.viewerCommand(pressed: "Cmd+S") == .saveViewerFile)
+        // The list, the tree and the window never see them as commands: a letter typed filters the list.
+        for key in ["Z", "J", "H", "E", "I", "C", "R", "Shift+R", "Right", "Left"] {
+            #expect(resolved.command(pressed: key) == nil, "\(key)")
+        }
+        // Settings says so under them.
+        #expect(
+            ShortcutSettingsText.hint(.viewerZoom, returnKeyAction: .rename)?.contains("list still filters") == true)
+        #expect(ShortcutSettingsText.hint(.nextViewerFile, returnKeyAction: .rename) != nil)
+        // ⌥← and ⌥→ are free for the file's own sideways movement, and for the tag keys.
+        #expect(resolved.viewerCommand(pressed: "Option+Right") == nil)
+        #expect(resolved.viewerCommand(pressed: "Option+Left") == nil)
+    }
+
+    // Settings → Shortcuts gives a viewer command a letter or an arrow on its own; never another command, and never
+    // Space or ↑ ↓, which move within a file.
+    @Test func aViewerCommandMayBeGivenALetterOnItsOwn() {
+        let bindings = ShortcutCommands.defaultResolved.bindings
+        #expect(ShortcutCommands.checkAssignment(bindings, .viewerFilmstrip, "F") == .ok)
+        #expect(ShortcutCommands.checkAssignment(bindings, .viewerFilmstrip, "Shift+F") == .ok)
+        #expect(ShortcutCommands.checkAssignment(bindings, .viewerFilmstrip, "Z") == .conflict(.viewerZoom))
+        #expect(ShortcutCommands.checkAssignment(bindings, .viewerFilmstrip, "Up") == .refused(.needsModifier))
+        #expect(
+            ShortcutCommands.checkAssignment(bindings, .viewerFilmstrip, "Space") == .refused(.needsCommandOrControl))
+        #expect(ShortcutCommands.checkAssignment(bindings, .newTab, "F") == .refused(.needsCommandOrControl))
+        #expect(ShortcutCommands.checkAssignment(bindings, .newTab, "Right") == .refused(.needsModifier))
+        // Saved, a letter stays the viewer's alone.
+        let saved = ShortcutCommands.resolve(["viewerFilmstrip": ["F"], "newTab": ["G"]])
+        #expect(saved.bindings[.viewerFilmstrip] == ["F"])
+        #expect(saved.viewerCommand(pressed: "F") == .viewerFilmstrip && saved.command(pressed: "F") == nil)
+        #expect(saved.bindings[.newTab]?.contains("G") == false)
+        #expect(
+            ShortcutSettingsText.refusal(.needsModifier, "Up", for: .viewerFilmstrip)
+                == "The viewer moves within a file with ↑. Add ⌘, ⌃ or ⌥ to use it as a shortcut.")
+    }
+}

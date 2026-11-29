@@ -1,17 +1,36 @@
 import AppKit
+import FTFoundation
 
 /// A picture the viewer shows, in the middle of the pane: shrunk to fit as it opens and never enlarged, then zoomed in
 /// and out, at its actual size (its pixels as points, as a browser shows it) or fitted to the pane, enlarged if small.
-/// The arrows glide a picture larger than the pane.
+/// The arrows glide a picture larger than the pane; a click zooms to 100% at the point clicked and back, and a drag
+/// moves a picture larger than the pane. It is drawn by layers from pictures made off the main thread: the picture
+/// at the screen's size, a part at its own pixels over it once zoomed past that, and the exposure warnings over both,
+/// all turned together as the picture is rotated for viewing.
 final class ViewerImageView: NSScrollView {
     /// The scale changed: the menus and the pane's bottom bar say so.
     var onChange: () -> Void = {}
-    private let picture = ViewerPictureView()
+    /// The scale or the place shown changed, by anything: a picture compared beside it follows.
+    var onViewChange: () -> Void = {}
+    /// The scale and the place have rested a moment: the part shown may be made at its own pixels.
+    var onSettled: () -> Void = {}
+    private let canvas = PictureCanvas()
     private lazy var keyScroller = ViewerKeyScroller { [weak self] in self }
     /// How the picture is sized: to fit as it opens (never enlarged), to fit (enlarged too), or a scale chosen.
     private(set) var fit = Fit.opening
-    /// The picture's size in pixels, drawn as so many points at 100%.
+    /// The picture's size in pixels, upright: drawn as so many points at 100%.
     private(set) var pixelSize = NSSize.zero
+    /// How the picture is turned on screen; nothing is written to the file.
+    var rotation = PictureRotation() {
+        didSet {
+            guard rotation != oldValue else { return }
+            layOutCanvas()
+            if fit != .none { refit() }
+            onChange()
+            viewChanged()
+        }
+    }
+    private var settleWork: DispatchWorkItem?
 
     enum Fit: Equatable { case opening, fit, none }
 
@@ -19,13 +38,16 @@ final class ViewerImageView: NSScrollView {
     private static let margin: CGFloat = 16
     static let scales: ClosedRange<CGFloat> = 0.02...16
     static let step: CGFloat = 1.25
+    /// How long the scale and the place rest before the part shown is made at its own pixels.
+    static let settleDelay: TimeInterval = 0.15
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         contentView = CenteringClipView()
-        documentView = picture
+        documentView = canvas
         drawsBackground = false
         contentView.drawsBackground = false
+        contentView.postsBoundsChangedNotifications = true
         hasVerticalScroller = true
         hasHorizontalScroller = true
         autohidesScrollers = true
@@ -34,32 +56,41 @@ final class ViewerImageView: NSScrollView {
         allowsMagnification = true
         minMagnification = Self.scales.lowerBound
         maxMagnification = Self.scales.upperBound
-        picture.imageScaling = .scaleAxesIndependently
-        picture.focusRingType = .none
-        picture.setAccessibilityIdentifier("textViewer.image")
-        picture.onKey = { [weak self] event in self?.key(event) ?? false }
-        NotificationCenter.default.addObserver(
+        canvas.focusRingType = .none
+        canvas.setAccessibilityIdentifier("textViewer.image")
+        canvas.onKey = { [weak self] event in self?.key(event) ?? false }
+        canvas.onClick = { [weak self] point in self?.zoomToggle(at: point) }
+        canvas.onDrag = { [weak self] delta in self?.drag(by: delta) }
+        canvas.canDrag = { [weak self] in self?.isLargerThanPane ?? false }
+        let center = NotificationCenter.default
+        center.addObserver(
             self, selector: #selector(pinched), name: NSScrollView.didEndLiveMagnifyNotification, object: self)
+        center.addObserver(
+            self, selector: #selector(boundsChanged), name: NSView.boundsDidChangeNotification, object: contentView)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     /// What takes the keyboard.
-    var keyboardView: NSView { picture }
+    var keyboardView: NSView { canvas }
 
-    var image: NSImage? {
-        get { picture.image }
-        set {
-            picture.image = newValue
-            pixelSize = newValue.map(Self.pixels) ?? .zero
-            picture.frame = NSRect(origin: .zero, size: pixelSize)
-        }
-    }
+    /// The picture drawn now, at the screen's size; nil with none.
+    var image: CGImage? { canvas.picture?.image }
 
-    /// Shows `image` as it opens, or at `kept`, the zoom the picture before it had.
-    func show(_ image: NSImage?, kept: Fit, scale: CGFloat) {
+    /// The picture's pixels on screen, upright and turned as it is.
+    private var shownSize: NSSize { rotation.turned(pixelSize) }
+
+    /// Shows `picture`, `pixelSize` pixels upright, as it opens, or at `kept`, the zoom the picture before it had; the
+    /// rotation goes back upright.
+    func show(_ picture: DecodedPicture?, pixelSize: NSSize, kept: Fit, scale: CGFloat) {
         keyScroller.stop()
-        self.image = image
+        canvas.stopAnimating()
+        canvas.picture = picture
+        canvas.setDetail(nil, rect: .zero)
+        canvas.marks = nil
+        self.pixelSize = picture == nil ? .zero : pixelSize
+        rotation = PictureRotation()
+        layOutCanvas()
         fit = kept
         if kept == .none {
             set(scale)
@@ -69,11 +100,34 @@ final class ViewerImageView: NSScrollView {
         onChange()
     }
 
-    /// The largest of its representations' pixels, as a photo with a resolution of its own has fewer points than pixels.
-    private static func pixels(_ image: NSImage) -> NSSize {
-        let reps = image.representations.filter { $0.pixelsWide > 0 && $0.pixelsHigh > 0 }
-        guard let largest = reps.max(by: { $0.pixelsWide < $1.pixelsWide }) else { return image.size }
-        return NSSize(width: largest.pixelsWide, height: largest.pixelsHigh)
+    /// The same picture made better (a RAW rendered after its embedded JPEG): drawn in place, its zoom and place kept.
+    func replace(_ picture: DecodedPicture) {
+        canvas.picture = picture
+    }
+
+    /// Plays an animation (a GIF) in place of the still picture, frame after frame, until another picture shows.
+    func animate(_ url: URL) {
+        canvas.animate(url)
+    }
+
+    /// The part `rect` of the picture (in its upright pixels) made at its own pixels, drawn over the picture; nil
+    /// takes it away.
+    func setDetail(_ picture: DecodedPicture?, rect: CGRect) {
+        canvas.setDetail(picture, rect: rect)
+    }
+
+    /// The part made at its own pixels, if any.
+    var detailRect: CGRect? { canvas.detailRect }
+
+    /// The exposure warnings over the picture, the picture's shape; nil takes them away.
+    var marks: CGImage? {
+        get { canvas.marks }
+        set { canvas.marks = newValue }
+    }
+
+    private func layOutCanvas() {
+        canvas.frame = NSRect(origin: .zero, size: shownSize)
+        canvas.layOut(pixelSize: pixelSize, rotation: rotation)
     }
 
     // MARK: Zoom
@@ -84,13 +138,20 @@ final class ViewerImageView: NSScrollView {
     var isActualSize: Bool { abs(scale - 1) < 0.001 }
     var fits: Bool { fit == .fit && abs(scale - fitScale) < 0.001 }
 
+    /// Whether the picture is larger than the pane at its scale, so it moves.
+    var isLargerThanPane: Bool {
+        let room = contentView.bounds.size
+        return shownSize.width > room.width + 0.5 || shownSize.height > room.height + 0.5
+    }
+
     /// The scale at which the whole picture is in the pane, its margin around it.
     private var fitScale: CGFloat {
-        guard pixelSize.width > 0, pixelSize.height > 0 else { return 1 }
+        let size = shownSize
+        guard size.width > 0, size.height > 0 else { return 1 }
         let room = NSSize(width: bounds.width - 2 * Self.margin, height: bounds.height - 2 * Self.margin)
         guard room.width > 0, room.height > 0 else { return 1 }
         return min(
-            max(min(room.width / pixelSize.width, room.height / pixelSize.height), Self.scales.lowerBound),
+            max(min(room.width / size.width, room.height / size.height), Self.scales.lowerBound),
             Self.scales.upperBound)
     }
 
@@ -101,6 +162,20 @@ final class ViewerImageView: NSScrollView {
     func fitToPane() {
         fit = .fit
         refit()
+        onChange()
+    }
+
+    /// Z, and a click: 100%, at the point clicked (in the picture's points) or at the middle of what shows; at 100%
+    /// already, the picture fits the pane again.
+    func zoomToggle(at point: NSPoint? = nil) {
+        guard image != nil else { return }
+        if isActualSize {
+            fitToPane()
+            return
+        }
+        let visible = contentView.bounds
+        fit = .none
+        setMagnification(1, centeredAt: point ?? NSPoint(x: visible.midX, y: visible.midY))
         onChange()
     }
 
@@ -136,6 +211,54 @@ final class ViewerImageView: NSScrollView {
         onChange()
     }
 
+    @objc private func boundsChanged() { viewChanged() }
+
+    private func viewChanged() {
+        onViewChange()
+        settleWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.onSettled() }
+        settleWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.settleDelay, execute: work)
+    }
+
+    // MARK: Where it is
+
+    /// The part of the picture shown, in its upright pixels from the top left, whatever its turn.
+    var visiblePixelRect: CGRect {
+        let visible = contentView.bounds.intersection(canvas.bounds)
+        guard !visible.isEmpty else { return .zero }
+        return canvas.uprightRect(of: visible, pixelSize: pixelSize, rotation: rotation)
+    }
+
+    /// The scale and the middle of what shows, as a share of the picture's width and height: where a picture of
+    /// another size is shown the same way.
+    var place: (scale: CGFloat, middle: CGPoint) {
+        let visible = contentView.bounds
+        let size = canvas.bounds.size
+        guard size.width > 0, size.height > 0 else { return (scale, CGPoint(x: 0.5, y: 0.5)) }
+        return (scale, CGPoint(x: visible.midX / size.width, y: visible.midY / size.height))
+    }
+
+    /// Shows the picture at `place`'s scale with its middle where `place` says.
+    func show(place: (scale: CGFloat, middle: CGPoint)) {
+        fit = .none
+        magnification = min(max(place.scale, Self.scales.lowerBound), Self.scales.upperBound)
+        let size = canvas.bounds.size
+        let visible = contentView.bounds
+        let origin = NSPoint(
+            x: place.middle.x * size.width - visible.width / 2, y: place.middle.y * size.height - visible.height / 2)
+        let next = contentView.constrainBoundsRect(NSRect(origin: origin, size: visible.size)).origin
+        contentView.scroll(to: next)
+        reflectScrolledClipView(contentView)
+        onChange()
+    }
+
+    /// Fits the picture as `other` is fitted, or not.
+    func fit(like other: ViewerImageView) {
+        fit = other.fit
+        refit()
+    }
+
     // MARK: Moving
 
     /// Moves the picture by `pages` of the pane's height, down or up (negative); false when it is all in the pane.
@@ -148,7 +271,7 @@ final class ViewerImageView: NSScrollView {
         let clip = contentView
         var bounds = clip.bounds
         bounds.origin.x += delta.x
-        bounds.origin.y += (picture.isFlipped ? 1 : -1) * delta.y
+        bounds.origin.y += (canvas.isFlipped ? 1 : -1) * delta.y
         let next = clip.constrainBoundsRect(bounds).origin
         guard next != clip.bounds.origin else { return false }
         clip.scroll(to: next)
@@ -156,37 +279,193 @@ final class ViewerImageView: NSScrollView {
         return true
     }
 
-    /// A plain arrow key: true when it glides the picture, as a web view's arrows do.
-    func arrowKeyDown(_ event: NSEvent) -> Bool { image != nil && keyScroller.keyDown(event) }
+    /// A drag moves the picture with the pointer: `delta` is in the window's points.
+    private func drag(by delta: NSSize) {
+        let scale = max(magnification, 0.0001)
+        _ = scroll(by: NSPoint(x: -delta.width / scale, y: delta.height / scale))
+    }
+
+    /// A plain arrow key: true when it glides the picture, as a web view's arrows do. `horizontal`: ← and → too.
+    func arrowKeyDown(_ event: NSEvent, horizontal: Bool = true) -> Bool {
+        image != nil && keyScroller.keyDown(event, horizontal: horizontal)
+    }
 
     func arrowKeyUp(_ event: NSEvent) { keyScroller.keyUp(event) }
 
+    /// An arrow held or let go moves the picture now.
+    var isGliding: Bool { keyScroller.isMoving }
+
     override func viewWillMove(toWindow newWindow: NSWindow?) {
-        if newWindow == nil { keyScroller.stop() }
+        if newWindow == nil {
+            keyScroller.stop()
+            canvas.stopAnimating()
+        }
         super.viewWillMove(toWindow: newWindow)
     }
 
-    /// The arrows glide a picture larger than the pane, Space and Shift-Space move it a page; Space is the picture's
-    /// even with nothing to move, never Quick Look's.
+    /// ↑ and ↓ glide a picture larger than the pane, Space and Shift-Space move it a page; Space is the picture's even
+    /// with nothing to move, never Quick Look's. ← and → are the viewer's, to step through the files.
     private func key(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         if event.charactersIgnoringModifiers == " ", flags.isEmpty || flags == .shift {
             _ = scroll(pages: flags.isEmpty ? 1 : -1)
             return true
         }
-        return arrowKeyDown(event)
+        return arrowKeyDown(event, horizontal: false)
     }
 }
 
-/// The picture itself, which takes the keyboard so the arrows reach it.
-private final class ViewerPictureView: NSImageView {
+/// The picture itself, drawn by its layers, which takes the keyboard so the arrows reach it; a click and a drag go to
+/// the view around it.
+private final class PictureCanvas: NSView {
     var onKey: (NSEvent) -> Bool = { _ in false }
+    var onClick: (NSPoint) -> Void = { _ in }
+    var onDrag: (NSSize) -> Void = { _ in }
+    var canDrag: () -> Bool = { false }
+    /// The picture upright, turned as the picture is; its contents are the picture at the screen's size.
+    private let pictureLayer = CALayer()
+    /// The part at its own pixels, over the picture.
+    private let detailLayer = CALayer()
+    /// The exposure warnings, over both.
+    private let marksLayer = CALayer()
+    private(set) var detailRect: CGRect?
+    private var pressedAt: NSPoint?
+    private var dragged = false
+    /// The animation playing, which stops once told.
+    private var animation: AnimationFlag?
+
+    /// Told when an animation is to stop; ImageIO's block reads it on the main queue before each frame.
+    private final class AnimationFlag: @unchecked Sendable {
+        var stopped = false
+    }
+
     override var acceptsFirstResponder: Bool { true }
     override var isFlipped: Bool { true }
+    override var wantsUpdateLayer: Bool { true }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .never
+        for layer in [pictureLayer, detailLayer, marksLayer] {
+            layer.contentsGravity = .resize
+            layer.minificationFilter = .trilinear
+            layer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(), "transform": NSNull()]
+        }
+        // The marks stay sharp, a block of color for each pixel marked, however far the picture is zoomed.
+        marksLayer.magnificationFilter = .nearest
+        pictureLayer.addSublayer(detailLayer)
+        pictureLayer.addSublayer(marksLayer)
+        layer?.addSublayer(pictureLayer)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    isolated deinit {
+        animation?.stopped = true
+    }
+
+    var picture: DecodedPicture? {
+        didSet {
+            pictureLayer.contents = picture?.image
+            pictureLayer.preferredDynamicRange = picture?.isHDR == true ? .high : .standard
+        }
+    }
+
+    var marks: CGImage? {
+        get { marksLayer.contents.map { $0 as! CGImage } }
+        set { marksLayer.contents = newValue }
+    }
+
+    func setDetail(_ picture: DecodedPicture?, rect: CGRect) {
+        detailLayer.contents = picture?.image
+        detailLayer.preferredDynamicRange = picture?.isHDR == true ? .high : .standard
+        detailLayer.frame = picture == nil ? .zero : rect
+        detailRect = picture == nil ? nil : rect
+    }
+
+    /// The layers at the picture's size, turned about its middle.
+    func layOut(pixelSize: CGSize, rotation: PictureRotation) {
+        pictureLayer.bounds = CGRect(origin: .zero, size: pixelSize)
+        pictureLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        pictureLayer.setAffineTransform(CGAffineTransform(rotationAngle: rotation.radians))
+        marksLayer.frame = pictureLayer.bounds
+        // The picture's own places are from its top left, as the parts made of it are.
+        pictureLayer.isGeometryFlipped = true
+    }
+
+    /// `rect` of the canvas, in the picture's upright pixels from its top left.
+    func uprightRect(of rect: CGRect, pixelSize: CGSize, rotation: PictureRotation) -> CGRect {
+        let (w, h) = (pixelSize.width, pixelSize.height)
+        switch rotation.quarters {
+        case 1: return CGRect(x: rect.minY, y: h - rect.maxX, width: rect.height, height: rect.width)
+        case 2: return CGRect(x: w - rect.maxX, y: h - rect.maxY, width: rect.width, height: rect.height)
+        case 3: return CGRect(x: w - rect.maxY, y: rect.minX, width: rect.height, height: rect.width)
+        default: return rect
+        }
+    }
+
+    /// Plays the frames of `url`, an animation, in the picture's place.
+    func animate(_ url: URL) {
+        stopAnimating()
+        let flag = AnimationFlag()
+        animation = flag
+        let layer = pictureLayer
+        CGAnimateImageAtURLWithBlock(url as CFURL, nil) { _, image, finish in
+            guard !flag.stopped else {
+                finish.pointee = true
+                return
+            }
+            layer.contents = image
+        }
+    }
+
+    func stopAnimating() {
+        animation?.stopped = true
+        animation = nil
+    }
 
     override func keyDown(with event: NSEvent) {
         if onKey(event) { return }
         super.keyDown(with: event)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        pressedAt = event.locationInWindow
+        dragged = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let pressedAt, canDrag() else { return }
+        let now = event.locationInWindow
+        if !dragged, hypot(now.x - pressedAt.x, now.y - pressedAt.y) < 3 { return }
+        dragged = true
+        NSCursor.closedHand.set()
+        onDrag(NSSize(width: now.x - pressedAt.x, height: now.y - pressedAt.y))
+        self.pressedAt = now
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        defer {
+            pressedAt = nil
+            dragged = false
+            window?.invalidateCursorRects(for: self)
+        }
+        guard pressedAt != nil, !dragged else { return }
+        onClick(convert(event.locationInWindow, from: nil))
+    }
+
+    override func resetCursorRects() {
+        if canDrag() { addCursorRect(visibleRect, cursor: .openHand) }
+    }
+
+    /// Copy: the picture as it shows.
+    @objc func copy(_ sender: Any?) {
+        guard let image = picture?.image else { return NSSound.beep() }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.writeObjects([NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))])
     }
 }
 

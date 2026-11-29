@@ -177,7 +177,8 @@ public enum CommandPalette {
         case .hideOthers: return .system(.hideOthers)
         case .quit: return .system(.quit)
         case .pageUp, .pageDown, .halfPageUp, .halfPageDown, .openSelectedItem, .saveViewerFile, .nextViewerFile,
-            .previousViewerFile:
+            .previousViewerFile, .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo,
+            .viewerCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft:
             return .windowKey(id)
         default:
             return AppCommand(rawValue: id.rawValue).map { .menuItem($0.rawValue) }

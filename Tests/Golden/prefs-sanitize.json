@@ -171,8 +171,11 @@
             "fontSize": 13,
             "wrapLines": true,
             "lineNumbers": true,
-            "opensForEditing": false
+            "opensForEditing": false,
+            "pictureTools": {"histogram": false, "exposureWarnings": false, "info": false, "filmstrip": true},
+            "rawFiles": "embeddedThenRaw"
           },
+          "pictureBackground": "window",
           "tabViews": [],
           "windowViews": [],
           "newTabViewID": null
@@ -404,8 +407,11 @@
             "fontSize": 13,
             "wrapLines": true,
             "lineNumbers": true,
-            "opensForEditing": false
+            "opensForEditing": false,
+            "pictureTools": {"histogram": false, "exposureWarnings": false, "info": false, "filmstrip": true},
+            "rawFiles": "embeddedThenRaw"
           },
+          "pictureBackground": "window",
           "tabViews": [],
           "windowViews": [],
           "newTabViewID": null

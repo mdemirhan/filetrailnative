@@ -67,6 +67,55 @@ struct ViewerHeaderLayoutTests {
         #expect(abs(try frame("textViewer.close", in: header).maxX - (260 - 12)) < 0.5)
     }
 
+    // Over a picture the bar shows the tools' symbols, in one group before the ⋯ menu, each key in its tooltip, and the
+    // RAW's badge after the name; a narrow bar leaves them out before the steps to the other files, and the ⋯ menu
+    // lists every tool for every file, dimmed where it doesn't apply.
+    @Test func thePicturesToolsSitBeforeTheMenuAndGoFirstFromANarrowBar() throws {
+        let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 900, height: ViewerHeaderView.height))
+        var picture = state("IMG_0001.CR3", 3, of: 40)
+        picture.isText = false
+        picture.pictureBar = .init(
+            on: [.filmstrip, .histogram], enabled: Set(PictureTool.allCases), badge: "Embedded JPEG", rendering: true)
+        picture.keys.tools = [.viewerHistogram: "H", .viewerCompare: "C"]
+        picture.tools = [
+            .viewerHistogram: .init(enabled: true, on: true), .viewerRawPreview: .init(enabled: true, on: false),
+        ]
+        header.update(picture)
+        header.layoutSubtreeIfNeeded()
+        let tools = try PictureTool.allCases.map { try frame("textViewer.tool.\($0.rawValue)", in: header) }
+        for (left, right) in zip(tools, tools.dropFirst()) { #expect(left.maxX + 4 == right.minX) }
+        #expect(try tools.last!.maxX <= frame("textViewer.menu", in: header).minX)
+        #expect(try frame("textViewer.name", in: header).maxX <= frame("textViewer.badge", in: header).minX)
+        let histogram = try #require(
+            header.subviews.first { $0.accessibilityIdentifier() == "textViewer.tool.histogram" } as? NSButton)
+        #expect(histogram.state == .on && histogram.toolTip == "Histogram (H)")
+        let menu = try #require(
+            (header.subviews.first { $0.accessibilityIdentifier() == "textViewer.menu" } as? NSPopUpButton)?.menu)
+        let titles = menu.items.map { $0.attributedTitle?.string ?? $0.title }
+        #expect(titles.contains("Histogram\tH") && titles.contains("Filmstrip"))
+        func item(_ title: String) -> NSMenuItem? {
+            menu.items.first { ($0.attributedTitle?.string ?? $0.title).hasPrefix(title) }
+        }
+        #expect(item("Compare")?.isEnabled == false)
+        #expect(item("Histogram")?.state == .on && item("Histogram")?.isEnabled == true)
+        #expect(item("Pictures")?.submenu?.items.map(\.title).contains("Embedded JPEG, Then RAW") == true)
+
+        header.setFrameSize(NSSize(width: 420, height: ViewerHeaderView.height))
+        header.layoutSubtreeIfNeeded()
+        #expect(try frame("textViewer.previous", in: header).width == 28)
+        #expect(header.subviews.first { $0.accessibilityIdentifier() == "textViewer.tool.histogram" }?.isHidden == true)
+
+        // Text keeps its quiet bar.
+        header.setFrameSize(NSSize(width: 900, height: ViewerHeaderView.height))
+        header.update(state("abc.txt", 0, of: 1))
+        header.layoutSubtreeIfNeeded()
+        #expect(
+            PictureTool.allCases.allSatisfy { tool in
+                header.subviews.first { $0.accessibilityIdentifier() == "textViewer.tool.\(tool.rawValue)" }?.isHidden
+                    == true
+            })
+    }
+
     @Test func theCloseButtonAsksTheViewerToClose() throws {
         let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 640, height: ViewerHeaderView.height))
         header.update(state("abc.txt", 0, of: 1))

@@ -5,7 +5,7 @@ import FTFoundation
 import PDFKit
 import UniformTypeIdentifiers
 
-/// A file as the viewer reads it. Unchecked for its picture and its PDF, which are made off the main actor and only read
+/// A file as the viewer reads it. Unchecked for its PDF, which is made off the main actor and only read
 /// on it.
 struct ViewerFile: @unchecked Sendable {
     enum Content: Sendable {
@@ -23,8 +23,8 @@ struct ViewerFile: @unchecked Sendable {
     let content: Content
     let modified: Date?
     let size: Int64
-    /// A picture's image, read with the file.
-    var image: NSImage?
+    /// A picture, which the viewer reads itself off the main thread (`ViewerPictures`), a RAW's embedded JPEG first.
+    var isPicture = false
     /// A PDF's pages, read with the file; none for one locked with a password, which Quick Look shows and asks for.
     var pdf: PDFDocument?
     /// A movie or a sound, which the viewer plays itself where the system can play it.
@@ -85,8 +85,8 @@ struct ViewerFile: @unchecked Sendable {
         {
             var picture = file(.other)
             picture.isPresentation = type.conforms(to: .presentation)
-            if type.conforms(to: .image), let image = NSImage(contentsOf: url), image.isValid {
-                picture.image = image
+            if type.conforms(to: .image) {
+                picture.isPicture = true
             } else if type.conforms(to: .pdf), let pdf = PDFDocument(url: url), !pdf.isLocked, pdf.pageCount > 0 {
                 picture.pdf = pdf
             } else if type.conforms(to: .audiovisualContent) {

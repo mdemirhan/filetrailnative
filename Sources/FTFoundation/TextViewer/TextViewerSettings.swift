@@ -1,7 +1,7 @@
 import Foundation
 
 /// The viewer's own look, one for the whole app: its appearance apart from the app's, a theme for each, the font size,
-/// and whether lines wrap and are numbered.
+/// and whether lines wrap and are numbered; and for pictures, the tools shown and what a RAW file shows.
 public struct TextViewerSettings: Codable, Equatable, Sendable {
     public var appearance: String
     public var lightTheme: String
@@ -11,6 +11,10 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
     public var lineNumbers: Bool
     /// A file opens to Edit rather than Read: the one chosen last.
     public var opensForEditing: Bool
+    /// The picture tools shown, as last turned on or off.
+    public var pictureTools: PictureToolsShown
+    /// What a camera's RAW file shows: its embedded JPEG, the RAW rendered, or the one then the other.
+    public var rawFiles: RawFilesShow
 
     public static let fontSizes: ClosedRange<Double> = 9...32
     public static let defaults = TextViewerSettings()
@@ -18,7 +22,8 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
     public init(
         appearance: TextViewerAppearance = .matchApp, lightTheme: String = TextViewerTheme.defaultLightID,
         darkTheme: String = TextViewerTheme.defaultDarkID, fontSize: Double = 13, wrapLines: Bool = true,
-        lineNumbers: Bool = true, opensForEditing: Bool = false
+        lineNumbers: Bool = true, opensForEditing: Bool = false, pictureTools: PictureToolsShown = PictureToolsShown(),
+        rawFiles: RawFilesShow = .embeddedThenRaw
     ) {
         self.appearance = appearance.rawValue
         self.lightTheme = lightTheme
@@ -27,6 +32,8 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
         self.wrapLines = wrapLines
         self.lineNumbers = lineNumbers
         self.opensForEditing = opensForEditing
+        self.pictureTools = pictureTools
+        self.rawFiles = rawFiles
     }
 
     public var viewerAppearance: TextViewerAppearance {
@@ -57,7 +64,9 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
             appearance: appearance, lightTheme: light ?? d.lightTheme, darkTheme: dark ?? d.darkTheme,
             fontSize: size ?? d.fontSize, wrapLines: record["wrapLines"]?.bool ?? d.wrapLines,
             lineNumbers: record["lineNumbers"]?.bool ?? d.lineNumbers,
-            opensForEditing: record["opensForEditing"]?.bool ?? d.opensForEditing)
+            opensForEditing: record["opensForEditing"]?.bool ?? d.opensForEditing,
+            pictureTools: PictureToolsShown.sanitize(record["pictureTools"]),
+            rawFiles: record["rawFiles"]?.string.flatMap(RawFilesShow.init(rawValue:)) ?? d.rawFiles)
     }
 }
 
