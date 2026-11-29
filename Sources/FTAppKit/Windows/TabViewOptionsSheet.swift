@@ -131,7 +131,28 @@ final class TabViewOptionsSheet: SavedViewSheet {
     private lazy var folderRow = keepRow("Folder", NSStackView(views: [folderPopUp, folderNote])) { [weak self] on in
         self?.changePane { $0.keepsFolder = on }
     }
-    private lazy var folderPage = page("", [(card([folderRow.view]), 0)])
+    private lazy var filtersBox: ClosureButton = {
+        let box = ClosureButton(checkboxWithTitle: "Filters") { [weak self] box in
+            self?.changePane { $0.keepsFilters = box.state == .on }
+        }
+        box.setAccessibilityIdentifier("tabViewOptions.keep.Filters")
+        return box
+    }()
+    private lazy var filtersDetail: NSTextField = {
+        let field = NSTextField(wrappingLabelWithString: "")
+        field.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        field.preferredMaxLayoutWidth = rowsWidth - 20
+        field.setAccessibilityIdentifier("tabViewOptions.filtersDetail")
+        return field
+    }()
+    private lazy var filtersRow: NSView = {
+        let lines = NSStackView(views: [filtersBox, indented(filtersDetail)])
+        lines.orientation = .vertical
+        lines.alignment = .leading
+        lines.spacing = 2
+        return row(lines, nil, height: 50)
+    }()
+    private lazy var folderPage = page("", [(card([folderRow.view, filtersRow]), 0)])
 
     // MARK: A pane's View
 
@@ -490,7 +511,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
     private func refreshFolder(_ pane: TabViewDraft.Pane) {
         if let line = folderPage.arrangedSubviews.first as? NSTextField {
             let pane = Self.paneWords(shownGroup)
-            Self.set(line, "The folder \(pane) goes to.")
+            Self.set(line, "The folder \(pane) goes to, and its filter bar.")
         }
         var paths = draft.foldersNow.map(\.path)
         var titles = draft.foldersNow.map { "\(NodePath.basename($0.path)) \u{2014} \($0.pane)" }
@@ -505,6 +526,14 @@ final class TabViewOptionsSheet: SavedViewSheet {
         Self.set(folderPopUp, hidden: !pane.keepsFolder)
         Self.set(folderNote, hidden: pane.keepsFolder)
         folderRow.show(kept: pane.keepsFolder, dims: false)
+        let filters: NSControl.StateValue = pane.keepsFilters ? .on : .off
+        if filtersBox.state != filters { filtersBox.state = filters }
+        let now = pane.filters.summary.capitalizedFirst
+        Self.set(
+            filtersDetail,
+            "The bar shown or hidden and what is chosen in it: \(now), "
+                + (editing && pane.keepsFilters ? "as saved." : "as this pane has it now."))
+        filtersDetail.textColor = pane.keepsFilters ? .secondaryLabelColor : .tertiaryLabelColor
     }
 
     private func refreshView(_ pane: TabViewDraft.Pane) {

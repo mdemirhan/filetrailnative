@@ -287,6 +287,7 @@ extension MainWindowController {
             let before = pane.shownOrder
             pane.takeTabViewSettings(paneKeeps.view, sizes: paneKeeps.sizes)
             if let results = paneKeeps.searchResults { pane.takeSearchResultsView(results) }
+            if let filters = paneKeeps.filters { pane.content.setPaneFilters(filters) }
             if let folder = paneKeeps.folder, DiskPath(folder) != DiskPath(pane.folderPath) || pane.folderLetGo {
                 // The view and columns now carried show as the folder arrives: arriving in a folder with no view of
                 // its own shows nothing new by itself.

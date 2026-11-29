@@ -575,10 +575,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// The active pane alone, as a new window starts from it: its pane is a new one, which starts with the filter
-    /// mode chosen last.
+    /// mode chosen last and no filters.
     var activePaneTab: OpenTabPreference {
         var tab = paneTab(activePane)
         tab.filterMode = nil
+        tab.filters = nil
         return tab
     }
 
@@ -593,7 +594,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             locationsExpanded: locationsExpanded, viewSizes: savedViewSizes(pane),
             filterMode: pane.content.folderFilterMode, groupBy: pane.groupBy, searchGroupBy: pane.searchGroupBy,
             groupReversed: pane.groupReversed, searchGroupReversed: pane.searchGroupReversed,
-            viewer: savedViewer(of: pane).flatMap { $0.mode == .inPlace ? $0 : nil })
+            viewer: savedViewer(of: pane).flatMap { $0.mode == .inPlace ? $0 : nil }, filters: pane.content.paneFilters)
     }
 
     /// The sizes a pane is saved with: its own, or for one not shown yet the app's as they are now, so a workspace
@@ -611,7 +612,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             foldersFirst: pane.foldersFirst, viewSizes: savedViewSizes(pane),
             filterMode: pane.content.folderFilterMode, groupBy: pane.groupBy, searchGroupBy: pane.searchGroupBy,
             groupReversed: pane.groupReversed, searchGroupReversed: pane.searchGroupReversed,
-            viewer: savedViewer(of: pane))
+            viewer: savedViewer(of: pane), filters: pane.content.paneFilters)
     }
 
     /// The tab as a new tab or a reopened one starts from it.
@@ -1553,6 +1554,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             sortBy: pane.shownSortBy, direction: pane.shownSortDirection, foldersFirst: pane.shownFoldersFirst,
             includeHidden: pane.includeHidden)
         content.setViewFilterMode(pane.startFilterMode ?? preferences.listFilterMatch)
+        if let filters = pane.startFilters { content.setPaneFilters(filters) }
         content.sizeShortcuts = sizeShortcuts
         content.setColumns(pane.columns(from: preferences))
         content.setMode(pane.shownMode)

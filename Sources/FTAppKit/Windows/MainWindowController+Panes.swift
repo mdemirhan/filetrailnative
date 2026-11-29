@@ -74,10 +74,11 @@ extension MainWindowController {
             start = startupTab(of: source, path: path)
         } else {
             // A pane opened on the active pane's own folder is a copy of it, as Duplicate Tab copies a tab: its view,
-            // order and sizes, its folder's filter mode, and its Back and Forward. What is typed (a filter, a search)
-            // and what is selected are left behind.
+            // order and sizes, its folder's filter mode, its filter bar, and its Back and Forward. What is typed (a
+            // name, a search) and what is selected are left behind.
             start = startupTab(of: source, path: source.shownFolderPath)
             start.filterMode = source.content.folderFilterMode
+            start.filters = source.content.paneFilters
             history = (source.navigationHistory.paths, source.navigationHistory.index)
         }
         // Hidden Files is the tab's: a pane opened again where it was takes it as the tab has it now.
@@ -124,7 +125,8 @@ extension MainWindowController {
             includeHidden: includeHidden, foldersFirst: saved.foldersFirst, favoritesExpanded: favoritesExpanded,
             locationsExpanded: locationsExpanded, viewSizes: saved.viewSizes, filterMode: saved.filterMode,
             groupBy: saved.groupBy ?? .none, searchGroupBy: saved.searchGroupBy ?? .none,
-            groupReversed: saved.groupReversed == true, searchGroupReversed: saved.searchGroupReversed == true)
+            groupReversed: saved.groupReversed == true, searchGroupReversed: saved.searchGroupReversed == true,
+            filters: saved.filters)
         let pane = addSecondPane(start: start, history: history)
         if let view { pane.carry(view) }
         if let viewer = saved.viewer { restoreViewer(viewer, in: pane) }

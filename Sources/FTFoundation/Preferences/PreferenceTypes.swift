@@ -749,6 +749,8 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
     public var searchGroupReversed: Bool?
     /// The file its first pane shows in place of its folder; nil for none, as in a file saved before the viewer.
     public var viewer: ViewerPreference?
+    /// Its first pane's filter bar, shown or not, and what is chosen in it; nil for a bar never shown and empty.
+    public var filters: PaneFilters?
 
     public init(
         path: String?, treeRootPath: String?, favoritePath: String?, viewMode: ExplorerViewMode,
@@ -757,7 +759,7 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
         secondPane: OpenPanePreference? = nil, activePane: Int? = nil, paneSplit: Double? = nil,
         viewSizes: PaneViewSizes? = nil, filterMode: NameMatchMode? = nil, groupBy: GroupByPreference? = nil,
         searchGroupBy: GroupByPreference? = nil, groupReversed: Bool = false, searchGroupReversed: Bool = false,
-        viewer: ViewerPreference? = nil
+        viewer: ViewerPreference? = nil, filters: PaneFilters? = nil
     ) {
         self.path = path
         self.treeRootPath = treeRootPath
@@ -780,10 +782,11 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
         self.groupReversed = self.groupBy != nil && groupReversed ? true : nil
         self.searchGroupReversed = self.searchGroupBy != nil && searchGroupReversed ? true : nil
         self.viewer = viewer
+        self.filters = filters?.isKept == true ? filters : nil
     }
 
     /// The tab with its active pane alone, as a new window starts from it: that pane's folder, view, order and sizes.
-    /// Its pane is a new one, which starts with the filter mode chosen last.
+    /// Its pane is a new one, which starts with the filter mode chosen last and no filters.
     public var activePaneAlone: OpenTabPreference {
         var alone = self
         if activePane == 1, let second = secondPane {
@@ -807,6 +810,7 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
         alone.activePane = nil
         alone.paneSplit = nil
         alone.filterMode = nil
+        alone.filters = nil
         return alone
     }
 }
@@ -833,13 +837,15 @@ public struct OpenPanePreference: Codable, Equatable, Sendable {
     public var searchGroupReversed: Bool?
     /// The file the pane shows in place of its folder, or follows in the other pane; nil for none.
     public var viewer: ViewerPreference?
+    /// The pane's filter bar, shown or not, and what is chosen in it; nil for a bar never shown and empty.
+    public var filters: PaneFilters?
 
     public init(
         path: String?, viewMode: ExplorerViewMode, searchViewMode: ExplorerViewMode, sortBy: SortByPreference,
         sortDirection: SortDirectionPreference, includeHidden: Bool, foldersFirst: Bool,
         viewSizes: PaneViewSizes? = nil, filterMode: NameMatchMode? = nil, groupBy: GroupByPreference? = nil,
         searchGroupBy: GroupByPreference? = nil, groupReversed: Bool = false, searchGroupReversed: Bool = false,
-        viewer: ViewerPreference? = nil
+        viewer: ViewerPreference? = nil, filters: PaneFilters? = nil
     ) {
         self.path = path
         self.viewMode = viewMode
@@ -855,6 +861,7 @@ public struct OpenPanePreference: Codable, Equatable, Sendable {
         self.groupReversed = self.groupBy != nil && groupReversed ? true : nil
         self.searchGroupReversed = self.searchGroupBy != nil && searchGroupReversed ? true : nil
         self.viewer = viewer
+        self.filters = filters?.isKept == true ? filters : nil
     }
 }
 

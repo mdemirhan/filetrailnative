@@ -23,8 +23,29 @@ public struct NameFilter: Codable, Equatable, Hashable, Sendable {
 }
 
 /// A group of the filter bar's menus.
-public enum FilterGroup: String, CaseIterable, Codable, Hashable, Sendable {
+/// Saved as a JSON object's keys, so `chosen` reads as `{"tags": [...]}`.
+public enum FilterGroup: String, CaseIterable, Codable, CodingKeyRepresentable, Hashable, Sendable {
     case tags, kind, date, fileExtension
+
+    /// What one value of the group is called in a count: "2 tags".
+    var countedWord: String {
+        switch self {
+        case .tags: "tag"
+        case .kind: "kind"
+        case .date: "date"
+        case .fileExtension: "extension"
+        }
+    }
+
+    /// The start every id of the group's values has.
+    var idPrefix: String {
+        switch self {
+        case .tags: "tag:"
+        case .kind: "kind:"
+        case .date: "date:"
+        case .fileExtension: "ext:"
+        }
+    }
 
     /// The menu's title while nothing in it is chosen.
     public var title: String {
@@ -62,9 +83,9 @@ public struct FilterValue: Hashable, Sendable {
     public static func tag(_ name: String) -> FilterValue {
         let key = name.lowercased()
         if let color = colorTagNames.firstIndex(where: { $0.lowercased() == key }) {
-            return FilterValue(id: "tag:" + key, title: name, rank: [2, Double(color)])
+            return FilterValue(id: FilterGroup.tags.idPrefix + key, title: name, rank: [2, Double(color)])
         }
-        return FilterValue(id: "tag:" + key, title: name, rank: [1])
+        return FilterValue(id: FilterGroup.tags.idPrefix + key, title: name, rank: [1])
     }
 
     /// Folders, first in the Kind menu.
@@ -73,7 +94,8 @@ public struct FilterValue: Hashable, Sendable {
     /// A file's kind, as Settings → Previews names its kinds and in its order.
     public static func kind(_ kind: PreviewKind) -> FilterValue {
         let position = PreviewKind.allCases.firstIndex(of: kind) ?? PreviewKind.allCases.count
-        return FilterValue(id: "kind:" + kind.rawValue, title: kind.label, rank: [1, Double(position)])
+        return FilterValue(
+            id: FilterGroup.kind.idPrefix + kind.rawValue, title: kind.label, rank: [1, Double(position)])
     }
 
     /// A date group, as Group By's (Today, Previous 7 Days, a month, a year): the newest first, no date last.
@@ -83,14 +105,17 @@ public struct FilterValue: Hashable, Sendable {
         case .number(let value): newest = -Double(value)
         case .text: newest = 0
         }
-        return FilterValue(id: "date:" + key.group.id, title: key.group.title, rank: [key.isLast ? 1 : 0, newest])
+        return FilterValue(
+            id: FilterGroup.date.idPrefix + key.group.id, title: key.group.title, rank: [key.isLast ? 1 : 0, newest])
     }
 
     /// A file's extension, A to Z, files without one last.
     public static func fileExtension(_ name: String) -> FilterValue {
-        guard !name.isEmpty else { return FilterValue(id: "ext:", title: "No Extension", rank: [1]) }
+        guard !name.isEmpty else {
+            return FilterValue(id: FilterGroup.fileExtension.idPrefix, title: "No Extension", rank: [1])
+        }
         let lowered = name.lowercased()
-        return FilterValue(id: "ext:" + lowered, title: lowered, rank: [0])
+        return FilterValue(id: FilterGroup.fileExtension.idPrefix + lowered, title: lowered, rank: [0])
     }
 }
 
@@ -159,6 +184,54 @@ public struct PaneFilters: Codable, Equatable, Sendable {
     public var hasChoices: Bool { !names.isEmpty || !chosen.isEmpty }
     /// The filters are shown and narrow the list.
     public var isFiltering: Bool { isShown && hasChoices }
+    /// Worth saving with the pane: shown, or with something chosen to bring back.
+    public var isKept: Bool { isShown || hasChoices }
+
+    /// At most this many names, and values in one menu, are read back from a saved file.
+    static let savedLimit = 100
+
+    /// What a tab view keeps of a pane's bar: any record read back, an empty hidden bar included, which a tab view
+    /// gives a pane to take its filters off.
+    static func keeps(_ value: JSONNode?) -> PaneFilters? {
+        guard value?.object != nil else { return nil }
+        return sanitize(value) ?? PaneFilters()
+    }
+
+    /// "shown, 1 name, 2 tags", "hidden": the bar as a tab view's summary and Tab View Options say it.
+    public var summary: String {
+        var parts: [String] = []
+        if !names.isEmpty { parts.append(ReviewCount.pluralize(names.count, "name")) }
+        for group in FilterGroup.allCases {
+            let count = chosenIDs(group).count
+            guard count > 0 else { continue }
+            parts.append(ReviewCount.pluralize(count, group.countedWord))
+        }
+        let shown = isShown ? "shown" : "hidden"
+        return ([shown] + parts).joined(separator: ", ")
+    }
+
+    /// A saved record read back, or nil for none or one not understood. A name without text and a value that isn't
+    /// its menu's are left out, the rest kept.
+    public static func sanitize(_ value: JSONNode?) -> PaneFilters? {
+        guard let record = value?.object else { return nil }
+        let names = (record["names"]?.array ?? []).prefix(savedLimit).compactMap { node -> NameFilter? in
+            guard let name = node.object, let text = name["text"]?.string, !text.isEmpty else { return nil }
+            let mode = name["mode"]?.string.flatMap(NameMatchMode.init(rawValue:)) ?? .fuzzy
+            return NameFilter(text: text, mode: mode, excludes: name["excludes"]?.bool ?? false)
+        }
+        var chosen: [FilterGroup: [String]] = [:]
+        for (key, node) in record["chosen"]?.object ?? [:] {
+            guard let group = FilterGroup(rawValue: key) else { continue }
+            var ids: [String] = []
+            for id in (node.array ?? []).compactMap(\.string) where id.hasPrefix(group.idPrefix) && !ids.contains(id) {
+                ids.append(id)
+                if ids.count == savedLimit { break }
+            }
+            chosen[group] = ids
+        }
+        let filters = PaneFilters(isShown: record["isShown"]?.bool ?? false, names: names, chosen: chosen)
+        return filters.isKept ? filters : nil
+    }
 
     public func chosenIDs(_ group: FilterGroup) -> [String] { chosen[group] ?? [] }
 

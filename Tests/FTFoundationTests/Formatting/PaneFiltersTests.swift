@@ -183,3 +183,93 @@ extension PaneFiltersTests {
         #expect(rows.map(\.count) == [0, 3, 0, 0])
     }
 }
+
+// Saved with a tab, a second pane and a tab view, and read back from a file that may be damaged.
+extension PaneFiltersTests {
+    private static func node(_ json: String) throws -> JSONNode {
+        try JSONDecoder().decode(JSONNode.self, from: Data(json.utf8))
+    }
+
+    @Test func theMenusAreSavedAsAnObject() throws {
+        var filters = PaneFilters(isShown: true)
+        filters.toggle(FilterValue.fileExtension("cr3").id, in: .fileExtension)
+        let json = String(decoding: try JSONEncoder().encode(filters), as: UTF8.self)
+        #expect(json.contains(#""chosen":{"fileExtension":["ext:cr3"]}"#))
+        #expect(PaneFilters.sanitize(try JSONDecoder().decode(JSONNode.self, from: Data(json.utf8))) == filters)
+    }
+
+    @Test func aDamagedRecordKeepsWhatMakesSense() throws {
+        let read = PaneFilters.sanitize(
+            try Self.node(
+                """
+                {"isShown": "yes", "names": [{"text": ""}, {"text": "img", "mode": "odd"}, 3,
+                 {"text": "copy", "mode": "contains", "excludes": true}],
+                 "chosen": {"tags": ["tag:green", "kind:pictures", "tag:green", 7], "colour": ["tag:red"],
+                 "kind": "kind:pictures"}}
+                """))
+        #expect(
+            read
+                == PaneFilters(
+                    isShown: false,
+                    names: [
+                        NameFilter(text: "img", mode: .fuzzy),
+                        NameFilter(text: "copy", mode: .contains, excludes: true),
+                    ],
+                    chosen: [.tags: ["tag:green"]]))
+        // Hidden with nothing chosen is nothing to keep; not a record is none.
+        #expect(PaneFilters.sanitize(try Self.node(#"{"isShown": false, "chosen": {"tags": []}}"#)) == nil)
+        #expect(PaneFilters.sanitize(try Self.node("[1]")) == nil)
+        // A tab view keeps an empty bar, to take a pane's filters off.
+        #expect(PaneFilters.keeps(try Self.node("{}")) == PaneFilters())
+        #expect(PaneFilters.keeps(nil) == nil)
+    }
+
+    @Test func aLongListIsReadBackOnlyInPart() throws {
+        let ids = (0..<150).map { "\"tag:t\($0)\"" }.joined(separator: ",")
+        let names = (0..<150).map { #"{"text": "n\#($0)"}"# }.joined(separator: ",")
+        let read = PaneFilters.sanitize(try Self.node(#"{"names": [\#(names)], "chosen": {"tags": [\#(ids)]}}"#))
+        #expect(read?.names.count == PaneFilters.savedLimit)
+        #expect(read?.chosenIDs(.tags).count == PaneFilters.savedLimit)
+    }
+
+    @Test func aSavedTabAndItsSecondPaneKeepTheirBars() throws {
+        var first = PaneFilters(isShown: true, names: [NameFilter(text: "scr", mode: .contains)])
+        first.toggle(FilterValue.kind(.pictures).id, in: .kind)
+        let second = PaneFilters(isShown: true)
+        let pane = OpenPanePreference(
+            path: "/Users/demo/Desk", viewMode: .details, searchViewMode: .details, sortBy: .name,
+            sortDirection: .asc, includeHidden: false, foldersFirst: true, filters: second)
+        let tab = OpenTabPreference(
+            path: "/Users/demo", treeRootPath: "/Users/demo", favoritePath: nil, viewMode: .details,
+            searchViewMode: .details, sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true,
+            favoritesExpanded: true, locationsExpanded: true, secondPane: pane, filters: first)
+        let read = PreferencesSanitizer.openTabs(
+            try JSONDecoder().decode(JSONNode.self, from: try JSONEncoder().encode([tab])), includeHidden: false,
+            foldersFirst: true, favoritesExpanded: true, locationsExpanded: true)
+        #expect(read.first?.filters == first)
+        #expect(read.first?.secondPane?.filters == second)
+        // A bar never shown and empty isn't written; a window from the tab starts without one.
+        let plain = OpenTabPreference(
+            path: "/Users/demo", treeRootPath: nil, favoritePath: nil, viewMode: .details, searchViewMode: .details,
+            sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: true,
+            locationsExpanded: true, filters: PaneFilters())
+        #expect(plain.filters == nil)
+        #expect(tab.activePaneAlone.filters == nil)
+    }
+
+    @Test func aTabViewKeepsTheBarWhole() throws {
+        var filters = PaneFilters(isShown: false)
+        filters.toggle(FilterValue.tag("Green").id, in: .tags)
+        let keeps = PaneKeeps(filters: filters)
+        #expect(!keeps.isEmpty)
+        let read = try JSONDecoder().decode(PaneKeeps.self, from: try JSONEncoder().encode(keeps))
+        #expect(read.filters == filters)
+        let emptyBar = try JSONEncoder().encode(PaneKeeps(filters: PaneFilters()))
+        let empty = try JSONDecoder().decode(PaneKeeps.self, from: emptyBar)
+        #expect(empty.filters == PaneFilters())
+        #expect(filters.summary == "hidden, 1 tag")
+        #expect(
+            PaneFilters(isShown: true, names: [NameFilter(text: "a", mode: .fuzzy)], chosen: [.date: ["date:today"]])
+                .summary == "shown, 1 name, 1 date")
+    }
+}

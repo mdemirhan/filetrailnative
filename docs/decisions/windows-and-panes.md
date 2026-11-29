@@ -142,6 +142,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     In Every View (Group By, Sort By, Folders First);
     and Each View's Options (Icon Size, Columns, Column Width, Previews at a Time, all of them whatever the view it starts in).
     Its Viewer has Opens the Viewer, Read or Edit and Follow, a part of its own so the View isn't the one long page (the owner, 2026-11-23).
+    Its Folder has the folder and Filters, the pane's filter bar kept whole: shown or hidden and what is chosen in it, an empty bar taking a pane's filters off.
     Every value starts at what the pane has now, or at what the tab view being edited keeps;
     Columns names the columns, "as this pane has them now" or "as saved".
     Replaced one column of cards that grew with each row, with a Left Pane / Right Pane switch, and a fifth row that showed only the size of the view chosen.

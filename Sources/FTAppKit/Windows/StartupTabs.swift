@@ -30,6 +30,8 @@ public struct StartupTab: Equatable, Sendable {
     public var searchGroupReversed = false
     /// The file its first pane shows in place of its folder.
     public var viewer: ViewerPreference? = nil
+    /// Its first pane's filter bar and what is chosen in it.
+    public var filters: PaneFilters? = nil
 
     /// The tab as it is saved between launches.
     public var openTab: OpenTabPreference {
@@ -40,7 +42,7 @@ public struct StartupTab: Equatable, Sendable {
             favoritesExpanded: favoritesExpanded, locationsExpanded: locationsExpanded, secondPane: secondPane,
             activePane: activePane, paneSplit: paneSplit, viewSizes: viewSizes, filterMode: filterMode,
             groupBy: groupBy, searchGroupBy: searchGroupBy, groupReversed: groupReversed,
-            searchGroupReversed: searchGroupReversed, viewer: viewer)
+            searchGroupReversed: searchGroupReversed, viewer: viewer, filters: filters)
     }
 }
 
@@ -79,6 +81,7 @@ public enum StartupTabs {
         start.groupReversed = tab.groupReversed == true
         start.searchGroupReversed = tab.searchGroupReversed == true
         start.viewer = tab.viewer
+        start.filters = tab.filters
         return start
     }
 
@@ -133,7 +136,8 @@ public enum StartupTabs {
             foldersFirst: second.foldersFirst, favoritesExpanded: tab.favoritesExpanded,
             locationsExpanded: tab.locationsExpanded, viewSizes: second.viewSizes, filterMode: second.filterMode,
             groupBy: second.groupBy ?? .none, searchGroupBy: second.searchGroupBy ?? .none,
-            groupReversed: second.groupReversed == true, searchGroupReversed: second.searchGroupReversed == true)
+            groupReversed: second.groupReversed == true, searchGroupReversed: second.searchGroupReversed == true,
+            filters: second.filters)
     }
 
     /// A tab saved on a favorite removed since opens as the folder it is, so a row is selected and the tree follows it.

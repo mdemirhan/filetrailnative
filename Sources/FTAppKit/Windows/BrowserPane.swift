@@ -193,6 +193,8 @@ final class BrowserPane {
     /// The filter mode the pane was saved with, which its list starts in; nil for a new pane, which starts with the
     /// mode chosen last.
     let startFilterMode: NameMatchMode?
+    /// The filter bar the pane was saved with, which it starts with; nil for none.
+    let startFilters: PaneFilters?
 
     init(
         tab startup: StartupTab, history: (paths: [String], index: Int)?, folderSizes: WindowFolderSizes,
@@ -218,6 +220,7 @@ final class BrowserPane {
         content.setSearchGroupReversed(searchGroupReversed)
         viewSizes = startup.viewSizes
         startFilterMode = startup.filterMode
+        startFilters = startup.filters
         if let history, history.paths.indices.contains(history.index) {
             navigationHistory = NavigationHistory(paths: history.paths, index: history.index)
         } else {

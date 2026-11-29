@@ -72,7 +72,7 @@ public enum PreferencesSanitizer {
                     groupBy: groupBy(pane["groupBy"]), searchGroupBy: groupBy(pane["searchGroupBy"]),
                     groupReversed: bool(pane, "groupReversed", false),
                     searchGroupReversed: bool(pane, "searchGroupReversed", false),
-                    viewer: ViewerPreference.sanitize(pane["viewer"]))
+                    viewer: ViewerPreference.sanitize(pane["viewer"]), filters: PaneFilters.sanitize(pane["filters"]))
             }
             let activePane = record["activePane"]?.number == 1 ? 1 : nil
             // Hidden Files is the tab's: a tab saved while each pane had its own takes its active pane's.
@@ -93,7 +93,8 @@ public enum PreferencesSanitizer {
                     groupBy: groupBy(record["groupBy"]), searchGroupBy: groupBy(record["searchGroupBy"]),
                     groupReversed: bool(record, "groupReversed", false),
                     searchGroupReversed: bool(record, "searchGroupReversed", false),
-                    viewer: ViewerPreference.sanitize(record["viewer"]).flatMap { $0.mode == .inPlace ? $0 : nil }))
+                    viewer: ViewerPreference.sanitize(record["viewer"]).flatMap { $0.mode == .inPlace ? $0 : nil },
+                    filters: PaneFilters.sanitize(record["filters"])))
             if tabs.count == AppPreferenceLimits.openTabsLimit {
                 break
             }

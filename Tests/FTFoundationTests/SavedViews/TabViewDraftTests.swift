@@ -191,3 +191,25 @@ struct TabViewDraftTests {
             ])
     }
 }
+
+extension TabViewDraftTests {
+    // The Filters row starts unchecked, showing the pane's bar now; checked, the bar is kept whole, and a tab view
+    // edited shows the bar it keeps.
+    @Test func theFiltersRowKeepsThePanesBarWhole() {
+        var state = Self.tab(["/a"])
+        var now = PaneFilters(isShown: true)
+        now.toggle(FilterValue.kind(.pictures).id, in: .kind)
+        state.panes[0].filters = now
+        var draft = TabViewDraft(tab: state, columnWidth: 1009)
+        #expect(!draft[.onePane].keepsFilters && draft[.onePane].filters == now)
+        #expect(draft.keeps.pane?.filters == nil)
+        draft[.onePane].keepsFilters = true
+        #expect(draft.keeps.pane?.filters == now)
+        #expect(SavedViewText.parts(draft.keeps).contains("filters shown, 1 kind"))
+
+        let saved = TabView(id: "t", name: "Saved", keeps: TabViewKeeps(pane: PaneKeeps(filters: PaneFilters())))
+        let edited = TabViewDraft(tab: state, columnWidth: 1009, editing: saved)
+        #expect(edited[.activePane].keepsFilters && edited[.activePane].filters == PaneFilters())
+        #expect(edited.keeps == saved.keeps)
+    }
+}

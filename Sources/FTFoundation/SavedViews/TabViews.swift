@@ -108,12 +108,14 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
     public var viewerEditing: Bool?
     /// How the pane shows search results, all of it or nothing.
     public var searchResults: SearchResultsKeeps?
+    /// The pane's filter bar, shown or hidden, and what is chosen in it, all of it or nothing.
+    public var filters: PaneFilters?
 
     /// The sizes `view` keeps, three together as a folder's view keeps them, are kept as `sizes` where it has none.
     public init(
         folder: String? = nil, view: FolderViewKeeps = FolderViewKeeps(), sizes: ViewSizesKeeps? = nil,
         opensViewer: Bool = false, viewerFollows: Bool? = nil,
-        viewerEditing: Bool? = nil, searchResults: SearchResultsKeeps? = nil
+        viewerEditing: Bool? = nil, searchResults: SearchResultsKeeps? = nil, filters: PaneFilters? = nil
     ) {
         self.folder = folder?.isEmpty == true ? nil : folder
         var view = view
@@ -125,6 +127,7 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
         self.viewerFollows = viewerFollows
         self.viewerEditing = viewerEditing
         self.searchResults = searchResults
+        self.filters = filters
     }
 
     /// The keys a file written before the viewer had rows of its own may have: `viewer`, with its Follow and Read or
@@ -144,13 +147,14 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
             opensViewer: viewer != nil || (try? container.decode(Bool.self, forKey: .opensViewer)) == true,
             viewerFollows: viewer?.follows ?? (try? container.decode(Bool.self, forKey: .viewerFollows)),
             viewerEditing: viewer?.editing ?? (try? container.decode(Bool.self, forKey: .viewerEditing)),
-            searchResults: viewer != nil ? nil : try? container.decode(SearchResultsKeeps.self, forKey: .searchResults))
+            searchResults: viewer != nil ? nil : try? container.decode(SearchResultsKeeps.self, forKey: .searchResults),
+            filters: PaneFilters.keeps(try? container.decode(JSONNode.self, forKey: .filters)))
     }
 
     /// Keeps nothing and changes nothing: not kept.
     public var isEmpty: Bool {
         folder == nil && view.isEmpty && sizes == nil && opensViewer == nil
-            && viewerFollows == nil && viewerEditing == nil && searchResults == nil
+            && viewerFollows == nil && viewerEditing == nil && searchResults == nil && filters == nil
     }
 
 }
@@ -301,10 +305,13 @@ public struct PaneState: Equatable, Sendable {
     public var viewerDefaults: PaneViewer
     /// How the pane shows search results now.
     public var searchResults: SearchResultsKeeps
+    /// Its filter bar now, shown or hidden, and what is chosen in it.
+    public var filters: PaneFilters
 
     public init(
         folder: String?, settings: FolderViewKeeps, viewer: PaneViewer? = nil, viewerInPlace: Bool = false,
-        viewerDefaults: PaneViewer = PaneViewer(), searchResults: SearchResultsKeeps = .defaults
+        viewerDefaults: PaneViewer = PaneViewer(), searchResults: SearchResultsKeeps = .defaults,
+        filters: PaneFilters = PaneFilters()
     ) {
         self.folder = folder
         self.settings = settings
@@ -312,6 +319,7 @@ public struct PaneState: Equatable, Sendable {
         self.viewerInPlace = viewerInPlace && viewer == nil
         self.viewerDefaults = viewerDefaults
         self.searchResults = searchResults
+        self.filters = filters
     }
 }
 

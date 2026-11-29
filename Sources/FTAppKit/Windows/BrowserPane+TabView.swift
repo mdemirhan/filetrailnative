@@ -34,7 +34,7 @@ extension BrowserPane {
         return PaneState(
             folder: folderLetGo ? nil : folderPath, settings: settings, viewer: viewer,
             viewerInPlace: self.viewer?.mode == .inPlace, viewerDefaults: viewerDefaults,
-            searchResults: searchResultsState)
+            searchResults: searchResultsState, filters: content.paneFilters)
     }
 
     /// How the pane shows search results now, whether they show or not.

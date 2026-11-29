@@ -143,11 +143,11 @@ extension ExplorerWindowlessTests {
             type("scr", left.content)
             tab.perform(.togglePinFilter)
 
-            let right = tab.openSecondPane(at: path)
+            let right = tab.openSecondPane(at: path + "/Projects")
             await arrived(right)
             harness.layout(tab)
             #expect(right.content.paneFilters == PaneFilters())
-            #expect(right.content.entries.count == 4)
+            #expect(right.content.entries.count == 3)
 
             tab.perform(.swapPanes)
             #expect(tab.panes.first === right)
@@ -159,6 +159,13 @@ extension ExplorerWindowlessTests {
             tab.focusPane(left)
             #expect(tab.menuState.filterBarShown)
             #expect(tab.canPerform(.clearFilters))
+
+            // A pane opened on the active pane's own folder is a copy of it, its bar included, as Duplicate Tab copies.
+            tab.activate(right)
+            tab.closePane()
+            let copy = tab.openSecondPane(at: path)
+            await arrived(copy)
+            #expect(copy.content.paneFilters == left.content.paneFilters)
         }
 
         // An item the bar hides that is to be shown (selected here) hides the bar's filters, kept; shown again, they
@@ -240,6 +247,60 @@ extension ExplorerWindowlessTests {
             #expect(tab.activePane.liveView?.paneFilters?.names.first?.text == "scr")
             let snapshot = tab.snapshot
             #expect(ExplorerTabs.newTab(from: snapshot).view?.paneFilters == nil)
+        }
+
+        // The bar is saved with its pane at quit, each pane's its own, and comes back as it was, before the folder is
+        // read (the file read back: `PaneFiltersTests`); a new window from the tab starts without one.
+        @Test func theBarIsKeptAtQuitWithEachPane() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let path = try desk(harness)
+            let tab = try await harness.open(path)
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            let right = tab.openSecondPane(at: path + "/Projects")
+            await arrived(right)
+            tab.activate(tab.panes[0])
+            type("scr", tab.content)
+            tab.perform(.togglePinFilter)
+            tab.panes[0].content.toggleFilterValue(FilterValue.kind(.pictures).id, in: .kind)
+            right.content.setFilterBarShown(true)
+
+            let saved = tab.openTab
+            #expect(saved.filters?.names.map(\.text) == ["scr"])
+            #expect(saved.filters?.chosenIDs(.kind) == [FilterValue.kind(.pictures).id])
+            #expect(saved.secondPane?.filters == PaneFilters(isShown: true))
+
+            let home = FileManager.default.homeDirectoryForCurrentUser.path
+            let relaunched = MainWindowController(tab: StartupTabs.startupTab(saved, homePath: home), frame: nil)
+            #expect(relaunched.panes[0].content.paneFilters == tab.panes[0].content.paneFilters)
+            #expect(relaunched.panes[1].content.paneFilters == PaneFilters(isShown: true))
+            #expect(tab.activePaneTab.filters == nil)
+        }
+
+        // A tab view keeps the bar whole: applied, it gives the pane its filters, or takes them off where it kept an
+        // empty, hidden bar. Tab View Options starts from the pane's bar.
+        @Test func aTabViewGivesThePaneItsBar() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open(try desk(harness))
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            var pictures = PaneFilters(isShown: true)
+            pictures.toggle(FilterValue.kind(.pictures).id, in: .kind)
+            tab.updatePreferences {
+                $0.tabViews = [
+                    TabView(id: "pictures", name: "Pictures", keeps: TabViewKeeps(pane: PaneKeeps(filters: pictures))),
+                    TabView(id: "none", name: "None", keeps: TabViewKeeps(pane: PaneKeeps(filters: PaneFilters()))),
+                ]
+            }
+            tab.applyTabView(id: "pictures")
+            #expect(tab.content.paneFilters == pictures)
+            #expect(await waitUntil { names(tab) == ["Screenshot 09.12.png", "Screenshot 10.02.png"] })
+            #expect(tab.activePane.tabViewState.filters == pictures)
+
+            tab.applyTabView(id: "none")
+            #expect(tab.content.paneFilters == PaneFilters())
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            #expect(!tab.content.container.filterBar.isShowingFilter)
         }
     }
 }

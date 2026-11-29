@@ -83,7 +83,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     One name shows by its text, several as "Names · 2"; each can match otherwise, keep the names it doesn't match, or be removed.
   - **Shown, the bar's filters apply in every folder the pane goes to; hidden, nothing filters and they are kept** (the owner, 2026-11-29: they came back empty, which lost a culling set to a key).
     Only Clear empties them. Typing brings a hidden bar back with them on.
-  - **Each pane has its own bar**, carried where a pane's view is (Duplicate Tab, Reopen Closed Tab, Swap Panes); a new tab or window starts without.
+  - **Each pane has its own bar**, carried where a pane's view is (Duplicate Tab, Reopen Closed Tab, Swap Panes, a pane opened as a copy of the active one), saved with its pane at quit, and kept whole by a tab view where its Folder part checks Filters; a new tab or window starts without.
   - **Showing an item the bar's filters hide** (Reveal, Go To a file, a paste, a rename) hides them, kept, and a toast says so.
   - Search results keep their own filter field; the bar is for folders.
   Replaced Pin Filter, which pinned the typed filter to its pane, showed every folder while pinned, and turned typing into type-to-select.

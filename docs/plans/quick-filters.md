@@ -18,7 +18,7 @@ It came out of making File Trail a good picture browser without a mode for it: c
 - **One line, giving way a step at a time** where the pane is narrow: the titles of the menus with nothing chosen, the count of items, values as counts, then the names and menus one at a time from the right end into a » menu, and how a name matches last.
 - **View ▸ Show Filters, ⇧⌘F**, and a funnel in the toolbar with no text.
   Show Last Search Results gives up ⇧⌘F and has no default key; it stays in the Go menu, the palette and Settings → Shortcuts.
-- **It is the pane's**: each pane has its own bar, shown or not, and its own choices, carried with the pane as its view is.
+- **It is the pane's**: each pane has its own bar, shown or not, and its own choices, carried with the pane as its view is, saved with it at quit, and kept by a tab view (Filters, in a pane's Folder part of Tab View Options).
 - **The bar at the foot of the list goes**, with its pin and ✕.
 
 ### The typed name

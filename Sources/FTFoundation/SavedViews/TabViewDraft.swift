@@ -36,6 +36,9 @@ public struct TabViewDraft: Equatable, Sendable {
         /// where checked.
         public var keepsSearchResults: Bool
         public var searchResults: SearchResultsKeeps
+        /// The pane's filter bar, as it is now or as the tab view being edited keeps it; kept whole where checked.
+        public var keepsFilters: Bool
+        public var filters: PaneFilters
 
         public init(state: PaneState, keeps: PaneKeeps?) {
             keepsFolder = keeps?.folder != nil
@@ -54,6 +57,8 @@ public struct TabViewDraft: Equatable, Sendable {
             keepsEditing = keeps?.viewerEditing != nil
             keepsSearchResults = keeps?.searchResults != nil
             searchResults = keeps?.searchResults ?? state.searchResults
+            keepsFilters = keeps?.filters != nil
+            filters = keeps?.filters ?? state.filters
         }
 
         /// What it keeps: the folder where checked, each setting and each view's size checked with its value, the
@@ -68,7 +73,7 @@ public struct TabViewDraft: Equatable, Sendable {
                 folder: keepsFolder ? folder : nil, view: view, sizes: sizes,
                 opensViewer: opensViewer, viewerFollows: keepsFollows ? viewer.follows : nil,
                 viewerEditing: keepsEditing ? viewer.editing : nil,
-                searchResults: keepsSearchResults ? searchResults : nil)
+                searchResults: keepsSearchResults ? searchResults : nil, filters: keepsFilters ? filters : nil)
         }
 
         /// Keep `setting` or not.
@@ -330,6 +335,7 @@ public enum SavedViewText {
         if view.columns != nil { parts.append(prefix + "columns") }
         for size in pane.sizes?.kept ?? [] { parts.append(prefix + sizeName(size)) }
         if let results = pane.searchResults { parts.append(prefix + "search view: " + results.summary) }
+        if let filters = pane.filters { parts.append(prefix + "filters " + filters.summary) }
         return parts
     }
 }
