@@ -317,23 +317,32 @@ extension ExplorerWindowlessTests {
 
         // MARK: On the pictures
 
-        // The format shows at the picture's top left only where the folder has more than one; the tags at its top
-        // right as dots.
+        // The format shows at the picture's top left only where the folder has pictures of more than one, and only on
+        // pictures: a document's page says what it is. The tags show at the top right as dots.
         @Test func theFormatShowsOnlyWhereTheFolderMixesFormatsAndTagsAreDots() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, _) = try await openPictures(harness, ["a.png", "b.png"], width: 300, height: 200)
             #expect(probe.previewItems.values.allSatisfy { $0.badge.isHidden })
             let folder = URL(fileURLWithPath: tab.content.folderPath)
+            try "notes".write(to: folder.appendingPathComponent("notes.txt"), atomically: true, encoding: .utf8)
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(
+                await waitUntil {
+                    probe.layout()
+                    return tab.content.entries.count == 3 && probe.previewItems["notes.txt"] != nil
+                })
+            #expect(probe.previewItems.values.allSatisfy { $0.badge.isHidden })
             try writePicture(folder.appendingPathComponent("c.jpg"), width: 300, height: 200)
             try FinderTags.write([FinderTag(name: "Red", color: .red)], to: folder.appendingPathComponent("a.png").path)
             tab.perform(.refreshOrApplySearchSort)
             #expect(
                 await waitUntil {
                     probe.layout()
-                    return tab.content.entries.count == 3 && probe.previewItems["c.jpg"]?.badge.isHidden == false
+                    return tab.content.entries.count == 4 && probe.previewItems["c.jpg"]?.badge.isHidden == false
                 })
             #expect(probe.previewItems["c.jpg"]?.badge.stringValue == "JPG")
             #expect(probe.previewItems["a.png"]?.badge.stringValue == "PNG")
+            #expect(probe.previewItems["notes.txt"]?.badge.isHidden == true)
             tab.content.tagsChanged([folder.appendingPathComponent("a.png").path])
             #expect(
                 await waitUntil {

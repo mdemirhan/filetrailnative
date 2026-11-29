@@ -281,6 +281,14 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { candidate.drawn != nil })
             #expect(!candidate.panel.isHidden && candidate.panel.caption.stringValue == "Candidate: 2.jpg")
             #expect(viewer.pictures.main.panel.caption.stringValue == "Select: 1.jpg")
+            // The bar names the candidate, which the arrows step, with its place among the folder's files.
+            func barSays(_ id: String) -> String? {
+                (identified("textViewer.\(id)", in: viewer.view).first as? NSTextField)?.stringValue
+            }
+            #expect(barSays("name") == "2.jpg")
+            let files = tab.viewableFiles(of: tab.activePane)
+            let place = try #require(files.firstIndex(of: real(harness, "2.jpg")))
+            #expect(barSays("position") == "\(place + 1) of \(files.count)")
 
             // → steps the candidate through the pictures, past the select and the text file.
             try arrow(right: true, in: tab)

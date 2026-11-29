@@ -1611,9 +1611,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     func refreshChrome() {
         guard isViewLoaded else { return }
+        // In Compare, the candidate: the file the arrows step, whose place among the folder's files the bar says; each
+        // panel says which is the select.
+        let name = comparePath.map(NodePath.basename) ?? fileName ?? (mode == .following ? "Nothing selected" : "")
         header.update(
             ViewerHeaderView.State(
-                name: fileName ?? (mode == .following ? "Nothing selected" : ""), mode: mode, isText: isText,
+                name: name, mode: mode, isText: isText,
                 isEditing: isEditing, isDirty: isDirty, hasPreview: isText && language.hasPreview,
                 showsPreview: showsPreview, languageID: language.id,
                 position: position.map { ViewerHeaderView.Position(index: $0.index, count: $0.count) },

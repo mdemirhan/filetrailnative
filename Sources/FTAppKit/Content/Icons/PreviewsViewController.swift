@@ -158,8 +158,7 @@ final class PreviewsViewController: IconViewController {
             ? PreviewCaptionText.details(
                 exposure: facts?.exposure, sizeBytes: entry.isDirectoryLike ? nil : host?.sizeBytes(of: entry),
                 pages: facts?.pages) : nil
-        let badge =
-            showsFormats && !entry.isDirectoryLike ? PreviewCaptionText.format(ofExtension: entry.fileExtension) : nil
+        let badge = showsFormats && isPicture(entry) ? PreviewCaptionText.format(ofExtension: entry.fileExtension) : nil
         return PreviewItemLook(
             picture: inItem(room), captionFrame: places.caption(ofItem: index).map(inItem),
             captionPlace: metrics.captionPlace, captions: metrics.caption, fills: fills,
@@ -258,17 +257,23 @@ final class PreviewsViewController: IconViewController {
     private weak var formatsListing: NSObject?
     private var formatsShown = false
 
-    /// Whether the pictures carry their format's badge: only where the folder has files of more than one format.
+    /// Whether the pictures carry their format's badge, to tell a RAW from a JPEG of the same shot: only where the
+    /// folder has pictures of more than one format. A document's page says what it is, and its preview's margins
+    /// would leave a badge beside it.
     private var showsFormats: Bool {
         if formatsListing === listing { return formatsShown }
         var formats = Set<String>()
-        for entry in entries where !entry.isDirectoryLike {
+        for entry in entries where isPicture(entry) {
             if let format = PreviewCaptionText.format(ofExtension: entry.fileExtension) { formats.insert(format) }
             if formats.count > 1 { break }
         }
         formatsListing = listing
         formatsShown = formats.count > 1
         return formatsShown
+    }
+
+    private func isPicture(_ entry: DirectoryEntry) -> Bool {
+        !entry.isDirectoryLike && PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture
     }
 
     // MARK: The background
