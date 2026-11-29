@@ -297,7 +297,8 @@ final class MetadataTableView: NSTableView {
 
 extension MainWindowController {
     /// The popover of every field of the picture at `path`, hung from `anchor` (the Info panel's All Metadata…). It is
-    /// read when asked for, off the main thread.
+    /// read when asked for, off the main thread, and opens only if the panel still describes the picture once it is
+    /// read: one opened for the item before would take the keyboard from the list that moved on.
     func showAllMetadata(_ path: String, from anchor: NSView) {
         // The place is taken now, in the window's content, which stays: the Info panel builds its rows again as the
         // item changes.
@@ -305,7 +306,7 @@ extension MainWindowController {
         let rect = anchor.convert(anchor.bounds, to: host)
         Task { @MainActor [weak self] in
             let metadata = await BlockingWork.run(qos: .userInitiated) { ImageMetadataReader.read(path) }
-            guard let self else { return }
+            guard let self, self.infoController?.metadataPath.map({ samePath($0, path) }) == true else { return }
             let popover = ImageMetadataPopover(path: path, metadata: metadata) { [weak self] text, what in
                 _ = self?.infoController?.actions.copy(text, what: what)
             }

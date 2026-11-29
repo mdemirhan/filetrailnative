@@ -10,8 +10,11 @@ public enum ImageMetadataReader {
         properties(path).map { ImageMetadata(properties: $0, dates: dates) }
     }
 
-    /// ImageIO's properties of the picture's first image, as plain values.
+    /// ImageIO's properties of the picture's first image, as plain values; nil for a file whose data is in iCloud only,
+    /// which reading would download.
     static func properties(_ path: String) -> [String: MetadataValue]? {
+        var info = stat()
+        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, options),
             CGImageSourceGetCount(source) > 0,

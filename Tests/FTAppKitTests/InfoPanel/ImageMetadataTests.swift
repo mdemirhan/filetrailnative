@@ -225,5 +225,35 @@ extension ExplorerWindowlessTests {
             board.releaseGlobally()
             await harness.close()
         }
+
+        // All Metadata… asked for a picture the panel no longer describes once it is read (the list moved on): no
+        // popover opens for it, to take the keyboard from the list.
+        @Test func allMetadataReadForAnItemNoLongerShownOpensNothing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let first = harness.folder.appending("DSCF0001.JPG").path
+            let second = harness.folder.appending("DSCF0002.JPG").path
+            for file in [first, second] {
+                #expect(
+                    TestPictures.write(
+                        file, type: "public.jpeg", width: 64, height: 48, properties: TestPictures.cameraProperties))
+            }
+            let tab = try await harness.open()
+            #expect(await waitUntil { tab.content.entries.contains { $0.name == "DSCF0002.JPG" } })
+            tab.perform(.toggleInfoPanel)
+            harness.layout(tab)
+            tab.content.select(paths: [second])
+            let root = try #require(tab.window?.contentView?.superview)
+            #expect(await waitUntil { tab.infoController?.metadataPath == second })
+            let anchor = try #require(findViews("infoPanel.allMetadata", in: root).first)
+            var made: [ImageMetadataPopover] = []
+            tab.shownMetadataPopover = { made.append($0) }
+            tab.showAllMetadata(first, from: anchor)
+            tab.showAllMetadata(second, from: anchor)
+            #expect(await waitUntil { !made.isEmpty })
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(made.map(\.path) == [second])
+            made.first?.close()
+            await harness.close()
+        }
     }
 }

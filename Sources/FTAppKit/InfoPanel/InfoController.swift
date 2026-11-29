@@ -85,7 +85,7 @@ final class InfoController {
     /// The items the panel describes, for the permissions popover its Sharing & Permissions title opens.
     private var permissionPaths: [String] = []
     /// The picture the panel describes, for the popover its All Metadata… opens.
-    private var metadataPath: String?
+    private(set) var metadataPath: String?
     let actions: InfoActions
     /// Whether Option is held as the Open With menu opens, which opens it as Always Open With: the keyboard's own
     /// state, replaceable so a test doesn't go by the keys someone is holding.
