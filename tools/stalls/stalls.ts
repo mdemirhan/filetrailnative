@@ -19,7 +19,7 @@ const views: Record<View, { viewMode: string; label: string }> = {
 const smallest = {
   iconSizes: { standard: 32, finder: 32 },
   compactListWidths: { standard: 160, finder: 160 },
-  previewSizes: { standard: 64, finder: 64 },
+  previewPointSizes: { standard: 64, finder: 64 },
   detailColumns: {
     modified: true, size: true, kind: true, created: true, added: true, lastOpened: false, permissions: false,
     tags: false,
@@ -132,7 +132,12 @@ function launchNumbers(events: Event[]): Numbers {
   return numbers;
 }
 
-function navigationNumbers(events: Event[], measured: Measured, report: any): Numbers {
+/** How many previews each view's queue makes at once, which its "previews" marks carry: the Icons view's
+ * (`ThumbnailLoadQueue.iconLoads`) and the Previews view's (`ThumbnailLoadQueue.maxConcurrentLoads`). A run's own view's
+ * queue says when its previews are all in; another's would say when another view's were. */
+const previewQueues: Partial<Record<string, number>> = { icons: 16, previews: 4 };
+
+function navigationNumbers(events: Event[], measured: Measured, report: any, view?: string): Numbers {
   const numbers: Numbers = {};
   const steps = events.filter((e) => e.ev === "step");
   const end = Math.max(0, ...events.map((e) => e.t)) + 1;
@@ -166,8 +171,11 @@ function navigationNumbers(events: Event[], measured: Measured, report: any): Nu
     blocks(events, step.t, next, prefix, numbers);
     if (name === "five keys at once" || name === "filter cleared") delete numbers[`${prefix} settled`];
     if (name === "first entry") {
-      // The view's previews: the last time its queue had none left.
-      const idle = events.filter((e) => e.ev === "previews" && e.t >= step.t && e.t < next);
+      // The view's previews: the last time its own queue had none left.
+      const queue = view === undefined ? undefined : previewQueues[view];
+      const idle = events.filter(
+        (e) => e.ev === "previews" && (queue === undefined || e.queue === queue) && e.t >= step.t && e.t < next,
+      );
       if (idle.length) numbers[`${prefix} previews in`] = round(idle[idle.length - 1].t - step.t);
     }
   }
@@ -202,7 +210,7 @@ function summarize(runsDir: string, out: string, against?: string) {
     for (const step of failed) console.error(`${run}: step ${step.index} (${step.step}) ${step.status}: ${step.message}`);
     const numbers = {
       ...launchNumbers(readLog(join(dir, "launch.jsonl"))),
-      ...navigationNumbers(readLog(join(dir, "navigation.jsonl")), measured, report),
+      ...navigationNumbers(readLog(join(dir, "navigation.jsonl")), measured, report, view),
     };
     const key = `${folder}\t${view}`;
     grouped.set(key, [...(grouped.get(key) ?? []), numbers]);

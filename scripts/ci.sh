@@ -455,7 +455,8 @@ elif [ "$summaries" -lt "$expected_summaries" ] && grep -q '^PASS test ' "$out";
     # Which one, and what ended it.
     if [ -z "$scope" ] && [ -d "$logs/bundles" ]; then
         for bundle_log in "$logs"/bundles/*.log; do
-            sed $'s/\x1b\\[[0-9;]*m//g' "$bundle_log" | grep -qE '^(✔|✘) Test run with' && continue
+            # Counted, not `grep -q`: under pipefail its early exit fails the pipe and would name a bundle that summed up.
+            [ "$(sed $'s/\x1b\\[[0-9;]*m//g' "$bundle_log" | grep -cE '^(✔|✘) Test run with')" -gt 0 ] && continue
             exit_log="${bundle_log%.log}.exit.txt"
             if [ -s "$exit_log" ]; then
                 echo "$(basename "${bundle_log%.log}") stopped before its summary; the calls that ended it: bundles/$(basename "$exit_log") in the kept logs" >>"$out"
