@@ -509,6 +509,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         } else {
             // The items that changed have their details read again, and those being read are read once more after.
             details.markChanged(changedPaths)
+            // A picture in iCloud only may have come down since: its date taken is asked for again, once.
+            datesTakenAskedThisListing.removeAll()
         }
         folderPath = path
         settle(.loaded)
@@ -2127,13 +2129,23 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             return created
         }
         let key = DiskPath(entry.path)
-        switch PreviewFactsCache.shared.facts(of: key, entry) {
-        case .some(let facts): return facts?.dateTaken ?? created
-        case .none:
+        switch PreviewFactsCache.shared.known(key, entry) {
+        case .read(let facts): return facts?.dateTaken ?? created
+        case .inCloudOnly:
+            // Its creation date for now; read again once a new listing may have brought it down, as Previews reads it,
+            // but once a listing, so the rows drawn again as dates come don't ask for it over and over.
+            if datesTakenAskedThisListing.insert(key).inserted { askDateTaken(key, entry) }
+            return created
+        case .unknown:
+            datesTakenAskedThisListing.insert(key)
             askDateTaken(key, entry)
             return nil
         }
     }
+
+    /// The pictures whose dates taken were asked for since the folder was last listed: one in iCloud only is asked for
+    /// again only after the next listing.
+    private var datesTakenAskedThisListing = Set<DiskPath>()
 
     /// The photos whose dates taken were asked for and aren't read yet, in the order they were asked (the rows on
     /// screen first): read off the main thread as one list, once the main loop turns, and their rows drawn again as
@@ -2167,6 +2179,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// Another folder: the dates asked for in the last one are no longer wanted, and their read stops.
     private func forgetDatesTakenWanted() {
+        datesTakenAskedThisListing.removeAll()
         guard !datesTakenWanted.isEmpty else { return }
         datesTakenWanted = [:]
         datesTakenOrder = []

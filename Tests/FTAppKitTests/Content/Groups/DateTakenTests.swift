@@ -98,5 +98,31 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.dateTaken(of: undated) == undated.listedCreatedAt })
             await harness.close()
         }
+
+        // A photo found in iCloud only shows its creation date and is read again after the next listing, once it may
+        // have come down; not each time its row is drawn meanwhile.
+        @Test func aPhotoInICloudOnlyIsReadAgainAfterTheNextListing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await open(harness, .viewAsDetails)
+            let photo = try #require(tab.content.entries.first { $0.name == "c.jpg" })
+            let key = DiskPath(photo.path)
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = .current
+            let taken = try #require(calendar.date(from: DateComponents(year: 2024, month: 5, day: 10, hour: 12)))
+            // Its date asked for this listing and read; then found in iCloud only, as a read finds a file evicted
+            // meanwhile: it isn't asked for again until the folder is listed again.
+            #expect(await waitUntil { tab.content.dateTaken(of: photo) == taken })
+            PreviewFactsCache.shared.keep(.inCloudOnly, of: key, stamp: PreviewFactsCache.Stamp(photo))
+            #expect(tab.content.dateTaken(of: photo) == photo.listedCreatedAt)
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(tab.content.dateTaken(of: photo) == photo.listedCreatedAt)
+            // Listed again (here by Refresh; a change on the disk lists it again too), it is read again.
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await waitUntil { !tab.isNavigating })
+            let listed = try #require(tab.content.entries.first { $0.name == "c.jpg" })
+            _ = tab.content.dateTaken(of: listed)
+            #expect(await waitUntil { tab.content.dateTaken(of: listed) == taken })
+            await harness.close()
+        }
     }
 }
