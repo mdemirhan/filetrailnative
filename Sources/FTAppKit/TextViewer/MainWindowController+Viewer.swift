@@ -58,7 +58,9 @@ extension MainWindowController {
         // In Compare the candidate steps through the folder's pictures; the select stays.
         if let candidate = viewer.comparePath {
             let pictures = folder.pictures
-            guard let index = folder.place(of: candidate, amongPictures: true), pictures.count > 1 else { return }
+            guard let index = folder.place(of: candidate, amongPictures: true), pictures.count > 1 else {
+                return NSSound.beep()
+            }
             var next = pictures[(index + step + pictures.count) % pictures.count]
             // Past the select, which is on the left already.
             if samePath(next, path) {
@@ -70,7 +72,9 @@ extension MainWindowController {
             return
         }
         let files = folder.files
-        guard let index = folder.place(of: path), files.count > 1 else { return }
+        // Nowhere to go (the only file, or the file shown is gone from its folder): the key beeps, as a key that can't
+        // act does.
+        guard let index = folder.place(of: path), files.count > 1 else { return NSSound.beep() }
         showInPlace(files[(index + step + files.count) % files.count], in: viewer, of: pane, forward: step > 0)
     }
 
