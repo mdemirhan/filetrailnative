@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// A command's place in the shortcut table.
 public struct ShortcutCommandDefinition: Sendable, Equatable {
@@ -258,8 +259,19 @@ public enum ShortcutCommands {
     /// `resolve` for overrides held as a dictionary.
     public static func resolve(_ overrides: ShortcutOverrides) -> ResolvedShortcuts {
         if overrides.isEmpty { return defaultResolved }
-        return resolve(.object(overrides.mapValues { .array($0.map(JSONNode.string)) }))
+        // Asked on every key press and by every menu and tooltip that names a key: the last table worked out is kept,
+        // as the keys change only in Settings.
+        if let last = lastResolved.withLock({ $0 }), last.overrides == overrides { return last.resolved }
+        let resolved = resolve(.object(overrides.mapValues { .array($0.map(JSONNode.string)) }))
+        lastResolved.withLock { $0 = (overrides, resolved) }
+        return resolved
     }
+
+    /// The last table worked out from changed keys, and those keys.
+    private static let lastResolved = OSAllocatedUnfairLock<
+        (overrides: ShortcutOverrides, resolved: ResolvedShortcuts)?
+    >(
+        initialState: nil)
 
     /// The shortcuts with nothing changed.
     public static let defaultResolved = resolve(JSONNode.object([:]))

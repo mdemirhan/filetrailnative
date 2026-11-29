@@ -1,3 +1,4 @@
+import FTTestSupport
 import Testing
 
 @testable import FTFoundation
@@ -539,5 +540,22 @@ struct ShortcutsTests {
             Shortcuts.fromKeyboardEvent(Self.keyEvent(key: "+", code: "BracketRight", meta: true)).flatMap {
                 keys[$0]
             } == .increaseSize)
+    }
+
+    // The table worked out from changed keys is kept while they stay the same, as it is asked on every key press: a
+    // thousand presses with a tag key set take no time to speak of, and a change of keys is followed at once.
+    @Test func changedKeysAreWorkedOutOnceWhileTheyStayTheSame() {
+        let overrides: ShortcutOverrides = ["newFolder": ["Cmd+Shift+N", "Cmd+D"]]
+        let first = ShortcutCommands.resolve(overrides)
+        #expect(first.bindings[.newFolder] == ["Cmd+Shift+N", "Cmd+D"])
+        let (same, seconds) = CPUTime.measureThread {
+            (0..<1_000).allSatisfy { _ in ShortcutCommands.resolve(overrides) == first }
+        }
+        #expect(same)
+        #expect(seconds < 0.1)
+        let changed = ShortcutCommands.resolve(["newFolder": ["Cmd+Shift+N"]])
+        #expect(changed.bindings[.newFolder] == ["Cmd+Shift+N"])
+        #expect(ShortcutCommands.resolve(overrides) == first)
+        #expect(ShortcutCommands.resolve([:]) == ShortcutCommands.defaultResolved)
     }
 }
