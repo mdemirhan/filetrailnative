@@ -418,6 +418,82 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // MARK: Page keys
+
+        // In Rows of mixed shapes, whose rows hold different numbers of pictures at heights of their own, a page key
+        // goes a page of rows on and the view scrolls by how far that row really is: the picture selected keeps its
+        // place on screen, down and back up.
+        @Test func aPageKeyKeepsTheSelectionInPlaceInRowsOfMixedShapes() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = try harness.makeFolder(named: "Mixed", files: 0)
+            let names = (0..<240).map { String(format: "%03d.png", $0) }
+            for (index, name) in names.enumerated() {
+                // Runs of wide pictures and of tall ones, of uneven lengths, so no two rows are alike.
+                let wide = (index / (3 + index % 4)) % 2 == 0
+                try writePicture(
+                    folder.appendingPathComponent(name), width: wide ? 600 : 200, height: wide ? 200 : 400)
+            }
+            let tab = try await harness.open(folder.path)
+            tab.perform(.viewAsPreviews)
+            let probe = GridProbe(tab: tab)
+            #expect(await waitUntil { tab.content.entries.count == names.count && probe.pane != nil })
+            harness.layout(tab)
+            probe.layout()
+            let previews = try #require(probe.pane as? PreviewsViewController)
+            #expect(
+                await waitUntil {
+                    probe.layout()
+                    return !previews.hasUnplacedShapes && previews.places.rows.count > 20
+                        && Set(previews.places.rows.dropLast().map(\.items.count)).count > 1
+                })
+            let rows = previews.places.rows
+            #expect(Set(rows.dropLast().map { Int($0.pictureHeight) }).count > 1)
+            let paths = tab.content.entries.map(\.path)
+            func onScreen(_ index: Int) throws -> Double {
+                let place = try #require(previews.places.place(ofItem: index))
+                return place.y - Double(previews.scroll.contentView.bounds.origin.y)
+            }
+            func lead() throws -> Int { try #require(tab.content.position(of: tab.content.selection.leadPath)) }
+            func top() -> Double { Double(previews.scroll.contentView.bounds.origin.y) }
+            // An item of a row well down, that row at the top of the screen.
+            let start = rows[10].items.lowerBound + 1
+            tab.content.select(paths: [paths[start]])
+            probe.layout()
+            previews.scrollClamped(to: NSPoint(x: 0, y: rows[10].top - 4))
+            probe.layout()
+            // The first page lands on the last row that shows whole, the view still.
+            let still = top()
+            probe.key("PageDown")
+            probe.layout()
+            let landed = try lead()
+            #expect((previews.places.row(ofItem: landed) ?? 0) > 11)
+            #expect(top() == still && previews.isWhollyInView(index: landed))
+            // The next goes a page of rows on, out of view, and the view follows it by as far as that row is.
+            let before = try onScreen(landed)
+            probe.key("PageDown")
+            probe.layout()
+            let down = try lead()
+            #expect(top() > still)
+            let after = try onScreen(down)
+            #expect(abs(after - before) < 1, "\(after) against \(before)")
+            // Up: the first page lands on the first row that shows whole, the next goes out of view above, and the
+            // view follows it, the selection in the same place.
+            probe.key("PageUp")
+            probe.layout()
+            let up = try lead()
+            let upAt = try onScreen(up)
+            let scrolled = top()
+            probe.key("PageUp")
+            probe.layout()
+            let back = try lead()
+            #expect((previews.places.row(ofItem: back) ?? .max) < (previews.places.row(ofItem: up) ?? 0))
+            #expect(top() < scrolled)
+            let backAt = try onScreen(back)
+            #expect(abs(backAt - upAt) < 1, "\(backAt) against \(upAt)")
+            #expect(previews.isWhollyInView(index: back))
+            await harness.close()
+        }
+
         // MARK: Shapes away from the screen
 
         // Shapes read for items far below the screen wait to be placed, and are placed once the wait is over; the

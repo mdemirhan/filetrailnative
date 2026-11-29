@@ -21,14 +21,20 @@ protocol LayoutNavigation: AnyObject {
     /// The layout of the groups, while a grid's items are grouped: a step by a line crosses from one group into the
     /// next. Nil while they aren't, and in the List, where groups change nothing of the keys.
     var groupNavigation: (any GroupNavigation)? { get }
-    /// The item `lines` lines on from `index`, where a page key goes in a view whose lines don't all hold as many
-    /// items; nil to go by `itemsPerLine`.
-    func item(lines: Int, from index: Int, forward: Bool) -> Int?
+    /// Where a page key of `size` goes from `index` in a view whose lines don't all hold as many items, or aren't all
+    /// as high: the item, and how far along the scroll its line is from the one left (less than nothing backward),
+    /// which the view scrolls by so the selection keeps its place on screen. Nil to go by `itemsPerLine` and
+    /// `pageGeometry`'s line.
+    func item(page size: SelectionNavigation.PageSize, from index: Int, forward: Bool) -> (
+        index: Int, distance: Double
+    )?
 }
 
 extension LayoutNavigation {
     var groupNavigation: (any GroupNavigation)? { nil }
-    func item(lines: Int, from index: Int, forward: Bool) -> Int? { nil }
+    func item(page size: SelectionNavigation.PageSize, from index: Int, forward: Bool) -> (
+        index: Int, distance: Double
+    )? { nil }
 }
 
 /// The keys of a view of the folder, shared by all three.
@@ -193,9 +199,12 @@ final class ContentKeyboard {
         var move = SelectionNavigation.pagedLineMove(
             itemCount: paths.count, currentIndex: current, lines: lines,
             itemsPerLine: max(1, navigation.itemsPerLine), direction: forward ? .forward : .backward)
-        // Rows that hold different numbers of items: the item as many rows on, nearest across.
-        if current >= 0, let along = navigation.item(lines: lines, from: current, forward: forward) {
-            move.index = along
+        var distance = Double(move.movedLines) * geometry.lineExtent
+        // Rows that hold different numbers of items, of their own heights: the item a page of rows on, nearest across,
+        // scrolled to by how far its row really is.
+        if current >= 0, let along = navigation.item(page: size, from: current, forward: forward) {
+            move.index = along.index
+            distance = along.distance
         }
         // Nothing selected: the first item, or the one next to where a removed one stood, as the arrow keys start.
         let next =
@@ -206,7 +215,7 @@ final class ContentKeyboard {
             : move.index
         guard paths.indices.contains(next), !(next == current && host.selection.paths.count == 1) else { return false }
         if current >= 0, !navigation.isWhollyInView(index: next) {
-            navigation.scroll(by: Double(move.movedLines) * geometry.lineExtent)
+            navigation.scroll(by: distance)
         }
         select(index: next, extend: extend, host: host)
         return true

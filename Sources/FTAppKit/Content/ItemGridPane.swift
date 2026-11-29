@@ -157,7 +157,9 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     var pageGeometry: (viewportSize: Double, lineExtent: Double) { (0, 1) }
     /// Where a page key goes in a view whose lines don't all hold as many items (Previews' rows); nil to go by
     /// `itemsPerLine`.
-    func item(lines: Int, from index: Int, forward: Bool) -> Int? { nil }
+    func item(page size: SelectionNavigation.PageSize, from index: Int, forward: Bool) -> (
+        index: Int, distance: Double
+    )? { nil }
     /// What a grid's group headers are drawn over, and whether their titles are light on it: the pane's own
     /// background unless a view has another (the Previews view's grey or black).
     var groupHeaderBackground: NSColor? { nil }

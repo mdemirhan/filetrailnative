@@ -613,9 +613,40 @@ final class PreviewsViewController: IconViewController {
         (Double(scroll.contentView.bounds.height), metrics.size + metrics.captionExtent + PreviewPlaces.gap)
     }
 
-    /// A page key goes by rows, to the item nearest across in the row as far on as a page is.
-    override func item(lines: Int, from index: Int, forward: Bool) -> Int? {
-        places.item(rows: lines, from: index, forward: forward)
+    /// A page key goes by rows, each of its own height, as a page of icons goes by its rows: a full page as many as
+    /// show whole on a screen from the row of the selection, less one, so the last stays in view; half a page half of
+    /// them; one at least. It goes to the item nearest across, and the view scrolls by how far that row's top is from
+    /// the one left, so the selection keeps its place on screen however many pictures, and how high, the rows between
+    /// hold. The first or the last row where there are fewer that way.
+    override func item(page size: SelectionNavigation.PageSize, from index: Int, forward: Bool) -> (
+        index: Int, distance: Double
+    )? {
+        let places = self.places
+        guard let row = places.row(ofItem: index) else { return nil }
+        let rows = places.rows
+        let screen = Double(scroll.contentView.bounds.height)
+        /// From a row's top to the next one's, or the last's foot.
+        func pitch(_ number: Int) -> Double {
+            number + 1 < rows.count
+                ? rows[number + 1].top - rows[number].top
+                : rows[number].pictureHeight + metrics.captionExtent + PreviewPlaces.gap
+        }
+        // The rows that show whole on a screen with this one, the way the key goes.
+        var shown = 1
+        var next = forward ? row + 1 : row - 1
+        while rows.indices.contains(next) {
+            let span =
+                forward ? rows[next].top + pitch(next) - rows[row].top : rows[row].top + pitch(row) - rows[next].top
+            guard span <= screen else { break }
+            shown += 1
+            next += forward ? 1 : -1
+        }
+        let step = max(1, size == .full ? shown - 1 : shown / 2)
+        let target = forward ? min(rows.count - 1, row + step) : max(0, row - step)
+        guard target != row, let item = places.item(rows: abs(target - row), from: index, forward: forward) else {
+            return nil
+        }
+        return (item, rows[target].top - rows[row].top)
     }
 
     // MARK: Drag-to-select
