@@ -78,6 +78,9 @@ extension MainWindowController {
     /// The file the viewer with the keyboard shows (Compare's candidate while it compares); otherwise the items
     /// selected in the active pane's list, where Tags… could act on them (a folder's items or search results, not the
     /// Trash's). Nil for nothing to tag.
+    /// Whether a tag key would act now: the palette's Toggle Tag entries are on then.
+    var tagKeyCanRun: Bool { tagKeyTarget() != nil }
+
     private func tagKeyTarget() -> TagKeyTarget? {
         if let pane = panes.first(where: { $0.viewer?.hasKeyboard == true }), let viewer = pane.viewer {
             guard let path = viewer.targetPath, !Paths.isInsideTrash(path, homePath: trashHomePath) else { return nil }

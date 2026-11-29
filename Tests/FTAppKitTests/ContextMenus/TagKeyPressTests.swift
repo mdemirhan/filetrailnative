@@ -269,7 +269,11 @@ extension ExplorerWindowlessTests {
             let path = try #require(files(tab).first)
             defer { try? FinderTags.write([], to: path) }
             setKeys(tab)
+            // On where the key would act: with nothing selected, nothing to tag.
+            tab.content.select(paths: [])
+            #expect(!tab.tagKeyCanRun)
             tab.content.select(paths: [path])
+            #expect(tab.tagKeyCanRun)
             #expect(tab.runPaletteKeyCommand(.tagKey1))
             await written(tab)
             #expect(read(path) == [FinderTag(name: "Green", color: .green)])
@@ -291,6 +295,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == paths[0] && viewer.isText })
             tab.focusPane(pane)
             #expect(await waitUntil { viewer.hasKeyboard })
+            // The palette's tag keys are on for the file shown.
+            #expect(tab.tagKeyCanRun)
             #expect(tab.viewerPagesKey(try option(1, tab)))
             #expect(await waitUntil { viewer.path == paths[1] })
             await written(tab)

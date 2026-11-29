@@ -90,12 +90,20 @@ public final class MainMenu {
         for state in states {
             if let title = state.title { titles[state.id] = title }
         }
-        return CommandPalette.entries(
+        var entries = CommandPalette.entries(
             bindings: bindings, states: Dictionary(states.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }),
             menuTitles: titles,
             tabViews: tabViews().map { CommandPaletteSavedView(id: $0.id, name: $0.name) },
             windowViews: windowViews().map { CommandPaletteSavedView(id: $0.id, name: $0.name) },
             templates: templates(), tagKeys: tagKeys())
+        // A tag key is on where its key acts: what the window says it would tag now (a viewer beside the list, which
+        // no menu item's state covers, among them).
+        if let tab = target.handle as? MainWindowController {
+            let canTag = tab.tagKeyCanRun
+            let slots = Set(TagKeys.slotCommands.map(\.rawValue))
+            for index in entries.indices where slots.contains(entries[index].id) { entries[index].enabled = canTag }
+        }
+        return entries
     }
 
     /// Runs a command chosen in the palette, as its menu item, its key or the system's own item would.
