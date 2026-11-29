@@ -38,8 +38,13 @@ public enum EmbeddedJPEG {
         (0xE0...0xEF).contains(marker) || (0xC0...0xCF).contains(marker) || [0xDB, 0xDD, 0xFE].contains(marker)
     }
 
-    /// Where the JPEG starting at `start` ends (just past its FF D9), or nil when it isn't one whole: one with no
-    /// picture data (no start of scan) isn't a picture.
+    /// The frames no preview is made of: lossless (a RAW's sensor data is often one, and larger than its preview),
+    /// hierarchical and arithmetic-coded, which ImageIO doesn't decode. A preview's frame is baseline, extended or
+    /// progressive (C0, C1, C2); C4 and CC are tables, not frames.
+    private static let refusedFrames: Set<UInt8> = [0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF]
+
+    /// Where the JPEG starting at `start` ends (just past its FF D9), or nil when it isn't one whole or isn't a
+    /// preview's (`refusedFrames`): one with no picture data (no start of scan) isn't a picture.
     static func endOfJPEG(_ bytes: UnsafeBufferPointer<UInt8>, from start: Int) -> Int? {
         let count = bytes.count
         var scanned = false
@@ -60,6 +65,8 @@ public enum EmbeddedJPEG {
                 continue
             }
             guard at + 3 < count else { return nil }
+            // A frame ImageIO doesn't decode, a RAW's sensor data most often: not a preview.
+            if refusedFrames.contains(marker) { return nil }
             let length = Int(bytes[at + 2]) << 8 | Int(bytes[at + 3])
             guard length >= 2 else { return nil }
             let next = at + 2 + length
