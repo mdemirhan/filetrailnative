@@ -360,6 +360,9 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
             return
         }
         let store = pane.thumbnailStore
+        // The size first: working it out may let go of the previews kept (a screen of another colour space), and what
+        // is kept is looked at after, so the picture drawn of the file stays until the new one comes.
+        let size = pane.thumbnailPixelSize
         let unknown = !store.isKept(path: entry.path)
         let keepsPicture = unknown && picturePath == key
         let keepsIcon = unknown && iconPath == key
@@ -369,7 +372,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         let iconWait = isPicture ? nil : pane.iconWait
         let atOnce = Flag(true)
         thumbnailRequest = store.load(
-            path: entry.path, kind: entry.iconEntry.kind, size: pane.thumbnailPixelSize, listing: pane.listing
+            path: entry.path, kind: entry.iconEntry.kind, size: size, listing: pane.listing
         ) { [weak self] picture in
             guard let self, self.key == key else { return }
             if let picture {
