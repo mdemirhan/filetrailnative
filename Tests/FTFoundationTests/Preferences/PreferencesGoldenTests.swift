@@ -18,7 +18,7 @@ struct PreferencesGoldenTests {
 
     @Test func savedStatesAreReadAsTheGoldenFileSays() throws {
         let cases: [GoldenCase<Input, AppState>] = try GoldenChanges.load(suite: "prefs-sanitize")
-        #expect(cases.count == 49)
+        #expect(cases.count == 51)
         Golden.expectMatches(cases) { Self.read($0) }
     }
 

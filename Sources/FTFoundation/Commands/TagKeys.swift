@@ -61,7 +61,7 @@ public enum TagKeys {
             guard let entry = saved[command.rawValue]?.object, let name = entry["name"]?.string,
                 !JSString.trimmed(name).isEmpty
             else { continue }
-            let color = entry["color"]?.integer.map(Int.init) ?? 0
+            let color = entry["color"]?.integer.flatMap { Int(exactly: $0) } ?? 0
             tags[command.rawValue] = TagKeyTag(name: name, color: (0...7).contains(color) ? color : 0)
         }
         return tags
