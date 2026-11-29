@@ -80,12 +80,12 @@ struct InfoImageTests {
     }
 
     @Test func focalLengthSaysItsEquivalentWhereItDiffers() {
-        let both = InfoPanelModel.focalLengthTexts(35, equivalent: 53)
+        let both = InfoText.focalLengthTexts(35, equivalent: 53)
         #expect(both?.full == "35 mm (53 mm equivalent)" && both?.short == "35 mm")
-        #expect(InfoPanelModel.focalLengthTexts(50, equivalent: 50)?.full == "50 mm")
-        #expect(InfoPanelModel.focalLengthTexts(50, equivalent: nil)?.full == "50 mm")
-        #expect(InfoPanelModel.focalLengthTexts(nil, equivalent: 26)?.full == "26 mm equivalent")
-        #expect(InfoPanelModel.focalLengthTexts(0, equivalent: 0) == nil)
+        #expect(InfoText.focalLengthTexts(50, equivalent: 50)?.full == "50 mm")
+        #expect(InfoText.focalLengthTexts(50, equivalent: nil)?.full == "50 mm")
+        #expect(InfoText.focalLengthTexts(nil, equivalent: 26)?.full == "26 mm equivalent")
+        #expect(InfoText.focalLengthTexts(0, equivalent: 0) == nil)
     }
 
     @Test func compensationIsInThirdsAndHalves() {

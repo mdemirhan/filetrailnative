@@ -3,20 +3,10 @@ import Foundation
 import UniformTypeIdentifiers
 
 public enum PreviewCaptionText {
-    /// "1/250 · f/8 · ISO 100": the parts a picture's EXIF has, in that order; nil with none of them.
+    /// "1/250 s · f/8 · ISO 100": the parts a picture's EXIF has, in that order, as the Info panel writes them; nil
+    /// with none of them.
     public static func exposure(seconds: Double?, fNumber: Double?, iso: Int?) -> String? {
-        var parts: [String] = []
-        if let seconds, seconds > 0 {
-            parts.append(
-                seconds < 1
-                    ? "1/\(Int((1 / seconds).rounded()))"
-                    : "\(JSString.toFixed(seconds, seconds.rounded() == seconds ? 0 : 1))s")
-        }
-        if let fNumber, fNumber > 0 {
-            parts.append("f/\(JSString.toFixed(fNumber, fNumber.rounded() == fNumber ? 0 : 1))")
-        }
-        if let iso, iso > 0 { parts.append("ISO \(iso)") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        InfoText.exposureSettings(seconds: seconds, fNumber: fNumber, iso: iso)
     }
 
     /// A caption's second line: the exposure where the picture has it, otherwise the file's size and, for a PDF, its

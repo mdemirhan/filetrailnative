@@ -34,7 +34,7 @@ Now the viewer is where one picture is looked at, so these go (the owner, 2026-1
 ### Captions
 
 - **Two choices**: what they show, None, Name or Details; and where, Under the picture or Over its foot (on a dark fade).
-  Details is the name and a second line: the exposure for a picture with EXIF (`1/250 · f/8 · ISO 100`), otherwise the size and, for a PDF, its pages.
+  Details is the name and a second line: the exposure for a picture with EXIF (`1/250 s · f/8 · ISO 100`), otherwise the size and, for a PDF, its pages.
 - **Name under at first.**
 - In the status bar and View ▸ Captions.
 

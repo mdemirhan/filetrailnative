@@ -166,7 +166,7 @@ public enum InfoDetailsReader {
         image.colorModel = spotlight.string(kMDItemColorSpace)
         image.bitsPerChannel = spotlight.int(kMDItemBitsPerSample)
         image.hasAlpha = spotlight.bool(kMDItemHasAlphaChannel)
-        image.camera = camera(
+        image.camera = InfoText.camera(
             make: spotlight.string(kMDItemAcquisitionMake), model: spotlight.string(kMDItemAcquisitionModel))
         image.lens = spotlight.string(kMDItemLensModel)
         image.exposureSeconds = spotlight.number(kMDItemExposureTimeSeconds)
@@ -182,19 +182,6 @@ public enum InfoDetailsReader {
         image.longitude = spotlight.number(kMDItemLongitude)
     }
 
-    /// "Apple iPhone 16 Pro" reads "iPhone 16 Pro": a model that starts with its maker's name keeps it once.
-    static func camera(make: String?, model: String?) -> String? {
-        let make = make?.trimmingCharacters(in: .whitespaces) ?? ""
-        let model = model?.trimmingCharacters(in: .whitespaces) ?? ""
-        if model.isEmpty { return make.isEmpty ? nil : make }
-        if make.isEmpty
-            || model.lowercased().hasPrefix(make.lowercased().split(separator: " ").first.map(String.init) ?? "")
-        {
-            return model
-        }
-        return make == "Apple" ? model : "\(make) \(model)"
-    }
-
     private static func fillFromHeader(_ image: inout InfoDetails.Image, path: String) {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, options),
@@ -208,7 +195,7 @@ public enum InfoDetailsReader {
         image.bitsPerChannel = (properties[kCGImagePropertyDepth] as? NSNumber)?.intValue
         image.hasAlpha = (properties[kCGImagePropertyHasAlpha] as? NSNumber)?.boolValue
         if let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
-            image.camera = camera(
+            image.camera = InfoText.camera(
                 make: tiff[kCGImagePropertyTIFFMake] as? String, model: tiff[kCGImagePropertyTIFFModel] as? String)
         }
         if let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any] {

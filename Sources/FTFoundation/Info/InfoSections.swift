@@ -155,10 +155,51 @@ public enum InfoText {
     /// "50 mm", "6.8 mm".
     public static func focalLength(_ millimetres: Double) -> String { "\(decimal(millimetres, digits: 1)) mm" }
 
-    /// "1/250 s · f/8 · ISO 200": what of the three the picture says.
+    /// "1/250 s · f/8 · ISO 200": what of the three the picture says. The Info panel, the viewer's info and the
+    /// Previews view's captions all write it so.
     public static func exposureSettings(seconds: Double?, fNumber value: Double?, iso: Int?) -> String? {
-        let parts = [seconds.map(exposure), value.map(fNumber), iso.map { "ISO \($0)" }].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        let parts = [
+            seconds.flatMap { $0 > 0 ? exposure($0) : nil }, value.flatMap { $0 > 0 ? fNumber($0) : nil },
+            iso.flatMap { $0 > 0 ? "ISO \($0)" : nil },
+        ]
+        let said = parts.compactMap { $0 }
+        return said.isEmpty ? nil : said.joined(separator: " · ")
+    }
+
+    /// The camera, as the Info panel and the viewer's info name it: the model, after the first word of its maker's
+    /// name unless the model begins with it ("NIKON CORPORATION", "NIKON Z 6" reads "NIKON Z 6"; "RICOH IMAGING
+    /// COMPANY, LTD.", "GR III" reads "RICOH GR III"), and an iPhone without "Apple".
+    public static func camera(make: String?, model: String?) -> String? {
+        func trimmed(_ text: String?) -> String? {
+            let text = text?.trimmingCharacters(in: .whitespacesAndNewlines.union(.controlCharacters))
+            return text?.isEmpty == false ? text : nil
+        }
+        let make = trimmed(make)
+        guard let model = trimmed(model) else { return make }
+        guard let brand = make?.split(separator: " ").first.map(String.init) else { return model }
+        if brand == "Apple" || model.lowercased().hasPrefix(brand.lowercased()) { return model }
+        return "\(brand) \(model)"
+    }
+
+    /// "50 mm (75 mm equivalent)", and "50 mm" where that doesn't fit; one length alone where the two are the same or
+    /// the picture gives only one ("75 mm equivalent" for the equivalent alone).
+    public static func focalLengthTexts(_ focal: Double?, equivalent: Double?) -> (full: String, short: String)? {
+        let focal = focal.flatMap { $0 > 0 ? $0 : nil }
+        let equivalent = equivalent.flatMap { $0 > 0 ? $0 : nil }
+        switch (focal, equivalent) {
+        case (let focal?, let equivalent?):
+            let short = focalLength(focal)
+            let other = focalLength(equivalent)
+            return other == short ? (short, short) : ("\(short) (\(other) equivalent)", short)
+        case (let focal?, nil):
+            let text = focalLength(focal)
+            return (text, text)
+        case (nil, let equivalent?):
+            let text = "\(focalLength(equivalent)) equivalent"
+            return (text, text)
+        case (nil, nil):
+            return nil
+        }
     }
 
     /// Exposure compensation as cameras step it, in thirds and halves where it is one: "+2/3 EV", "−1 1/3 EV",

@@ -37,29 +37,14 @@ public struct PictureFacts: Equatable, Sendable {
     /// Nothing said of how it was taken: a screenshot, a drawing.
     public var isEmpty: Bool { self == PictureFacts() }
 
-    /// "Canon EOS R5", "NIKON Z 6", "SONY ILCE-7M3": the model, after the maker's first word unless the model begins
-    /// with it, so "NIKON CORPORATION" doesn't stand before every Nikon.
-    public var camera: String? {
-        let model = Self.trimmed(model)
-        guard let brand = Self.trimmed(make)?.split(separator: " ").first.map(String.init) else { return model }
-        guard let model else { return brand }
-        return model.lowercased().hasPrefix(brand.lowercased()) ? model : "\(brand) \(model)"
-    }
+    /// The camera, as the Info panel names it (`InfoText.camera`).
+    public var camera: String? { InfoText.camera(make: make, model: model) }
 
-    /// "1/250 s · f/8 · ISO 100", each part where the file has it.
-    public var exposure: String? {
-        let parts = [exposureTime.map(Self.shutter), fNumber.map(Self.aperture), iso.map { "ISO \($0)" }]
-        let shown = parts.compactMap { $0 }
-        return shown.isEmpty ? nil : shown.joined(separator: " · ")
-    }
+    /// "1/250 s · f/8 · ISO 100", each part where the file has it, as the Info panel writes it.
+    public var exposure: String? { InfoText.exposureSettings(seconds: exposureTime, fNumber: fNumber, iso: iso) }
 
-    /// "35 mm", and "(52 mm in 35 mm)" after it where that differs.
-    public var focal: String? {
-        guard let focalLength, focalLength > 0 else { return nil }
-        let own = Self.millimetres(focalLength)
-        guard let full = focalLength35, full > 0, abs(full - focalLength) >= 0.5 else { return own }
-        return "\(own) (\(Self.millimetres(full)) in 35 mm)"
-    }
+    /// "50 mm (75 mm equivalent)", as the Info panel writes it.
+    public var focal: String? { InfoText.focalLengthTexts(focalLength, equivalent: focalLength35)?.full }
 
     /// When it was taken, as the Mac's region writes a date and a time; nil when the file doesn't say, or says
     /// something that isn't a date.
@@ -77,30 +62,6 @@ public struct PictureFacts: Equatable, Sendable {
         let components = DateComponents(
             year: parts[0], month: parts[1], day: parts[2], hour: parts[3], minute: parts[4], second: parts[5])
         return Calendar(identifier: .gregorian).date(from: components)
-    }
-
-    /// "1/250 s" under a second, "1/3 s" rounded to the nearest fraction a camera has, "2 s" and "1.5 s" over.
-    static func shutter(_ seconds: Double) -> String {
-        guard seconds > 0 else { return "0 s" }
-        if seconds >= 1 { return "\(Self.number(seconds)) s" }
-        // A time a camera writes as a fraction (1/3 is 0.333…): the whole denominator nearest it.
-        let denominator = (1 / seconds).rounded()
-        if abs(1 / denominator - seconds) / seconds < 0.05 { return "1/\(Int(denominator)) s" }
-        return "\(Self.number(seconds)) s"
-    }
-
-    /// "f/8", "f/2.8".
-    static func aperture(_ value: Double) -> String { "f/\(Self.number(value))" }
-
-    /// "35 mm", "4.2 mm" under 10 mm, where a tenth matters.
-    static func millimetres(_ value: Double) -> String {
-        value < 10 ? "\(Self.number((value * 10).rounded() / 10)) mm" : "\(Int(value.rounded())) mm"
-    }
-
-    /// A number with at most one decimal, and none for a whole one: "8", "2.8", "1.5".
-    static func number(_ value: Double) -> String {
-        let tenth = (value * 10).rounded() / 10
-        return tenth == tenth.rounded() ? "\(Int(tenth))" : String(format: "%.1f", tenth)
     }
 
     private static func trimmed(_ text: String?) -> String? {

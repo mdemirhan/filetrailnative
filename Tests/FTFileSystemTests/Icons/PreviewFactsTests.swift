@@ -44,7 +44,7 @@ import UniformTypeIdentifiers
             ])
         let facts = try #require(PreviewFacts.read(path.path))
         #expect(facts.width == 300 && facts.height == 200 && facts.aspect == 1.5)
-        #expect(facts.exposure == "1/250 · f/8 · ISO 100")
+        #expect(facts.exposure == "1/250 s · f/8 · ISO 100")
         #expect(facts.dateTakenMs == 1_791_969_150_000)
         #expect(facts.pages == nil)
     }

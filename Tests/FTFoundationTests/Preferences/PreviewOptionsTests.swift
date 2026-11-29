@@ -49,8 +49,8 @@ struct PreviewOptionsTests {
 
     // A caption's details: the exposure a picture has, else the size and a PDF's pages.
     @Test func aCaptionsDetailsAreTheExposureElseTheSizeAndPages() {
-        #expect(PreviewCaptionText.exposure(seconds: 1.0 / 250, fNumber: 8, iso: 100) == "1/250 · f/8 · ISO 100")
-        #expect(PreviewCaptionText.exposure(seconds: 2, fNumber: 5.6, iso: nil) == "2s · f/5.6")
+        #expect(PreviewCaptionText.exposure(seconds: 1.0 / 250, fNumber: 8, iso: 100) == "1/250 s · f/8 · ISO 100")
+        #expect(PreviewCaptionText.exposure(seconds: 2, fNumber: 5.6, iso: nil) == "2 s · f/5.6")
         #expect(PreviewCaptionText.exposure(seconds: nil, fNumber: nil, iso: nil) == nil)
         #expect(PreviewCaptionText.details(exposure: "1/60", sizeBytes: 5, pages: 3) == "1/60")
         #expect(PreviewCaptionText.details(exposure: nil, sizeBytes: 1_400_000, pages: 12) == "12 pages · 1.4 MB")

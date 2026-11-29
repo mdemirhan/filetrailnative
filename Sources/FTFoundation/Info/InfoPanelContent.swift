@@ -306,7 +306,7 @@ extension InfoPanelModel {
         }
         add("Camera", image.camera)
         add("Lens", image.lens)
-        add("Focal Length", focalLengthTexts(image.focalLength, equivalent: image.focalLength35mm))
+        add("Focal Length", InfoText.focalLengthTexts(image.focalLength, equivalent: image.focalLength35mm))
         let exposure = InfoText.exposureSettings(seconds: image.exposureSeconds, fNumber: image.fNumber, iso: image.iso)
         add("Exposure", exposure)
         add("Compensation", image.exposureBias.map(InfoText.exposureBias))
@@ -321,27 +321,6 @@ extension InfoPanelModel {
         add("Location", location)
         add("Previews", InfoText.previews(isRaw: image.isRaw, embedded: image.embedded))
         return rows
-    }
-
-    /// "50 mm (75 mm equivalent)", and "50 mm" where that doesn't fit; one length alone where the two are the same or
-    /// the picture gives only one ("75 mm equivalent" for the equivalent alone).
-    static func focalLengthTexts(_ focal: Double?, equivalent: Double?) -> (full: String, short: String)? {
-        let focal = focal.flatMap { $0 > 0 ? $0 : nil }
-        let equivalent = equivalent.flatMap { $0 > 0 ? $0 : nil }
-        switch (focal, equivalent) {
-        case (let focal?, let equivalent?):
-            let short = InfoText.focalLength(focal)
-            let other = InfoText.focalLength(equivalent)
-            return other == short ? (short, short) : ("\(short) (\(other) equivalent)", short)
-        case (let focal?, nil):
-            let text = InfoText.focalLength(focal)
-            return (text, text)
-        case (nil, let equivalent?):
-            let text = "\(InfoText.focalLength(equivalent)) equivalent"
-            return (text, text)
-        case (nil, nil):
-            return nil
-        }
     }
 
     /// "Display P3 · 8-bit, alpha", then "Display P3 · 8-bit", then "Display P3" where it doesn't fit.

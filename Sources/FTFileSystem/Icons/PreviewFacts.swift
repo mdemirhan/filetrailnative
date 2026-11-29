@@ -13,7 +13,7 @@ public struct PreviewFacts: Sendable, Hashable {
     /// Upright, in pixels (a PDF's page in points).
     public var width: Double
     public var height: Double
-    /// "1/250 · f/8 · ISO 100"; nil for a picture without them.
+    /// "1/250 s · f/8 · ISO 100"; nil for a picture without them.
     public var exposure: String?
     /// A PDF's pages; nil for anything else.
     public var pages: Int?

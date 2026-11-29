@@ -242,7 +242,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     A file in iCloud only is not read.
   - **Captions: what they show, None, Name or Details, and where, Under the picture or Over its foot on a dark fade.**
     Name under at first.
-    Details is the name and a second line: the exposure for a picture with EXIF ("1/250 · f/8 · ISO 100"), otherwise the file's size and, for a PDF, its pages.
+    Details is the name and a second line: the exposure for a picture with EXIF ("1/250 s · f/8 · ISO 100", written as the Info panel and the viewer write it), otherwise the file's size and, for a PDF, its pages.
     Under is below the picture in both layouts: in Grid the picture and its caption sit together in the middle of the place, so the caption is right under the picture whatever its shape (the owner, 2026-11-29: the mock had it beside the picture in Grid, which it isn't).
     A caption over the picture is white on a fade from clear to dark at the picture's foot, over the icon or page of a file without a picture too.
     The name keeps its extension and loses the middle of its stem where it doesn't fit, with what a search matched marked.

@@ -205,9 +205,9 @@ struct InfoDetailsReaderTests {
     @Test func codecsAndCamerasAsPeopleKnowThem() {
         #expect(InfoDetailsReader.codecName(0x6176_6331) == "H.264")  // avc1
         #expect(InfoDetailsReader.codecName(0x6161_6320) == "AAC")  // "aac "
-        #expect(InfoDetailsReader.camera(make: "Apple", model: "iPhone 16 Pro") == "iPhone 16 Pro")
-        #expect(InfoDetailsReader.camera(make: "FUJIFILM", model: "X-T5") == "FUJIFILM X-T5")
-        #expect(InfoDetailsReader.camera(make: "Canon", model: "Canon EOS R5") == "Canon EOS R5")
-        #expect(InfoDetailsReader.camera(make: nil, model: nil) == nil)
+        #expect(InfoText.camera(make: "Apple", model: "iPhone 16 Pro") == "iPhone 16 Pro")
+        #expect(InfoText.camera(make: "FUJIFILM", model: "X-T5") == "FUJIFILM X-T5")
+        #expect(InfoText.camera(make: "Canon", model: "Canon EOS R5") == "Canon EOS R5")
+        #expect(InfoText.camera(make: nil, model: nil) == nil)
     }
 }
