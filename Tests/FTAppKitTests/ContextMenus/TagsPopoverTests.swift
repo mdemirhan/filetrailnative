@@ -74,6 +74,18 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // A tag taken off every item stays in the list as it was on them: Spotlight's list of tags in use may know the
+        // name without its color, and putting it back must not lose the color.
+        @Test func aTagSeenOnTheItemsKeepsItsColorOverSpotlightsList() {
+            let blue = FinderTag(name: "Work", color: .blue)
+            let colorless = FinderTag(name: "Work", color: nil)
+            let rows = FinderTagChecklist.rows(
+                on: FinderTagsOnItems(itemCount: 2, tags: [], counts: [:], failures: []),
+                inUse: TagsPopover.inUse(seen: [blue], known: [colorless]),
+                colorNames: Dictionary(uniqueKeysWithValues: FinderTagColor.allCases.map { ($0, $0.systemName) }))
+            #expect(rows.first { $0.tag.name == "Work" }?.tag == blue)
+        }
+
         // Remove All Tags takes every tag off every item, and the list shows none on them.
         @Test func removeAllTakesEveryTagOff() async throws {
             let harness = try ExplorerHarness.windowless()

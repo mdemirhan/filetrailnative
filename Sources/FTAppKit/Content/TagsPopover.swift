@@ -113,7 +113,8 @@ final class TagsPopover: NSObject, NSPopoverDelegate {
     /// The rows from the items' tags and those in use, narrowed by the filter; the highlighted tag stays highlighted.
     func rebuild(keeping key: String?) {
         for tag in items.tags where !seen.contains(where: { $0.key == tag.key }) { seen.append(tag) }
-        allRows = FinderTagChecklist.rows(on: items, inUse: TagCatalog.known + seen, colorNames: colorNames)
+        allRows = FinderTagChecklist.rows(
+            on: items, inUse: Self.inUse(seen: seen, known: TagCatalog.known), colorNames: colorNames)
         rows = FinderTagChecklist.filter(allRows, by: view.filter.stringValue)
         view.show(rows, itemCount: items.readCount, hasTags: !items.tags.isEmpty, keeping: key)
         resize()
@@ -125,6 +126,11 @@ final class TagsPopover: NSObject, NSPopoverDelegate {
         // Return then takes the first that matches.
         if !view.filter.stringValue.isEmpty, !rows.isEmpty { view.select(0) }
     }
+
+    /// The tags the list offers: those seen on these items while it is open first, as they were on them, so a tag
+    /// taken off them all and put back keeps its color, whatever Spotlight's list of tags in use says of it (a name
+    /// without its color); then the rest Spotlight knows.
+    static func inUse(seen: [FinderTag], known: [FinderTag]) -> [FinderTag] { seen + known }
 
     /// The list is as tall as every tag needs, up to `mostRowsShown`, whatever the filter leaves: it doesn't jump.
     private func resize() {
