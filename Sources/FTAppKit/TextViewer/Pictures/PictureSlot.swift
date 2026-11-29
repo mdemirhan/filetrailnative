@@ -103,7 +103,15 @@ final class PictureSlot {
     }
 
     isolated deinit {
+        if let path { loader.stopListening(path, token) }
         loader.holdParts(0, for: ObjectIdentifier(self))
+    }
+
+    /// A RAW whose rendering failed and that has no embedded JPEG either: nothing of it can be drawn, and it is Quick
+    /// Look's to show.
+    var cannotShow: Bool {
+        guard let header = versions.header, header.isRaw else { return false }
+        return versions.renderTried && versions.rendered == nil && versions.embeddedTried && versions.embedded == nil
     }
 
     var header: PictureHeader? { versions.header }
@@ -158,7 +166,8 @@ final class PictureSlot {
     private var currentWants: PictureWants {
         let (size, hdr) = room()
         return PictureWants(
-            embedded: rawFiles.showsEmbedded || prefersEmbedded, rendered: !prefersEmbedded, room: size, hdr: hdr)
+            embedded: rawFiles.showsEmbedded || prefersEmbedded || isUnsupported, rendered: !prefersEmbedded,
+            room: size, hdr: hdr)
     }
 
     /// What `rawFiles` asks of the files ahead, the files on either side, for the screen the viewer is on.
@@ -174,8 +183,14 @@ final class PictureSlot {
     }
 
     private func arrived(_ made: PictureVersions) {
-        versions = made
+        // Never less than was had: a file read again from its start, once let go from the budget, keeps what was
+        // drawn of it meanwhile.
+        versions = made.adding(versions)
         if madeAgainIfChanged() { return }
+        // RAW Only, and the RAW couldn't be rendered: its embedded JPEG, not read until now, shows in its place.
+        if isUnsupported, !versions.embeddedTried, let path {
+            loader.load(path, wants: currentWants, ahead: false)
+        }
         redraw()
         onChange()
     }

@@ -46,6 +46,11 @@ final class ViewerPictures {
         }
     }
 
+    isolated deinit {
+        // A viewer gone wants nothing more made.
+        loader.keep(only: [], for: ObjectIdentifier(self))
+    }
+
     /// The screen the pictures are made for, given by the viewer.
     var room: () -> (size: CGSize, hdr: Bool) = { (CGSize(width: 3840, height: 2160), false) } {
         didSet {
@@ -62,7 +67,7 @@ final class ViewerPictures {
         if !again, isComparing { endCompare() }
         main.show(
             path, modified: modified, rawFiles: settings.rawFiles, fit: fit, scale: scale, again: again)
-        loader.keep(only: wantedPaths)
+        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
     }
 
     /// The picture shown, begun before its file was read, was read with the date `modified`: one made of the file
@@ -99,7 +104,7 @@ final class ViewerPictures {
             wanted.append((path, wants))
         }
         ahead = wanted.map(\.path)
-        loader.keep(only: wantedPaths)
+        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
         for each in wanted { loader.load(each.path, wants: each.wants, ahead: true) }
     }
 
@@ -120,7 +125,7 @@ final class ViewerPictures {
         candidate.show(path, modified: modified, rawFiles: settings.rawFiles, fit: main.imageView.fit, scale: 1)
         main.panel.caption.isHidden = false
         candidate.panel.caption.isHidden = false
-        loader.keep(only: wantedPaths)
+        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
         onChange()
     }
 
@@ -128,7 +133,7 @@ final class ViewerPictures {
     func stepCandidate(to path: String) {
         guard isComparing else { return }
         candidate.show(path, modified: nil, rawFiles: settings.rawFiles, fit: main.imageView.fit, scale: 1)
-        loader.keep(only: wantedPaths)
+        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
         onChange()
     }
 
@@ -140,7 +145,7 @@ final class ViewerPictures {
         candidate.clear()
         main.panel.caption.isHidden = true
         candidate.panel.caption.isHidden = true
-        loader.keep(only: wantedPaths)
+        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
         onChange()
     }
 

@@ -140,7 +140,7 @@ private final class Order: @unchecked Sendable {
         #expect(loader.waitingPaths.count == paths.count - PictureLoader.concurrentWork)
         loader.load(paths[7], wants: wants(), ahead: false)
         // The file shown goes before those ahead.
-        loader.keep(only: [paths[7], paths[6]])
+        loader.keep(only: [paths[7], paths[6]], for: ObjectIdentifier(loader))
         #expect(Set(loader.waitingPaths).isSubset(of: [paths[7], paths[6]]))
         #expect(await loaded(loader, paths[7]) { $0.renderTried } != nil)
         #expect(await waitUntil { loader.workCount == 0 })
@@ -478,7 +478,7 @@ private final class Order: @unchecked Sendable {
             if let shown { loader.stopListening(shown, token) }
             token = loader.load(path, wants: wants(), ahead: false) { _ in }
             shown = path
-            loader.keep(only: [path])
+            loader.keep(only: [path], for: ObjectIdentifier(loader))
             try await Task.sleep(for: .milliseconds(33))
         }
         let landed = Date()
@@ -493,6 +493,149 @@ private final class Order: @unchecked Sendable {
         #expect(order.begun.count < paths.count, "\(order.begun.count) begun")
         #expect(order.begun.last == last)
         loader.stopListening(last, token)
+    }
+
+    // A RAW whose rendering waits while another renders, and whose header and embedded JPEG are let go from the
+    // budget meanwhile: its rendering reads them again first, and the slot never hears less than it had.
+    @Test func aRawLetGoBeforeItsRenderingBeginsIsReadAgain() async throws {
+        let held = Gate()
+        let renders = Started()
+        let image = try #require(TestPictures.image(width: 100, height: 100, color: .red))
+        let picture = DecodedPicture(image: image, isHDR: false)
+        let work: PictureLoader.Work = { step, path, wants, kept in
+            var made = kept
+            switch step {
+            case .first:
+                if !made.headerTried {
+                    let raw = path.hasSuffix(".arw")
+                    made.header = PictureHeader(pixelSize: CGSize(width: 100, height: 100), isRaw: raw)
+                    made.headerTried = true
+                    made.longestSide = PictureLoader.longestSide(made.header, room: wants.room)
+                    if !raw {
+                        made.rendered = picture
+                        made.renderTried = true
+                    }
+                }
+                if made.header?.isRaw == true, wants.embedded {
+                    made.embedded = picture
+                    made.embeddedTried = true
+                }
+            case .render:
+                renders.add(path)
+                if path == "/y.arw" { held.wait() }
+                guard made.header != nil else { return made }
+                made.rendered = picture
+                made.renderTried = true
+            }
+            return made
+        }
+        // Room for three pictures.
+        let loader = PictureLoader(memoryLimit: picture.bytes * 3, pressure: MemoryPressure(), work: work)
+        let y = loader.load("/y.arw", wants: wants(), ahead: false) { _ in }
+        #expect(await waitUntil { renders.has("/y.arw") })
+        var heard: [PictureVersions] = []
+        let x = loader.load("/x.arw", wants: wants(), ahead: false) { heard.append($0) }
+        #expect(await waitUntil { loader.versions(of: "/x.arw")?.embedded != nil })
+        // The files ahead fill the budget: x's header and embedded JPEG are let go before its rendering begins.
+        for index in 0..<4 { loader.load("/\(index).jpg", wants: wants(), ahead: true) }
+        #expect(await waitUntil { loader.versions(of: "/x.arw") == nil })
+        held.open()
+        #expect(
+            await waitUntil { loader.versions(of: "/x.arw")?.renderTried == true },
+            "\(String(describing: loader.versions(of: "/x.arw")))")
+        let last = try #require(heard.last)
+        #expect(last.header?.isRaw == true && last.rendered != nil)
+        // Once it had a header, never one without.
+        let first = try #require(heard.firstIndex { $0.headerTried })
+        #expect(heard[first...].allSatisfy { $0.header != nil })
+        loader.stopListening("/y.arw", y)
+        loader.stopListening("/x.arw", x)
+    }
+
+    // Two viewers share the loader: a step in one takes back only its own work not begun, never the other's.
+    @Test func aStepInOneViewerKeepsTheOthersWork() async throws {
+        let held = Gate()
+        let started = Started()
+        let work: PictureLoader.Work = { _, path, _, kept in
+            started.add(path)
+            if path.hasPrefix("/busy") { held.wait() }
+            var made = kept
+            made.headerTried = true
+            return made
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        let first = Gate()
+        let second = Gate()
+        let (one, two) = (ObjectIdentifier(first), ObjectIdentifier(second))
+        // The room taken, so what follows waits.
+        for path in ["/busy1.jpg", "/busy2.jpg"] { loader.load(path, wants: wants(), ahead: true) }
+        #expect(await waitUntil { started.has("/busy1.jpg") && started.has("/busy2.jpg") })
+        loader.load("/one-next.jpg", wants: wants(), ahead: true)
+        loader.keep(only: ["/one-next.jpg"], for: one)
+        loader.load("/two-next.jpg", wants: wants(), ahead: true)
+        loader.keep(only: ["/two-next.jpg"], for: two)
+        #expect(Set(loader.waitingPaths) == ["/one-next.jpg", "/two-next.jpg"])
+        // The first viewer steps on: its own file ahead is taken back, the other's stays.
+        loader.keep(only: ["/one-after.jpg"], for: one)
+        #expect(loader.waitingPaths == ["/two-next.jpg"])
+        // A viewer gone keeps nothing.
+        loader.keep(only: [], for: two)
+        #expect(loader.waitingPaths.isEmpty)
+        held.open()
+        held.open()
+        #expect(await waitUntil { loader.workCount == 0 })
+        withExtendedLifetime((first, second)) {}
+    }
+
+    // RAW Only, and a RAW macOS reads but can't render: its embedded JPEG is read then and shown; with none, the slot
+    // says it has nothing to show, for Quick Look to show it.
+    @Test func rawOnlyShowsTheEmbeddedJPEGOfARawThatDoesntRender() async throws {
+        let image = try #require(TestPictures.image(width: 100, height: 100, color: .red))
+        let work: PictureLoader.Work = { step, path, wants, kept in
+            var made = kept
+            switch step {
+            case .first:
+                if !made.headerTried {
+                    made.header = PictureHeader(pixelSize: CGSize(width: 100, height: 100), isRaw: true)
+                    made.headerTried = true
+                    made.longestSide = PictureLoader.longestSide(made.header, room: wants.room)
+                }
+                if wants.embedded, !made.embeddedTried {
+                    made.embedded = path == "/none.arw" ? nil : DecodedPicture(image: image, isHDR: false)
+                    made.embeddedTried = true
+                }
+            case .render:
+                made.renderTried = true
+            }
+            return made
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        let pictures = ViewerPictures(loader: loader)
+        var settings = TextViewerSettings()
+        settings.rawFiles = .rawOnly
+        pictures.settings = settings
+        pictures.show("/shot.arw", modified: nil, fit: .opening, scale: 1)
+        #expect(await waitUntil { pictures.main.drawn != nil }, "\(pictures.main.versions)")
+        #expect(pictures.main.badge == .unsupported && !pictures.main.cannotShow)
+        pictures.show("/none.arw", modified: nil, fit: .opening, scale: 1)
+        #expect(await waitUntil { pictures.main.cannotShow })
+        #expect(pictures.main.drawn == nil)
+    }
+
+    // A slot gone listens no longer.
+    @Test func aSlotGoneStopsListening() async throws {
+        let work: PictureLoader.Work = { _, _, _, kept in
+            var made = kept
+            made.headerTried = true
+            return made
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        do {
+            let pictures = ViewerPictures(loader: loader)
+            pictures.show("/a.jpg", modified: nil, fit: .opening, scale: 1)
+            #expect(loader.listenerCount(of: "/a.jpg") == 1)
+        }
+        #expect(await waitUntil { loader.listenerCount(of: "/a.jpg") == 0 })
     }
 
     // RAWs are rendered one at a time, the file shown's first, and a file far ahead asks for its embedded JPEG only:

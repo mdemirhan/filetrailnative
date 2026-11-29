@@ -164,6 +164,8 @@ final class PictureLoader {
     private var cache: CostLimitedCache<String, PictureVersions>
     /// The memory the pictures and the parts at their own pixels may take together.
     private var budget: Int
+    /// The files each viewer wants made, by viewer (`keep(only:for:)`).
+    private var wanted: [ObjectIdentifier: Set<String>] = [:]
     /// The parts at their own pixels the slots keep, by slot, counted in `budget`: the pictures kept give way to them.
     private var parts: [ObjectIdentifier: Int] = [:]
     /// Those waiting for each file's pictures, told of each one made.
@@ -186,7 +188,7 @@ final class PictureLoader {
     private struct Job {
         let id: Int
         let path: String
-        let step: Step
+        var step: Step
         var wants: PictureWants
         var ahead: Bool
         let generation: Int
@@ -296,9 +298,13 @@ final class PictureLoader {
         if listeners[path]?.isEmpty == true { listeners[path] = nil }
     }
 
-    /// Takes back the work not begun for every file but `paths`: those left behind by a step.
-    func keep(only paths: Set<String>) {
-        pending.removeAll { !paths.contains($0.path) }
+    /// Takes back the work not begun for every file but `paths`, those `viewer` wants now: the files left behind by
+    /// a step. The loader is every viewer's, so what another viewer wants stays; an empty set gives up all of
+    /// `viewer`'s.
+    func keep(only paths: Set<String>, for viewer: ObjectIdentifier) {
+        wanted[viewer] = paths.isEmpty ? nil : paths
+        let all = wanted.values.reduce(into: Set<String>()) { $0.formUnion($1) }
+        pending.removeAll { !all.contains($0.path) }
     }
 
     /// Forgets what is kept of `path`, which changed on disk.
@@ -353,11 +359,18 @@ final class PictureLoader {
     /// asked for, is made as fast as the file shown, so a step lands on it made; the rest at a lower priority.
     private func pump() {
         while let index = nextJob() {
-            let job = pending[index]
+            var next = pending[index]
             pending.remove(at: index)
+            let kept = cache.peek(next.path) ?? PictureVersions()
+            // A RAW let go from the budget while its rendering waited: its header and embedded JPEG are read again
+            // first, and the rendering asked for once they are (`finished`), rather than rendering nothing.
+            if next.step == .render, !kept.headerTried {
+                next.step = .first
+                if let shownWants, shownWants.path == next.path { next.wants = next.wants.union(shownWants.wants) }
+            }
+            let job = next
             running.append(job)
             if job.step == .render { rendersRaw = true }
-            let kept = cache.peek(job.path) ?? PictureVersions()
             let work = work
             let urgent = !job.ahead || !running.contains { $0.id != job.id && $0.ahead }
             Task { [weak self] in

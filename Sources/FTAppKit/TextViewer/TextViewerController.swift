@@ -834,7 +834,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// A picture's version came, or its tools changed: a picture neither ImageIO nor AppKit reads is Quick Look's to
     /// show, and the bar follows.
     private func picturesChanged() {
-        if shownBody == .image, pictures.main.versions.isUnreadable {
+        if shownBody == .image, pictures.main.versions.isUnreadable || pictures.main.cannotShow {
             showBody(.quickLook)
         }
         updateFullScreenBars()
