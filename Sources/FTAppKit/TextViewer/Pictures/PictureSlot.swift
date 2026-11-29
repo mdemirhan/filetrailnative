@@ -174,16 +174,21 @@ final class PictureSlot {
         // The part at its own pixels is the RAW rendered's: one drawn over the embedded JPEG would hide it.
         imageView.setDetail(nil, rect: .zero)
         partShown = nil
-        drawn = picture
         if first, let opening {
+            // Drawn once shown: the picture shown anew, upright at its opening zoom, isn't one a picture compared
+            // beside it follows; `onFirstDrawn` sets where it opens, as the other one shows.
             imageView.show(picture, pixelSize: header.pixelSize, kept: opening.fit, scale: opening.scale)
+            drawn = picture
             if header.frames > 1, let path { imageView.animate(DiskPath(path).url(isDirectory: false)) }
             onFirstDrawn()
-        } else if header.pixelSize != imageView.pixelSize {
-            // Changed on disk to another size: shown anew at the zoom it had.
-            imageView.show(picture, pixelSize: header.pixelSize, kept: imageView.fit, scale: imageView.scale)
         } else {
-            imageView.replace(picture)
+            drawn = picture
+            if header.pixelSize != imageView.pixelSize {
+                // Changed on disk to another size: shown anew at the zoom it had.
+                imageView.show(picture, pixelSize: header.pixelSize, kept: imageView.fit, scale: imageView.scale)
+            } else {
+                imageView.replace(picture)
+            }
         }
         opening = nil
         // The part kept of this file when it was stepped away from, of the same version: drawn at once.

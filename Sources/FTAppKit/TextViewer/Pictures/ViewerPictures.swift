@@ -38,10 +38,10 @@ final class ViewerPictures {
         }
         main.imageView.onViewChange = { [weak self] in self?.link(from: self?.main, to: self?.candidate) }
         candidate.imageView.onViewChange = { [weak self] in self?.link(from: self?.candidate, to: self?.main) }
-        // The candidate opens at the select's zoom, place and turn.
+        // The candidate opens at the select's zoom, place and turn, which the link gives it all at once: turned on its
+        // own first, the candidate's move would be followed by the select, to the place the candidate opened at.
         candidate.onFirstDrawn = { [weak self] in
             guard let self, self.isComparing else { return }
-            self.candidate.imageView.rotation = self.main.imageView.rotation
             self.link(from: self.main, to: self.candidate)
         }
     }

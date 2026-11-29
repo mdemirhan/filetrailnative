@@ -326,6 +326,58 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.isComparing)
         }
 
+        // Stepping Compare's candidate, and beginning Compare, keep the select's turn, zoom and place: the candidate
+        // opens as the select shows, and the select doesn't take the new candidate's upright fit.
+        @Test func steppingTheCandidateKeepsTheSelectsTurnZoomAndPlace() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "4.jpg") {
+                for (index, color) in [TestPictures.Color.red, .green, .blue, .grey].enumerated() {
+                    try TestPictures.writeJPEG(
+                        width: 1600, height: 1200, color: color, to: harness.folder.appending("\(index + 1).jpg"))
+                }
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let (main, candidate) = (viewer.pictures.main, viewer.pictures.candidate)
+            #expect(await waitUntil { main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            func candidateShows(_ name: String) async -> Bool {
+                await waitUntil {
+                    candidate.path == real(harness, name) && candidate.drawn != nil
+                        && candidate.imageView.pixelSize != .zero
+                }
+            }
+            // Turned before Compare begins: the select stays turned, and the candidate opens so.
+            try press("r", 15, in: tab)
+            #expect(main.imageView.rotation.quarters == 1)
+            try press("c", 8, in: tab)
+            #expect(await candidateShows("2.jpg"))
+            #expect(main.imageView.rotation.quarters == 1, "\(main.imageView.rotation.quarters)")
+            #expect(candidate.imageView.rotation.quarters == 1)
+
+            try press("r", 15, in: tab)
+            #expect(main.imageView.rotation.quarters == 2 && candidate.imageView.rotation.quarters == 2)
+            try arrow(right: true, in: tab)
+            #expect(await candidateShows("3.jpg"))
+            #expect(main.imageView.rotation.quarters == 2, "\(main.imageView.rotation.quarters)")
+            #expect(candidate.imageView.rotation.quarters == 2)
+
+            // Zoomed to 100% and moved: the next candidate opens there, and the select stays.
+            try press("z", 6, in: tab)
+            #expect(main.imageView.isActualSize)
+            main.imageView.show(place: (1, CGPoint(x: 0.3, y: 0.7)))
+            let place = main.imageView.place.middle
+            try arrow(right: true, in: tab)
+            #expect(await candidateShows("4.jpg"))
+            #expect(main.imageView.isActualSize, "\(main.imageView.scale)")
+            #expect(abs(main.imageView.place.middle.x - place.x) < 0.01)
+            #expect(abs(main.imageView.place.middle.y - place.y) < 0.01)
+            #expect(candidate.imageView.isActualSize)
+            #expect(abs(candidate.imageView.place.middle.x - place.x) < 0.02)
+            #expect(abs(candidate.imageView.place.middle.y - place.y) < 0.02)
+            #expect(main.imageView.rotation.quarters == 2 && candidate.imageView.rotation.quarters == 2)
+        }
+
         // A picture made at its own size has no part made at its own pixels, however far it is zoomed: it would be
         // decoded twice, and over an animation a still frame would stop it. A picture made smaller than its pixels
         // has its part made once zoomed past them.
