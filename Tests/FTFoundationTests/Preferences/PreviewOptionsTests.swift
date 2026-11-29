@@ -68,6 +68,24 @@ struct PreviewOptionsTests {
         #expect(PreviewCaptionText.format(ofExtension: "") == nil)
     }
 
+    // The date groups are counted in the Gregorian calendar their names are, in the Mac's time zone, whatever calendar
+    // the Mac uses: in the Hebrew one, two days of different Gregorian months share a day number and a month number
+    // these names would mix up.
+    @Test func theDateGroupsAreCountedInTheGregorianCalendar() throws {
+        let calendar = DateGroups.gregorian
+        #expect(calendar.identifier == .gregorian)
+        #expect(calendar.timeZone == TimeZone.autoupdatingCurrent)
+        #expect(calendar.firstWeekday == Calendar.autoupdatingCurrent.firstWeekday)
+        var hebrew = Calendar(identifier: .hebrew)
+        hebrew.timeZone = calendar.timeZone
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 12)))
+        let october = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 14, hour: 12)))
+        let ms = Int64(october.timeIntervalSince1970 * 1000)
+        let us = Locale(identifier: "en_US")
+        #expect(DayGroups(now: now, locale: us).key(milliseconds: ms).group.title == "Wed, Oct 14")
+        #expect(DayGroups(now: now, calendar: hebrew, locale: us).key(milliseconds: ms).group.title != "Wed, Oct 14")
+    }
+
     // Date Taken's groups are days by their own dates, the latest first, the year said only when it isn't this one;
     // each day's header counts its items, and what has no date comes last.
     @Test func dateTakensGroupsAreDaysWithTheirCounts() throws {

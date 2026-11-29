@@ -145,8 +145,18 @@ public struct DateGroups: Sendable {
     ]
     static let shortMonthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
+    /// The calendar the groups are counted in: the Gregorian one their month names are, in the Mac's time zone and with
+    /// its first day of the week. The Mac's own may be another (Hebrew, Chinese), whose months and days these names
+    /// don't fit, and two days could then share a group.
+    public static var gregorian: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .autoupdatingCurrent
+        calendar.firstWeekday = Calendar.autoupdatingCurrent.firstWeekday
+        return calendar
+    }
+
     /// `locale`: whether the ranges of days put the day or the month first (`FormatLocale`).
-    public init(now: Date, calendar: Calendar = .autoupdatingCurrent, locale: Locale = FormatLocale.current) {
+    public init(now: Date, calendar: Calendar = DateGroups.gregorian, locale: Locale = FormatLocale.current) {
         self.calendar = calendar
         let startOfToday = calendar.startOfDay(for: now)
         // Calendar days, not 24-hour steps: days around a daylight saving change are 23 or 25 hours.
@@ -252,7 +262,7 @@ public struct DayGroups: Sendable {
 
     static let shortWeekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
-    public init(now: Date, calendar: Calendar = .autoupdatingCurrent, locale: Locale = FormatLocale.current) {
+    public init(now: Date, calendar: Calendar = DateGroups.gregorian, locale: Locale = FormatLocale.current) {
         self.calendar = calendar
         thisYear = calendar.component(.year, from: now)
         dayFirst = DateGroups.writesDayFirst(locale)
