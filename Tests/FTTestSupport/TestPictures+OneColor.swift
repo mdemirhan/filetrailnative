@@ -93,6 +93,26 @@ extension TestPictures {
         try data.write(to: url)
     }
 
+    /// An animated GIF, `width` by `height`, a frame of each of `colors` in turn, each shown a tenth of a second.
+    public static func writeGIF(width: Int, height: Int, colors: [Color], to url: URL) throws {
+        guard
+            let destination = CGImageDestinationCreateWithURL(
+                url as CFURL, UTType.gif.identifier as CFString, colors.count, nil)
+        else { throw CocoaError(.fileWriteUnknown) }
+        CGImageDestinationSetProperties(
+            destination,
+            [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+        for color in colors {
+            guard let frame = image(width: width, height: height, color: color) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            CGImageDestinationAddImage(
+                destination, frame,
+                [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.1]] as CFDictionary)
+        }
+        guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
+    }
+
     /// A DNG, `width` by `height`: a camera's RAW file, its data `raw`'s color as linear RGB (a LinearRaw DNG, which
     /// needs no demosaicing), with a JPEG of `embedded`'s color in it, `embeddedWidth` wide, as cameras put one in.
     /// `camera`: the camera it says took it; "Unknown" for one macOS can't render, which writes no DNG tags.

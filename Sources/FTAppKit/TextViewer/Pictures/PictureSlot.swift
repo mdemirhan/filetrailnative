@@ -42,6 +42,8 @@ final class PictureSlot {
     /// for waiting (`LatestWork`).
     private let detailWork = LatestWork()
     private let analysisWork = LatestWork()
+    /// How many parts at their own pixels were begun, for a test.
+    var partsBegun: Int { detailWork.startedCount }
     /// The part last asked for at its own pixels, and of which version drawn.
     private var detailAsked: (rect: CGRect, image: CGImage)?
     /// A part at its own pixels: of which file, where in it, and of which version drawn.
@@ -233,9 +235,13 @@ final class PictureSlot {
     private func settled() {
         guard let path, let header = versions.header, let drawn, imageView.window != nil else { return }
         if header.isRaw, drawn.image !== versions.rendered?.image { return }
+        // An animation plays in the picture's layer, which a still part drawn over it would stop.
+        guard header.frames == 1 else { return }
         let backing = imageView.window?.backingScaleFactor ?? 2
         let needed = imageView.scale * backing * header.pixelSize.width
-        guard needed > CGFloat(drawn.image.width) * 1.05 else { return }
+        guard Self.partAdds(drawnWidth: drawn.image.width, pixelWidth: header.pixelSize.width, needed: needed) else {
+            return
+        }
         let visible = imageView.visiblePixelRect
         guard !visible.isEmpty else { return }
         if let detail = imageView.detailRect, detail.contains(visible) { return }
@@ -258,6 +264,14 @@ final class PictureSlot {
             self.imageView.setDetail(part, rect: wanted.integral)
             self.partShown = Part(path: path, rect: wanted.integral, picture: part, image: drawn.image)
         }
+    }
+
+    /// Whether a part at its own pixels shows more than the picture drawn, `drawnWidth` pixels wide: the screen
+    /// shows `needed` of the picture's `pixelWidth`, more than it has, and it was made smaller than its pixels. One
+    /// made at its own size already (a small picture, a RAW rendered whole) would be made again for nothing.
+    nonisolated static func partAdds(drawnWidth: Int, pixelWidth: CGFloat, needed: CGFloat) -> Bool {
+        let drawn = CGFloat(drawnWidth)
+        return needed > drawn * 1.05 && drawn < pixelWidth * 0.95
     }
 
     // MARK: The tools

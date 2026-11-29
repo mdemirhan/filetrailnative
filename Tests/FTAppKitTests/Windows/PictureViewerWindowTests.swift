@@ -326,6 +326,40 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.isComparing)
         }
 
+        // A picture made at its own size has no part made at its own pixels, however far it is zoomed: it would be
+        // decoded twice, and over an animation a still frame would stop it. A picture made smaller than its pixels
+        // has its part made once zoomed past them.
+        @Test func onlyAPictureMadeSmallerThanItsPixelsHasAPartMade() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "c.jpg") {
+                try TestPictures.writeGIF(
+                    width: 200, height: 150, colors: [.red, .blue], to: harness.folder.appending("a.gif"))
+                try TestPictures.writeJPEG(width: 300, height: 200, color: .grey, to: harness.folder.appending("b.jpg"))
+                try TestPictures.writeJPEG(
+                    width: 12_000, height: 600, color: .green, to: harness.folder.appending("c.jpg"))
+            }
+            let viewer = try open(real(harness, "a.gif"), in: tab)
+            let slot = viewer.pictures.main
+            try #require(tab.window).layoutIfNeeded()
+            func zoomedAndRested(_ name: String) async throws {
+                #expect(await waitUntil { viewer.path == real(harness, name) && slot.drawn != nil })
+                for _ in 0..<10 { slot.imageView.zoomInStep() }
+                try await Task.sleep(for: .seconds(ViewerImageView.settleDelay * 4))
+            }
+            try await zoomedAndRested("a.gif")
+            #expect(slot.header?.frames == 2)
+            #expect(slot.partsBegun == 0 && slot.imageView.detailRect == nil, "\(slot.partsBegun) parts")
+            try arrow(right: true, in: tab)
+            try await zoomedAndRested("b.jpg")
+            #expect(slot.drawn?.image.width == 300)
+            #expect(slot.partsBegun == 0 && slot.imageView.detailRect == nil, "\(slot.partsBegun) parts")
+            try arrow(right: true, in: tab)
+            try await zoomedAndRested("c.jpg")
+            #expect(try #require(slot.drawn).image.width < 12_000)
+            #expect(await waitUntil { slot.imageView.detailRect != nil }, "\(slot.partsBegun) parts")
+        }
+
         // The letters are the viewer's for every file, and beep where their tool doesn't apply; text being edited
         // keeps them, as it does ← and →.
         @Test func theLettersBeepWhereTheirToolDoesntApplyAndTextBeingEditedTypesThem() async throws {
