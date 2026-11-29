@@ -119,9 +119,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onToggleFilterMode: (() -> Void)?
     /// The keys of the commands, as Settings has them (the window wires its own).
     var shortcutsProvider: () -> ResolvedShortcuts = { ShortcutCommands.defaultResolved }
-    /// The tag keys' keys by tag, for the filter bar's Tags (the window wires its own), and Settings opened at them.
+    /// The tag keys' keys by tag, for the filter bar's Tags (the window wires its own).
     var tagKeyLabels: () -> [String: String] = { [:] }
-    var onOpenTagKeySettings: (() -> Void)?
     /// Return with an item selected (Open or Rename, as the Return key setting says), Tab, and a command the window runs
     /// for a key the menu does not listen for.
     var onReturn: (() -> Void)?
@@ -143,7 +142,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onSearchSortSet: ((SearchResultsSortByPreference, SortDirectionPreference) -> Void)?
     /// The text narrowing the list changed (typed into the results, or cleared): the results bar's field mirrors it.
     var onFilterChanged: ((String) -> Void)?
-    /// The filter was typed, cleared, pinned or unpinned: Pin Filter follows.
+    /// The typed name or the bar's filters changed: the View menu's filter items follow.
     var onFilterStateChanged: (() -> Void)?
 
     // MARK: State
@@ -340,7 +339,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         bar.menuRows = { [weak self] group in self?.filterMenuRows(group) ?? [] }
         bar.onOpenGroup = { [weak self] group in if group == .tags { self?.tagsMenuOpening() } }
         bar.tagKeyLabels = { [weak self] in self?.tagKeyLabels() ?? [:] }
-        bar.onOpenTagKeySettings = { [weak self] in self?.onOpenTagKeySettings?() }
         container.stateView.onSearchSubfolders = onSearchSubfolders
         shell.onMovedToWindow = { [weak self] window in self?.observeWindow(window) }
         shell.pathBarRow.onSizeSlide = { [weak self] value, done in self?.sizeSlid(to: value, save: done) }
@@ -506,6 +504,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             listFilter.clear()
             typedNameEnded()
             startDetailsOver()
+            forgetDatesTakenWanted()
             hiddenItemCount = 0
         } else {
             // The items that changed have their details read again, and those being read are read once more after.
@@ -871,7 +870,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         filterChanged(.untouched)
         if barHidden {
             _ = NotificationOverlay.push(
-                .info, title: "Filters hidden to show “\(entry.name)”", message: "Show Filters (⇧⌘F) brings them back.",
+                .info, title: "Filters hidden to show “\(entry.name)”",
+                message: filterBarKey.map { "Show Filters (\($0)) brings them back." }
+                    ?? "View ▸ Show Filters brings them back.",
                 in: view.window)
         }
     }
@@ -951,7 +952,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private enum SelectionAfterFilter {
         /// Kept, without what is no longer listed; `previousPaths` is the order the items that left stood in.
         case kept(previousPaths: [String])
-        /// Kept as far as it still shows: the chip switched the mode, or the filter was unpinned, which can hide an
+        /// Kept as far as it still shows: the chip switched the mode, or the bar was shown, which can hide an
         /// item selected by hand.
         case keptWhereShown(previousPaths: [String])
         /// The name the text fits best, as typing selects; kept when the text is empty.
@@ -960,8 +961,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         case untouched
     }
 
-    /// The filter's text, its mode or the pin changed, whatever changed it: the list is narrowed again and drawn, and
-    /// the results bar's field and Pin Filter are told, so neither is left showing what was.
+    /// The typed name, its mode or the bar's filters changed, whatever changed them: the list is narrowed again and
+    /// drawn, and the results bar's field and the View menu's filter items are told, so neither is left showing what
+    /// was.
     private func filterChanged(_ after: SelectionAfterFilter, coalescing: Bool = false) {
         let deferred = coalescing && listed.count >= Self.coalescedFilterMinimum && keyIsWaiting()
         if deferred { redrawFilteredSoon() }
@@ -1127,8 +1129,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return search?.marks(in: name) ?? []
     }
 
-    /// The filter's matcher for the text and mode now (the pinned filter's while none is typed), its marks forgotten
-    /// when either changed.
+    /// The filter's matcher for the text and mode now (the first name kept in the bar's filters while none is typed),
+    /// its marks forgotten when either changed.
     private func refreshFilterMatcher() {
         let kept = paneFilters.isFiltering && searchDisplay == nil ? paneFilters.names.first { !$0.excludes } : nil
         let matcher =
@@ -1367,7 +1369,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             entries, facts: { filterFacts($0, groups: groups, dates: dates) }, cache: foldedNames)
     }
 
+    /// Show and Hide Filters' key as Settings → Shortcuts has it; nil with none.
+    private var filterBarKey: String? { ShortcutDisplay(shortcuts: shortcuts).label(.toggleFilterBar) }
+
     private func updateFilterBar() {
+        container.filterBar.hideKey = filterBarKey
         var state = FilterBarState()
         state.query = searchDisplay == nil ? filter : ""
         state.mode = filterMode
@@ -1409,7 +1415,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 kind = .noMatches(query: filter)
             } else if entries.isEmpty, paneFilters.isFiltering {
                 kind = .filtersMatchNothing(
-                    folder: DiskPath(folderPath).name, hidden: listed.count)
+                    folder: DiskPath(folderPath).name, hidden: listed.count, hideKey: filterBarKey)
             } else {
                 kind = .none
             }
@@ -1475,7 +1481,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Whenever the visible entries change (a folder, a sort, a filter), every selected path that is no longer in the
     /// list is dropped, and a selection whose items all left keeps their place for the arrow keys. A renamed, pasted or
     /// new item outside the filter is selected on purpose, and is kept (`keepingHidden`); one the filter itself came
-    /// to hide, by another mode or by being unpinned, is not.
+    /// to hide, by another mode or by the bar's filters shown, is not.
     private func resanitizeSelection(previousPaths: [String], keepingHidden: Bool = true) {
         guard !selection.isEmpty || selection.gapIndex != nil else { return }
         if keepingHidden, let lead = selection.leadPath, position(of: lead) == nil, rowsByPath[DiskPath(lead)] != nil {
@@ -2120,15 +2126,18 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
     }
 
-    /// The photos whose dates taken were asked for and aren't read yet: read off the main thread as one list, once
-    /// the main loop turns, and their rows drawn again as they come. Forgotten with the folder.
+    /// The photos whose dates taken were asked for and aren't read yet, in the order they were asked (the rows on
+    /// screen first): read off the main thread as one list, once the main loop turns, and their rows drawn again as
+    /// they come. Forgotten with the folder (`forgetDatesTakenWanted`).
     private var datesTakenWanted: [DiskPath: PreviewFactsReading.Wanted] = [:]
+    private var datesTakenOrder: [DiskPath] = []
     private var datesTakenFlushQueued = false
     private lazy var datesTaken: PreviewFactsReading = {
         let reading = PreviewFactsReading()
         reading.onRead = { [weak self] read in
             guard let self else { return }
             for key in read { self.datesTakenWanted[key] = nil }
+            self.datesTakenOrder.removeAll { self.datesTakenWanted[$0] == nil }
             self.pane?.refresh(paths: Set(read))
         }
         return reading
@@ -2137,13 +2146,22 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private func askDateTaken(_ key: DiskPath, _ entry: DirectoryEntry) {
         guard datesTakenWanted[key] == nil else { return }
         datesTakenWanted[key] = .init(key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry))
+        datesTakenOrder.append(key)
         guard !datesTakenFlushQueued else { return }
         datesTakenFlushQueued = true
         Task { @MainActor [weak self] in
             guard let self else { return }
             self.datesTakenFlushQueued = false
-            self.datesTaken.read(Array(self.datesTakenWanted.values))
+            self.datesTaken.read(self.datesTakenOrder.compactMap { self.datesTakenWanted[$0] })
         }
+    }
+
+    /// Another folder: the dates asked for in the last one are no longer wanted, and their read stops.
+    private func forgetDatesTakenWanted() {
+        guard !datesTakenWanted.isEmpty else { return }
+        datesTakenWanted = [:]
+        datesTakenOrder = []
+        datesTaken.stop()
     }
 
     /// The item's tags, names and all, as a read of the rows on screen found them; nil until one has.
@@ -2209,7 +2227,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     // MARK: Status
 
-    /// "240 items", "3 of 240 items" while a typed or a pinned filter hides some, "2 of 240 selected", then " · size".
+    /// "240 items", "3 of 240 items" while the typed name or the bar's filters hide some, "2 of 240 selected", then " · size".
     func updateStatus() {
         let size: StatusSize?
         if selection.isEmpty, searchDisplay != nil {

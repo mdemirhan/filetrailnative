@@ -1,5 +1,5 @@
 // Tag keys: Tag Key 1 to 9 put the tag Settings gave them on the selected items, or on the file a viewer shows, and
-// take it off when they all have it
+// take it off when they all have it; Remove All Tags takes every tag off them the same way
 import AppKit
 import FTFileSystem
 import FTFoundation
@@ -14,23 +14,41 @@ extension MainWindowController {
     @discardableResult
     func pressTagKey(_ command: ShortcutCommandID) -> Bool {
         guard TagKeys.slot(of: command) != nil else { return false }
-        guard let saved = TagKeys.tag(of: command, in: preferences.tagKeys), let target = tagKeyTarget() else {
+        guard let saved = TagKeys.tag(of: command, in: preferences.tagKeys) else {
             NSSound.beep()
             return true
+        }
+        changeTagsByKey(.tag(FinderTag(name: saved.name, color: FinderTagColor(rawValue: saved.color))))
+        return true
+    }
+
+    /// File ▸ Remove All Tags, its key or the palette: every tag comes off the selected items, or off the file the
+    /// viewer with the keyboard shows, as a tag key changes them: one Undo, and the next file shown after it when the
+    /// viewer's setting says so.
+    func removeAllTagsByKey() {
+        changeTagsByKey(.removeAll)
+    }
+
+    /// A tag key's change, or Remove All Tags: written on what the key acts on (`tagKeyTarget`), behind this window's
+    /// last one. Nothing to act on beeps; another operation running is said, as for every change of tags.
+    private func changeTagsByKey(_ change: TagsChange) {
+        guard let target = tagKeyTarget() else {
+            NSSound.beep()
+            return
         }
         // A press while this window's last tag key is still being written waits behind it, as the choices made in
         // Tags… do; another operation running is said now.
         if tagKeyWriting == nil, let actions = writeActions, actions.refuseWhileBusy(.operation(.changeTags)) {
-            return true
+            return
         }
-        let tag = FinderTag(name: saved.name, color: FinderTagColor(rawValue: saved.color))
-        let movesOn = preferences.selectNextAfterTagKey
+        // The viewer's own setting (its ⋯ menu): a list keeps its selection, as a key that changes tags elsewhere does.
+        let movesOn = preferences.selectNextAfterTagKey && target.inViewer
         if movesOn { showNext(after: target, orBefore: false) }
         let previous = tagKeyWriting
         let coordinator = contextMenus
         let write = Task { @MainActor [weak self] in
             await previous?.value
-            let run = await coordinator.toggleTagKey(tag, paths: target.paths)
+            let run = await coordinator.writeTagKey(change, paths: target.paths)
             guard let self, let run, !movesOn else { return }
             self.leaveWhatTheFiltersHide(run, target: target)
         }
@@ -39,7 +57,6 @@ extension MainWindowController {
             await write.value
             if self?.tagKeyWriting == write { self?.tagKeyWriting = nil }
         }
-        return true
     }
 
     /// What a tag key acts on, and where the selection goes after it.
@@ -53,6 +70,9 @@ extension MainWindowController {
         /// The item after the last one tagged in the list as it showed them, and the one before the first.
         var after: String?
         var before: String?
+        /// The key was pressed in a viewer, in place or beside the list: the next file is shown when the viewer's
+        /// setting says so.
+        var inViewer = false
     }
 
     /// The file the viewer with the keyboard shows (Compare's candidate while it compares); otherwise the items
@@ -65,13 +85,15 @@ extension MainWindowController {
                 let files = viewableFiles(of: pane)
                 let neighbors = Self.neighbors(of: [path], in: files)
                 return TagKeyTarget(
-                    paths: [path], pane: pane, viewer: viewer, after: neighbors.after, before: neighbors.before)
+                    paths: [path], pane: pane, viewer: viewer, after: neighbors.after, before: neighbors.before,
+                    inViewer: true)
             }
             // The viewer beside follows the other pane's list: the next item there is selected, and shown.
             let followed = panes.first { $0 !== pane }
             let neighbors = Self.neighbors(of: [path], in: followed?.content.entries.map(\.path) ?? [])
             return TagKeyTarget(
-                paths: [path], pane: followed, viewer: nil, after: neighbors.after, before: neighbors.before)
+                paths: [path], pane: followed, viewer: nil, after: neighbors.after, before: neighbors.before,
+                inViewer: true)
         }
         guard selectionAllows(.editTags) else { return nil }
         let paths = content.selection.paths

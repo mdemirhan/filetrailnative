@@ -55,23 +55,19 @@ final class TagsPopover: NSObject, NSPopoverDelegate {
     private var writing: Task<Void, Never>?
     /// The key of each tag that has a tag key, by its `FinderTag.key`, shown on its row.
     let keys: [String: String]
-    private let openSettings: () -> Void
 
     let view: TagsPopoverView
 
     /// `items`: the items' tags as read before it opens. `change` writes a choice and answers the items' tags read
-    /// again (nil when they couldn't be). `keys`: the tag keys' keys by tag; `openSettings` opens Settings at them, from
-    /// the line at the foot.
+    /// again (nil when they couldn't be). `keys`: the tag keys' keys by tag, shown on their rows.
     init(
         paths: [String], items: FinderTagsOnItems, title: String, keys: [String: String] = [:],
-        openSettings: @escaping () -> Void = {},
         change: @escaping @MainActor (TagChange, [String]) async -> FinderTagsOnItems?
     ) {
         self.paths = paths
         self.items = items
         self.change = change
         self.keys = keys
-        self.openSettings = openSettings
         colorNames = Dictionary(uniqueKeysWithValues: FinderTagColor.allCases.map { ($0, $0.systemName) })
         view = TagsPopoverView(title: title)
         super.init()
@@ -152,12 +148,6 @@ final class TagsPopover: NSObject, NSPopoverDelegate {
         write(.toggle(row.tag), keeping: key)
     }
 
-    /// The line at the foot: Settings opens at the tag keys, and the popover closes.
-    func openTagKeySettings() {
-        close()
-        openSettings()
-    }
-
     func removeAll() {
         items.counts = [:]
         items.tags = []
@@ -196,8 +186,6 @@ final class TagsPopoverView: NSView, NSTableViewDataSource, NSTableViewDelegate,
     private let scroll = NSScrollView()
     let removeAllButton = NSButton(title: "Remove All Tags", target: nil, action: nil)
     private let hint = NSTextField(labelWithString: "↑↓ to move, ↩ to apply")
-    let settingsLink = TagKeysSettingsLink()
-    private let line = NSBox()
     private var rows: [FinderTagChecklistRow] = []
     private var itemCount = 1
 
@@ -205,16 +193,11 @@ final class TagsPopoverView: NSView, NSTableViewDataSource, NSTableViewDelegate,
     static let titleHeight: CGFloat = 18
     static let filterHeight: CGFloat = 24
     static let footHeight: CGFloat = 28
-    /// The line to Settings under the foot, past a separator.
-    static var linkHeight: CGFloat {
-        TagKeysSettingsLink.height(forWidth: TagsPopover.width - 2 * inset)
-    }
-
     static func size(rows: Int) -> NSSize {
         NSSize(
             width: TagsPopover.width,
             height: inset + titleHeight + 8 + filterHeight + 8 + CGFloat(rows) * TagsPopover.rowHeight + 8 + footHeight
-                + 4 + 1 + 8 + linkHeight + inset)
+                + 4)
     }
 
     init(title text: String) {
@@ -256,9 +239,7 @@ final class TagsPopoverView: NSView, NSTableViewDataSource, NSTableViewDelegate,
         hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         hint.textColor = .secondaryLabelColor
         hint.alignment = .right
-        line.boxType = .separator
-        settingsLink.onOpen = { [weak self] in self?.owner?.openTagKeySettings() }
-        for subview in [title, filter, scroll, removeAllButton, hint, line, settingsLink] { addSubview(subview) }
+        for subview in [title, filter, scroll, removeAllButton, hint] { addSubview(subview) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -274,8 +255,7 @@ final class TagsPopoverView: NSView, NSTableViewDataSource, NSTableViewDelegate,
         y += Self.titleHeight + 8
         filter.frame = NSRect(x: inset, y: y, width: width, height: Self.filterHeight)
         y += Self.filterHeight + 8
-        let linkHeight = TagKeysSettingsLink.height(forWidth: width)
-        let listHeight = max(0, bounds.height - y - 8 - Self.footHeight - 4 - 1 - 8 - linkHeight - inset)
+        let listHeight = max(0, bounds.height - y - 8 - Self.footHeight - 4)
         scroll.frame = NSRect(x: inset - 4, y: y, width: width + 8, height: listHeight)
         table.tableColumns.first?.width = scroll.contentSize.width
         y += listHeight + 8
@@ -283,10 +263,6 @@ final class TagsPopoverView: NSView, NSTableViewDataSource, NSTableViewDelegate,
         removeAllButton.frame = NSRect(x: inset, y: y + 2, width: buttonWidth, height: Self.footHeight - 4)
         hint.frame = NSRect(
             x: inset + buttonWidth + 8, y: y + 6, width: max(0, width - buttonWidth - 8), height: Self.footHeight - 8)
-        y += Self.footHeight + 4
-        line.frame = NSRect(x: inset, y: y, width: width, height: 1)
-        y += 1 + 8
-        settingsLink.frame = NSRect(x: inset, y: y, width: width, height: linkHeight)
     }
 
     // MARK: Rows
@@ -510,8 +486,7 @@ extension MainWindowController {
             let items = await BlockingWork.run(qos: .userInitiated) { FinderTags.onItems(paths) }
             guard let self else { return }
             let popover = TagsPopover(
-                paths: paths, items: items, title: title, keys: TagKeyLabel.labels(self.preferences),
-                openSettings: { [weak self] in self?.openTagKeySettings() }
+                paths: paths, items: items, title: title, keys: TagKeyLabel.labels(self.preferences)
             ) { choice, paths in
                 await coordinator.changeTags(choice, paths: paths, visit: visit)
             }

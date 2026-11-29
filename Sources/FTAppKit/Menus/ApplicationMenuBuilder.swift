@@ -118,6 +118,7 @@ enum ApplicationMenuBuilder {
             // The tag colors and Tags…, where the right-click menu has them.
             menu.addItem(context.view(MenuBarTagColors.shared.makeItem()))
             menu.addItem(context.command(.editTags, "Tags…"))
+            menu.addItem(context.command(.removeAllTags, "Remove All Tags"))
             menu.addItem(.separator())
             // What hands the items to something else.
             menu.addItem(context.command(.shareSelection, "Share…"))

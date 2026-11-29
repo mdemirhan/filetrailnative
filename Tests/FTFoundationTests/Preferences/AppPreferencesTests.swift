@@ -210,18 +210,20 @@ struct AppPreferencesTests {
     }
 
     @Test func previewSizesAreKeptPerDensityFrom64To512InStepsOf8() throws {
-        #expect(AppPreferences.defaults().previewSizes == DensitySizes(standard: 160, finder: 160))
+        #expect(AppPreferences.defaults().previewPointSizes == DensitySizes(standard: 160, finder: 160))
         let read = PreferencesSanitizer.sanitize(
-            try JSONNode.parse(Data(#"{"previewSizes": {"standard": 300, "finder": 64}}"#.utf8)), defaults: .defaults())
-        #expect(read.previewSizes == DensitySizes(standard: 304, finder: 64))
+            try JSONNode.parse(Data(#"{"previewPointSizes": {"standard": 300, "finder": 64}}"#.utf8)),
+            defaults: .defaults())
+        #expect(read.previewPointSizes == DensitySizes(standard: 304, finder: 64))
         let other = PreferencesSanitizer.sanitize(
-            try JSONNode.parse(Data(#"{"previewSizes": {"standard": 3, "finder": 9000}}"#.utf8)), defaults: .defaults())
-        #expect(other.previewSizes == DensitySizes(standard: 64, finder: 512))
-        #expect(!PreferenceKey.previewSizes.isWindowSessionKey)
+            try JSONNode.parse(Data(#"{"previewPointSizes": {"standard": 3, "finder": 9000}}"#.utf8)),
+            defaults: .defaults())
+        #expect(other.previewPointSizes == DensitySizes(standard: 64, finder: 512))
+        #expect(!PreferenceKey.previewPointSizes.isWindowSessionKey)
         // An earlier build's count of previews at a time is read once as a size, and goes at the next write.
         let counted = PreferencesSanitizer.sanitize(
             try JSONNode.parse(Data(#"{"previewCounts": {"standard": 4, "finder": 1}}"#.utf8)), defaults: .defaults())
-        #expect(counted.previewSizes == DensitySizes(standard: 256, finder: 512))
+        #expect(counted.previewPointSizes == DensitySizes(standard: 256, finder: 512))
         #expect(PreferenceKey.retired.isSuperset(of: ["previewCounts", "searchPreviewCounts"]))
         #expect(
             [9.0, 4, 2, 1, 3, .infinity].map(AppPreferenceLimits.previewSize(fromCount:)) == [

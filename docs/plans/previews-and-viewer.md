@@ -128,6 +128,12 @@ The same keys for every file: a tool that doesn't apply is dimmed in the ⋯ men
 - **HDR as HDR**: a gain map or a ProRAW drawn with the display's extra brightness where the display has it.
 - **Full screen** is the system's (⌃⌘F): the bars hide until the pointer nears them; the keys stay.
 
+## Later
+
+- **The viewer's bar is customizable** (the owner, 2026-11-29): "Customize Viewer Toolbar…", a sheet like the window's Customize Toolbar (drag items in and out, Restore Default), one arrangement for every viewer, items that don't apply to the file shown hidden.
+  AppKit's palette works only for an `NSToolbar`, which lives in the window's title bar, so the sheet is the app's own.
+  First the bar takes a toolbar's look, smaller, with its look kept apart from its items so another look can be tried without touching them.
+
 ## The Info panel
 
 - **The item's own section (Image, Movie, Sound, Document…) comes after Dates**, before Sharing & Permissions, for every kind (agreed with the filter bar).

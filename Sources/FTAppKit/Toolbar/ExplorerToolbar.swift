@@ -280,7 +280,8 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
             foldersFirst: view.foldersFirst, hiddenFilesShown: view.includeHidden,
             folderTreeOpen: panels.folderTreeOpen, infoPanelOpen: context.infoPanelShown,
             infoRowOpen: panels.detailRowOpen, textEditorName: context.preferences.defaultTextEditor.appName,
-            undoLabel: labels?.undo, redoLabel: labels?.redo)
+            undoLabel: labels?.undo, redoLabel: labels?.redo,
+            filterBarShown: (context as? MainWindowController)?.content.filterBarShows)
     }
 
     /// Whether the history has an operation for Undo (or Redo) to take, or one that can't be undone for Undo to say
@@ -366,6 +367,10 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
                 // Search results have no Folders First.
                 button.isEnabled = canPerform(.toggleFoldersFirst)
             case .hidden: button.isOn = view.includeHidden
+            case .filters:
+                // On while the bar's filters narrow the list; the bar shown with nothing chosen leaves it off.
+                button.isOn = (context as? MainWindowController)?.content.paneFilters.isFiltering == true
+                button.isEnabled = canPerform(.toggleFilterBar)
             case .folderTree: button.isOn = panels.folderTreeOpen
             case .infoPanel: button.isOn = context.infoPanelShown
             case .twoPanes: button.isOn = (context as? MainWindowController)?.showsTwoPanes == true
@@ -1010,6 +1015,7 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
         case .up: button.onClick = { [weak self] in self?.context?.goToParentFolder() }
         case .foldersFirst: button.onClick = { [weak self] in self?.context?.perform(.toggleFoldersFirst) }
         case .hidden: button.onClick = { [weak self] in self?.context?.perform(.toggleHiddenFiles) }
+        case .filters: button.onClick = { [weak self] in self?.context?.perform(.toggleFilterBar) }
         case .folderTree: button.onClick = { [weak self] in self?.context?.perform(.toggleFolderTree) }
         case .infoPanel: button.onClick = { [weak self] in self?.context?.perform(.toggleInfoPanel) }
         case .twoPanes: button.onClick = { [weak self] in self?.context?.perform(.toggleTwoPanes) }
@@ -1047,6 +1053,7 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
         case .viewOptions: "View Options"
         case .foldersFirst: "Folders First"
         case .hidden: "Hidden Files"
+        case .filters: "Filters"
         case .folderTree: "Folder Tree"
         case .infoPanel: "Info Panel"
         case .twoPanes: "Two Panes"

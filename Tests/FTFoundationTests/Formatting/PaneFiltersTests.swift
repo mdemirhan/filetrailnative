@@ -137,6 +137,13 @@ struct PaneFiltersTests {
         #expect(withFolders.menu(.tags, items: items).first { $0.value.title == "Green" }?.count == 1)
     }
 
+    // Kind's Folders counts the folders choosing it would leave: with Green chosen, the green one.
+    @Test func kindsFoldersCountsWhatTagsAndDateLeave() {
+        let filters = shown { $0.toggle(FilterValue.tag("Green").id, in: .tags) }
+        #expect(filters.menu(.kind, items: items).first { $0.value.title == "Folders" }?.count == 1)
+        #expect(PaneFilters(isShown: true).menu(.kind, items: items).first { $0.value.title == "Folders" }?.count == 2)
+    }
+
     @Test func countsApplyTheOtherMenusButNotTheirOwn() {
         let filters = shown {
             $0.toggle(FilterValue.tag("Green").id, in: .tags)

@@ -26,7 +26,7 @@ struct AppStateRoundTripTests {
             "searchColumns": {"folder": true, "modified": false, "size": true, "kind": true, "created": false, "added": true, "lastOpened": true, "dateTaken": false, "permissions": false, "tags": true},
             "searchColumnOrder": ["modified", "folder", "size", "kind", "created", "added", "lastOpened", "dateTaken", "permissions", "tags"],
             "searchColumnWidths": {"name": 310, "folder": 250, "modified": 150, "size": 110, "kind": 140, "created": 150, "added": 145, "lastOpened": 155, "dateTaken": 160, "permissions": 100, "tags": 230},
-            "previewSizes": {"standard": 240, "finder": 96},
+            "previewPointSizes": {"standard": 240, "finder": 96},
             "previewLook": {"layout": "grid", "caption": "details", "captionPlace": "over"},
             "pictureBackground": "neutralGrey",
             "notificationsEnabled": false,

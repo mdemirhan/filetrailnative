@@ -213,8 +213,12 @@ public enum InfoDetailsReader {
             image.whiteBalance = code(kCGImagePropertyExifWhiteBalance)
             image.lightSource = code(kCGImagePropertyExifLightSource)
             image.flash = code(kCGImagePropertyExifFlash)
-            if let taken = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
-                image.taken = exifDate(taken, offset: exif[kCGImagePropertyExifOffsetTimeOriginal] as? String)
+            // The camera's clock as it showed it, and the offset it wrote beside it.
+            if let taken = DatesTaken.taken(fromExif: exif) {
+                image.taken = DatesTaken.milliseconds(local: taken.local).map {
+                    Date(timeIntervalSince1970: Double($0) / 1000)
+                }
+                image.takenOffset = taken.offset
             }
         }
         // Some cameras name the lens only in EXIF's auxiliary dictionary.
@@ -268,14 +272,6 @@ public enum InfoDetailsReader {
         if let largest = sizes.max(by: { $0.width * $0.height < $1.width * $1.height }) { return largest }
         guard !isRaw, CGImageSourceGetType(source).map({ $0 as String }) == UTType.jpeg.identifier else { return nil }
         return JPEGThumbnail.size(path)
-    }
-
-    /// EXIF's "2026:11:24 09:12:03", in its offset ("+03:00") where it has one, else in the Mac's time zone.
-    static func exifDate(_ text: String, offset: String?) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = offset == nil ? "yyyy:MM:dd HH:mm:ss" : "yyyy:MM:dd HH:mm:ssXXX"
-        return formatter.date(from: text + (offset ?? ""))
     }
 
     // MARK: Movies and sound

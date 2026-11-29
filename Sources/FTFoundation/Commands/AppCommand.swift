@@ -42,6 +42,7 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case copyContents
     case shareSelection
     case editTags
+    case removeAllTags
     case addToCopied
     case addToCut
     case moveItemsHere

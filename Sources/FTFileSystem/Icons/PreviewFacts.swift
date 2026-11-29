@@ -87,14 +87,9 @@ public struct PreviewFacts: Sendable, Hashable {
         let exposure = PreviewCaptionText.exposure(
             seconds: (exif?[kCGImagePropertyExifExposureTime] as? NSNumber)?.doubleValue,
             fNumber: (exif?[kCGImagePropertyExifFNumber] as? NSNumber)?.doubleValue, iso: iso)
-        let original = DatesTaken.localDate(fromExif: exif?[kCGImagePropertyExifDateTimeOriginal])
-        let local = original ?? DatesTaken.localDate(fromExif: exif?[kCGImagePropertyExifDateTimeDigitized])
-        let offset =
-            original != nil
-            ? exif?[kCGImagePropertyExifOffsetTimeOriginal] : exif?[kCGImagePropertyExifOffsetTimeDigitized]
         return PreviewFacts(
             width: turned ? height : width, height: turned ? width : height, exposure: exposure,
-            dateTakenMs: local.flatMap { DatesTaken.milliseconds(local: $0, offset: offset as? String) })
+            dateTakenMs: DatesTaken.taken(fromExif: exif).flatMap { DatesTaken.milliseconds(local: $0.local) })
     }
 
     private static func pdf(_ url: URL) -> PreviewFacts? {

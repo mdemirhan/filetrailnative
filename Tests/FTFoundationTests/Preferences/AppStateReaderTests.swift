@@ -460,7 +460,7 @@ struct AppStateReaderTests {
         // An earlier build's counts of previews at a time are read as sizes: two as 512, four as 256.
         #expect(own?.searchPreviewSizes.standard == 512 && own?.previewSizes.standard == 512)
         #expect(app.searchIconSizes.standard == 112 && app.searchPreviewSizes.standard == 256)
-        #expect(app.previewSizes.standard == 256)
+        #expect(app.previewPointSizes.standard == 256)
         let second = tab?.secondPane?.viewSizes
         #expect(second?.detailColumns[.kind] == true && second?.detailColumns[.created] == true)
         #expect(second?.searchPatternMode == .glob)

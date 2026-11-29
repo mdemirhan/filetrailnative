@@ -122,7 +122,10 @@ public struct InfoDetails: Equatable, Sendable {
         public var whiteBalance: Int?
         public var lightSource: Int?
         public var flash: Int?
+        /// When it was taken, the camera's clock read on this Mac's, and the offset from UTC the camera wrote beside it
+        /// ("+03:00").
         public var taken: Date?
+        public var takenOffset: String?
         public var latitude: Double?
         public var longitude: Double?
         /// A camera RAW, whose picture is rendered from its sensor's data.

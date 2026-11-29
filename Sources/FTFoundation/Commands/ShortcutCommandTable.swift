@@ -128,6 +128,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case showInFinder
     case toggleFavorite
     case editTags
+    case removeAllTags
     case tagKey1
     case tagKey2
     case tagKey3
@@ -516,6 +517,11 @@ extension ShortcutCommands {
             menuPath: "File > Add to Favorites"),
         ShortcutCommandDefinition(
             id: .editTags, label: "Tags\u{2026}", group: .files, defaults: [], menuPath: "File > Tags\u{2026}"),
+        // No key to begin with; ⌥ with a letter is enough, as for the tag keys beside it.
+        ShortcutCommandDefinition(
+            id: .removeAllTags, label: "Remove All Tags", group: .files, defaults: [],
+            menuPath: "File > Remove All Tags",
+            optionIsEnough: true),
         // Nine places for the user's own tags, each put on and taken off by its key (Settings → Shortcuts → Tags): no
         // tag and no key to begin with, as Finder has no tag keys. ⌥ with a letter is enough for them.
         ShortcutCommandDefinition(id: .tagKey1, label: "Tag Key 1", group: .tags, defaults: [], optionIsEnough: true),

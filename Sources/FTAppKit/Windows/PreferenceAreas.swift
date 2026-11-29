@@ -52,7 +52,7 @@ extension PreferenceKey {
         case .detailColumns, .detailColumnOrder, .searchColumns, .searchColumnOrder:
             // The menus check the columns shown.
             [.columns, .commands]
-        case .detailColumnWidths, .searchColumnWidths, .compactListWidths, .iconSizes, .previewSizes,
+        case .detailColumnWidths, .searchColumnWidths, .compactListWidths, .iconSizes, .previewPointSizes,
             .searchCompactListWidths, .searchIconSizes, .searchPreviewSizes:
             .columns
         case .previewLook, .searchPreviewLook:

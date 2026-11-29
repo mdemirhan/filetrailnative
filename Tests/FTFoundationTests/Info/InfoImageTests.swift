@@ -90,6 +90,11 @@ struct InfoImageTests {
 
     @Test func compensationIsInThirdsAndHalves() {
         #expect(InfoText.exposureBias(0) == "0 EV")
+        #expect(InfoText.utcOffset("+03:00") == "UTC+3" && InfoText.utcOffset("-05:30") == "UTC\u{2212}5:30")
+        #expect(InfoText.utcOffset("+00:00") == "UTC" && InfoText.utcOffset("3:00") == nil)
+        // Less than a third of a stop is none, never "+0 EV".
+        #expect(InfoText.exposureBias(0.01) == "0 EV" && InfoText.exposureBias(-0.04) == "0 EV")
+        #expect(InfoText.exposureBias(.infinity) == "inf EV")
         #expect(InfoText.exposureBias(-2.0 / 3) == "\u{2212}2/3 EV")
         #expect(InfoText.exposureBias(1.0 / 3) == "+1/3 EV")
         #expect(InfoText.exposureBias(4.0 / 3) == "+1 1/3 EV")
@@ -165,10 +170,22 @@ struct InfoImageTests {
         #expect(value("White Balance") == .fitting(full: "Manual (Daylight)", shorter: ["Manual"]))
         #expect(value("Flash") == .text("Off"))
         #expect(value("Taken") == .text("Nov 24, 2026, 9:12 AM"))
+        // The offset the camera wrote, beside its clock, where there is room.
+        var abroad = details
+        abroad.image?.takenOffset = "-05:00"
+        let withOffset = Self.content(Self.item("DSCF0001.RAF"), abroad)
+        #expect(
+            InfoPanelModelTests.row(withOffset, .image, "Taken")?.value
+                == .fitting(full: "Nov 24, 2026, 9:12 AM (UTC\u{2212}5)", shorter: ["Nov 24, 2026, 9:12 AM"]))
         #expect(value("Location") == .text("38.7223° N, 9.1393° W"))
         #expect(
             value("Previews") == .fitting(full: "Embedded JPEG 8192 × 5464 · RAW", shorter: ["JPEG 8192 × 5464 · RAW"]))
         #expect(content.section(.image)?.allMetadata == true)
+
+        // No compensation dialled in, as most cameras write: no row.
+        details.image?.exposureBias = 0
+        let none = Self.content(Self.item("DSCF0001.RAF"), details)
+        #expect(!InfoPanelModelTests.labels(none, .image).contains("Compensation"))
     }
 
     // A picture with no EXIF (a screenshot) has only what every picture has.

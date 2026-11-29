@@ -85,10 +85,12 @@ final class ListFilterBarView: NSView, TextStyleSource {
     var menuRows: (FilterGroup) -> [FilterMenuRow] = { _ in [] }
     /// A menu's popover is opening (the Tags menu has the folder's tags read, if they weren't).
     var onOpenGroup: (FilterGroup) -> Void = { _ in }
-    /// The tag keys' keys by tag (`FinderTag.key`), which Tags shows on its rows, and Settings opened at them from the
-    /// line at its foot.
+    /// The tag keys' keys by tag (`FinderTag.key`), which Tags shows on its rows.
     var tagKeyLabels: () -> [String: String] = { [:] }
-    var onOpenTagKeySettings: () -> Void = {}
+    /// Hide Filters' key as Settings → Shortcuts has it, for the ✕'s tooltip; nil with none.
+    var hideKey: String? {
+        didSet { close.toolTip = hideKey.map { "Hide Filters (\($0))" } ?? "Hide Filters" }
+    }
 
     var styleTextField: NSTextField? { value }
 
@@ -141,7 +143,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
         modes.action = #selector(openedModes(_:))
         iconButton(add, "plus.circle", "Add to Filters: keep this name as a filter in every folder", "listFilter.add")
         add.action = #selector(addedName(_:))
-        iconButton(close, "xmark", "Hide Filters (⇧⌘F)", "listFilter.close")
+        iconButton(close, "xmark", "Hide Filters", "listFilter.close")
         close.action = #selector(hid(_:))
         clear.toolTip = "Clear Filters: take every name and value off the bar"
         clear.setAccessibilityIdentifier("listFilter.clear")
@@ -423,8 +425,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
             group: group, rows: { [weak self] in self?.menuRows(group) ?? [] },
             onToggle: { [weak self] id in self?.onToggleValue(group, id) },
             onClearGroup: { [weak self] in self?.onClearGroup(group) },
-            keys: group == .tags ? tagKeyLabels() : [:],
-            openSettings: group == .tags ? { [weak self] in self?.onOpenTagKeySettings() } : nil)
+            keys: group == .tags ? tagKeyLabels() : [:])
         popover.onClose = { [weak self, weak popover] in
             guard let self, self.choices === popover else { return }
             self.choices = nil
@@ -752,22 +753,10 @@ final class ListFilterModeChip: NSControl {
         }
     }
 
-    /// The filter is pinned: the chip shows its mode and no longer switches it.
-    var isLocked = false {
-        didSet {
-            guard isLocked != oldValue else { return }
-            updateToolTip()
-            needsDisplay = true
-        }
-    }
-
     private func updateToolTip() {
-        switch (mode, isLocked) {
-        case (.fuzzy, false): toolTip = "Fuzzy: names with the letters you type in that order. Click for Contains."
-        case (.contains, false): toolTip = "Contains: names with the letters you type side by side. Click for Fuzzy."
-        case (.fuzzy, true): toolTip = "Fuzzy: files with these letters in that order. Unpin the filter to change it."
-        case (.contains, true):
-            toolTip = "Contains: files with these letters side by side. Unpin the filter to change it."
+        switch mode {
+        case .fuzzy: toolTip = "Fuzzy: names with the letters you type in that order. Click for Contains."
+        case .contains: toolTip = "Contains: names with the letters you type side by side. Click for Fuzzy."
         }
     }
 
@@ -814,7 +803,7 @@ final class ListFilterModeChip: NSControl {
 
     override func draw(_ dirtyRect: NSRect) {
         let layout = SelectionLayout.FilterChip.self
-        let alpha = isHovering && !isLocked ? layout.chipHoverFillAlpha : layout.chipFillAlpha
+        let alpha = isHovering ? layout.chipHoverFillAlpha : layout.chipFillAlpha
         NSColor(theme.accent.solid.withAlpha(alpha)).setFill()
         let radius = CGFloat(DesignTokens.radii.xs)
         NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()

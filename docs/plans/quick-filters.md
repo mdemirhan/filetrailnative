@@ -88,7 +88,7 @@ It came out of making File Trail a good picture browser without a mode for it: c
 - **Settings → Shortcuts → Tags has nine slots, Tag Key 1 to 9**, each a tag picker and a key recorder, as Tab View 1–5 are slots that point at what the user chose.
   Every slot is empty at first, as Finder has no tag keys (the owner, 2026-11-29).
 - **Keys are set there only** (the owner, 2026-11-29: setting them from the main window is unexpected).
-  The bar's Tags menu and the Tags… popover end with a line, "Keys for tags are set in Settings → Shortcuts → Tags…", which opens Settings at that group.
+  The bar's Tags menu and the Tags… popover show each tag's key on its row (a line pointing to Settings was dropped: the owner found it made the menus large).
   They are rows of the shortcut table like those, so the palette, Help and Settings take them with what `docs/process/commands.md` asks for slots.
   The palette lists each set slot by its tag, "Toggle Tag: Green", as it lists tab views by name.
 - **A slot's tag picker** lists the tags Spotlight knows on this Mac and the seven colors, as Tags… lists them.
@@ -98,7 +98,7 @@ It came out of making File Trail a good picture browser without a mode for it: c
 - **A key toggles by the color row's rule**: if every selected item has the tag it comes off them all, otherwise it goes on those without it, in its color.
   It is a change of tags like any other: one Undo, named in the Undo History, waiting its turn behind a running operation.
   It acts on the selection in the List, Icons, Compact List and Previews, and on the file a viewer shows.
-- **"After a tag key, select the next item"**, under the slots, off at first: on, culling is one key a picture.
+- **"Show Next File After a Tag Key"**, in the viewer's ⋯ menu, off at first: on, culling is one key a picture (moved from Settings, viewer only, by the owner, 2026-11-29).
   "Next" is the next item shown, after the filters;
   an item the key made the filters hide is left, and the next one selected, whatever the setting.
 - **A slot keeps its tag's name and color.**

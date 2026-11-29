@@ -645,7 +645,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     public init(_ preferences: AppPreferences) {
         iconSizes = preferences.iconSizes
         compactListWidths = preferences.compactListWidths
-        previewSizes = preferences.previewSizes
+        previewSizes = preferences.previewPointSizes
         previewLook = preferences.previewLook
         detailColumns = preferences.detailColumns
         detailColumnOrder = preferences.detailColumnOrder
@@ -683,7 +683,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         }
         sizes(\.iconSizes, \.iconSizes)
         sizes(\.compactListWidths, \.compactListWidths)
-        sizes(\.previewSizes, \.previewSizes)
+        sizes(\.previewSizes, \.previewPointSizes)
         sizes(\.searchIconSizes, \.searchIconSizes)
         sizes(\.searchCompactListWidths, \.searchCompactListWidths)
         sizes(\.searchPreviewSizes, \.searchPreviewSizes)
@@ -719,7 +719,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         var shown = preferences
         shown.iconSizes = iconSizes
         shown.compactListWidths = compactListWidths
-        shown.previewSizes = previewSizes
+        shown.previewPointSizes = previewSizes
         shown.previewLook = previewLook
         shown.detailColumns = detailColumns
         shown.detailColumnOrder = detailColumnOrder

@@ -2,16 +2,16 @@ import Foundation
 
 /// The measures of what this package draws on top of the file list.
 public enum SelectionLayout {
-    /// The filter bar: across the foot of the list it narrows, which ends above it.
+    /// The filter bar: across the top of the pane's list, which starts below it.
     public enum FilterBar {
         /// 36 tall, its 1 pt edge included: room for the pane bars' 24 pt controls.
         public static let height = 36.0
         public static let edgeWidth = 1.0
-        /// The gap between the symbol, the text, the count, the modes, the pin and the clear button.
+        /// The gap between the bar's items: the symbol, the name typed, its count, the modes and the menus.
         public static let gap = 8.0
         public static let paddingLeft = 12.0
         public static let paddingRight = 8.0
-        /// The filter symbol before the text, and the pin.
+        /// The filter symbol before the name typed.
         public static let symbolSize = 13.0
         /// The red wash over the bar while nothing matches.
         public static let dangerWashAlpha = 0.1

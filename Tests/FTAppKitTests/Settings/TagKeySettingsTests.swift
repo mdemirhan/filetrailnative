@@ -31,9 +31,9 @@ import Testing
         picker.itemArray.map { $0.isSeparatorItem ? "—" : $0.title }
     }
 
-    // The group: its note, Tag Key 1 to 9 each with a picker on None and an empty key, then the setting under them,
-    // off. The picker lists None, the tags in use by name, then the seven colors.
-    @Test func theTagsGroupHasNineTagKeysAndTheSettingUnderThem() async throws {
+    // The group: its note, then Tag Key 1 to 9, each with a picker on None and an empty key. The picker lists None,
+    // the tags in use by name, then the seven colors.
+    @Test func theTagsGroupHasNineTagKeys() async throws {
         let (controller, recorder, view) = try make()
         let tags = try group(view)
         #expect(tags.titleText.stringValue == "Tags")
@@ -41,8 +41,6 @@ import Testing
         #expect(tags.rows.map(\.label) == (1...9).map { "Tag Key \($0)" })
         #expect(tags.rows.allSatisfy { $0.tagPicker?.chosenTag == nil && $0.slots.map(\.stringValue) == ["+"] })
         #expect(view.rows.filter { $0.tagPicker != nil }.count == 9)
-        #expect(!view.selectNextSwitch.isOn)
-        #expect(tags.settingsCard != nil)
         let first = try picker(.tagKey1, view)
         let colors = FinderTagColor.menuOrder.map(\.systemName)
         #expect(titles(first) == [ShortcutSettingsText.noTag, "—"] + colors)
@@ -64,7 +62,7 @@ import Testing
         }
     }
 
-    // Choosing a tag saves it with its color, by its tag key; None takes it away. The setting under them saves too.
+    // Choosing a tag saves it with its color, by its tag key; None takes it away.
     @Test func aTagChosenIsSavedWithItsColor() async throws {
         let (_, recorder, view) = try make()
         view.tagsInUseRead([FinderTag(name: "Print", color: .blue)])
@@ -76,8 +74,6 @@ import Testing
         #expect(recorder.current.tagKeys["tagKey9"] == TagKeyTag(name: green, color: FinderTagColor.green.rawValue))
         first.choose(nil)
         #expect(recorder.current.tagKeys == ["tagKey9": TagKeyTag(name: green, color: FinderTagColor.green.rawValue)])
-        view.selectNextSwitch.press()
-        #expect(recorder.current.selectNextAfterTagKey)
         // The search finds a tag key by its tag.
         view.setQuery(green)
         #expect(view.groups.map(\.group) == [.tags])

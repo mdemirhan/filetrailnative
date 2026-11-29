@@ -71,7 +71,7 @@ struct SharedSettingChanges: Equatable {
             compactListWidths[density] = Self.noted(
                 compactListWidths[density], before.compactListWidths[density], after.compactListWidths[density])
             previewSizes[density] = Self.noted(
-                previewSizes[density], before.previewSizes[density], after.previewSizes[density])
+                previewSizes[density], before.previewPointSizes[density], after.previewPointSizes[density])
         }
         previewLook = Self.noted(previewLook, before.previewLook, after.previewLook)
     }
@@ -98,8 +98,8 @@ struct SharedSettingChanges: Equatable {
         for (density, change) in compactListWidths where now.compactListWidths[density] == change.after {
             next.compactListWidths[density] = change.before
         }
-        for (density, change) in previewSizes where now.previewSizes[density] == change.after {
-            next.previewSizes[density] = change.before
+        for (density, change) in previewSizes where now.previewPointSizes[density] == change.after {
+            next.previewPointSizes[density] = change.before
         }
         if let previewLook, now.previewLook == previewLook.after { next.previewLook = previewLook.before }
         return next
@@ -113,7 +113,7 @@ struct SharedSettingChanges: Equatable {
         columnWidths = columnWidths.filter { now.detailColumnWidths[$0.key] == $0.value.after }
         iconSizes = iconSizes.filter { now.iconSizes[$0.key] == $0.value.after }
         compactListWidths = compactListWidths.filter { now.compactListWidths[$0.key] == $0.value.after }
-        previewSizes = previewSizes.filter { now.previewSizes[$0.key] == $0.value.after }
+        previewSizes = previewSizes.filter { now.previewPointSizes[$0.key] == $0.value.after }
         if let previewLook, now.previewLook != previewLook.after { self.previewLook = nil }
     }
 
@@ -215,7 +215,7 @@ extension BrowserPane {
         if let sizes = folderViewShown(.size)?.size {
             shown.iconSizes = sizes.iconSizes
             shown.compactListWidths = sizes.compactListWidths
-            shown.previewSizes = sizes.previewSizes
+            shown.previewPointSizes = sizes.previewSizes
             shown.previewLook = sizes.previewLook
         }
         return shown
@@ -233,7 +233,7 @@ extension BrowserPane {
                 widths: preferences.detailColumnWidths),
             size: FolderViewSizes(
                 iconSizes: preferences.iconSizes, compactListWidths: preferences.compactListWidths,
-                previewSizes: preferences.previewSizes, previewLook: preferences.previewLook))
+                previewSizes: preferences.previewPointSizes, previewLook: preferences.previewLook))
     }
 
     /// Whether the folder's view keeps `setting`, so a change of it is a change of the view, unsaved until Update.
@@ -358,7 +358,9 @@ extension BrowserPane {
                         if back.compactListWidths != now.compactListWidths {
                             $0.compactListWidths = back.compactListWidths
                         }
-                        if back.previewSizes != now.previewSizes { $0.previewSizes = back.previewSizes }
+                        if back.previewPointSizes != now.previewPointSizes {
+                            $0.previewPointSizes = back.previewPointSizes
+                        }
                         if back.previewLook != now.previewLook { $0.previewLook = back.previewLook }
                     }
                 }

@@ -24,6 +24,7 @@ extension CommandIcon {
         case .hidden: "eye.slash"
         case .viewOptions: "ellipsis.circle"
         case .search: "magnifyingglass"
+        case .filters: "line.3.horizontal.decrease.circle"
         case .folderTree, .revealInTree: "sidebar.leading"
         case .infoPanel: "sidebar.trailing"
         case .twoPanes: "rectangle.split.2x1"

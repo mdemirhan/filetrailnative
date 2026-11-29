@@ -42,6 +42,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     An item selected by hand that the filter comes to hide leaves the selection, so no key acts on an item out of sight.
   - A filter that only grew looks only through what it kept, unless a key changed a letter typed before (a mark after "ạ" makes "ậ"): then it looks through everything.
 - **The filter bar is across the top of the pane, for the typed name and the filters chosen** (the owner, 2026-11-29; the plan is `docs/plans/quick-filters.md`, the mocks `docs/mocks/quick-filters.html`).
+  - **The toolbar's funnel** (Filters, no text) is in the default toolbar, left of Search, and shows or hides the active pane's bar; it is lit in the accent while the bar's filters narrow the list, and says Show Filters or Hide Filters (the owner, 2026-11-29).
   From the left: the name typed (no caret), its count, how it matches (a menu of Fuzzy and Contains) and Add to Filters while a name is typed;
   from the right: a button that hides the bar, Clear, then a button for the names added and one each for Tags, Kind, Date and Extension.
   The list starts under it, so no item is under it; text typed that matches nothing turns it red.

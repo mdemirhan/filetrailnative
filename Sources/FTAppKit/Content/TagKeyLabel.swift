@@ -1,0 +1,34 @@
+// The keys of the tag keys, by tag, as the Tags popovers and the menu's colors show them
+import AppKit
+import FTFoundation
+
+/// A tag key's keys beside its tag in a Tags menu: "⌥1", in the secondary color, as a menu shows an item's key.
+@MainActor
+enum TagKeyLabel {
+    static func make() -> NSTextField {
+        let field = NSTextField(labelWithString: "")
+        field.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        field.textColor = .secondaryLabelColor
+        field.alignment = .right
+        field.setAccessibilityIdentifier("tagKeyLabel")
+        return field
+    }
+
+    /// Where a row's key goes: right-aligned in a column the same for every row, `countRoom` from the right edge, so
+    /// the keys line up whether a row has a count or not; left of a count wider than that.
+    static func frame(
+        of key: NSTextField, before countLeft: CGFloat, in bounds: NSRect, countRoom: CGFloat, y: CGFloat,
+        height: CGFloat
+    ) -> NSRect {
+        guard !key.stringValue.isEmpty else { return NSRect(x: countLeft, y: y, width: 0, height: height) }
+        let width = ceil(key.intrinsicContentSize.width) + 4
+        let right = min(bounds.width - 6 - countRoom, countLeft - 8)
+        return NSRect(x: right - width, y: y, width: width, height: height)
+    }
+
+    /// The keys shown beside each tag, by its key (`FinderTag.key`), as Settings has them now.
+    static func labels(_ preferences: AppPreferences) -> [String: String] {
+        let bindings = ShortcutCommands.resolve(preferences.shortcutOverrides).bindings
+        return TagKeys.shortcuts(tags: preferences.tagKeys, bindings: bindings).mapValues(ShortcutLabels.format)
+    }
+}

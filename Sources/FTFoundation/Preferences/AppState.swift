@@ -141,7 +141,7 @@ public enum AppStateReader {
         }
         // The Previews view's: the results' sizes, or an earlier build's counts read as sizes, or else the folders'.
         if record["searchPreviewSizes"] == nil, record["searchPreviewCounts"] == nil {
-            record["searchPreviewSizes"] = record["previewSizes"]
+            record["searchPreviewSizes"] = record["previewPointSizes"]
             record["searchPreviewCounts"] = record["previewCounts"]
         }
         return .object(record)

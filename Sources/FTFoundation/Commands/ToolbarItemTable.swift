@@ -21,6 +21,8 @@ public enum ToolbarItemID: String, Codable, CaseIterable, Sendable, Hashable {
     case folderView
     case search
     case compactSearch
+    /// Show Filters: the filter bar shown or hidden, in the accent while its filters narrow the list.
+    case filters
     case goToFolder
     case foldersFirst
     case hidden
@@ -81,6 +83,9 @@ extension ToolbarItems {
         ToolbarItemDefinition(id: .search, label: "Search", icon: .search, topRequired: true),
         // The same field, folded to its magnifier until it is used: it stands in for Search (`sanitizeTopItems`).
         ToolbarItemDefinition(id: .compactSearch, label: "Compact Search", icon: .search, highPriority: true),
+        ToolbarItemDefinition(
+            id: .filters, label: "Filters", icon: .filters, commandType: .toggleFilterBar,
+            shortcutCommand: .toggleFilterBar),
         ToolbarItemDefinition(
             id: .goToFolder, label: "Go To", icon: .goTo, commandType: .openLocationSheet,
             shortcutCommand: .openLocationSheet),
@@ -191,6 +196,7 @@ extension ToolbarItems {
         .viewMenu,
         .sort,
         .topSeparator,
+        .filters,
         .search,
         .topSeparator,
         .viewOptions,
@@ -207,7 +213,7 @@ extension ToolbarItems {
         .back, .forward, .up, .goToFolder, .refresh, .newTab,
         .title,
         .view, .viewMenu, .sort, .groupBy, .foldersFirst, .hidden, .viewOptions, .folderView,
-        .search, .compactSearch,
+        .search, .compactSearch, .filters,
         .folderTree, .twoPanes, .duplicatePane, .infoPanel, .infoRow,
         .openSelection, .quickLook, .editSelection, .share,
         .newFolder, .renameSelection, .duplicateSelection, .moveSelection, .trashSelection,

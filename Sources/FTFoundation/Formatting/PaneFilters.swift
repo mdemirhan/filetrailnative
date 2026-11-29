@@ -271,8 +271,10 @@ public struct PaneFilters: Codable, Equatable, Sendable {
         }
         let kinds = chosenIDs(.kind)
         if facts.isFolder {
+            // Kind's own count of Folders is what choosing it would leave: the folders Tags and Date keep.
+            if except == .kind { return [FilterGroup.tags, .date].allSatisfy { holds(facts, $0) } }
             // Folders show whatever Tags, Date and Extension say, unless Kind is chosen.
-            if kinds.isEmpty || except == .kind { return kinds.isEmpty || except == .kind }
+            if kinds.isEmpty { return true }
             guard kinds.contains(FilterValue.folders.id) else { return false }
             for group in [FilterGroup.tags, .date] where group != except && !holds(facts, group) { return false }
             return true

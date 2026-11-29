@@ -43,8 +43,6 @@ public enum ShortcutSettingsText {
         "Each tag key puts its tag on the selected items, or takes it off when they all have it. A key needs ⌥, ⌃ "
         + "or ⌘: plain letters start the filter. The tags listed are those in use on this Mac and the seven colors."
     /// The setting under the tag keys, and what it does.
-    public static let selectNextTitle = "After a tag key, select the next item"
-    public static let selectNextDescription = "In a viewer, the next file is shown."
     /// Under a tag key whose tag no item on this Mac has any more: its key still puts it on, in the color it was
     /// chosen in.
     public static let tagNotInUse = "Not in use"

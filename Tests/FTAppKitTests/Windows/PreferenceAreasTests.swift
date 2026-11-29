@@ -18,13 +18,13 @@ import Testing
         ]
         let columns: Set<PreferenceKey> = [
             .detailColumns, .detailColumnOrder, .detailColumnWidths, .searchColumns, .searchColumnOrder,
-            .searchColumnWidths, .compactListWidths, .iconSizes, .previewSizes, .density, .shortcutOverrides,
+            .searchColumnWidths, .compactListWidths, .iconSizes, .previewPointSizes, .density, .shortcutOverrides,
             .searchCompactListWidths, .searchIconSizes, .searchPreviewSizes, .previewLook, .searchPreviewLook,
         ]
         // Only the lists read the widths, the sizes and the kinds whose previews show: the toolbar, the Info panel and
         // the menus read every other key.
         let listsOnly: Set<PreferenceKey> = [
-            .detailColumnWidths, .searchColumnWidths, .compactListWidths, .iconSizes, .previewSizes,
+            .detailColumnWidths, .searchColumnWidths, .compactListWidths, .iconSizes, .previewPointSizes,
             .searchCompactListWidths, .searchIconSizes, .searchPreviewSizes, .iconPreviewKindsOff,
         ]
         func keys(of area: PreferenceAreas) -> Set<PreferenceKey> {

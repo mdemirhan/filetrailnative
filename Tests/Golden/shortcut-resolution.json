@@ -110,6 +110,7 @@
           "showInFinder": [],
           "toggleFavorite": ["Ctrl+Cmd+T"],
           "editTags": [],
+          "removeAllTags": [],
           "tagKey1": [],
           "tagKey2": [],
           "tagKey3": [],

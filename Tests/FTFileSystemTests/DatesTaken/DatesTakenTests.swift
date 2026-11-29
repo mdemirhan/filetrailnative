@@ -1,5 +1,6 @@
 import FTTestSupport
 import Foundation
+import ImageIO
 import Testing
 
 @testable import FTFileSystem
@@ -61,9 +62,20 @@ import Testing
         #expect(DatesTaken.milliseconds(of: root.appending("undated.jpg").path, createdMs: 5) == 5)
         #expect(DatesTaken.milliseconds(of: root.appending("notes.txt").path, createdMs: 7) == 7)
         #expect(DatesTaken.milliseconds(of: root.appending("missing.jpg").path, createdMs: nil) == nil)
-        // An offset the camera wrote places the time on the world's clock.
-        #expect(DatesTaken.milliseconds(local: "2021-07-04T09:15:30", offset: "+03:00") == 1_625_379_330_000)
-        #expect(DatesTaken.milliseconds(local: "2021-07-04T09:15:30", offset: "-05:30") == 1_625_409_930_000)
+        // The camera's clock is read on this Mac's, whatever offset it wrote: 09:15 abroad is 09:15 here. The offset is
+        // kept beside it for the Info panel, a malformed one dropped.
+        #expect(DatesTaken.milliseconds(local: "2021-07-04T09:15:30") == expected)
+        let taken = DatesTaken.taken(fromExif: [
+            kCGImagePropertyExifDateTimeOriginal: "2021:07:04 09:15:30",
+            kCGImagePropertyExifOffsetTimeOriginal: "-05:30",
+        ])
+        #expect(taken?.local == "2021-07-04T09:15:30" && taken?.offset == "-05:30")
+        let digitized = DatesTaken.taken(fromExif: [
+            kCGImagePropertyExifDateTimeDigitized: "2021:07:04 09:15:30",
+            kCGImagePropertyExifOffsetTimeDigitized: "3:00",
+        ])
+        #expect(digitized?.local == "2021-07-04T09:15:30" && digitized?.offset == nil)
+        #expect(DatesTaken.taken(fromExif: [:]) == nil)
         #expect(DatesTaken.timeZone(offset: "03:00") == nil && DatesTaken.timeZone(offset: "+3:00") == nil)
     }
 

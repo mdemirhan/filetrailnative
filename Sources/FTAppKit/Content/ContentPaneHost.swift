@@ -24,7 +24,7 @@ struct ListColumnState: Equatable {
         density = preferences.density
         compactListWidths = preferences.compactListWidths
         iconSizes = preferences.iconSizes
-        previewSizes = preferences.previewSizes
+        previewSizes = preferences.previewPointSizes
         previewLook = preferences.previewLook
     }
 

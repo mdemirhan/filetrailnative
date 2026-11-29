@@ -137,9 +137,9 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // With After a tag key, select the next item on, the next item shown is selected at once; from the last one,
-        // the selection stays.
-        @Test func theNextItemIsSelectedWhenSettingsSaysSo() async throws {
+        // Showing the next file after a tag key is the viewer's setting: in a list the selection stays, whatever it
+        // says.
+        @Test func aListKeepsItsSelectionAfterATagKey() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let paths = files(tab)
@@ -147,19 +147,10 @@ extension ExplorerWindowlessTests {
             setKeys(tab, selectNext: true)
             tab.content.select(paths: [paths[0]])
             #expect(tab.windowKeyDown(try option(1, tab)))
-            #expect(tab.content.selection.paths == [paths[1]])
-            #expect(tab.windowKeyDown(try option(1, tab)))
-            #expect(tab.content.selection.paths == [paths[2]])
+            #expect(tab.content.selection.paths == [paths[0]])
             await written(tab)
             #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
-            #expect(read(paths[1]) == [FinderTag(name: "Green", color: .green)])
-            #expect(read(paths[2]).isEmpty)
-            let last = try #require(tab.content.entries.last?.path)
-            tab.content.select(paths: [last])
-            #expect(tab.pressTagKey(.tagKey1))
-            #expect(tab.content.selection.paths == [last])
-            await written(tab)
-            try? FinderTags.write([], to: last)
+            #expect(read(paths[1]).isEmpty)
             await harness.close()
         }
 
@@ -233,37 +224,25 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // The Tags… popover shows each tag's key on its row and ends with the line to Settings, which opens it at the
-        // tag keys; the filter bar's Tags does the same, and the File menu's colors name their keys.
-        @Test func theTagsMenusShowTheKeysAndLeadToSettings() async throws {
+        // The Tags… popover shows each tag's key on its row, as the filter bar's Tags does, and the File menu's colors
+        // name their keys.
+        @Test func theTagsMenusShowTheKeys() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let path = try #require(files(tab).first)
             setKeys(tab)
-            var opened = 0
-            tab.openTagKeySettingsHandler = { opened += 1 }
             var made: TagsPopover?
             tab.shownTagsPopover = { made = $0 }
             tab.editTags([path])
             #expect(await waitUntil { made != nil })
             let popover = try #require(made)
             #expect(popover.keys == ["green": "⌥1", Self.gone.key: "⌥2"])
-            #expect(popover.view.settingsLink.accessibilityLabel() == TagKeysSettingsLink.text)
-            // Its place's spaces don't break, so it wraps whole.
-            #expect(
-                TagKeysSettingsLink.text.replacingOccurrences(of: "\u{00A0}", with: " ")
-                    == "Keys for tags are set in Settings → Shortcuts → Tags…")
-            popover.view.settingsLink.onOpen()
-            #expect(opened == 1)
 
             tab.perform(.toggleFilterBar)
             let bar = tab.content.container.filterBar
             #expect(bar.tagKeyLabels() == ["green": "⌥1", Self.gone.key: "⌥2"])
-            bar.onOpenTagKeySettings()
-            #expect(opened == 2)
             let choices = FilterChoicesPopover(
-                group: .tags, rows: { [] }, onToggle: { _ in }, onClearGroup: {}, keys: bar.tagKeyLabels(),
-                openSettings: bar.onOpenTagKeySettings)
+                group: .tags, rows: { [] }, onToggle: { _ in }, onClearGroup: {}, keys: bar.tagKeyLabels())
             #expect(choices.key(of: FilterValue.tag("Green")) == "⌥1")
             #expect(choices.key(of: FilterValue.tag("Red")) == nil)
             #expect(choices.key(of: FilterValue.noTags) == nil)

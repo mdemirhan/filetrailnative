@@ -529,18 +529,15 @@ final class SettingsPageView: NSView {
     private func buildShortcuts() {
         let view = ShortcutSettingsView(
             overrides: preferences.shortcutOverrides, returnKeyAction: preferences.returnKeyAction,
-            tagKeys: preferences.tagKeys, selectNext: preferences.selectNextAfterTagKey,
+            tagKeys: preferences.tagKeys,
             tagsInUse: host?.services.knownTags() ?? [], theme: theme)
         view.onChange = { [weak self] overrides in self?.update { $0.shortcutOverrides = overrides } }
         view.onTagKeysChange = { [weak self] tags in self?.update { $0.tagKeys = tags } }
-        view.onSelectNextChange = { [weak self] value in self?.update { $0.selectNextAfterTagKey = value } }
         view.onLayoutChange = { [weak self] in self?.host?.pageLayoutChanged() }
         shortcuts = view
         add(view)
         onRefresh {
-            view.update(
-                overrides: $0.shortcutOverrides, returnKeyAction: $0.returnKeyAction, tagKeys: $0.tagKeys,
-                selectNext: $0.selectNextAfterTagKey)
+            view.update(overrides: $0.shortcutOverrides, returnKeyAction: $0.returnKeyAction, tagKeys: $0.tagKeys)
         }
         // The tag keys' pickers list the tags in use, asked of Spotlight again each time the page is built.
         if let read = host?.services.tagsInUse {

@@ -534,13 +534,10 @@ final class ShortcutGroupView: ThemedView, SettingsBlock {
     let edge = SettingsCardEdge()
     let groupNote: ThemedText?
     private(set) var rows: [ShortcutRowView] = []
-    /// The card under the group's own, with its settings.
-    let settingsCard: SettingsCardView?
 
-    init(group: ShortcutGroup, rows: [ShortcutRowView], settingsCard: SettingsCardView? = nil, theme: Theme) {
+    init(group: ShortcutGroup, rows: [ShortcutRowView], theme: Theme) {
         self.group = group
         self.rows = rows
-        self.settingsCard = settingsCard
         titleText = ThemedText(ShortcutSettingsText.groupTitle(group), style: SettingsStyle.sectionTitle)
         groupNote = ShortcutSettingsText.groupNote(group).map {
             ThemedText($0, style: ShortcutSettingsView.hintStyle, wrapping: true)
@@ -559,7 +556,6 @@ final class ShortcutGroupView: ThemedView, SettingsBlock {
         if let groupNote { card.addSubview(groupNote) }
         for row in rows { card.addSubview(row) }
         card.addSubview(edge)
-        if let settingsCard { addSubview(settingsCard) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -589,11 +585,7 @@ final class ShortcutGroupView: ThemedView, SettingsBlock {
         }
         card.frame = NSRect(x: 0, y: header, width: width, height: y)
         edge.frame = card.bounds
-        guard let settingsCard else { return header + y }
-        let top = header + y + SettingsMetrics.sectionFooterGap
-        let height = settingsCard.arrange(width: width)
-        settingsCard.frame = NSRect(x: 0, y: top, width: width, height: height)
-        return top + height
+        return header + y
     }
 }
 
@@ -607,9 +599,6 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     private(set) var tagsInUse: [FinderTag]
     /// Spotlight has answered: before, no tag is said to be not in use.
     private(set) var tagsInUseKnown = false
-    /// After a tag key, the next item is selected: the switch under the tag keys.
-    let selectNextSwitch: SettingsSwitch
-    private let selectNextCard: SettingsCardView
     let searchField: ThemedSearchField
     private let intro: ThemedText
     private var empty: ThemedText?
@@ -617,9 +606,8 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     let restoreAllButton: SystemButton
     /// Saves the overrides.
     var onChange: (ShortcutOverrides) -> Void = { _ in }
-    /// Saves the tag keys' tags, and the setting under them.
+    /// Saves the tag keys' tags.
     var onTagKeysChange: (TagKeyTags) -> Void = { _ in }
-    var onSelectNextChange: (Bool) -> Void = { _ in }
     /// The page's height changed (a note came or went, the search changed the rows).
     var onLayoutChange: () -> Void = {}
     private var shownCommands: [ShortcutCommandID] = []
@@ -640,18 +628,12 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
 
     init(
         overrides: ShortcutOverrides, returnKeyAction: ReturnKeyAction, tagKeys: TagKeyTags = [:],
-        selectNext: Bool = false, tagsInUse: [FinderTag] = [], theme: Theme
+        tagsInUse: [FinderTag] = [], theme: Theme
     ) {
         model = ShortcutSettingsModel(overrides: overrides)
         self.returnKeyAction = returnKeyAction
         self.tagKeys = tagKeys
         self.tagsInUse = tagsInUse
-        selectNextSwitch = SettingsSwitch(label: ShortcutSettingsText.selectNextTitle, isOn: selectNext, theme: theme)
-        selectNextCard = SettingsCardView(theme: theme)
-        selectNextCard.add(
-            SettingsRowView(
-                title: ShortcutSettingsText.selectNextTitle, description: ShortcutSettingsText.selectNextDescription,
-                control: selectNextSwitch, theme: theme))
         searchField = ThemedSearchField(placeholder: ShortcutSettingsText.searchPlaceholder, theme: theme)
         intro = ThemedText(
             ShortcutSettingsText.intro,
@@ -665,8 +647,6 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         restoreAllButton.setAccessibilityLabel("Restore Default Shortcuts")
         restoreAllButton.target = self
         restoreAllButton.action = #selector(restoreAllPressed(_:))
-        selectNextSwitch.setAccessibilityIdentifier("settings.shortcuts.selectNext")
-        selectNextSwitch.onChange = { [weak self] value in self?.onSelectNextChange(value) }
         model.tagNames = Self.tagNames(tagKeys)
         setAccessibilityIdentifier("settings.shortcuts")
         addSubview(intro)
@@ -694,8 +674,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
                     hint: ShortcutSettingsText.hint(command.id, returnKeyAction: returnKeyAction), owner: self,
                     theme: theme)
             }
-            return ShortcutGroupView(
-                group: entry.group, rows: rows, settingsCard: entry.group == .tags ? selectNextCard : nil, theme: theme)
+            return ShortcutGroupView(group: entry.group, rows: rows, theme: theme)
         }
         shownCommands = found.flatMap { $0.commands.map(\.id) }
         if found.isEmpty {
@@ -744,12 +723,8 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         row(slot.id)?.slots.first { $0.slot == slot }
     }
 
-    /// The keys, the Return key setting, the tag keys' tags or the setting under them changed elsewhere.
-    func update(
-        overrides: ShortcutOverrides, returnKeyAction: ReturnKeyAction, tagKeys: TagKeyTags? = nil,
-        selectNext: Bool? = nil
-    ) {
-        if let selectNext { selectNextSwitch.isOn = selectNext }
+    /// The keys, the Return key setting or the tag keys' tags changed elsewhere.
+    func update(overrides: ShortcutOverrides, returnKeyAction: ReturnKeyAction, tagKeys: TagKeyTags? = nil) {
         let hintsChanged = returnKeyAction != self.returnKeyAction
         let tagsChanged = tagKeys.map { $0 != self.tagKeys } ?? false
         self.returnKeyAction = returnKeyAction

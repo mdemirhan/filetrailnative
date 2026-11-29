@@ -99,7 +99,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 toolbar.rowKeys == [
                     "folderTree", "topSeparator", "back", "forward", "title", "topSeparator", "viewMenu", "sort",
-                    "topSeparator", "search", "topSeparator", "viewOptions", "twoPanes", "infoPanel",
+                    "topSeparator", "filters", "search", "topSeparator", "viewOptions", "twoPanes", "infoPanel",
                 ])
             // One system item per command; a space is the system's.
             #expect(toolbar.toolbar.items.first?.itemIdentifier == .sidebarTrackingSeparator)
@@ -440,6 +440,20 @@ extension ExplorerWindowlessTests {
             _ = hidden.accessibilityPerformPress()
             #expect(hidden.isOn && hidden.isHighlighted && hidden.iconName == .hidden)
             #expect(hidden.tooltip.hasPrefix("Hide Hidden Files"))
+
+            // The funnel is in the default toolbar, says Show or Hide Filters, and is lit while the bar's filters
+            // narrow the list: shown with nothing chosen, it isn't.
+            let filters = try #require(button(tab, .filters))
+            #expect(filters.tooltip.hasPrefix("Show Filters") && !filters.isOn)
+            _ = filters.accessibilityPerformPress()
+            #expect(await waitUntil { tab.content.filterBarShows })
+            tab.explorerToolbar.refreshStates()
+            #expect(filters.tooltip.hasPrefix("Hide Filters") && !filters.isOn)
+            tab.content.toggleFilterValue(FilterValue.folders.id, in: .kind)
+            tab.explorerToolbar.refreshStates()
+            #expect(filters.isOn && filters.isHighlighted)
+            tab.perform(.clearFilters)
+            tab.perform(.toggleFilterBar)
 
             // A content-only command is off with nothing selected. (The window opens with the sidebar holding the
             // keyboard, where Open acts on the selected folder, so the file list takes it first.)

@@ -51,6 +51,7 @@ enum AppStateJSON {
         "compactListWidths": Density.allCases.map(\.rawValue),
         "iconSizes": Density.allCases.map(\.rawValue),
         "previewSizes": Density.allCases.map(\.rawValue),
+        "previewPointSizes": Density.allCases.map(\.rawValue),
         "searchCompactListWidths": Density.allCases.map(\.rawValue),
         "searchIconSizes": Density.allCases.map(\.rawValue),
         "searchPreviewSizes": Density.allCases.map(\.rawValue),

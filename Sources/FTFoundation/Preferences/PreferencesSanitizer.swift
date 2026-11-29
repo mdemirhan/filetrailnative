@@ -360,7 +360,8 @@ public enum PreferencesSanitizer {
                 AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
             },
             iconSizes: densitySizes(record["iconSizes"], defaults.iconSizes) { AppPreferenceLimits.clampIconSize($0) },
-            previewSizes: previewSizes(record, "previewSizes", counts: "previewCounts", defaults.previewSizes),
+            previewPointSizes: previewSizes(
+                record, "previewPointSizes", counts: "previewCounts", defaults.previewPointSizes),
             previewLook: previewLook(record["previewLook"], defaults.previewLook),
             searchCompactListWidths: densitySizes(record["searchCompactListWidths"], defaults.searchCompactListWidths) {
                 AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)

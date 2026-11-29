@@ -19,7 +19,8 @@ struct TagKeysTests {
             #expect(TagKeys.slot(of: command) == index)
         }
         #expect(TagKeys.slot(of: .editTags) == nil)
-        #expect(ShortcutCommands.all.filter(\.optionIsEnough).map(\.id) == TagKeys.slotCommands)
+        // Remove All Tags, beside them, takes ⌥ and a letter too.
+        #expect(ShortcutCommands.all.filter(\.optionIsEnough).map(\.id) == [.removeAllTags] + TagKeys.slotCommands)
         #expect(ShortcutGroup.tags.label == "Tags")
     }
 

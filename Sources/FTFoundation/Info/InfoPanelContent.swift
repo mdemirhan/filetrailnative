@@ -309,12 +309,18 @@ extension InfoPanelModel {
         add("Focal Length", InfoText.focalLengthTexts(image.focalLength, equivalent: image.focalLength35mm))
         let exposure = InfoText.exposureSettings(seconds: image.exposureSeconds, fNumber: image.fNumber, iso: image.iso)
         add("Exposure", exposure)
-        add("Compensation", image.exposureBias.map(InfoText.exposureBias))
+        // Most cameras write 0 EV on every picture: the row is there only where some was dialled in.
+        add("Compensation", image.exposureBias.map(InfoText.exposureBias).flatMap { $0 == "0 EV" ? nil : $0 })
         add("Mode", image.exposureProgram.flatMap(InfoText.exposureProgram))
         add("Metering", image.meteringMode.flatMap(InfoText.meteringMode))
         add("White Balance", InfoText.whiteBalance(image.whiteBalance, lightSource: image.lightSource))
         add("Flash", image.flash.map(InfoText.flash))
-        add("Taken", image.taken.map { dates.dateTime($0) })
+        add(
+            "Taken",
+            image.taken.map { taken in
+                let time = dates.dateTime(taken)
+                return (image.takenOffset.flatMap(InfoText.utcOffset).map { "\(time) (\($0))" } ?? time, time)
+            })
         let location: String? = image.latitude.flatMap { lat in
             image.longitude.map { InfoText.location(latitude: lat, longitude: $0) }
         }

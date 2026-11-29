@@ -83,7 +83,8 @@ File Trail's clipboard for files is its own, so cut and copied files are pasted 
 Press Space or ⇧⌘E to open the selected file right in the window, highlighted for nearly 80 languages and formats. Switch to Edit to make a change and ⌘S to save. Or show files in the other pane and they follow your selection as you move through the list.
 
 - **More than text.** Markdown is rendered, and its links open the files they point to. PDFs and Word documents open at the width of their page, slides step with the arrow keys, pictures zoom, movies and sounds play, and everything else appears as Quick Look shows it.
-- **Part of browsing.** Back returns to the folder with the file selected, ⌥→ and ⌥← step through files, and unsaved edits are never lost without asking.
+- **Part of browsing.** Back returns to the folder with the file selected, → and ← step through files, and unsaved edits are never lost without asking.
+- **Made for going through photos.** A camera's RAW shows its embedded JPEG at once, then the RAW itself. Plain keys show a histogram, blown highlights and blocked shadows, the camera and exposure, 100%, and a side-by-side compare; a filmstrip runs under the picture, and ⌘⌫ moves a picture to the Trash and goes on to the next.
 - **Find in documents too.** ⌘F finds in text, PDFs, Word and Excel files and Markdown previews, with every match marked.
 - **Read your way.** Light and dark themes, text size, line numbers, wrapping and Find.
 
@@ -106,10 +107,11 @@ Press Space or ⇧⌘E to open the selected file right in the window, highlighte
 </p>
 
 - **Go To (⌘K)** finds any folder you have visited from a few letters, ranking the ones you use most first, the way a browser's address bar does. Type `/` or `~` to enter a path, with Tab completion.
-- **Type to filter.** Start typing in any folder to narrow it, no field to click. Fuzzy matching means `trtime` finds TripTimeline.jsx. Pin a filter and it follows you from folder to folder.
+- **Type to filter.** Start typing in any folder to narrow it, no field to click. Fuzzy matching means `trtime` finds TripTimeline.jsx.
+- **Filters that follow you.** The filter bar (⇧⌘F) narrows by tags, kind, date and extension, choosing several at once, and keeps a name typed as a filter of its own. Its choices stay as you go from folder to folder, and come back with the tab.
 
 <p align="center">
-  <img src="docs/screenshots/filter.png" alt="A folder of components narrowed by typing trtime to TripTimeline.jsx and its test, with Tr and Time marked in each name and the filter bar under the list saying 2 of 14, Fuzzy chosen" width="900">
+  <img src="docs/screenshots/filter.png" alt="A folder of components narrowed by typing trtime to TripTimeline.jsx and its test, with Tr and Time marked in each name and the filter bar over the list saying 2 of 14, Fuzzy chosen" width="900">
 </p>
 
 - **Command palette (⇧⌘P).** Every command, with its menu, shortcut and a short description. Recently used commands come first.
@@ -129,10 +131,11 @@ Ask for a folder's size and File Trail measures it, and every folder inside it, 
 
 ## Everything about a file
 
-The Info panel (⌘I) shows all an item has, in sections you fold: its size to the byte and on disk, its dates, who may read and write it, where a download came from, and what it is, from a photo's camera and a movie's length to an app's version and who signed it, or a disk image's format and capacity without opening it. Keep it in the window, or in a window of its own that follows the window in front.
+The Info panel (⌘I) shows all an item has, in sections you fold: its size to the byte and on disk, its dates, who may read and write it, where a download came from, and what it is, from a photo's camera, lens and exposure (and every field it holds, with All Metadata…) and a movie's length to an app's version and who signed it, or a disk image's format and capacity without opening it. Keep it in the window, or in a window of its own that follows the window in front.
 
 - **Change permissions** for one item or many, Locked and Hidden included, with one Undo for it all.
 - **Tags by name**, not only colors: put any tag used on your Mac on the selection, then sort, group and search by it.
+- **Tag keys.** Give up to nine of your tags a key in Settings → Shortcuts → Tags, and one press puts a tag on or takes it off, in any view or the viewer, with Remove All Tags beside them.
 - **Copy any value** from its right-click menu, whole: the exact bytes, a download's full address.
 
 ## Every folder the way you want it

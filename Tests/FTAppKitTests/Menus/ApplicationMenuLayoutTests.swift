@@ -33,7 +33,7 @@ import Testing
                 "Rename", "Duplicate", "Make Alias", "Move to…", "-",
                 "Compress", "Extract", "Extract To…", "Convert Images…", "-",
                 // The row of tag colors, a view of its own, and Tags… under it.
-                "Tag Colors", "Tags…", "-",
+                "Tag Colors", "Tags…", "Remove All Tags", "-",
                 "Share…", "Add to Favorites", "Open in Terminal", "Show in Finder", "-",
                 // Delete Immediately…, the item ⌥ shows in Move to Trash's place.
                 "Move to Trash", "Delete Immediately…", "Eject", "-",

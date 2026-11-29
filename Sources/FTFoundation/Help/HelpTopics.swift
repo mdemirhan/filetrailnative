@@ -348,7 +348,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Tag keys",
                             description:
-                                "Settings → Shortcuts → Tags has nine tag keys: give each a tag, one of yours or a color, and a key with Option, Control or Command (plain letters filter the list). The key puts its tag on the selected items, or takes it off when they all have it, in every view and on the file a viewer shows, and each press is one Undo. Turn on After a tag key, select the next item there to go through a folder of pictures a key each. An item the filters then hide is left, and the next one selected, either way. The Tags menus show each tag’s key, and end with a link to these settings. A tag no item has any more says Not in use, and its key still puts it on, in the color it was chosen in."
+                                "Settings → Shortcuts → Tags has nine tag keys: give each a tag, one of yours or a color, and a key with Option, Control or Command (plain letters filter the list). The key puts its tag on the selected items, or takes it off when they all have it, in every view and on the file a viewer shows, and each press is one Undo. In the viewer, turn on Show Next File After a Tag Key in its ⋯ menu to go through a folder of pictures a key each. An item the filters then hide is left, and the next one selected. The Tags menus show each tag’s key. A tag no item has any more says Not in use, and its key still puts it on, in the color it was chosen in."
                         ),
                     ]),
                 HelpSection(
@@ -1051,6 +1051,9 @@ extension HelpContent {
         HelpShortcutItem(
             group: .files, .command(.editTags), "Put tags on the selected items or take them off, from every tag in use"
         ),
+        HelpShortcutItem(
+            group: .files, .command(.removeAllTags),
+            "Take every tag off the selected items, or off the file the viewer shows"),
         HelpShortcutItem(
             group: .files, .command(.tagKey1), "Put the first tag key’s tag on the selected items, or take it off"),
         HelpShortcutItem(

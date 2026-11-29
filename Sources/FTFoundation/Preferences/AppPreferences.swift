@@ -25,8 +25,10 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var compactListWidths: DensitySizes
     /// The Icons view's icon size, at each density.
     public var iconSizes: DensitySizes
-    /// The Previews view's size (a row's height in Rows, a place's side in Grid), at each density.
-    public var previewSizes: DensitySizes
+    /// The Previews view's size (a row's height in Rows, a place's side in Grid), at each density. Saved as
+    /// previewPointSizes: 2.1.1 retired previewSizes, an earlier meaning, and would drop the new sizes at its next
+    /// write.
+    public var previewPointSizes: DensitySizes
     /// The Previews view's layout and captions.
     public var previewLook: PreviewLook
     /// The same for search results, which have sizes of their own.
@@ -120,7 +122,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             detailColumnOrder: AppPreferenceLimits.defaultDetailColumnOrder, detailColumnWidths: .defaults,
             searchColumns: .defaults, searchColumnOrder: AppPreferenceLimits.defaultSearchColumnOrder,
             searchColumnWidths: .defaults, compactListWidths: .compactListDefaults, iconSizes: .iconDefaults,
-            previewSizes: .previewSizeDefaults, previewLook: .defaults, searchCompactListWidths: .compactListDefaults,
+            previewPointSizes: .previewSizeDefaults, previewLook: .defaults,
+            searchCompactListWidths: .compactListDefaults,
             searchIconSizes: .iconDefaults, searchPreviewSizes: .previewSizeDefaults, searchPreviewLook: .defaults,
             pictureBackground: .window,
             notificationsEnabled: true,

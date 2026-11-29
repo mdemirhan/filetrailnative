@@ -13,9 +13,8 @@ public enum DatesTaken {
     }
 
     /// The date an order or groups by Date Taken go by, in milliseconds since 1970: when the photo was taken, as its
-    /// EXIF says (DateTimeOriginal, else DateTimeDigitized), in the offset the camera wrote with it (OffsetTimeOriginal)
-    /// and on this Mac's clock where it wrote none; for anything else, or a photo without the date, `createdMs`, the
-    /// file's creation date. Only the file's header is read, never its picture, and a file whose data is in iCloud
+    /// EXIF says (DateTimeOriginal, else DateTimeDigitized), the camera's clock read on this Mac's (`milliseconds(local:)`);
+    /// for anything else, or a photo without the date, `createdMs`, the file's creation date. Only the file's header is read, never its picture, and a file whose data is in iCloud
     /// only is not read at all, so nothing is downloaded.
     public static func milliseconds(of path: String, createdMs: Int64?) -> Int64? {
         takenMilliseconds(path) ?? createdMs
@@ -26,22 +25,32 @@ public enum DatesTaken {
         guard PreviewFacts.kind(ofExtension: String(NodePath.extname(path).dropFirst())) == .picture else { return nil }
         var info = stat()
         guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0,
-            let exif = exif(DiskPath(path).url(isDirectory: false)),
-            let local = localDate(fromExif: exif[kCGImagePropertyExifDateTimeOriginal])
-                ?? localDate(fromExif: exif[kCGImagePropertyExifDateTimeDigitized])
+            let taken = taken(fromExif: exif(DiskPath(path).url(isDirectory: false)))
         else { return nil }
-        let offset =
-            exif[kCGImagePropertyExifDateTimeOriginal] != nil
-            ? exif[kCGImagePropertyExifOffsetTimeOriginal] : exif[kCGImagePropertyExifOffsetTimeDigitized]
-        return milliseconds(local: local, offset: offset as? String)
+        return milliseconds(local: taken.local)
     }
 
-    /// "2026-05-14T18:02:11" in the offset "+03:00", or on this Mac's clock without one, in milliseconds since 1970.
-    static func milliseconds(local: String, offset: String?) -> Int64? {
+    /// When a photo was taken, as its EXIF writes it: DateTimeOriginal, else DateTimeDigitized, as
+    /// "2026-05-14T18:02:11", and the offset from UTC the camera wrote with it ("+03:00"), if it wrote one.
+    public static func taken(fromExif exif: [CFString: Any]?) -> (local: String, offset: String?)? {
+        guard let exif else { return nil }
+        if let local = localDate(fromExif: exif[kCGImagePropertyExifDateTimeOriginal]) {
+            return (local, (exif[kCGImagePropertyExifOffsetTimeOriginal] as? String).flatMap(validOffset))
+        }
+        guard let local = localDate(fromExif: exif[kCGImagePropertyExifDateTimeDigitized]) else { return nil }
+        return (local, (exif[kCGImagePropertyExifOffsetTimeDigitized] as? String).flatMap(validOffset))
+    }
+
+    private static func validOffset(_ offset: String) -> String? { timeZone(offset: offset) == nil ? nil : offset }
+
+    /// "2026-05-14T18:02:11" on this Mac's clock, in milliseconds since 1970. A photo's time is the camera's clock as
+    /// it showed it where it was taken, never moved into this Mac's zone: 15:00 abroad reads 15:00 here (the owner,
+    /// 2026-11-29), and the Info panel says the offset the camera wrote beside it.
+    public static func milliseconds(local: String) -> Int64? {
         let parts = local.split { $0 == "-" || $0 == "T" || $0 == ":" }.compactMap { Int($0) }
         guard parts.count == 6 else { return nil }
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = offset.flatMap(timeZone(offset:)) ?? .current
+        calendar.timeZone = .current
         let components = DateComponents(
             year: parts[0], month: parts[1], day: parts[2], hour: parts[3], minute: parts[4], second: parts[5])
         return calendar.date(from: components).map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) }

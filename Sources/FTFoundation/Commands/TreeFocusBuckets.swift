@@ -49,7 +49,7 @@ extension ShortcutPolicy {
             .copySelection,
             .cutSelection,
             .pasteSelection, .copyPath,
-            .copyContents, .shareSelection, .editTags,
+            .copyContents, .shareSelection, .editTags, .removeAllTags,
             .openSelectionInNewTab, .openSelectionInNewWindow, .quickLookSelection, .revealInFolder, .copyToOtherPane,
             .moveToOtherPane, .compressSelection, .extractSelection, .extractSelectionTo, .deselectAll,
             .invertSelection, .viewFile:

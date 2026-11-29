@@ -166,6 +166,19 @@ public enum InfoText {
         return said.isEmpty ? nil : said.joined(separator: " · ")
     }
 
+    /// EXIF's offset from UTC as a person reads it: "+03:00" is "UTC+3", "-05:30" "UTC−5:30", "+00:00" "UTC"; nil for
+    /// anything else.
+    public static func utcOffset(_ offset: String) -> String? {
+        let bytes = Array(offset.utf8)
+        guard bytes.count == 6, bytes[0] == UInt8(ascii: "+") || bytes[0] == UInt8(ascii: "-"),
+            bytes[3] == UInt8(ascii: ":"), let hours = Int(String(decoding: bytes[1..<3], as: UTF8.self)),
+            let minutes = Int(String(decoding: bytes[4..<6], as: UTF8.self)), hours <= 14, minutes < 60
+        else { return nil }
+        if hours == 0 && minutes == 0 { return "UTC" }
+        let sign = bytes[0] == UInt8(ascii: "-") ? "\u{2212}" : "+"
+        return "UTC\(sign)\(hours)" + (minutes == 0 ? "" : String(format: ":%02d", minutes))
+    }
+
     /// The camera, as the Info panel and the viewer's info name it: the model, after the first word of its maker's
     /// name unless the model begins with it ("NIKON CORPORATION", "NIKON Z 6" reads "NIKON Z 6"; "RICOH IMAGING
     /// COMPANY, LTD.", "GR III" reads "RICOH GR III"), and an iPhone without "Apple".
@@ -206,7 +219,10 @@ public enum InfoText {
     /// "0 EV"; otherwise in tenths, "+0.7 EV".
     public static func exposureBias(_ ev: Double) -> String {
         let size = abs(ev)
-        guard size >= 0.005 else { return "0 EV" }
+        // Less than a camera's smallest step, a third, rounds to none: never "+0 EV". A value no camera writes
+        // (infinite, or thousands of stops) is said as it is.
+        guard ev.isFinite, size < 1000 else { return "\(ev) EV" }
+        guard size >= 0.05 else { return "0 EV" }
         let sign = ev < 0 ? "\u{2212}" : "+"
         var whole = Int(size.rounded(.down))
         let fraction = size - Double(whole)

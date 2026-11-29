@@ -323,10 +323,10 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         return await BlockingWork.run(qos: .userInitiated) { FinderTags.onItems(paths) }
     }
 
-    /// A tag key pressed: its tag goes on the items, or comes off when they all have it, as one Undo of its own. What
-    /// the write did, or nil when it couldn't start.
-    func toggleTagKey(_ tag: FinderTag, paths: [String]) async -> TagsWriteRun? {
-        await writeTags(.tag(tag), paths: paths, visit: TagsVisit())
+    /// A tag key pressed (its tag goes on the items, or comes off when they all have it) or Remove All Tags, as one
+    /// Undo of its own. What the write did, or nil when it couldn't start.
+    func writeTagKey(_ change: TagsChange, paths: [String]) async -> TagsWriteRun? {
+        await writeTags(change, paths: paths, visit: TagsVisit())
     }
 
     /// A change of tags, written through the app's file operations (refused while another one runs, and said), kept

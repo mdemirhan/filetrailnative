@@ -188,7 +188,7 @@ public enum CommandAvailability {
         .deleteImmediately, .emptyTrash,
         .copyToOtherPane,
         .moveToOtherPane,
-        .compressSelection, .extractSelection, .extractSelectionTo, .convertImages, .editTags,
+        .compressSelection, .extractSelection, .extractSelectionTo, .convertImages, .editTags, .removeAllTags,
     ]
 
     // MARK: Helpers
@@ -560,7 +560,7 @@ public enum CommandAvailability {
             // The items of the list, wherever they are but in the Trash: what is there is taken out or deleted for good.
             guard focusedPane != .tree, selectedCount > 0 else { return false }
             return !selectionIsInTrash(context)
-        case .editTags:
+        case .editTags, .removeAllTags:
             // As the right-click menu's colors: the items of a folder or of search results, not of the Trash.
             guard focusedPane != .tree, selectedCount > 0 else { return false }
             return !selectionIsInTrash(context)

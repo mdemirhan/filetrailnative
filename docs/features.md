@@ -85,13 +85,14 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 - **Results grouped and sorted your way**: by the folder each result is in, by name or kind, or by a date, size or tag, which File Trail reads for the results in the background while they are grouped or sorted by it.
 - **Results in any view**, with columns, sizes and an order of their own in each pane, apart from its folders', and a filter field that trims them by name or by folder without searching again.
   A search stops at 50,000 results.
-- **Each tab keeps its own search**, a search keeps running while you look at another tab, and ⇧⌘F shows the last results again.
+- **Each tab keeps its own search**, a search keeps running while you look at another tab, and Go ▸ Show Last Search Results shows the last results again.
 - **Results stay put while you work in them**: what you move away or delete leaves the list, what you rename keeps its place, and when you add something to the folder searched a note offers Search Again rather than searching on its own.
 - **Type in the file list** to narrow the folder on screen.
   Fuzzy keeps the names with your letters in order, and marks them;
   Contains keeps the names with the letters side by side.
   Backspace edits what you typed, Space still opens the viewer and ⇧Space types a space in it (Space types it while Settings gives Space to no command), Esc brings the rest back, and ⌘F turns the same text into a search of the subfolders.
-- **A pinned filter** stays while you go from folder to folder and search.
+- **The filter bar** (⇧⌘F, or the funnel in the toolbar) across the top of the list narrows by tags, kind, date and extension, several of each at once, each with how many items choosing it would leave, and keeps a name typed as a filter of its own (or one that leaves out what it matches).
+  Its choices stay while you go from folder to folder, come back with the tab after a quit, and are kept by tab views; hidden, nothing filters and they wait for the bar to show again.
 
 ## Copying, moving and undoing
 
@@ -210,6 +211,8 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 - **Dates that read the way you would say them** ("24 min ago", "Yesterday, 6:03 PM").
 - **Finder's tags** show as colored dots, and by name in a Tags column, a tooltip on the dots and the Info panel.
   The right-click menu and the File menu set the colors, and **Tags…** puts any tag in use on your Mac on the selected items or takes it off, with a check for a tag on all of them and a dash for one on some.
+- **Tag keys**: Settings → Shortcuts → Tags gives up to nine of your tags or colors a key (⌥ and a letter is enough), which puts the tag on the selected items or takes it off, one Undo a press, in every view and on the file the viewer shows; in the viewer, Show Next File After a Tag Key goes through a folder of pictures a key each.
+  **Remove All Tags** (File menu) takes every tag off the same way, and takes a key of its own.
 
 ## Sizes and information
 

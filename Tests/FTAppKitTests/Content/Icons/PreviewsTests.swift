@@ -40,25 +40,25 @@ extension ExplorerWindowlessTests {
             tab.perform(.increaseSize)
             probe.layout()
             #expect(previews.metrics.size == 168)
-            #expect(tab.preferences.previewSizes == DensitySizes(standard: 168, finder: 160))
+            #expect(tab.preferences.previewPointSizes == DensitySizes(standard: 168, finder: 160))
             #expect(bar.sizeLabel.stringValue == "168 pt")
             // The slider: a size between steps goes to the nearest.
             tab.content.previewSizeChanged(301, save: true)
             probe.layout()
-            #expect(previews.metrics.size == 304 && tab.preferences.previewSizes.standard == 304)
+            #expect(previews.metrics.size == 304 && tab.preferences.previewPointSizes.standard == 304)
             for _ in 0..<40 { tab.perform(.increaseSize) }
             #expect(previews.metrics.size == 512 && tab.menuState.disabledCommands.contains(.increaseSize))
             for _ in 0..<80 { tab.perform(.decreaseSize) }
             #expect(previews.metrics.size == 64 && tab.menuState.disabledCommands.contains(.decreaseSize))
             tab.perform(.resetSize)
-            #expect(tab.preferences.previewSizes.standard == 160)
+            #expect(tab.preferences.previewPointSizes.standard == 160)
             // The icons keep their own size.
             #expect(tab.preferences.iconSizes == .iconDefaults)
             // A pinch follows the fingers, and keeps the size once it ends.
             tab.content.previewSizePinched(to: 250, done: false)
-            #expect(previews.metrics.size == 248 && tab.preferences.previewSizes.standard == 160)
+            #expect(previews.metrics.size == 248 && tab.preferences.previewPointSizes.standard == 160)
             tab.content.previewSizePinched(to: 250, done: true)
-            #expect(tab.preferences.previewSizes.standard == 248)
+            #expect(tab.preferences.previewPointSizes.standard == 248)
             await harness.close()
         }
 

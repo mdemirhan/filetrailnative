@@ -21,6 +21,7 @@
             "switchToOtherPane", "openSelectionInOtherPane", "viewFile",
             "quickLookSelection",
             "calculateSize", "revealInFolder", "showOriginal", "makeAlias", "toggleFavorite", "editTags",
+            "removeAllTags",
             "showInFinder",
             "showLastSearchResults", "advancedSearch", "clearSearchConditions",
             "viewAsIcons", "viewAsList", "viewAsDetails", "viewAsPreviews", "previewLayoutGrid", "previewLayoutRows",

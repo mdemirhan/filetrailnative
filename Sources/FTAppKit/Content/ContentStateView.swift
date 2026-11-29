@@ -14,7 +14,7 @@ enum ContentStateKind: Equatable {
     /// A filter nothing matches.
     case noMatches(query: String)
     /// The filter bar's filters leave nothing of the folder: its name, and how many items they hide.
-    case filtersMatchNothing(folder: String, hidden: Int)
+    case filtersMatchNothing(folder: String, hidden: Int, hideKey: String?)
     /// Search results with no rows (`SearchResultsState`).
     case search(SearchResultsState)
 }
@@ -136,11 +136,11 @@ final class ContentStateView: NSView {
                 addSubview(push)
                 searchButton = push
             }
-        case .filtersMatchNothing(let folder, let hidden):
+        case .filtersMatchNothing(let folder, let hidden, let hideKey):
             card.isHidden = false
             card.borderColor = nil
             title = text(ContentStateText.filtersMatchNothing(folder: folder), emptyTitle, id: "emptyState.title")
-            line = text(ContentStateText.filtersHide(hidden), quiet, id: "content.state.empty")
+            line = text(ContentStateText.filtersHide(hidden, hideKey: hideKey), quiet, id: "content.state.empty")
         }
         card.applyTheme(theme)
         needsLayout = true

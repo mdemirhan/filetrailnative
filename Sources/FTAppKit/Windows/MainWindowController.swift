@@ -1457,7 +1457,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             ShortcutCommands.resolve(self?.preferences.shortcutOverrides ?? [:])
         }
         content.tagKeyLabels = { [weak self] in self.map { TagKeyLabel.labels($0.preferences) } ?? [:] }
-        content.onOpenTagKeySettings = { [weak self] in self?.openTagKeySettings() }
         content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
         content.pictureBackground = preferences.pictureBackground
         // The list that has the keyboard is the one acted on: after a right-click in the other pane, which gives it
@@ -2384,6 +2383,8 @@ extension MainWindowController: ExplorerWindowHandle {
             shareSelection()
         case .editTags:
             editTags()
+        case .removeAllTags:
+            removeAllTagsByKey()
         case .undo, .redo, .editCut, .editCopy, .editPaste, .moveSelection, .duplicateSelection, .makeAlias,
             .newFolder,
             .newFolderWithSelection, .newTextFile, .saveAsTemplate, .pasteAsFile, .trashSelection, .deleteImmediately,
