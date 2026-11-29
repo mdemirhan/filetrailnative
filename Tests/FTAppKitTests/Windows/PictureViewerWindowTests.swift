@@ -378,6 +378,29 @@ extension ExplorerWindowlessTests {
             #expect(main.imageView.rotation.quarters == 2 && candidate.imageView.rotation.quarters == 2)
         }
 
+        // Compare with two pictures: the candidate is the only other one, so → and ← beep and leave it, rather than
+        // show the select on both sides, where the tag keys and Move to Trash would act on the picture kept.
+        @Test func compareWithTwoPicturesKeepsTheOnlyCandidate() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "t.txt") {
+                try TestPictures.writeJPEG(width: 400, height: 300, color: .red, to: harness.folder.appending("1.jpg"))
+                try TestPictures.writeJPEG(width: 400, height: 300, color: .blue, to: harness.folder.appending("2.jpg"))
+                try "notes\n".write(to: harness.folder.appending("t.txt"), atomically: true, encoding: .utf8)
+            }
+            let (one, two) = (real(harness, "1.jpg"), real(harness, "2.jpg"))
+            let viewer = try open(one, in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try press("c", 8, in: tab)
+            #expect(viewer.comparePath == two)
+            for right in [true, false, true] {
+                try arrow(right: right, in: tab)
+                #expect(viewer.comparePath == two && viewer.path == one)
+                #expect(viewer.targetPath == two)
+                #expect(tab.activePane.content.selection.paths == [two])
+            }
+        }
+
         // A picture changed on disk while another file was shown shows as it is now when stepped back to: the picture
         // begun at once from what was kept is checked against the file's date once the file is read.
         @Test func aPictureChangedWhileAnotherWasShownShowsAsItIsNow() async throws {

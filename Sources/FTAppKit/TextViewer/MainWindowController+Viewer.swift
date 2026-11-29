@@ -61,9 +61,11 @@ extension MainWindowController {
             guard let index = folder.place(of: candidate, amongPictures: true), pictures.count > 1 else { return }
             var next = pictures[(index + step + pictures.count) % pictures.count]
             // Past the select, which is on the left already.
-            if samePath(next, path), pictures.count > 2 {
+            if samePath(next, path) {
                 next = pictures[(index + 2 * step + 2 * pictures.count) % pictures.count]
             }
+            // Two pictures: the candidate is the only one, as the tag keys and Move to Trash would act on the select.
+            guard !samePath(next, path), !samePath(next, candidate) else { return NSSound.beep() }
             showCandidate(next, in: viewer, of: pane, forward: step > 0)
             return
         }
