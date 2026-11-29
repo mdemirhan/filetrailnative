@@ -37,6 +37,23 @@ public enum DatesTaken {
         return local.flatMap(milliseconds(local:))
     }
 
+    /// Reads the dates taken of `paths` (the photos among them) a few at a time, into those kept, so a listing sorted or
+    /// grouped by Date Taken then finds each one known: one file after another, 10,000 JPEGs took about 8 s before the
+    /// list came; the disk answers several reads at once nearly as fast as one.
+    public static func readAhead(_ paths: [String]) {
+        let photos = paths.filter {
+            PreviewFacts.kind(ofExtension: String(NodePath.extname($0).dropFirst())) == .picture
+        }
+        guard photos.count > 1 else { return }
+        let workers = min(readAheadAtOnce, photos.count)
+        DispatchQueue.concurrentPerform(iterations: workers) { worker in
+            for index in stride(from: worker, to: photos.count, by: workers) { _ = takenMilliseconds(photos[index]) }
+        }
+    }
+
+    /// How many photos' headers are read at once ahead of a listing.
+    static let readAheadAtOnce = 4
+
     /// A version of a file: its modification time to the nanosecond, its size and its file number. Its date taken
     /// is read again when any of them changes.
     struct Version: Hashable {

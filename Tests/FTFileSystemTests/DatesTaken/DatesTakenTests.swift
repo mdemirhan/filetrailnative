@@ -136,6 +136,27 @@ import Testing
         #expect(DatesTaken.takenMilliseconds(url.path) == nil)
     }
 
+    // Read ahead a few at a time, the photos' dates are those read one by one, and what isn't a photo is left alone.
+    @Test func datesReadAheadAreThoseReadOneByOne() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        var paths: [String] = []
+        for index in 0..<24 {
+            let url = root.appending(String(format: "p%02d.jpg", index))
+            try photoDated(String(format: "2022:03:%02d 10:00:00", index + 1), at: url)
+            paths.append(url.path)
+        }
+        try write(Data("text".utf8), root.appending("notes.txt"))
+        DatesTaken.readAhead(paths + [root.appending("notes.txt").path])
+        let ahead = paths.map(DatesTaken.takenMilliseconds)
+        #expect(ahead.allSatisfy { $0 != nil })
+        #expect(Set(ahead.compactMap { $0 }).count == paths.count)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let first = try #require(calendar.date(from: DateComponents(year: 2022, month: 3, day: 1, hour: 10)))
+        #expect(ahead[0] == Int64(first.timeIntervalSince1970 * 1000))
+    }
+
     @Test func exifDatesAreStrictlyDigits() {
         #expect(DatesTaken.localDate(fromExif: "2026:05:14 18:02:11") == "2026-05-14T18:02:11")
         #expect(DatesTaken.localDate(fromExif: "2026:05:14 18:02:1x") == nil)

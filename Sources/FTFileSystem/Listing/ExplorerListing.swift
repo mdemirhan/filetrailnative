@@ -278,6 +278,13 @@ enum ExplorerListing {
         // The groups' values are read as an order's are: the dates and sizes from the item's look, which the folder
         // read gives, Date Last Opened and the tags with one more look at each item; the tags once for both.
         let groupNeedsStats = groupRead == .modified || groupRead == .created || groupRead == .size
+        // The photos' dates read ahead, several at once, so the loop below finds each known.
+        if readsDateTaken {
+            DatesTaken.readAhead(
+                folders.flatMap { folder in
+                    folder.records.lazy.filter { includeHidden || !isHidden($0) }.map { join(folder.path, $0.name) }
+                })
+        }
         var types = PackageTypes()
         for folder in folders {
             // On FAT and exFAT a file's Finder flags are in its AppleDouble file ("._name") beside it, which the
