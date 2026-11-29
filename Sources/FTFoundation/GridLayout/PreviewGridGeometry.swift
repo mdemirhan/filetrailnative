@@ -392,14 +392,18 @@ public struct PreviewPlaces: Equatable, Sendable {
         }
     }
 
-    /// `room` with a picture of `aspect` whole inside it, in its middle.
+    /// `room` with a picture of `aspect` whole inside it, in its middle. A picture thinner than the room can show (a
+    /// strip 1 by 500) is still `thinnest` points across, where the room has them, rather than none.
     public static func fitted(aspect: Double, in room: GridRect) -> GridRect {
-        let width = min(room.width, room.height * aspect)
-        let height = min(room.height, room.width / aspect)
+        let width = max(min(thinnest, room.width), min(room.width, room.height * aspect).rounded())
+        let height = max(min(thinnest, room.height), min(room.height, room.width / aspect).rounded())
         return GridRect(
             x: (room.x + (room.width - width) / 2).rounded(), y: (room.y + (room.height - height) / 2).rounded(),
-            width: width.rounded(), height: height.rounded())
+            width: width, height: height)
     }
+
+    /// The fewest points across a picture is drawn.
+    public static let thinnest = 2.0
 
     // MARK: Finding
 

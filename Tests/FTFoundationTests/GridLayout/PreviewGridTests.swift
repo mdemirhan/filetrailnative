@@ -371,4 +371,16 @@ struct PreviewGridTests {
         #expect(hit(picture.x + 2, picture.y - 10, picture.x + 4, picture.y - 5) == [])
         #expect(hit(0, 0, 1000, 400) == ["a", "b"])
     }
+
+    // A picture thinner than its place can show, a strip a pixel across and hundreds long, is drawn two points across,
+    // in the middle of its place, rather than none; one of a usual shape keeps its own.
+    @Test func aPictureTooThinToShowIsTwoPointsAcross() {
+        let room = GridRect(x: 10, y: 20, width: 160, height: 128)
+        let tall = PreviewPlaces.fitted(aspect: 1.0 / 500, in: room)
+        #expect(tall.width == 2 && tall.height == 128 && tall.x == 89 && tall.y == 20)
+        let wide = PreviewPlaces.fitted(aspect: 500, in: room)
+        #expect(wide.height == 2 && wide.width == 160 && wide.y == 83)
+        let usual = PreviewPlaces.fitted(aspect: 1.5, in: room)
+        #expect(usual.width == 160 && usual.height == 107)
+    }
 }
