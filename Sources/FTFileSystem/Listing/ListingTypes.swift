@@ -31,6 +31,8 @@ public enum DirectorySortKey: String, Sendable, Hashable, Codable, CaseIterable 
     case lastOpened
     /// When each item was made (Date Created), as the folder read gives it.
     case created
+    /// When each photo was taken, read for each item (`DatesTaken`); its creation date for anything else.
+    case dateTaken
     /// The names of each item's tags, read for each item.
     case tags
 }
@@ -43,6 +45,7 @@ public enum DirectoryGroupRead: String, Sendable, Hashable, Codable, CaseIterabl
     case created
     case added
     case lastOpened
+    case dateTaken
     case size
     case tags
 }
@@ -108,6 +111,9 @@ public struct DirectoryEntry: Sendable, Hashable, Codable {
     public var groupTimeMs: Int64?
     /// Only when listed for groups of tags: the name of the item's first tag; nil for one without tags.
     public var firstTag: String?
+    /// Only when listed sorted or grouped by Date Taken: when the photo was taken, in milliseconds since 1970, or the
+    /// item's creation date where it has none (`DatesTaken`).
+    public var dateTakenMs: Int64?
     /// Only when listed with its tags' names (the filter bar shows, or the order or groups are by tags): the names,
     /// A to Z; empty for an item without tags. Nil when not read.
     public var tagNames: [String]?

@@ -4,7 +4,7 @@ import Foundation
 
 /// A field of an item that its listing or search result doesn't carry: what an order or groups by it read.
 public enum ItemValueField: String, Sendable, Hashable, CaseIterable {
-    case modified, created, added, lastOpened, size, tags
+    case modified, created, added, lastOpened, dateTaken, size, tags
 }
 
 /// An item's value of a field: a time in milliseconds since 1970 or a size in bytes; or its tags' names A to Z, one
@@ -50,6 +50,11 @@ extension ExplorerListing {
         case .lastOpened:
             let reader = fileSystem.lastOpenedReader()
             return paths.map { .number(reader($0)) }
+        case .dateTaken:
+            return paths.map { path in
+                let created = ((try? fileSystem.stat(path)) ?? (try? fileSystem.lstat(path)))?.birthtimeMs
+                return .number(DatesTaken.milliseconds(of: path, createdMs: created))
+            }
         case .tags:
             return paths.map { .text(TagNameList.sorted(fileSystem.tagNames($0), order: .current)) }
         }

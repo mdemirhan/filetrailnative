@@ -53,14 +53,16 @@ struct AppPreferencesTests {
             defaults.detailColumnWidths
                 == DetailColumnWidths(name: 320, modified: 152, size: 108, kind: 148, created: 152, permissions: 108))
         #expect(
-            defaults.detailColumnOrder == [.modified, .created, .lastOpened, .added, .size, .kind, .tags, .permissions])
+            defaults.detailColumnOrder == [
+                .modified, .created, .lastOpened, .added, .dateTaken, .size, .kind, .tags, .permissions,
+            ])
         #expect(
             defaults.searchColumns
                 == SearchColumnVisibility(
                     folder: true, modified: true, size: true, kind: false, created: false, permissions: false))
         #expect(
             defaults.searchColumnOrder == [
-                .folder, .modified, .created, .lastOpened, .added, .size, .kind, .tags, .permissions,
+                .folder, .modified, .created, .lastOpened, .added, .dateTaken, .size, .kind, .tags, .permissions,
             ])
         #expect(defaults.searchColumnWidths.name == 300)
         #expect(defaults.searchColumnWidths.folder == 240)
@@ -111,7 +113,7 @@ struct AppPreferencesTests {
         let order = JSONNode.array(["size", "size", "name", "bogus", "modified"].map(JSONNode.string) + [.number(5)])
         #expect(
             AppPreferenceLimits.normalizeDetailColumnOrder(order) == [
-                .size, .modified, .created, .lastOpened, .added, .kind, .tags, .permissions,
+                .size, .modified, .created, .lastOpened, .added, .dateTaken, .kind, .tags, .permissions,
             ])
         #expect(AppPreferenceLimits.normalizeDetailColumnOrder(nil) == AppPreferenceLimits.defaultDetailColumnOrder)
         #expect(
@@ -120,7 +122,7 @@ struct AppPreferencesTests {
         let search = JSONNode.array(["kind", "folder"].map(JSONNode.string))
         #expect(
             AppPreferenceLimits.normalizeSearchColumnOrder(search) == [
-                .kind, .folder, .modified, .created, .lastOpened, .added, .size, .tags, .permissions,
+                .kind, .folder, .modified, .created, .lastOpened, .added, .dateTaken, .size, .tags, .permissions,
             ])
     }
 

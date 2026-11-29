@@ -259,15 +259,16 @@ struct EntryGroupsTests {
         #expect(GroupByPreference(command: .sortByName) == nil)
         #expect(
             GroupByPreference.menuOrder.map(\.title) == [
-                "Name", "Date Modified", "Date Created", "Date Last Opened", "Date Added", "Size", "Kind", "Tags",
+                "Name", "Date Modified", "Date Created", "Date Last Opened", "Date Added", "Date Taken", "Size", "Kind",
+                "Tags",
             ])
         #expect(
             GroupByPreference.searchMenuOrder == [
-                .name, .folder, .modified, .created, .lastOpened, .added, .size, .kind, .tags,
+                .name, .folder, .modified, .created, .lastOpened, .added, .dateTaken, .size, .kind, .tags,
             ])
         #expect(
             GroupByPreference.allCases.filter(\.readsEveryResult) == [
-                .modified, .created, .lastOpened, .added, .size, .tags,
+                .modified, .created, .lastOpened, .added, .dateTaken, .size, .tags,
             ])
         #expect(GroupByPreference.allCases.filter(\.isDate) == [.modified, .created, .lastOpened, .added])
         #expect(!GroupByPreference.folder.isForFolders && GroupByPreference.folder.isForSearch)

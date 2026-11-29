@@ -248,6 +248,7 @@ enum ApplicationMenuBuilder {
             sortMenu.addItem(context.command(.sortByCreated, "Date Created"))
             sortMenu.addItem(context.command(.sortByLastOpened, "Date Last Opened"))
             sortMenu.addItem(context.command(.sortByAdded, "Date Added"))
+            sortMenu.addItem(context.command(.sortByDateTaken, "Date Taken"))
             sortMenu.addItem(context.command(.sortBySize, "Size"))
             sortMenu.addItem(context.command(.sortByKind, "Kind"))
             sortMenu.addItem(context.command(.sortByTags, "Tags"))

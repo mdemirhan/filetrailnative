@@ -11,11 +11,20 @@ public struct EntryGroup: Equatable, Sendable {
     public var title: String
     /// What the header adds faintly: the days of Previous 7 Days and Previous 30 Days ("Nov 13–18").
     public var detail: String?
+    /// How many items the group holds, which its header shows after its title: only Date Taken's days, a day's
+    /// photos counted as a shoot's are.
+    public var count: Int?
 
-    public init(id: String, title: String, detail: String? = nil) {
+    public init(id: String, title: String, detail: String? = nil, count: Int? = nil) {
         self.id = id
         self.title = title
         self.detail = detail
+        self.count = count
+    }
+
+    /// "12 items", the count as the header shows it.
+    public var countText: String? {
+        count.map { $0 == 1 ? "1 item" : "\(FormatLocale.count($0)) items" }
     }
 }
 
@@ -76,6 +85,12 @@ public enum EntryGroups {
                 keyOf.append(key)
             }
         }
+        // A day's photos are counted in its header.
+        if groupBy == .dateTaken {
+            for index in spans.indices where !keyOf[index].isLast {
+                spans[index].group.count = spans[index].positions.count
+            }
+        }
         let ascending = ascends(groupBy) != reversed
         let ordered = spans.indices.sorted { left, right in
             let l = keyOf[left]
@@ -98,7 +113,7 @@ public enum EntryGroups {
     /// Dates come the newest first; sizes the smallest first; names, kinds, tags and folders A to Z.
     static func ascends(_ groupBy: GroupByPreference) -> Bool {
         switch groupBy {
-        case .modified, .created, .lastOpened, .added: false
+        case .modified, .created, .lastOpened, .added, .dateTaken: false
         case .none, .name, .size, .kind, .tags, .folder: true
         }
     }
@@ -223,6 +238,43 @@ public struct DateGroups: Sendable {
         }
         if a.month == b.month { return "\(firstMonth) \(firstDay)–\(lastDay)" }
         return "\(firstMonth) \(firstDay) – \(lastMonth) \(lastDay)"
+    }
+}
+
+// MARK: - Days
+
+/// The groups of Date Taken: one for each day, by its own date ("Tue, Oct 14", with the year when it isn't this one's),
+/// the latest first; the items without the date last. A day starts at midnight in the calendar's time zone.
+public struct DayGroups: Sendable {
+    private let calendar: Calendar
+    private let thisYear: Int
+    private let dayFirst: Bool
+
+    static let shortWeekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
+    public init(now: Date, calendar: Calendar = .autoupdatingCurrent, locale: Locale = FormatLocale.current) {
+        self.calendar = calendar
+        thisYear = calendar.component(.year, from: now)
+        dayFirst = DateGroups.writesDayFirst(locale)
+    }
+
+    /// The group of a date in milliseconds since 1970; nil goes in the group of items without it, "No Date".
+    public func key(milliseconds: Int64?) -> EntryGroupKey {
+        guard let ms = milliseconds else {
+            return EntryGroupKey(group: EntryGroup(id: "date-none", title: "No Date"), rank: .number(0), isLast: true)
+        }
+        let date = Date(timeIntervalSince1970: Double(ms) / 1000)
+        let parts = calendar.dateComponents([.year, .month, .day, .weekday], from: date)
+        let year = parts.year ?? thisYear
+        let month = max(1, min(12, parts.month ?? 1))
+        let day = parts.day ?? 1
+        let weekday = Self.shortWeekdayNames[max(1, min(7, parts.weekday ?? 1)) - 1]
+        let monthName = DateGroups.shortMonthNames[month - 1]
+        var title = dayFirst ? "\(weekday) \(day) \(monthName)" : "\(weekday), \(monthName) \(day)"
+        if year != thisYear { title += dayFirst ? " \(year)" : ", \(year)" }
+        let start = calendar.startOfDay(for: date).epochMilliseconds64
+        return EntryGroupKey(
+            group: EntryGroup(id: "day-\(year)-\(month)-\(day)", title: title), rank: .number(start))
     }
 }
 

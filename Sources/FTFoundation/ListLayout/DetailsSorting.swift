@@ -13,12 +13,12 @@ public enum DetailsSorting {
             case .name: return "name"
             case .folder: return "path"
             case .kind: return "kind"
-            case .modified, .created, .added, .lastOpened, .size, .tags: return column.rawValue
+            case .modified, .created, .added, .lastOpened, .dateTaken, .size, .tags: return column.rawValue
             case .permissions: return nil
             }
         }
         switch column {
-        case .name, .modified, .size, .kind, .created, .added, .lastOpened, .tags: return column.rawValue
+        case .name, .modified, .size, .kind, .created, .added, .lastOpened, .dateTaken, .tags: return column.rawValue
         case .permissions, .folder: return nil
         }
     }
@@ -31,6 +31,8 @@ public enum DetailsSorting {
         if requested == current {
             return (requested, direction == .asc ? .desc : .asc)
         }
-        return (requested, [.modified, .created, .added, .lastOpened, .size].contains(requested) ? .desc : .asc)
+        return (
+            requested, [.modified, .created, .added, .lastOpened, .dateTaken, .size].contains(requested) ? .desc : .asc
+        )
     }
 }

@@ -2174,13 +2174,13 @@ extension MainWindowController: ExplorerWindowHandle {
             }
         // Search results have groups of their own (`searchGroupBy`); the pane sees to which.
         case .groupByNone, .groupByName, .groupByModified, .groupByCreated, .groupByLastOpened, .groupByAdded,
-            .groupBySize, .groupByKind, .groupByTags, .groupByFolder:
+            .groupByDateTaken, .groupBySize, .groupByKind, .groupByTags, .groupByFolder:
             if let field = GroupByPreference(command: command) { activePane.setGroupBy(field) }
         case .reverseGroupOrder:
             activePane.toggleGroupReversed()
         // Search results have an order of their own, the pane's, Folder among it; and no Folders First.
         case .sortByName, .sortByFolder, .sortByKind, .sortByModified, .sortByCreated, .sortByAdded,
-            .sortByLastOpened, .sortBySize, .sortByTags, .toggleFoldersFirst:
+            .sortByLastOpened, .sortByDateTaken, .sortBySize, .sortByTags, .toggleFoldersFirst:
             if let search = activePane.searchStore, search.showsResults {
                 if let field = SearchResultsSortByPreference(command: command) {
                     search.sort(by: field)
@@ -2196,6 +2196,7 @@ extension MainWindowController: ExplorerWindowHandle {
             case .sortByCreated: sort(by: .created)
             case .sortByAdded: sort(by: .added)
             case .sortByLastOpened: sort(by: .lastOpened)
+            case .sortByDateTaken: sort(by: .dateTaken)
             case .sortBySize: sort(by: .size)
             case .sortByTags: sort(by: .tags)
             case .sortByFolder: break
@@ -2211,7 +2212,7 @@ extension MainWindowController: ExplorerWindowHandle {
         // Search results have columns of their own, the pane's, Folder among them: a folder's aren't changed from
         // there, nor theirs from a folder.
         case .showFolderColumn, .showModifiedColumn, .showSizeColumn, .showKindColumn, .showCreatedColumn,
-            .showAddedColumn, .showLastOpenedColumn, .showPermissionsColumn, .showTagsColumn:
+            .showAddedColumn, .showLastOpenedColumn, .showDateTakenColumn, .showPermissionsColumn, .showTagsColumn:
             if activePane.showsSearchResults {
                 if let key = OptionalSearchColumnKey(columnCommand: command) {
                     toggleSearchColumn(key, in: activePane)

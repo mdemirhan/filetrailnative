@@ -88,10 +88,11 @@ struct ApplicationMenuTests {
                 "viewAsIcons": false, "viewAsList": false, "viewAsDetails": true,
                 // Not grouped: None is checked.
                 "groupByNone": true, "groupByName": false, "groupByModified": false, "groupByCreated": false,
-                "groupByLastOpened": false, "groupByAdded": false, "groupBySize": false, "groupByKind": false,
+                "groupByLastOpened": false, "groupByAdded": false, "groupByDateTaken": false, "groupBySize": false,
+                "groupByKind": false,
                 "groupByTags": false, "groupByFolder": false, "reverseGroupOrder": false, "sortByName": false,
                 "sortByFolder": false, "sortByModified": false, "sortByCreated": false, "sortByAdded": false,
-                "sortByLastOpened": false,
+                "sortByLastOpened": false, "sortByDateTaken": false,
                 "sortBySize": true,
                 "sortByKind": false, "sortByTags": false,
                 "toggleFoldersFirst": false,
@@ -103,6 +104,7 @@ struct ApplicationMenuTests {
                 "showFolderColumn": false, "showModifiedColumn": false, "showSizeColumn": false,
                 "showKindColumn": false,
                 "showCreatedColumn": false, "showAddedColumn": false, "showLastOpenedColumn": false,
+                "showDateTakenColumn": false,
                 "showPermissionsColumn": false, "showTagsColumn": false,
             ])
     }

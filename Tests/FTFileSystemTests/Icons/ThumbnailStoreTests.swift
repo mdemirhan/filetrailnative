@@ -177,6 +177,25 @@ private func request(
         #expect(store.memoryUsed == image.bytesPerRow * 20)
     }
 
+    // The store keeps each preview's color apart from it: after the previews are let go, the color is still there.
+    @Test func theStoreKeepsAPreviewsColorAfterThePreviewGoes() async throws {
+        let color = PictureColor(red: 10, green: 20, blue: 30)
+        let made = ThumbnailPicture(
+            image: NSImage(size: NSSize(width: 4, height: 4)), isOpaque: true, averageColor: color)
+        let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1", unchanged: false, picture: made) }
+        let queue = ThumbnailLoadQueue()
+        let store = ThumbnailStore(provider: provider, queue: queue, memoryLimit: 1 << 20, pressure: MemoryPressure())
+        #expect(store.averageColor(forPath: "/a.png") == nil)
+        _ = store.load(path: "/a.png", kind: .file, size: 512, listing: Listing()) { _ in }
+        await idle(queue)
+        #expect(store.averageColor(forPath: "/a.png") == color)
+        store.dropCached()
+        #expect(store.loadedPicture(forPath: "/a.png") == nil)
+        #expect(store.averageColor(forPath: "/a.png") == color)
+        store.reset()
+        #expect(store.averageColor(forPath: "/a.png") == nil)
+    }
+
     // The Icons view's previews may take a sixty-fourth of a Mac's memory, from 128 to 512 MB; the Previews view's a
     // thirty-second, from 128 MB to 1 GB.
     @Test func eachViewsPreviewsTakeAShareOfTheMacsMemory() {

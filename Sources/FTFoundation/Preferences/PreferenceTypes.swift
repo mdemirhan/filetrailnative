@@ -50,7 +50,7 @@ public enum SearchMatchScopePreference: String, Codable, CaseIterable, Sendable,
 /// Search results sort by name, by the folder they are in or by kind, from what each result carries; or by a date or
 /// the size, read for every result while they are sorted by it.
 public enum SearchResultsSortByPreference: String, Codable, CaseIterable, Sendable, Hashable {
-    case name, path, kind, modified, created, lastOpened, added, size, tags
+    case name, path, kind, modified, created, lastOpened, added, dateTaken, size, tags
 
     /// Whether the order needs a value read for every result (a date, the size, the tags).
     public var readsEveryResult: Bool { ![.name, .path, .kind].contains(self) }
@@ -65,6 +65,7 @@ public enum SearchResultsSortByPreference: String, Codable, CaseIterable, Sendab
         case .sortByCreated: self = .created
         case .sortByLastOpened: self = .lastOpened
         case .sortByAdded: self = .added
+        case .sortByDateTaken: self = .dateTaken
         case .sortBySize: self = .size
         case .sortByTags: self = .tags
         default: return nil
@@ -81,6 +82,7 @@ public enum SearchResultsSortByPreference: String, Codable, CaseIterable, Sendab
         case .created: .sortByCreated
         case .lastOpened: .sortByLastOpened
         case .added: .sortByAdded
+        case .dateTaken: .sortByDateTaken
         case .size: .sortBySize
         case .tags: .sortByTags
         }
@@ -88,7 +90,7 @@ public enum SearchResultsSortByPreference: String, Codable, CaseIterable, Sendab
 
     /// The order the menus list them in: a folder's fields', with Folder after Name.
     public static let menuOrder: [SearchResultsSortByPreference] = [
-        .name, .path, .modified, .created, .lastOpened, .added, .size, .kind, .tags,
+        .name, .path, .modified, .created, .lastOpened, .added, .dateTaken, .size, .kind, .tags,
     ]
 
     /// What every menu calls it.
@@ -101,6 +103,7 @@ public enum SearchResultsSortByPreference: String, Codable, CaseIterable, Sendab
         case .created: SortByPreference.created.title
         case .lastOpened: SortByPreference.lastOpened.title
         case .added: SortByPreference.added.title
+        case .dateTaken: SortByPreference.dateTaken.title
         case .size: SortByPreference.size.title
         case .tags: SortByPreference.tags.title
         }
@@ -113,11 +116,11 @@ public enum SortDirectionPreference: String, Codable, CaseIterable, Sendable, Ha
 
 /// What the file list can be sorted by.
 public enum SortByPreference: String, Codable, CaseIterable, Sendable, Hashable {
-    case name, modified, kind, size, added, lastOpened, created, tags
+    case name, modified, kind, size, added, lastOpened, created, dateTaken, tags
 
     /// The order every menu lists the fields in: the List's columns' order.
     public static let menuOrder: [SortByPreference] = [
-        .name, .modified, .created, .lastOpened, .added, .size, .kind, .tags,
+        .name, .modified, .created, .lastOpened, .added, .dateTaken, .size, .kind, .tags,
     ]
 
     /// The View ▸ Sort By command for this field.
@@ -129,6 +132,7 @@ public enum SortByPreference: String, Codable, CaseIterable, Sendable, Hashable 
         case .created: .sortByCreated
         case .added: .sortByAdded
         case .lastOpened: .sortByLastOpened
+        case .dateTaken: .sortByDateTaken
         case .size: .sortBySize
         case .tags: .sortByTags
         }
@@ -144,6 +148,7 @@ public enum SortByPreference: String, Codable, CaseIterable, Sendable, Hashable 
         case .added: "Date Added"
         case .lastOpened: "Date Last Opened"
         case .created: "Date Created"
+        case .dateTaken: "Date Taken"
         case .tags: "Tags"
         }
     }
@@ -151,17 +156,17 @@ public enum SortByPreference: String, Codable, CaseIterable, Sendable, Hashable 
 
 /// What the items of a folder, or search results, are put in groups by (View ▸ Group By). None shows one list.
 public enum GroupByPreference: String, Codable, CaseIterable, Sendable, Hashable {
-    case none, name, modified, created, lastOpened, added, size, kind, tags, folder
+    case none, name, modified, created, lastOpened, added, dateTaken, size, kind, tags, folder
 
     /// The fields a folder is grouped by, as the menus list them: the order of fields and columns, Tags after Kind.
     public static let menuOrder: [GroupByPreference] = [
-        .name, .modified, .created, .lastOpened, .added, .size, .kind, .tags,
+        .name, .modified, .created, .lastOpened, .added, .dateTaken, .size, .kind, .tags,
     ]
 
     /// The fields search results are grouped by: every field, Folder after Name. A date, the size or the tags are read
     /// for every result while the results are grouped by it.
     public static let searchMenuOrder: [GroupByPreference] = [
-        .name, .folder, .modified, .created, .lastOpened, .added, .size, .kind, .tags,
+        .name, .folder, .modified, .created, .lastOpened, .added, .dateTaken, .size, .kind, .tags,
     ]
 
     /// What every menu calls it.
@@ -173,6 +178,7 @@ public enum GroupByPreference: String, Codable, CaseIterable, Sendable, Hashable
         case .created: "Date Created"
         case .lastOpened: "Date Last Opened"
         case .added: "Date Added"
+        case .dateTaken: "Date Taken"
         case .size: "Size"
         case .kind: "Kind"
         case .tags: "Tags"
@@ -180,7 +186,8 @@ public enum GroupByPreference: String, Codable, CaseIterable, Sendable, Hashable
         }
     }
 
-    /// Whether its groups are of dates, which change at midnight.
+    /// Whether its groups are of dates counted from today (Today, Yesterday…), which change at midnight. Date Taken's
+    /// are days by their own dates, which don't.
     public var isDate: Bool { [.modified, .created, .lastOpened, .added].contains(self) }
 
     /// Whether a folder can be grouped by it (Folder is search results' own).
@@ -201,6 +208,7 @@ public enum GroupByPreference: String, Codable, CaseIterable, Sendable, Hashable
         case .created: .groupByCreated
         case .lastOpened: .groupByLastOpened
         case .added: .groupByAdded
+        case .dateTaken: .groupByDateTaken
         case .size: .groupBySize
         case .kind: .groupByKind
         case .tags: .groupByTags
@@ -237,7 +245,7 @@ public enum ReturnKeyAction: String, Codable, CaseIterable, Sendable, Hashable {
 
 /// The columns of the List view, in display order.
 public enum DetailColumnKey: String, Codable, CaseIterable, Sendable, Hashable {
-    case name, modified, size, kind, created, added, lastOpened, permissions, tags
+    case name, modified, size, kind, created, added, lastOpened, dateTaken, permissions, tags
 
     /// The column's title.
     public var label: String {
@@ -249,6 +257,7 @@ public enum DetailColumnKey: String, Codable, CaseIterable, Sendable, Hashable {
         case .created: "Date Created"
         case .added: "Date Added"
         case .lastOpened: "Date Last Opened"
+        case .dateTaken: "Date Taken"
         case .permissions: "Permissions"
         case .tags: "Tags"
         }
@@ -261,7 +270,7 @@ public enum DetailColumnKey: String, Codable, CaseIterable, Sendable, Hashable {
         case .modified: 80...280
         case .size: 60...240
         case .kind: 60...320
-        case .created, .added, .lastOpened: 80...280
+        case .created, .added, .lastOpened, .dateTaken: 80...280
         case .permissions: 36...260
         case .tags: 60...600
         }
@@ -270,18 +279,19 @@ public enum DetailColumnKey: String, Codable, CaseIterable, Sendable, Hashable {
 
 /// The List's columns but Name, which is always shown: the ones that can be hidden and moved.
 public enum OptionalDetailColumnKey: String, Codable, CaseIterable, Sendable, Hashable {
-    case modified, size, kind, created, added, lastOpened, permissions, tags
+    case modified, size, kind, created, added, lastOpened, dateTaken, permissions, tags
 
     /// The order the menus list them in (the column header's right-click menu, View ▸ Columns): Finder's, the dates
-    /// together after Date Modified and Tags after Kind, then Permissions, which Finder doesn't have.
+    /// together after Date Modified (Date Taken, which Finder doesn't have, last of them) and Tags after Kind, then
+    /// Permissions, which Finder doesn't have.
     public static let menuOrder: [OptionalDetailColumnKey] = [
-        .modified, .created, .lastOpened, .added, .size, .kind, .tags, .permissions,
+        .modified, .created, .lastOpened, .added, .dateTaken, .size, .kind, .tags, .permissions,
     ]
 }
 
 /// The columns of search results' List view (SearchColumnKey).
 public enum SearchColumnKey: String, Codable, CaseIterable, Sendable, Hashable {
-    case name, folder, modified, size, kind, created, added, lastOpened, permissions, tags
+    case name, folder, modified, size, kind, created, added, lastOpened, dateTaken, permissions, tags
 
     /// The column's title: Folder's own, the others as in a folder's List.
     public var label: String {
@@ -296,11 +306,11 @@ public enum SearchColumnKey: String, Codable, CaseIterable, Sendable, Hashable {
 
 /// Search results' columns but Name, which is always shown, in the order of the columns.
 public enum OptionalSearchColumnKey: String, Codable, CaseIterable, Sendable, Hashable {
-    case folder, modified, size, kind, created, added, lastOpened, permissions, tags
+    case folder, modified, size, kind, created, added, lastOpened, dateTaken, permissions, tags
 
     /// The order the column header's right-click menu lists them in: Folder, then a folder's columns in their order.
     public static let menuOrder: [OptionalSearchColumnKey] = [
-        .folder, .modified, .created, .lastOpened, .added, .size, .kind, .tags, .permissions,
+        .folder, .modified, .created, .lastOpened, .added, .dateTaken, .size, .kind, .tags, .permissions,
     ]
 }
 
@@ -312,6 +322,7 @@ public struct DetailColumnVisibility: Codable, Equatable, Sendable {
     public var created: Bool
     public var added: Bool = false
     public var lastOpened: Bool = false
+    public var dateTaken: Bool = false
     public var permissions: Bool
     public var tags: Bool = false
 
@@ -329,6 +340,7 @@ public struct DetailColumnVisibility: Codable, Equatable, Sendable {
             case .created: created
             case .added: added
             case .lastOpened: lastOpened
+            case .dateTaken: dateTaken
             case .permissions: permissions
             case .tags: tags
             }
@@ -341,6 +353,7 @@ public struct DetailColumnVisibility: Codable, Equatable, Sendable {
             case .created: created = newValue
             case .added: added = newValue
             case .lastOpened: lastOpened = newValue
+            case .dateTaken: dateTaken = newValue
             case .permissions: permissions = newValue
             case .tags: tags = newValue
             }
@@ -356,6 +369,7 @@ public struct DetailColumnWidths: Codable, Equatable, Sendable {
     public var created: Int
     public var added: Int = 152
     public var lastOpened: Int = 152
+    public var dateTaken: Int = 152
     public var permissions: Int
     public var tags: Int = 190
 
@@ -374,6 +388,7 @@ public struct DetailColumnWidths: Codable, Equatable, Sendable {
             case .created: created
             case .added: added
             case .lastOpened: lastOpened
+            case .dateTaken: dateTaken
             case .permissions: permissions
             case .tags: tags
             }
@@ -387,6 +402,7 @@ public struct DetailColumnWidths: Codable, Equatable, Sendable {
             case .created: created = newValue
             case .added: added = newValue
             case .lastOpened: lastOpened = newValue
+            case .dateTaken: dateTaken = newValue
             case .permissions: permissions = newValue
             case .tags: tags = newValue
             }
@@ -433,6 +449,7 @@ public struct SearchColumnVisibility: Codable, Equatable, Sendable {
     public var created: Bool
     public var added: Bool = false
     public var lastOpened: Bool = false
+    public var dateTaken: Bool = false
     public var permissions: Bool
     public var tags: Bool = false
 
@@ -451,6 +468,7 @@ public struct SearchColumnVisibility: Codable, Equatable, Sendable {
             case .created: created
             case .added: added
             case .lastOpened: lastOpened
+            case .dateTaken: dateTaken
             case .permissions: permissions
             case .tags: tags
             }
@@ -464,6 +482,7 @@ public struct SearchColumnVisibility: Codable, Equatable, Sendable {
             case .created: created = newValue
             case .added: added = newValue
             case .lastOpened: lastOpened = newValue
+            case .dateTaken: dateTaken = newValue
             case .permissions: permissions = newValue
             case .tags: tags = newValue
             }
@@ -480,6 +499,7 @@ public struct SearchColumnWidths: Codable, Equatable, Sendable {
     public var created: Int
     public var added: Int = DetailColumnWidths.defaults.added
     public var lastOpened: Int = DetailColumnWidths.defaults.lastOpened
+    public var dateTaken: Int = DetailColumnWidths.defaults.dateTaken
     public var permissions: Int
     public var tags: Int = DetailColumnWidths.defaults.tags
 
@@ -501,6 +521,7 @@ public struct SearchColumnWidths: Codable, Equatable, Sendable {
             case .created: created
             case .added: added
             case .lastOpened: lastOpened
+            case .dateTaken: dateTaken
             case .permissions: permissions
             case .tags: tags
             }
@@ -515,6 +536,7 @@ public struct SearchColumnWidths: Codable, Equatable, Sendable {
             case .created: created = newValue
             case .added: added = newValue
             case .lastOpened: lastOpened = newValue
+            case .dateTaken: dateTaken = newValue
             case .permissions: permissions = newValue
             case .tags: tags = newValue
             }

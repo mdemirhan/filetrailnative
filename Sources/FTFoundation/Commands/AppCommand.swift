@@ -119,6 +119,7 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case groupByCreated
     case groupByLastOpened
     case groupByAdded
+    case groupByDateTaken
     case groupBySize
     case groupByKind
     case groupByTags
@@ -130,6 +131,7 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case sortByCreated
     case sortByAdded
     case sortByLastOpened
+    case sortByDateTaken
     case sortBySize
     case sortByKind
     case sortByTags
@@ -143,6 +145,7 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case showCreatedColumn
     case showAddedColumn
     case showLastOpenedColumn
+    case showDateTakenColumn
     case showPermissionsColumn
     case rememberFolderView
     case updateFolderView

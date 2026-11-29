@@ -731,7 +731,8 @@ extension ExplorerWindowlessTests {
             _ = sort.accessibilityPerformPress()
             #expect(
                 titles(menu) == [
-                    "Name", "Folder", "Date Modified", "Date Created", "Date Last Opened", "Date Added", "Size", "Kind",
+                    "Name", "Folder", "Date Modified", "Date Created", "Date Last Opened", "Date Added", "Date Taken",
+                    "Size", "Kind",
                     "Tags", "-",
                     "Ascending",
                     "Descending", "-", "Group By: None",

@@ -36,6 +36,7 @@ extension GroupByPreference {
         case .created: .created
         case .added: .added
         case .lastOpened: .lastOpened
+        case .dateTaken: .dateTaken
         case .size: .size
         case .tags: .tags
         case .none, .name, .kind, .folder: .none
@@ -53,6 +54,7 @@ extension GroupByPreference {
         case "created": .created
         case "lastOpened": .lastOpened
         case "added": .added
+        case "dateTaken": .dateTaken
         case "size": .size
         case "kind": .kind
         case "tags": .tags

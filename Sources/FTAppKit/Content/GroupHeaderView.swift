@@ -33,6 +33,8 @@ final class GroupHeaderView: NSView {
     static let continuedTitleColor = NSColor.tertiaryLabelColor
 
     private var title = ""
+    /// How many items the group holds, after the title: Date Taken's days.
+    private var count: String?
     private var drawnColor = GroupHeaderView.titleColor
     private var titleFont = ChromeColors.font(size: DesignTokens.typeScale.small, weight: 600)
     private var style = Style.grid
@@ -68,6 +70,7 @@ final class GroupHeaderView: NSView {
         self.style = style
         let palette = theme.palette
         title = shown.group.title
+        count = shown.group.countText
         titleFont = ChromeColors.font(size: DesignTokens.typeScale.small, weight: continued ? 400 : 600)
         drawnColor =
             lightText
@@ -77,7 +80,8 @@ final class GroupHeaderView: NSView {
         backgroundColor = style == .grid ? background ?? NSColor(palette.bgBase) : .clear
         // The days of Previous 7 Days and Previous 30 Days, which the name alone doesn't say.
         toolTip = shown.group.detail
-        setAccessibilityLabel([shown.group.title, shown.group.detail].compactMap { $0 }.joined(separator: ", "))
+        setAccessibilityLabel(
+            [shown.group.title, shown.group.detail, count].compactMap { $0 }.joined(separator: ", "))
         needsLayout = true
         needsDisplay = true
     }
@@ -113,6 +117,22 @@ final class GroupHeaderView: NSView {
             let scale = window?.backingScaleFactor ?? 2
             NSRect(x: 0, y: bounds.height - 1 / scale, width: bounds.width, height: 1 / scale).fill()
         }
-        titleText.draw(with: titleFrame, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        let frame = titleFrame
+        titleText.draw(with: frame, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        // The count after the title, a step fainter, where there is room for it.
+        guard let count else { return }
+        let gap: CGFloat = 8
+        let titleWidth = ceil(titleText.size().width)
+        let counted = NSAttributedString(
+            string: count,
+            attributes: [
+                .font: ChromeColors.font(size: DesignTokens.typeScale.small, weight: 400),
+                .foregroundColor: drawnColor.withAlphaComponent(drawnColor.alphaComponent * 0.75),
+            ])
+        let left = frame.minX + titleWidth + gap
+        guard left + counted.size().width <= frame.maxX else { return }
+        counted.draw(
+            with: NSRect(x: left, y: frame.minY, width: frame.maxX - left, height: frame.height),
+            options: [.usesLineFragmentOrigin])
     }
 }

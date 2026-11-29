@@ -158,7 +158,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 
 - **Icons** shows Quick Look previews of photos, PDFs and other documents, at the size you set.
   Settings → Previews turns the previews of each kind of file on or off, so code or text can show their icons instead.
-- **List** has columns for date, size and kind, and optionally date created, date added, date last opened and permissions.
+- **List** has columns for date, size and kind, and optionally date created, date added, date last opened, date taken and permissions.
   Right-click a column heading, or choose View ▸ Columns, to show or hide columns, and drag a heading to move its column.
   Each column keeps the width you give it, in each pane apart.
 - **Folder views**: a folder can keep its own view, order, columns and size, for itself or for every folder inside it.
@@ -203,9 +203,9 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   Plain keys show the tools: Z 100% and back to fit (or click where to zoom, and drag), H a histogram, E blown highlights in red and blocked shadows in blue, I the camera, lens, exposure and time over the picture, R and ⇧R turn it on screen, and C compares it side by side with the next ones, zoom and place together.
   A filmstrip of the folder runs under the picture, ⌘⌫ moves a picture to the Trash and goes on to the next, HDR photos show with the display's extra brightness, and the background can be the window's, a neutral grey or black.
   The keys can be changed in Settings → Shortcuts → Viewer.
-- **Groups**: put a folder's items in groups by name, a date (Today, Yesterday, Previous 7 Days and on), size, kind or tag, in every view, under a title for each, with the sort ordering the items inside each group, and the groups' own order reversed when you want the oldest or largest first.
+- **Groups**: put a folder's items in groups by name, a date (Today, Yesterday, Previous 7 Days and on), size, kind or tag, or photos by the day they were taken with a count for each day, in every view, under a title for each, with the sort ordering the items inside each group, and the groups' own order reversed when you want the oldest or largest first.
   Search results group by any of these or by folder, and sort by a date or size too, and a folder can keep its grouping in its own view.
-- **Sorting** by name, date modified, date created, date last opened, date added, size, kind or tags, with folders kept first when you want them, and hidden files on a key (⇧⌘.).
+- **Sorting** by name, date modified, date created, date last opened, date added, date taken, size, kind or tags, with folders kept first when you want them, and hidden files on a key (⇧⌘.).
 - **Names sorted the way your language sorts them**, with numbers in order (`file2` before `file10`), and documents such as Keynote files shown as one item, not a folder.
 - **Dates that read the way you would say them** ("24 min ago", "Yesterday, 6:03 PM").
 - **Finder's tags** show as colored dots, and by name in a Tags column, a tooltip on the dots and the Info panel.

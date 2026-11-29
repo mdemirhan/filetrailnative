@@ -24,6 +24,9 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Replaced each group starting a column of its own, which read as disjointed.
   - The grouping is the pane's, as its order is;
     a saved tab keeps it, and a folder's view and a tab view can keep it.
+  - **Date Taken groups by day** (the owner, 2026-11-29), in every view, off until chosen: a group for each day by its own date ("Wed, Oct 14", with the year when it isn't this one's), the latest first, its title followed by how many items it holds, as a shoot's photos are counted;
+    the items without a date last.
+    A day's groups don't change at midnight, as they are no Today or Yesterday.
   - For search results, dates, sizes and tags are read in the background, only the field needed and only while the results are ordered or grouped by it ("What the folder on screen needs is read for it" in decisions.md).
     The list is ordered and grouped again when the read ends and at most once a second while it goes on.
     Values read stay while the same folder is searched;
@@ -49,7 +52,13 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   The names are read for every item only while the list is sorted by them ("What the folder on screen needs is read for it" in decisions.md), and for search results as a date is.
   The column's header groups by Tags.
   The dots beside a name say the tags' names as their tooltip, as a tag without a color has no dot.
-- **Fields and columns are listed in one order** (2026-11-19): Name, Date Modified, Date Created, Date Last Opened, Date Added, Size, Kind, Tags, Permissions (search results put Folder after Name; Tags after Kind as Finder has it, 2026-11-26), in every menu, the palette, Settings and Help: the order of Finder's column header menu, used everywhere.
+- **Date Taken is a group, an order and a List column** (the owner, 2026-11-29).
+  A photo's is when it was taken, from its EXIF (DateTimeOriginal, else DateTimeDigitized), in the offset the camera wrote with it or on this Mac's clock where it wrote none, read from the file's header with ImageIO's properties and never its pixels;
+  anything else, and a photo without the date, goes by its creation date.
+  A file in iCloud only is not read, so nothing is downloaded for it, and goes by its creation date.
+  The order and the groups read it for every item of the folder, only while chosen, as the listing is made ("What the folder on screen needs is read for it" in decisions.md); the column, hidden until shown, reads it for the rows on screen off the main thread and fills in as it comes.
+  It sorts newest first, as the other dates.
+- **Fields and columns are listed in one order** (2026-11-19): Name, Date Modified, Date Created, Date Last Opened, Date Added, Date Taken (2026-11-29), Size, Kind, Tags, Permissions (search results put Folder after Name; Tags after Kind as Finder has it, 2026-11-26), in every menu, the palette, Settings and Help: the order of Finder's column header menu, used everywhere.
   A column shown takes its standard place among those shown;
   one moved by hand stays there until it is hidden.
   Date Created sorts too, newest first.

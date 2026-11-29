@@ -137,6 +137,7 @@ public enum DetailColumn: String, CaseIterable, Sendable {
     case created
     case added
     case lastOpened
+    case dateTaken
     case permissions
     case tags
     /// Search results only.
@@ -158,7 +159,7 @@ public struct ColumnWidths: Equatable, Sendable {
         case .modified: return spec(152, 80, 280)
         case .size: return spec(108, 60, 240)
         case .kind: return spec(148, 60, 320)
-        case .created, .added, .lastOpened: return spec(152, 80, 280)
+        case .created, .added, .lastOpened, .dateTaken: return spec(152, 80, 280)
         case .permissions: return spec(108, 36, 260)
         case .tags: return spec(190, 60, 600)
         case .folder: return spec(240, 80, 1000)

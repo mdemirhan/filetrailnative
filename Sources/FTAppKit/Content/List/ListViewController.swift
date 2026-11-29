@@ -896,7 +896,8 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
             }
             let content = ListCellText.content(
                 column: column, entry: entry, metadata: host.metadata(for: entry.path),
-                folderSize: host.folderSizeEntry(entry.path), now: now)
+                folderSize: host.folderSizeEntry(entry.path), now: now,
+                dateTaken: column == .dateTaken ? host.dateTaken(of: entry) : nil)
             let text = column == .folder ? host.search?.folderLabel(key) ?? "" : content.text
             return Double((text as NSString).size(withAttributes: [.font: font]).width)
         }

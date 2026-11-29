@@ -30,7 +30,7 @@ public enum DetailsColumns {
         [
             .name: Double(saved.name), .modified: Double(saved.modified), .size: Double(saved.size),
             .kind: Double(saved.kind), .created: Double(saved.created), .added: Double(saved.added),
-            .lastOpened: Double(saved.lastOpened),
+            .lastOpened: Double(saved.lastOpened), .dateTaken: Double(saved.dateTaken),
             .permissions: Double(saved.permissions), .tags: Double(saved.tags), .folder: 0,
         ]
     }
@@ -40,8 +40,8 @@ public enum DetailsColumns {
             .name: Double(saved.name), .folder: Double(saved.folder), .modified: Double(saved.modified),
             .size: Double(saved.size), .kind: Double(saved.kind), .created: Double(saved.created),
             .added: Double(saved.added),
-            .lastOpened: Double(saved.lastOpened), .permissions: Double(saved.permissions),
-            .tags: Double(saved.tags),
+            .lastOpened: Double(saved.lastOpened), .dateTaken: Double(saved.dateTaken),
+            .permissions: Double(saved.permissions), .tags: Double(saved.tags),
         ]
     }
 

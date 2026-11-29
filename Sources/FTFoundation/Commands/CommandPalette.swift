@@ -481,10 +481,10 @@ public enum CommandPalette {
         case .viewAsList: .list
         case .viewAsPreviews: .previews
         case .sortByName, .sortByFolder, .sortByKind, .sortByModified, .sortByCreated, .sortByAdded, .sortByLastOpened,
-            .sortBySize, .sortByTags:
+            .sortByDateTaken, .sortBySize, .sortByTags:
             .sortBy
         case .groupByNone, .groupByName, .groupByModified, .groupByCreated, .groupByLastOpened, .groupByAdded,
-            .groupBySize, .groupByKind, .groupByTags, .groupByFolder, .reverseGroupOrder:
+            .groupByDateTaken, .groupBySize, .groupByKind, .groupByTags, .groupByFolder, .reverseGroupOrder:
             .groupBy
         case .toggleFoldersFirst: .foldersFirst
         case .folderViewOptions: .folderView

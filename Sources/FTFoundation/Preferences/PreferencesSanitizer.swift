@@ -189,6 +189,7 @@ public enum PreferencesSanitizer {
         case "size": .size
         case "added": .added
         case "lastOpened": .lastOpened
+        case "dateTaken": .dateTaken
         case "created": .created
         case "tags": .tags
         default: .name

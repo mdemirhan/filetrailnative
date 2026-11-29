@@ -1265,6 +1265,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         case .kind:
             var kinds = KindGroupCache()
             return shown.map { kinds.group(fileExtension: $0.fileExtension, isFolder: $0.isDirectoryLike).key }
+        case .dateTaken:
+            // Each day by its own date: a search result's is the one read for it, a folder's item's its listing's.
+            let days = DayGroups(now: now())
+            if searchDisplay != nil {
+                return shown.map { days.key(milliseconds: searchValues.value(.dateTaken, of: $0.path)?.number) }
+            }
+            return shown.map { days.key(milliseconds: $0.dateTakenMs) }
         case .modified, .created, .added, .lastOpened:
             let dates = DateGroups(now: now())
             let missing =
@@ -2087,6 +2094,47 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func tagColors(for entry: DirectoryEntry) -> [FinderTagColor] {
         if let read = tags.current(entry.path) { return FinderTags.colors(of: read) }
         return entry.tagColors ?? tags[entry.path].map(FinderTags.colors(of:)) ?? []
+    }
+
+    func dateTaken(of entry: DirectoryEntry) -> Date? {
+        if let taken = entry.listedDateTakenAt { return taken }
+        let created = ListCellText.createdAt(entry, details[entry.path])
+        guard !entry.isDirectoryLike, PictureFacts.kind(ofExtension: entry.fileExtension) == .picture else {
+            return created
+        }
+        let key = DiskPath(entry.path)
+        switch PictureFactsCache.shared.facts(of: key, entry) {
+        case .some(let facts): return facts?.dateTaken ?? created
+        case .none:
+            askDateTaken(key, entry)
+            return nil
+        }
+    }
+
+    /// The photos whose dates taken were asked for and aren't read yet: read off the main thread as one list, once
+    /// the main loop turns, and their rows drawn again as they come. Forgotten with the folder.
+    private var datesTakenWanted: [DiskPath: PictureFactsReading.Wanted] = [:]
+    private var datesTakenFlushQueued = false
+    private lazy var datesTaken: PictureFactsReading = {
+        let reading = PictureFactsReading()
+        reading.onRead = { [weak self] read in
+            guard let self else { return }
+            for key in read { self.datesTakenWanted[key] = nil }
+            self.pane?.refresh(paths: Set(read))
+        }
+        return reading
+    }()
+
+    private func askDateTaken(_ key: DiskPath, _ entry: DirectoryEntry) {
+        guard datesTakenWanted[key] == nil else { return }
+        datesTakenWanted[key] = .init(key: key, path: entry.path, stamp: PictureFactsCache.Stamp(entry))
+        guard !datesTakenFlushQueued else { return }
+        datesTakenFlushQueued = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.datesTakenFlushQueued = false
+            self.datesTaken.read(Array(self.datesTakenWanted.values))
+        }
     }
 
     /// The item's tags, names and all, as a read of the rows on screen found them; nil until one has.

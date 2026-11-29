@@ -122,6 +122,7 @@ extension SearchResultsSortByPreference {
         case .created: .created
         case .lastOpened: .lastOpened
         case .added: .added
+        case .dateTaken: .dateTaken
         case .size: .size
         case .tags: .tags
         case .name, .path, .kind: nil
@@ -137,6 +138,7 @@ extension GroupByPreference {
         case .created: .created
         case .lastOpened: .lastOpened
         case .added: .added
+        case .dateTaken: .dateTaken
         case .size: .size
         case .tags: .tags
         case .none, .name, .folder, .kind: nil

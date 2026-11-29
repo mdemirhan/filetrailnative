@@ -17,13 +17,21 @@ public struct PictureFacts: Sendable, Hashable {
     public var exposure: String?
     /// A PDF's pages; nil for anything else.
     public var pages: Int?
+    /// When the picture was taken, as its EXIF says, in milliseconds since 1970 (`DatesTaken`); nil without it.
+    public var dateTakenMs: Int64?
 
-    public init(width: Double, height: Double, exposure: String? = nil, pages: Int? = nil) {
+    public init(
+        width: Double, height: Double, exposure: String? = nil, pages: Int? = nil, dateTakenMs: Int64? = nil
+    ) {
         self.width = width
         self.height = height
         self.exposure = exposure
         self.pages = pages
+        self.dateTakenMs = dateTakenMs
     }
+
+    /// When the picture was taken; nil without it.
+    public var dateTaken: Date? { dateTakenMs.flatMap(FileTime.date(milliseconds:)) }
 
     /// Width over height; nil for a shape that is none.
     public var aspect: Double? { width > 0 && height > 0 ? width / height : nil }
@@ -79,7 +87,14 @@ public struct PictureFacts: Sendable, Hashable {
         let exposure = PreviewCaptionText.exposure(
             seconds: (exif?[kCGImagePropertyExifExposureTime] as? NSNumber)?.doubleValue,
             fNumber: (exif?[kCGImagePropertyExifFNumber] as? NSNumber)?.doubleValue, iso: iso)
-        return PictureFacts(width: turned ? height : width, height: turned ? width : height, exposure: exposure)
+        let original = DatesTaken.localDate(fromExif: exif?[kCGImagePropertyExifDateTimeOriginal])
+        let local = original ?? DatesTaken.localDate(fromExif: exif?[kCGImagePropertyExifDateTimeDigitized])
+        let offset =
+            original != nil
+            ? exif?[kCGImagePropertyExifOffsetTimeOriginal] : exif?[kCGImagePropertyExifOffsetTimeDigitized]
+        return PictureFacts(
+            width: turned ? height : width, height: turned ? width : height, exposure: exposure,
+            dateTakenMs: local.flatMap { DatesTaken.milliseconds(local: $0, offset: offset as? String) })
     }
 
     private static func pdf(_ url: URL) -> PictureFacts? {

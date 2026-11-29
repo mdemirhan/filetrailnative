@@ -378,8 +378,9 @@ extension ExplorerWindowlessTests {
             _ = group.accessibilityPerformPress()
             #expect(
                 titles(menu) == [
-                    "None", "-", "Name", "Date Modified", "Date Created", "Date Last Opened", "Date Added", "Size",
-                    "Kind", "Tags", "-", "Reverse Group Order",
+                    "None", "-", "Name", "Date Modified", "Date Created", "Date Last Opened", "Date Added",
+                    "Date Taken",
+                    "Size", "Kind", "Tags", "-", "Reverse Group Order",
                 ])
             #expect(menu?.items.first { $0.title == "Date Modified" }?.checked == true)
             choose("Kind")

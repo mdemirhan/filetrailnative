@@ -274,6 +274,7 @@ enum ExplorerListing {
         var tagsLeft = listedTagLimit
         // Asked for once for the read: what it takes to read the date is the same for every item.
         let lastOpened = sortBy == .lastOpened || groupRead == .lastOpened ? fileSystem.lastOpenedReader() : nil
+        let readsDateTaken = sortBy == .dateTaken || groupRead == .dateTaken
         // The groups' values are read as an order's are: the dates and sizes from the item's look, which the folder
         // read gives, Date Last Opened and the tags with one more look at each item; the tags once for both.
         let groupNeedsStats = groupRead == .modified || groupRead == .created || groupRead == .size
@@ -327,6 +328,16 @@ enum ExplorerListing {
                 let names =
                     sortBy == .tags || groupRead == .tags || readsTagNames
                     ? TagNameList.sorted(fileSystem.tagNames(entryPath), order: order) : nil
+                // Not in the folder read either: a photo's header is read, only while sorted or grouped by it; what
+                // isn't one goes by its creation date, which the folder read gives.
+                var taken: Int64?
+                if readsDateTaken {
+                    let created =
+                        (record.type == .symlink ? nil : record.lstat)?.birthtimeMs
+                        ?? (stats ?? bestEffortStats(record, path: entryPath, fileSystem))?.birthtimeMs
+                    taken = DatesTaken.milliseconds(of: entryPath, createdMs: created)
+                    entry.dateTakenMs = taken
+                }
                 if readsTagNames {
                     entry.tagNames =
                         names?.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) ?? []
@@ -336,6 +347,7 @@ enum ExplorerListing {
                 case .created: entry.groupTimeMs = stats?.birthtimeMs
                 case .added: entry.groupTimeMs = record.addedMs
                 case .lastOpened: entry.groupTimeMs = lastOpened?(entryPath)
+                case .dateTaken: entry.groupTimeMs = taken
                 case .size: entry.sizeBytes = listedSize(record, kind: kind, stats: stats, path: entryPath, fileSystem)
                 case .tags: entry.firstTag = TagNameList.first(of: names)
                 case .none: break
@@ -352,6 +364,8 @@ enum ExplorerListing {
                 case .lastOpened:
                     // Not in the folder read: one look at each item, only while sorted by it.
                     times.append(lastOpened?(entryPath))
+                case .dateTaken:
+                    times.append(taken)
                 case .size:
                     sizes.append(listedSize(record, kind: kind, stats: stats, path: entryPath, fileSystem))
                 case .kind:
@@ -436,7 +450,7 @@ enum ExplorerListing {
                 }
                 var compared = 0
                 switch sortBy {
-                case .modified, .created, .added, .lastOpened:
+                case .modified, .created, .added, .lastOpened, .dateTaken:
                     // Items without a value stay at the end in both directions.
                     let missing = compareMissing(times[left], times[right])
                     if missing != 0 { return missing < 0 }
@@ -695,6 +709,8 @@ extension DirectoryEntry {
     public var listedModifiedAt: Date? { modifiedMs.flatMap(FileTime.date(milliseconds:)) }
     public var listedCreatedAt: Date? { createdMs.flatMap(FileTime.date(milliseconds:)) }
     public var listedAddedAt: Date? { addedMs.flatMap(FileTime.date(milliseconds:)) }
+    /// When its photo was taken, as a listing sorted or grouped by Date Taken read it.
+    public var listedDateTakenAt: Date? { dateTakenMs.flatMap(FileTime.date(milliseconds:)) }
 }
 
 /// A file's time, from milliseconds since 1970, as the details show it. A time past the year 9999 (or before

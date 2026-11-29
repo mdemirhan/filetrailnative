@@ -166,6 +166,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case groupByCreated
     case groupByLastOpened
     case groupByAdded
+    case groupByDateTaken
     case groupBySize
     case groupByKind
     case groupByTags
@@ -178,6 +179,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case sortByCreated
     case sortByAdded
     case sortByLastOpened
+    case sortByDateTaken
     case sortBySize
     case sortByTags
     case toggleFoldersFirst
@@ -190,6 +192,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case showCreatedColumn
     case showAddedColumn
     case showLastOpenedColumn
+    case showDateTakenColumn
     case showPermissionsColumn
     case rememberFolderView
     case updateFolderView
@@ -612,6 +615,9 @@ extension ShortcutCommands {
             id: .groupByAdded, label: "Group by Date Added", group: .view, defaults: [],
             menuPath: "View > Group By > Date Added"),
         ShortcutCommandDefinition(
+            id: .groupByDateTaken, label: "Group by Date Taken", group: .view, defaults: [],
+            menuPath: "View > Group By > Date Taken"),
+        ShortcutCommandDefinition(
             id: .groupBySize, label: "Group by Size", group: .view, defaults: [],
             menuPath: "View > Group By > Size"),
         ShortcutCommandDefinition(
@@ -643,6 +649,9 @@ extension ShortcutCommands {
             id: .sortByAdded, label: "Sort by Date Added", group: .view, defaults: [],
             menuPath: "View > Sort By > Date Added"),
         ShortcutCommandDefinition(
+            id: .sortByDateTaken, label: "Sort by Date Taken", group: .view, defaults: [],
+            menuPath: "View > Sort By > Date Taken"),
+        ShortcutCommandDefinition(
             id: .sortBySize, label: "Sort by Size", group: .view, defaults: [], menuPath: "View > Sort By > Size"),
         ShortcutCommandDefinition(
             id: .sortByKind, label: "Sort by Kind", group: .view, defaults: [], menuPath: "View > Sort By > Kind"),
@@ -669,6 +678,9 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .showAddedColumn, label: "Date Added Column", group: .view, defaults: [],
             menuPath: "View > Columns > Date Added"),
+        ShortcutCommandDefinition(
+            id: .showDateTakenColumn, label: "Date Taken Column", group: .view, defaults: [],
+            menuPath: "View > Columns > Date Taken"),
         ShortcutCommandDefinition(
             id: .showSizeColumn, label: "Size Column", group: .view, defaults: [],
             menuPath: "View > Columns > Size"),

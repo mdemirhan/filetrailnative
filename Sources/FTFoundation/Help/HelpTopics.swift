@@ -758,7 +758,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Groups",
                             description:
-                                "View > Group By puts the items in groups by name, a date, size, kind or tag, under a title for each: Today, Yesterday, Previous 7 Days, Previous 30 Days, the earlier months of this year, then each year before; or Zero bytes up to Over 10 GB. The groups keep their own order, the newest dates and the smallest sizes first and the rest A to Z, and the sort orders the items inside each group. Search results group by any of these, or by the folder each is in; their dates, sizes and tags are read only while they are grouped by them. A folder can keep its grouping in its own view."
+                                "View > Group By puts the items in groups by name, a date, size, kind or tag, under a title for each: Today, Yesterday, Previous 7 Days, Previous 30 Days, the earlier months of this year, then each year before; or Zero bytes up to Over 10 GB. Date Taken puts photos in a group for each day they were taken, its title saying how many, and other files by the day they were made. The groups keep their own order, the newest dates and the smallest sizes first and the rest A to Z, and the sort orders the items inside each group. Search results group by any of these, or by the folder each is in; their dates, sizes and tags are read only while they are grouped by them. A folder can keep its grouping in its own view."
                         ),
                         HelpRow(
                             label: "Hidden files",
@@ -1141,6 +1141,9 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.groupByAdded), "Group the list by when each item was put in the folder"),
         HelpShortcutItem(
+            group: .views, .command(.groupByDateTaken), "Group the list by the day each photo was taken, with its count"
+        ),
+        HelpShortcutItem(
             group: .views, .command(.groupBySize), "Group the list by size, from Zero bytes to Over 10 GB"),
         HelpShortcutItem(
             group: .views, .command(.groupByKind), "Group the list by kind: folders, images, documents and the rest"),
@@ -1157,6 +1160,9 @@ extension HelpContent {
             group: .views, .command(.sortByLastOpened), "Order the list by when each item was last opened"),
         HelpShortcutItem(
             group: .views, .command(.sortByAdded), "Order the list by when each item was put in the folder"),
+        HelpShortcutItem(
+            group: .views, .command(.sortByDateTaken),
+            "Order the list by when each photo was taken, other files by when they were made"),
         HelpShortcutItem(group: .views, .command(.sortBySize), "Order the list by size"),
         HelpShortcutItem(group: .views, .command(.sortByKind), "Order the list by kind, each type of file together"),
         HelpShortcutItem(group: .views, .command(.sortByTags), "Order the list by the names of each item’s tags"),
@@ -1171,6 +1177,8 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.showLastOpenedColumn), "Show or hide the Date Last Opened column in List view"),
         HelpShortcutItem(group: .views, .command(.showAddedColumn), "Show or hide the Date Added column in List view"),
+        HelpShortcutItem(
+            group: .views, .command(.showDateTakenColumn), "Show or hide the Date Taken column in List view"),
         HelpShortcutItem(group: .views, .command(.showSizeColumn), "Show or hide the Size column in List view"),
         HelpShortcutItem(group: .views, .command(.showKindColumn), "Show or hide the Kind column in List view"),
         HelpShortcutItem(group: .views, .command(.showTagsColumn), "Show or hide the Tags column in List view"),

@@ -65,10 +65,10 @@ enum ListCellText {
     }
 
     /// A cell's text as the list shows it, for fitting a column to its widest value. `tags` are the item's as a read of
-    /// the rows on screen found them, for the Tags cell.
+    /// the rows on screen found them, for the Tags cell; `dateTaken` when its photo was taken, for Date Taken's.
     static func content(
         column: DetailColumn, entry: DirectoryEntry, metadata: EntryMetadata?, folderSize: FolderSizeEntry, now: Date,
-        tags: [FinderTag]? = nil
+        tags: [FinderTag]? = nil, dateTaken: Date? = nil
     ) -> ListCellContent {
         switch column {
         case .name: return ListCellContent(text: entry.name)
@@ -80,6 +80,7 @@ enum ListCellText {
         case .created: return date(createdAt(entry, metadata), now: now)
         case .added: return date(addedAt(entry, metadata), now: now)
         case .lastOpened: return date(metadata?.lastOpenedAt, now: now)
+        case .dateTaken: return date(dateTaken, now: now)
         case .tags: return Self.tags(tags)
         }
     }

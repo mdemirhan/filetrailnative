@@ -148,6 +148,7 @@
           "groupByCreated": [],
           "groupByLastOpened": [],
           "groupByAdded": [],
+          "groupByDateTaken": [],
           "groupBySize": [],
           "groupByKind": [],
           "groupByTags": [],
@@ -168,6 +169,7 @@
           "showTagsColumn": [],
           "showCreatedColumn": [],
           "showAddedColumn": [],
+          "showDateTakenColumn": [],
           "showLastOpenedColumn": [],
           "showPermissionsColumn": [],
           "rememberFolderView": [],
@@ -205,6 +207,7 @@
           "openTemplatesFolder": [],
           "sortByCreated": [],
           "sortByAdded": [],
+          "sortByDateTaken": [],
           "sortByLastOpened": [],
           "saveAsTemplate": []
         },

@@ -397,11 +397,12 @@ public enum CommandAvailability {
         case .viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviews, .previewLayoutGrid, .previewLayoutRows,
             .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
             .previewCaptionsOver, .groupByNone, .groupByName, .groupByModified,
-            .groupByCreated, .groupByLastOpened, .groupByAdded, .groupBySize, .groupByKind, .groupByTags,
-            .groupByFolder, .reverseGroupOrder, .sortByName, .sortByFolder, .sortByModified, .sortByCreated,
-            .sortByAdded, .sortByLastOpened, .sortBySize, .sortByKind, .sortByTags, .toggleFoldersFirst,
-            .toggleHiddenFiles, .showModifiedColumn, .showSizeColumn, .showKindColumn, .showCreatedColumn,
-            .showAddedColumn, .showLastOpenedColumn, .showPermissionsColumn, .showTagsColumn, .showFolderColumn,
+            .groupByCreated, .groupByLastOpened, .groupByAdded, .groupByDateTaken, .groupBySize, .groupByKind,
+            .groupByTags, .groupByFolder, .reverseGroupOrder, .sortByName, .sortByFolder, .sortByModified,
+            .sortByCreated, .sortByAdded, .sortByLastOpened, .sortByDateTaken, .sortBySize, .sortByKind, .sortByTags,
+            .toggleFoldersFirst, .toggleHiddenFiles, .showModifiedColumn, .showSizeColumn, .showKindColumn,
+            .showCreatedColumn, .showAddedColumn, .showLastOpenedColumn, .showDateTakenColumn, .showPermissionsColumn,
+            .showTagsColumn, .showFolderColumn,
             .rememberFolderView, .updateFolderView,
             .revertFolderView,
             .folderViewOptions, .resetFolderView, .togglePinFilter, .toggleFilterBar, .clearFilters, .focusFileSearch,
@@ -600,15 +601,15 @@ public enum CommandAvailability {
             return context.isSearchMode && context.hasSearchConditions != false
         // Search results group by what each result carries; a folder by any of its fields but the folder.
         case .groupByNone, .groupByName, .groupByModified, .groupByCreated, .groupByLastOpened, .groupByAdded,
-            .groupBySize, .groupByKind, .groupByTags, .groupByFolder:
+            .groupByDateTaken, .groupBySize, .groupByKind, .groupByTags, .groupByFolder:
             guard let field = GroupByPreference(command: command) else { return false }
             return context.isSearchMode ? field.isForSearch : field.isForFolders
         case .reverseGroupOrder:
             // Only while the list is grouped; a context that doesn't say is taken as grouped.
             return context.listIsGrouped ?? true
         // Search results sort by every field a folder does and by their folder; they have no Folders First.
-        case .sortByName, .sortByModified, .sortByCreated, .sortByAdded, .sortByLastOpened, .sortBySize, .sortByKind,
-            .sortByTags:
+        case .sortByName, .sortByModified, .sortByCreated, .sortByAdded, .sortByLastOpened, .sortByDateTaken,
+            .sortBySize, .sortByKind, .sortByTags:
             return true
         case .sortByFolder:
             return context.isSearchMode
@@ -623,7 +624,7 @@ public enum CommandAvailability {
             return context.filtersClearable != false
         // A folder's columns, or search results' own while they show: Folder is theirs alone.
         case .showModifiedColumn, .showSizeColumn, .showKindColumn, .showCreatedColumn, .showAddedColumn,
-            .showLastOpenedColumn, .showPermissionsColumn, .showTagsColumn:
+            .showLastOpenedColumn, .showDateTakenColumn, .showPermissionsColumn, .showTagsColumn:
             return true
         case .showFolderColumn:
             return context.isSearchMode

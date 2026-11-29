@@ -90,6 +90,10 @@ protocol ContentPaneHost: AnyObject {
     func tagColors(for entry: DirectoryEntry) -> [FinderTagColor]
     /// An item's tags, names and colors, as a read of the rows on screen found them; nil until one has.
     func tags(for entry: DirectoryEntry) -> [FinderTag]?
+    /// When the item's photo was taken, for the List's Date Taken column: the listing's, read while sorted or grouped
+    /// by it; a photo's EXIF, asked for when not known yet and read off the main thread; or else the item's creation
+    /// date. Nil while a photo's is being read.
+    func dateTaken(of entry: DirectoryEntry) -> Date?
     /// Asks for the tags of items that came into view.
     func requestTags(for paths: [String])
     func folderSizeEntry(_ path: String) -> FolderSizeEntry

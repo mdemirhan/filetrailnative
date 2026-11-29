@@ -277,7 +277,7 @@ public enum ApplicationMenu {
             case .pictureBackgroundNeutralGrey: state.pictureBackground == .neutralGrey
             case .pictureBackgroundBlack: state.pictureBackground == .black
             case .groupByNone, .groupByName, .groupByModified, .groupByCreated, .groupByLastOpened, .groupByAdded,
-                .groupBySize, .groupByKind, .groupByTags, .groupByFolder:
+                .groupByDateTaken, .groupBySize, .groupByKind, .groupByTags, .groupByFolder:
                 GroupByPreference(command: type) == state.groupBy
             case .reverseGroupOrder: state.groupReversed
             case .sortByFolder: false
@@ -286,6 +286,7 @@ public enum ApplicationMenu {
             case .sortByCreated: state.sortBy == .created
             case .sortByAdded: state.sortBy == .added
             case .sortByLastOpened: state.sortBy == .lastOpened
+            case .sortByDateTaken: state.sortBy == .dateTaken
             case .sortBySize: state.sortBy == .size
             case .sortByKind: state.sortBy == .kind
             case .sortByTags: state.sortBy == .tags
@@ -296,7 +297,7 @@ public enum ApplicationMenu {
             case .toggleTwoPanes: state.twoPanesShown
             case .rememberFolderView: state.folderViewRemembered
             case .showModifiedColumn, .showSizeColumn, .showKindColumn, .showCreatedColumn, .showAddedColumn,
-                .showLastOpenedColumn, .showPermissionsColumn, .showTagsColumn:
+                .showLastOpenedColumn, .showDateTakenColumn, .showPermissionsColumn, .showTagsColumn:
                 OptionalDetailColumnKey(columnCommand: type).map(state.shownColumns.contains)
             case .showFolderColumn: false
             default: nil
@@ -491,6 +492,7 @@ extension OptionalDetailColumnKey {
         case .showCreatedColumn: self = .created
         case .showAddedColumn: self = .added
         case .showLastOpenedColumn: self = .lastOpened
+        case .showDateTakenColumn: self = .dateTaken
         case .showPermissionsColumn: self = .permissions
         case .showTagsColumn: self = .tags
         default: return nil
@@ -506,6 +508,7 @@ extension OptionalDetailColumnKey {
         case .created: .showCreatedColumn
         case .added: .showAddedColumn
         case .lastOpened: .showLastOpenedColumn
+        case .dateTaken: .showDateTakenColumn
         case .permissions: .showPermissionsColumn
         case .tags: .showTagsColumn
         }

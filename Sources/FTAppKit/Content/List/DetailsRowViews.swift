@@ -286,7 +286,8 @@ final class DetailsBarView: NSView {
         for column in columnSet.columns where column != .name {
             let content = ListCellText.content(
                 column: column, entry: entry, metadata: metadata, folderSize: host.folderSizeEntry(entry.path),
-                now: now, tags: column == .tags ? host.tags(for: entry) : nil)
+                now: now, tags: column == .tags ? host.tags(for: entry) : nil,
+                dateTaken: column == .dateTaken ? host.dateTaken(of: entry) : nil)
             switch column {
             case .size:
                 sizeCell.label.font = font
@@ -375,6 +376,7 @@ final class DetailsBarView: NSView {
             case .created: ListCellText.readsInMinutes(ListCellText.createdAt(entry, metadata), now: now)
             case .added: ListCellText.readsInMinutes(ListCellText.addedAt(entry, metadata), now: now)
             case .lastOpened: ListCellText.readsInMinutes(metadata?.lastOpenedAt, now: now)
+            case .dateTaken: ListCellText.readsInMinutes(host.dateTaken(of: entry), now: now)
             default: false
             }
         }
