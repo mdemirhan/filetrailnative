@@ -328,7 +328,7 @@ final class BrowserPane {
             view.contentSelection = shown.selection
             view.listFilterQuery = content.filter
             view.listFilterMode = content.filter.isEmpty ? nil : content.filterMode
-            view.paneFilters = content.paneFilters
+            view.paneFilters = content.keptFilters
             view.contentScroll = CGPoint(x: shown.scrollLeft, y: shown.scrollTop)
         }
         return view

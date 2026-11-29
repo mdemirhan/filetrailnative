@@ -725,12 +725,25 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// The pane's filter bar: whether it shows, the names added to it and the values chosen in its menus. Shown, they
     /// narrow every folder the pane goes to; hidden, they are kept and nothing filters.
-    private(set) var paneFilters = PaneFilters()
+    private(set) var paneFilters = PaneFilters() {
+        didSet { if paneFilters != oldValue { onFiltersChanged?() } }
+    }
     /// The bar shows only because a name was typed while it was hidden: it goes again when the name ends, unless
     /// something was chosen in it meanwhile.
-    private var barOpenedByTyping = false
-    /// The bar was shown or hidden: the tab keeps it.
-    var onFilterBarShownChanged: ((Bool) -> Void)?
+    private var barOpenedByTyping = false {
+        didSet { if barOpenedByTyping != oldValue { onFiltersChanged?() } }
+    }
+    /// The bar was shown or hidden, or a filter in it changed: the tab keeps it (`keptFilters`), at once, as quit
+    /// writes only what the tab last kept.
+    var onFiltersChanged: (() -> Void)?
+
+    /// The bar as the pane keeps it, at quit, in a tab view and in a copy of the tab: as it shows, but for a bar that
+    /// only a typed name opened, which goes with the name.
+    var keptFilters: PaneFilters {
+        var kept = paneFilters
+        if barOpenedByTyping { kept.isShown = false }
+        return kept
+    }
     /// The bar is on screen and the folder was read without its items' tags, which only the bar needs: it is to be
     /// read again with them.
     var onNeedsTagNames: (() -> Void)?
@@ -755,7 +768,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Whether View ▸ Add Name to Filters can act: a name is typed in a folder.
     var canTogglePin: Bool { !filter.isEmpty && searchDisplay == nil }
     /// Whether View ▸ Clear Filters can act: something is chosen or added in the bar, or a name is typed.
-    var canClearFilters: Bool { paneFilters.hasChoices || !filter.isEmpty }
+    /// Over search results the bar is hidden, so Clear Filters clears only the results' typed name: the folder's bar
+    /// keeps its choices for when its folder shows again.
+    var canClearFilters: Bool { !filter.isEmpty || (searchDisplay == nil && paneFilters.hasChoices) }
     /// The bar is on screen: shown, or opened by typing.
     var filterBarShows: Bool { searchDisplay == nil && (paneFilters.isShown || !filter.isEmpty) }
 
@@ -766,11 +781,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let previous = entryPaths
         paneFilters.names.append(NameFilter(text: filter, mode: filterMode))
         barOpenedByTyping = false
-        let wasShown = paneFilters.isShown
         paneFilters.isShown = true
         listFilter.clear()
         filterChanged(.kept(previousPaths: previous))
-        if !wasShown { onFilterBarShownChanged?(true) }
     }
 
     /// View ▸ Show Filters (⇧⌘F) and the toolbar's funnel: the bar shows with the choices it had, or hides, which turns
@@ -791,14 +804,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         // Shown again, what its filters hide leaves the selection, so nothing out of sight is acted on.
         filterChanged(shown ? .keptWhereShown(previousPaths: previous) : .kept(previousPaths: previous))
-        onFilterBarShownChanged?(shown)
     }
 
     /// Clear and View ▸ Clear Filters: every name and value goes, and the name typed; the bar stays as it is.
     func clearFilters() {
         guard canClearFilters else { return }
         let previous = entryPaths
-        paneFilters.clear()
+        if searchDisplay == nil { paneFilters.clear() }
         listFilter.clear()
         filterChanged(.kept(previousPaths: previous))
     }
@@ -832,11 +844,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func setPaneFilters(_ filters: PaneFilters) {
         guard filters != paneFilters else { return }
         let previous = entryPaths
-        let shownBefore = paneFilters.isShown
-        paneFilters = filters
         barOpenedByTyping = false
+        paneFilters = filters
         filterChanged(.kept(previousPaths: previous))
-        if filters.isShown != shownBefore { onFilterBarShownChanged?(filters.isShown) }
     }
 
     /// An item a filter hides is to be shown (Reveal, Go To a file, a paste, a rename): what hides it goes, and only
@@ -860,7 +870,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if !filter.isEmpty, !barHidden || position(of: path) == nil { listFilter.clear() }
         filterChanged(.untouched)
         if barHidden {
-            onFilterBarShownChanged?(false)
             _ = NotificationOverlay.push(
                 .info, title: "Filters hidden to show “\(entry.name)”", message: "Show Filters (⇧⌘F) brings them back.",
                 in: view.window)

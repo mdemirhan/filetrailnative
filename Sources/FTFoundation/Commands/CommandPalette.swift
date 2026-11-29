@@ -122,6 +122,7 @@ public enum CommandPalette {
     public static let menuTitledCommands: Set<ShortcutCommandID> = [
         .undo, .redo, .toggleFavorite, .toggleFolderTree, .pasteAsFile, .copyContents, .compressSelection,
         .convertImages, .increaseSize, .decreaseSize, .resetSize, .editSelection, .goMacintoshHD, .closePane,
+        .toggleFilterBar,
     ]
 
     /// A menu item with no row in the table.

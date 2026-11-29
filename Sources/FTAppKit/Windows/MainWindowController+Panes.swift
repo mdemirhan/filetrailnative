@@ -78,7 +78,7 @@ extension MainWindowController {
             // name, a search) and what is selected are left behind.
             start = startupTab(of: source, path: source.shownFolderPath)
             start.filterMode = source.content.folderFilterMode
-            start.filters = source.content.paneFilters
+            start.filters = source.content.keptFilters
             history = (source.navigationHistory.paths, source.navigationHistory.index)
         }
         // Hidden Files is the tab's: a pane opened again where it was takes it as the tab has it now.

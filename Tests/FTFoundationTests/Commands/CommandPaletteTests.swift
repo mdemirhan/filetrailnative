@@ -230,6 +230,14 @@ struct CommandPaletteTests {
         #expect(onePane.filter { $0.title == "Close Tab" }.count == 1)
     }
 
+    // The filter bar's command says what it will do, as its menu item does.
+    @Test func showFiltersIsNamedAsTheMenuNamesIt() {
+        let hidden = Self.entries(menuTitles: ["toggleFilterBar": "Show Filters"])
+        #expect(Self.entry("toggleFilterBar", in: hidden)?.title == "Show Filters")
+        let shown = Self.entries(menuTitles: ["toggleFilterBar": "Hide Filters"])
+        #expect(Self.entry("toggleFilterBar", in: shown)?.title == "Hide Filters")
+    }
+
     // Show Previews' counts are gone; the layout, the captions and the background are listed under View.
     @Test func thePreviewsOptionsAreListedAndTheCountsAreGone() {
         for id in ["showPreviews9", "showPreviews4", "showPreviews2", "showPreviews1"] {

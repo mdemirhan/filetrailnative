@@ -277,6 +277,58 @@ extension ExplorerWindowlessTests {
             #expect(tab.activePaneTab.filters == nil)
         }
 
+        // Each change to the bar is kept as it is made, as quit writes only what the tab last kept: a value chosen, a
+        // name added, Clear. A bar only a typed name opened isn't kept as shown.
+        @Test func eachChangeToTheBarIsKeptAtOnce() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open(try desk(harness))
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            let record = try #require(tab.group?.recordID)
+            func kept() -> PaneFilters? { harness.store.windowPreferences(record).openTabs.first?.filters }
+
+            type("s", tab.content)
+            #expect(tab.content.paneFilters.isShown)
+            #expect(tab.content.keptFilters == PaneFilters())
+            #expect(tab.openTab.filters == nil)
+            tab.content.applyFilterKey(.clear)
+
+            tab.perform(.toggleFilterBar)
+            #expect(await waitUntil { kept() == PaneFilters(isShown: true) }, "\(String(describing: kept()))")
+            tab.content.toggleFilterValue(FilterValue.kind(.pictures).id, in: .kind)
+            #expect(await waitUntil { kept()?.chosenIDs(.kind) == [FilterValue.kind(.pictures).id] })
+            type("scr", tab.content)
+            tab.perform(.togglePinFilter)
+            #expect(await waitUntil { kept()?.names.map(\.text) == ["scr"] })
+            tab.perform(.clearFilters)
+            #expect(await waitUntil { kept() == PaneFilters(isShown: true) }, "\(String(describing: kept()))")
+        }
+
+        // Over search results the bar is hidden: Clear Filters clears the results' typed name only, and the folder's
+        // choices wait for the folder.
+        @Test func clearFiltersOverSearchResultsLeavesTheFoldersBar() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open(try desk(harness))
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            tab.perform(.toggleFilterBar)
+            tab.content.toggleFilterValue(FilterValue.kind(.pictures).id, in: .kind)
+            let chosen = tab.content.paneFilters
+
+            let engine = FakeSearchEngine()
+            engine.finds = { _ in (["notes.md", "Screenshot 09.12.png"], false, false) }
+            let pane = tab.activePane
+            pane.search.session.engine = engine
+            pane.search.session.submit("s")
+            #expect(await waitUntil { pane.search.session.isSearchMode && tab.content.entries.count == 2 })
+            #expect(!tab.canPerform(.clearFilters))
+            type("no", tab.content)
+            #expect(tab.canPerform(.clearFilters))
+            tab.perform(.clearFilters)
+            #expect(tab.content.filter.isEmpty)
+            #expect(tab.content.paneFilters == chosen)
+        }
+
         // A tab view keeps the bar whole: applied, it gives the pane its filters, or takes them off where it kept an
         // empty, hidden bar. Tab View Options starts from the pane's bar.
         @Test func aTabViewGivesThePaneItsBar() async throws {

@@ -601,7 +601,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             locationsExpanded: locationsExpanded, viewSizes: savedViewSizes(pane),
             filterMode: pane.content.folderFilterMode, groupBy: pane.groupBy, searchGroupBy: pane.searchGroupBy,
             groupReversed: pane.groupReversed, searchGroupReversed: pane.searchGroupReversed,
-            viewer: savedViewer(of: pane).flatMap { $0.mode == .inPlace ? $0 : nil }, filters: pane.content.paneFilters)
+            viewer: savedViewer(of: pane).flatMap { $0.mode == .inPlace ? $0 : nil }, filters: pane.content.keptFilters)
     }
 
     /// The sizes a pane is saved with: its own, or for one not shown yet the app's as they are now, so a workspace
@@ -619,7 +619,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             foldersFirst: pane.foldersFirst, viewSizes: savedViewSizes(pane),
             filterMode: pane.content.folderFilterMode, groupBy: pane.groupBy, searchGroupBy: pane.searchGroupBy,
             groupReversed: pane.groupReversed, searchGroupReversed: pane.searchGroupReversed,
-            viewer: savedViewer(of: pane), filters: pane.content.paneFilters)
+            viewer: savedViewer(of: pane), filters: pane.content.keptFilters)
     }
 
     /// The tab as a new tab or a reopened one starts from it.
@@ -1494,8 +1494,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         content.onSearchSubfolders = { [weak self] in self?.focusFileSearch() }
         // The View menu's filter items follow the name typed and the bar's filters.
         content.onFilterStateChanged = { [weak self] in self?.notify(.commands) }
-        // The tab keeps the bar; a bar on screen has the folder read again for its items' tags, which only it needs.
-        content.onFilterBarShownChanged = { [weak self] _ in
+        // The tab keeps the bar as each change to it is made: quit writes only what the tab last kept.
+        content.onFiltersChanged = { [weak self] in
             guard let self else { return }
             self.group?.tabChanged(self)
         }
