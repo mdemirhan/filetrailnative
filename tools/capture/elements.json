@@ -453,6 +453,8 @@
     "tab view part pane view": {"swift": "tabViewOptions.parts.pane.view"},
     "tab view part pane search": {"swift": "tabViewOptions.parts.pane.search"},
     "tab view keep opens the viewer": {"swift": "tabViewOptions.keep.Opens the Viewer"},
+    "tab view keep filters": {"swift": "tabViewOptions.keep.Filters"},
+    "tab view filters detail": {"swift": "tabViewOptions.filtersDetail"},
     "tab view save": {"swift": "tabViewOptions.save"},
     "tab view cancel": {"swift": "tabViewOptions.cancel"},
     "tab view keep divider": {"swift": "tabViewOptions.keep.Divider"},

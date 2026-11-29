@@ -528,7 +528,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         folderRow.show(kept: pane.keepsFolder, dims: false)
         let filters: NSControl.StateValue = pane.keepsFilters ? .on : .off
         if filtersBox.state != filters { filtersBox.state = filters }
-        let now = pane.filters.summary.capitalizedFirst
+        let now = pane.filters.summary
         Self.set(
             filtersDetail,
             "The bar shown or hidden and what is chosen in it: \(now), "
