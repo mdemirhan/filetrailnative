@@ -329,6 +329,30 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.paneFilters == chosen)
         }
 
+        // Show Filters' key over search results (the item is dimmed there; a dimmed item's key still runs) leaves the
+        // folder's bar as it was and the results' typed name with it.
+        @Test func showFiltersOverSearchResultsChangesNothing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open(try desk(harness))
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            tab.perform(.toggleFilterBar)
+            let shown = tab.content.paneFilters
+            #expect(shown.isShown)
+
+            let engine = FakeSearchEngine()
+            engine.finds = { _ in (["notes.md", "Screenshot 09.12.png"], false, false) }
+            let pane = tab.activePane
+            pane.search.session.engine = engine
+            pane.search.session.submit("s")
+            #expect(await waitUntil { pane.search.session.isSearchMode && tab.content.entries.count == 2 })
+            type("no", tab.content)
+            #expect(!tab.canPerform(.toggleFilterBar))
+            tab.content.toggleFilterBar()
+            #expect(tab.content.paneFilters == shown)
+            #expect(!tab.content.filter.isEmpty)
+        }
+
         // A tab view keeps the bar whole: applied, it gives the pane its filters, or takes them off where it kept an
         // empty, hidden bar. Tab View Options starts from the pane's bar.
         @Test func aTabViewGivesThePaneItsBar() async throws {

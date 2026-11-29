@@ -789,7 +789,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// View ▸ Show Filters (⇧⌘F) and the toolbar's funnel: the bar shows with the choices it had, or hides, which turns
     /// them off and keeps them. A name typed ends with it.
+    /// Show or Hide Filters: the folder's bar. Over search results it isn't shown, and its key there (the item is
+    /// dimmed, and a dimmed item's key still runs the command) does nothing but beep, so it never flips the folder's
+    /// bar unseen nor clears the results' typed name.
     func toggleFilterBar() {
+        guard searchDisplay == nil else {
+            NSSound.beep()
+            return
+        }
         setFilterBarShown(!paneFilters.isShown || barOpenedByTyping)
     }
 
