@@ -80,6 +80,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         appearance.apply(theme: preferences.theme, accent: preferences.accent)
         appearance.startFollowingSystem()
         startServices()
+        // The Previews view's budgets, and the walk of its cache on disk a while later.
+        PreviewThumbnails.start(preferences.memoryForSpeed)
         followWindowVisibility()
         buildMenus()
         let flagValues = Set(
@@ -339,6 +341,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// explorer window and Help are told, and the menu is built again with new keys or a new text editor.
     private func preferencesChanged(_ preferences: AppPreferences, _ change: PreferencesChange) {
         appearance.preferencesChanged(preferences, change)
+        // The Previews view's budgets are the app's, followed with no window open too.
+        if change.keys.contains(.memoryForSpeed) { PreviewThumbnails.apply(preferences.memoryForSpeed) }
         explorerWindows.preferencesChanged(preferences, change)
         pageWindows.preferencesChanged(preferences, change)
         if change.keys.contains(.shortcutOverrides) || change.keys.contains(.defaultTextEditor)

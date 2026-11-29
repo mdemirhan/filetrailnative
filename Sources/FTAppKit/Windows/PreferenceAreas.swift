@@ -19,8 +19,8 @@ struct PreferenceAreas: OptionSet, Sendable {
     static let clipboardMarks = PreferenceAreas(rawValue: 1 << 3)
     /// What hears `ExplorerWindowChange.preferences`: the toolbar, the Info panel and the menus.
     static let commands = PreferenceAreas(rawValue: 1 << 4)
-    /// How the views draw previews: the kinds of file whose previews the Icons view shows, and what is behind the
-    /// Previews view's pictures.
+    /// How the views draw previews: the kinds of file whose previews the Icons view shows, what is behind the Previews
+    /// view's pictures, and what its previews may keep and how far ahead they are read.
     static let previews = PreferenceAreas(rawValue: 1 << 5)
 
     static let all: PreferenceAreas = [.sidebar, .columns, .notifications, .clipboardMarks, .commands, .previews]
@@ -69,8 +69,9 @@ extension PreferenceKey {
         case .markClipboardItems:
             [.clipboardMarks, .commands]
         case .memoryForSpeed:
-            // How far the viewer reads ahead, which it reads at each step; Settings shows it.
-            .commands
+            // How far the viewer reads ahead, which it reads at each step, and Settings shows it; the Previews view's
+            // budgets and how far it reads ahead, which follow at once.
+            [.previews, .commands]
         case .iconPreviewKindsOff:
             // Nothing of the toolbar or the menus reads it.
             .previews

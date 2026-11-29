@@ -208,7 +208,7 @@ final class PictureLoader {
         pressure.subscribe(self) { [weak self] level in self?.cache.relieve(level) }
     }
 
-    /// Settings → General ▸ Use More Memory for Speed: how many pictures are made at once, and what they may keep.
+    /// Settings → General ▸ Use more memory, disk and processor for speed: how many pictures are made at once, and what they may keep.
     func use(_ next: MemoryForSpeed) {
         guard atOnce != next.picturesAtOnce || (level != nil && level != next) else { return }
         atOnce = next.picturesAtOnce

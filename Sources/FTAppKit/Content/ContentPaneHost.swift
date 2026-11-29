@@ -218,6 +218,8 @@ protocol FolderPane: NSViewController {
     func previewKindsChanged()
     /// The background behind pictures changed.
     func pictureBackgroundChanged()
+    /// Settings → General ▸ Use more memory, disk and processor for speed changed: how far ahead previews are read.
+    func memoryForSpeedChanged()
     /// Where the view is scrolled (a folder left remembers it, Back puts it back).
     var scrollPosition: (top: Double, left: Double) { get set }
     /// The rename the host is told of began, changed or ended.
@@ -247,6 +249,7 @@ extension FolderPane {
     func columnsChanged() {}
     func previewKindsChanged() {}
     func pictureBackgroundChanged() {}
+    func memoryForSpeedChanged() {}
     var scrollPosition: (top: Double, left: Double) {
         get { (0, 0) }
         set {}

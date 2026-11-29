@@ -1462,6 +1462,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         content.tagKeyLabels = { [weak self] in self.map { TagKeyLabel.labels($0.preferences) } ?? [:] }
         content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
         content.pictureBackground = preferences.pictureBackground
+        content.memoryForSpeed = preferences.memoryForSpeed
         // The list that has the keyboard is the one acted on: after a right-click in the other pane, which gives it
         // the keyboard without making it the active one, Return opens or renames what is selected there.
         content.onReturn = { [weak self, weak pane] in
@@ -2083,9 +2084,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         if areas.contains(.notifications) { notificationsSettingChanged() }
         if areas.contains(.clipboardMarks) { clipboardMarksChanged() }
         if areas.contains(.previews) {
+            // The Previews view's budgets are the app's: the same in every window.
+            PreviewThumbnails.apply(preferences.memoryForSpeed)
             for pane in panes {
                 pane.content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
                 pane.content.pictureBackground = preferences.pictureBackground
+                pane.content.memoryForSpeed = preferences.memoryForSpeed
             }
         }
         if areas.contains(.commands) {

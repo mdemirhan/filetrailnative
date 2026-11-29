@@ -234,3 +234,30 @@ enough), Quick Look's thumbnail at 640 px, and a Core Image RAW render at 2560 p
   each); the disk cache saves that on every return.
 - Quick Look took 23–101 ms where ImageIO took 10–30 ms for a 640 px preview, as the synthetic sets found.
 - The render's memory reached about 0.5 GB for one 50 MP file; renders run one at a time.
+
+## What was built, measured in the app, 2026-11-29
+
+Every picture by ImageIO with the disk cache (`docs/decisions/views.md`, "Previews"), measured by `scripts/stalls.sh
+--views previews --runs 1 --cold` on 2,000 clones of eight 24 MP JPEGs (11 MB each, each clone its own inode) at
+64 pt in Rows (256 pixels), one run each, behind the test lock. "Relaunch" is the scenario's first entry, a new process
+after the launch into the folder; "return" is going back into it in the same run. The launch itself never told of all
+its previews in before it quit, before or after.
+
+| | Previews in, relaunch | Return | Scroll, frames late | Flick, frames late |
+|---|---|---|---|---|
+| Before: RAWs by ImageIO, the rest by Quick Look | 3.92 s | 51 ms | 8% | 3% |
+| ImageIO, no disk cache (it couldn't be written) | 2.57 s | 57 ms | 2% | 2% |
+| ImageIO, the cache filled by the launch before it | 2.52 s | 48 ms | 2% | 2% |
+| ImageIO, the cache filled by an earlier run | **0.24 s** | 53 ms | 2% | 2% |
+| The same, before the pictures were made in the screen's colour space | 0.26 s | 53 ms | 18% | 15% |
+
+- The launch of 6 s fills the cache with only part of what the first entry asks (it hadn't all of its own in either),
+  so its relaunch reads most pictures from ImageIO again; once a visit has run its course, a relaunch is 16 times as
+  soon as Quick Look's.
+- Pictures left in their own colour space and byte order were converted by Core Animation on the main thread as they
+  were drawn: with the cache answering at once, 18% of a slow scroll's frames were late. Drawn in the screen's space
+  where they are made, 2%.
+- The two-at-once decode gate halves ImageIO's speed on a first visit: 600 of these JPEGs decoded in a program of
+  their own, clones never read, took 18.2 s two at once and 9.6 s four at once at 256 pixels (the first 60 in 1.85 s
+  against 0.97 s), and 15.7 s against 7.9 s at 768. The record's first numbers above were four at once.
+- The cache: 937 entries, 60 MB at 256 pixels, about 65 kB a picture for these noisy test pictures (a photo compresses better).

@@ -112,7 +112,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var windowViews: [WindowView]
     /// The tab view New Tab and New Window open with; nil for none, and a new tab has one pane as before.
     @NullEncoded public var newTabViewID: String?
-    /// Settings → General ▸ Use More Memory for Speed: how far the viewer reads ahead and what the caches keep.
+    /// Settings → General ▸ Use more memory, disk and processor for speed: how far the viewer and the Previews view read
+    /// ahead and what their caches keep, in memory and on disk.
     public var memoryForSpeed: MemoryForSpeed
 
     /// What a new install starts with, given the theme it starts in.

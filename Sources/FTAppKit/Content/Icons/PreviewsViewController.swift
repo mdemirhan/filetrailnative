@@ -1,21 +1,60 @@
 // The Previews view: the folder's pictures as large previews, in a grid of squares or in rows that keep each
-// picture's shape, with captions, over a background of its own; a store of previews that keeps under a memory limit
+// picture's shape, with captions, over a background of its own; a store of previews that keeps under a memory limit,
+// and a cache of them on disk
 import AppKit
 import FTFileSystem
 import FTFoundation
 
 /// The previews of the Previews view: large ones, so they are kept apart from the Icons view's (List and Compact List
-/// show only icons) under a budget of memory of their own on this Mac (`ThumbnailStore.previewMemoryLimit`). They go a
-/// little after the last pane that shows the Previews view is gone, and half or all of them when macOS is short of
-/// memory. Those scrolled far away, or let go, are asked of Quick Look again, whose cache on disk makes that cheap.
+/// show only icons) under a budget of memory of their own on this Mac (`ThumbnailStore.previewMemoryLimit`), and kept
+/// on disk too (`PreviewDiskCache`), so a folder seen before, in this run or an earlier one, shows its pictures at once.
+/// Pictures are read by ImageIO, everything else by Quick Look (`PicturePreviewRenderer`). They go from memory a little
+/// after the last pane that shows the Previews view is gone, and half or all of them when macOS is short of memory.
+/// Settings → General ▸ Use more memory, disk and processor for speed sets the budgets (`apply`).
 @MainActor
 enum PreviewThumbnails {
-    static let memoryLimit = ThumbnailStore.previewMemoryLimit(
-        physicalMemory: ProcessInfo.processInfo.physicalMemory)
-    /// A camera's RAWs are read by ImageIO, everything else by Quick Look (`RawPreviewRenderer`).
+    /// The setting the budgets follow now.
+    private(set) static var memory = MemoryForSpeed.standard
+
+    /// The pictures kept on disk: in the app's caches folder, or a folder of the process's own where the process isn't
+    /// the app (a test's), or `FILETRAIL_PREVIEWS_CACHE` where that is set (a timed run's).
+    static let diskCache = PreviewDiskCache(directory: diskCacheDirectory, limit: memory.previewDiskLimit)
+
     static let store = ThumbnailStore(
-        provider: FileThumbnailService(renderer: RawPreviewRenderer()), memoryLimit: memoryLimit,
+        provider: FileThumbnailService(renderer: PicturePreviewRenderer(diskCache: diskCache)),
+        memoryLimit: ThumbnailStore.previewMemoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory),
         previewsAliasesOriginals: true)
+
+    private static var diskCacheDirectory: DiskPath {
+        if let named = ProcessInfo.processInfo.environment["FILETRAIL_PREVIEWS_CACHE"], !named.isEmpty {
+            return DiskPath(named)
+        }
+        if Bundle.main.bundleIdentifier == AppStatePaths.bundleID { return AppStatePaths.previewsCache() }
+        let temporary =
+            DiskPath(urlSpelling: FileManager.default.temporaryDirectory) ?? DiskPath(NSTemporaryDirectory())
+        return temporary.appending("filetrail-previews-\(ProcessInfo.processInfo.processIdentifier)")
+    }
+
+    /// The memory the previews may take now.
+    static var memoryLimit: Int { store.memoryLimit }
+
+    /// Follows the setting at once: the memory the previews take, the folders left that are kept, and the disk they
+    /// take, which is trimmed to it in the background when lowered.
+    static func apply(_ memory: MemoryForSpeed) {
+        guard memory != self.memory else { return }
+        self.memory = memory
+        store.setMemoryLimit(
+            ThumbnailStore.previewMemoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory, memory: memory))
+        store.foldersKept = memory.previewFoldersKept
+        diskCache.limit = memory.previewDiskLimit
+    }
+
+    /// At launch: the setting, and a walk of the disk cache in the background a while later, once the first window's
+    /// pictures are in, trimming it if it passes its limit.
+    static func start(_ memory: MemoryForSpeed) {
+        apply(memory)
+        diskCache.trimSoon(after: 20)
+    }
 
     /// The panes that show the Previews view now: the previews go once there are none.
     static let panes = PreviewPanes { store.dropCached() }
@@ -690,7 +729,20 @@ final class PreviewsViewController: IconViewController {
         guard view.window != nil else { return pixelSizeForThePane }
         let size = pixelSizeForThePane
         pixelSizeInUse = size
+        followTheScreensColorSpace()
         return size
+    }
+
+    /// The pictures are made in the colour space of the window's screen (`PicturePreviewRenderer.screenColorSpace`), so
+    /// Core Animation draws them without converting them on the main thread. A screen of another space lets go of
+    /// those kept, made in the old one: they come back from the disk cache, drawn in the new.
+    private func followTheScreensColorSpace() {
+        let space =
+            view.window?.screen?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)
+            ?? CGColorSpaceCreateDeviceRGB()
+        guard !CFEqual(space, PicturePreviewRenderer.screenColorSpace) else { return }
+        PicturePreviewRenderer.screenColorSpace = space
+        PreviewThumbnails.store.dropCached()
     }
 
     /// The size the previews are asked for at now: the pane's, as it was when its size last rested.
@@ -739,14 +791,35 @@ final class PreviewsViewController: IconViewController {
 
     // MARK: The next pages
 
-    /// How many pages past the one on screen are asked for ahead, the way the pane last went and the other way: the
-    /// rows a scroll brings in show their pictures, not their colors. Their previews stay in the store (its share of
-    /// memory, `PreviewThumbnails.memoryLimit`). The second page ahead only while a page holds at most
+    /// How many pages past the one on screen are asked for ahead, the way the pane last went and the other way, as
+    /// Settings → General says (`MemoryForSpeed.previewPagesAhead`: two and one at Standard, four and two with More):
+    /// the rows a scroll brings in show their pictures, not their colors. Their previews stay in the store (its share
+    /// of memory, `PreviewThumbnails.memoryLimit`). More than one page ahead only while a page holds at most
     /// `pagesAheadItems`: at the smallest sizes a page holds hundreds, whose pictures, coming in as the pane scrolls,
     /// held its frames up (32% of a slow scroll's frames late at 64 pt in a folder of 20,000, against 21% with one).
-    static var pagesAhead = 2
     static var pagesAheadItems = 120
-    static var pagesBehind = 1
+
+    /// The pages asked for ahead and behind when a page holds `perPage` previews of `pixels` a side: as the setting
+    /// says, but More's further pages only as far as half the previews' memory holds the screen and them (the other
+    /// half may be the folders kept), so that the pictures read ahead don't push each other out; Standard's as ever.
+    static func pages(
+        _ memory: MemoryForSpeed, perPage: Int, pixels: Int, memoryLimit: Int
+    ) -> (ahead: Int, behind: Int) {
+        let standard = MemoryForSpeed.standard
+        let few = perPage > pagesAheadItems
+        var ahead = few ? min(1, memory.previewPagesAhead) : memory.previewPagesAhead
+        var behind = memory.previewPagesBehind
+        let floor = (
+            ahead: few ? min(1, standard.previewPagesAhead) : standard.previewPagesAhead,
+            behind: standard.previewPagesBehind
+        )
+        // A picture of 3:2 in its square of `pixels`, at four bytes a pixel.
+        let page = perPage * pixels * pixels * 4 * 2 / 3
+        while page * (1 + ahead + behind) > memoryLimit / 2, ahead > floor.ahead || behind > floor.behind {
+            if behind > floor.behind { behind -= 1 } else { ahead -= 1 }
+        }
+        return (ahead, behind)
+    }
 
     /// The previews asked for ahead of need, by path.
     private var prefetched: [DiskPath: LoadHandle] = [:]
@@ -779,10 +852,12 @@ final class PreviewsViewController: IconViewController {
         var wanted: [Int] = []
         if view.window != nil, !entries.isEmpty, clip.height > 0 {
             let shown = items(in: clip, viewport: clip.size)
-            // As many pages the way the pane goes as `pagesAhead`, and `pagesBehind` the other way.
-            let ahead = shown.count <= Self.pagesAheadItems ? Self.pagesAhead : min(1, Self.pagesAhead)
-            let down = CGFloat(wentUp ? Self.pagesBehind : ahead)
-            let up = CGFloat(wentUp ? ahead : Self.pagesBehind)
+            // As many pages the way the pane goes as the setting says, and fewer the other way.
+            let (ahead, behind) = Self.pages(
+                PreviewThumbnails.memory, perPage: shown.count, pixels: thumbnailPixelSize,
+                memoryLimit: PreviewThumbnails.memoryLimit)
+            let down = CGFloat(wentUp ? behind : ahead)
+            let up = CGFloat(wentUp ? ahead : behind)
             let below = items(
                 in: NSRect(x: 0, y: clip.maxY, width: clip.width, height: clip.height * down), viewport: clip.size)
             let above = items(
@@ -949,11 +1024,41 @@ final class PreviewsViewController: IconViewController {
     override var fitsNamesAhead: Bool { false }
 
     override func reload(scrollToTop: Bool) {
+        keepTheFolderLeft()
         // Taken in from the entries as the items are first placed.
         entriesToTake = true
         super.reload(scrollToTop: scrollToTop)
         askAgainForPrefetches()
         readFactsAhead()
+    }
+
+    /// The folder the items are of: its previews are kept as the pane leaves it.
+    private var shownFolder: DiskPath?
+
+    /// Another folder is shown: the previews of the one left are kept apart for a Back, with More memory for speed
+    /// (`ThumbnailStore.keepFolder`), those that were on screen first, then the nearest to them.
+    private func keepTheFolderLeft() {
+        let folder = host.map { DiskPath($0.folderPath) }
+        defer { shownFolder = folder }
+        guard let left = shownFolder, left != folder, !keys.isEmpty, thumbnailStore.foldersKept > 0 else { return }
+        let clip = scroll.contentView.bounds
+        let shown = clip.height > 0 ? items(in: clip, viewport: clip.size).clamped(to: 0..<keys.count) : 0..<0
+        var order = Array(shown)
+        var below = shown.upperBound
+        var above = shown.lowerBound - 1
+        while below < keys.count || above >= 0 {
+            if below < keys.count { order.append(below) }
+            if above >= 0 { order.append(above) }
+            below += 1
+            above -= 1
+        }
+        thumbnailStore.keepFolder(order.map { keys[$0] })
+    }
+
+    /// Settings → General changed how far ahead the previews are read: the pages ahead are asked for again.
+    override func memoryForSpeedChanged() {
+        dropPrefetches()
+        prefetchSoon()
     }
 
     /// The same files in the same order, some of them changed: those whose facts are no longer known are read again,

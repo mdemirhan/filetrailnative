@@ -361,7 +361,8 @@ extension ExplorerWindowlessTests {
         // MARK: Shapes away from the screen
 
         // Shapes read for items far below the screen wait to be placed, and are placed once the wait is over; the
-        // items in view are laid out at once.
+        // items in view are laid out at once, within the near shapes' wait (`nearShapesEvery`): their shapes come from
+        // the files' headers, or from their pictures where those come first, as ImageIO gives such small ones.
         @Test func shapesFarFromTheScreenArePlacedLater() async throws {
             let wait = PreviewsViewController.farShapesWait
             defer { PreviewsViewController.farShapesWait = wait }
@@ -370,17 +371,13 @@ extension ExplorerWindowlessTests {
             let names = (0..<150).map { String(format: "%03d.png", $0) }
             let (_, _, previews) = try await openPictures(harness, names, width: 40, height: 20, shown: 2)
             let last = names.count - 1
-            // Read, but not yet placed: the last row is still squares.
-            #expect(
-                await waitUntil {
-                    previews.hasUnplacedShapes
-                        || abs(
-                            (previews.places.place(ofItem: last)?.width ?? 0)
-                                / (previews.places.rows.last?.pictureHeight ?? 1) - 2) < 0.05
-                })
-            #expect(
-                abs((previews.places.place(ofItem: 0)?.width ?? 0) / (previews.places.rows[0].pictureHeight) - 2) < 0.05
-            )
+            func isPlaced(_ index: Int) -> Bool {
+                let places = previews.places
+                guard let place = places.place(ofItem: index), let row = places.row(ofItem: index) else { return false }
+                return abs(place.width / places.rows[row].pictureHeight - 2) < 0.05
+            }
+            // In view, placed; read but not yet placed far below, where the last row is still squares.
+            #expect(await waitUntil { isPlaced(0) && (previews.hasUnplacedShapes || isPlaced(last)) })
             #expect(
                 await waitUntil {
                     !previews.hasUnplacedShapes

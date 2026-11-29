@@ -6,10 +6,12 @@ import Foundation
 /// load.
 ///
 /// Previews are asked for at `pixelSize(forIconSize:)` on their longest side: twice the icon, for a Retina display,
-/// in three steps. Previews are kept in memory only (Quick Look has its own cache on disk), under a budget of memory
-/// counted in their pictures' bytes, the least recently used let go first and asked for again when wanted. The answer
-/// that a file has no preview costs nothing and is kept apart, so it never takes a picture's place. Told that macOS is
-/// short of memory, a store gives back half of what it keeps, or every picture when very short (`MemoryPressure`).
+/// in three steps. A store keeps its previews in memory (Quick Look has its own cache on disk, and the Previews view's
+/// pictures have `PreviewDiskCache`), under a budget of memory counted in their pictures' bytes, the least recently
+/// used let go first and asked for again when wanted; the previews of the last folders left may be kept apart
+/// (`foldersKept`). The answer that a file has no preview costs nothing and is kept apart, so it never takes a
+/// picture's place. Told that macOS is short of memory, a store gives back the folders kept and half of what else it
+/// keeps, or every picture when very short (`MemoryPressure`).
 @MainActor
 public final class ThumbnailStore {
     /// Previews for icons up to 32 points, the smallest: a quarter of the pixels of the next step, quicker to make and
@@ -38,10 +40,13 @@ public final class ThumbnailStore {
     }
 
     /// The memory the Previews view's large previews may take on a Mac with `physicalMemory` bytes: a thirty-second
-    /// of it, from 128 MB to 1 GB.
-    public nonisolated static func previewMemoryLimit(physicalMemory: UInt64) -> Int {
+    /// of it at Standard, a sixteenth with More (Settings → General), from 128 MB to 1 GB.
+    public nonisolated static func previewMemoryLimit(
+        physicalMemory: UInt64, memory: MemoryForSpeed = .standard
+    ) -> Int {
         MemoryBudget.share(
-            of: physicalMemory, divisor: 32, floor: 128 * MemoryBudget.megabyte, cap: 1024 * MemoryBudget.megabyte)
+            of: physicalMemory, divisor: memory.previewMemoryDivisor, floor: memory.previewMemoryFloor,
+            cap: memory.previewMemoryCap)
     }
 
     private struct Cached {
@@ -131,12 +136,31 @@ public final class ThumbnailStore {
     /// an alias keeps its icon, as Finder's icons and lists show one.
     public let previewsAliasesOriginals: Bool
     private var cache: CostLimitedCache<DiskPath, Cached>
+    /// The bytes the previews may take, those of the folders kept included.
+    public private(set) var memoryLimit: Int
+    /// The previews of the last folders a pane left, the oldest first, kept apart from the rest so that the folder
+    /// on screen doesn't push them out: Back to one shows its pictures at once.
+    private var keptFolders: [KeptFolder] = []
+
+    private struct KeptFolder {
+        var previews: [DiskPath: Cached] = [:]
+        var cost = 0
+    }
+
+    /// How many folders left are kept (More memory for speed keeps 3; none at Standard): the oldest goes first, and
+    /// they take half the memory limit at most, which the folder on screen can't take from them.
+    public var foldersKept = 0 {
+        didSet { fitKeptFolders() }
+    }
+
+    /// What the folders kept take.
+    private var keptCost: Int { keptFolders.reduce(0) { $0 + $1.cost } }
     /// Each preview's average color, kept apart from it and after it is let go: three bytes, so a place scrolled
     /// back to, or a folder gone back into, shows its picture's color at once while Quick Look gives the picture
     /// again.
     private var colors = LRUCache<DiskPath, PictureColor>(capacity: ThumbnailStore.noPreviewEntries)
-    /// The bytes the previews kept take now.
-    public var memoryUsed: Int { cache.totalCost }
+    /// The bytes the previews kept take now, those of the folders kept included.
+    public var memoryUsed: Int { cache.totalCost + keptCost }
     /// How many loads were asked for: each load's number.
     private var loadCount = 0
     /// The loads under way of each file. One dropped from the queue before it started goes with its work, and the
@@ -156,19 +180,82 @@ public final class ThumbnailStore {
         self.provider = provider
         self.queue = queue
         self.cache = CostLimitedCache(costLimit: memoryLimit, freeLimit: noPreviewLimit, cost: Self.cost)
+        self.memoryLimit = memoryLimit
         pressure.subscribe(self) { [weak self] level in self?.relieve(level) }
     }
 
     /// Gives memory back as macOS asks: half of the pictures' bytes, or every picture when very short, and the oldest
     /// half of the answers that a file has none. Loads under way still answer.
     private func relieve(_ level: MemoryPressureLevel) {
+        // The folders kept are the oldest: they go first.
+        keptFolders = []
+        cache.setCostLimit(memoryLimit)
         cache.relieve(level)
         // The colors are no pictures: half of them go, however short memory is.
         colors.keepNewest(colors.count / 2)
     }
 
     /// How many previews are kept, and answers that a file has none.
-    public var count: Int { cache.count }
+    public var count: Int { cache.count + keptFolders.reduce(0) { $0 + $1.previews.count } }
+
+    /// A budget of `limit` bytes from now on (Settings → General changed): the least recently used go while over it,
+    /// and the oldest folders kept while they take more than half of it.
+    public func setMemoryLimit(_ limit: Int) {
+        memoryLimit = limit
+        fitKeptFolders()
+    }
+
+    /// A pane left a folder whose files are `paths`, those to keep first (the ones it showed, then the ones nearest):
+    /// their previews are kept apart, as many as half the memory limit holds, when folders are kept at all.
+    public func keepFolder(_ paths: [DiskPath]) {
+        guard foldersKept > 0 else { return }
+        let budget = memoryLimit / 2
+        var folder = KeptFolder()
+        for path in paths {
+            guard let cached = cache.peek(path), cached.picture != nil else { continue }
+            let price = Self.cost(cached)
+            guard folder.cost + price <= budget else { break }
+            cache.remove(path)
+            folder.previews[path] = cached
+            folder.cost += price
+        }
+        guard !folder.previews.isEmpty else { return }
+        keptFolders.append(folder)
+        fitKeptFolders()
+    }
+
+    /// The paths of the previews kept of the folders left, the oldest folder first: for a test.
+    public var keptFolderPaths: [Set<DiskPath>] { keptFolders.map { Set($0.previews.keys) } }
+
+    /// The oldest folders kept go while there are more than `foldersKept` or they take more than half the memory; the
+    /// rest of the memory is the other previews'.
+    private func fitKeptFolders() {
+        while !keptFolders.isEmpty, keptFolders.count > foldersKept || keptCost > memoryLimit / 2 {
+            keptFolders.removeFirst()
+        }
+        cache.setCostLimit(memoryLimit - keptCost)
+    }
+
+    /// The preview kept of a folder left, taken back among the others: its folder is shown again.
+    private func takeKept(_ path: DiskPath) -> Cached? {
+        guard let index = keptFolders.firstIndex(where: { $0.previews[path] != nil }),
+            let cached = keptFolders[index].previews.removeValue(forKey: path)
+        else { return nil }
+        keptFolders[index].cost -= Self.cost(cached)
+        if keptFolders[index].previews.isEmpty { keptFolders.remove(at: index) }
+        cache.setCostLimit(memoryLimit - keptCost)
+        cache.write(cached, for: path)
+        return cached
+    }
+
+    /// The preview kept of the file, among the others or a folder's kept, without using it.
+    private func peekAny(_ path: DiskPath) -> Cached? {
+        if let cached = cache.peek(path) { return cached }
+        for folder in keptFolders.reversed() {
+            if let cached = folder.previews[path] { return cached }
+        }
+        return nil
+    }
 
     /// What a preview takes: the bytes of its picture's pixels, at most four a pixel
     /// (`QuickLookThumbnailRenderer.eightBitImage`).
@@ -201,13 +288,15 @@ public final class ThumbnailStore {
 
     /// The preview already loaded for the file, if any; a drag shows it instead of the icon.
     public func loadedPicture(forPath path: String) -> ThumbnailPicture? {
-        cache.peek(DiskPath(path))?.picture
+        peekAny(DiskPath(path))?.picture
     }
 
     /// Lets go of every preview kept (no pane shows them any more); loads under way still answer, and the pictures on
     /// screen stay where they are drawn.
     public func dropCached() {
         cache.removeAll()
+        keptFolders = []
+        cache.setCostLimit(memoryLimit)
     }
 
     /// The files at `paths` (nil: any file) may have changed on disk, though the listing may not show it (an edit
@@ -218,10 +307,16 @@ public final class ThumbnailStore {
         if let paths {
             for path in paths {
                 cache.modify(path) { $0.checkedFor = nil }
+                for index in keptFolders.indices where keptFolders[index].previews[path] != nil {
+                    keptFolders[index].previews[path]?.checkedFor = nil
+                }
                 for entry in pending[path] ?? [] { entry.load?.fileChanged = true }
             }
         } else {
             cache.modifyAll { $0.checkedFor = nil }
+            for index in keptFolders.indices {
+                for path in keptFolders[index].previews.keys { keptFolders[index].previews[path]?.checkedFor = nil }
+            }
             for loads in pending.values {
                 for entry in loads { entry.load?.fileChanged = true }
             }
@@ -246,6 +341,8 @@ public final class ThumbnailStore {
     /// Forgets every cached preview and queued request.
     public func reset() {
         cache.removeAll()
+        keptFolders = []
+        cache.setCostLimit(memoryLimit)
         colors.removeAll()
         queue.removeAll()
     }
@@ -280,13 +377,13 @@ public final class ThumbnailStore {
     /// Whether a preview of the file, or the answer that it has none, is kept: one not kept yet is being loaded or
     /// will be.
     public func isKept(path: String) -> Bool {
-        cache.peek(DiskPath(path)) != nil
+        peekAny(DiskPath(path)) != nil
     }
 
     /// Whether the file's preview was asked for: it is being loaded, or kept.
     public func wasAsked(path: String) -> Bool {
         let key = DiskPath(path)
-        return pending[key] != nil || cache.peek(key) != nil
+        return pending[key] != nil || peekAny(key) != nil
     }
 
     private func load(
@@ -300,7 +397,7 @@ public final class ThumbnailStore {
         let followsAlias = kind == .alias
         // The file's key, made once for the request: what is kept and what is under way are both looked up by it.
         let key = DiskPath(path)
-        let cached = cache.read(key)
+        let cached = cache.read(key) ?? takeKept(key)
         if let cached, !cached.covers(size), cached.size < standInAtLeast {
             // Too small a stand-in for where it shows: the picture asked for comes alone.
         } else {

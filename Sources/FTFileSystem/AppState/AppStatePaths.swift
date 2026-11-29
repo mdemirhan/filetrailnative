@@ -17,6 +17,16 @@ public enum AppStatePaths {
         return base.appendingPathComponent(bundleID, isDirectory: true)
     }
 
+    /// `~/Library/Caches/<bundle id>/Previews`: the Previews view's pictures kept on disk (`PreviewDiskCache`).
+    public static func previewsCache(bundleID: String = bundleID, caches: DiskPath? = nil) -> DiskPath {
+        let base =
+            caches
+            ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first.flatMap {
+                DiskPath(urlSpelling: $0)
+            } ?? DiskPath.home.appending("Library/Caches")
+        return base.appending(bundleID).appending("Previews")
+    }
+
     /// `app-state.json` in the user data folder.
     public static func appState(in userData: URL) -> URL {
         userData.appendingPathComponent("app-state.json")

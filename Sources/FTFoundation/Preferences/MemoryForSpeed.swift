@@ -1,10 +1,11 @@
 import Foundation
 
-/// Settings → General ▸ Use More Memory for Speed: how much the viewer makes ready around the file shown, and how much
-/// the viewer's pictures and the Previews view's previews may keep in memory. Standard at first; More for a Mac with
-/// memory to spare, stepping fast through a folder of large pictures. Under either, a RAW is rendered one at a time
-/// (a 24-megapixel rendering takes near 1 GB while it runs), work ahead never holds back the file shown, and what is
-/// kept is given back when macOS says memory is short.
+/// Settings → General ▸ Use more memory, disk and processor for speed: how much the viewer makes ready around the file
+/// shown, how much the viewer's pictures and the Previews view's previews may keep in memory, how far ahead the
+/// Previews view reads, the folders just left it keeps, and how much of the disk its previews may take. Standard at
+/// first; More for a Mac with memory and disk to spare, stepping fast through a folder of large pictures. Under
+/// either, a RAW is rendered one at a time (a 24-megapixel rendering takes near 1 GB while it runs), work ahead never
+/// holds back the file shown, and what is kept in memory is given back when macOS says memory is short.
 public enum MemoryForSpeed: String, Codable, CaseIterable, Sendable, Hashable {
     case standard, more
 
@@ -88,4 +89,41 @@ public enum MemoryForSpeed: String, Codable, CaseIterable, Sendable, Hashable {
     public var previewMemoryFloor: Int { 128 * MemoryBudget.megabyte }
 
     public var previewMemoryCap: Int { 1024 * MemoryBudget.megabyte }
+
+    /// The Previews view's pages read ahead of the screen the way it last scrolled: two at Standard, four with More.
+    /// One only where a page holds more than `PreviewsViewController.pagesAheadItems` either way, as the pictures
+    /// coming in then held a scroll's frames up.
+    public var previewPagesAhead: Int {
+        switch self {
+        case .standard: 2
+        case .more: 4
+        }
+    }
+
+    /// The pages read the other way: one at Standard, two with More.
+    public var previewPagesBehind: Int {
+        switch self {
+        case .standard: 1
+        case .more: 2
+        }
+    }
+
+    /// The folders a Previews pane left whose previews stay in memory, apart from the folder on screen, so Back
+    /// shows them at once: none at Standard (the others' previews push theirs out, least recently used first), the last
+    /// three with More, in half its memory at most.
+    public var previewFoldersKept: Int {
+        switch self {
+        case .standard: 0
+        case .more: 3
+        }
+    }
+
+    /// The disk the Previews view's previews may take (`PreviewDiskCache`): 1 GB at Standard, about 25,000 pictures
+    /// at its default size, and 2 GB with More.
+    public var previewDiskLimit: Int {
+        switch self {
+        case .standard: 1024 * MemoryBudget.megabyte
+        case .more: 2048 * MemoryBudget.megabyte
+        }
+    }
 }

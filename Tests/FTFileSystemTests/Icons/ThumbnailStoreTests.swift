@@ -160,6 +160,120 @@ private func request(
         #expect(store.memoryUsed == 0)
     }
 
+    // The Previews view's memory follows Settings → General: a thirty-second of the Mac's memory at Standard, a
+    // sixteenth with More, from 128 MB to 1 GB; lowered, the least recently used go at once.
+    @Test func thePreviewsMemoryFollowsTheSetting() async {
+        let megabyte = 1 << 20
+        let more = [2, 8, 16, 32, 128].map {
+            ThumbnailStore.previewMemoryLimit(physicalMemory: UInt64($0) << 30, memory: .more)
+        }
+        #expect(more == [128, 512, 1024, 1024, 1024].map { $0 * megabyte })
+        let standard = [2, 8, 16, 32, 128].map {
+            ThumbnailStore.previewMemoryLimit(physicalMemory: UInt64($0) << 30, memory: .standard)
+        }
+        #expect(standard == [128, 256, 512, 1024, 1024].map { $0 * megabyte })
+        let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1", unchanged: false, picture: picture()) }
+        let queue = ThumbnailLoadQueue()
+        let store = ThumbnailStore(provider: provider, queue: queue, memoryLimit: 1 << 20, pressure: MemoryPressure())
+        let listing = Listing()
+        for name in ["a", "b", "c"] {
+            _ = store.load(path: "/\(name).png", kind: .file, size: 512, listing: listing) { _ in }
+            await idle(queue)
+        }
+        store.setMemoryLimit(2 * 4 * 4 * 4)
+        #expect(store.memoryLimit == 2 * 4 * 4 * 4 && store.memoryUsed == 2 * 4 * 4 * 4)
+        #expect(store.loadedPicture(forPath: "/a.png") == nil && store.loadedPicture(forPath: "/c.png") != nil)
+    }
+
+    /// A store with room for eight pictures of 4 by 4, keeping `folders` folders left; the folder's pictures loaded.
+    private func storeKeeping(_ folders: Int) -> (ThumbnailStore, ScriptedProvider, ThumbnailLoadQueue, Listing) {
+        let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1", unchanged: false, picture: picture()) }
+        let queue = ThumbnailLoadQueue()
+        let store = ThumbnailStore(
+            provider: provider, queue: queue, memoryLimit: 8 * 4 * 4 * 4, pressure: MemoryPressure())
+        store.foldersKept = folders
+        return (store, provider, queue, Listing())
+    }
+
+    private func load(_ names: [String], in store: ThumbnailStore, _ queue: ThumbnailLoadQueue, _ listing: Listing)
+        async
+    {
+        for name in names {
+            _ = store.load(path: "/\(name).png", kind: .file, size: 512, listing: listing) { _ in }
+            await idle(queue)
+        }
+    }
+
+    // With More, the previews of a folder left are kept apart: the next folder's, however many, don't push them out,
+    // and Back shows them without asking for them again. At Standard the next folder's push them out.
+    @Test func aFolderLeftIsKeptForBack() async {
+        for kept in [3, 0] {
+            let (store, provider, queue, listing) = storeKeeping(kept)
+            await load(["a1", "a2", "a3"], in: store, queue, listing)
+            store.keepFolder(["/a1.png", "/a2.png", "/a3.png"].map(DiskPath.init))
+            await load((1...8).map { "b\($0)" }, in: store, queue, listing)
+            #expect(store.memoryUsed <= store.memoryLimit)
+            let asked = provider.calls.count
+            var answers: [ThumbnailPicture?] = []
+            _ = store.load(path: "/a1.png", kind: .file, size: 512, listing: listing) { answers.append($0) }
+            await idle(queue)
+            // Kept, its picture is the first answer, at once.
+            #expect((answers.first.flatMap { $0 } != nil) == (kept > 0), "\(kept)")
+            #expect((provider.calls.count == asked) == (kept > 0), "\(kept)")
+            if kept > 0 {
+                // Five of the next folder's stayed beside the three kept, and the one shown again is among them.
+                #expect(store.keptFolderPaths == [Set(["/a2.png", "/a3.png"].map(DiskPath.init))])
+                #expect(store.memoryUsed == 8 * 4 * 4 * 4)
+            }
+        }
+    }
+
+    // The last three folders are kept, the oldest out first; they take half the memory at most, the previews shown
+    // first; memory short or the view gone, they go with the rest.
+    @Test func theLastThreeFoldersAreKeptInHalfTheMemory() async {
+        let (store, _, queue, listing) = storeKeeping(3)
+        for folder in ["a", "b", "c", "d"] {
+            await load(["\(folder)1"], in: store, queue, listing)
+            store.keepFolder([DiskPath("/\(folder)1.png")])
+        }
+        #expect(store.keptFolderPaths == ["b", "c", "d"].map { [DiskPath("/\($0)1.png")] })
+        // A folder of six, of which the other half of the memory, beside the three folders kept, held the last five:
+        // the four that half the memory holds, the first of them; the oldest folders went for them.
+        let six = (1...6).map { "e\($0)" }
+        await load(six, in: store, queue, listing)
+        store.keepFolder(six.map { DiskPath("/\($0).png") })
+        #expect(store.keptFolderPaths == [Set((2...5).map { DiskPath("/e\($0).png") })])
+        #expect(store.loadedPicture(forPath: "/e6.png") != nil && store.loadedPicture(forPath: "/e1.png") == nil)
+        // Fewer kept: the oldest go at once.
+        await load(["f1"], in: store, queue, listing)
+        store.keepFolder([DiskPath("/f1.png")])
+        store.foldersKept = 1
+        #expect(store.keptFolderPaths == [[DiskPath("/f1.png")]])
+        store.dropCached()
+        #expect(store.keptFolderPaths.isEmpty && store.memoryUsed == 0)
+        store.foldersKept = 0
+        await load(["g1"], in: store, queue, listing)
+        store.keepFolder([DiskPath("/g1.png")])
+        #expect(store.keptFolderPaths.isEmpty && store.loadedPicture(forPath: "/g1.png") != nil)
+    }
+
+    // Told memory is short, the folders kept go first, then half of the rest.
+    @Test func memoryPressureLetsTheFoldersKeptGoFirst() async {
+        let pressure = MemoryPressure()
+        let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1", unchanged: false, picture: picture()) }
+        let queue = ThumbnailLoadQueue()
+        let store = ThumbnailStore(provider: provider, queue: queue, memoryLimit: 8 * 4 * 4 * 4, pressure: pressure)
+        store.foldersKept = 3
+        let listing = Listing()
+        await load(["a1", "a2"], in: store, queue, listing)
+        store.keepFolder(["/a1.png", "/a2.png"].map(DiskPath.init))
+        await load(["b1", "b2", "b3", "b4"], in: store, queue, listing)
+        pressure.tell(.warning)
+        #expect(store.keptFolderPaths.isEmpty)
+        #expect(store.memoryUsed == 2 * 4 * 4 * 4)
+        #expect(store.loadedPicture(forPath: "/b4.png") != nil)
+    }
+
     // A preview counts the bytes of its picture's rows, as its picture has them.
     @Test func aPreviewCountsTheBytesOfItsPicture() async throws {
         let image = try #require(
@@ -197,7 +311,7 @@ private func request(
     }
 
     // The Icons view's previews may take a sixty-fourth of a Mac's memory, from 128 to 512 MB; the Previews view's a
-    // thirty-second, from 128 MB to 1 GB.
+    // thirty-second, from 128 MB to 1 GB, at Standard.
     @Test func eachViewsPreviewsTakeAShareOfTheMacsMemory() {
         let megabyte = 1 << 20
         let icons = [8, 16, 32, 64, 128].map { ThumbnailStore.iconMemoryLimit(physicalMemory: UInt64($0) << 30) }

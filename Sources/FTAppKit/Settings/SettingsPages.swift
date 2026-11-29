@@ -157,9 +157,10 @@ final class SettingsPageView: NSView {
             "In the Info panel and Info Row, for your home folder and any folder in it, and for apps anywhere.",
             \.autoCalculateFolderSizes)
         popup(
-            behavior, "Use more memory for speed",
-            "More makes more pictures ready ahead in the viewer and keeps more previews, for stepping fast through "
-                + "large pictures.", label: "Use more memory for speed",
+            behavior, "Use more memory, disk and processor for speed",
+            "More makes pictures further ahead in the viewer and renders camera RAWs ahead, keeps more previews in "
+                + "memory and the folders you just left, and keeps up to 2 GB of previews on disk instead of 1 GB.",
+            label: "Use more memory, disk and processor for speed",
             options: MemoryForSpeed.allCases.map { ($0, $0.label) }, \.memoryForSpeed)
     }
 

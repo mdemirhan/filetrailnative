@@ -336,6 +336,9 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     /// Only the Previews view draws a background behind its pictures.
     func pictureBackgroundChanged() {}
 
+    /// Only the Previews view reads its previews further ahead as Settings → General says.
+    func memoryForSpeedChanged() {}
+
     func refresh(paths: Set<DiskPath>?) {
         forEachVisibleIndex { item, index in
             if paths == nil || paths?.contains(self.keys[index]) == true { self.refreshLook(of: item, at: index) }

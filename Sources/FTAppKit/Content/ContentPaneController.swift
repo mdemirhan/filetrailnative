@@ -2012,6 +2012,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         didSet { if pictureBackground != oldValue { pane?.pictureBackgroundChanged() } }
     }
 
+    /// Settings → General ▸ Use more memory, disk and processor for speed, from the preferences: how far ahead the
+    /// Previews view reads (`PreviewThumbnails.memory` is the app's, which the budgets follow).
+    var memoryForSpeed = MemoryForSpeed.standard {
+        didSet { if memoryForSpeed != oldValue { pane?.memoryForSpeedChanged() } }
+    }
+
     /// The columns and the density, from the preferences.
     func setColumns(_ state: ListColumnState) {
         guard state != columnState else { return }

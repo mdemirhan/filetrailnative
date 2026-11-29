@@ -142,7 +142,8 @@ import Testing
         #expect(
             titles == [
                 "Theme", "Accent color", "Reopen the last folder and tabs", "Show notifications",
-                "Mark copied and cut items", "Calculate folder sizes automatically", "Use more memory for speed",
+                "Mark copied and cut items", "Calculate folder sizes automatically",
+                "Use more memory, disk and processor for speed",
             ])
         Kit.click(options[2])
         #expect(recorder.saved["theme"] == .string("dark"))
