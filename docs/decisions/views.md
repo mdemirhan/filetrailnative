@@ -289,6 +289,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       A picture of a file that changed while it was read isn't kept.
     - It is read before ImageIO is asked, and written after, on a queue of its own at a low priority, never in the way of a picture on screen; more than 64 MB of pictures waiting to be written are dropped rather than held, and written the next time.
       A file in iCloud only is never read nor written.
+      **A picture of an encrypted volume other than the cache's own** (an encrypted external disk, an encrypted disk image) **is neither written nor read** (2026-11-30, from a review, a default for the owner to confirm): the cache is on the startup disk, and only the trim would remove such a picture, so it stayed readable there after the encrypted disk was ejected. Unencrypted volumes and network shares keep the cache, and so does the startup disk itself, encrypted by FileVault or not; such a volume's pictures come from ImageIO on every visit.
     - Its size: 1 GB at Standard, about 25,000 pictures at the default size (40 MB per 1,000), 2 GB with More; least recently used first out.
       A read sets an entry's date at most once a day; the entries are walked in the background 20 seconds after launch, after every 50 MB written once the limit may have been passed, and when the limit is lowered, and the oldest removed down to 80% of the limit; temporary files a write left go once an hour old.
       None of it runs on the main thread.

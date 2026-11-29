@@ -319,4 +319,31 @@ import os
         #expect(!FileManager.default.fileExists(atPath: old.path))
         #expect(FileManager.default.fileExists(atPath: new.path))
     }
+
+    // A picture of an encrypted volume other than the cache's own (an encrypted external disk or disk image) is
+    // neither written nor read, so nothing of it stays readable here once that disk is gone; one of the cache's own
+    // volume, encrypted or not, and of a volume not encrypted, is kept.
+    @Test func picturesOfAnotherEncryptedVolumeAreNotKept() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let photo = root.appending("photo.jpg")
+        try writePhoto(photo, .red)
+        let source = try #require(PreviewDiskCache.source(ofPath: photo.path))
+        for (own, encrypted, kept) in [
+            ("another volume", true, false), ("another volume", false, true), (nil, true, true),
+        ] as [(String?, Bool, Bool)] {
+            let folder = root.appending("cache-\(own ?? "own")-\(encrypted)")
+            let cache = PreviewDiskCache(
+                directory: DiskPath(folder.path), limit: 1 << 30, ownVolume: own, encrypted: { _ in encrypted })
+            let reads = Reads()
+            let renderer = PicturePreviewRenderer(quickLook: NoQuickLook(), diskCache: cache, reader: reads.reader)
+            for _ in 0..<2 {
+                #expect(await renderer.renderThumbnail(path: photo.path, size: 256) != nil)
+                cache.waitForWork()
+            }
+            #expect(reads.count == (kept ? 1 : 2), "\(own ?? "own") \(encrypted)")
+            #expect(FileManager.default.fileExists(atPath: cache.entryPath(source, bucket: 256)) == kept)
+            #expect(cache.keeps(source) == kept)
+        }
+    }
 }

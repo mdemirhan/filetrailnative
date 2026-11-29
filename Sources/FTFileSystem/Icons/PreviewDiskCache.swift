@@ -66,13 +66,19 @@ public final class PreviewDiskCache: Sendable {
         public var modifiedSeconds: Int64
         public var modifiedNanoseconds: Int64
         public var size: Int64
+        /// Whether its volume is encrypted: then it is kept only where the cache is on that same volume.
+        public var onEncryptedVolume: Bool
 
-        public init(volume: String, fileID: UInt64, modifiedSeconds: Int64, modifiedNanoseconds: Int64, size: Int64) {
+        public init(
+            volume: String, fileID: UInt64, modifiedSeconds: Int64, modifiedNanoseconds: Int64, size: Int64,
+            onEncryptedVolume: Bool = false
+        ) {
             self.volume = volume
             self.fileID = fileID
             self.modifiedSeconds = modifiedSeconds
             self.modifiedNanoseconds = modifiedNanoseconds
             self.size = size
+            self.onEncryptedVolume = onEncryptedVolume
         }
 
         /// The same file as it was then: the same ID, modification time and size.
@@ -115,15 +121,42 @@ public final class PreviewDiskCache: Sendable {
     private let walked: (@Sendable (_ onMain: Bool) -> Void)?
 
     /// A cache in `directory` under `limit` bytes. `now` is the clock its dates are read by (a test's).
+    /// `ownVolume` is the token of the volume the cache is on, found from `directory` when nil; `encrypted` says
+    /// whether a file's volume is encrypted (a test's stands for one).
     public init(
         directory: DiskPath, limit: Int, now: @escaping @Sendable () -> TimeInterval = { Date().timeIntervalSince1970 },
-        walked: (@Sendable (_ onMain: Bool) -> Void)? = nil
+        walked: (@Sendable (_ onMain: Bool) -> Void)? = nil, ownVolume: String? = nil,
+        encrypted: @escaping @Sendable (Source) -> Bool = { $0.onEncryptedVolume }
     ) {
         self.directory = directory
         state = OSAllocatedUnfairLock(initialState: State(limit: limit))
         queue = DispatchQueue(label: "filetrail.previews.disk", qos: .utility)
         self.now = now
         self.walked = walked
+        self.encrypted = encrypted
+        givenVolume = ownVolume
+    }
+
+    private let encrypted: @Sendable (Source) -> Bool
+    private let givenVolume: String?
+
+    /// The volume the cache is on: of its folder, or of the nearest folder above it while it isn't made yet.
+    private var ownVolume: String? {
+        if let givenVolume { return givenVolume }
+        var folder = directory
+        while true {
+            if let token = VolumeTokens.token(ofPath: folder.string) { return token }
+            let parent = folder.parent
+            guard parent != folder else { return nil }
+            folder = parent
+        }
+    }
+
+    /// Whether pictures of `source` are kept: not those of an encrypted volume other than the cache's own (an
+    /// encrypted external disk, an encrypted disk image), whose pictures would otherwise stay readable on this one
+    /// after it is ejected. Unencrypted volumes and shares are kept.
+    public func keeps(_ source: Source) -> Bool {
+        !encrypted(source) || source.volume == ownVolume
     }
 
     /// The bytes it keeps at most: lowered, it is trimmed to it in the background.
@@ -145,11 +178,12 @@ public final class PreviewDiskCache: Sendable {
     /// The file at `path` (its links followed) as the cache knows it; nil when it can't be read.
     public static func source(ofPath path: String) -> Source? {
         var info = stat()
-        guard stat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, let volume = VolumeTokens.token(ofPath: path)
+        guard stat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, let volume = VolumeTokens.volume(ofPath: path)
         else { return nil }
         return Source(
-            volume: volume, fileID: UInt64(info.st_ino), modifiedSeconds: Int64(info.st_mtimespec.tv_sec),
-            modifiedNanoseconds: Int64(info.st_mtimespec.tv_nsec), size: Int64(info.st_size))
+            volume: volume.token, fileID: UInt64(info.st_ino), modifiedSeconds: Int64(info.st_mtimespec.tv_sec),
+            modifiedNanoseconds: Int64(info.st_mtimespec.tv_nsec), size: Int64(info.st_size),
+            onEncryptedVolume: volume.encrypted)
     }
 
     /// Where the entry of `source` at `bucket` is kept.
@@ -174,6 +208,7 @@ public final class PreviewDiskCache: Sendable {
     /// The picture kept of `source` at `bucket`, when it was made from the file as it is; nil otherwise, and for an
     /// entry damaged or cut short, which the next write replaces. Blocks while it reads: called off the main thread.
     public func read(_ source: Source, bucket: Int) -> Picture? {
+        guard keeps(source) else { return nil }
         let path = entryPath(source, bucket: bucket)
         let descriptor = open(path, O_RDONLY | O_CLOEXEC)
         guard descriptor >= 0 else { return nil }
@@ -213,6 +248,7 @@ public final class PreviewDiskCache: Sendable {
     /// queue behind everything on screen. Not kept when the file changed since, when too many wait to be written, or
     /// for a while after a write failed.
     public func write(_ picture: Picture, of source: Source, path: String, bucket: Int) {
+        guard keeps(source) else { return }
         let bytes = picture.image.bytesPerRow * picture.image.height
         let uptime = ProcessInfo.processInfo.systemUptime
         let admitted = state.withLock { state -> Bool in
@@ -461,17 +497,26 @@ struct EntryHeader {
 }
 
 /// Each volume's name in the cache's keys: its UUID, or for one without (some shares), what it was mounted from and
-/// its file system. Asked once a minute for each mount: a file's own look costs a `statfs`.
+/// its file system; and whether it is encrypted. Asked once a minute for each mount: a file's own look costs a
+/// `statfs`.
 enum VolumeTokens {
-    private struct Known {
+    /// A volume's name in the keys, and whether it is encrypted.
+    struct Volume: Sendable {
         var token: String
+        var encrypted: Bool
+    }
+
+    private struct Known {
+        var volume: Volume
         var asked: TimeInterval
     }
 
     private static let known = OSAllocatedUnfairLock(initialState: [String: Known]())
     private static let freshFor: TimeInterval = 60
 
-    static func token(ofPath path: String) -> String? {
+    static func token(ofPath path: String) -> String? { volume(ofPath: path)?.token }
+
+    static func volume(ofPath path: String) -> Volume? {
         var info = statfs()
         guard statfs(path, &info) == 0 else { return nil }
         let from = withUnsafeBytes(of: info.f_mntfromname) {
@@ -483,12 +528,15 @@ enum VolumeTokens {
         }
         let mount = "\(info.f_fsid.val.0):\(info.f_fsid.val.1)|\(from)|\(on)"
         let now = ProcessInfo.processInfo.systemUptime
-        if let found = known.withLock({ $0[mount] }), now - found.asked < freshFor { return found.token }
-        let uuid = try? DiskPath(on).url(isDirectory: true).resourceValues(forKeys: [.volumeUUIDStringKey])
-            .volumeUUIDString
-        let token = uuid ?? "m\(fnv("\(system)|\(from)"))"
-        known.withLock { $0[mount] = Known(token: token, asked: now) }
-        return token
+        if let found = known.withLock({ $0[mount] }), now - found.asked < freshFor { return found.volume }
+        let values = try? DiskPath(on).url(isDirectory: true).resourceValues(forKeys: [
+            .volumeUUIDStringKey, .volumeIsEncryptedKey,
+        ])
+        let volume = Volume(
+            token: values?.volumeUUIDString ?? "m\(fnv("\(system)|\(from)"))",
+            encrypted: values?.volumeIsEncrypted ?? false)
+        known.withLock { $0[mount] = Known(volume: volume, asked: now) }
+        return volume
     }
 
     private static func fnv(_ text: String) -> String {
