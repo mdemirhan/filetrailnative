@@ -1736,7 +1736,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 filmstrip: mode == .inPlace
                     ? ViewerHeaderView.Tool(enabled: filmstripApplies, on: settings.pictureTools.filmstrip) : nil,
                 showsNextAfterTagKey: showsNextAfterTagKey, opensInEditor: opensInEditor,
-                rawFiles: settings.rawFiles, background: pictureBackground))
+                rawFiles: settings.rawFiles, background: pictureBackground, zoomPercent: zoomPercent))
         refreshFooter()
         onStateChange()
         view.needsLayout = true

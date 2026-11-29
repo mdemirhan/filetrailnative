@@ -14,6 +14,9 @@ struct ViewerHeaderLayoutTests {
             settings: .defaults)
     }
 
+    /// Two places on screen that are the same, whatever CGFloat and Double each made of the sum.
+    private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.01 }
+
     private func frame(_ id: String, in header: ViewerHeaderView) throws -> NSRect {
         try #require(header.subviews.first { $0.accessibilityIdentifier() == id && !$0.isHidden }, "\(id) shown").frame
     }
@@ -84,7 +87,11 @@ struct ViewerHeaderLayoutTests {
         header.update(picture)
         header.layoutSubtreeIfNeeded()
         let tools = try PictureTool.allCases.map { try frame("textViewer.tool.\($0.rawValue)", in: header) }
-        for (left, right) in zip(tools, tools.dropFirst()) { #expect(left.maxX + 4 == right.minX) }
+        // Histogram, Warnings and Info together; Compare and Filmstrip together, a group's gap apart.
+        let style = ViewerBarStyle.current
+        #expect(near(tools[0].maxX + style.inGroupGap, tools[1].minX) && near(tools[1].maxX + style.inGroupGap, tools[2].minX))
+        #expect(near(tools[2].maxX + style.groupGap, tools[3].minX))
+        #expect(near(tools[3].maxX + style.inGroupGap, tools[4].minX))
         #expect(try tools.last!.maxX <= frame("textViewer.menu", in: header).minX)
         #expect(try frame("textViewer.name", in: header).maxX <= frame("textViewer.badge", in: header).minX)
         let histogram = try #require(
@@ -115,6 +122,79 @@ struct ViewerHeaderLayoutTests {
                 header.subviews.first { $0.accessibilityIdentifier() == "textViewer.tool.\(tool.rawValue)" }?.isHidden
                     == true
             })
+    }
+
+    // Over a picture: Zoom Out, the zoom and Zoom In, then Rotate, after the tools and before ⋯; the zoom's click sets
+    // 100%, or fit at 100%. A narrow bar leaves out Rotate first, then the zoom's steps, then the zoom. A zoom changing
+    // alone writes the zoom and doesn't make the menu again; it is made as it opens.
+    @Test func theZoomAndRotateGroupsSitBeforeTheMenuAndGoFirst() throws {
+        let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1000, height: ViewerHeaderView.height))
+        var picture = state("IMG_0001.JPG", 3, of: 40)
+        picture.isText = false
+        picture.pictureBar = .init(on: [], enabled: Set(PictureTool.allCases), badge: nil, rendering: false)
+        picture.filmstrip = .init(enabled: true, on: false)
+        picture.zoom = [.zoomIn, .actualSize]
+        picture.zoomPercent = 39
+        picture.keys.tools = [.viewerZoom: "Z", .viewerRotateRight: "R"]
+        var actions: [String] = []
+        header.onAction = { action in
+            switch action {
+            case .zoom(let zoom): actions.append("zoom \(zoom)")
+            case .tool(let command): actions.append(command.rawValue)
+            default: break
+            }
+        }
+        header.update(picture)
+        header.layoutSubtreeIfNeeded()
+        let style = ViewerBarStyle.current
+        let filmstrip = try frame("textViewer.tool.filmstrip", in: header)
+        let zoomOut = try frame("textViewer.zoomOut", in: header)
+        let level = try frame("textViewer.zoomLevel", in: header)
+        let zoomIn = try frame("textViewer.zoomIn", in: header)
+        let left = try frame("textViewer.rotateLeft", in: header)
+        let right = try frame("textViewer.rotateRight", in: header)
+        #expect(near(filmstrip.maxX + style.groupGap, zoomOut.minX))
+        #expect(near(zoomOut.maxX + style.inGroupGap, level.minX) && near(level.maxX + style.inGroupGap, zoomIn.minX))
+        #expect(near(zoomIn.maxX + style.groupGap, left.minX) && near(left.maxX + style.inGroupGap, right.minX))
+        #expect(try right.maxX <= frame("textViewer.menu", in: header).minX)
+        func button(_ id: String) -> NSButton? {
+            header.subviews.first { $0.accessibilityIdentifier() == "textViewer.\(id)" } as? NSButton
+        }
+        #expect(button("zoomLevel")?.title == "39%" && button("zoomLevel")?.toolTip == "Actual Size (100%) (Z)")
+        #expect(button("zoomOut")?.isEnabled == false && button("zoomIn")?.isEnabled == true)
+        #expect(button("rotateRight")?.toolTip == "Rotate Right (R)")
+        button("zoomLevel")?.performClick(nil)
+        button("rotateRight")?.performClick(nil)
+        #expect(actions == ["zoom actualSize", "viewerRotateRight"])
+
+        // Only the zoom changed: its level is written, the menu kept as it is until it opens.
+        let menu = try #require((header.subviews.first { $0 is ViewerMenuButton } as? NSPopUpButton)?.menu)
+        picture.zoomPercent = 100
+        picture.zoom = [.zoomIn, .zoomOut, .fit]
+        header.update(picture)
+        #expect(button("zoomLevel")?.title == "100%")
+        #expect((header.subviews.first { $0 is ViewerMenuButton } as? NSPopUpButton)?.menu === menu)
+        #expect(button("zoomOut")?.isEnabled == true)
+
+        // Narrower: Rotate goes first, then the zoom's steps, then the zoom; the tools stay longest.
+        var gone: [String] = []
+        for width in stride(from: 1000.0, through: 300, by: -20) {
+            header.setFrameSize(NSSize(width: width, height: ViewerHeaderView.height))
+            header.layoutSubtreeIfNeeded()
+            for id in ["rotateRight", "zoomIn", "zoomLevel", "tool.histogram"]
+            where button(id)?.isHidden == true && !gone.contains(id) {
+                gone.append(id)
+            }
+        }
+        #expect(gone == ["rotateRight", "zoomIn", "zoomLevel", "tool.histogram"])
+
+        // Text has no zoom group: its size is in the ⋯ menu.
+        header.setFrameSize(NSSize(width: 1000, height: ViewerHeaderView.height))
+        var text = state("notes.txt", 0, of: 1)
+        text.zoom = [.zoomIn]
+        header.update(text)
+        header.layoutSubtreeIfNeeded()
+        #expect(button("zoomLevel")?.isHidden == true && button("rotateLeft")?.isHidden == true)
     }
 
     @Test func theCloseButtonAsksTheViewerToClose() throws {

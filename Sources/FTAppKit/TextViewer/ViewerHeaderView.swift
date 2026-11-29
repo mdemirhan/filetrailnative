@@ -40,6 +40,8 @@ final class ViewerHeaderView: NSView {
         var opensInEditor = false
         var rawFiles = RawFilesShow.embeddedThenRaw
         var background = PictureBackground.window
+        /// The zoom of a picture, a PDF or a document, as the bottom bar says it; nil for a file that doesn't zoom.
+        var zoomPercent: Int?
     }
 
     struct Keys: Equatable {
@@ -116,12 +118,22 @@ final class ViewerHeaderView: NSView {
         labels: ["Read", "Edit"], trackingMode: .selectOne, target: nil, action: nil)
     private let menuButton = ViewerMenuButton(frame: .zero, pullsDown: true)
     private let closeButton = NSButton()
+    /// Zoom Out, the zoom (100% or Fit, as Z), Zoom In: for a picture, a PDF or a document that zooms.
+    private let zoomOutButton = NSButton()
+    private let zoomLevelButton = NSButton(title: "", target: nil, action: nil)
+    private let zoomInButton = NSButton()
+    /// Turn the picture on screen, left and right.
+    private let rotateLeftButton = NSButton()
+    private let rotateRightButton = NSButton()
+    private let style = ViewerBarStyle.current
     /// The picture's tools, in the order the bar shows them.
     private let toolButtons: [PictureTool: NSButton] = Dictionary(
         uniqueKeysWithValues: PictureTool.allCases.map { ($0, NSButton()) })
     private let badge = FlushTextField(labelWithString: "")
     private let spinner = NSProgressIndicator()
     private var state: State?
+    /// The state changed only in its zoom since the ⋯ menu was made: it is made again as it opens.
+    private var menuIsStale = false
     /// The controls the state shows; layout leaves out those that don't fit.
     private var stateShown = Set<ObjectIdentifier>()
     private var tools: [NSView] { PictureTool.allCases.compactMap { toolButtons[$0] } }
@@ -129,8 +141,10 @@ final class ViewerHeaderView: NSView {
         [
             editedLabel, previousButton, positionLabel, nextButton, followButton, saveButton, previewSwitch, editSwitch,
             menuButton, closeButton, badge, spinner,
-        ] + tools
+        ] + tools + zoomGroup + rotateGroup
     }
+    private var zoomGroup: [NSView] { [zoomOutButton, zoomLevelButton, zoomInButton] }
+    private var rotateGroup: [NSView] { [rotateLeftButton, rotateRightButton] }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -202,6 +216,23 @@ final class ViewerHeaderView: NSView {
         spinner.isHidden = true
         spinner.toolTip = "Rendering the RAW"
         addSubview(spinner)
+
+        configure(zoomOutButton, symbol: "minus.magnifyingglass", tip: "Zoom Out", action: #selector(zoomOut))
+        configure(zoomInButton, symbol: "plus.magnifyingglass", tip: "Zoom In", action: #selector(zoomIn))
+        style.configure(zoomLevelButton)
+        zoomLevelButton.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        zoomLevelButton.target = self
+        zoomLevelButton.action = #selector(zoomLevelPressed)
+        addSubview(zoomLevelButton)
+        configure(rotateLeftButton, symbol: "rotate.left", tip: "Rotate Left", action: #selector(rotateLeft))
+        configure(rotateRightButton, symbol: "rotate.right", tip: "Rotate Right", action: #selector(rotateRight))
+        for (button, id) in [
+            (zoomOutButton, "zoomOut"), (zoomLevelButton, "zoomLevel"), (zoomInButton, "zoomIn"),
+            (rotateLeftButton, "rotateLeft"), (rotateRightButton, "rotateRight"),
+        ] {
+            button.setAccessibilityIdentifier("textViewer.\(id)")
+            button.isHidden = true
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -209,8 +240,7 @@ final class ViewerHeaderView: NSView {
     override var isFlipped: Bool { true }
 
     private func configure(_ button: NSButton, symbol: String, tip: String, action: Selector) {
-        button.bezelStyle = .push
-        button.controlSize = .regular
+        style.configure(button)
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)
         button.imagePosition = .imageOnly
         button.toolTip = tip
@@ -222,7 +252,20 @@ final class ViewerHeaderView: NSView {
 
     func update(_ next: State) {
         guard next != state else { return }
+        // A zoom changing alone (a pinch, a scroll of the wheel) writes the zoom's level, and nothing else: the menu
+        // isn't made again for each step of a pinch.
+        var unzoomed = next
+        unzoomed.zoomPercent = state?.zoomPercent
+        unzoomed.zoom = state?.zoom
+        let onlyZoomChanged = state != nil && unzoomed == state && (next.zoom == nil) == (state?.zoom == nil)
         state = next
+        showZoom(next)
+        if onlyZoomChanged {
+            // The ⋯ menu's zoom items follow it as the menu opens.
+            menuIsStale = true
+            needsLayout = true
+            return
+        }
         nameLabel.stringValue = next.name
         editedLabel.isHidden = !next.isDirty
         let inPlace = next.mode == .inPlace
@@ -262,9 +305,35 @@ final class ViewerHeaderView: NSView {
         badge.isHidden = next.pictureBar?.badge == nil
         spinner.isHidden = next.pictureBar?.rendering != true
         if spinner.isHidden { spinner.stopAnimation(nil) } else { spinner.startAnimation(nil) }
+        // Rotate, for a picture: its keys in the tooltips.
+        rotateLeftButton.isHidden = next.pictureBar == nil
+        rotateRightButton.isHidden = next.pictureBar == nil
+        rotateLeftButton.toolTip = Tooltips.format("Rotate Left", shortcutLabel: next.keys.tools[.viewerRotateLeft])
+        rotateRightButton.toolTip = Tooltips.format("Rotate Right", shortcutLabel: next.keys.tools[.viewerRotateRight])
         menuButton.menu = viewerMenu(next)
+        menuButton.menu?.delegate = self
+        menuIsStale = false
         stateShown = Set(managed.filter { !$0.isHidden }.map(ObjectIdentifier.init))
         needsLayout = true
+    }
+
+    /// The zoom group, for a picture, a PDF or a document that zooms (text's size is in the ⋯ menu): Zoom Out and In
+    /// dimmed where they can't go further, and the zoom, which a click sets to 100% or back to fit, as Z does.
+    private func showZoom(_ next: State) {
+        let zooms = next.zoom != nil && !next.isText
+        for button in zoomGroup { button.isHidden = !zooms }
+        guard zooms, let steps = next.zoom else { return }
+        zoomOutButton.isEnabled = steps.contains(.zoomOut)
+        zoomInButton.isEnabled = steps.contains(.zoomIn)
+        zoomOutButton.toolTip = Tooltips.format("Zoom Out", shortcutLabel: next.keys.zoom[.zoomOut])
+        zoomInButton.toolTip = Tooltips.format("Zoom In", shortcutLabel: next.keys.zoom[.zoomIn])
+        zoomLevelButton.title = next.zoomPercent.map { "\(FormatLocale.count($0))%" } ?? "Fit"
+        zoomLevelButton.toolTip =
+            steps.contains(.actualSize)
+            ? Tooltips.format(
+                "Actual Size (100%)", shortcutLabel: next.keys.tools[.viewerZoom] ?? next.keys.zoom[.actualSize])
+            : Tooltips.format("Zoom to Fit", shortcutLabel: next.keys.tools[.viewerZoom] ?? next.keys.zoom[.fit])
+        zoomLevelButton.setAccessibilityLabel("Zoom \(zoomLevelButton.title)")
     }
 
     // MARK: The viewer's menu
@@ -416,6 +485,14 @@ final class ViewerHeaderView: NSView {
         onAction(.tool(tool.command))
     }
 
+    @objc private func zoomOut() { onAction(.zoom(.zoomOut)) }
+    @objc private func zoomIn() { onAction(.zoom(.zoomIn)) }
+    /// 100% where the file isn't at it, otherwise fit, as Z does.
+    @objc private func zoomLevelPressed() {
+        onAction(.zoom(state?.zoom?.contains(.actualSize) == true ? .actualSize : .fit))
+    }
+    @objc private func rotateLeft() { onAction(.tool(.viewerRotateLeft)) }
+    @objc private func rotateRight() { onAction(.tool(.viewerRotateRight)) }
     @objc private func previous() { onAction(.previous) }
     @objc private func next() { onAction(.next) }
     @objc private func followChanged() { onAction(.follow(followButton.state == .on)) }
@@ -437,70 +514,91 @@ final class ViewerHeaderView: NSView {
             label.textColor = ChromeColors.color(palette.textSecondary)
         }
         backdrop.frame = NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - 1))
-        let centerY = DesignTokens.paneContentTop + 12
-        let gap = 8.0
+        let centerY = DesignTokens.paneContentTop + style.buttonHeight / 2
         func place(_ view: NSView, x: Double, width: Double) {
-            let height = view is NSTextField ? view.intrinsicContentSize.height : view === spinner ? 16 : 24
-            view.frame = NSRect(x: x, y: (centerY - height / 2).rounded(), width: width, height: height)
+            let height =
+                view is NSTextField ? view.intrinsicContentSize.height : view === spinner ? 16 : style.buttonHeight
+            view.frame = NSRect(x: x.rounded(), y: (centerY - height / 2).rounded(), width: width, height: height)
         }
         func fitting(_ view: NSView) -> Double { Double(ceil(view.fittingSize.width)) }
-        let toolViews = tools
+        let iconButtons =
+            tools + [previousButton, nextButton, closeButton, zoomOutButton, zoomInButton]
+            + rotateGroup
         func width(of view: NSView) -> Double {
-            if view === menuButton { return 44 }
-            if view === previousButton || view === nextButton || view === closeButton { return 28 }
+            if view === menuButton { return style.menuWidth }
             if view === spinner { return 16 }
-            if toolViews.contains(where: { $0 === view }) { return 28 }
+            if view === zoomLevelButton { return max(style.zoomLevelMinWidth, fitting(view)) }
+            if iconButtons.contains(where: { $0 === view }) { return style.buttonWidth }
             return fitting(view)
         }
-        // The tools' buttons sit closer together, as one group.
-        func spacing(after view: NSView) -> Double {
-            toolViews.dropFirst().contains(where: { $0 === view }) ? 4 : gap
+        // The groups of buttons that belong together sit closer, a group's gap between them.
+        let groups: [[NSView]] = [
+            [toolButtons[.histogram], toolButtons[.exposureWarnings], toolButtons[.info]].compactMap { $0 },
+            [toolButtons[.compare], toolButtons[.filmstrip]].compactMap { $0 },
+            zoomGroup, rotateGroup,
+        ]
+        func group(of view: NSView) -> Int? { groups.firstIndex { $0.contains { $0 === view } } }
+        // Right to left: the gap after placing `view` before the next shown one.
+        func spacing(after view: NSView, before next: NSView?) -> Double {
+            guard let next, let mine = group(of: view) else { return style.gap }
+            return group(of: next) == mine ? style.inGroupGap : style.groupGap
         }
-        // The name keeps at least this much; what doesn't fit beside it is left out, Source or Preview first, then
-        // the badge, the picture's tools and the place among the folder's files. The ⋯ menu holds all of it. Close
-        // Viewer is never left out.
+        // The name keeps at least this much; what doesn't fit beside it is left out a group at a time, the least
+        // needed first: Rotate, the zoom's steps, the zoom, Source or Preview, the badge, each picture tool, the place
+        // among the folder's files and its steps. The ⋯ menu holds all of it. Close Viewer is never left out.
         let nameMinimum = 90.0
         let rightViews: [NSView] =
-            [closeButton, menuButton] + toolViews.reversed() + [editSwitch, saveButton, previewSwitch]
+            [closeButton, menuButton] + rotateGroup.reversed() + zoomGroup.reversed()
+            + groups[1].reversed() + groups[0].reversed() + [editSwitch, saveButton, previewSwitch]
         // The steps to the previous and next file come first, at a place that doesn't move: after them the count and
         // the name, whose widths change from file to file.
         let beforeName: [NSView] = [previousButton, nextButton, positionLabel]
         let afterName: [NSView] = [editedLabel, followButton, badge, spinner]
         var shown = stateShown
-        func total(_ views: [NSView]) -> Double {
-            views.filter { shown.contains(ObjectIdentifier($0)) }.reduce(0) { $0 + width(of: $1) + spacing(after: $1) }
+        func shownOnly(_ views: [NSView]) -> [NSView] { views.filter { shown.contains(ObjectIdentifier($0)) } }
+        func total(_ views: [NSView], spaced: Bool = false) -> Double {
+            let visible = shownOnly(views)
+            return visible.enumerated().reduce(0) { sum, item in
+                let next = item.offset + 1 < visible.count ? visible[item.offset + 1] : nil
+                return sum + width(of: item.element) + (spaced ? spacing(after: item.element, before: next) : style.gap)
+            }
         }
-        let leftOut: [NSView] =
-            [previewSwitch, spinner, badge] + toolViews + [positionLabel, previousButton, nextButton]
-        for view in leftOut {
-            if 24 + total(rightViews) + total(beforeName) + total(afterName) + nameMinimum <= Double(bounds.width) {
+        let leftOut: [[NSView]] =
+            [rotateGroup, [zoomOutButton, zoomInButton], [zoomLevelButton], [previewSwitch], [spinner, badge]]
+            + groups[0].reversed().map { [$0] } + groups[1].reversed().map { [$0] }
+            + [[positionLabel], [previousButton, nextButton]]
+        for views in leftOut {
+            if 24 + total(rightViews, spaced: true) + total(beforeName) + total(afterName) + nameMinimum
+                <= Double(bounds.width)
+            {
                 break
             }
-            shown.remove(ObjectIdentifier(view))
+            for view in views { shown.remove(ObjectIdentifier(view)) }
         }
         for view in managed { view.isHidden = !shown.contains(ObjectIdentifier(view)) }
 
         var right = Double(bounds.width) - 12
-        for view in rightViews where shown.contains(ObjectIdentifier(view)) {
+        let rightShown = shownOnly(rightViews)
+        for (index, view) in rightShown.enumerated() {
             let size = width(of: view)
             right -= size
             place(view, x: right, width: size)
-            right -= spacing(after: view)
+            right -= spacing(after: view, before: index + 1 < rightShown.count ? rightShown[index + 1] : nil)
         }
         var left = 14.0
-        for view in beforeName where shown.contains(ObjectIdentifier(view)) {
+        for view in shownOnly(beforeName) {
             let size = width(of: view)
             place(view, x: left, width: size)
-            left += size + gap
+            left += size + style.gap
         }
         let available = max(40, right - left - total(afterName))
         let nameWidth = min(fitting(nameLabel), available)
         place(nameLabel, x: left, width: nameWidth)
-        left += nameWidth + gap
-        for view in afterName where shown.contains(ObjectIdentifier(view)) {
+        left += nameWidth + style.gap
+        for view in shownOnly(afterName) {
             let size = width(of: view)
             place(view, x: left, width: size)
-            left += size + gap
+            left += size + style.gap
         }
     }
 
@@ -719,5 +817,41 @@ final class ViewerMessageView: NSView {
         y += detailHeight + 12
         let buttonWidth = Double(ceil(button.fittingSize.width))
         button.frame = NSRect(x: (Double(bounds.width) - buttonWidth) / 2, y: y, width: buttonWidth, height: 24)
+    }
+}
+
+/// How the viewer's bar looks, in one place: the bar asks it for its buttons' kind, sizes and gaps, so another look is a
+/// change here and nowhere else. Today's: the system's bordered buttons at the regular size, as the panes' bars have.
+struct ViewerBarStyle: Sendable {
+    var bezel: NSButton.BezelStyle = .push
+    var controlSize: NSControl.ControlSize = .regular
+    var buttonWidth = 28.0
+    var buttonHeight = 24.0
+    var menuWidth = 44.0
+    var zoomLevelMinWidth = 52.0
+    /// Between buttons of one group (the picture's tools, the zoom, Rotate), between groups, and between the rest.
+    var inGroupGap = 4.0
+    var groupGap = 10.0
+    var gap = 8.0
+
+    static let current = ViewerBarStyle()
+
+    @MainActor func configure(_ button: NSButton) {
+        button.bezelStyle = bezel
+        button.controlSize = controlSize
+    }
+}
+
+extension ViewerHeaderView: NSMenuDelegate {
+    /// The ⋯ menu made again as it opens when only the zoom changed since it was made.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menuIsStale, let state, menu === menuButton.menu else { return }
+        menuIsStale = false
+        let fresh = viewerMenu(state)
+        menu.removeAllItems()
+        for item in fresh.items {
+            fresh.removeItem(item)
+            menu.addItem(item)
+        }
     }
 }
