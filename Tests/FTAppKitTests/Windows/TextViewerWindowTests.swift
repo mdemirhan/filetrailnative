@@ -75,6 +75,43 @@ extension ExplorerWindowlessTests {
             #expect(pane.navigationHistory.current == a)
         }
 
+        // With two panes a file shown in place offers Follow while the other pane shows a folder: on, it follows that
+        // pane's selection as a viewer opened beside it does, the keyboard in that pane. Beside another file, or with
+        // one pane, Follow isn't offered.
+        @Test func aFileInPlaceCanFollowTheOtherPanesFolder() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let (a, b) = (real(harness, "a.swift"), real(harness, "b.json"))
+            func follows(_ viewer: TextViewerController) -> Bool {
+                identified("textViewer.follow", in: viewer.view).first?.isHidden == false
+            }
+            select(a, in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { viewer.isText })
+            #expect(!follows(viewer))
+
+            tab.perform(.toggleTwoPanes)
+            let left = tab.panes[0]
+            let right = try #require(tab.panes.count == 2 ? tab.panes[1] : nil)
+            #expect(left.viewer === viewer)
+            #expect(await waitUntil { right.content.listedEntry(at: b) != nil })
+            #expect(await waitUntil { follows(viewer) })
+
+            viewer.onFollowChange(true)
+            #expect(viewer.mode == .following && tab.activePane === right)
+            tab.focusPane(right)
+            select(b, in: tab)
+            #expect(await waitUntil { viewer.path == b && viewer.isText }, "\(shown(viewer))")
+
+            // Beside another file, none.
+            tab.perform(.viewFile)
+            let other = try #require(right.viewer)
+            #expect(await waitUntil { other.isText })
+            #expect(await waitUntil { !follows(viewer) && !follows(other) })
+        }
+
         @Test func nextFileStepsThroughTheFolderAndReadOrEditIsRemembered() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

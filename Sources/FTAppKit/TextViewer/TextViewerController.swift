@@ -77,6 +77,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onNext: () -> Void = {}
     /// Follow turned on or off, for a viewer beside the list.
     var onFollowChange: (Bool) -> Void = { _ in }
+    /// Whether Follow applies now: two panes, the other showing a folder.
+    var canFollow: () -> Bool = { false }
+    /// What the bar was last told of it.
+    private var shownCanFollow = false
+
+    /// The panes changed (two panes, a viewer opened or closed beside): the bar shows Follow or not.
+    func refreshFollow() {
+        guard isViewLoaded, canFollow() != shownCanFollow else { return }
+        refreshChrome()
+    }
     /// What the menus show changed: the file, Read or Edit, unsaved edits, the mode.
     var onStateChange: () -> Void = {}
     var onSettingsChange: (TextViewerSettings) -> Void = { _ in }
@@ -1739,6 +1749,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // In Compare, the candidate: the file the arrows step, whose place among the folder's files the bar says; each
         // panel says which is the select.
         let name = comparePath.map(NodePath.basename) ?? fileName ?? (mode == .following ? "Nothing selected" : "")
+        shownCanFollow = canFollow()
         header.update(
             ViewerHeaderView.State(
                 name: name, mode: mode, isText: isText,
@@ -1756,7 +1767,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 filmstrip: mode == .inPlace
                     ? ViewerHeaderView.Tool(enabled: filmstripApplies, on: settings.pictureTools.filmstrip) : nil,
                 showsNextAfterTagKey: showsNextAfterTagKey, opensInEditor: opensInEditor,
-                rawFiles: settings.rawFiles, background: pictureBackground, zoomPercent: zoomPercent))
+                rawFiles: settings.rawFiles, background: pictureBackground, zoomPercent: zoomPercent,
+                canFollow: shownCanFollow))
         refreshFooter()
         onStateChange()
         view.needsLayout = true

@@ -563,10 +563,19 @@ extension MainWindowController {
             commandsChanged()
             return
         }
+        // A file in place becomes one beside the other pane's folder, which it follows from now on: its step in the
+        // pane's history goes as closing it would take it.
+        let wasInPlace = viewer.mode == .inPlace
+        if wasInPlace, let pane = panes.first(where: { $0.viewer === viewer }) {
+            leaveHistoryStep(of: viewer, in: pane)
+            viewer.position = nil
+        }
         viewer.mode = .following
         if let source = followedPane, !Self.isShown(leadPath(of: source), in: viewer) {
             follow(leadPath(of: source), in: viewer, from: source)
         }
+        // The keyboard goes to the folder it follows, whose arrows now step it.
+        if wasInPlace, let source = followedPane { focusPane(source) }
         commandsChanged()
     }
 
@@ -597,6 +606,11 @@ extension MainWindowController {
         viewer.onFollowChange = { [weak self, weak viewer] on in
             guard let viewer else { return }
             self?.setFollow(on, viewer: viewer)
+        }
+        // Follow applies while the other of two panes shows a folder: not with one pane, nor beside another file.
+        viewer.canFollow = { [weak self, weak pane] in
+            guard let self, let pane, let other = self.panes.first(where: { $0 !== pane }) else { return false }
+            return other.viewer == nil
         }
         viewer.onStateChange = { [weak self] in
             self?.commandsChanged()
@@ -696,22 +710,27 @@ extension MainWindowController {
         pane.viewer = nil
         pane.content.showViewer(nil)
         viewersChanged()
-        if viewer.mode == .inPlace, let path = viewer.path {
-            let history = pane.navigationHistory
-            if history.current.map({ samePath($0, path) }) == true, let back = history.backTarget {
-                if !samePath(back, pane.shownFolderPath) && Self.isFile(back) {
-                    pane.navigationHistory.record(pane.shownFolderPath, mode: .push)
-                } else {
-                    _ = pane.navigationHistory.goBack()
-                }
-                paneChanged(.history, in: pane)
-            }
-            if pane.content.listedEntry(at: path) != nil { pane.content.select(paths: [path]) }
-        }
+        if viewer.mode == .inPlace { leaveHistoryStep(of: viewer, in: pane) }
         if hadKeyboard || pane === activePane { focusPane(pane) }
         commandsChanged()
         notify(.panels)
         return true
+    }
+
+    /// A file in place leaves the pane: its step in the history goes, with the file selected in the list: Back to the
+    /// folder, or the folder a step of its own after a file a link in Markdown's Preview led from.
+    private func leaveHistoryStep(of viewer: TextViewerController, in pane: BrowserPane) {
+        guard let path = viewer.path else { return }
+        let history = pane.navigationHistory
+        if history.current.map({ samePath($0, path) }) == true, let back = history.backTarget {
+            if !samePath(back, pane.shownFolderPath) && Self.isFile(back) {
+                pane.navigationHistory.record(pane.shownFolderPath, mode: .push)
+            } else {
+                _ = pane.navigationHistory.goBack()
+            }
+            paneChanged(.history, in: pane)
+        }
+        if pane.content.listedEntry(at: path) != nil { pane.content.select(paths: [path]) }
     }
 
     /// Whether every pane's file may be left: each with edits asks in turn.

@@ -366,6 +366,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Read or Edit starts at the one chosen last in any pane, which is the app's, and one chosen by hand is the pane's and the app's from then on.
     Follow starts on;
     turned on or off by hand it is the pane's from then on, and Open in Other Pane opens that pane's viewer following or not as it says.
+    **Follow is offered while the other of two panes shows a folder, a file in place too** (the owner, 2026-11-30): on, a file shown in place becomes a viewer beside that folder, following its selection, the keyboard in it, and its step in the pane's history goes as closing it would take it. With one pane, or with a file shown in the other pane as well, it isn't offered. Replaced: Follow only on a viewer opened beside the list.
     A file opened in place stays on its file, as before.
     A tab view can set both for a pane.
     Replaced Read or Edit for the whole app and a viewer beside the list always following when opened.

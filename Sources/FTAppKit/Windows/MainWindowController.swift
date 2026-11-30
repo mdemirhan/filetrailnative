@@ -2055,6 +2055,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     // MARK: Observers
 
     func notify(_ change: ExplorerWindowChange) {
+        // A viewer's Follow applies while the other of two panes shows a folder.
+        if change == .panels || change == .commands {
+            for pane in panes { pane.viewer?.refreshFollow() }
+        }
         // The tree marks the folders of both panes while there are two.
         let folderChanged = change == .folder || change == .otherPane(.folder)
         if folderChanged || change == .panels {

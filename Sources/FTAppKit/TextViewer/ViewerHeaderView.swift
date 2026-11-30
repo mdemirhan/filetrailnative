@@ -42,6 +42,8 @@ final class ViewerHeaderView: NSView {
         var background = PictureBackground.window
         /// The zoom of a picture, a PDF or a document, as the bottom bar says it; nil for a file that doesn't zoom.
         var zoomPercent: Int?
+        /// Follow applies: the window has two panes and the other shows a folder, not a file.
+        var canFollow = false
     }
 
     struct Keys: Equatable {
@@ -282,7 +284,8 @@ final class ViewerHeaderView: NSView {
             positionLabel.stringValue =
                 "\(FormatLocale.count(position.index + 1)) of \(FormatLocale.count(position.count))"
         }
-        followButton.isHidden = inPlace
+        // Beside a folder only: in place too, where it turns the file into one that follows the other pane.
+        followButton.isHidden = !next.canFollow
         followButton.state = next.mode == .following ? .on : .off
         saveButton.isHidden = !next.isDirty
         previewSwitch.isHidden = !next.hasPreview || next.isEditing
