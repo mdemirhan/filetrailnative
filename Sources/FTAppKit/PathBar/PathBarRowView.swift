@@ -66,8 +66,8 @@ final class PathBarRowView: NSView {
     var sidecarMode = SidecarMode.files {
         didSet { previewOptions.sidecarMode = sidecarMode }
     }
-    /// Whether the options offer the choice: in the Previews view of a folder that has sidecars; dimmed elsewhere.
-    var sidecarsOffered = false {
+    /// Whether the options offer the choice: everywhere but search results, where it is dimmed, as in the toolbar.
+    var sidecarsOffered = true {
         didSet { previewOptions.sidecarsOffered = sidecarsOffered }
     }
     /// A way of showing sidecars chosen in the bar.

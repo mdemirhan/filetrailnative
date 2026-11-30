@@ -4,8 +4,8 @@ import FTFoundation
 
 /// The status bar's options of the Previews view, left of its size slider: one small pull-down with the symbol of the
 /// layout shown, whose menu has the layout, the captions (what and where) and how sidecars show, each under its heading
-/// and checked, as the toolbar's view menu lists them (`PreviewOptionGroup`); Sidecar Files is dimmed in a folder with
-/// none, the pane's choice still checked, so the menu is the same in every folder. The owner,
+/// and checked, as the toolbar's view menu lists them (`PreviewOptionGroup`), and dimmed where it dims them: Sidecar
+/// Files over search results alone, whether or not the folder has sidecars (the owner, 2026-11-30). The owner,
 /// 2026-11-30: one button where three took room the path needs, as what each chose shows already (the pictures'
 /// layout and captions, and the status text's "with sidecars" while they fold).
 final class PreviewOptionsButton: NSView {
@@ -22,8 +22,8 @@ final class PreviewOptionsButton: NSView {
     var sidecarMode = SidecarMode.files {
         didSet { if sidecarMode != oldValue { show() } }
     }
-    /// Whether the folder has sidecars to fold: without, Sidecar Files is dimmed.
-    var sidecarsOffered = false {
+    /// Whether Sidecar Files can be chosen: not over search results, which show sidecars as files.
+    var sidecarsOffered = true {
         didSet { if sidecarsOffered != oldValue { show() } }
     }
 
@@ -86,7 +86,7 @@ final class PreviewOptionsButton: NSView {
         needsLayout = true
     }
 
-    /// Where nothing shows, there is no place to choose; in a folder with no sidecars, nothing to fold.
+    /// Where nothing shows, there is no place to choose; search results don't fold.
     private func isEnabled(_ command: AppCommand) -> Bool {
         if PreviewCaptionPlace.allCases.contains(where: { $0.command == command }) { return look.caption != .none }
         if SidecarMode.allCases.contains(where: { $0.command == command }) { return sidecarsOffered }

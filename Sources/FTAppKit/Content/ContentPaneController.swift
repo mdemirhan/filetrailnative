@@ -2074,7 +2074,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let density = columnState.density
         bar.previewLook = mode == .previews ? columnState.previewLook : nil
         bar.sidecarMode = columnState.sidecars
-        bar.sidecarsOffered = offersSidecarChoice
+        bar.sidecarsOffered = searchDisplay == nil
         switch mode {
         case .icons:
             let range = AppPreferenceLimits.iconSizeRange
@@ -2455,10 +2455,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 selectedCount: selection.paths.count,
                 size: size, withSidecars: sidecarPicturesShown)
         }
-        // The status bar's options offer the choice of how sidecars show only in the Previews view of a folder that has
-        // some; elsewhere it is dimmed.
+        // The status bar's options offer the choice of how sidecars show, sidecars or not, but over search results, as
+        // the toolbar's view menu does.
         shell.pathBarRow.sidecarMode = columnState.sidecars
-        shell.pathBarRow.sidecarsOffered = offersSidecarChoice
+        shell.pathBarRow.sidecarsOffered = searchDisplay == nil
         shell.pathBarRow.needsLayout = true
         onDetailsChanged?()
     }

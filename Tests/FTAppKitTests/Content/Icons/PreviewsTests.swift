@@ -135,9 +135,11 @@ extension ExplorerWindowlessTests {
             try options.choose("None")
             #expect(previews.metrics.caption == .none)
             #expect(onTop()?.isEnabled == false)
-            // No sidecars in this folder: Sidecar Files is listed, dimmed.
+            // No sidecars in this folder: Sidecar Files is listed, and can be chosen, as in the toolbar's view menu.
             #expect(options.headings == ["Layout", "Captions", "Sidecar Files"])
-            #expect(options.button.menu?.items.first { $0.title == "Fold into Pictures" }?.isEnabled == false)
+            #expect(options.button.menu?.items.first { $0.title == "Fold into Pictures" }?.isEnabled == true)
+            try options.choose("Fold into Pictures")
+            #expect(tab.content.columnState.sidecars == .fold)
             #expect(tab.preferences.previewLook.layout == .grid && tab.preferences.previewLook.caption == .none)
             await harness.close()
         }

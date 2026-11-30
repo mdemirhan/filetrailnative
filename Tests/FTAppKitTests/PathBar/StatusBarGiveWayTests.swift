@@ -84,7 +84,7 @@ struct StatusBarGiveWayTests {
         try options.choose("Rows")
         try options.choose("Show as Files")
         #expect(looks.map(\.layout) == [.rows] && modes == [.files])
-        // With no sidecars, Sidecar Files is still listed, dimmed, the pane's choice checked, and does nothing.
+        // Over search results, Sidecar Files is still listed, dimmed, the pane's choice checked, and does nothing.
         bar.sidecarMode = .files
         bar.sidecarsOffered = false
         #expect(options.headings == ["Layout", "Captions", "Sidecar Files"])

@@ -81,7 +81,7 @@ extension ExplorerWindowlessTests {
             )
             // The other views have no toggle.
             await show(tab, .viewAsDetails, .details)
-            #expect(!bar.sidecarsOffered && bar.previewOptions.isHidden)
+            #expect(bar.previewOptions.isHidden)
             await window.close()
         }
 
@@ -112,7 +112,7 @@ extension ExplorerWindowlessTests {
                 await show(tab, view, mode)
                 #expect(names(tab).count == 10 && Set(names(tab)).isSuperset(of: Self.sidecars), "\(view)")
                 #expect(tab.content.columnState.sidecars == .fold, "\(view)")
-                #expect(!bar.sidecarsOffered && bar.previewOptions.isHidden, "\(view)")
+                #expect(bar.previewOptions.isHidden, "\(view)")
                 #expect(bar.status.stringValue == "10 items", "\(view)")
                 #expect(mark("IMG_0001.JPG") == nil, "\(view)")
                 // View ▸ Sidecar Files is dimmed, as View ▸ Layout is, and still checks the pane's choice.
