@@ -602,7 +602,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     → and ← step through the selected files only, the folders among them passed over and what the viewer doesn't show as cards, and stop at the ends;
     the bar says "3 of 12 selected" in place of "3 of 400", and the filmstrip shows the selection alone.
     **The list's selection doesn't change while the files are stepped through** (in one file's viewer the list selects the file shown); Esc, the ✕ and Back give the list back with the same items selected, the last file shown leading.
-    The tag keys tag the file shown, Show Next File After a Tag Key moves within the set, Compare's candidate steps within it, ⌘⌫ moves the file shown to the Trash and goes on within it, and ⌘O opens the file shown.
+    The tag keys tag the file shown, Show Next File After a Tag Key moves within the set, Compare's candidate steps within it, ⌘⌫ moves the file shown to the Trash and goes on within it, ⌘O opens the file shown, and Cut and Copy (⌘X, ⌘C, where the view shown doesn't copy itself, as a picture copies its pixels) take the file shown: never the set out of sight under it (2026-11-30, from a review; this holds for every file a pane shows). With no file to open (Nothing selected, a file gone), ⌘O does nothing.
     With no file among the selection (only folders) it beeps.
     Replaced: Space beeping on several items.
   - **Highlighting is the app's own lexer**, a line at a time with a state carried between lines;
