@@ -126,7 +126,8 @@ extension ExplorerWindowlessTests {
             let menu = try #require(viewer.fileContextMenu())
             #expect(
                 rows(menu) == [
-                    "Open With", "Reveal in Folder", "-", "Copy", "Copy Image", "Copy Path", "-", "tagColors", "Tags…",
+                    "Open", "Open With", "Reveal in Folder", "-", "Copy", "Copy Image", "Copy Path", "-", "tagColors",
+                    "Tags…",
                     "-", "Rename", "Duplicate", "Move to Trash", "-", "Rotate Left", "Rotate Right", "-", "Share…",
                     "Get Info",
                 ])
@@ -168,19 +169,20 @@ extension ExplorerWindowlessTests {
             let viewer = try open(note, in: tab)
             #expect(await waitUntil { viewer.isText })
             let text = rows(viewer.textView.menu(for: try rightClick(on: viewer.textView)))
-            let line = try #require(text.firstIndex(of: "Open With")) - 1
+            let line = try #require(text.firstIndex(of: "Open")) - 1
             #expect(text[line] == "-")
             #expect(Set(["Cut", "Copy", "Paste"]).isSubset(of: text[..<line]))
             #expect(
                 Array(text[line...]) == [
-                    "-", "Open With", "Reveal in Folder", "-", "Copy File", "Copy Text", "Copy Path", "-", "tagColors",
+                    "-", "Open", "Open With", "Reveal in Folder", "-", "Copy File", "Copy Text", "Copy Path", "-",
+                    "tagColors",
                     "Tags…", "-", "Rename", "Duplicate", "Move to Trash", "-", "Share File…", "Get Info",
                 ])
 
             tab.stepFile(by: -1)
             #expect(await waitUntil { viewer.path == pdf && viewer.pdfView.document != nil })
             let pages = rows(viewer.pdfView.menu(for: try rightClick(on: viewer.pdfView)))
-            #expect(pages.first == "Open With" && pages.last == "Get Info", "\(pages)")
+            #expect(pages.first == "Open" && pages.last == "Get Info", "\(pages)")
             #expect(!pages.contains("Zoom In") && !pages.contains("Single Page") && !pages.contains("Next Page"))
             #expect(!pages.contains("Rotate Left"))
 
@@ -219,15 +221,15 @@ extension ExplorerWindowlessTests {
         @Test func aQuickLookPreviewHasTheFilesItems() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
-            try Data([0, 1, 2, 3, 0, 0xFF, 0xFE, 0]).write(to: harness.folder.appending("c.bin"))
+            try #"{\rtf1\ansi Hello}"#.write(to: harness.folder.appending("c.rtf"), atomically: true, encoding: .utf8)
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
-            let c = real(harness, "c.bin")
+            let c = real(harness, "c.rtf")
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: c) != nil })
             let viewer = try open(c, in: tab)
             #expect(await waitUntil { !viewer.quickLook.isHidden })
             let menu = viewer.fileMenuInPlaceOfTheirs(at: viewer.quickLook)
-            #expect(rows(menu).first == "Open With" && rows(menu).contains("Move to Trash"), "\(rows(menu))")
+            #expect(rows(menu).first == "Open" && rows(menu).contains("Move to Trash"), "\(rows(menu))")
             #expect(!rows(menu).contains("Rotate Left"))
             #expect(viewer.fileMenuInPlaceOfTheirs(at: viewer.textView) == nil)
         }

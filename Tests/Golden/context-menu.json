@@ -246,6 +246,7 @@
     "viewer": {
       "input": {"kind": "items", "surface": "viewer", "options": {}},
       "output": [
+        {"id": "open", "label": "Open", "icon": "openFile"},
         {"id": "openWith", "label": "Open With", "icon": "openWith", "hasSubmenu": true},
         {"id": "revealInFolder", "label": "Reveal in Folder", "icon": "revealInFolder"},
         {"type": "separator", "key": "separator-viewer-open"},

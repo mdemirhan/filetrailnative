@@ -355,6 +355,26 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     File ▸ Open in Viewer (⇧⌘E, and Space), and a file's right-click menu after Open With, for one file.
     Open in Other Pane (⌥⌘↓, and ⌥⌘E) takes a file as well as a folder: the file shows in the other pane's viewer, which follows the list.
     Dropped: View File, a Viewer Pane toggle, Follow Selection, Next and Previous File, Edit Text and Save in the menus (dimmed items, and a toggle that could disagree with Two Panes).
+  - **The viewer shows a file's content, or a card for a file it has nothing to show of** (the owner, 2026-11-30).
+    Content is what a file is opened to be looked at: pictures (camera RAWs, DNG and HEIC among them), PDFs, text and source code, Markdown, movies and sound, fonts and 3D models, and the documents Quick Look draws (Word, Excel and PowerPoint, Pages, Numbers and Keynote, RTF), the kinds Settings → Previews names; a name it doesn't know is content when the file holds text (a README, a Makefile).
+    Apps, installers (`.pkg`, `.mpkg`), disk images, archives, scripts that run when opened (`.command`, `.tool`, compiled AppleScript), web links (`.webloc`, `.url`, `.inetloc`), other packages and files of unknown formats that aren't text are not; a link or an alias whose original isn't content is its own kind.
+    A shell or a Python script is source code, shown as text: opening it doesn't run it.
+    The rule is one, `ViewerContent` in FTFoundation, and double-click and Return set to Show in Viewer go by it ([windows-and-panes.md](windows-and-panes.md), "Opening files").
+    - **Stepping never skips a file**: in place, beside the list or through a selection, every file of the list is a stop, an app or another package too; folders are passed over, as before, and the count counts files only.
+      Replaced: apps and packages passed over like folders, and every file not text, a picture, a PDF or a movie given to Quick Look, which shows an app, an installer or an archive as a large icon.
+    - **The card**, centered on the stage as Quick Look draws a file it can't preview: the file's own icon at 128 pt, its name, its kind and size (none for a package, whose size is Calculate Size's to work out), "Modified" and its date, a line its kind has, and one button, in the system's fonts, the details in the secondary color, light and dark, on the background behind pictures (grey and black take the dark look).
+      Each button runs the command it names, by the same code, and is dimmed with a tooltip saying why where that command can't run now:
+      an app's is Open, its line its version;
+      an archive's Extract, as File ▸ Extract (dimmed while another file operation runs, as the menus dim it);
+      a disk image's Mount, as opening it does;
+      an installer's Open with Installer (the app macOS opens it with);
+      a link's or an alias's Show Original, its line where it leads, the viewer in place giving way to its list first;
+      a web link's Open in the browser's name, its line the address;
+      any other file's Open with its default app's name.
+      An archive's count of items isn't shown: reading it means reading the archive.
+      The tag keys, Move to Trash, the filmstrip and the bottom bar (its size) work on a card as on any file, and the bar has no picture tools for it.
+    - **The viewer's right-click menu starts with Open** (the owner, 2026-11-30), above Open With, for every kind, so a card's action is there too; ⌘O opens the file a pane shows, whatever the list selects under it.
+      Neither is on the viewer's toolbar.
   - **What the viewer does is in the viewer**: its bar shows what applies now (Read or Edit, Save while there are edits, Follow beside the list, the next and previous file in place, the picture's tools over a picture), and its ⋯ menu the rest, with the keys it takes while it has the keyboard (⌘S, ⌘F, → and ←, the picture's letters, Esc).
     Save File, Next File, Previous File and the picture's tools can be given other keys in Settings → Shortcuts.
   - **Next File stops at the last file and Previous File at the first** (the owner, 2026-11-30), as the list's arrows stop at its ends: the key beeps there, and the bar's buttons and the ⋯ menu's items are dimmed. Compare's candidate stops so too. Move to Trash on the last file shows the one before it, and Compare begun on the last picture takes the one before it as the candidate.
@@ -415,7 +435,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **A PDF, a Word document, a presentation or a spreadsheet takes the keyboard and the page keys** (2026-11-23, as the owner asked).
     A PDF is drawn by the viewer with PDFKit, as Preview draws one, so it can zoom and step its pages;
     one locked with a password stays Quick Look's, which asks for it.
-    Every other file that isn't text or a picture is Quick Look's preview, as before.
+    Every other file whose content the viewer shows (a document, a font) is Quick Look's preview, as before; what isn't content has its card (above).
     As the file opens the keyboard goes into it, a PDF at once and Quick Look's preview once it has loaded, so the arrows and Space move it with no click;
     only when the viewer had the keyboard, so a viewer following the list never takes it from the list.
     The app's page and half-page keys move it, ↑ and ↓ step a presentation's slides, ⌥→ and ⌥← move a page wider than the pane sideways (→ and ← beside the list, where they also step the pages and slides), Tab goes on to the next pane and Esc closes the viewer, all taken before the view with the keyboard sees them.

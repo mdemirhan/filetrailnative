@@ -503,6 +503,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         case .tags:
             tab.editTags(subject.paths)
         case .open:
+            // The file a pane shows opens as ⌘O opens it there.
+            if subject.surface == .viewer, let path = subject.paths.first { return tab.openFileShown(path) }
             holdingTheTab { [self] in await openPaths(subject) }
         case .quickLook:
             if let first = subject.paths.first { tab.quickLook(path: first) }

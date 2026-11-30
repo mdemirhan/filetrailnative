@@ -176,6 +176,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var previewText: NSAttributedString { previewView.attributedString() }
     let quickLook = QuickLookHost()
     private let message = ViewerMessageView()
+    /// A file whose content the viewer doesn't show: its card (`ViewerContent`).
+    let card = ViewerCardView()
+    /// The card's button: what it names is run on the file, by the window (`MainWindowController.runCardAction`).
+    var onCardAction: (ViewerCard, String) -> Void = { _, _ in }
+    /// Why the card's button can't run now (an operation running for Extract); nil when it can.
+    var cardUnavailable: (ViewerCard) -> String? = { _ in nil }
     /// A picture, a PDF, a movie and a sound are shown by the viewer itself; other files that aren't text by Quick
     /// Look's view. A picture with its tools, its filmstrip and Compare.
     let pictures = ViewerPictures()
@@ -304,6 +310,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         mediaView.isHidden = true
         body.addSubview(quickLook)
         quickLook.isHidden = true
+        body.addSubview(card)
+        card.isHidden = true
+        card.onAction = { [weak self] in self?.pressedCardButton() }
         pdfView.isHidden = true
         pdfView.setAccessibilityIdentifier("textViewer.pdf")
         pdfView.onChange = { [weak self] in self?.zoomChanged() }
@@ -766,6 +775,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             } else {
                 showBody(.quickLook)
             }
+        case .card:
+            showCard()
         case .folder:
             showMessage(.folder(fileName ?? ""))
         case .tooLarge(let size):
@@ -791,7 +802,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         coloring.recolorAll()
     }
 
-    private enum Body { case text, preview, quickLook, image, pdf, media, message }
+    private enum Body { case text, preview, quickLook, image, pdf, media, message, card }
 
     /// The zoom the next picture opens at: the one the picture before was given, or as a picture opens.
     private var pictureZoom: (ViewerImageView.Fit, CGFloat) {
@@ -815,6 +826,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         scrollView.isHidden = shown != .text
         previewScroll.isHidden = shown != .preview
         message.isHidden = shown != .message
+        card.isHidden = shown != .card
         shownBody = shown
         updateFilmstripShown()
         pictures.stage.isHidden = shown != .image
@@ -859,6 +871,32 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         updateFullScreenBars()
         refreshChrome()
+    }
+
+    // MARK: The card
+
+    /// The file shown is a card's: its kind, or nil for any other file.
+    var shownCard: ViewerCard? {
+        guard shownBody == .card, let file, case .card(let kind) = file.content else { return nil }
+        return kind
+    }
+
+    private func showCard() {
+        guard let file, case .card(let kind) = file.content else { return }
+        card.show(name: fileName ?? "", facts: file.cardFacts, unavailable: cardUnavailable(kind))
+        showBody(.card)
+    }
+
+    /// Whether the card's button can run, as the window's state changed (an operation began or ended).
+    func refreshCardAvailability() {
+        guard let kind = shownCard else { return }
+        card.setAvailability(cardUnavailable(kind))
+    }
+
+    private func pressedCardButton() {
+        guard let kind = shownCard, let path else { return }
+        guard cardUnavailable(kind) == nil else { return NSSound.beep() }
+        onCardAction(kind, path)
     }
 
     private func showMessage(_ kind: ViewerMessageView.Kind) {
@@ -1723,6 +1761,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewScroll.backgroundColor = NSColor(theme.background)
         message.theme = theme
         pictures.stage.background = pictureBackground.color
+        card.background = pictureBackground.color
         updateFilmstripShown()
         coloring.theme = theme
         if !previewScroll.isHidden { renderPreview() }
@@ -1803,6 +1842,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             }
             if let percent = zoomPercent { parts.append("\(percent)%") }
             parts.append(SizeText.size(file.size))
+        } else if let file, case .card = file.content, let size = file.cardFacts?.size {
+            parts.append(SizeText.size(size))
         }
         let status = parts.joined(separator: " · ")
         if status != lastStatus {
@@ -1884,7 +1925,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let bodyHeight = max(0, bounds.height - top - strip)
         body.frame = NSRect(x: 0, y: top, width: bounds.width, height: bodyHeight)
         filmstrip.frame = NSRect(x: 0, y: top + bodyHeight, width: bounds.width, height: FilmstripView.height)
-        for child in [scrollView, previewScroll, message, quickLook, pdfView, pictures.stage, mediaView] as [NSView] {
+        for child in [scrollView, previewScroll, message, quickLook, pdfView, pictures.stage, mediaView, card]
+            as [NSView]
+        {
             child.frame = body.bounds
         }
         scrollView.tile()

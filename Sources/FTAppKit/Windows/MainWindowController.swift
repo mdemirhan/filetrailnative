@@ -1943,6 +1943,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// File ▸ Open, ⌘O and the toolbar's Open (`openPaths`): opens the items.
     @objc func openSelection(_ sender: Any?) {
+        if let path = fileInPlaceToOpen { return openFileShown(path) }
         perform(OpenItems.openPlan(commandEntries, limit: preferences.openItemLimit))
     }
 
@@ -2068,7 +2069,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func notify(_ change: ExplorerWindowChange) {
         // A viewer's Follow applies while the other of two panes shows a folder.
         if change == .panels || change == .commands {
-            for pane in panes { pane.viewer?.refreshFollow() }
+            for pane in panes {
+                pane.viewer?.refreshFollow()
+                pane.viewer?.refreshCardAvailability()
+            }
         }
         // The tree marks the folders of both panes while there are two.
         let folderChanged = change == .folder || change == .otherPane(.folder)

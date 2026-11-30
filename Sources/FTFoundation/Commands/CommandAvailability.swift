@@ -23,6 +23,10 @@ public enum EntryKind: String, Codable, CaseIterable, Sendable, Hashable {
     /// A file, or a link to one.
     public var isEditableFile: Bool { self == .file || self == .symlinkFile }
 
+    /// What the viewer has a stop for: a file, an app or another package, a link to a file, or an alias not known to
+    /// lead to a folder. Folders are passed over.
+    public var isViewerFile: Bool { isEditableFile || self == .bundle || self == .alias }
+
     /// A link to a folder is not measured, and the folder it points to is not counted twice.
     public var isFolderSizeEligible: Bool { self == .directory || self == .bundle }
 
@@ -439,6 +443,10 @@ public enum CommandAvailability {
         }
         // Move to Trash and Remove All Tags (and a tag key, which the palette lists as Remove All Tags is) act on the
         // file shown in place, as long as it is one of the folder's.
+        // Open opens the file a pane shows, whatever the list selects under it.
+        if context.paneShowsFile, command == .openSelection {
+            return context.shortcutContext.focusedPane != .tree
+        }
         if context.paneShowsFile, command == .trashSelection || command == .removeAllTags {
             return context.fileShownCanGoToTrash
         }
@@ -578,10 +586,16 @@ public enum CommandAvailability {
         case .quickLookSelection:
             return context.selectedEntry != nil
         case .viewFile:
-            // One file of the list.
-            guard focusedPane != .tree, selectedCount == 1 else { return false }
-            return entry(at: context.selectedPathsInViewOrder.first, in: context.activeContentEntries)?.kind
-                .isEditableFile ?? false
+            // A file of the list, or several items with a file among them, which the viewer steps through.
+            guard focusedPane != .tree, selectedCount > 0 else { return false }
+            if selectedCount == 1 {
+                return entry(at: context.selectedPathsInViewOrder.first, in: context.activeContentEntries)?.kind
+                    .isViewerFile ?? false
+            }
+            let selected = Set(context.selectedPathsInViewOrder.map(DiskPath.init))
+            return context.activeContentEntries.contains {
+                $0.kind.isViewerFile && selected.contains(DiskPath($0.path))
+            }
         case .deselectAll:
             return selectedCount > 0
         case .invertSelection:

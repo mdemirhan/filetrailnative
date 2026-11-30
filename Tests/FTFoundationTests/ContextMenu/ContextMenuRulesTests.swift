@@ -405,13 +405,15 @@ struct ContextMenuRulesTests {
         #expect(ContextMenuItems.visibleItems(surface: .background, hidden: Set(ContextMenuActionID.allCases)).isEmpty)
     }
 
-    // The file a pane shows has the list's items for what is done to the file itself: Copy Image for a picture, the
-    // tags, and nothing that would put a copy in the Trash or the file there again for one shown from the Trash.
+    // The file a pane shows has the list's items for what is done to the file itself: Open first, Copy Image for a
+    // picture, the tags, and nothing that would put a copy in the Trash or the file there again for one shown from the
+    // Trash.
     @Test func theFileShownHasTheListsItemsForTheFileItself() {
         let picture = subject(.viewer, [("/Users/me/Pictures/a.jpg", .file)])
         #expect(
             labels(picture, world()) == [
-                "Open With", "Reveal in Folder", "Copy", "Copy Image", "Copy Path", "Tags…", "Rename", "Duplicate",
+                "Open", "Open With", "Reveal in Folder", "Copy", "Copy Image", "Copy Path", "Tags…", "Rename",
+                "Duplicate",
                 "Move to Trash", "Rotate Left", "Rotate Right", "Share…", "Get Info",
             ])
         #expect(labels(subject(.viewer, [("/a/b.txt", .file)]), world()).contains("Copy Text"))

@@ -12,6 +12,8 @@ struct ViewerFile: @unchecked Sendable {
         case text(String, TextFormat, TextLanguage, Indentation?)
         /// Not text: Quick Look shows it.
         case other
+        /// What the viewer doesn't show the content of (`ViewerContent`): a card for it, with one button.
+        case card(ViewerCard)
         case folder
         /// Text, but more than the viewer reads.
         case tooLarge(Int64)
@@ -34,6 +36,8 @@ struct ViewerFile: @unchecked Sendable {
     var isPresentation = false
     /// The file as what it is, to find it again where it is moved or renamed; nil for one that can't be read.
     var identity: ViewerFileIdentity?
+    /// What a card says of the file, read with it.
+    var cardFacts: ViewerCardFacts?
 
     /// A file up to this size is shown and can be edited.
     static let viewLimit: Int64 = 50 * 1024 * 1024
@@ -77,7 +81,20 @@ struct ViewerFile: @unchecked Sendable {
             ViewerFile(path: path, content: content, modified: modified, size: size, identity: identity)
         }
         guard let values else { return file(.unreadable("The file can’t be read.")) }
-        if values.isDirectory == true { return file(values.isPackage == true ? .other : .folder) }
+        let isPackage = values.isDirectory == true && values.isPackage == true
+        if values.isDirectory == true, !isPackage { return file(.folder) }
+        func card(_ kind: ViewerCard) -> ViewerFile {
+            var made = file(.card(kind))
+            made.cardFacts = ViewerCardFacts.read(kind, shownPath: shownPath, original: path, size: values.fileSize)
+            return made
+        }
+        // A link or an alias whose original isn't shown is a card of its own, which shows the original.
+        let isLink =
+            (try? DiskPath(shownPath).url(isDirectory: false).resourceValues(forKeys: [.isSymbolicLinkKey]))?
+            .isSymbolicLink == true || Links.isFinderAlias(shownPath)
+        let verdict = ViewerContent.of(name: NodePath.basename(path), isPackage: isPackage)
+        if case .card(let kind) = verdict { return card(isLink ? .link : kind) }
+        if isPackage { return file(.other) }
         // A name the viewer knows is read as text, whatever the system takes it for: `.ts` is a video to it.
         let named = TextLanguage.detect(fileName: NodePath.basename(path)) != .plainText
         if !named, let type = values.contentType, !type.conforms(to: .text) || type.conforms(to: .rtf),
@@ -100,7 +117,8 @@ struct ViewerFile: @unchecked Sendable {
                     defer { try? handle.close() }
                     return try? handle.read(upToCount: TextDecoding.sniffLength)
                 }
-            return file(prefix.map(TextDecoding.looksLikeText) == true ? .tooLarge(size) : .other)
+            if prefix.map(TextDecoding.looksLikeText) == true { return file(.tooLarge(size)) }
+            return verdict == .showsIfText ? card(isLink ? .link : .other) : file(.other)
         }
         let data: Data
         do {
@@ -108,7 +126,10 @@ struct ViewerFile: @unchecked Sendable {
         } catch {
             return file(.unreadable("The file can’t be read. \(error.localizedDescription)"))
         }
-        guard let (text, format) = TextDecoding.decode(data) else { return file(.other) }
+        // A file of a kind the rule doesn't know is shown only when it holds text.
+        guard let (text, format) = TextDecoding.decode(data) else {
+            return verdict == .showsIfText ? card(isLink ? .link : .other) : file(.other)
+        }
         let firstLine = text.prefix(200).split(separator: "\n", maxSplits: 1).first.map(String.init)
         let language = TextLanguage.detect(fileName: NodePath.basename(path), firstLine: firstLine)
         return file(.text(text, format, language, TextDecoding.indentation(of: text)))
@@ -173,5 +194,85 @@ struct ViewerFileIdentity: Sendable {
         else { return nil }
         let onDisk = path.asOnDisk()
         return access(onDisk.string, F_OK) == 0 ? onDisk.string : nil
+    }
+}
+
+/// What a card says of a file (`ViewerCardView`), read with it, off the main actor: the icon the app draws for it,
+/// its kind, size and date, the app its button opens it with, and the line its kind has. Unchecked for the icon, made
+/// off the main actor and only drawn on it.
+struct ViewerCardFacts: @unchecked Sendable {
+    var card: ViewerCard
+    var icon: NSImage?
+    var kind: String?
+    /// Nil for a package, whose size is that of everything in it, worked out only when asked (Calculate Size).
+    var size: Int64?
+    var modified: Date?
+    /// The app the button opens it with: its default app, or for a web link the browser.
+    var appName: String?
+    /// An app's version, where a link leads, a web link's address.
+    var extra: String?
+
+    var buttonTitle: String { card.buttonTitle(appName: appName) }
+
+    /// `shownPath`: the item shown, a link itself for a link; `original`: what it leads to, the item itself otherwise.
+    static func read(_ card: ViewerCard, shownPath: String, original: String, size: Int?) -> ViewerCardFacts {
+        let shown = DiskPath(shownPath).url(isDirectory: false)
+        let values = try? shown.resourceValues(forKeys: [
+            .localizedTypeDescriptionKey, .contentModificationDateKey, .fileSizeKey, .isPackageKey,
+        ])
+        var facts = ViewerCardFacts(
+            card: card, icon: WorkspaceIconSource().icon(atPath: shownPath), kind: values?.localizedTypeDescription,
+            size: values?.isPackage == true ? nil : Int64(values?.fileSize ?? size ?? 0),
+            modified: values?.contentModificationDate)
+        let originalURL = DiskPath(original).url(isDirectory: false)
+        switch card {
+        case .app:
+            facts.extra = ViewerCard.extraLine(
+                card, version: Bundle(url: originalURL)?.infoDictionary?["CFBundleShortVersionString"] as? String,
+                original: nil, address: nil)
+        case .link:
+            facts.extra = ViewerCard.extraLine(card, version: nil, original: original, address: nil)
+        case .webLink:
+            facts.appName = URL(string: "https://www.apple.com").flatMap(appName(toOpen:))
+            facts.extra = ViewerCard.extraLine(
+                card, version: nil, original: nil, address: WebLinkFile.address(in: originalURL))
+        case .installer, .other:
+            facts.appName = appName(toOpen: originalURL)
+        case .archive, .diskImage:
+            break
+        }
+        return facts
+    }
+
+    /// The name of the app macOS opens `url` in, as Finder writes it, without ".app".
+    private static func appName(toOpen url: URL) -> String? {
+        guard let app = NSWorkspace.shared.urlForApplication(toOpen: url) else { return nil }
+        let name = FileManager.default.displayName(atPath: app.path)
+        return name.lowercased().hasSuffix(".app") ? String(name.dropLast(4)) : name
+    }
+}
+
+/// The address a web link file holds: Safari's `.webloc` and the older `.inetloc` are property lists with a `URL`,
+/// Windows' `.url` an INI file with a `URL=` line.
+enum WebLinkFile {
+    static func address(in url: URL) -> String? {
+        guard let data = try? Data(contentsOf: url), data.count < 1024 * 1024 else { return nil }
+        return address(in: data)
+    }
+
+    static func address(in data: Data) -> String? {
+        if let list = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+            let address = list["URL"] as? String
+        {
+            return address
+        }
+        guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
+            return nil
+        }
+        for line in text.split(whereSeparator: \.isNewline) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.lowercased().hasPrefix("url=") { return String(trimmed.dropFirst(4)) }
+        }
+        return nil
     }
 }

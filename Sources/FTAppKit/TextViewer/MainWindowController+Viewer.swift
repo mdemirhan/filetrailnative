@@ -495,7 +495,7 @@ extension MainWindowController {
     /// The one file `pane` selects, when it is one a viewer shows.
     private func selectedFile(of pane: BrowserPane) -> String? {
         guard pane.content.selection.paths.count == 1, let path = leadPath(of: pane),
-            let entry = pane.content.listedEntry(at: path), AliasOriginals.shared.commandKind(entry).isEditableFile
+            let entry = pane.content.listedEntry(at: path), AliasOriginals.shared.commandKind(entry).isViewerFile
         else { return nil }
         return path
     }
@@ -577,6 +577,59 @@ extension MainWindowController {
         // The keyboard goes to the folder it follows, whose arrows now step it.
         if wasInPlace, let source = followedPane { focusPane(source) }
         commandsChanged()
+    }
+
+    // MARK: The card
+
+    /// The card's button, on the file it shows: what the command it names does. Extract takes the archive apart
+    /// beside it, as File ▸ Extract does; Show Original selects the original in its folder, the viewer in place giving
+    /// way to the list first; the rest open the file
+    /// as ⌘O does (an app launches, a disk image is mounted, a web link opens in the browser, any other file in its
+    /// app).
+    func runCardAction(_ card: ViewerCard, on path: String) {
+        switch card {
+        case .archive:
+            guard let actions = writeActions, !actions.refuseWhileBusy(.operation(.extract)) else { return }
+            Task { _ = await actions.extract([path]) }
+        case .link:
+            // The original is selected in a list: in place, the viewer gives way to its own list first, as Reveal in
+            // Folder does; beside a list, in that list.
+            let pane = activePane
+            guard let viewer = pane.viewer else { return showOriginal(of: path) }
+            if viewer.mode == .inPlace {
+                Task { [weak self] in
+                    guard let self, await self.closeViewer(in: pane) else { return }
+                    self.showOriginal(of: path)
+                }
+            } else if let list = panes.first(where: { $0 !== pane }) {
+                activate(list)
+                showOriginal(of: path)
+            }
+        case .app, .diskImage, .installer, .webLink, .other:
+            openFileShown(path)
+        }
+    }
+
+    /// Why the card's button can't run now: Extract while another file operation runs, as the menus dim it then.
+    func cardActionUnavailable(_ card: ViewerCard) -> String? {
+        guard card == .archive, isWriteLocked else { return nil }
+        return "Extract waits until the file operation running now ends."
+    }
+
+    /// ⌘O, the card's button and the viewer's Open, on the file a pane shows: it opens as the list opens it.
+    func openFileShown(_ path: String) {
+        let listed = panes.lazy.compactMap { $0.content.listedEntry(at: path) }.first
+        let entry =
+            listed.map { CommandEntry(path: $0.path, kind: AliasOriginals.shared.commandKind($0)) }
+            ?? CommandEntry(path: path, kind: Self.isFile(path) ? .file : .bundle)
+        perform(OpenItems.openPlan([entry], limit: preferences.openItemLimit))
+    }
+
+    /// The file ⌘O opens while the active pane shows one: the file shown, or Compare's candidate, whatever the list
+    /// selects under it (several items, while the viewer steps through them).
+    var fileInPlaceToOpen: String? {
+        guard let viewer = activePane.viewer, viewer.gone == nil else { return nil }
+        return viewer.targetPath
     }
 
     // MARK: Making and closing
@@ -692,6 +745,8 @@ extension MainWindowController {
             guard let self, let pane, let viewer, pane.viewer === viewer else { return own }
             return self.contextMenus.viewerMenu(for: path, adding: own, viewer: viewer, in: pane)
         }
+        viewer.onCardAction = { [weak self] card, path in self?.runCardAction(card, on: path) }
+        viewer.cardUnavailable = { [weak self] card in self?.cardActionUnavailable(card) }
         viewer.tagsOf = { [weak self, weak pane] path in
             guard let self, let pane else { return ([], []) }
             return self.tags(of: path, in: pane)
@@ -1072,6 +1127,6 @@ final class ViewerFolderFiles {
 }
 
 extension FTFileSystem.EntryKind {
-    /// A file, or a link to one: what Open in Viewer shows.
-    var isViewableFile: Bool { self == .file || self == .symlinkFile }
+    /// A file, an app or another package, or a link to a file: a stop of the viewer's steps, which pass folders over.
+    var isViewableFile: Bool { self == .file || self == .symlinkFile || self == .bundle }
 }

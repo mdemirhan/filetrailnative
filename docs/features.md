@@ -186,6 +186,8 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   the code inside a web page, a Vue or Svelte file or a Markdown code block is colored as its own language;
   in Read the arrows glide the text as a web page's do.
   It's a step of Back and Forward, so Back returns to the folder with the file selected, and → and ← (or the viewer's bar) step to the next and previous file, whatever its kind.
+- **A card for what the viewer has nothing to show of**: an app, an installer, a disk image, an archive, a web link or an alias shows its icon, name, kind, size and date, a line of its own (an app's version, a web link's address, where an alias leads) and one button: Open, Open with Installer, Mount, Extract, Open in your browser or Show Original.
+  Stepping never skips a file, and Open, at the top of the viewer's right-click menu, and ⌘O open the file shown.
 - **Open in Other Pane (⌥⌘↓ or ⌥⌘E)** on a file shows it in the other pane, which then follows the list as you move through it: text with colors, Markdown as it reads, pictures and other files as Quick Look shows them.
   It keeps following while you edit, and asks to save before it moves on.
   A tab view can keep it, and your tabs come back with it and the file it showed when File Trail opens again.

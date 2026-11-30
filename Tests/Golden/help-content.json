@@ -1395,6 +1395,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -2828,6 +2829,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -3896,6 +3898,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -5001,6 +5004,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -6065,6 +6069,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -7145,6 +7150,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -8210,6 +8216,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -9306,6 +9313,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -10415,6 +10423,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -11499,6 +11508,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -12606,6 +12616,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -13744,6 +13755,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -14839,6 +14851,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -15939,6 +15952,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
@@ -17380,6 +17394,7 @@
               "topic": "files",
               "rows": [
                 ["Opening", "Double-click a file"],
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Drag"],
                 ["Copying and moving", "Same name"],
                 ["Archives", "Extract To"],
