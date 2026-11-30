@@ -267,6 +267,163 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        /// Waits until `previews` has `count` entries, after files went in or out.
+        private func entries(_ previews: PreviewsViewController, _ tab: MainWindowController, _ count: Int) async
+            -> Bool
+        {
+            await waitUntil { tab.content.entries.count == count && previews.places.itemCount == count }
+        }
+
+        // Files put in and taken out while rows wait leave no row waiting for a file it no longer is, and none for good.
+        @Test func filesPutInOrTakenOutWhileRowsWaitLeaveNothingWaiting() async throws {
+            let wait = PreviewsViewController.lateAfter
+            PreviewsViewController.lateAfter = 30
+            let gate = FactsGate()
+            defer {
+                gate.releaseAll()
+                PreviewsViewController.readFactsForTests = nil
+                PreviewsViewController.lateAfter = wait
+            }
+            let harness = try ExplorerHarness.windowless()
+            let (tab, _, previews, names) = try await open(harness, gate, count: 20, named: "Churn")
+            #expect(previews.isSettling)
+            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            try writePicture(folder.appendingPathComponent("004a.png"), width: 600, height: 400)
+            try FileManager.default.removeItem(at: folder.appendingPathComponent(names[19]))
+            try FileManager.default.removeItem(at: folder.appendingPathComponent(names[10]))
+            // Read again, as the folder's watch would: the files go in and out in place.
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await entries(previews, tab, 19))
+            gate.releaseAll()
+            #expect(await waitUntil { !previews.isSettling && previews.shownEnd == 19 })
+            await harness.close()
+        }
+
+        // From Grid to Rows while the folder is being read: the rows wait for the shapes still to come, and show once
+        // they do.
+        @Test func gridToRowsWhileReadingShowsTheRowsOnceRead() async throws {
+            let gate = FactsGate()
+            defer {
+                gate.releaseAll()
+                PreviewsViewController.readFactsForTests = nil
+            }
+            let harness = try ExplorerHarness.windowless()
+            let (tab, _, previews, names) = try await open(
+                harness, gate, count: 24, named: "GridThenRows", layout: .grid)
+            gate.release(Array(names.prefix(6)))
+            tab.perform(.viewAsPreviewRows)
+            #expect(previews.isSettling)
+            gate.releaseAll()
+            #expect(await waitUntil { !previews.isSettling && previews.shownEnd == 24 })
+            await harness.close()
+        }
+
+        /// The first item of the second row, laid out with `aspect` for the rest and nothing known of it.
+        private func firstOfSecondRow(_ previews: PreviewsViewController, count: Int, aspect: Double) -> Int? {
+            let places = previews.places
+            for candidate in 1..<count {
+                var aspects = [Double?](repeating: aspect, count: count)
+                aspects[candidate] = nil
+                let laid = PreviewPlaces(metrics: previews.metrics, width: places.width, aspects: aspects)
+                if laid.rows.first?.items.upperBound == candidate { return candidate }
+            }
+            return nil
+        }
+
+        // The picture a row shown looked at (the first of the first row hidden) takes a shape that comes for it in its
+        // own row: the row shown doesn't move.
+        @Test func theRowShownDoesntMoveForThePictureItLookedAt() async throws {
+            let wait = PreviewsViewController.lateAfter
+            PreviewsViewController.lateAfter = 30
+            let gate = FactsGate()
+            defer {
+                gate.releaseAll()
+                PreviewsViewController.readFactsForTests = nil
+                PreviewsViewController.lateAfter = wait
+            }
+            let harness = try ExplorerHarness.windowless()
+            let (_, _, previews, names) = try await open(
+                harness, gate, count: 16, named: "LookedAt", unreadable: Set(0..<16)
+            ) { _ in (600, 400) }
+            let looked = try #require(firstOfSecondRow(previews, count: 16, aspect: 1.5))
+            // Its header says no shape: its preview gives one later, as a document's does.
+            gate.answers[names[looked]] = PreviewFacts.Found.none
+            gate.release(Array(names.prefix(looked + 1)))
+            #expect(await waitUntil { previews.shownEnd == looked })
+            let shown = places(previews, 0..<looked)
+            let key = DiskPath(previews.entries[looked].path)
+            previews.pictureShapeKnown(of: key, size: NSSize(width: 200, height: 400))
+            #expect(await waitUntil { previews.places.aspect(ofItem: looked) == 0.5 })
+            #expect(places(previews, 0..<looked) == shown)
+            await harness.close()
+        }
+
+        // A picture put in a folder shown in Rows is laid out by its shape, wide as it is, with the rows after it.
+        @Test func aWidePicturePutInIsLaidOutByItsShape() async throws {
+            let gate = FactsGate()
+            gate.releaseAll()
+            defer { PreviewsViewController.readFactsForTests = nil }
+            let harness = try ExplorerHarness.windowless()
+            let (tab, _, previews, _) = try await open(harness, gate, count: 8, named: "PutIn") { _ in (400, 400) }
+            #expect(await waitUntil { !previews.isSettling })
+            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            try writePicture(folder.appendingPathComponent("001a.png"), width: 900, height: 300)
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await entries(previews, tab, 9))
+            func ratio() -> Double {
+                let places = previews.places
+                guard let place = places.place(ofItem: 2), let row = places.row(ofItem: 2) else { return 0 }
+                return place.width / places.rows[row].pictureHeight
+            }
+            #expect(await waitUntil { ratio() > 2.5 })
+            await harness.close()
+        }
+
+        // Below the screen nothing seen moves: a shape that comes there is laid out as a new layout would, not left in
+        // a place of another shape.
+        @Test func aShapeBelowTheScreenIsLaidOutByIt() async throws {
+            let gate = FactsGate()
+            gate.releaseAll()
+            defer { PreviewsViewController.readFactsForTests = nil }
+            let harness = try ExplorerHarness.windowless()
+            let (_, _, previews, names) = try await open(
+                harness, gate, count: 150, named: "Below", unreadable: Set(0..<150)
+            ) { _ in (400, 400) }
+            for name in names { gate.answers[name] = PreviewFacts.Found.none }
+            #expect(await waitUntil { !previews.isSettling })
+            let far = 140
+            let key = DiskPath(previews.entries[far].path)
+            previews.pictureShapeKnown(of: key, size: NSSize(width: 900, height: 300))
+            #expect(
+                await waitUntil {
+                    let places = previews.places
+                    guard let place = places.place(ofItem: far), let row = places.row(ofItem: far) else { return false }
+                    return place.width / places.rows[row].pictureHeight > 2.5
+                })
+            await harness.close()
+        }
+
+        // Every reader held (a share that stopped answering): the first row waiting on screen shows anyway, the files
+        // not read yet as squares, rather than waiting for good.
+        @Test func everyReaderHeldShowsTheFirstRowAnyway() async throws {
+            let wait = PreviewsViewController.lateAfter
+            PreviewsViewController.lateAfter = 0.2
+            let gate = FactsGate()
+            defer {
+                gate.releaseAll()
+                PreviewsViewController.readFactsForTests = nil
+                PreviewsViewController.lateAfter = wait
+            }
+            let harness = try ExplorerHarness.windowless()
+            let (_, probe, previews, _) = try await open(
+                harness, gate, count: 12, named: "Held", unreadable: Set(0..<12)
+            ) { _ in (600, 400) }
+            previews.factsReader.stuckAfter = .milliseconds(50)
+            #expect(await waitUntil { previews.shownEnd > 0 })
+            #expect(previews.factsReader.readers == PreviewFactsReading.mostReaders && !shown(probe).isEmpty)
+            await harness.close()
+        }
+
         // Grid's squares don't move with shapes: everything shows at once, nothing read.
         @Test func gridShowsEverythingAtOnce() async throws {
             let gate = FactsGate()

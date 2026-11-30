@@ -5,6 +5,7 @@ import FTFoundation
 import FTTestSupport
 import Foundation
 import Testing
+import os
 
 @testable import FTFileSystem
 
@@ -124,5 +125,46 @@ import Testing
         _ = store.load(folder: "/p")
         let date = try #require(url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
         #expect(date.timeIntervalSinceNow > -60)
+    }
+
+    // Whether a folder is kept is asked each time it is written: the same path on a volume encrypted since keeps
+    // nothing more.
+    @Test func aFolderWhoseVolumeIsEncryptedSinceKeepsNothingMore() throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let encrypted = OSAllocatedUnfairLock(initialState: false)
+        let store = PreviewFactsDiskStore(
+            directory: DiskPath(directory.url.appending(path: "facts").path), ownVolume: "own",
+            encrypted: { _ in encrypted.withLock { $0 } })
+        store.record(folder: "/Volumes/Disk/Photos", name: "a.jpg", .init(stamp: stamp, found: .facts(facts)))
+        store.flush()
+        #expect(store.load(folder: "/Volumes/Disk/Photos").count == 1)
+        encrypted.withLock { $0 = true }
+        store.record(folder: "/Volumes/Disk/Photos", name: "b.jpg", .init(stamp: stamp, found: .facts(facts)))
+        store.flush()
+        #expect(store.load(folder: "/Volumes/Disk/Photos").isEmpty)
+    }
+
+    // A folder's facts are written once they stop coming for a moment, not while they keep coming: a large folder read
+    // over a share isn't written again and again.
+    @Test func factsAreWrittenOnceTheyStopComing() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let store = PreviewFactsDiskStore(
+            directory: DiskPath(directory.url.appending(path: "facts").path), ownVolume: "own",
+            encrypted: { _ in false }, writeAfter: 2, writeWithin: 30)
+        let file = store.fileURL(folder: "/p")
+        for number in 0..<8 {
+            store.record(folder: "/p", name: "\(number).jpg", .init(stamp: stamp, found: .facts(facts)))
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        // Still coming a moment ago: not written yet.
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        let deadline = Date(timeIntervalSinceNow: 30)
+        while !FileManager.default.fileExists(atPath: file.path), Date() < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        #expect(store.load(folder: "/p").count == 8)
     }
 }

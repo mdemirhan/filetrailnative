@@ -253,6 +253,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let names = (0..<60).map { String(format: "%02d.png", $0) }
             let (tab, probe, previews) = try await openPictures(harness, names, width: 300, height: 200, shown: 2)
+            // Once the rows have settled: while they wait, the items on screen not shown yet are asked for too.
+            #expect(await waitUntil { !previews.isSettling })
             let clip = previews.scroll.contentView.bounds
             let shown = previews.items(in: clip, viewport: clip.size)
             let paths = try names.map { try path(tab, $0) }

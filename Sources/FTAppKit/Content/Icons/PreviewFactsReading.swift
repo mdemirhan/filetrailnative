@@ -90,12 +90,13 @@ final class PreviewFactsCache {
     func removeAll() { kept.removeAll() }
 }
 
-/// Reads the facts of a pane's pictures one file after another, off the main thread at low priority and outside
-/// Swift's shared pool (`BlockingWork`), as a disk may stop answering, and tells the pane what it read every tenth of a
-/// second, and as soon as the files to read first are read. A new list to read takes the place of what was left of the
-/// last, so what is read is always the folder on screen's; the files to read first (those in view, as the pane
-/// scrolls) go before the rest of it; `pause` holds the list where it is while the pane is out of sight, and `stop`
-/// ends it.
+/// Reads the facts of a pane's pictures, off the main thread and outside Swift's shared pool (`BlockingWork`), as a
+/// disk may stop answering. A list is looked up first in the facts kept on disk (`PreviewFactsDiskStore`), then read
+/// one file after another by one reader; another goes on with the list, up to four, when a file holds every reader past
+/// `stuckAfter`, and what was read before it is told at once. The files to read first (those in view, as the pane
+/// scrolls) go before the rest, at the pictures' priority, and are told a frame's worth at a time; the rest at a low
+/// priority, told every tenth of a second. A new list takes the place of what was left of the last, so what is read is
+/// always the folder on screen's; `pause` holds the list where it is while the pane is out of sight, and `stop` ends it.
 @MainActor
 final class PreviewFactsReading {
     struct Wanted: Sendable {
@@ -274,6 +275,12 @@ final class PreviewFactsReading {
 
     /// The files whose reads have taken longer than `limit` so far: a disk or a share slow to answer for them.
     func stuckFiles(longerThan limit: Duration) -> Set<DiskPath> { queue.stuck(longerThan: limit) }
+
+    /// Whether every reader it may have is held by a file past `stuckAfter`: the files not read yet won't be until one
+    /// comes back.
+    var isHeld: Bool {
+        tasks.count >= Self.mostReaders && queue.allStuck(longerThan: stuckAfter, readers: tasks.count)
+    }
     /// Where the reading is, and how many batches it told: for a test that waited too long to say where it stopped.
     private(set) var stage = "not started"
     private var batchesTold = 0
@@ -358,8 +365,11 @@ final class PreviewFactsReading {
     private func start() {
         guard tasks.isEmpty, queue.hasMore(queue.generation) else { return }
         addReader()
-        watchForStuckReads()
+        if !watching { watchForStuckReads() }
     }
+
+    /// Whether the watch for stuck reads goes on: one at a time.
+    private var watching = false
 
     private func addReader() {
         let queue = self.queue
@@ -398,10 +408,15 @@ final class PreviewFactsReading {
 
     /// While it reads, looks every tenth of a second whether one file holds every reader: then another goes on.
     private func watchForStuckReads() {
-        let generation = queue.generation
+        watching = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, !self.tasks.isEmpty, self.queue.generation == generation else { return }
+                guard let self else { return }
+                let generation = self.queue.generation
+                guard !self.tasks.isEmpty else {
+                    self.watching = false
+                    return
+                }
                 if self.queue.allStuck(longerThan: self.stuckAfter, readers: self.tasks.count) {
                     // What the stuck readers read before the file that holds them is told now, not after it.
                     self.keep(self.queue.takeRead(), record: true)

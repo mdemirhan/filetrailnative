@@ -95,12 +95,13 @@ import Testing
         // Asked while the first file is being read: those first.
         reading.readFirst(wanted([all[200], all[201], all[0]]))
         reads.letGo()
-        // Told in a batch that ends with them, without the rest of the list after them. (The file being read when
-        // they were asked may have been told alone before them, its tenth of a second gone while its read was held.)
+        // Told as soon as they are read, before any of the rest of the list: in the batch they end, or a frame's
+        // worth at a time when the machine is busy. (The file being read when they were asked may come before them.)
         #expect(await waitUntil { told.all.contains(all[201]) })
-        let batch = try #require(told.batches.first { $0.contains(all[200]) })
-        #expect(batch.suffix(2) == [all[200], all[201]])
-        #expect(batch.allSatisfy { [all[0], all[200], all[201]].contains($0) })
+        let first = Array(told.all.prefix { $0 != all[201] }) + [all[201]]
+        #expect(first.filter { $0 != all[0] } == [all[200], all[201]])
+        let batch = try #require(told.batches.first { $0.contains(all[201]) })
+        #expect(batch.last == all[201])
         #expect(await waitUntil { !reading.isReading })
         #expect(Array(reads.read.prefix(3)) == ["/f/" + all[0], "/f/" + all[200], "/f/" + all[201]])
         #expect(told.all.count == 300 && Set(told.all).count == 300)

@@ -151,6 +151,8 @@ final class PreviewsViewController: IconViewController {
         // The previews on screen keep their pictures, drawn at each size on the way, and are asked for at the new one
         // once the slider or the pinch rests, rather than made again at every step.
         if resized { sharpenOnceTheSizeRests() }
+        // From Grid to Rows while shapes are still to come: the rows wait for them now.
+        watchFront()
         return true
     }
 
@@ -186,7 +188,8 @@ final class PreviewsViewController: IconViewController {
         let grouped = groups.isEmpty ? nil : groups.map(\.range.count)
         let made = PreviewPlaces(metrics: metrics, width: Double(width), aspects: aspects, groupCounts: grouped)
         placesCache = (key, made)
-        // Made with every shape known.
+        // Made with every shape known: the rows stop waiting for those read and not yet placed.
+        waiting.subtract(unplacedShapes)
         unplacedShapes = IndexSet()
         return made
     }
@@ -223,7 +226,7 @@ final class PreviewsViewController: IconViewController {
         }
         // In Rows a picture fills a place of its own shape; one that came late into another, or beyond the shapes Rows
         // lays out, is drawn whole inside it.
-        let fills = metrics.layout == .rows && places.picture(ofItem: index) == room
+        let fills = metrics.layout == .rows && room == places.pictureRoom(ofItem: index)
         let facts = PreviewFactsCache.shared.facts(of: key, entry) ?? nil
         let details =
             metrics.caption == .details
@@ -290,11 +293,14 @@ final class PreviewsViewController: IconViewController {
                     if kind == .picture { found[slot].pictures += 1 }
                     switch cache.known(key, entry) {
                     case .read(let facts): aspect = facts?.aspect
-                    case .inCloudOnly, .unknown:
+                    case .inCloudOnly:
+                        // In iCloud only, it has no shape to come for now: its row doesn't wait for it.
                         let stamp = PreviewFactsCache.Stamp(entry)
                         wanted.append((index, .init(key: key, path: entry.path, stamp: stamp)))
-                        // A file in iCloud only has no shape to come for now: its row doesn't wait for it.
-                        if case .unknown = cache.known(key, entry) { waits.insert(index) }
+                    case .unknown:
+                        let stamp = PreviewFactsCache.Stamp(entry)
+                        wanted.append((index, .init(key: key, path: entry.path, stamp: stamp)))
+                        waits.insert(index)
                     }
                 }
             }
@@ -326,6 +332,9 @@ final class PreviewsViewController: IconViewController {
     /// folder never seen), when they show laid out with the shapes known and move as the rest come, as they did.
     private var settles = true
     private var frontWatched = false
+    /// Files put in or changed in place since the folder was listed: their shapes are laid out with the rows after
+    /// them, which their coming moved anyway, rather than in their own row alone.
+    private var freshKeys = Set<DiskPath>()
     /// How long a file's read may take before the first row waiting on screen shows without its shape: the file is
     /// late, its place a square, and its shape, once it comes, changes its own row alone (`PreviewPlaces.settleLate`).
     /// A file not read yet isn't late: it is behind one that is, and another reader goes on to it (`stuckAfter`).
@@ -343,14 +352,27 @@ final class PreviewsViewController: IconViewController {
     /// Whether rows wait for shapes now.
     var isSettling: Bool { settles && metrics.layout == .rows && !waiting.isEmpty }
 
-    /// Whether the item shows in a settled row, which a shape coming now changes alone.
-    private func showsSettled(_ index: Int) -> Bool {
-        settles && metrics.layout == .rows && index < shownEnd
+    /// Whether a shape that came for the item now changes its own row alone (`settleLate`), rather than laying out
+    /// the rows from its own on: where those would move what shows. That is where the item shows, or is the picture a
+    /// row shown looked at (the first of the first row hidden), and that row is on screen or above it. A file put in
+    /// or changed in place lays the rows out, as its coming moved them already; and below the screen nothing seen
+    /// moves, so a shape there is laid out as a new layout would, not left in a place of another shape.
+    private func takesShapeInItsRow(_ index: Int, key: DiskPath) -> Bool {
+        guard settles, metrics.layout == .rows, !freshKeys.contains(key) else { return false }
+        let places = self.places
+        guard let number = places.row(ofItem: index) else { return false }
+        let row = places.rows[number]
+        let end = shownEnd
+        let looked = index == row.items.lowerBound && number > 0 && places.rows[number - 1].group == row.group
+        guard index < end || (index == end && looked) else { return false }
+        let first = looked ? number - 1 : number
+        return places.rows[first].top < Double(scroll.contentView.bounds.maxY)
     }
 
     /// A new listing: its rows wait for the shapes of `waits`.
     private func startSettling(_ waits: IndexSet) {
         waiting = waits
+        freshKeys = []
         settles = true
         watchFront()
     }
@@ -373,7 +395,7 @@ final class PreviewsViewController: IconViewController {
     /// Every tenth of a second while rows wait: the first row waiting on screen stops waiting for the files whose reads
     /// have taken `lateAfter`, and a pane gone past the rows waiting stops waiting for them.
     private func watchFront() {
-        guard !frontWatched, isSettling else { return }
+        guard !frontWatched, isSettling, mayReadAhead else { return }
         frontWatched = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             MainActor.assumeIsolated {
@@ -393,7 +415,12 @@ final class PreviewsViewController: IconViewController {
         // Below the screen nothing waits on it: it is read before it comes into view.
         guard view.window != nil, clip.height > 0, let place = places.place(ofItem: end), place.y < Double(clip.maxY)
         else { return }
-        let slow = factsReading.stuckFiles(longerThan: .milliseconds(Int(Self.lateAfter * 1000)))
+        // Every reader held (a share that stopped answering): the files not read yet won't be either, so they are late
+        // too; otherwise only the files whose reads are slow.
+        let slow =
+            factsReading.isHeld
+            ? Set(waiting.filter { $0 < keys.count }.map { keys[$0] })
+            : factsReading.stuckFiles(longerThan: .milliseconds(Int(Self.lateAfter * 1000)))
         if !slow.isEmpty { giveUp(at: end, slow: slow) }
     }
 
@@ -402,7 +429,9 @@ final class PreviewsViewController: IconViewController {
     private func giveUp(at end: Int, slow: Set<DiskPath>) {
         guard let number = places.row(ofItem: end) else { return }
         let row = places.rows[number]
-        let late = waiting.filter { $0 >= end && $0 <= row.items.upperBound && slow.contains(keys[$0]) }
+        let late = waiting.filter {
+            $0 >= end && $0 <= row.items.upperBound && $0 < keys.count && slow.contains(keys[$0])
+        }
         guard !late.isEmpty else { return }
         let before = shownEnd
         waiting.subtract(IndexSet(late))
@@ -462,7 +491,7 @@ final class PreviewsViewController: IconViewController {
         }
         learnedShapes[key] = aspect
         aspects[index] = aspect
-        if showsSettled(index) {
+        if takesShapeInItsRow(index, key: key) {
             settleLate([(index, aspect)])
         } else {
             shapesKnown(IndexSet(integer: index))
@@ -491,7 +520,8 @@ final class PreviewsViewController: IconViewController {
             }
             aspects[index] = aspect
             // A row shown keeps its place: the picture takes its shape in it alone.
-            if showsSettled(index) { late.append((index, aspect)) } else { changed.insert(index) }
+            if takesShapeInItsRow(index, key: key) { late.append((index, aspect)) } else { changed.insert(index) }
+            freshKeys.remove(key)
         }
         settleLate(late)
         shapesKnown(changed)
@@ -512,9 +542,13 @@ final class PreviewsViewController: IconViewController {
     private func shapesKnown(_ indices: IndexSet) {
         guard !indices.isEmpty else { return }
         unplacedShapes.formUnion(indices)
-        // Rows wait for these to show: placed at once, out of sight, so the rows show as soon as they settle.
+        // Rows wait for these to show: those within a screen of the view placed at once, out of sight, so the rows show
+        // as soon as they settle; those further away as when nothing waits, so a folder being read doesn't lay itself
+        // out ten times a second for rows no one sees.
         if isSettling {
-            placeShapes(unplacedShapes)
+            let near = unplacedShapes.intersection(IndexSet(integersIn: itemsNearTheScreen))
+            if !near.isEmpty { placeShapes(near) }
+            placeFarShapesLater()
             return
         }
         placeShapesSoon()
@@ -1128,6 +1162,7 @@ final class PreviewsViewController: IconViewController {
         factsReading.resume()
         prefetchSoon()
         if factsToSend { readFactsAhead() }
+        watchFront()
     }
 
     /// Out of sight, its tab in the background: the pages ahead are taken back, and the facts' reading is held where
@@ -1216,11 +1251,15 @@ final class PreviewsViewController: IconViewController {
         var inserted = change.inserted.makeIterator()
         var nextInserted = inserted.next()
         var old = 0
+        // The items whose shapes rows wait for, in their new places: those put in are fresh, laid out with the rows
+        // after them as their shapes come, as they move those rows anyway.
+        var waitsAfter = IndexSet()
         for index in after.indices {
             if index == nextInserted {
                 nextInserted = inserted.next()
                 let entry = after[index]
                 let key = afterKeys[index]
+                freshKeys.insert(key)
                 var aspect = learnedShapes[key]
                 if !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil {
                     switch cache.known(key, entry) {
@@ -1240,14 +1279,18 @@ final class PreviewsViewController: IconViewController {
                 nextRemoved = removed.next()
             }
             shapes.append(aspects[old])
+            if waiting.contains(old) { waitsAfter.insert(index) }
             old += 1
         }
+        let waitingBefore = waiting
         aspects = shapes
+        waiting = waitsAfter.subtracting(unplacedShapesInNewPlaces(change, count: after.count))
         entriesVersion += 1
         placesCache = nil
         unplacedShapes = IndexSet()
         guard super.apply(change) else {
             aspects = aspectsBefore
+            waiting = waitingBefore
             formatCounts = formatsBefore
             entriesVersion += 1
             return false
@@ -1256,6 +1299,31 @@ final class PreviewsViewController: IconViewController {
         if showsFormats != showedFormats { refreshLook() }
         prefetchSoon()
         return true
+    }
+
+    /// The items whose shapes were read and not yet placed, in their places after `change`: the places made anew take
+    /// them, so the rows stop waiting for them.
+    private func unplacedShapesInNewPlaces(_ change: ListChange, count: Int) -> IndexSet {
+        guard !unplacedShapes.isEmpty else { return [] }
+        var placed = IndexSet()
+        var removed = change.removed.makeIterator()
+        var nextRemoved = removed.next()
+        var inserted = change.inserted.makeIterator()
+        var nextInserted = inserted.next()
+        var old = 0
+        for index in 0..<count {
+            if index == nextInserted {
+                nextInserted = inserted.next()
+                continue
+            }
+            while let gone = nextRemoved, gone == old {
+                old += 1
+                nextRemoved = removed.next()
+            }
+            if unplacedShapes.contains(old) { placed.insert(index) }
+            old += 1
+        }
+        return placed
     }
 
     /// Its pages ahead are its own (`prefetchNextPages`).
@@ -1317,6 +1385,8 @@ final class PreviewsViewController: IconViewController {
             guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil,
                 case .unknown = cache.known(key, entry)
             else { continue }
+            // Changed in place (turned, cropped): its new shape is laid out with the rows after it.
+            freshKeys.insert(key)
             wanted.append(.init(key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry)))
         }
         factsReading.add(wanted)
