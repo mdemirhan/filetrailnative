@@ -63,10 +63,10 @@ tr:last-child td{border-bottom:none}
   <h1>File Trail as an image browser</h1>
   <p class="lede">Everything the image-browser work added, now on <code>main</code>: what it does, how fast, the decisions behind it, and a list to try it all. Nothing is pushed.</p>
   <div class="stats">
-    <div class="stat"><b>126</b><span>commits, landed on main</span></div>
-    <div class="stat"><b>6,315</b><span>tests, all passing</span></div>
+    <div class="stat"><b>130</b><span>commits, landed on main</span></div>
+    <div class="stat"><b>6,322</b><span>tests, all passing</span></div>
     <div class="stat"><b>3</b><span>review rounds, every finding fixed or answered</span></div>
-    <div class="stat"><b>2.1.1+dev.126</b><span>release build in Applications</span></div>
+    <div class="stat"><b>2.1.1+dev.128</b><span>release build in Applications</span></div>
   </div>
 </header>
 
@@ -83,6 +83,11 @@ tr:last-child td{border-bottom:none}
   <li><b>Standard renders the RAWs of all three files ahead</b>, not only the next one; the one behind keeps its embedded JPEG. More: six ahead, all rendered, and two behind.</li>
   <li><b>The viewer's bar shows the file's tags</b> after its name: the dots of its coloured tags, then every tag's name ("Green, Keep"), in the secondary colour. It follows tag keys at once, and in Compare it's the candidate's.</li>
   <li><b>A viewer key of +</b> (which Settings records from ⇧=) now works when typed as ⇧=, as ⌘⇧= already ran ⌘+'s command.</li>
+  <li><b>Folder View Options in Previews</b>: the Previews row has the layout and that layout's size, with two lines under it, <b>Captions</b> (what, then where) and <b>Sidecar Files</b>. Folding sidecars was saved with no control before. In Previews the popover is two lines taller.</li>
+  <li><b>Tab View Options, View page</b>: Previews is a group under one checkbox, with Layout, Grid Size, Rows Size, Captions and Sidecar Files. The cut-off "Name Below" pop-up is gone, and the Rows size and sidecars, which it saved without showing, now have controls.</li>
+  <li><b>Tab View Options, Viewer page</b>: <b>Picture Tools</b>, with On or Off for each of Filmstrip, Histogram, Exposure Warnings, Info over Picture and Navigator. A tab view that keeps them gives them to its pane, and an open viewer shows them at once.</li>
+  <li>The line names under a checkbox dim with it while it's unchecked, in both sheets. The sheet shows everything a tab view sets; app-wide settings and the moment's state (selection, scroll, zoom) stay out.</li>
+  <li>The status bar's Sidecar Files is dimmed only over search results, as in the toolbar's view menu, and can be chosen in any folder.</li>
 </ul>
 <h3>Opening files</h3>
 <ul>
@@ -285,6 +290,7 @@ tr:last-child td{border-bottom:none}
   <li>Pictures changed on disk, or renamed while shown, kept the old version or path.</li>
   <li>Move to Trash acted on a file shown from the Trash; a dimmed command's key ran while a file was shown.</li>
   <li>A find in a Word document could find nothing while the page loaded; Quick Look could keep the keyboard on a busy Mac.</li>
+  <li><b>The app tests' process now and then ended early</b>, at status 0 with no summary, about six seconds in. Cause: a test posted an event, which stops the main run loop, and the guard that survives that stop only began with the first test that asked for it. The guard now starts as the test process loads; a new test proves it, and without the fix it ends the process exactly as CI saw.</li>
 </ul>
 </section>
 
@@ -324,7 +330,12 @@ tr:last-child td{border-bottom:none}
       "Copy 5 pictures with their 5 folded sidecars and paste: the report says 10 files",
       "Standard: step through RAWs quickly; the next three land on the RAW rendered",
       "Tag a picture in the viewer: its dot and name appear after the file name at once",
-      "Give a viewer tag key + in Settings (⇧=), then press ⇧= in the viewer: it tags"
+      "Give a viewer tag key + in Settings (⇧=), then press ⇧= in the viewer: it tags",
+      "Previews, ⌘J (Folder View Options): Captions and Sidecar Files lines under Previews; uncheck Previews and they dim",
+      "Folder View Options: choose Fold into Pictures, Save, leave and come back: still folded",
+      "Layout ▸ Save Tab View…, View: the Previews group with Grid Size and Rows Size, nothing cut off",
+      "Save Tab View…, Viewer: check Picture Tools, turn Histogram on, save; apply it in a pane with a picture shown: the histogram appears",
+      "The summary line at the sheet's foot names the picture tools kept"
     ]],
     ["Latest: opening files",[
       "Settings → Files → Opening Files: the grid with Double-click and Return for the file views and Previews",
