@@ -1,0 +1,73 @@
+{
+  "name": "preview-grid",
+  "description": "A folder of photos in Preview Grid, each with its exposure under its name, one selected",
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1000,
+      "height": 625
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "density": "standard",
+        "viewMode": "icons",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false,
+        "previewPointSizes": {
+          "grid": {
+            "standard": 180,
+            "finder": 180
+          },
+          "rows": {
+            "standard": 200,
+            "finder": 200
+          }
+        }
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "select",
+      "names": [
+        "Arrabida coast.jpg"
+      ]
+    },
+    {
+      "step": "command",
+      "id": "viewAsPreviewGrid"
+    },
+    {
+      "step": "command",
+      "id": "previewCaptionDetails"
+    },
+    {
+      "step": "wait",
+      "ms": 2500
+    },
+    {
+      "step": "snapshot",
+      "name": "preview"
+    },
+    {
+      "step": "windowShot",
+      "name": "preview-grid"
+    }
+  ]
+}

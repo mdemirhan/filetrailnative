@@ -20,6 +20,7 @@
 | **A real folder tree** | See where you are and what is around it. Expand any folder in place without leaving the one you are in. |
 | **Two panes, one window** | Split any tab into two folders and copy or move between them with a single key. |
 | **True cut and paste** | ⌘X and ⌘V move files. Gather items from many folders, then paste them all at once. |
+| **A photo browser built in** | Browse pictures large in a grid or in rows, step through them with a histogram, the camera's settings and a side-by-side compare, and tag your picks with one key. |
 | **Read and edit in place** | Code and text in color for nearly 80 languages, Markdown rendered, PDFs, documents and pictures shown, movies played, all beside the folder they live in. |
 | **Everything about a file** | The Info panel shows all an item has, from a photo's camera to who signed an app, and changes its permissions. |
 | **Built for the keyboard** | A command palette for every command, Go To for every folder, and shortcuts you choose. |
@@ -84,9 +85,33 @@ Press Space or ⇧⌘E to open the selected file right in the window, highlighte
 
 - **More than text.** Markdown is rendered, and its links open the files they point to. PDFs and Word documents open at the width of their page, slides step with the arrow keys, pictures zoom, movies and sounds play, and everything else appears as Quick Look shows it.
 - **Part of browsing.** Back returns to the folder with the file selected, → and ← step through files, and unsaved edits are never lost without asking.
-- **Made for going through photos.** A camera's RAW shows its embedded JPEG at once, then the RAW itself. Plain keys show a histogram, blown highlights and blocked shadows, the camera and exposure, 100%, and a side-by-side compare; a filmstrip runs under the picture, and ⌘⌫ moves a picture to the Trash and goes on to the next.
 - **Find in documents too.** ⌘F finds in text, PDFs, Word and Excel files and Markdown previews, with every match marked.
 - **Read your way.** Light and dark themes, text size, line numbers, wrapping and Find.
+
+## Browse and pick your photos
+
+<p align="center">
+  <img src="docs/screenshots/preview-grid.png" alt="A folder of photos in Preview Grid, each with its name and its shutter speed, aperture and ISO under it, one selected" width="900">
+</p>
+
+Two views are made for folders of pictures. **Preview Grid (⌘4)** puts each picture in a square of its own with its name below, or its exposure too, for picking out files. **Preview Rows (⌘5)** is for looking: every picture keeps its own shape, uncropped, and the rows fill the window edge to edge, as in Photos. Make them any size with the slider, ⌘+ and ⌘−, or a pinch, and show them on the window, a neutral 18% grey or black. It's still a folder: select, rename, drag, cut and paste as in any other view.
+
+<p align="center">
+  <img src="docs/screenshots/previews.png" alt="A folder of photos in Preview Rows, each photo in its own shape, the rows filling the pane, one selected" width="900">
+</p>
+
+Press Space and go through them one by one in the viewer, with the tools photographers reach for.
+
+<p align="center">
+  <img src="docs/screenshots/picture-viewer.png" alt="A photo of Milford Sound in the viewer on black, with its histogram at the top right, the camera, lens and exposure at the bottom left, and the folder's other photos in a filmstrip under it" width="900">
+</p>
+
+- **One key for each tool.** Z for 100% and back, H for the histogram, E for blown highlights and blocked shadows, I for the camera, lens and exposure over the picture, and a navigator to find your way around a zoomed picture.
+- **RAW files at once.** A camera's RAW shows its embedded JPEG straight away, then the RAW itself, and J switches between them. Large pictures open in a fraction of a second, and the next ones are ready before you get there.
+- **Compare (C)** keeps the picture you're on at the left and steps through the others at the right, zoomed and moved together, to pick the better shot.
+- **Cull with a key.** Give up to five tags a key of their own, turn on Show Next File After a Tag Key, and going through a shoot is one key per picture. ⌘⌫ moves a picture to the Trash and goes on to the next.
+- **Sidecar files fold away.** The XMP and AAE files a photo editor leaves beside your pictures can fold into them, and go along when a picture is copied, moved, renamed or trashed.
+- **Date Taken** to sort and group by, in every view.
 
 ## Small jobs, no extra apps
 
@@ -108,7 +133,7 @@ Press Space or ⇧⌘E to open the selected file right in the window, highlighte
 
 - **Go To (⌘K)** finds any folder you have visited from a few letters, ranking the ones you use most first, the way a browser's address bar does. Type `/` or `~` to enter a path, with Tab completion.
 - **Type to filter.** Start typing in any folder to narrow it, no field to click. Fuzzy matching means `trtime` finds TripTimeline.jsx.
-- **Filters that follow you.** The filter bar (⇧⌘F) narrows by tags, kind, date and extension, choosing several at once, and keeps a name typed as a filter of its own. Its choices stay as you go from folder to folder, and come back with the tab.
+- **Filters that follow you.** The filter bar (⇧⌘F) narrows by tags, category, date and extension, choosing several at once, and keeps a name typed as a filter of its own. Its choices stay as you go from folder to folder, and come back with the tab.
 
 <p align="center">
   <img src="docs/screenshots/filter.png" alt="A folder of components narrowed by typing trtime to TripTimeline.jsx and its test, with Tr and Time marked in each name and the filter bar over the list saying 2 of 14, Fuzzy chosen" width="900">
@@ -135,7 +160,7 @@ The Info panel (⌘I) shows all an item has, in sections you fold: its size to t
 
 - **Change permissions** for one item or many, Locked and Hidden included, with one Undo for it all.
 - **Tags by name**, not only colors: put any tag used on your Mac on the selection, then sort, group and search by it.
-- **Tag keys.** Give up to nine of your tags a key in Settings → Shortcuts → Tags, and one press puts a tag on or takes it off, in any view or the viewer, with Remove All Tags beside them.
+- **Tag keys.** Give up to five of your tags a key in Settings → Shortcuts → Tags, and one press puts a tag on the selection, in any view or the viewer, with Remove All Tags beside them.
 - **Copy any value** from its right-click menu, whole: the exact bytes, a download's full address.
 
 ## Every folder the way you want it
@@ -144,15 +169,9 @@ The Info panel (⌘I) shows all an item has, in sections you fold: its size to t
   <img src="docs/screenshots/folder-view.png" alt="A project folder in List view grouped by date modified, under Today, Yesterday, Previous 7 Days and earlier months, with the Folder View Options popover open" width="900">
 </p>
 
-- **Four views:** List, Icons, Compact List and Previews, which browses large previews of pictures and documents.
-- **Grouping in every view** by name, date, size, kind or tag.
+- **Five views:** List, Icons, Compact List, Preview Grid and Preview Rows.
+- **Grouping in every view** by name, a date (Date Taken too), size, kind, category or tag.
 - **Views that stay with their folders.** Give a folder its own view, sort order, columns and grouping, for itself or everything inside it (⌘J). Changes are kept only when you save them, and nothing is ever written into your folders.
-
-<p align="center">
-  <img src="docs/screenshots/previews.png" alt="A folder of photos in Previews view, in rows where each photo keeps its own shape, with names under them" width="900">
-</p>
-
-Previews (⌘4) shows a folder's pictures at any size, in rows where each keeps its own shape or in a grid, with their names or their exposure under them or over them, on the window, a neutral grey or black. It is still a folder: select, rename, drag, cut and paste as in any other view.
 
 ## Fast, private and open source
 

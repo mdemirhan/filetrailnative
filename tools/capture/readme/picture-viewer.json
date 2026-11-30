@@ -1,0 +1,85 @@
+{
+  "name": "picture-viewer",
+  "description": "A photo shown in the viewer on black, with its histogram, the camera's details over it and the filmstrip under it",
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1180,
+      "height": 740
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "density": "standard",
+        "viewMode": "icons",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "viewAsPreviewGrid"
+    },
+    {
+      "step": "command",
+      "id": "pictureBackgroundBlack"
+    },
+    {
+      "step": "select",
+      "names": [
+        "Milford Sound.jpg"
+      ]
+    },
+    {
+      "step": "wait",
+      "ms": 800
+    },
+    {
+      "step": "command",
+      "id": "viewFile"
+    },
+    {
+      "step": "wait",
+      "ms": 1500
+    },
+    {
+      "step": "key",
+      "key": "h",
+      "modifiers": []
+    },
+    {
+      "step": "key",
+      "key": "i",
+      "modifiers": []
+    },
+    {
+      "step": "wait",
+      "ms": 3000
+    },
+    {
+      "step": "snapshot",
+      "name": "preview"
+    },
+    {
+      "step": "windowShot",
+      "name": "picture-viewer"
+    }
+  ]
+}

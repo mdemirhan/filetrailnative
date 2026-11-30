@@ -1,6 +1,6 @@
 # Sources of the demo photos
 
-Every photo here is CC0 or in the public domain, as stated on its Wikimedia Commons file page (checked from the file's own licence metadata and licence template, not from a search filter). Each was downloaded as the 1280-px-wide thumbnail and saved again as JPEG with the longest side at 1280 px; nothing else was changed. The file names are the demo's own; the original titles are below.
+Every photo here is CC0 or in the public domain, as stated on its Wikimedia Commons file page (checked from the file's own licence metadata and licence template, not from a search filter). Each was downloaded as the 1280-px-wide thumbnail and saved again as JPEG with the longest side at 1280 px; nothing else was changed. The screenshot script gives its copies camera details of its own making (a camera, a lens, an exposure and a time taken), as the files have none, so the captions and the viewer's info show something; the files kept here have none. The file names are the demo's own; the original titles are below.
 
 "CC0" is the Creative Commons Zero public domain dedication (https://creativecommons.org/publicdomain/zero/1.0/). "Public domain (PD-USGov-NPS)" is a work of the US National Park Service, a US federal government work.
 

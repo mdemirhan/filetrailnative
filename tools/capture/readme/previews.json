@@ -18,8 +18,17 @@
         "sortBy": "name",
         "sortDirection": "asc",
         "favoritesPlacement": "separate",
-        "previewSizes": {"standard": 200, "finder": 200},
-        "notificationsEnabled": false
+        "notificationsEnabled": false,
+        "previewPointSizes": {
+          "grid": {
+            "standard": 200,
+            "finder": 200
+          },
+          "rows": {
+            "standard": 200,
+            "finder": 200
+          }
+        }
       }
     },
     {
@@ -37,7 +46,7 @@
     {
       "step": "select",
       "names": [
-        "Fuji at dawn.jpg"
+        "Coast road.jpg"
       ]
     },
     {

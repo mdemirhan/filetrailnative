@@ -49,7 +49,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   ⌥⌘W closes the tab with both. ⌘\\ brings a closed pane back as it was.
 - **Windows**, each with its own tabs.
   Move a tab into a window of its own, or merge every window back into one.
-- **Tab views**: save what you choose of a tab under a name, two panes with the left in List and the right in Previews, say, with or without their folders, and give any tab that setup with one choice from Layout, or ⌥⌘1 to ⌥⌘5.
+- **Tab views**: save what you choose of a tab under a name, two panes with the left in List and the right in Preview Grid, say, with or without their folders, and give any tab that setup with one choice from Layout, or ⌥⌘1 to ⌥⌘5.
   It can keep the look of every view, not only the one it opened in, and how search results look.
   What you don't choose stays as the tab has it.
   A tab view can also be what every new tab opens with.
@@ -168,13 +168,18 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 - **Compact List** packs a folder into columns of names.
 - **Sizes**: a slider in the status bar, and View ▸ Make Bigger, Make Smaller and Default Size (⌘+, ⌘- and ⌘0), set the icon size, the Compact List's column width and the size of the previews.
   Each pane keeps its own.
-- **Previews (⌘4)** browses a folder's pictures at any size from 64 to 512 points, by the slider, the size keys or a pinch: in rows where every picture keeps its own shape, or in a grid of squares, each with a size of its own.
+<p align="center">
+  <img src="screenshots/preview-grid.png" alt="A folder of photos in Preview Grid, each with its name and its shutter speed, aperture and ISO under it, one selected" width="900">
+</p>
+
+- **Preview Grid (⌘4) and Preview Rows (⌘5)** browse a folder's pictures at any size from 64 to 512 points, by the slider, the size keys or a pinch: Preview Grid puts each in a square of its own with its name below, to pick out files; Preview Rows keeps every picture in its own shape, uncropped, the rows filling the pane as in Photos, to look at the pictures themselves.
+  Each keeps its own size, captions, background and sidecar choice, and View ▸ Switch Preview Grid and Rows goes from one to the other.
   Captions show the name, or the name and the exposure (a document's size and pages), under the picture or over it; the format shows where a folder mixes formats, and tags as dots.
   Each place shows its picture's color at once and the picture fades in over it.
   Photos and camera RAWs are read straight from the files, a RAW from the JPEG its camera put in it, and kept in a cache on disk, so a folder you saw before, after a relaunch too, shows its pictures at once; documents, movies and files in iCloud only show Quick Look's previews.
   Settings → General → Use more memory, disk and processor for speed reads further ahead, keeps more previews in memory and the last folders you left for Back, and up to 2 GB of previews on disk instead of 1 GB.
 - **Background Behind Pictures** (View menu, the status bar's options, the toolbar's view menu): the window's own, a neutral 18% grey or black, chosen for Preview Grid and Preview Rows apart and kept with the pane; the viewer shows a picture on the background of the preview view the pane is in.
-- **Sidecar Files** (View menu, and two buttons in the status bar of the Previews view where a folder has some): in the Previews view, show a photo editor's XMP, AAE and other sidecar files as files, or fold them into their pictures, which then carry them when copied, moved, renamed or moved to the Trash, and show an XMP mark; kept with the Previews view's layout and captions.
+- **Sidecar Files** (View menu, and the status bar's options): in Preview Grid and Preview Rows, show a photo editor's XMP, AAE and other sidecar files as files, or fold them into their pictures, which then carry them when copied, moved, renamed or moved to the Trash, and show an XMP mark; each view keeps its own choice, with its size and captions.
 - **Quick Look** on ⌘Y, in every view.
   Space opens the selected file in the viewer, as ⇧⌘E does;
   Settings → Shortcuts can give Space to Quick Look instead.
@@ -188,8 +193,8 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   It's a step of Back and Forward, so Back returns to the folder with the file selected, and → and ← (or the viewer's bar) step to the next and previous file, whatever its kind.
 - **A card for what the viewer has nothing to show of**: an app, an installer, a disk image, an archive, a web link or an alias shows its icon, name, kind, size and date, a line of its own (an app's version, a web link's address, where an alias leads) and one button: Open, Open with Installer, Mount, Extract, Open in your browser or Show Original.
   Stepping never skips a file, and Open, at the top of the viewer's right-click menu, and ⌘O open the file shown.
-- **The viewer on several items**: select some files and press Space (or double-click one of them in Previews) to step through just those, "3 of 12 selected", the list's selection kept for when you go back.
-- **Double-click a picture in Previews** to show it in the viewer; Settings → Files → Opening Files sets what a double-click and Return do in each view, and ⌥-double-click does the other once.
+- **The viewer on several items**: select some files and press Space (or double-click one of them in Preview Grid or Rows) to step through just those, "3 of 12 selected", the list's selection kept for when you go back.
+- **Double-click a picture in Preview Grid or Rows** to show it in the viewer; Settings → Files → Opening Files sets what a double-click and Return do in each view, and ⌥-double-click does the other once.
 - **Open in Other Pane (⌥⌘↓ or ⌥⌘E)** on a file shows it in the other pane, which then follows the list as you move through it: text with colors, Markdown as it reads, pictures and other files as Quick Look shows them.
   It keeps following while you edit, and asks to save before it moves on.
   A tab view can keep it, and your tabs come back with it and the file it showed when File Trail opens again.
@@ -207,6 +212,10 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   ⌘F finds in a PDF, a Word, Excel, OpenDocument or RTF document and a Markdown preview, with every match marked, and an RTF document shows formatted.
   Text can be selected in a PDF, a Word document or a spreadsheet, and Copy copies it.
 - **Movies and sounds play in the viewer**: Space plays and pauses, ⌥← and ⌥→ go five seconds back and forward.
+<p align="center">
+  <img src="screenshots/picture-viewer.png" alt="A photo of Milford Sound in the viewer on black, with its histogram at the top right, the camera, lens and exposure at the bottom left, and the folder's other photos in a filmstrip under it" width="900">
+</p>
+
 - **Pictures in the viewer, made for culling**: → and ← step through the folder's pictures at once, as the ones on either side are made ready ahead.
   A camera's RAW file shows its embedded JPEG the moment it is chosen, then the RAW rendered in its place (J shows either), and one from a camera macOS doesn't know still shows its JPEG.
   Plain keys show the tools: Z 100% and back to fit (or click where to zoom, and drag), H a histogram, E blown highlights in red and blocked shadows in blue, I the camera, lens, exposure and time over the picture, R and ⇧R turn it on screen, and C compares it side by side with the next ones, zoom and place together.
@@ -221,7 +230,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 - **Dates that read the way you would say them** ("24 min ago", "Yesterday, 6:03 PM").
 - **Finder's tags** show as colored dots, and by name in a Tags column, a tooltip on the dots and the Info panel.
   The right-click menu and the File menu set the colors, and **Tags…** puts any tag in use on your Mac on the selected items or takes it off, with a check for a tag on all of them and a dash for one on some.
-- **Tag keys**: Settings → Shortcuts → Tags gives up to five of your tags or colors a key (⌥ and a letter is enough), which puts the tag on the selected items or takes it off, one Undo a press, in every view and on the file the viewer shows; in the viewer, Show Next File After a Tag Key goes through a folder of pictures a key each.
+- **Tag keys**: Settings → Shortcuts → Tags gives up to five of your tags or colors a key (⌥ and a letter is enough), which puts the tag on the selected items that don't have it, never taking it off, one Undo a press, in every view and on the file the viewer shows; in the viewer, Show Next File After a Tag Key goes through a folder of pictures a key each.
   **Remove All Tags** (File menu) takes every tag off the same way, and takes a key of its own.
   Under Viewer, each tag key and Remove All Tags can have a key of their own for the viewer, a plain letter too, which the list leaves to its filter.
 
@@ -274,7 +283,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 - **Light and Dark**, following macOS or staying in the one you pick, with the accent color of System Settings or one you choose.
 - **The toolbar** is customized the way Finder's is: choose View ▸ Customize Toolbar, or right-click it, and drag buttons in, along or out.
 - **A long name in a menu** loses its middle, as in Finder's menus, so the menu keeps its width.
-- **Settings** cover the everyday choices: which app edits text files and which terminal opens, which apps come first in Open With, what a double-click and Return do in the file views and in Previews (open, rename or show in the viewer), whether a single click expands a folder in the tree, whether disk images and extracted archives open in a new window or a new tab, whether your tabs and last folder come back at launch, and File Trail's own text and icon sizes or Finder's.
+- **Settings** cover the everyday choices: which app edits text files and which terminal opens, which apps come first in Open With, what a double-click and Return do in the file views and in the preview views (open, rename or show in the viewer), whether a single click expands a folder in the tree, whether disk images and extracted archives open in a new window or a new tab, whether your tabs and last folder come back at launch, and File Trail's own text and icon sizes or Finder's.
 
 ## With the rest of the Mac
 
