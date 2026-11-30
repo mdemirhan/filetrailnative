@@ -40,8 +40,9 @@ public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
     }
 }
 
-/// Which of the tools that stay on are shown, for the whole app: the filmstrip and the navigator at first, the
-/// histogram, the exposure warnings and the info over the picture not. Compare isn't kept: it is begun for a picture,
+/// Which of the tools that stay on are shown: the filmstrip and the navigator at first, the histogram, the exposure
+/// warnings and the info over the picture not. Each pane has its own (`PaneViewSizes.pictureTools`), and the app's,
+/// kept with the viewer's settings, are those chosen last in any pane. Compare isn't kept: it is begun for a picture,
 /// and ends with it.
 public struct PictureToolsShown: Codable, Equatable, Sendable {
     public var histogram = false
@@ -75,10 +76,24 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
         }
     }
 
-    /// A saved value read back: anything not understood takes its default.
-    public static func sanitize(_ value: JSONNode?) -> PictureToolsShown {
+    /// `app` with each tool turned on or off between `before` and these set as these are: what a pane's change writes
+    /// to the app's, so a tool another pane turned on meanwhile stays on there.
+    public func changes(from before: PictureToolsShown, appliedTo app: PictureToolsShown) -> PictureToolsShown {
+        var next = app
+        for tool: WritableKeyPath<PictureToolsShown, Bool> in [
+            \.histogram, \.exposureWarnings, \.info, \.filmstrip, \.navigator,
+        ] where before[keyPath: tool] != self[keyPath: tool] {
+            next[keyPath: tool] = self[keyPath: tool]
+        }
+        return next
+    }
+
+    /// A saved value read back: anything not understood is as `defaults` has it.
+    public static func sanitize(_ value: JSONNode?, defaults: PictureToolsShown = PictureToolsShown())
+        -> PictureToolsShown
+    {
         let record = value?.object ?? [:]
-        var shown = PictureToolsShown()
+        var shown = defaults
         for tool in PictureTool.allCases where tool != .compare {
             if let on = record[tool.rawValue]?.bool { shown[tool] = on }
         }

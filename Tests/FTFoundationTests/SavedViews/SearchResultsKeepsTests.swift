@@ -117,4 +117,24 @@ struct SearchResultsKeepsTests {
         followOnly.viewerFollows = false
         #expect(!followOnly.changes(from: before, appliedTo: other).textViewerSettings.opensForEditing)
     }
+
+    // A pane's picture tools start at the app's, the ones chosen last, and each one turned on or off in the pane is
+    // the app's too; one another pane turned meanwhile stays as it is there.
+    @Test func aPanesPictureToolsAreTheAppsAsChosenLast() {
+        var app = AppPreferences.defaults()
+        app.textViewerSettings.pictureTools.histogram = true
+        let before = PaneViewSizes(app)
+        #expect(before.pictureTools == app.textViewerSettings.pictureTools)
+        var after = before
+        after.pictureTools.info = true
+        after.pictureTools.navigator = false
+        // Turned on in another pane meanwhile.
+        app.textViewerSettings.pictureTools.exposureWarnings = true
+        app.textViewerSettings.pictureTools.histogram = false
+        let written = after.changes(from: before, appliedTo: app).textViewerSettings.pictureTools
+        #expect(written.info && !written.navigator)
+        #expect(written.exposureWarnings && !written.histogram && written.filmstrip)
+        // The look stays the app's.
+        #expect(after.applied(to: app).textViewerSettings == app.textViewerSettings)
+    }
 }

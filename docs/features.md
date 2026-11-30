@@ -208,6 +208,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   Plain keys show the tools: Z 100% and back to fit (or click where to zoom, and drag), H a histogram, E blown highlights in red and blocked shadows in blue, I the camera, lens, exposure and time over the picture, R and ⇧R turn it on screen, and C compares it side by side with the next ones, zoom and place together.
   Zoomed past the pane, a navigator at the top left shows the whole picture with the part on screen marked; drag the mark or click beside it to move there (the ⋯ menu turns it off).
   A filmstrip of the folder runs under the picture, ⌘⌫ moves a picture to the Trash and goes on to the next, HDR photos show with the display's extra brightness, and the background can be the window's, a neutral grey or black.
+  Each pane keeps the tools it shows, with its tab, and a new pane starts with the ones chosen last.
   The keys can be changed in Settings → Shortcuts → Viewer.
 - **Groups**: put a folder's items in groups by name, a date (Today, Yesterday, Previous 7 Days and on), size, kind or tag, or photos by the day they were taken with a count for each day, in every view, under a title for each, with the sort ordering the items inside each group, and the groups' own order reversed when you want the oldest or largest first.
   Search results group by any of these or by folder, and sort by a date or size too, and a folder can keep its grouping in its own view.

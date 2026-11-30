@@ -369,6 +369,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     **Follow is offered while the other of two panes shows a folder, a file in place too** (the owner, 2026-11-30): on, a file shown in place becomes a viewer beside that folder, following its selection, the keyboard in it, and its step in the pane's history goes as closing it would take it. With one pane, or with a file shown in the other pane as well, it isn't offered. Replaced: Follow only on a viewer opened beside the list.
     A file opened in place stays on its file, as before.
     A tab view can set both for a pane.
+    The picture tools follow the same rule (2026-11-30, "Where the tools are" below).
     Replaced Read or Edit for the whole app and a viewer beside the list always following when opened.
   - **A viewer beside the list is the second pane**: Two Panes closes it and brings it back as it was;
     ⌘W closes the file first, then the pane.
@@ -447,7 +448,13 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       A narrow pane leaves them out a group at a time into ⋯, the least needed first: Rotate, the zoom's steps, the zoom, Source or Preview, the RAW's badge, each picture tool, the place among the folder's files; Close never.
       A zoom changing alone (a pinch) writes the zoom and nothing else, the ⋯ menu made again as it opens.
       The bar's look (button kind, sizes, gaps) is one value (`ViewerBarStyle`), so another look is tried there alone; a customizable bar is planned for later (`docs/plans/previews-and-viewer.md`).
-      The tools remember themselves for the app, with the viewer's look: the filmstrip shown at first, the histogram, the warnings and the info hidden.
+      **The tools are each pane's, as Read or Edit is** (the owner, 2026-11-30): Filmstrip, Histogram, Exposure Warnings, Info over Picture and Navigator, at first the filmstrip and the navigator shown and the histogram, the warnings and the info hidden.
+      A pane that never chose starts with the last choice made in any pane, which is the app's;
+      a tool turned on or off in a pane is that pane's from then on, and the app's, so the next new pane starts with it (each tool on its own: one turned in another pane meanwhile stays as it was turned there).
+      They are kept with the pane in a saved tab and at quit and come back at launch, a pane opened from it takes them (Duplicate Tab, Two Panes on the active pane's folder, Open in Other Pane), and Swap Panes moves them with their panes.
+      A tab view doesn't set them, though it sets Read or Edit and Follow: those decide which file a viewer shows and whether it opens to be edited, where the tools are what is drawn over a picture, each a letter away while looking; a viewer a tab view opens shows its pane's tools, as any viewer does.
+      The background behind pictures, Show Next File After a Tag Key, what a RAW shows and the text's look stay the app's.
+      Replaced: the tools remembered for the whole app, with the viewer's look (2026-11-29), so turning the histogram on in one pane turned it on in every pane and every window.
       Left out of the bar when it is narrow, after Source or Preview and the RAW's badge, before the place among the folder's files.
     - **The histogram** is red, green and blue over the picture's top right, with how much of it is clipped in the shadows and the highlights, counted from what is shown (the embedded JPEG or the RAW rendered).
       Blown is a pixel whose brightest channel is at 254 or 255, blocked one whose brightest is at 0 or 1, so a deep blue sky with no red in it is neither; the bars are drawn against the highest level but the two ends, which much black or white would make tower.
@@ -460,7 +467,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       The top left because the histogram has the top right and the info and the tags the foot (Lightroom's Navigator is at the top left too); in Compare each picture has its own, under its caption, since each picture's shape and part shown are its own and the two move together.
       **It shows the picture the viewer drew already**, the one made at the screen's size (a RAW's embedded JPEG, then the RAW rendered), scaled down by the graphics card: nothing is decoded or drawn for it, a pan only moves its mark (about 30 µs a move, measured 2026-11-30 in a debug build), and a step holds no picture of its own, so holding → costs what it did.
       A picture over 50 megapixels, made in parts once zoomed, has its overview from the same picture at the screen's size.
-      **On at first; the ⋯ menu's Navigator turns it off and on**, kept with the viewer's other picture tools for the app. It has no button in the bar, which is full enough, and no key: N, the letter of its name, is Lightroom's Survey, which the viewer is to have (Compare's "Survey, 2 to 6 pictures side by side, comes later"); Settings → Shortcuts can give it one.
+      **On at first; the ⋯ menu's Navigator turns it off and on**, kept with the viewer's other picture tools, each pane's. It has no button in the bar, which is full enough, and no key: N, the letter of its name, is Lightroom's Survey, which the viewer is to have (Compare's "Survey, 2 to 6 pictures side by side, comes later"); Settings → Shortcuts can give it one.
     - **The filmstrip** shows the folder's files under the file shown, after the filter bar's choices and in the list's order, each with its tags, the file shown ringed in the accent; a click shows that file.
       **It is one setting for every kind of file** (the owner, 2026-11-29: shown or hidden by the file's kind "is quite confusing"): shown at first, F or its button in the bar turns it off or on, and it stays so for whatever file shows. Before, it showed only under a picture.
       Its previews are the Icons view's, from Quick Look, asked for the strip on screen and a screen either side only, so a folder of thousands costs what a screen of it does; they are asked for as soon as the strip has its width, so they show the first time.

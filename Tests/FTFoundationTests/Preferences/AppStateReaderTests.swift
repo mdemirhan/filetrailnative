@@ -390,6 +390,35 @@ struct AppStateReaderTests {
         #expect(tabs[2].viewSizes?.viewerFollows == true)
     }
 
+    // A pane's picture tools are read back with it, each checked: a tool it doesn't say, or says wrongly, is the
+    // app's, and a pane saved before it had them starts with the app's.
+    @Test func aPanesPictureToolsAreReadBack() {
+        let state = Self.read(
+            """
+            {"preferences": {"textViewerSettings": {"pictureTools": {"histogram": true, "filmstrip": false}}},
+             "windows": [{"id": "window-a",
+                          "session": {"openTabs": [{"path": "/Users/demo/a",
+                                                    "viewSizes": {"pictureTools": {"info": true, "histogram": false,
+                                                                                   "navigator": "off",
+                                                                                   "compare": true}},
+                                                    "secondPane": {"path": "/Users/demo/b",
+                                                                   "viewSizes": {"pictureTools": {"filmstrip": true}}}},
+                                                   {"path": "/Users/demo/c", "viewSizes": {"pictureTools": 3}},
+                                                   {"path": "/Users/demo/d", "viewSizes": {"viewerFollows": false}}]}}]}
+            """)
+        let app = state.preferences?.textViewerSettings.pictureTools
+        #expect(app?.histogram == true && app?.filmstrip == false)
+        let tabs = state.windows?.first?.session.openTabs ?? []
+        #expect(tabs.count == 3)
+        let first = tabs.first?.viewSizes?.pictureTools
+        #expect(first?.info == true && first?.histogram == false && first?.navigator == true)
+        #expect(first?.filmstrip == false && first?.exposureWarnings == false)
+        let second = tabs.first?.secondPane?.viewSizes?.pictureTools
+        #expect(second?.filmstrip == true && second?.histogram == true)
+        #expect(tabs[1].viewSizes?.pictureTools == app)
+        #expect(tabs[2].viewSizes?.pictureTools == app)
+    }
+
     // A window kept the List's column widths before each pane had its own: a pane saved with its sizes but without
     // widths takes its window's, as it showed them, and one saved without sizes starts from the app's when it is
     // first read. The window's session keeps none from then on; the app's are those set last.

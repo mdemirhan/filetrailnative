@@ -11,6 +11,14 @@ extension BrowserPane {
         return PaneViewer(follows: own.viewerFollows, editing: own.viewerEditing)
     }
 
+    /// The viewer's settings in this pane: the app's look, with its own picture tools, or, before it has its own,
+    /// the app's.
+    func viewerSettings(_ preferences: AppPreferences) -> TextViewerSettings {
+        var settings = preferences.textViewerSettings
+        if let own = viewSizes { settings.pictureTools = own.pictureTools }
+        return settings
+    }
+
     /// A tab view's Follow and Read or Edit for this pane: its own from then on, and the app's Read or Edit, as one
     /// chosen by hand is.
     func takeViewerDefaults(_ keeps: PaneKeeps) {

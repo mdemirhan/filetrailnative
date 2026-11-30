@@ -595,7 +595,7 @@ extension MainWindowController {
 
     private func makeViewer(in pane: BrowserPane, mode: TextViewerController.Mode) -> TextViewerController {
         let viewer = TextViewerController(
-            mode: mode, settings: preferences.textViewerSettings, opensForEditing: pane.viewerDefaults.editing)
+            mode: mode, settings: pane.viewerSettings(preferences), opensForEditing: pane.viewerDefaults.editing)
         _ = viewer.view
         viewer.onClose = { [weak self, weak pane] in
             guard let self, let pane else { return }
@@ -616,12 +616,20 @@ extension MainWindowController {
             self?.commandsChanged()
             self?.viewersChanged()
         }
-        viewer.onSettingsChange = { [weak self] settings in
-            // Read or Edit is the panes' (`onEditingChosen`): the viewer's look leaves the app's as it is.
-            self?.updatePreferences {
+        viewer.onSettingsChange = { [weak self, weak pane] settings in
+            // The picture tools are the pane's, and the app's as chosen last; Read or Edit is the pane's too
+            // (`onEditingChosen`). The viewer's look is the app's.
+            guard let self else { return }
+            if let pane, settings.pictureTools != pane.viewerSettings(self.preferences).pictureTools {
+                pane.changeOwnSettings { $0.pictureTools = settings.pictureTools }
+                self.group?.tabChanged(self)
+            }
+            self.updatePreferences {
                 let editing = $0.textViewerSettings.opensForEditing
+                let tools = $0.textViewerSettings.pictureTools
                 $0.textViewerSettings = settings
                 $0.textViewerSettings.opensForEditing = editing
+                $0.textViewerSettings.pictureTools = tools
             }
         }
         viewer.onEditingChosen = { [weak self, weak pane] editing in
@@ -872,7 +880,7 @@ extension MainWindowController {
     /// Every viewer of the tab takes the viewer's settings and its keys as they now are.
     func viewerSettingsChanged() {
         for pane in panes {
-            pane.viewer?.settings = preferences.textViewerSettings
+            pane.viewer?.settings = pane.viewerSettings(preferences)
             pane.viewer?.pictureBackground = preferences.pictureBackground
             pane.viewer?.showsNextAfterTagKey = preferences.selectNextAfterTagKey
             // Its ⋯ menu writes the keys Settings → Shortcuts has now.

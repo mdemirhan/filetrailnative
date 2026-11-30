@@ -154,6 +154,9 @@ public enum PreferencesSanitizer {
         sizes.searchSkipGitFolders = bool(record, "searchSkipGitFolders", sizes.searchSkipGitFolders)
         sizes.viewerEditing = bool(record, "viewerEditing", sizes.viewerEditing)
         sizes.viewerFollows = bool(record, "viewerFollows", sizes.viewerFollows)
+        if let tools = record["pictureTools"] {
+            sizes.pictureTools = PictureToolsShown.sanitize(tools, defaults: sizes.pictureTools)
+        }
         sizes.sidecars = choice(record, "sidecars", sizes.sidecars)
         return sizes
     }

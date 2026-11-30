@@ -613,7 +613,8 @@ public struct NullEncoded<Value: Codable & Equatable & Sendable>: Codable, Equat
 /// List's column width and the Previews view's size, at each density, with the Previews view's layout and
 /// captions), a folder's List
 /// columns (which are shown, their order and widths), and its search results' own: their sizes, columns, order, and
-/// the options its searches start with. Every pane has its own; the app's (in the preferences) are the ones set last
+/// the options its searches start with, and how a viewer in it starts. Every pane has its own; the app's (in the
+/// preferences) are the ones set last
 /// in any pane, which a pane with nothing to copy starts from, and a pane opened from another takes that pane's.
 public struct PaneViewSizes: Codable, Equatable, Sendable {
     public var iconSizes: DensitySizes
@@ -640,6 +641,9 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     /// pane's alone; on until turned off).
     public var viewerEditing: Bool
     public var viewerFollows: Bool
+    /// The viewer's picture tools shown in the pane: the filmstrip, the histogram, the exposure warnings, the info
+    /// over the picture and the navigator (the app's are the ones chosen last in any pane).
+    public var pictureTools: PictureToolsShown
     /// How the pane shows a picture's sidecar files: as items, or folded into the picture (View ▸ Sidecar Files).
     public var sidecars: SidecarMode
 
@@ -667,6 +671,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         searchSkipGitFolders = preferences.searchSkipGitFolders
         viewerEditing = preferences.textViewerSettings.opensForEditing
         viewerFollows = true
+        pictureTools = preferences.textViewerSettings.pictureTools
         sidecars = preferences.sidecars
     }
 
@@ -715,6 +720,8 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         take(\.sidecars, \.sidecars)
         // Follow is the pane's alone: the app has none.
         if before.viewerEditing != viewerEditing { next.textViewerSettings.opensForEditing = viewerEditing }
+        next.textViewerSettings.pictureTools = pictureTools.changes(
+            from: before.pictureTools, appliedTo: next.textViewerSettings.pictureTools)
         return next
     }
 
