@@ -232,11 +232,12 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     The size is a row's height in Rows and a place's side in Grid.
     It is kept at each density, as the Icons view's is.
     Grid goes in steps of 8 points.
-    **Rows go by the pictures a row holds** (the owner, 2026-11-29: "I press zoom in or out so many times before I see any effect… then bam, a large jump"; "let's try"): a row filled to the pane's width changes only when a picture more or fewer fits, so steps of 8 points did nothing for several presses and then took a picture out of every row at once.
-    Each step of Make Bigger and Make Smaller, the slider and a pinch goes to the next size, in steps of 8 points, at which a full row of the pictures in view and a screen below holds half a picture fewer or more on average than at the step before: one picture a row where they are of one shape, and about that where they are mixed (a step of 8 points is more than a picture's worth only at the smallest sizes).
-    The steps are worked out from the folder's own shapes as they are, so no typical shape is assumed, and from the pane's width.
-    What is kept is still the size in points, so a tab, a folder's view, Folder View Options and the slider keep working in points; a wider pane holds more pictures a row at the same size, as it holds more icons, rather than making them larger.
-    Replaced: steps of 8 points in Rows.
+    **In Rows, Make Bigger and Make Smaller go by the pictures a full row holds, as Photos steps its grid** (the owner, 2026-11-30, after trying the steps below: ⌘+ stopped short of the largest size now and then, and the same view stepped differently after a scroll).
+    Each step is the row height at which pictures of the folder's shape on average fill the pane's width with one picture fewer or more a row, from the most at the smallest size down to the fewest the sizes allow (one, or two in a wide pane); worked out from the whole folder's shapes and the pane's width, so the steps are the same wherever the pane is scrolled.
+    The largest size is a step too where mixed shapes still hold fewer a row there; pictures that all fit in one row go 8 points a step.
+    The slider and a pinch set any size, as in Grid.
+    A row filled to the pane's width changes only when a picture more or fewer fits, which is why the steps go by pictures and not by points.
+    Replaced: steps of 8 points in Rows (2026-11-29), then steps worked out from the pictures in view and a screen below, each the first size at which a row held half a picture fewer, with the slider and a pinch held to them (2026-11-29).
   - **Two layouts: Grid at first, and Rows** (the owner, 2026-11-30: "the very initial default should be Grid, Names under"; Rows was first before).
     Rows lays every picture at the row's height and its width by its own shape, and fills each row to the pane's width by growing its height a little, or shrinking it where that is the nearer to the size chosen (taking the next picture in), as Photos and Lightroom lay out;
     the last row of each group keeps the size chosen.

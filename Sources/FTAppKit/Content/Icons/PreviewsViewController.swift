@@ -660,37 +660,15 @@ final class PreviewsViewController: IconViewController {
 
     // MARK: Rows' steps
 
-    /// The pictures Rows' steps are measured on: those in view and a screen below, a few hundred at most, or the
-    /// folder's first ones.
-    private var stepSample: [Double?] {
-        takeEntriesIfNeeded()
-        let clip = scroll.contentView.bounds
-        var shown =
-            clip.height > 0
-            ? items(
-                in: NSRect(x: clip.minX, y: clip.minY, width: clip.width, height: clip.height * 2), viewport: clip.size)
-            : 0..<0
-        if shown.isEmpty { shown = 0..<min(aspects.count, 300) }
-        let end = min(shown.upperBound, shown.lowerBound + 300, aspects.count)
-        return shown.lowerBound < end ? Array(aspects[shown.lowerBound..<end]) : []
-    }
-
-    /// The size Make Bigger or Make Smaller goes to from `size`: in Rows, the nearest at which a row holds one picture
-    /// fewer or more (`PreviewPlaces.rowsSize`); nil in Grid, whose size is in points.
+    /// The size Make Bigger or Make Smaller goes to from `size`: in Rows, the next at which a full row holds one
+    /// picture fewer or more, for the whole folder's shapes (`PreviewPlaces.rowsSize`); nil in Grid, whose size is in
+    /// points.
     func previewSize(after size: Int, bigger: Bool) -> Int? {
         guard metrics.layout == .rows, viewport.width > 0 else { return nil }
+        takeEntriesIfNeeded()
         return PreviewPlaces.rowsSize(
-            after: size, bigger: bigger, aspects: stepSample, width: Double(viewport.width), metrics: metrics,
+            after: size, bigger: bigger, aspects: aspects, width: Double(viewport.width),
             sizes: AppPreferenceLimits.previewSizeRange, step: AppPreferenceLimits.previewSizeStep)
-    }
-
-    /// The size the slider or a pinch at `size` stands for: in Rows, the smallest that holds as many pictures a row,
-    /// so they move in Make Bigger's steps; nil in Grid.
-    func previewSize(snapping size: Double) -> Int? {
-        guard metrics.layout == .rows, viewport.width > 0 else { return nil }
-        return PreviewPlaces.rowsSize(
-            snapping: AppPreferenceLimits.clampPreviewSize(size), aspects: stepSample, width: Double(viewport.width),
-            metrics: metrics, sizes: AppPreferenceLimits.previewSizeRange, step: AppPreferenceLimits.previewSizeStep)
     }
 
     // MARK: A pinch
@@ -722,7 +700,7 @@ final class PreviewsViewController: IconViewController {
                 max(pinchScale + magnification, Double(sizes.lowerBound) / start - 1),
                 Double(sizes.upperBound) / start - 1)
             let size = start * (1 + pinchScale)
-            host.previewSizePinched(to: previewSize(snapping: size).map(Double.init) ?? size, done: false)
+            host.previewSizePinched(to: size, done: false)
         case .ended, .cancelled:
             host.previewSizePinched(to: metrics.size, done: true)
             pinchStart = nil

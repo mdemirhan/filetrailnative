@@ -264,51 +264,54 @@ struct PreviewGridTests {
 
     // MARK: Rows' steps
 
-    // In Rows each step of Make Bigger, Make Smaller, the slider and a pinch changes how many pictures a full row
-    // holds: by one where the pictures are all of a shape, by half a picture or more on average where they are mixed,
-    // so every step shows; and no step jumps further than a step of points does. The slider's sizes go to the nearest.
-    @Test func rowsStepByThePicturesARow() {
+    // In Rows, Make Bigger and Make Smaller step as Photos does, by the pictures a full row holds: about one fewer or
+    // more each step, from the most at the smallest size to one at the largest, worked out from the whole folder's
+    // shapes, so the steps are the same wherever the pane is scrolled and every step reaches the ends.
+    @Test func rowsStepByThePicturesARow() throws {
         var random = SeededGenerator(seed: 20_261_201)
         let mixed: [Double?] = (0..<200).map { _ in [1.5, 0.67, 1.33, nil][Int.random(in: 0..<4, using: &random)] }
         let uniform: [Double?] = Array(repeating: 1.5, count: 200)
         for aspects in [uniform, mixed] {
             for width in [700.0, 1200, 2000] {
                 let look = metrics(.rows)
-                func perRow(_ size: Int) -> Double? {
-                    PreviewPlaces.picturesPerRow(aspects, size: size, width: width, metrics: look)
+                func perRow(_ size: Int) -> Double {
+                    var sized = look
+                    sized.size = Double(size)
+                    let full = PreviewPlaces(metrics: sized, width: width, aspects: aspects).rows.dropLast()
+                    return Double(full.reduce(0) { $0 + $1.items.count }) / Double(max(1, full.count))
                 }
-                let ladder = PreviewPlaces.rowsSizes(
-                    aspects: aspects, width: width, metrics: look, sizes: 64...512, step: 8)
-                #expect(ladder.first == 64 && ladder == ladder.sorted() && ladder.allSatisfy { $0 % 8 == 0 })
-                for (smaller, bigger) in zip(ladder, ladder.dropFirst()) {
-                    guard let before = perRow(smaller), let after = perRow(bigger) else { continue }
-                    #expect(before - after >= 0.5)
-                    // The step is the first size that changes so much: the one before it changes less.
-                    if let between = perRow(bigger - 8) { #expect(before - between < 0.5) }
-                    if aspects == uniform, before <= 8 { #expect(before - after == 1) }
+                func step(_ size: Int, bigger: Bool) -> Int {
+                    PreviewPlaces.rowsSize(
+                        after: size, bigger: bigger, aspects: aspects, width: width, sizes: 64...512, step: 8)
                 }
-                for (index, size) in ladder.enumerated() {
-                    let up = PreviewPlaces.rowsSize(
-                        after: size, bigger: true, aspects: aspects, width: width, metrics: look, sizes: 64...512,
-                        step: 8)
-                    let down = PreviewPlaces.rowsSize(
-                        after: size, bigger: false, aspects: aspects, width: width, metrics: look, sizes: 64...512,
-                        step: 8)
-                    #expect(up == (index + 1 < ladder.count ? ladder[index + 1] : size))
-                    #expect(down == (index > 0 ? ladder[index - 1] : size))
+                // From the smallest to the largest and back, by the same steps, the largest where a row holds the
+                // fewest pictures the sizes allow.
+                var up = [64]
+                while let last = up.last, step(last, bigger: true) != last, up.count < 80 {
+                    up.append(step(last, bigger: true))
                 }
-                let snapped = PreviewPlaces.rowsSize(
-                    snapping: 300, aspects: aspects, width: width, metrics: look, sizes: 64...512, step: 8)
-                #expect(ladder.contains(snapped))
-                #expect(ladder.allSatisfy { abs($0 - 300) >= abs(snapped - 300) })
+                let largest = try #require(up.last)
+                #expect(up == up.sorted() && Set(up).count == up.count && up.allSatisfy { $0 % 8 == 0 })
+                #expect(largest <= 512 && perRow(largest) - perRow(512) < 0.5)
+                var down = [largest]
+                while let last = down.last, last > 64, down.count < 80 { down.append(step(last, bigger: false)) }
+                #expect(down.reversed() == up)
+                // Each step takes about a picture out of every full row, never several at once.
+                for (smaller, bigger) in zip(up, up.dropFirst()) where perRow(bigger) > 1.5 {
+                    let change = perRow(smaller) - perRow(bigger)
+                    #expect(change > 0 && change < 2.6, "\(smaller) → \(bigger) at \(width): \(change)")
+                }
+                // The order of the pictures, and so the part of the folder on screen, changes nothing.
+                #expect(
+                    PreviewPlaces.rowsSize(
+                        after: 160, bigger: true, aspects: aspects.reversed(), width: width, sizes: 64...512, step: 8)
+                        == step(160, bigger: true))
             }
         }
         // Pictures that all fit in one row go by points.
         let few: [Double?] = [1.5, 1.5]
         #expect(
-            PreviewPlaces.rowsSize(
-                after: 160, bigger: true, aspects: few, width: 2000, metrics: metrics(.rows), sizes: 64...512, step: 8)
-                == 168)
+            PreviewPlaces.rowsSize(after: 160, bigger: true, aspects: few, width: 2000, sizes: 64...512, step: 8) == 168)
     }
 
     // MARK: Groups

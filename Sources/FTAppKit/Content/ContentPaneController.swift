@@ -1974,10 +1974,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             compactListWidthChanged(Double(AppPreferenceLimits.stepCompactListWidth(value)), save: save)
             if save { syncSizeSlider() }
         case .previews:
-            // Rows move in Make Bigger's steps, and the slider with them.
-            let stepped = previews?.previewSize(snapping: value).map(Double.init) ?? value
-            previewSizeChanged(stepped, save: save)
-            if stepped != value { shell.pathBarRow.sizeSlider.doubleValue = stepped }
+            // Any size, in Rows as in Grid: Make Bigger and Make Smaller step by the pictures a row holds.
+            previewSizeChanged(value, save: save)
         case .details: break
         }
     }

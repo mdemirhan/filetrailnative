@@ -495,66 +495,72 @@ extension PreviewPlaces: GroupNavigation {
 // MARK: Rows' steps
 
 extension PreviewPlaces {
-    /// How many pictures a full row of `aspects` holds on average at a row height of `size`, the last row left out;
-    /// nil when they all fit in one row, which keeps the size chosen.
-    static func picturesPerRow(_ aspects: [Double?], size: Int, width: Double, metrics: Metrics) -> Double? {
-        var look = metrics
-        look.size = Double(size)
-        look.layout = .rows
-        let places = PreviewPlaces(metrics: look, width: width, aspects: aspects)
-        let full = places.rows.dropLast()
-        guard !full.isEmpty else { return nil }
-        let count = full.reduce(0) { $0 + $1.items.count }
-        return Double(count) / Double(full.count)
-    }
-
-    /// How much the pictures a row must change for a step of Rows' sizes.
-    static let rowsStepChange = 0.5
-
-    /// Rows' sizes, from the smallest up, for the pictures `aspects` (those around the screen): each the first, in
-    /// steps of `step` points, at which a full row holds half a picture fewer on average than at the one before, so
-    /// that every step of Make Bigger and Make Smaller, the slider and a pinch shows, and none jumps further than a
-    /// picture or so a row. A row filled to the pane's width changes only when a picture more or fewer fits, which
-    /// steps of 8 points alone reach only now and then, after several that change nothing. Where the pictures all fit
-    /// in one row, which keeps the size chosen, every step of points is one.
-    public static func rowsSizes(
-        aspects: [Double?], width: Double, metrics: Metrics, sizes: ClosedRange<Int>, step: Int
-    ) -> [Int] {
-        var found = [sizes.lowerBound]
-        var last = picturesPerRow(aspects, size: sizes.lowerBound, width: width, metrics: metrics)
-        var size = sizes.lowerBound + step
-        while size <= sizes.upperBound {
-            let now = picturesPerRow(aspects, size: size, width: width, metrics: metrics)
-            if let now, let before = last {
-                if before - now >= rowsStepChange - 1e-9 {
-                    found.append(size)
-                    last = now
-                }
-            } else {
-                found.append(size)
-                last = now
-            }
-            size += step
+    /// The shape of the pictures `aspects` on average, width over height, as Rows lays them out: each held to
+    /// `aspectRange`, a square where it isn't known yet.
+    public static func meanRowsAspect(_ aspects: [Double?]) -> Double {
+        guard !aspects.isEmpty else { return 1 }
+        let sum = aspects.reduce(0.0) { sum, aspect in
+            sum + min(max(aspect ?? 1, aspectRange.lowerBound), aspectRange.upperBound)
         }
-        return found
+        return sum / Double(aspects.count)
     }
 
-    /// The size Make Bigger or Make Smaller goes to in Rows from `size`: the next of `rowsSizes` either way; `size`
-    /// itself when there is none.
+    /// How many pictures of the shape `aspect` a full row holds at a row height of `size` in a pane `width` wide.
+    static func picturesPerRow(size: Double, aspect: Double, width: Double) -> Double {
+        let room = max(0, width - 2 * paddingInline)
+        return (room + gap) / (size * aspect + gap)
+    }
+
+    /// Rows' sizes, from the smallest up, as Photos steps its grid: for each number of pictures a full row holds, from
+    /// the most at the smallest size down to one, the row height at which pictures of the folder's shape on average
+    /// (`aspect`) fill the pane's width, on whole steps of `step`, from the smallest size. A count that would need more
+    /// than the largest size isn't a step: a row at the largest would still hold one picture more, filled to the width
+    /// at the height of the step before, so the steps end where the pictures a row holds stop changing.
+    /// Worked out from the whole folder's shapes and the pane's width, so the steps don't change as the pane scrolls,
+    /// and every step takes about one picture out of each full row, or puts one back.
+    public static func rowsSizes(aspect: Double, width: Double, sizes: ClosedRange<Int>, step: Int) -> [Int] {
+        let room = max(0, width - 2 * paddingInline)
+        let smallest = Double(sizes.lowerBound)
+        let most = max(1, Int(picturesPerRow(size: smallest, aspect: aspect, width: width)))
+        var found: Set<Int> = [sizes.lowerBound]
+        for count in 1...most {
+            let height = (room - Double(count - 1) * gap) / (Double(count) * aspect)
+            let stepped = Int((height / Double(step)).rounded()) * step
+            if sizes.contains(stepped) { found.insert(stepped) }
+        }
+        return found.sorted()
+    }
+
+    /// The size Make Bigger or Make Smaller goes to in Rows from `size`: the next of `rowsSizes` either way, for the
+    /// folder's pictures `aspects`; `size` itself when there is none. Pictures that all fit in one row, which keeps the
+    /// size chosen, go a step of points at a time.
     public static func rowsSize(
-        after size: Int, bigger: Bool, aspects: [Double?], width: Double, metrics: Metrics, sizes: ClosedRange<Int>,
-        step: Int
+        after size: Int, bigger: Bool, aspects: [Double?], width: Double, sizes: ClosedRange<Int>, step: Int
     ) -> Int {
-        let ladder = rowsSizes(aspects: aspects, width: width, metrics: metrics, sizes: sizes, step: step)
+        let aspect = meanRowsAspect(aspects)
+        if Double(aspects.count) <= picturesPerRow(size: Double(size), aspect: aspect, width: width) {
+            return min(max(size + (bigger ? step : -step), sizes.lowerBound), sizes.upperBound)
+        }
+        var ladder = rowsSizes(aspect: aspect, width: width, sizes: sizes, step: step)
+        // Mixed shapes may still hold fewer a row at the largest size than at the last step: then it is one too.
+        if let last = ladder.last, last < sizes.upperBound,
+            laidOutPerRow(aspects, size: sizes.upperBound, width: width)
+                < laidOutPerRow(aspects, size: last, width: width) - 0.25
+        {
+            ladder.append(sizes.upperBound)
+        }
         let next = bigger ? ladder.first { $0 > size } : ladder.last { $0 < size }
         return next ?? size
     }
 
-    /// The size the slider or a pinch at `size` stands for in Rows: the nearest of `rowsSizes`.
-    public static func rowsSize(
-        snapping size: Int, aspects: [Double?], width: Double, metrics: Metrics, sizes: ClosedRange<Int>, step: Int
-    ) -> Int {
-        let ladder = rowsSizes(aspects: aspects, width: width, metrics: metrics, sizes: sizes, step: step)
-        return ladder.min { abs($0 - size) < abs($1 - size) } ?? size
+    /// How many pictures a full row holds on average at `size`, laid out, for a few hundred of `aspects` taken evenly
+    /// across the folder, so the answer doesn't change as the pane scrolls.
+    static func laidOutPerRow(_ aspects: [Double?], size: Int, width: Double) -> Double {
+        let stride = max(1, aspects.count / 300)
+        let sample = Swift.stride(from: 0, to: aspects.count, by: stride).map { aspects[$0] }
+        let metrics = Metrics(size: Double(size), layout: .rows, caption: .none, captionPlace: .under)
+        let full = PreviewPlaces(metrics: metrics, width: width, aspects: sample).rows.dropLast()
+        guard !full.isEmpty else { return Double(sample.count) }
+        return Double(full.reduce(0) { $0 + $1.items.count }) / Double(full.count)
     }
 }
