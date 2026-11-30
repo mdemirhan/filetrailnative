@@ -35,6 +35,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **Open in Other Pane is ⌥⌘↓ and Swap Panes ⌘U.**
     A swap keeps the active pane active, on the other side, and the keyboard where it was.
     Tab walks the tree, the left pane and the right pane in that order (⇧Tab back; a hidden tree is left out).
+  - **View ▸ Close Other Pane closes the pane that isn't active**, its file's edits asked about first, the active one kept on its side's place as the only pane; dimmed with one pane, and with no key until one is given in Settings → Shortcuts (the owner, 2026-11-30). Two Panes (⌘\\) closes the same pane, but opens a second one with one pane.
   - **The right-click menus have one Other Pane submenu while the tab shows two panes**, an item that can't run now dimmed, not hidden, so the submenu keeps its shape.
     A folder in the tree or the favorites has Open in Other Pane itself.
     With one pane, the right-click menus have Open in Other Pane, which opens the second: for a folder of the tree or the favorites, and for one folder or one file of a list, the file shown there in the viewer (the owner, 2026-11-20).

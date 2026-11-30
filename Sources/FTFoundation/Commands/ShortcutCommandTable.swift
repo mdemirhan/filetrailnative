@@ -85,6 +85,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case copyToOtherPane
     case moveToOtherPane
     case swapPanes
+    case closeOtherPane
     case showFolderInOtherPane
     case goToOtherPaneFolder
     case equalizePanes
@@ -399,6 +400,9 @@ extension ShortcutCommands {
             menuPath: "Edit > Move to Other Pane"),
         ShortcutCommandDefinition(
             id: .swapPanes, label: "Swap Panes", group: .tabs, defaults: ["Cmd+U"], menuPath: "View > Swap Panes"),
+        ShortcutCommandDefinition(
+            id: .closeOtherPane, label: "Close Other Pane", group: .tabs, defaults: [],
+            menuPath: "View > Close Other Pane"),
         ShortcutCommandDefinition(
             id: .showFolderInOtherPane, label: "Show This Folder in Other Pane", group: .tabs, defaults: [],
             menuPath: "Go > Show This Folder in Other Pane"),

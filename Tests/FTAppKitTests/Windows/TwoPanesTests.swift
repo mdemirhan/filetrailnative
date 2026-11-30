@@ -358,6 +358,20 @@ extension ExplorerWindowlessTests {
             #expect(other.navigationHistory.paths == [real(harness, "Alpha"), real(harness, "Beta")])
         }
 
+        // Close Other Pane closes the pane that isn't active, which ever side it is on; with one pane it can't run.
+        @Test func closeOtherPaneKeepsTheActivePane() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, _, right) = try await twoPanes(harness, right: "Beta")
+            right.content.focusList()
+            #expect(tab.activePane === right && tab.canPerform(.closeOtherPane))
+            tab.perform(.closeOtherPane)
+            #expect(await waitUntil { tab.panes.count == 1 })
+            #expect(tab.panes.first === right && tab.activePane === right)
+            #expect(tab.shownFolderPath == real(harness, "Beta"))
+            #expect(!tab.canPerform(.closeOtherPane))
+        }
+
         @Test func swapPanesTradesThePlacesOfThePanesAndTheActiveOneStaysActive() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

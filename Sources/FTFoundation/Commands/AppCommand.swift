@@ -84,6 +84,7 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case copyToOtherPane
     case moveToOtherPane
     case swapPanes
+    case closeOtherPane
     case showFolderInOtherPane
     case goToOtherPaneFolder
     case equalizePanes

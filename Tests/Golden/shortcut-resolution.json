@@ -73,6 +73,7 @@
           "copyToOtherPane": ["F5"],
           "moveToOtherPane": ["F6"],
           "swapPanes": ["Cmd+U"],
+          "closeOtherPane": [],
           "showFolderInOtherPane": [],
           "goToOtherPaneFolder": [],
           "equalizePanes": [],

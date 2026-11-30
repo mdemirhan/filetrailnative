@@ -2336,6 +2336,10 @@ extension MainWindowController: ExplorerWindowHandle {
         case .copyToOtherPane: sendSelectionToOtherPane(copying: true)
         case .moveToOtherPane: sendSelectionToOtherPane(copying: false)
         case .swapPanes: swapPanes()
+        // The pane that isn't active goes, its file's edits asked about first; the active one stays.
+        case .closeOtherPane:
+            guard showsTwoPanes else { return NSSound.beep() }
+            afterLeavingViewer(of: otherPane) { $0.closeOtherPane() }
         case .showFolderInOtherPane: openSecondPane(at: shownFolderPath)
         case .goToOtherPaneFolder:
             if let other = otherPane, !other.shownFolderPath.isEmpty { go(to: other.shownFolderPath) }

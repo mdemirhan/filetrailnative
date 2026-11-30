@@ -291,6 +291,7 @@ enum ApplicationMenuBuilder {
             menu.addItem(context.command(.toggleTwoPanes, "Two Panes"))
             menu.addItem(context.command(.duplicatePane, "Duplicate Pane"))
             menu.addItem(context.command(.swapPanes, "Swap Panes"))
+            menu.addItem(context.command(.closeOtherPane, "Close Other Pane"))
             menu.addItem(context.command(.equalizePanes, "Make Panes Equal Width"))
             menu.addItem(.separator())
             menu.addItem(context.command(.customizeToolbar, "Customize Toolbar…"))

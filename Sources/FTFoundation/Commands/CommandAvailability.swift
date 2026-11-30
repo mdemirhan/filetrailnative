@@ -649,7 +649,7 @@ public enum CommandAvailability {
             return !context.currentPath.isEmpty && parentDirectoryPath(context.currentPath) != nil
         case .selectNextTab, .selectPreviousTab, .moveTabToNewWindow:
             return context.tabCount.map { $0 > 1 } ?? true
-        case .switchToOtherPane, .swapPanes, .equalizePanes:
+        case .switchToOtherPane, .swapPanes, .closeOtherPane, .equalizePanes:
             return context.paneCount.map { $0 > 1 } ?? true
         case .openSelectionInOtherPane:
             // A folder shows there; one file of the list shows there in the viewer.

@@ -910,6 +910,8 @@ extension HelpContent {
             group: .navigation, .command(.moveToOtherPane), "Move the selected items into the other pane’s folder"),
         HelpShortcutItem(group: .navigation, .command(.swapPanes), "Swap the two panes, left for right"),
         HelpShortcutItem(
+            group: .navigation, .command(.closeOtherPane), "Close the pane you aren't in, keeping the one you are in"),
+        HelpShortcutItem(
             group: .navigation, .command(.showFolderInOtherPane), "Show this pane’s folder in the other pane"),
         HelpShortcutItem(
             group: .navigation, .command(.goToOtherPaneFolder), "Open the other pane’s folder in this pane too"),

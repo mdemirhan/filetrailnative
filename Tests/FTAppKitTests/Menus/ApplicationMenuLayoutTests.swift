@@ -58,7 +58,7 @@ import Testing
                 "Sidecar Files", "Columns", "-",
                 "Show Filters", "Add Name to Filters", "Clear Filters", "Refresh",
                 "-", "Hide Folder Tree", "Info Panel", "Info Row", "-", "Two Panes", "Duplicate Pane", "Swap Panes",
-                "Make Panes Equal Width", "-", "Customize Toolbar…", "Command Palette…",
+                "Close Other Pane", "Make Panes Equal Width", "-", "Customize Toolbar…", "Command Palette…",
             ])
         #expect(
             titles(item(submenu(main, "View"), "Group By").submenu!) == [

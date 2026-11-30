@@ -440,7 +440,7 @@ struct ShortcutsTests {
             (.openWindowView4InThisWindow, []), (.openWindowView5InThisWindow, []),
             (.toggleTwoPanes, ["Cmd+\\"]), (.duplicatePane, ["Cmd+Option+\\"]), (.switchToOtherPane, []),
             (.openSelectionInOtherPane, ["Cmd+Option+Down", "Cmd+Option+E"]), (.copyToOtherPane, ["F5"]),
-            (.moveToOtherPane, ["F6"]), (.swapPanes, ["Cmd+U"]), (.showFolderInOtherPane, []),
+            (.moveToOtherPane, ["F6"]), (.swapPanes, ["Cmd+U"]), (.closeOtherPane, []), (.showFolderInOtherPane, []),
             (.goToOtherPaneFolder, []), (.equalizePanes, []),
             (.openSelection, ["Cmd+O"]), (.openSelectedItem, ["Cmd+Down"]),
             (.editSelection, ["Cmd+E"]), (.quickLookSelection, ["Cmd+Y"]),

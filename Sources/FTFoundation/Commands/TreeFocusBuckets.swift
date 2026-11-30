@@ -19,7 +19,7 @@ extension ShortcutPolicy {
             .selectPreviousTab,
             .moveTabToNewWindow,
             .mergeAllWindows, .saveTabView, .saveWindowView, .toggleTwoPanes, .duplicatePane, .switchToOtherPane,
-            .openSelectionInOtherPane, .swapPanes,
+            .openSelectionInOtherPane, .swapPanes, .closeOtherPane,
             .showFolderInOtherPane, .goToOtherPaneFolder, .equalizePanes, .calculateSize, .toggleFavorite,
             .showInFinder,
             .showLastSearchResults, .advancedSearch, .clearSearchConditions, .viewAsIcons,
