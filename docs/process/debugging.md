@@ -27,7 +27,7 @@ Look once and find the cause:
   Every process of a failed run stalled at the same moment points here first: a run of something else beside it.
   A build beside a run counts too, though it takes no lock: with two other checkouts compiling (2026-11-29), WebKit's network process took 17 s to start in the app bundle's tests, so every web view test waited out its 30 s, and the tests waiting on low-priority reads (facts of pictures, the sidebar's icons) with them; the system log (`log show --predicate 'processID == <pid>'`) shows WebKit's process launches.
 
-Six causes found so far, worth a look first:
+Seven causes found so far, worth a look first:
 
 - **The keys or the mouse button of whoever is at the Mac.**
   Code that reads the live input state (`NSEvent.modifierFlags`, `NSEvent.pressedMouseButtons`) sees what someone typing or clicking elsewhere holds while the tests run.
@@ -40,6 +40,10 @@ Six causes found so far, worth a look first:
 - **Swift's shared threads held by work that blocks.**
   Tests that held a stand-in disk on those threads stalled a whole bundle for 60 s.
   Work that can block goes through `BlockingWork.run`.
+- **A CPU-time check run on an efficiency core.**
+  CPU time isn't wall time, but it isn't the same on every core: on an efficiency core, where a busy Mac puts a thread of lower service, the same work counts two to three times the CPU time.
+  `WriteEffectsTests.answersForManyPathsAgainstManyChangesQuickly` once measured 0.85 s against its 0.8 s bound for work of about 0.2 s (2026-11-30, load about 9).
+  `CPUTime.measureThread` now runs its work at the highest quality of service, which keeps it on a performance core.
 - **The main actor of the app bundle's tests kept busy.**
   Guards that ran seconds of CPU on the main actor made every wait on the clock there (20 s then) a coin toss.
   Speed guards of code with no views belong in `FTFoundationTests`;
