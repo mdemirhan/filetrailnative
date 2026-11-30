@@ -387,6 +387,36 @@ extension MainWindowController {
         }
     }
 
+    /// The pane whose list (or the file it shows), not its status bar, has the keyboard.
+    var paneWithListKeyboard: BrowserPane? {
+        guard let responder = window?.firstResponder as? NSView else { return nil }
+        return panes.first { responder.isDescendant(of: $0.content.view) }
+    }
+
+    /// After a change to how `pane` shows its folder, made with the keyboard in its list: when the keyboard was left
+    /// with nothing (the view that had it replaced, or taken out of the window) or went to the status bar, it goes
+    /// back to the list, now and once more after what the change set going has settled, as a reload may replace the
+    /// view a moment later. It stays wherever something else took it on purpose.
+    func giveListKeyboardBack(_ pane: BrowserPane) {
+        func backIfLost() {
+            guard let window, panes.contains(where: { $0 === pane }) else { return }
+            let bar = pane.content.contentShell.pathBarRow
+            let lost: Bool
+            switch window.firstResponder {
+            case nil: lost = true
+            case let responder where responder === window: lost = true
+            case let view as NSView: lost = view.window !== window || (view.isDescendant(of: bar) && !bar.isEditing)
+            default: lost = false
+            }
+            if lost { pane.content.focusList() }
+        }
+        backIfLost()
+        DispatchQueue.main.async { [weak self] in
+            guard self != nil else { return }
+            MainActor.assumeIsolated { backIfLost() }
+        }
+    }
+
     /// The keyboard went into a pane that isn't active: it becomes the active one.
     func followKeyboardToPane() {
         guard showsTwoPanes, let pane = paneWithKeyboard, pane !== activePane else { return }

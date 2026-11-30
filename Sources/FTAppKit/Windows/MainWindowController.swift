@@ -2160,6 +2160,25 @@ extension MainWindowController: ExplorerWindowHandle {
         // A name being edited in its row waits for nothing but Settings and the field's own
         // editing, and the list's commands need the list (or the tree, for those it takes).
         guard ShortcutPolicy.canHandle(command, shortcutContext) else { return }
+        // A change of how the pane shows its folder leaves the keyboard in its list, where it was.
+        if Self.keepsListKeyboard.contains(command), let pane = paneWithListKeyboard {
+            defer { giveListKeyboardBack(pane) }
+            return performCommand(command)
+        }
+        performCommand(command)
+    }
+
+    /// The commands that change how a pane shows its folder, not where the keyboard is: the view, its size, layout and
+    /// captions, sidecars, hidden files, folders first, the background behind pictures, sorting and groups.
+    static let keepsListKeyboard: Set<AppCommand> = Set(
+        AppCommand.allCases.filter { command in
+            let name = command.rawValue
+            return ["viewAs", "previewLayout", "previewCaption", "sidecars", "pictureBackground", "sortBy", "groupBy"]
+                .contains { name.hasPrefix($0) }
+        }
+    ).union([.increaseSize, .decreaseSize, .resetSize, .toggleHiddenFiles, .toggleFoldersFirst, .reverseGroupOrder])
+
+    private func performCommand(_ command: AppCommand) {
         // Copy and Select All while the keyboard is in a PDF, a picture or Quick Look's preview act there: the file isn't
         // what is in front.
         if command == .editCopy || command == .editSelectAll,

@@ -271,10 +271,25 @@ final class PathBarRowView: NSView {
         addSubview(sizeSlider)
         addSubview(sizeLabel)
         previewControls.isHidden = true
-        previewControls.onChange = { [weak self] look in self?.onPreviewLook(look) }
+        // The bar's controls never take the keyboard (with Full Keyboard Access a click would give it them, and the
+        // list's arrows would then move the slider), and using one gives it to the pane's list, as a click on the
+        // bar does: the list keeps the keyboard.
+        for control in [
+            sizeSlider, previewControls.layoutControl, previewControls.captionsButton, sidecarControl.segments,
+            folderViewButton,
+        ] as [NSControl] {
+            control.refusesFirstResponder = true
+        }
+        previewControls.onChange = { [weak self] look in
+            self?.onPreviewLook(look)
+            self?.onFocusContent()
+        }
         addSubview(previewControls)
         sidecarControl.isHidden = true
-        sidecarControl.onChange = { [weak self] mode in self?.onSidecarMode(mode) }
+        sidecarControl.onChange = { [weak self] mode in
+            self?.onSidecarMode(mode)
+            self?.onFocusContent()
+        }
         addSubview(sidecarControl)
         folderViewButton.isHidden = true
         folderViewButton.setAccessibilityIdentifier("statusBar.folderView")
@@ -335,6 +350,8 @@ final class PathBarRowView: NSView {
         let dragging = NSApp.currentEvent?.type == .leftMouseDragged
         onSizeSlide(slider.doubleValue, !dragging)
         flashSizeValue()
+        // Let go: the keyboard is the list's, as after any use of the bar.
+        if !dragging { onFocusContent() }
     }
 
     // MARK: Editing
