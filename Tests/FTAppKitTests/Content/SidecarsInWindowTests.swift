@@ -4,6 +4,7 @@
 import AppKit
 import FTFileSystem
 import FTFoundation
+import FTOperations
 import FTTestSupport
 import Foundation
 import Testing
@@ -358,6 +359,46 @@ extension ExplorerWindowlessTests {
             tab.perform(.undo)
             #expect(await waitUntil { window.exists("IMG_0001.JPG") && window.exists("IMG_0001.xmp") })
             #expect(!window.exists("Beach.jpg") && !window.exists("Beach.xmp"))
+            await window.close()
+        }
+
+        // The Rename sheet takes a sidecar a RAW and its JPEG share along when both are renamed to one new name; given
+        // two names, it leaves the sidecar as it is.
+        @Test func theRenameSheetTakesASharedSidecarWhenItsPicturesGoTogether() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            let request = BatchRenameRequest(items: [
+                .init(sourcePath: path(window, "IMG_0003.ARW"), destinationName: "Trip_0003.ARW", isFolder: false),
+                .init(sourcePath: path(window, "IMG_0003.JPG"), destinationName: "Trip_0003.JPG", isFolder: false),
+            ])
+            _ = await tab.writeActions?.batchRename(request)
+            #expect(await waitUntil { window.exists("Trip_0003.ARW") && window.exists("Trip_0003.xmp") })
+            #expect(!window.exists("IMG_0003.xmp"))
+            #expect(await waitUntil { !tab.isWriteLocked })
+            let apart = BatchRenameRequest(items: [
+                .init(sourcePath: path(window, "Trip_0003.ARW"), destinationName: "A.ARW", isFolder: false),
+                .init(sourcePath: path(window, "Trip_0003.JPG"), destinationName: "B.JPG", isFolder: false),
+            ])
+            _ = await tab.writeActions?.batchRename(apart)
+            #expect(await waitUntil { window.exists("A.ARW") && window.exists("B.JPG") })
+            #expect(window.exists("Trip_0003.xmp"))
+            await window.close()
+        }
+
+        // With no pane folding sidecars, a write's paths aren't grouped at all: thousands from many folders cost
+        // nothing here (grouping each against every folder seen took seconds).
+        @Test func manyPathsFromManyFoldersCostNothingWhileNothingFolds() async throws {
+            let window = try await open()
+            let paths = (0..<20_000).map { "/Library/f\($0 % 2_000)/item\($0).jpg" }
+            let (carried, seconds) = CPUTime.measureThread {
+                window.tab.sidecarsCarried(with: paths, onlyWhenAllGo: false)
+            }
+            #expect(carried.isEmpty && seconds < 0.2, "\(seconds)")
+            // Folding in this tab, they are grouped in one pass.
+            await fold(window)
+            let folded = CPUTime.measureThread { window.tab.sidecarsCarried(with: paths, onlyWhenAllGo: false) }
+            #expect(folded.value.isEmpty && folded.seconds < 0.5, "\(folded.seconds)")
             await window.close()
         }
 

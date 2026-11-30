@@ -537,6 +537,19 @@ struct CommandAvailabilityTests {
         #expect(!Self.run(.editTags, Self.context { $0.paneShowsFile = true }))
     }
 
+    // Open acts on the file a pane shows; with none there to open ("Nothing selected", a file that went), it can't run,
+    // and never opens the list's selection out of sight under the viewer.
+    @Test func openActsOnTheFileShownOrNothing() {
+        #expect(
+            Self.run(
+                .openSelection,
+                Self.context {
+                    $0.paneShowsFile = true
+                    $0.fileShownCanOpen = true
+                }))
+        #expect(!Self.run(.openSelection, Self.context { $0.paneShowsFile = true }))
+    }
+
     // Go to Page runs while the pane shows a file of more than one page or slide.
     @Test func goToPageNeedsAFileOfPages() {
         #expect(!Self.run(.goToPage, Self.context { $0.filePageCount = 12 }))

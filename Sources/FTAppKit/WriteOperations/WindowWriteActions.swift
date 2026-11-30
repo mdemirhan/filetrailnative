@@ -969,20 +969,33 @@ final class WindowWriteActions {
     private func withSidecars(_ request: BatchRenameRequest) -> BatchRenameRequest {
         let caseSensitive = tab?.content.sidecars.caseSensitive ?? false
         var next = request
-        var carried = Set<DiskPath>()
         let renamed = Set(request.items.lazy.map { DiskPath($0.sourcePath) })
-        for item in request.items where !item.isFolder {
-            for sidecar in tab?.sidecarsCarried(with: [item.sourcePath], onlyWhenAllGo: true) ?? [] {
+        let pictures = request.items.filter { !$0.isFolder }
+        // The sidecars that go with the sheet's pictures, asked of them all at once: a sidecar a RAW and its JPEG
+        // share goes only with the last of them, which one at a time it never was.
+        let going = Set(
+            (tab?.sidecarsCarried(with: pictures.map(\.sourcePath), onlyWhenAllGo: true) ?? []).map {
+                DiskPath($0.path)
+            })
+        // Each one takes its pictures' new name in its own form; pictures given different names leave it as it is.
+        var names: [DiskPath: (sidecar: DirectoryEntry, names: Set<String>)] = [:]
+        var order: [DiskPath] = []
+        for item in pictures {
+            for sidecar in tab?.sidecarsCarried(with: [item.sourcePath], onlyWhenAllGo: false) ?? [] {
                 let key = DiskPath(sidecar.path)
-                guard !renamed.contains(key), carried.insert(key).inserted else { continue }
-                next.items.append(
-                    BatchRenameRequest.Item(
-                        sourcePath: sidecar.path,
-                        destinationName: SidecarNames.renamed(
-                            sidecar.name, picture: NodePath.basename(item.sourcePath), to: item.destinationName,
-                            caseSensitive: caseSensitive),
-                        isFolder: false))
+                guard going.contains(key), !renamed.contains(key) else { continue }
+                let name = SidecarNames.renamed(
+                    sidecar.name, picture: NodePath.basename(item.sourcePath), to: item.destinationName,
+                    caseSensitive: caseSensitive)
+                if names[key] == nil { order.append(key) }
+                names[key, default: (sidecar, [])].names.insert(name)
             }
+        }
+        var carried = Set<DiskPath>()
+        for key in order {
+            guard let (sidecar, given) = names[key], given.count == 1, let name = given.first else { continue }
+            carried.insert(key)
+            next.items.append(BatchRenameRequest.Item(sourcePath: sidecar.path, destinationName: name, isFolder: false))
         }
         session.carriedSidecars = carried
         return next

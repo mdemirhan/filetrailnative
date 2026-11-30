@@ -97,6 +97,14 @@ struct ViewerFile: @unchecked Sendable {
         if isPackage { return file(.other) }
         // A name the viewer knows is read as text, whatever the system takes it for: `.ts` is a video to it.
         let named = TextLanguage.detect(fileName: NodePath.basename(path)) != .plainText
+        // A file with no extension, of a kind that holds nothing to show (a program, an archive or a bundle named so),
+        // is a card, as the rule says of what isn't text: not Quick Look's icon. One with an extension the rule doesn't
+        // know stays Quick Look's, which may draw it.
+        if verdict == .showsIfText, NodePath.extname(path).isEmpty, let type = values.contentType,
+            [UTType.executable, .archive, .application, .bundle, .diskImage].contains(where: { type.conforms(to: $0) })
+        {
+            return card(isLink ? .link : .other)
+        }
         if !named, let type = values.contentType, !type.conforms(to: .text) || type.conforms(to: .rtf),
             previewTypes.contains(where: { type.conforms(to: $0) })
         {

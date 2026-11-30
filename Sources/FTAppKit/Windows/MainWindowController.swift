@@ -1939,6 +1939,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// File ▸ Open, ⌘O and the toolbar's Open (`openPaths`): opens the items.
     @objc func openSelection(_ sender: Any?) {
         if let path = fileInPlaceToOpen { return openFileShown(path) }
+        // A pane showing no file it can open ("Nothing selected", a file that went) opens nothing: never the list's
+        // selection out of sight under it.
+        if activePane.viewer != nil { return NSSound.beep() }
         perform(OpenItems.openPlan(commandEntries, limit: preferences.openItemLimit))
     }
 
@@ -2180,7 +2183,10 @@ extension MainWindowController: ExplorerWindowHandle {
             return ["viewAs", "previewLayout", "previewCaption", "sidecars", "pictureBackground", "sortBy", "groupBy"]
                 .contains { name.hasPrefix($0) }
         }
-    ).union([.increaseSize, .decreaseSize, .resetSize, .toggleHiddenFiles, .toggleFoldersFirst, .reverseGroupOrder])
+    ).union([
+        .increaseSize, .decreaseSize, .resetSize, .toggleHiddenFiles, .toggleFoldersFirst, .reverseGroupOrder,
+        .togglePreviewLayout,
+    ])
 
     private func performCommand(_ command: AppCommand) {
         // Copy and Select All while the keyboard is in a PDF, a picture or Quick Look's preview act there: the file isn't
@@ -2575,6 +2581,7 @@ extension MainWindowController: ExplorerWindowContext {
         context.previewCaptionsShown = content.previewLook.caption != .none
         context.paneShowsFile = activePane.viewer != nil
         context.fileShownCanGoToTrash = fileInPlaceToTrash != nil
+        context.fileShownCanOpen = fileInPlaceToOpen != nil
         context.fileZoom = Set(
             (commandViewer?.zoomSteps ?? []).compactMap { AppCommand(rawValue: $0.command.rawValue) })
         context.filePageCount = commandViewer?.pageCount ?? 0

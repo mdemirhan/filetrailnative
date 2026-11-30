@@ -125,6 +125,9 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     /// The file shown in place of the folder is there to move to the Trash: Move to Trash acts on it (on Compare's
     /// candidate in Compare), and the viewer goes on to the next file.
     public var fileShownCanGoToTrash = false
+    /// The pane shows a file that is there to open: Open acts on it, never on the list under it ("Nothing selected"
+    /// beside an empty selection, or a file that went, leaves Open with nothing to act on).
+    public var fileShownCanOpen = false
     /// Which of Make Bigger, Make Smaller, Default Size and Zoom to Fit would zoom the file the pane shows, a PDF or a
     /// document Quick Look draws: they act on it in place of the folder's view while it shows.
     public var fileZoom: Set<AppCommand> = []
@@ -445,7 +448,7 @@ public enum CommandAvailability {
         // file shown in place, as long as it is one of the folder's.
         // Open opens the file a pane shows, whatever the list selects under it.
         if context.paneShowsFile, command == .openSelection {
-            return context.shortcutContext.focusedPane != .tree
+            return context.fileShownCanOpen && context.shortcutContext.focusedPane != .tree
         }
         if context.paneShowsFile, command == .trashSelection || command == .removeAllTags {
             return context.fileShownCanGoToTrash

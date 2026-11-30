@@ -550,7 +550,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         sidecarMark.stringValue = sidecars ?? ""
         sidecarMark.isHidden = sidecars == nil
         sidecarMark.toolTip = sidecars.map {
-            "Has a \($0) sidecar, which goes with it when it is copied, moved or renamed"
+            "Sidecar: \($0). It goes with the picture when it is copied, moved or renamed"
         }
         let tags = host.tagColors(for: entry)
         tagDots.colors = tags

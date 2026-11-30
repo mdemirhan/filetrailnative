@@ -103,7 +103,13 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         let subject = ContextMenuSubject(
             surface: tab.searchRootPath != nil ? .search : .content, scope: .selection, paths: [entry.path],
             targetPath: entry.path, entries: [Self.commandEntry(entry)])
-        return menu(for: subject, hidden: [.openInViewer, .newFolderWithSelection], keyShown: viewerKeys())
+        var hidden: Set<ContextMenuActionID> = [.openInViewer, .newFolderWithSelection]
+        // As the viewer's own menu: no Move to Trash where ⌘⌫ wouldn't take the file (the select while Compare shows
+        // a candidate, a file gone from the folder's list).
+        if pane.viewer?.mode == .inPlace, tab.fileInPlaceToTrash.map({ DiskPath($0) != DiskPath(entry.path) }) ?? true {
+            hidden.insert(.trash)
+        }
+        return menu(for: subject, hidden: hidden, keyShown: viewerKeys())
     }
 
     /// A right-click on the file a pane's viewer shows, `path` (Compare's candidate, or the select): the list's items

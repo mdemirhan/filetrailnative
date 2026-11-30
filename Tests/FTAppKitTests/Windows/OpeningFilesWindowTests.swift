@@ -213,6 +213,8 @@ extension ExplorerWindowlessTests {
             #expect(!tab.stepFile(by: 1, beeps: false), "the steps stop at the last selected file")
             #expect(tab.stepFile(by: -1, beeps: false))
             #expect(await waitUntil { viewer.shownCard == .installer })
+            // Cut and Copy act on the file shown, as ⌘⌫ and ⌘O do, never on the set out of sight under it.
+            #expect(tab.clipboardSourcePaths == [real(harness, "c.pkg")])
             #expect(viewer.filmstripFiles?.files == files)
             #expect(await tab.closeViewer(in: pane))
             #expect(pane.content.selection.paths == before.paths)

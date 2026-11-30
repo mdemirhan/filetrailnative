@@ -72,6 +72,27 @@ extension ExplorerWindowlessTests {
 
         // → goes through every file of the list in its order, an app and a link among them, the folders passed over;
         // each file the viewer doesn't show the content of has its card, and the count counts files only.
+        // A program with no extension holds nothing the viewer shows: a card, not Quick Look's icon; one with an
+        // extension the rule doesn't know is still Quick Look's to draw.
+        @Test func aBinaryWithNoExtensionIsACard() async throws {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("card-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let program = folder.appendingPathComponent("tool")
+            try Data([0xCF, 0xFA, 0xED, 0xFE, 0, 0, 0, 0]).write(to: program)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+            let read = await ViewerFile.read(program.path)
+            guard case .card = read.content else {
+                Issue.record("a program with no extension is a card: \(read.content)")
+                return
+            }
+            let bin = folder.appendingPathComponent("data.bin")
+            try Data([0, 1, 2, 3, 0, 0xFF]).write(to: bin)
+            if case .card = await ViewerFile.read(bin.path).content {
+                Issue.record("a .bin stays Quick Look's")
+            }
+        }
+
         @Test func steppingStopsAtEveryFileAndShowsCards() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

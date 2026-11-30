@@ -13,22 +13,27 @@ extension MainWindowController {
         guard !paths.isEmpty else { return [] }
         let others = (NSApp.delegate as? AppDelegate)?.explorerWindows?.allTabs.filter { $0 !== self } ?? []
         let candidates = [activePane] + panes.filter { $0 !== activePane } + others.flatMap(\.panes)
-        // The items by their folder, in the order given.
-        var folders: [(folder: String, paths: [String])] = []
+        // Only a pane that folds can carry anything: with none (Show as Files, the default), nothing is grouped, so a
+        // write of thousands of items from many folders pays nothing here.
+        let folding = candidates.filter { !$0.showsSearchResults && $0.content.foldsSidecars }
+        guard !folding.isEmpty else { return [] }
+        // The items by their folder, in the order given, keyed by the folder's spelling in one encoding: one pass,
+        // where matching each against every folder seen took seconds for thousands of folders.
+        var order: [String] = []
+        var byFolder: [String: (folder: String, paths: [String])] = [:]
         for path in paths {
             let folder = NodePath.dirname(path)
-            if let at = folders.firstIndex(where: { NameKeys.pathsMatchIgnoringEncoding($0.folder, folder) }) {
-                folders[at].paths.append(path)
-            } else {
-                folders.append((folder, [path]))
+            let key = folder.decomposedStringWithCanonicalMapping
+            if byFolder[key] == nil {
+                order.append(key)
+                byFolder[key] = (folder, [])
             }
+            byFolder[key]?.paths.append(path)
         }
         var carried: [DirectoryEntry] = []
-        for (folder, inFolder) in folders {
-            guard
-                let pane = candidates.first(where: {
-                    !$0.showsSearchResults && NameKeys.pathsMatchIgnoringEncoding($0.content.folderPath, folder)
-                })
+        for key in order {
+            guard let (folder, inFolder) = byFolder[key],
+                let pane = folding.first(where: { NameKeys.pathsMatchIgnoringEncoding($0.content.folderPath, folder) })
             else { continue }
             carried += pane.content.sidecarsCarried(with: inFolder, onlyWhenAllGo: onlyWhenAllGo)
         }

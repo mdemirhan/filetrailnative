@@ -409,7 +409,12 @@ extension MainWindowController {
     }
 
     var clipboardSourcePaths: [String] {
-        Self.clipboardSource(
+        // While a pane shows a file, Cut and Copy act on that file, as Move to Trash, Open and the tag keys do: never
+        // on the list's selection out of sight under it (a set of twelve being stepped through, the fifth shown).
+        if focusedPane != .tree, activePane.viewer != nil {
+            return fileInPlaceToOpen.map { [$0] } ?? []
+        }
+        return Self.clipboardSource(
             focusedPane: focusedPane, treeTargetKind: sidebarController.selectedTreeTargetKind,
             treeTargetPath: sidebarController.selectedTreeTargetPath, selectedPaths: selectedPaths)
     }

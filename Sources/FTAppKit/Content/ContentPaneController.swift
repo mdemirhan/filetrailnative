@@ -2438,7 +2438,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 itemCount: listed.count,
                 shownCount: filter.isEmpty && !(paneFilters.isFiltering && searchDisplay == nil) ? nil : entries.count,
                 selectedCount: selection.paths.count,
-                size: size, withSidecars: foldsSidecars ? sidecars.pictureCount : 0)
+                size: size, withSidecars: sidecarPicturesShown)
         }
         // The status bar offers the choice of how sidecars show only in the Previews view of a folder that has some.
         shell.pathBarRow.sidecarMode = offersSidecarChoice ? columnState.sidecars : nil
@@ -2477,6 +2477,14 @@ extension ContentPaneController {
 
     /// The mark on a picture whose sidecars are folded into it: the first one's extension in capitals ("XMP"); nil for
     /// any other item, and while sidecars show as files.
+    /// How many of the pictures shown have sidecars, for the status bar: the whole folder's count unless a filter shows
+    /// fewer than it lists, when those shown are counted.
+    private var sidecarPicturesShown: Int {
+        guard foldsSidecars, !sidecars.byPicture.isEmpty else { return 0 }
+        guard entries.count != listed.count else { return sidecars.pictureCount }
+        return entries.reduce(0) { $0 + (sidecars.byPicture[DiskPath($1.path)] == nil ? 0 : 1) }
+    }
+
     func sidecarMark(for key: DiskPath) -> String? {
         guard foldsSidecars, let first = sidecars.byPicture[key]?.first else { return nil }
         return SidecarNames.mark(first.name)
