@@ -176,12 +176,41 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         arguments.contains { drivenRunFlags.contains($0) }
     }
 
+    /// The folder `--user-data-dir` names, made if it isn't there: `~` expanded, and a relative path taken from the
+    /// folder the app was started in, but for `/`, where `open` starts every app and a relative path means nothing.
+    /// Nil for a folder that can't be used, which the app says before it stops: a folder that can't be written made
+    /// every copy of a folder fail later with "couldn't save its recovery information", and lost the settings.
+    static func userDataFolder(_ given: String, currentDirectory: String) -> String? {
+        let expanded = (given as NSString).expandingTildeInPath
+        let path: String
+        if expanded.hasPrefix("/") {
+            path = expanded
+        } else {
+            guard currentDirectory != "/" else { return nil }
+            path = (currentDirectory as NSString).appendingPathComponent(expanded)
+        }
+        try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+        return FileManager.default.isWritableFile(atPath: path) ? path : nil
+    }
+
     private func startLogger(_ arguments: [String]) {
         let driven = Self.isDrivenRun(arguments)
         let scratch = Self.drivenUserDataDirectory()
-        let userData =
-            Self.value(after: "--user-data-dir", in: arguments).map { DiskPath($0).url(isDirectory: true) }
-            ?? (driven ? scratch : AppStatePaths.userDataDirectory())
+        var given: URL?
+        if let named = Self.value(after: "--user-data-dir", in: arguments) {
+            guard let folder = Self.userDataFolder(named, currentDirectory: FileManager.default.currentDirectoryPath)
+            else {
+                let alert = NSAlert()
+                alert.messageText = "File Trail can\u{2019}t use the data folder \u{201C}\(named)\u{201D}"
+                alert.informativeText =
+                    "Give --user-data-dir a full path to a folder that can be written: open starts File Trail in /, "
+                    + "where a relative path names nothing."
+                alert.runModal()
+                exit(2)
+            }
+            given = DiskPath(folder).url(isDirectory: true)
+        }
+        let userData = given ?? (driven ? scratch : AppStatePaths.userDataDirectory())
         userDataDirectory = userData
         let logger = AppLogger(filePath: AppStatePaths.appLog(in: userData).path)
         self.logger = logger
