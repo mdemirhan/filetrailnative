@@ -139,6 +139,7 @@ public enum ShortcutPolicy {
         "rootTreeHere": .rootTreeAtSelection, "trash": .trashSelection, "deleteImmediately": .deleteImmediately,
         "toggleFavorite": .toggleFavorite, "addToCopied": .addToCopied,
         "addToCut": .addToCut, "removeFromClipboard": .removeFromClipboard,
+        "rotateLeft": .viewerRotateLeft, "rotateRight": .viewerRotateRight,
     ]
 
     /// The shortcut shown beside a context-menu item, only where pressing it now would

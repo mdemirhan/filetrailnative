@@ -259,6 +259,8 @@ extension MainWindowController {
     /// The file operations of the right-click menus: Rename, New Folder, Move to Trash,
     /// Delete Immediately, Empty Trash, Move and Duplicate. They act on what the menu was opened on, whichever pane has
     /// the keyboard: right-clicking a sidebar folder focuses the tree, where the commands of the same names refuse.
+    /// While the pane shows a file, the menus of the file and of the filmstrip rename in the dialog, as the list's row
+    /// is out of sight, and Move to Trash on the file shown in place goes on to the next file, as ⌘⌫ does.
     func performContextFileOperation(_ action: ContextMenuActionID, _ subject: ContextMenuSubject) {
         guard let actions = writeActions else { return }
         let paths = subject.paths
@@ -266,7 +268,9 @@ extension MainWindowController {
         switch action {
         case .rename:
             guard !paths.isEmpty else { return }
-            if fromTree || paths.count == 1 && !content.listed.contains(where: { $0.path == paths[0] }) {
+            if fromTree || activePane.viewer != nil
+                || paths.count == 1 && !content.listed.contains(where: { $0.path == paths[0] })
+            {
                 if paths.count == 1, !actions.refuseWhileBusy(.operation(.rename)) {
                     Task { await actions.renameInDialog(paths[0], hiddenFilesShown: includeHidden) }
                 }
@@ -303,6 +307,9 @@ extension MainWindowController {
             guard let target = pasteAsFileTargetPath(actions) else { return }
             Task { _ = await actions.pasteAsFile(in: target, from: systemClipboard) }
         case .trash:
+            if paths.count == 1, let shown = fileInPlaceToTrash, DiskPath(shown) == DiskPath(paths[0]) {
+                return trashFileInPlace(actions)
+            }
             Task { _ = await actions.trash(paths, askFirst: subject.surface == .treeFolder) }
         case .deleteImmediately:
             Task { _ = await actions.deleteImmediately(paths) }
@@ -333,7 +340,7 @@ extension MainWindowController {
     }
 
     /// Duplicate from the context menu: a tree folder's copy goes next to it and is selected in the tree; a search
-    /// result's goes next to it; anything else's into the folder on screen.
+    /// result's and the file a pane shows go next to it; anything else's into the folder on screen.
     private func duplicateFromMenu(_ subject: ContextMenuSubject, _ actions: WindowWriteActions) {
         let paths = subject.paths
         let inTree = subject.surface == .treeFolder
@@ -341,7 +348,7 @@ extension MainWindowController {
         switch subject.surface {
         case .treeFolder:
             destination = paths.first.flatMap { TreePaths.parent(of: $0) } ?? shownFolderPath
-        case .search:
+        case .search, .viewer:
             destination = ContextMenuRules.duplicateFolder(of: paths)
         default:
             destination = shownFolderPath

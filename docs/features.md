@@ -194,6 +194,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   A picture on the web is never fetched, so a README can't tell anyone you read it;
   it shows as its description.
 - **The viewer's own bar and menu**: Read or Edit, Save, Follow, and a ⋯ menu with Find, the zoom, the language, light or dark whatever the app's appearance, one of three themes for each, the text size, wrapped lines and line numbers.
+- **Right-click the file shown** for what the list's menu does to the file itself: Open With, Reveal in Folder, Copy, Copy Image, Copy Path, the tags, Rename, Duplicate, Move to Trash, Share and Get Info, and Rotate Left and Right for a picture, below text's and a PDF's own items; a file in the filmstrip has the list's whole menu.
 - **PDFs, pictures and documents in the viewer** take the keyboard as they open, so the arrows, Space and the page and half-page keys move them at once, the arrows gliding as a web page's do;
   ↑ and ↓ step a presentation's slides, ⌥← and ⌥→ move a wide page sideways, and Go to Page (⌥⌘G) goes to a page by its number. ⌘+, ⌘- and ⌘0 zoom a PDF, a picture, a Word document or a spreadsheet, and make text bigger or smaller;
   A PDF or a Word document opens with its page as wide as the pane, and ⌘9 (View ▸ Zoom to Fit) takes it back there or fits a picture in the pane.

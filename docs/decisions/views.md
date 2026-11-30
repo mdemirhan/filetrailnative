@@ -447,6 +447,20 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       Its previews are the Icons view's, from Quick Look, asked for the strip on screen and a screen either side only, so a folder of thousands costs what a screen of it does; they are asked for as soon as the strip has its width, so they show the first time.
       A step moves the strip only when the file shown comes within two places of an edge, as far as keeps two beside it, gliding there (at once with Reduce Motion); a new list opens with the file shown in its middle. Before, the strip jumped to put the file shown in its middle.
       Only in place of the folder: beside the list, the list is the strip.
+    - **Right-click menus over the file shown are the list's own** (the owner, 2026-11-30: "do not reimplement anything from scratch here — just reuse if you can").
+      **A file of the filmstrip has the list's menu for it**, made by the same code, its items, their enabling and what they do the list's:
+      a right-click on another file than the one shown shows it first, as a click does (as Compare's candidate in Compare), as the list selects what it right-clicks outside its selection, so the menu, the ring and the list's selection under the viewer are for one file.
+      Left out are Open in Viewer, as the file shows there already, and New Folder with Selection, which names its new folder in a row of the list out of sight.
+      **The file shown has the list's items for what is done to the file itself**: Open With, Reveal in Folder, Copy, Copy Image, Copy Path, the row of tag colors and Tags…, Rename, Duplicate, Move to Trash, Rotate Left and Rotate Right for a picture, Share… and Get Info.
+      Text keeps its own editing items (Cut, Copy, Paste, Look Up and the rest) with the file's below a line, its Copy and Share… then named Copy File and Share File… beside the text's;
+      a PDF keeps PDFKit's items for its selection, without PDFKit's zoom, page layouts and page steps;
+      a movie and a Quick Look preview have the file's items in place of their own.
+      The zoom and the viewer's tools stay in the ⋯ menu.
+      In Compare a right-click is for the picture under it, the select or the candidate.
+      Copy Image is Copy Contents, which names it so for a picture (⇧⌘C in the list), and the turns are R and ⇧R's; no command was added.
+      Reveal in Folder is search results' item: in place, the viewer closes, as Close Viewer does, and the list selects the file and has the keyboard; beside the list, the list selects it, opening its folder if it shows another.
+      What a file shown in place has already, its menus follow: Move to Trash goes on to the next file, as ⌘⌫ does, and isn't offered where ⌘⌫ wouldn't take the file (gone from its folder's list, or the select while Compare shows a candidate); Rename asks for the name in a dialog, as the list's row is out of sight; Duplicate puts the copy beside the file.
+      The keys beside the items are those that would act now with the viewer holding the keyboard: ⌘⌫ beside Move to Trash in place, R and ⇧R beside the turns, and no ⌘C beside Copy, which copies what the viewer shows.
     - **A RAW shows its embedded JPEG at once, then the RAW rendered in its place** (the owner, 2026-11-29).
       The camera's own JPEG is read by ImageIO without rendering the RAW; Core Image's RAW filter renders the RAW off the main thread, and the picture changes in place, its zoom and place kept.
       The bar's badge says which is shown, "Embedded JPEG" or "RAW", with a spinner while rendering.

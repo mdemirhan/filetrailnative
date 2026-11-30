@@ -23,6 +23,11 @@ struct ContextMenuRequest {
     var resultsSortBy: [OtherPaneMenuItem] = []
     /// The files of the Templates folder the New File submenu lists, by name in order.
     var templates: [String] = []
+    /// What the window leaves out besides what the rules do: what the file a pane shows can't have done to it there.
+    var hidden: Set<ContextMenuActionID> = []
+    /// Whether an item's key would do what the item does now, in place of the rules' answer for the list: a menu over
+    /// the file a pane shows, where the window's keys act on the file or wait (nil for the list's own menus).
+    var keyShown: ((ShortcutCommandID) -> Bool)?
 }
 
 /// A New File choice as a menu item carries it.
@@ -105,7 +110,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let subject = request.subject
         let options = ContextMenuRules.options(
             subject, request.world, textEditorName: request.textEditorName)
-        let hidden = ContextMenuRules.hiddenActions(subject, request.world)
+        let hidden = ContextMenuRules.hiddenActions(subject, request.world).union(request.hidden)
         disabled = ContextMenuRules.disabledActions(request.world)
         menu = NSMenu(title: "")
         menu.delegate = self
@@ -117,14 +122,16 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
         // when nothing of that group is offered and its line has gone with it.
         let tagColorsSeparator =
             items.contains(.separator(key: "separator-organize")) ? "separator-organize" : "separator-rename"
-        // A color chosen is a file operation: while another runs, the row is left out with Tags….
-        let offersTagColors =
-            (subject.surface == .content || subject.surface == .search) && !request.world.writeLocked
         // With Tags…, the colors come right before it, as in Finder; without it, in a group of their own.
         let offersTagsItem = items.contains {
             if case .action(id: .tags, _, _, _, _) = $0 { return true }
             return false
         }
+        // A color chosen is a file operation: while another runs, the row is left out with Tags…. The file a pane
+        // shows has them with Tags…, which isn't there for one in the Trash.
+        let offersTagColors =
+            (subject.surface == .content || subject.surface == .search
+                || (subject.surface == .viewer && offersTagsItem)) && !request.world.writeLocked
         for item in items {
             switch item {
             case .separator(let key):
@@ -326,15 +333,40 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     /// The shortcut beside an item, only where pressing the key would do the same now (`ShortcutPolicy`).
     private func applyShortcut(_ id: ContextMenuActionID, to entry: NSMenuItem) {
-        guard
-            ShortcutPolicy.contextMenuShortcutLabel(
-                actionID: id.rawValue, context: request.shortcutContext, shortcuts: request.shortcuts) != nil,
-            let command = ShortcutPolicy.contextMenuShortcutCommands[id.rawValue],
+        guard let command = ShortcutPolicy.contextMenuShortcutCommands[id.rawValue],
+            request.keyShown?(command)
+                ?? (ShortcutPolicy.contextMenuShortcutLabel(
+                    actionID: id.rawValue, context: request.shortcutContext, shortcuts: request.shortcuts) != nil),
             let written = request.shortcuts.written(command), let key = MenuKeyEquivalent.parse(written)
         else { return }
         entry.keyEquivalent = key.key
         entry.keyEquivalentModifierMask = key.modifiers
     }
+
+    // MARK: With a view's own items
+
+    /// The menu of a view that has items of its own, the text's or a PDF's: `own` first, then this menu's items below
+    /// a line, the session living as long as that menu. An item named as one of the view's is named for the file
+    /// ("Copy File" under the text's Copy). Without items of its own, this menu.
+    func adding(to own: NSMenu?) -> NSMenu {
+        guard let own, !own.items.isEmpty else { return menu }
+        let ownTitles = Set(own.items.map(\.title))
+        own.addItem(.separator())
+        for item in menu.items {
+            menu.removeItem(item)
+            if ownTitles.contains(item.title), let named = Self.namedForTheFile[item.title] { item.title = named }
+            own.addItem(item)
+        }
+        own.minimumWidth = max(own.minimumWidth, menu.minimumWidth)
+        objc_setAssociatedObject(own, &Self.sessionKey, self, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        // Its opening and closing are heard, unless the view's menu has a delegate of its own.
+        if own.delegate == nil { own.delegate = self }
+        menu = own
+        return own
+    }
+
+    /// The file's items a text or a PDF has of its own, for the selection: named for the file beside them.
+    private static let namedForTheFile = ["Copy": "Copy File", "Share…": "Share File…"]
 
     // MARK: Choosing
 

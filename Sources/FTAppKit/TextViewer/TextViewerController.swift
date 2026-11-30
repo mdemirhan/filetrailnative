@@ -111,6 +111,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var canCompare: () -> Bool = { false }
     /// A file clicked in the filmstrip, by its place in it.
     var onFilmstripChoice: (Int) -> Void = { _ in }
+    /// A file right-clicked in the filmstrip, by its place in it: the window's menu for it.
+    var onFilmstripMenu: (Int) -> NSMenu? = { _ in nil }
+    /// The menu of a right-click on the file shown, for `path` (the select or Compare's candidate): the window's items
+    /// for the file after `own`, the items of the view clicked (the text's, a PDF's).
+    var fileMenu: (_ path: String, _ own: NSMenu?) -> NSMenu? = { $1 }
     /// The colors and the names of a file's tags, as its folder's listing has them.
     var tagsOf: (String) -> (colors: [FinderTagColor], names: [String]) = { _ in ([], []) }
     /// Nil until the first is told: even an empty one hides the folder's path.
@@ -127,7 +132,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private var themeObservation: AppearanceModel.Observation?
 
     private let header = ViewerHeaderView()
-    private let body = NSView()
+    private let body = ViewerBodyView()
     private let conflictBar = ViewerConflictBar()
     let scrollView = NSScrollView()
     let textView: ViewerTextView
@@ -237,6 +242,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         textView.onEdit = { [weak self] in self?.setEditing(true) }
         textView.commandForKey = { [weak self] event in self?.commandForKey(event) }
         textView.onFocusChange = { [weak self] in self?.onFocusChange() }
+        textView.onMenu = { [weak self] own in self?.fileContextMenu(adding: own) ?? own }
 
         scrollView.documentView = textView
         scrollView.hasVerticalScroller = true
@@ -265,6 +271,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewView.commandForKey = { [weak self] event in self?.commandForKey(event) }
         previewView.onFocusChange = { [weak self] in self?.onFocusChange() }
         previewView.onLink = { [weak self] link in self?.follow(link: link) }
+        previewView.onMenu = { [weak self] own in self?.fileContextMenu(adding: own) ?? own }
         previewView.textContainerInset = NSSize(width: 24, height: 18)
         previewView.isVerticallyResizable = true
         previewView.minSize = .zero
@@ -291,6 +298,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         pdfView.setAccessibilityIdentifier("textViewer.pdf")
         pdfView.onChange = { [weak self] in self?.zoomChanged() }
         pdfView.onFindChange = { [weak self] in self?.findChanged() }
+        pdfView.onMenu = { [weak self] own in self?.fileContextMenu(adding: own) ?? own }
+        body.onMenu = { [weak self] event in self?.fileContextMenu(at: event.locationInWindow) }
         quickLook.pageFind.onFindChange = { [weak self] in self?.findChanged() }
         quickLook.textFind.onFindChange = { [weak self] in self?.findChanged() }
         previewFind.onFindChange = { [weak self] in self?.findChanged() }
@@ -301,6 +310,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         pictures.onChange = { [weak self] in self?.picturesChanged() }
         pictures.room = { [weak self] in self?.pictureRoom ?? (CGSize(width: 3840, height: 2160), false) }
         filmstrip.onChoose = { [weak self] index in self?.onFilmstripChoice(index) }
+        filmstrip.onMenu = { [weak self] index in self?.onFilmstripMenu(index) }
         filmstrip.isHidden = true
         pictures.settings = settings
         findBar.isHidden = true
@@ -1900,6 +1910,14 @@ extension NSView {
 
 /// The viewer's root: flipped, and laid out by its controller. It takes the viewer's own keys while the keyboard is
 /// in the viewer, before the menu bar sees them.
+/// What shows the file, under the bar: a right-click on what has no menu of its own (a picture, a scroller, a
+/// message) has the file's.
+final class ViewerBodyView: NSView {
+    var onMenu: (NSEvent) -> NSMenu? = { _ in nil }
+
+    override func menu(for event: NSEvent) -> NSMenu? { onMenu(event) }
+}
+
 final class ViewerRootView: NSView {
     var onLayout: () -> Void = {}
     var onKey: (NSEvent) -> Bool = { _ in false }

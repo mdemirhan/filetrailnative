@@ -1,0 +1,235 @@
+import AppKit
+import FTFoundation
+import FTTestSupport
+import Foundation
+import PDFKit
+import Testing
+
+@testable import FTAppKit
+
+extension ExplorerWindowlessTests {
+    /// The right-click menus of a file a pane shows: the filmstrip's is the list's for the file right-clicked, and the
+    /// file shown has the list's items for the file itself, with a picture's turns, after a text's or a PDF's own.
+    /// Each menu is made by the code that makes it, never opened, and an item is chosen by sending its action.
+    @MainActor
+    @Suite struct ViewerContextMenuTests {
+        private func real(_ harness: ExplorerHarness, _ name: String) -> String {
+            let path = harness.folder.path + "/" + name
+            guard let resolved = realpath(path, nil) else { return path }
+            defer { free(resolved) }
+            return String(cString: resolved)
+        }
+
+        /// A tab on the harness's folder with three pictures beside its folders and note.txt, read.
+        private func tabWithPictures(_ harness: ExplorerHarness) async throws -> MainWindowController {
+            for name in ["a", "b", "c"] {
+                try TestPictures.writeJPEG(
+                    width: 200, height: 150, color: .blue, to: harness.folder.appending("\(name).jpg"))
+            }
+            let tab = try await harness.open()
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "c.jpg")) != nil })
+            return tab
+        }
+
+        private func open(_ path: String, in tab: MainWindowController) throws -> TextViewerController {
+            tab.activePane.content.select(paths: [path])
+            tab.perform(.viewFile)
+            return try #require(tab.activePane.viewer)
+        }
+
+        /// The rows as they show: a line is "-", the row of tag colors "tagColors", and the alternate (Always Open
+        /// With) shows only while Option is held.
+        private func rows(_ menu: NSMenu?) -> [String] {
+            (menu?.items ?? []).filter { !$0.isAlternate }.map {
+                $0.isSeparatorItem ? "-" : $0.view is TagColorsMenuRow ? "tagColors" : $0.title
+            }
+        }
+
+        private func item(_ title: String, in menu: NSMenu?) throws -> NSMenuItem {
+            try #require(menu?.items.first { $0.title == title }, "no \(title) in \(rows(menu))")
+        }
+
+        /// Chooses the item called `title`, as the menu would.
+        private func choose(_ title: String, in menu: NSMenu?) throws {
+            let chosen = try item(title, in: menu)
+            let action = try #require(chosen.action)
+            #expect(NSApp.sendAction(action, to: chosen.target, from: chosen))
+        }
+
+        /// A right-click at the middle of `view`, made and never sent.
+        private func rightClick(on view: NSView) throws -> NSEvent {
+            let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+            return try #require(
+                NSEvent.mouseEvent(
+                    with: .rightMouseDown, location: point, modifierFlags: [], timestamp: 0,
+                    windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1,
+                    pressure: 1))
+        }
+
+        // A file right-clicked in the filmstrip is shown first, as the list selects what it right-clicks, and its menu
+        // is the list's for it: the same items in the same order, enabled alike, but Open in Viewer and New Folder
+        // with Selection, whose row is out of sight. Its keys are those that act now: ⌘⌫ moves the file shown to the
+        // Trash, ⌘C copies the picture. Its items act on that file, Move to Trash going on to the next one.
+        @Test func theFilmstripsMenuIsTheListsForTheFileRightClicked() async throws {
+            PreparingSheet.isEnabled = false
+            let harness = try ExplorerHarness.windowless()
+            let writes = try harness.writeOperations()
+            defer { withExtendedLifetime(writes) {} }
+            let tab = try await tabWithPictures(harness)
+            let (a, b, c) = (real(harness, "a.jpg"), real(harness, "b.jpg"), real(harness, "c.jpg"))
+            let listed = try #require(tab.activePane.content.listedEntry(at: b))
+            let listMenu = try #require(tab.contextMenus.contentMenu(for: [listed]))
+            let viewer = try open(a, in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+
+            let menu = try #require(viewer.filmstrip.onMenu(1))
+            #expect(viewer.path == b && tab.activePane.content.selection.paths == [b])
+            let leftOut: Set = ["Open in Viewer", "New Folder with Selection"]
+            #expect(rows(menu) == rows(listMenu).filter { !leftOut.contains($0) })
+            listMenu.update()
+            menu.update()
+            func enabled(_ menu: NSMenu) -> [Bool] {
+                menu.items.filter { !$0.isAlternate && !leftOut.contains($0.title) }.map(\.isEnabled)
+            }
+            #expect(enabled(menu) == enabled(listMenu))
+            #expect(try item("Copy", in: listMenu).keyEquivalent == "c")
+            #expect(try item("Copy", in: menu).keyEquivalent.isEmpty)
+            #expect(try item("Move to Trash", in: menu).keyEquivalent.isEmpty == false)
+
+            let pasteboard = NSPasteboard.withUniqueName()
+            defer { pasteboard.releaseGlobally() }
+            tab.contextMenus.pasteboard = pasteboard
+            try choose("Copy Path", in: menu)
+            #expect(pasteboard.string(forType: .string) == b)
+
+            // Move to Trash on the file shown goes on to the next file, as ⌘⌫ does.
+            try choose("Move to Trash", in: try #require(viewer.filmstrip.onMenu(1)))
+            #expect(await waitUntil { viewer.path == c })
+            #expect(await waitUntil { !FileManager.default.fileExists(atPath: b) && !tab.isWriteLocked })
+            #expect(tab.activePane.viewer === viewer && viewer.gone == nil)
+            await harness.close()
+        }
+
+        // A picture's menu: Open With, Reveal in Folder, Copy, Copy Image and Copy Path, the tags, Rename, Duplicate
+        // and Move to Trash, Rotate Left and Right, Share and Get Info, the keys shown being those that act on it now.
+        // Copy Image puts the picture on the clipboard, Copy the file on the app's, Rotate Right turns the picture on
+        // screen, and Reveal in Folder closes the viewer with the file selected in the list.
+        @Test func aPicturesMenuHasTheFilesItemsAndItsTurns() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try harness.keepWriteOperations()
+            let tab = try await tabWithPictures(harness)
+            let a = real(harness, "a.jpg")
+            let viewer = try open(a, in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            let menu = try #require(viewer.fileContextMenu())
+            #expect(
+                rows(menu) == [
+                    "Open With", "Reveal in Folder", "-", "Copy", "Copy Image", "Copy Path", "-", "tagColors", "Tags…",
+                    "-", "Rename", "Duplicate", "Move to Trash", "-", "Rotate Left", "Rotate Right", "-", "Share…",
+                    "Get Info",
+                ])
+            // A right-click on the picture, which has no menu of its own, comes to the viewer's body: the same menu.
+            let body = try #require(
+                sequence(first: viewer.imageView as NSView, next: \.superview).first { $0 is ViewerBodyView })
+            #expect(rows(body.menu(for: try rightClick(on: viewer.imageView))) == rows(menu))
+            #expect(try item("Copy", in: menu).keyEquivalent.isEmpty)
+            #expect(try item("Move to Trash", in: menu).keyEquivalent.isEmpty == false)
+            #expect(try item("Rotate Right", in: menu).keyEquivalent == "r")
+
+            try choose("Copy Image", in: menu)
+            #expect(await waitUntil { NSImage(pasteboard: harness.pasteboard) != nil })
+            try choose("Copy", in: menu)
+            #expect(tab.services.clipboard.contents.sourcePaths == [a])
+            try choose("Rotate Right", in: menu)
+            #expect(viewer.imageView.rotation == PictureRotation(quarters: 1))
+
+            try choose("Reveal in Folder", in: try #require(viewer.fileContextMenu()))
+            #expect(await waitUntil { tab.activePane.viewer == nil })
+            #expect(tab.activePane.content.selection.paths == [a])
+        }
+
+        // Text keeps its own editing items, the file's below a line, the file's Copy and Share named for the file
+        // beside the text's; no turns. A PDF keeps PDFKit's items for its selection, without its zoom and pages.
+        @Test func textAndAPDFKeepTheirOwnItemsWithTheFilesBelow() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+            let context = try #require(CGContext(harness.folder.appending("d.pdf") as CFURL, mediaBox: &box, nil))
+            context.beginPDFPage(nil)
+            context.endPDFPage()
+            context.closePDF()
+            let tab = try await harness.open()
+            tab.perform(.refreshOrApplySearchSort)
+            let (note, pdf) = (real(harness, "note.txt"), real(harness, "d.pdf"))
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: pdf) != nil })
+
+            let viewer = try open(note, in: tab)
+            #expect(await waitUntil { viewer.isText })
+            let text = rows(viewer.textView.menu(for: try rightClick(on: viewer.textView)))
+            let line = try #require(text.firstIndex(of: "Open With")) - 1
+            #expect(text[line] == "-")
+            #expect(Set(["Cut", "Copy", "Paste"]).isSubset(of: text[..<line]))
+            #expect(
+                Array(text[line...]) == [
+                    "-", "Open With", "Reveal in Folder", "-", "Copy File", "Copy Text", "Copy Path", "-", "tagColors",
+                    "Tags…", "-", "Rename", "Duplicate", "Move to Trash", "-", "Share File…", "Get Info",
+                ])
+
+            tab.stepFile(by: -1)
+            #expect(await waitUntil { viewer.path == pdf && viewer.pdfView.document != nil })
+            let pages = rows(viewer.pdfView.menu(for: try rightClick(on: viewer.pdfView)))
+            #expect(pages.first == "Open With" && pages.last == "Get Info", "\(pages)")
+            #expect(!pages.contains("Zoom In") && !pages.contains("Single Page") && !pages.contains("Next Page"))
+            #expect(!pages.contains("Rotate Left"))
+
+            // PDFKit's items for a selection stay; its zoom, layouts and page steps go, with the lines between them.
+            let own = NSMenu()
+            own.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
+            own.addItem(.separator())
+            own.addItem(withTitle: "Zoom In", action: #selector(PDFView.zoomIn(_:)), keyEquivalent: "")
+            own.addItem(.separator())
+            own.addItem(withTitle: "Next Page", action: #selector(PDFView.goToNextPage(_:)), keyEquivalent: "")
+            #expect(rows(ViewerPDFView.selectionItems(of: own)) == ["Copy"])
+        }
+
+        // Beside the list, the menu is the file's too, and Reveal in Folder selects the file in the list, which takes
+        // the keyboard; the viewer stays.
+        @Test func besideTheListRevealInFolderSelectsTheFileInTheList() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let note = real(harness, "note.txt")
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: note) != nil })
+            let list = tab.activePane
+            tab.openFileInOtherPane(note)
+            let pane = try #require(tab.otherPane)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.isText && viewer.path == note })
+            list.content.select(paths: [])
+            let menu = try #require(viewer.fileContextMenu())
+            #expect(tab.activePane === pane && rows(menu).contains("Move to Trash"))
+            try choose("Reveal in Folder", in: menu)
+            #expect(tab.activePane === list && list.content.selection.paths == [note])
+            #expect(pane.viewer === viewer)
+        }
+
+        // Quick Look's preview makes a menu of its own: a right-click there has the file's in its place.
+        @Test func aQuickLookPreviewHasTheFilesItems() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try Data([0, 1, 2, 3, 0, 0xFF, 0xFE, 0]).write(to: harness.folder.appending("c.bin"))
+            let tab = try await harness.open()
+            tab.perform(.refreshOrApplySearchSort)
+            let c = real(harness, "c.bin")
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: c) != nil })
+            let viewer = try open(c, in: tab)
+            #expect(await waitUntil { !viewer.quickLook.isHidden })
+            let menu = viewer.fileMenuInPlaceOfTheirs(at: viewer.quickLook)
+            #expect(rows(menu).first == "Open With" && rows(menu).contains("Move to Trash"), "\(rows(menu))")
+            #expect(!rows(menu).contains("Rotate Left"))
+            #expect(viewer.fileMenuInPlaceOfTheirs(at: viewer.textView) == nil)
+        }
+    }
+}

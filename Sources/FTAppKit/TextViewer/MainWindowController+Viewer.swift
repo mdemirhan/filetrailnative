@@ -154,6 +154,46 @@ extension MainWindowController {
         window?.makeFirstResponder(viewer.keyboardView)
     }
 
+    /// A file right-clicked in the filmstrip: as in the list, a file other than the one shown is chosen first, as a
+    /// click chooses it (it shows in place, or as Compare's candidate), and the menu is the list's for it. A file
+    /// with edits not saved asks first, and the menu waits for another right-click.
+    private func filmstripMenu(_ index: Int, in viewer: TextViewerController, of pane: BrowserPane) -> NSMenu? {
+        let files = viewableFiles(of: pane)
+        guard files.indices.contains(index) else { return nil }
+        let chosen = files[index]
+        let shown = [viewer.path, viewer.comparePath].compactMap { $0 }
+        if !shown.contains(where: { samePath($0, chosen) }) {
+            filmstripChose(index, in: viewer, of: pane)
+            guard let now = viewer.targetPath, samePath(now, chosen) else { return nil }
+        }
+        guard let entry = pane.content.listedEntry(at: chosen) else { return nil }
+        return contextMenus.filmstripMenu(for: entry, in: pane)
+    }
+
+    /// Reveal in Folder, from the menu of the file a pane shows: the file selected in a list, which has the keyboard.
+    /// In place, the viewer closes first, after asking about edits, as Close Viewer does; beside the list, the list
+    /// shows it, opening its folder if it shows another.
+    func revealFileShown(_ path: String) {
+        let pane = activePane
+        guard let viewer = pane.viewer else { return revealSearchResult(path) }
+        func select(in list: BrowserPane) {
+            guard list.content.listedEntry(at: path) != nil else {
+                activate(list)
+                return revealSearchResult(path)
+            }
+            list.content.select(paths: [path])
+            focusPane(list)
+        }
+        guard viewer.mode == .inPlace else {
+            if let list = panes.first(where: { $0 !== pane }) { select(in: list) }
+            return
+        }
+        Task { [weak self] in
+            guard let self, await self.closeViewer(in: pane) else { return }
+            select(in: pane)
+        }
+    }
+
     /// C: Compare begins with the picture after the one shown as the candidate, or ends, the select selected again.
     private func compare(_ begins: Bool, in viewer: TextViewerController, of pane: BrowserPane) {
         guard let path = viewer.path else { return }
@@ -616,6 +656,14 @@ extension MainWindowController {
         viewer.onFilmstripChoice = { [weak self, weak pane, weak viewer] index in
             guard let self, let pane, let viewer, pane.viewer === viewer else { return }
             self.filmstripChose(index, in: viewer, of: pane)
+        }
+        viewer.onFilmstripMenu = { [weak self, weak pane, weak viewer] index in
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return nil }
+            return self.filmstripMenu(index, in: viewer, of: pane)
+        }
+        viewer.fileMenu = { [weak self, weak pane, weak viewer] path, own in
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return own }
+            return self.contextMenus.viewerMenu(for: path, adding: own, viewer: viewer, in: pane)
         }
         viewer.tagsOf = { [weak self, weak pane] path in
             guard let self, let pane else { return ([], []) }

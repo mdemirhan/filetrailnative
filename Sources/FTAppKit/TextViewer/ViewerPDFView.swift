@@ -16,6 +16,38 @@ final class ViewerPDFView: PDFView {
 
     enum Fit { case width, none }
 
+    /// PDFKit's right-click items for the selection, with what the viewer adds below them, the file's items.
+    var onMenu: ((NSMenu?) -> NSMenu?)?
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let own = Self.selectionItems(of: super.menu(for: event))
+        return onMenu.map { $0(own) } ?? own
+    }
+
+    /// PDFKit's items of `menu` for the selection (Copy, Look Up and the rest), without its zoom, its page layouts and
+    /// its page steps, which are the viewer's bar's, its ⋯ menu's and its keys'. Nil with none left.
+    static func selectionItems(of menu: NSMenu?) -> NSMenu? {
+        guard let menu else { return nil }
+        let kept = NSMenu(title: menu.title)
+        for item in menu.items {
+            if item.isSeparatorItem {
+                if kept.items.last.map({ !$0.isSeparatorItem }) ?? false { kept.addItem(.separator()) }
+                continue
+            }
+            guard !(item.action.map { pageItems.contains(NSStringFromSelector($0)) } ?? false) else { continue }
+            menu.removeItem(item)
+            kept.addItem(item)
+        }
+        if kept.items.last?.isSeparatorItem == true { kept.removeItem(at: kept.items.count - 1) }
+        return kept.items.isEmpty ? nil : kept
+    }
+
+    /// PDFKit's zoom, page layout and page step items, by their actions.
+    private static let pageItems: Set<String> = [
+        "_setAutoSize:", "zoomIn:", "zoomOut:", "_setActualSize:", "_setSinglePage:", "_setSinglePageScrolling:",
+        "_setDoublePage:", "_setDoublePageScrolling:", "goToNextPage:", "goToPreviousPage:",
+    ]
+
     override init(frame: NSRect) {
         super.init(frame: frame)
         displayMode = .singlePageContinuous

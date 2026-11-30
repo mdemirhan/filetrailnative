@@ -68,6 +68,9 @@ extension CommandIcon {
         case .trash, .emptyTrash: "trash"
         case .deleteImmediately: "trash.slash"
         case .eject: "eject"
+        // The viewer's bar has the same.
+        case .rotateLeft: "rotate.left"
+        case .rotateRight: "rotate.right"
         case .undo: "arrow.uturn.backward"
         case .redo: "arrow.uturn.forward"
         case .undoHistory: "clock.arrow.circlepath"

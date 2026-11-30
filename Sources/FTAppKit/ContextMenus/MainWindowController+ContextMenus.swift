@@ -22,6 +22,21 @@ extension MainWindowController {
         notifications?.progress.currentPath = { [weak self] in self?.folderPath ?? "" }
         guard let window else { return }
         WindowEventRouting.add(window) { [weak self] event in self?.handleSpaceKey(event) ?? false }
+        WindowEventRouting.add(window) { [weak self] event in self?.handleViewerRightClick(event) ?? false }
+    }
+
+    /// A right-click, or a Control-click, on Quick Look's preview or the player in a pane's viewer: they make menus of
+    /// their own, which come before a view of the app's is asked, so the file's menu shows in their place here.
+    private func handleViewerRightClick(_ event: NSEvent) -> Bool {
+        let isRightClick =
+            event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
+        guard isRightClick, panes.contains(where: { $0.viewer != nil }), let content = window?.contentView,
+            let hit = content.hitTest(
+                content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow),
+            let menu = panes.lazy.compactMap({ $0.viewer?.fileMenuInPlaceOfTheirs(at: hit) }).first
+        else { return false }
+        NSMenu.popUpContextMenu(menu, with: event, for: hit)
+        return true
     }
 
     /// "Show notifications" changed: those showing go when it is off.

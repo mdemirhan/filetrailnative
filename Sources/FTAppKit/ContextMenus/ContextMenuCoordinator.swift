@@ -3,8 +3,8 @@ import FTFileSystem
 import FTFoundation
 import FTOperations
 
-/// The right-click menus of one tab: it builds a menu for a click on the file list, its background or a sidebar row,
-/// and carries out what is chosen. File operations (cut, paste, rename, trash and the rest) go to `fileOperation`, which
+/// The right-click menus of one tab: it builds a menu for a click on the file list, its background, a sidebar row, the
+/// file a pane shows or its filmstrip, and carries out what is chosen. File operations (cut, paste, rename, trash and the rest) go to `fileOperation`, which
 /// Takes over; everything else is done here.
 @MainActor
 final class ContextMenuCoordinator: ContextMenuResponder {
@@ -94,7 +94,63 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         CommandEntry(path: entry.path, kind: AliasOriginals.shared.commandKind(entry))
     }
 
-    func menu(for subject: ContextMenuSubject) -> NSMenu? {
+    /// A file of the filmstrip under the file `pane` shows in place: the list's menu for it, which the list selects
+    /// under the viewer, its items doing what they do in the list. Left out are Open in Viewer, as the file shows
+    /// there, and New Folder with Selection, which names its folder in a row of the list out of sight. The keys shown
+    /// are those that act on it now, as the viewer has the keyboard (`viewerKeys`).
+    func filmstripMenu(for entry: DirectoryEntry, in pane: BrowserPane) -> NSMenu? {
+        tab.activate(pane)
+        let subject = ContextMenuSubject(
+            surface: tab.searchRootPath != nil ? .search : .content, scope: .selection, paths: [entry.path],
+            targetPath: entry.path, entries: [Self.commandEntry(entry)])
+        return menu(for: subject, hidden: [.openInViewer, .newFolderWithSelection], keyShown: viewerKeys())
+    }
+
+    /// A right-click on the file a pane's viewer shows, `path` (Compare's candidate, or the select): the list's items
+    /// for what is done to the file itself (`ContextMenuSurface.viewer`), after `own`, the items of the view clicked
+    /// (the text's, a PDF's), below a line. A file shown in place goes to the Trash as ⌘⌫ takes it, on to the next
+    /// file; one ⌘⌫ wouldn't take (gone from the folder's list, or the select while Compare shows a candidate) has no
+    /// Move to Trash. Rotate is for a picture.
+    func viewerMenu(
+        for path: String, adding own: NSMenu?, viewer: TextViewerController, in pane: BrowserPane
+    ) -> NSMenu? {
+        tab.activate(pane)
+        let listed = tab.panes.lazy.compactMap { $0.content.listedEntry(at: path) }.first
+        let entry = listed.map(Self.commandEntry) ?? CommandEntry(path: path, kind: .file)
+        var hidden = Set<ContextMenuActionID>()
+        if !viewer.showsPicture { hidden.formUnion([.rotateLeft, .rotateRight]) }
+        if viewer.mode == .inPlace, tab.fileInPlaceToTrash.map({ DiskPath($0) != DiskPath(path) }) ?? true {
+            hidden.insert(.trash)
+        }
+        let subject = ContextMenuSubject(
+            surface: .viewer, scope: .selection, paths: [path], targetPath: path, entries: [entry])
+        guard let session = session(for: subject, hidden: hidden, keyShown: viewerKeys()) else { return own }
+        return session.adding(to: own)
+    }
+
+    /// The keys a menu over the file shown shows: those the window would run now, as the viewer has the keyboard,
+    /// so ⌘C, which copies what the viewer shows, isn't beside Copy; and R and ⇧R, the viewer's own.
+    private func viewerKeys() -> (ShortcutCommandID) -> Bool {
+        let canRun = tab.commandAvailability()
+        return { command in
+            if command == .viewerRotateLeft || command == .viewerRotateRight { return true }
+            return AppCommand(rawValue: command.rawValue).map(canRun) ?? false
+        }
+    }
+
+    /// `hidden`: what the window leaves out besides the rules; `keyShown`: which keys show, in place of the list's
+    /// rules (`ContextMenuRequest.keyShown`).
+    func menu(
+        for subject: ContextMenuSubject, hidden: Set<ContextMenuActionID> = [],
+        keyShown: ((ShortcutCommandID) -> Bool)? = nil
+    ) -> NSMenu? {
+        session(for: subject, hidden: hidden, keyShown: keyShown)?.menu
+    }
+
+    private func session(
+        for subject: ContextMenuSubject, hidden: Set<ContextMenuActionID>,
+        keyShown: ((ShortcutCommandID) -> Bool)?
+    ) -> ContextMenuSession? {
         var world = ContextMenuWorld(
             homePath: home, currentPath: tab.shownFolderPath, isSearchMode: tab.searchRootPath != nil,
             favoritePaths: tab.sidebarController.model.favorites.map(\.path),
@@ -137,9 +193,11 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         if subject.surface == .background, let folder = MainWindowController.templatesFolderPath {
             request.templates = NewFileTemplates.names(in: folder)
         }
+        request.hidden = hidden
+        request.keyShown = keyShown
         let session = ContextMenuSession(request: request, responder: self)
         current = session
-        return session.menu
+        return session
     }
 
     private func showsEmptyTrash(_ subject: ContextMenuSubject, _ world: ContextMenuWorld) -> Bool {
@@ -211,7 +269,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
                 item("Show This Folder", .showFolderInOtherPane, !folder.isEmpty),
                 item("Go to Its Folder", .goToOtherPaneFolder, !otherFolder.isEmpty && otherFolder != folder),
             ]
-        case .treeFolder, .favorite:
+        case .treeFolder, .favorite, .viewer:
             return []
         case .content, .search, .trash:
             // One folder shows there; one file shows there in the viewer.
@@ -424,8 +482,14 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             return
         }
         switch action {
+        case .revealInFolder where subject.surface == .viewer:
+            if let first = subject.paths.first { tab.revealFileShown(first) }
         case .revealInFolder:
             if let first = subject.paths.first { revealSearchResult(first) }
+        case .rotateLeft:
+            tab.activePane.viewer?.runPictureCommand(.viewerRotateLeft)
+        case .rotateRight:
+            tab.activePane.viewer?.runPictureCommand(.viewerRotateRight)
         case .showOriginal:
             if let first = subject.paths.first { tab.showOriginal(of: first) }
         case .copyPath:

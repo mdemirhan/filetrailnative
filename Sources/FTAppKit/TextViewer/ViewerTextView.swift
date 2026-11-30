@@ -16,6 +16,13 @@ final class ViewerTextView: NSTextView {
     var commandForKey: (NSEvent) -> ShortcutCommandID? = { _ in nil }
     /// A link clicked, its `.link` value: the viewer's to follow. Without it, the system opens the link's address.
     var onLink: ((Any) -> Void)?
+    /// The text's own right-click menu with what the viewer adds below it, the file's items.
+    var onMenu: ((NSMenu?) -> NSMenu?)?
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let own = super.menu(for: event)
+        return onMenu.map { $0(own) } ?? own
+    }
 
     override func clicked(onLink link: Any, at charIndex: Int) {
         guard let onLink else { return super.clicked(onLink: link, at: charIndex) }

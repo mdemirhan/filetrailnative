@@ -12,7 +12,8 @@ struct FilmstripItem: Equatable {
 }
 
 /// The folder's files after the filter bar's choices, in a strip under the picture, as the list orders them: each a
-/// small preview with its tags, the file shown ringed in the accent. A click shows that file. Only the places on
+/// small preview with its tags, the file shown ringed in the accent. A click shows that file, and a right-click shows
+/// it and opens the list's menu for it. Only the places on
 /// screen and a screen's width either side are drawn and asked for their previews, which come from the Icons view's
 /// cache of Quick Look's previews, so a folder of thousands costs what a screen of it does.
 final class FilmstripView: NSView {
@@ -23,6 +24,8 @@ final class FilmstripView: NSView {
 
     /// A file was clicked: its place in `items`.
     var onChoose: (Int) -> Void = { _ in }
+    /// A file was right-clicked, by its place in `items`: its menu.
+    var onMenu: (Int) -> NSMenu? = { _ in nil }
     private let scroll = NSScrollView()
     private let strip = FilmstripStrip()
 
@@ -40,6 +43,7 @@ final class FilmstripView: NSView {
         scroll.contentView.postsBoundsChangedNotifications = true
         addSubview(scroll)
         strip.onChoose = { [weak self] index in self?.onChoose(index) }
+        strip.onMenu = { [weak self] index in self?.onMenu(index) }
         NotificationCenter.default.addObserver(
             self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
     }
@@ -202,6 +206,7 @@ private final class FilmstripStrip: NSView {
         didSet { if current != oldValue { needsDisplay = true } }
     }
     var onChoose: (Int) -> Void = { _ in }
+    var onMenu: (Int) -> NSMenu? = { _ in nil }
     private(set) var previews: [String: NSImage] = [:]
     /// The icons of the kinds of file in the strip, by extension.
     private var icons: [String: NSImage] = [:]
@@ -307,11 +312,20 @@ private final class FilmstripStrip: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
+        guard let index = index(at: convert(event.locationInWindow, from: nil)) else { return }
+        onChoose(index)
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        index(at: convert(event.locationInWindow, from: nil)).flatMap(onMenu)
+    }
+
+    /// The place of the file at `point`, the near half of the gap on either side with it; nil past the files.
+    func index(at point: NSPoint) -> Int? {
         let step = FilmstripView.place + FilmstripView.gap
         let index = Int(((point.x - FilmstripView.inset) / step).rounded(.down))
         guard items.indices.contains(index), rect(of: index).insetBy(dx: -FilmstripView.gap / 2, dy: -8).contains(point)
-        else { return }
-        onChoose(index)
+        else { return nil }
+        return index
     }
 }

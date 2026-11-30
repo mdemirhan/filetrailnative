@@ -20,6 +20,8 @@ public enum CommandIcon: String, CaseIterable, Sendable, Hashable {
     case compress, extract
     // Removing
     case trash, deleteImmediately, emptyTrash, eject
+    // A picture turned on screen
+    case rotateLeft, rotateRight
     // Undo
     case undo, redo, undoHistory
     // The app
