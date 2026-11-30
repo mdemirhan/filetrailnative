@@ -1,16 +1,18 @@
 import AppKit
+import FTFileSystem
 import FTFoundation
 
 /// One of the filter bar's menus, as a popover that stays open while values are chosen: each value with a ✓ when
 /// chosen, a tag's dot, its title and how many items choosing it would leave, those chosen that no item here has
-/// under "Not in This Folder". A click chooses or takes off a value and the counts follow; Esc or a click outside
-/// closes it. A long list has a field to narrow it. Tags shows each tag's tag key, and ends with the line to the
-/// settings where those are set.
+/// under "Not in This Folder". A click, or Return on the highlighted row, chooses or takes off a value and the counts
+/// follow; Esc or a click outside closes it. A long list has a field to narrow it. Tags shows each tag's tag key. It
+/// works and looks as Tags… does: ↓ and ↑ move a highlight, the field (or, in a short list, the list) keeping the
+/// keyboard.
 @MainActor
 final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     let group: FilterGroup
     private let popover = NSPopover()
-    private let view: FilterChoicesView
+    let view: FilterChoicesView
     /// The rows as they are now, counted again after each choice.
     private let rows: () -> [FilterMenuRow]
     private let onToggle: (String) -> Void
@@ -20,7 +22,7 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     var onClose: () -> Void = {}
 
     static let width: CGFloat = 250
-    static let rowHeight: CGFloat = 24
+    static let rowHeight: CGFloat = TagsPopover.rowHeight
     /// From this many rows the list has a field to narrow it.
     static let filterFrom = 9
 
@@ -48,9 +50,10 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     var isShown: Bool { popover.isShown }
 
     func show(from anchor: NSView) {
-        refresh()
+        refresh(keeping: nil)
         popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxY)
-        if view.hasFilter { view.window?.makeFirstResponder(view.filter) }
+        // The field has the keyboard, as in Tags…; a short list without one has it itself.
+        view.window?.makeFirstResponder(view.hasFilter ? view.filter : view)
     }
 
     func close() { popover.close() }
@@ -59,24 +62,34 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
         MainActor.assumeIsolated { onClose() }
     }
 
-    /// The rows counted again, narrowed by what the field holds.
-    func refresh() {
+    /// The rows counted again, narrowed by what the field holds; the value `id` stays highlighted.
+    func refresh(keeping id: String?) {
         let all = rows()
         let typed = view.filter.stringValue
         let matcher = typed.isEmpty ? nil : NameMatcher(typed, mode: .contains)
         let shown = matcher.map { matcher in all.filter { matcher.matches($0.value.title) } } ?? all
-        view.show(shown, filtering: all.count >= Self.filterFrom, anyChosen: all.contains(where: \.isChosen))
-        popover.contentSize = view.fittingSize(rows: shown.count)
+        view.show(
+            shown, filtering: all.count >= Self.filterFrom, anyChosen: all.contains(where: \.isChosen), keeping: id)
+        // As tall as every row needs, whatever the field leaves: it doesn't jump while typing.
+        let size = view.fittingSize(listed: all.count + (all.contains(where: \.isMissing) ? 1 : 0))
+        popover.contentSize = size
+        if !popover.isShown { view.frame.size = size }
+    }
+
+    /// What the field holds changed: the first value left is highlighted, for Return to take, as in Tags….
+    func filterChanged() {
+        refresh(keeping: nil)
+        if !view.filter.stringValue.isEmpty { view.selectFirst() }
     }
 
     func choose(_ row: FilterMenuRow) {
         onToggle(row.value.id)
-        refresh()
+        refresh(keeping: row.value.id)
     }
 
     func clearGroup() {
         onClearGroup()
-        refresh()
+        refresh(keeping: view.highlighted?.value.id)
     }
 
     /// The tag key's key of a value of Tags, for its row.
@@ -93,29 +106,34 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     }
 }
 
-/// The popover's content: its title, the field (for a long list), the values and, at the foot, Clear for this menu.
+/// The popover's content: its title, the field (for a long list), the values and, at the foot, Clear for this menu
+/// and how the keys work, laid out as Tags… is.
 final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
     weak var owner: FilterChoicesPopover?
     private let title: NSTextField
     let filter = NSSearchField()
-    private let table = NSTableView()
+    let table = NSTableView()
     private let scroll = NSScrollView()
-    private let clear = LinkButton(title: "Clear", fontSize: DesignTokens.typeScale.callout)
+    let clear = LinkButton(title: "Clear", fontSize: DesignTokens.typeScale.callout)
+    private let hint = NSTextField(labelWithString: "↑↓ to move, ↩ to apply")
     private let empty = NSTextField(labelWithString: "Nothing here has any")
     /// The rows, with "Not in This Folder" as a row of its own before those missing.
-    private var items: [Item] = []
+    private(set) var items: [Item] = []
     private(set) var hasFilter = false
 
     enum Item {
         case value(FilterMenuRow)
         case heading(String)
+
+        var row: FilterMenuRow? {
+            if case .value(let row) = self { row } else { nil }
+        }
     }
 
-    static let inset: CGFloat = 10
-    static let titleHeight: CGFloat = 18
-    static let filterHeight: CGFloat = 24
-    static let footHeight: CGFloat = 28
-    static let maxRows = 14
+    static let inset = TagsPopoverView.inset
+    static let titleHeight = TagsPopoverView.titleHeight
+    static let filterHeight = TagsPopoverView.filterHeight
+    static let footHeight = TagsPopoverView.footHeight
 
     init(title text: String) {
         title = NSTextField(labelWithString: text)
@@ -133,7 +151,7 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         table.intercellSpacing = .zero
         table.backgroundColor = .clear
         table.style = .plain
-        table.selectionHighlightStyle = .none
+        table.selectionHighlightStyle = .regular
         table.refusesFirstResponder = true
         table.dataSource = self
         table.delegate = self
@@ -149,9 +167,13 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         clear.action = #selector(clearPressed)
         clear.toolTip = "Take every value of this menu off"
         clear.setAccessibilityIdentifier("filterChoices.clear")
+        hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        hint.textColor = .secondaryLabelColor
+        hint.alignment = .right
+        hint.lineBreakMode = .byTruncatingHead
         empty.textColor = .secondaryLabelColor
         empty.alignment = .center
-        for subview in [title, filter, scroll, clear, empty] { addSubview(subview) }
+        for subview in [title, filter, scroll, clear, hint, empty] { addSubview(subview) }
         setAccessibilityIdentifier("filterChoices")
     }
 
@@ -159,15 +181,19 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
 
     override var isFlipped: Bool { true }
 
-    func fittingSize(rows: Int) -> NSSize {
-        let listed = max(1, min(Self.maxRows, items.count))
+    /// The size for `listed` rows (headings among them), up to as many as Tags… shows.
+    func fittingSize(listed: Int) -> NSSize {
+        let rows = max(1, min(TagsPopover.mostRowsShown, listed))
         return NSSize(
             width: FilterChoicesPopover.width,
             height: Self.inset + Self.titleHeight + 8 + (hasFilter ? Self.filterHeight + 8 : 0)
-                + CGFloat(listed) * FilterChoicesPopover.rowHeight + 6 + Self.footHeight)
+                + CGFloat(rows) * FilterChoicesPopover.rowHeight + 8 + Self.footHeight + 4)
     }
 
-    func show(_ rows: [FilterMenuRow], filtering: Bool, anyChosen: Bool) {
+    /// Shows `rows`, the value `id` highlighted. When that value has left the list (a value chosen elsewhere, taken
+    /// off), the one now in its place is, so the keyboard carries on from there.
+    func show(_ rows: [FilterMenuRow], filtering: Bool, anyChosen: Bool, keeping id: String?) {
+        let previous = table.selectedRow
         hasFilter = filtering
         filter.isHidden = !filtering
         var made: [Item] = rows.filter { !$0.isMissing }.map { .value($0) }
@@ -177,7 +203,32 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         empty.isHidden = !rows.isEmpty
         clear.isEnabled = anyChosen
         table.reloadData()
+        if let id, let index = items.firstIndex(where: { $0.row?.value.id == id }) {
+            select(index)
+        } else if id != nil, previous >= 0,
+            let near = items.indices.first(where: { $0 >= previous && items[$0].row != nil })
+                ?? items.indices.last(where: { items[$0].row != nil })
+        {
+            select(near)
+        } else {
+            table.deselectAll(nil)
+        }
         needsLayout = true
+    }
+
+    func select(_ index: Int) {
+        guard items.indices.contains(index), items[index].row != nil else { return }
+        table.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+        table.scrollRowToVisible(index)
+    }
+
+    func selectFirst() {
+        if let first = items.indices.first(where: { items[$0].row != nil }) { select(first) }
+    }
+
+    /// The value highlighted, which Return takes.
+    var highlighted: FilterMenuRow? {
+        items.indices.contains(table.selectedRow) ? items[table.selectedRow].row : nil
     }
 
     override func layout() {
@@ -191,67 +242,120 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
             filter.frame = NSRect(x: inset, y: y, width: width, height: Self.filterHeight)
             y += Self.filterHeight + 8
         }
-        let listHeight = max(0, bounds.height - y - 6 - Self.footHeight)
+        let listHeight = max(0, bounds.height - y - 8 - Self.footHeight - 4)
         scroll.frame = NSRect(x: inset - 4, y: y, width: width + 8, height: listHeight)
         table.tableColumns.first?.width = scroll.contentSize.width
         empty.frame = NSRect(x: inset, y: y + 4, width: width, height: 17)
-        y += listHeight + 6
+        y += listHeight + 8
         let clearSize = clear.preferredSize
         clear.frame = NSRect(
-            x: bounds.width - inset - clearSize.width, y: y + (Self.footHeight - clearSize.height) / 2,
-            width: clearSize.width, height: clearSize.height)
+            x: inset, y: y + (Self.footHeight - clearSize.height) / 2, width: clearSize.width,
+            height: clearSize.height)
+        hint.frame = NSRect(
+            x: inset + clearSize.width + 8, y: y + 6, width: max(0, width - clearSize.width - 8),
+            height: Self.footHeight - 8)
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int { items.count }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let cell = FilterChoiceCell()
+        let cell =
+            tableView.makeView(withIdentifier: FilterChoiceCell.identifier, owner: nil) as? FilterChoiceCell
+            ?? FilterChoiceCell()
+        let tags = owner?.group == .tags
         switch items[row] {
-        case .value(let value): cell.show(value, tags: owner?.group == .tags, key: owner?.key(of: value.value))
-        case .heading(let text): cell.showHeading(text)
+        case .value(let value): cell.show(value, tags: tags, key: owner?.key(of: value.value))
+        case .heading(let text): cell.showHeading(text, tags: tags)
         }
         return cell
     }
 
-    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        let view = TagChecklistRowView()
+        // As in Tags…, a line between one's own tags and the seven colors, and before No Tags.
+        if owner?.group == .tags, row > 0, let rank = items[row].row?.value.rank.first,
+            let above = items[row - 1].row?.value.rank.first
+        {
+            view.lineAbove = rank != above
+        }
+        return view
+    }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { items[row].row != nil }
 
     @objc private func clicked() {
         let row = table.clickedRow
-        guard items.indices.contains(row), case .value(let value) = items[row] else { return }
+        guard items.indices.contains(row), let value = items[row].row else { return }
         owner?.choose(value)
     }
 
     @objc private func clearPressed() { owner?.clearGroup() }
 
-    func controlTextDidChange(_ notification: Notification) { owner?.refresh() }
+    // MARK: The keyboard
+
+    func controlTextDidChange(_ notification: Notification) { owner?.filterChanged() }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        guard selector == #selector(NSResponder.insertNewline(_:)) else { return false }
-        // Return chooses the only value left, or the first.
-        if let first = items.first(where: { if case .value = $0 { true } else { false } }),
-            case .value(let value) = first
-        {
-            owner?.choose(value)
+        command(selector)
+    }
+
+    /// A short list has no field: the list itself has the keyboard, with the same keys.
+    override var acceptsFirstResponder: Bool { !hasFilter }
+
+    override func keyDown(with event: NSEvent) {
+        interpretKeyEvents([event])
+    }
+
+    override func doCommand(by selector: Selector) {
+        if !command(selector) { super.doCommand(by: selector) }
+    }
+
+    /// The keys of Tags…: ↓ and ↑ move the highlight, Return chooses or takes off the value highlighted (nothing
+    /// with none), Esc empties the field, then closes.
+    func command(_ selector: Selector) -> Bool {
+        switch selector {
+        case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveUp(_:)):
+            let down = selector == #selector(NSResponder.moveDown(_:))
+            let selectable = items.map { $0.row != nil }
+            if let next = ChecklistKeys.step(from: table.selectedRow, down: down, selectable: selectable) {
+                select(next)
+            }
+            return true
+        case #selector(NSResponder.insertNewline(_:)):
+            if let row = highlighted { owner?.choose(row) }
+            return true
+        case #selector(NSResponder.cancelOperation(_:)):
+            if filter.stringValue.isEmpty {
+                owner?.close()
+            } else {
+                filter.stringValue = ""
+                owner?.filterChanged()
+            }
+            return true
+        default:
+            return false
         }
-        return true
     }
 }
 
-/// A value of a filter menu: ✓ when chosen, a tag's dot, its title, and how many items choosing it would leave.
+/// A value of a filter menu, as a tag of Tags… shows: ✓ when chosen, a tag's dot (a ring for one's own), its title,
+/// its tag key, and how many items choosing it would leave.
 final class FilterChoiceCell: NSTableCellView {
+    static let identifier = NSUserInterfaceItemIdentifier("filterChoiceCell")
     private let mark = NSTextField(labelWithString: "")
-    private let dot = NSImageView()
+    private let dot = TagDotView()
     private let name = NSTextField(labelWithString: "")
     private let count = NSTextField(labelWithString: "")
     /// The tag key's key, for a tag that has one.
     private let key = TagKeyLabel.make()
-    private var hasDot = false
+    /// Tags' rows leave room for a dot, so every name of the menu starts at one place.
+    private var dotRoom = false
 
     init() {
         super.init(frame: .zero)
+        identifier = Self.identifier
         mark.font = .systemFont(ofSize: 12, weight: .bold)
         mark.alignment = .center
-        mark.textColor = .controlAccentColor
         name.lineBreakMode = .byTruncatingTail
         count.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
         count.textColor = .secondaryLabelColor
@@ -265,9 +369,11 @@ final class FilterChoiceCell: NSTableCellView {
     func show(_ row: FilterMenuRow, tags: Bool, key shortcut: String? = nil) {
         key.stringValue = shortcut ?? ""
         mark.stringValue = row.isChosen ? "✓" : ""
-        hasDot = tags && row.value.id != FilterValue.noTags.id
-        dot.image = hasDot ? ListFilterBarView.dots([row.value.title]) : nil
+        dotRoom = tags
+        dot.isHidden = !tags || row.value.id == FilterValue.noTags.id
+        dot.color = ListFilterBarView.tagColor(named: row.value.title)
         name.stringValue = row.value.title
+        name.font = .systemFont(ofSize: NSFont.systemFontSize)
         name.textColor = row.count == 0 && !row.isChosen ? .secondaryLabelColor : .labelColor
         count.stringValue = FormatLocale.count(row.count)
         setAccessibilityIdentifier("filterChoices.row")
@@ -276,14 +382,23 @@ final class FilterChoiceCell: NSTableCellView {
         needsLayout = true
     }
 
-    func showHeading(_ text: String) {
+    func showHeading(_ text: String, tags: Bool) {
+        key.stringValue = ""
         mark.stringValue = ""
-        hasDot = false
-        dot.image = nil
+        dotRoom = tags
+        dot.isHidden = true
         name.stringValue = text
         name.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
         name.textColor = .secondaryLabelColor
         count.stringValue = ""
+        setAccessibilityIdentifier("filterChoices.heading")
+        setAccessibilityLabel(text)
+        setAccessibilityValue(nil)
+        needsLayout = true
+    }
+
+    override var backgroundStyle: NSView.BackgroundStyle {
+        didSet { dot.emphasized = backgroundStyle == .emphasized }
     }
 
     override func layout() {
@@ -291,13 +406,15 @@ final class FilterChoiceCell: NSTableCellView {
         let height = bounds.height
         let line: CGFloat = 17
         let y = (height - line) / 2
-        mark.frame = NSRect(x: 2, y: y, width: 16, height: line)
-        dot.frame = NSRect(x: 22, y: (height - 10) / 2, width: 10, height: 10)
+        mark.frame = NSRect(x: 4, y: y, width: 16, height: line)
+        dot.frame = NSRect(x: 24, y: (height - 10) / 2, width: 10, height: 10)
         let countWidth = count.stringValue.isEmpty ? 0 : ceil(count.intrinsicContentSize.width) + 4
-        count.frame = NSRect(x: bounds.width - 6 - countWidth, y: y + 1, width: countWidth, height: line)
+        // The count and the key, smaller, on the line of the name.
+        let small = TagKeyLabel.y(of: count, height: line, onLineOf: name, nameY: y, nameHeight: line)
+        count.frame = NSRect(x: bounds.width - 6 - countWidth, y: small, width: countWidth, height: line)
         key.frame = TagKeyLabel.frame(
-            of: key, before: count.frame.minX, in: bounds, countRoom: 36, y: y + 1, height: line)
-        let nameX: CGFloat = hasDot ? 38 : 22
+            of: key, before: count.frame.minX, in: bounds, countRoom: 36, y: small, height: line)
+        let nameX: CGFloat = dotRoom ? 40 : 24
         name.frame = NSRect(x: nameX, y: y, width: max(0, key.frame.minX - nameX - 6), height: line)
     }
 }

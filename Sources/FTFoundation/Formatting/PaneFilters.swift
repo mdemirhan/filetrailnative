@@ -163,6 +163,13 @@ public struct FilterMenuRow: Equatable, Sendable {
     public var isChosen: Bool
     /// None of the items here has it: a value chosen in another folder, listed so it can be taken off.
     public var isMissing: Bool
+
+    public init(value: FilterValue, count: Int, isChosen: Bool, isMissing: Bool) {
+        self.value = value
+        self.count = count
+        self.isChosen = isChosen
+        self.isMissing = isMissing
+    }
 }
 
 /// The filters of a pane's bar: the names added to it, and the values chosen in its menus. Shown, they apply in every

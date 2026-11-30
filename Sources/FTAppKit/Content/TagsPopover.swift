@@ -330,11 +330,10 @@ final class TagsPopoverView: NSView, NSTableViewDataSource, NSTableViewDelegate,
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
-        case #selector(NSResponder.moveDown(_:)):
-            select(table.selectedRow < 0 ? 0 : min(rows.count - 1, table.selectedRow + 1))
-            return true
-        case #selector(NSResponder.moveUp(_:)):
-            select(table.selectedRow < 0 ? rows.count - 1 : max(0, table.selectedRow - 1))
+        case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveUp(_:)):
+            let down = selector == #selector(NSResponder.moveDown(_:))
+            let all = Array(repeating: true, count: rows.count)
+            if let next = ChecklistKeys.step(from: table.selectedRow, down: down, selectable: all) { select(next) }
             return true
         case #selector(NSResponder.insertNewline(_:)):
             if rows.indices.contains(table.selectedRow) { owner?.choose(rows[table.selectedRow]) }
@@ -405,9 +404,11 @@ final class TagChecklistCell: NSTableCellView {
         mark.frame = NSRect(x: 4, y: y, width: 16, height: line)
         dot.frame = NSRect(x: 24, y: (height - 10) / 2, width: 10, height: 10)
         let countWidth = count.stringValue.isEmpty ? 0 : ceil(count.intrinsicContentSize.width) + 4
-        count.frame = NSRect(x: bounds.width - 6 - countWidth, y: y + 1, width: countWidth, height: line)
+        // The count and the key, smaller, on the line of the name.
+        let small = TagKeyLabel.y(of: count, height: line, onLineOf: name, nameY: y, nameHeight: line)
+        count.frame = NSRect(x: bounds.width - 6 - countWidth, y: small, width: countWidth, height: line)
         key.frame = TagKeyLabel.frame(
-            of: key, before: count.frame.minX, in: bounds, countRoom: 56, y: y + 1, height: line)
+            of: key, before: count.frame.minX, in: bounds, countRoom: 56, y: small, height: line)
         name.frame = NSRect(x: 40, y: y, width: max(0, key.frame.minX - 46), height: line)
     }
 }
@@ -440,6 +441,19 @@ final class TagDotView: NSView {
             ring.lineWidth = 1.5
             ring.stroke()
         }
+    }
+}
+
+/// How ↓ and ↑ move the highlight of a checklist (Tags…, the filter bar's menus) while its field keeps the keyboard.
+enum ChecklistKeys {
+    /// The row to highlight from `selected` (-1 for none), among those `selectable` says can be: from none, the first
+    /// (↓) or the last (↑); otherwise the next or previous one, staying put at either end. Nil when no row can be.
+    static func step(from selected: Int, down: Bool, selectable: [Bool]) -> Int? {
+        let indices = selectable.indices.filter { selectable[$0] }
+        guard let first = indices.first, let last = indices.last else { return nil }
+        guard selectable.indices.contains(selected) else { return down ? first : last }
+        let next = down ? indices.first { $0 > selected } : indices.last { $0 < selected }
+        return next ?? selected
     }
 }
 

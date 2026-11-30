@@ -51,6 +51,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     A menu with something chosen is highlighted, and names it ("● Green", "Pictures", "Tags · 2").
   - **Tags, Kind, Date and Extension open popovers that stay open** while values are chosen, each value with a ✓, a tag's dot and how many items choosing it would leave (the owner, 2026-11-29: a menu that closed after each choice made several tags a trip each).
     A long list has a field to narrow it, and each has a Clear of its own, a link as the bar's Clear is.
+    They look and work as Tags… does (the owner, 2026-11-30: the menus couldn't be worked from the keyboard, unlike Tags…): ↓ and ↑ move a highlight while the field (in a short list without one, the list) has the keyboard, Return chooses or takes off the value highlighted and nothing with none, typing highlights the first value left, and Esc empties the field, then closes.
+    The names button's menu ends with Remove All Names, which takes every name off and leaves the name typed and the menus' values (the owner, 2026-11-30).
     While one is open the bar's buttons keep their titles and places, so the popover doesn't move under the pointer; they catch up as it closes.
   - **The menus list what the whole folder has**, and a name typed changes their counts, never which values they list (the owner, 2026-11-29: filters are about the folder, not about what typing left).
     A value chosen that no item here has stays listed, under "Not in This Folder", with 0.

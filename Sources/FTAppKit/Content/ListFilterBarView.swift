@@ -81,6 +81,8 @@ final class ListFilterBarView: NSView, TextStyleSource {
     var onClearGroup: (FilterGroup) -> Void = { _ in }
     /// A name filter changed, or was removed (nil).
     var onSetName: (Int, NameFilter?) -> Void = { _, _ in }
+    /// Remove All Names: every name filter goes, nothing else.
+    var onRemoveAllNames: () -> Void = {}
     /// The rows of a menu, counted for the folder on screen.
     var menuRows: (FilterGroup) -> [FilterMenuRow] = { _ in [] }
     /// A menu's popover is opening (the Tags menu has the folder's tags read, if they weren't).
@@ -223,7 +225,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
         // popover's own rows, counted again.
         if let choices, choices.isShown {
             highlight()
-            choices.refresh()
+            choices.refresh(keeping: choices.view.highlighted?.value.id)
             return
         }
         catchUp()
@@ -481,10 +483,15 @@ final class ListFilterBarView: NSView, TextStyleSource {
 
     @objc private func openedNames(_ sender: NSButton) {
         onFocusList()
+        popUp(namesMenu(), under: sender)
+    }
+
+    /// The names button's menu: each name added, then Remove All Names.
+    func namesMenu() -> NSMenu {
         let menu = NSMenu(title: "Names")
         menu.autoenablesItems = false
         addNameItems(to: menu)
-        popUp(menu, under: sender)
+        return menu
     }
 
     @objc private func openedOverflow(_ sender: NSButton) {
@@ -525,7 +532,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
         open(group, from: overflow)
     }
 
-    /// Each name added, with Matches or Doesn't Match, how it matches, and Remove.
+    /// Each name added, with Matches or Doesn't Match, how it matches, and Remove; then Remove All Names.
     private func addNameItems(to menu: NSMenu) {
         for (index, name) in state.filters.names.enumerated() {
             let item = NSMenuItem(title: name.title, action: nil, keyEquivalent: "")
@@ -555,6 +562,15 @@ final class ListFilterBarView: NSView, TextStyleSource {
             item.submenu = submenu
             menu.addItem(item)
         }
+        guard !state.filters.names.isEmpty else { return }
+        menu.addItem(.separator())
+        let removeAll = NSMenuItem(title: "Remove All Names", action: #selector(removedAllNames(_:)), keyEquivalent: "")
+        removeAll.target = self
+        menu.addItem(removeAll)
+    }
+
+    @objc private func removedAllNames(_ sender: Any?) {
+        onRemoveAllNames()
     }
 
     private final class NameChange: NSObject {
@@ -580,6 +596,14 @@ final class ListFilterBarView: NSView, TextStyleSource {
         return true
     }
 
+    /// The color of a tag by its name: a color tag's own, nil for one's own tags (drawn as a ring).
+    static func tagColor(named name: String) -> FinderTagColor? {
+        let key = name.lowercased()
+        return FinderTagColor.allCases.first {
+            $0.systemName.lowercased() == key || String(describing: $0).lowercased() == key
+        }
+    }
+
     /// The dots of tags by name: a color tag in its color, one's own tags as a ring.
     static func dots(_ names: [String]) -> NSImage? {
         guard !names.isEmpty else { return nil }
@@ -591,10 +615,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
             for (index, name) in shown.enumerated().reversed() {
                 let rect = NSRect(x: step * CGFloat(index), y: 0, width: diameter, height: diameter)
                 let circle = NSBezierPath(ovalIn: rect.insetBy(dx: 0.5, dy: 0.5))
-                if let color = FinderTagColor.allCases.first(where: {
-                    $0.systemName.lowercased() == name.lowercased()
-                        || String(describing: $0).lowercased() == name.lowercased()
-                }) {
+                if let color = tagColor(named: name) {
                     color.dotColor.withAlphaComponent(1).setFill()
                     circle.fill()
                 } else {

@@ -336,6 +336,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         bar.onClearGroup = { [weak self] group in self?.clearFilterGroup(group) }
         bar.onHide = { [weak self] in self?.setFilterBarShown(false) }
         bar.onSetName = { [weak self] index, name in self?.setNameFilter(at: index, to: name) }
+        bar.onRemoveAllNames = { [weak self] in self?.removeAllNameFilters() }
         bar.menuRows = { [weak self] group in self?.filterMenuRows(group) ?? [] }
         bar.onOpenGroup = { [weak self] group in if group == .tags { self?.tagsMenuOpening() } }
         bar.tagKeyLabels = { [weak self] in self?.tagKeyLabels() ?? [:] }
@@ -856,6 +857,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard paneFilters.names.indices.contains(index) else { return }
         let previous = entryPaths
         if let name { paneFilters.names[index] = name } else { paneFilters.names.remove(at: index) }
+        filterChanged(.keptWhereShown(previousPaths: previous))
+    }
+
+    /// Remove All Names: every name filter of the bar goes; the name typed and the menus' values stay.
+    func removeAllNameFilters() {
+        guard !paneFilters.names.isEmpty else { return }
+        let previous = entryPaths
+        paneFilters.names = []
         filterChanged(.keptWhereShown(previousPaths: previous))
     }
 
