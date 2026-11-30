@@ -679,6 +679,21 @@ extension ExplorerWindowlessTests {
                     of: selected.picture)!)
             #expect(other.selectedBackdrop?.isHidden != false)
             #expect(selected.caption.pillColor != nil)
+            // Over the window's own background, the theme's text faint (dark in the light theme); over neutral grey and
+            // black, a light veil that reads on them in either theme.
+            func white(_ view: PreviewLayerView) -> (white: CGFloat, alpha: CGFloat)? {
+                guard let color = view.layer?.backgroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB)
+                else { return nil }
+                return ((color.redComponent + color.greenComponent + color.blueComponent) / 3, color.alphaComponent)
+            }
+            let onWindow = try #require(white(backdrop))
+            #expect(onWindow.alpha < 0.2 && (tab.content.theme.isDark ? onWindow.white > 0.5 : onWindow.white < 0.5))
+            for (command, alpha) in [(AppCommand.pictureBackgroundBlack, 0.2), (.pictureBackgroundNeutralGrey, 0.24)] {
+                tab.perform(command)
+                probe.layout()
+                let veil = try #require(probe.previewItems["a.png"]?.selectedBackdrop.flatMap(white))
+                #expect(veil.white > 0.99 && abs(veil.alpha - alpha) < 0.01, "\(command)")
+            }
             await harness.close()
         }
 

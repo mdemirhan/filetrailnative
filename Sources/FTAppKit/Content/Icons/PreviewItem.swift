@@ -284,6 +284,18 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     private var selectionParts: (gap: PreviewLayerView, backdrop: PreviewLayerView)?
     var ringGapView: PreviewLayerView? { selectionParts?.gap }
     var selectedBackdrop: PreviewLayerView? { selectionParts?.backdrop }
+
+    /// Preview Grid's selection behind a picture, as it reads over what is behind the pictures: on the window's own
+    /// background the Icons view's, the text's color faint (dark in the light theme, light in the dark one); over
+    /// neutral grey and black, which are the same in both themes, a light veil, as the text's dark tint would all but
+    /// vanish into them.
+    static func backdropColor(theme: Theme, background: PictureBackground, alpha: Double) -> NSColor {
+        switch background {
+        case .window: NSColor(theme.palette.textPrimary.withAlpha(alpha))
+        case .neutralGrey: NSColor.white.withAlphaComponent(0.24)
+        case .black: NSColor.white.withAlphaComponent(0.2)
+        }
+    }
     /// The pill's colors behind a caption below the picture while the item is selected.
     private var captionSelection: GridSelectionColors?
     let clipboardBadge = ClipboardBadgeView()
@@ -551,7 +563,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
             gap.isHidden = !selected || grid
             gap.keep(in: root)
             backdrop.layer?.backgroundColor =
-                NSColor(theme.palette.textPrimary.withAlpha(pane.style.selectedTileAlpha)).cgColor
+                Self.backdropColor(theme: theme, background: pane.background, alpha: pane.style.selectedTileAlpha)
+                .cgColor
             backdrop.isHidden = !selected || !grid
             if backdrop.isHidden {
                 backdrop.removeFromSuperview()
