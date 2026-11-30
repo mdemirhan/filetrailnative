@@ -271,6 +271,9 @@ final class ViewerHeaderView: NSView {
         let inPlace = next.mode == .inPlace
         previousButton.isHidden = !inPlace || next.position == nil
         nextButton.isHidden = previousButton.isHidden
+        // Dimmed at the ends: the steps stop there.
+        previousButton.isEnabled = next.position.map { $0.index > 0 } ?? false
+        nextButton.isEnabled = next.position.map { $0.index < $0.count - 1 } ?? false
         positionLabel.isHidden = previousButton.isHidden
         // The keys the buttons have now, chosen in Settings.
         previousButton.toolTip = Tooltips.format("Previous File", shortcutLabel: next.keys.previous)
@@ -371,8 +374,10 @@ final class ViewerHeaderView: NSView {
         }
         if state.mode == .inPlace {
             separate()
-            add("Next File", .next, key: state.keys.next, enabled: state.position != nil)
-            add("Previous File", .previous, key: state.keys.previous, enabled: state.position != nil)
+            let atLast = state.position.map { $0.index >= $0.count - 1 } ?? true
+            let atFirst = state.position.map { $0.index <= 0 } ?? true
+            add("Next File", .next, key: state.keys.next, enabled: !atLast)
+            add("Previous File", .previous, key: state.keys.previous, enabled: !atFirst)
         }
         if state.canFind {
             separate()

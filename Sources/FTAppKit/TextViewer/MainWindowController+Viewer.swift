@@ -49,33 +49,35 @@ extension MainWindowController {
 
     /// Next File and Previous File, from the viewer's bar, its menu or its keys: the file in place steps to the
     /// folder's next or previous file as the list shows them, which the list selects under it, so Back lands on it.
-    /// A filter, typed or pinned, narrows the files stepped through and stays.
-    func stepFile(by step: Int) {
+    /// A filter, typed or pinned, narrows the files stepped through and stays. At the last file Next stops there, and
+    /// at the first Previous does, as the list's arrows stop at its ends (the owner, 2026-11-30): the key beeps.
+    /// False when it didn't step; `beeps` false for a step tried quietly, with another to try.
+    @discardableResult
+    func stepFile(by step: Int, beeps: Bool = true) -> Bool {
+        func beep() -> Bool {
+            if beeps { NSSound.beep() }
+            return false
+        }
         guard let pane = panes.first(where: { $0.viewer?.mode == .inPlace && $0.viewer === commandViewer }),
             let viewer = pane.viewer, let path = viewer.path
-        else { return }
+        else { return false }
         let folder = folderFiles(of: pane)
-        // In Compare the candidate steps through the folder's pictures; the select stays.
+        // In Compare the candidate steps through the folder's pictures, past the select, which stays.
         if let candidate = viewer.comparePath {
             let pictures = folder.pictures
-            guard let index = folder.place(of: candidate, amongPictures: true), pictures.count > 1 else {
-                return NSSound.beep()
-            }
-            var next = pictures[(index + step + pictures.count) % pictures.count]
-            // Past the select, which is on the left already.
-            if samePath(next, path) {
-                next = pictures[(index + 2 * step + 2 * pictures.count) % pictures.count]
-            }
-            // Two pictures: the candidate is the only one, as the tag keys and Move to Trash would act on the select.
-            guard !samePath(next, path), !samePath(next, candidate) else { return NSSound.beep() }
-            showCandidate(next, in: viewer, of: pane, forward: step > 0)
-            return
+            guard let index = folder.place(of: candidate, amongPictures: true) else { return beep() }
+            var target = index + step
+            if pictures.indices.contains(target), samePath(pictures[target], path) { target += step.signum() }
+            guard pictures.indices.contains(target), !samePath(pictures[target], candidate) else { return beep() }
+            showCandidate(pictures[target], in: viewer, of: pane, forward: step > 0)
+            return true
         }
         let files = folder.files
-        // Nowhere to go (the only file, or the file shown is gone from its folder): the key beeps, as a key that can't
-        // act does.
-        guard let index = folder.place(of: path), files.count > 1 else { return NSSound.beep() }
-        showInPlace(files[(index + step + files.count) % files.count], in: viewer, of: pane, forward: step > 0)
+        // Nowhere to go (an end of the files, the only file, or the file shown is gone from its folder): the key
+        // beeps, as a key that can't act does.
+        guard let index = folder.place(of: path), files.indices.contains(index + step) else { return beep() }
+        showInPlace(files[index + step], in: viewer, of: pane, forward: step > 0)
+        return true
     }
 
     /// The file in place shows `next`, of its folder, which the list selects under it so Back lands on it, after
@@ -205,8 +207,9 @@ extension MainWindowController {
         let folder = folderFiles(of: pane)
         let pictures = folder.pictures
         guard pictures.count > 1 else { return NSSound.beep() }
+        // The picture after the select, or before it from the last.
         let index = folder.place(of: path, amongPictures: true) ?? -1
-        let candidate = pictures[(index + 1) % pictures.count]
+        let candidate = pictures[index + 1 < pictures.count ? index + 1 : index - 1]
         viewer.beginCompare(candidate: candidate)
         pane.content.select(paths: [candidate])
         updatePosition(of: viewer, in: pane)
@@ -235,16 +238,18 @@ extension MainWindowController {
             guard await viewer.confirmLeave(), let self, pane.viewer === viewer else { return }
             if viewer.isComparing {
                 // The candidate goes; the next picture takes its place, or Compare ends with none left to compare.
-                if self.folderFiles(of: pane).pictures.count > 2 {
-                    self.stepFile(by: 1)
-                } else {
+                // The next picture, or the one before from the last.
+                if self.folderFiles(of: pane).pictures.count <= 2
+                    || !(self.stepFile(by: 1, beeps: false) || self.stepFile(by: -1, beeps: false))
+                {
                     viewer.endCompare()
                 }
             } else {
                 let folder = self.folderFiles(of: pane)
                 let files = folder.files
+                // The next file, or the one before from the last.
                 if let index = folder.place(of: target), files.count > 1 {
-                    let next = files[(index + 1) % files.count]
+                    let next = files[index + 1 < files.count ? index + 1 : index - 1]
                     pane.content.select(paths: [next])
                     pane.navigationHistory.record(next, mode: .replace)
                     viewer.show(next, focus: true)

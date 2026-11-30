@@ -219,6 +219,25 @@ struct ViewerHeaderLayoutTests {
         #expect(button("zoomLevel")?.isHidden == true && button("rotateLeft")?.isHidden == true)
     }
 
+    // The steps stop at the ends of the files: Previous is dimmed at the first, Next at the last, in the bar and in
+    // the ⋯ menu.
+    @Test func previousAndNextAreDimmedAtTheEnds() throws {
+        let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 900, height: ViewerHeaderView.height))
+        func button(_ id: String) -> NSButton? {
+            header.subviews.first { $0.accessibilityIdentifier() == "textViewer.\(id)" } as? NSButton
+        }
+        func item(_ title: String) -> NSMenuItem? {
+            (header.subviews.first { $0 is ViewerMenuButton } as? NSPopUpButton)?.menu?.items.first {
+                $0.title == title
+            }
+        }
+        for (index, previous, next) in [(0, false, true), (5, true, true), (39, true, false)] {
+            header.update(state("abc.txt", index, of: 40))
+            #expect(button("previous")?.isEnabled == previous && button("next")?.isEnabled == next)
+            #expect(item("Previous File")?.isEnabled == previous && item("Next File")?.isEnabled == next)
+        }
+    }
+
     @Test func theCloseButtonAsksTheViewerToClose() throws {
         let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 640, height: ViewerHeaderView.height))
         header.update(state("abc.txt", 0, of: 1))

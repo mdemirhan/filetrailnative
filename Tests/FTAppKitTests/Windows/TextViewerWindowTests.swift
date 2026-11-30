@@ -121,13 +121,15 @@ extension ExplorerWindowlessTests {
 
             pane.content.togglePin()
             #expect(pane.content.paneFilters.isFiltering)
-            tab.stepFile(by: 1)
+            // At the last file Next stops there; Previous goes back, and stops at the first.
+            #expect(!tab.stepFile(by: 1))
+            #expect(viewer.path == c)
+            #expect(tab.stepFile(by: -1))
             #expect(await waitUntil { viewer.path == a && viewer.isText }, "\(shown(viewer))")
             #expect(pane.content.paneFilters.names.first?.text == ".swift")
-            tab.stepFile(by: -1)
-            #expect(await waitUntil { viewer.path == c && viewer.isText }, "\(shown(viewer))")
-            #expect(pane.content.paneFilters.names.first?.text == ".swift")
-            #expect(pane.content.selection.paths == [c])
+            #expect(pane.content.selection.paths == [a])
+            #expect(!tab.stepFile(by: -1))
+            #expect(viewer.path == a)
         }
 
         @Test func openInOtherPaneShowsAFileThereAndFollowsTheList() async throws {

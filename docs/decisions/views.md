@@ -339,6 +339,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Dropped: View File, a Viewer Pane toggle, Follow Selection, Next and Previous File, Edit Text and Save in the menus (dimmed items, and a toggle that could disagree with Two Panes).
   - **What the viewer does is in the viewer**: its bar shows what applies now (Read or Edit, Save while there are edits, Follow beside the list, the next and previous file in place, the picture's tools over a picture), and its ⋯ menu the rest, with the keys it takes while it has the keyboard (⌘S, ⌘F, → and ←, the picture's letters, Esc).
     Save File, Next File, Previous File and the picture's tools can be given other keys in Settings → Shortcuts.
+  - **Next File stops at the last file and Previous File at the first** (the owner, 2026-11-30), as the list's arrows stop at its ends: the key beeps there, and the bar's buttons and the ⋯ menu's items are dimmed. Compare's candidate stops so too. Move to Trash on the last file shows the one before it, and Compare begun on the last picture takes the one before it as the candidate.
+    Replaced: the steps went round from the last file to the first and back.
   - **A ✕ at the bar's right end closes the viewer** (the owner, 2026-11-26), after the ⋯ menu, in place and beside the list, with the tooltip "Close Viewer (Esc)".
     It is Close Viewer: edits not saved are asked about first, in Read or Edit, and the pane shows its folder again.
     It stays where it is as Save comes and goes, and a narrow bar never leaves it out.

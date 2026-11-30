@@ -297,12 +297,19 @@ extension ExplorerWindowlessTests {
             let place = try #require(files.firstIndex(of: real(harness, "2.jpg")))
             #expect(barSays("position") == "\(place + 1) of \(files.count)")
 
-            // → steps the candidate through the pictures, past the select and the text file.
+            // → steps the candidate through the pictures, past the text file, and stops at the last; ← back, past the
+            // select, stops at the first.
             try arrow(right: true, in: tab)
             #expect(await waitUntil { viewer.comparePath == real(harness, "3.jpg") })
             try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.comparePath == real(harness, "4.jpg") })
             try arrow(right: true, in: tab)
+            #expect(viewer.comparePath == real(harness, "4.jpg"))
+            try arrow(right: false, in: tab)
+            try arrow(right: false, in: tab)
             #expect(await waitUntil { viewer.comparePath == real(harness, "2.jpg") }, "\(viewer.comparePath ?? "")")
+            try arrow(right: false, in: tab)
+            #expect(viewer.comparePath == real(harness, "2.jpg"))
             #expect(viewer.path == one)
             #expect(await waitUntil { candidate.drawn != nil })
 
@@ -860,6 +867,14 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == b })
             #expect(await waitUntil { !FileManager.default.fileExists(atPath: a) && !tab.isWriteLocked })
             #expect(tab.activePane.viewer === viewer && viewer.gone == nil)
+            // From the last file, the one before it shows: the steps don't go round to the first.
+            let files = tab.viewableFiles(of: tab.activePane)
+            let (last, beforeLast) = (try #require(files.last), files[files.count - 2])
+            while tab.stepFile(by: 1, beeps: false) {}
+            #expect(await waitUntil { viewer.path == last })
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { viewer.path == beforeLast }, "\(viewer.path ?? "")")
+            #expect(await waitUntil { !FileManager.default.fileExists(atPath: last) && !tab.isWriteLocked })
             await harness.close()
         }
     }
