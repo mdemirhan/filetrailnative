@@ -483,7 +483,8 @@ extension ExplorerWindowlessTests {
             #expect(switcher.selected == .icons)
             #expect(
                 (0..<switcher.segmentCount).map { switcher.toolTip(forSegment: $0) } == [
-                    "View as Icons (⌘1)", "View as List (⌘2)", "View as Compact List (⌘3)", "View as Previews (⌘4)",
+                    "View as Icons (⌘1)", "View as List (⌘2)", "View as Compact List (⌘3)",
+                    "View as Preview Grid (⌘4)", "View as Preview Rows (⌘5)",
                 ])
             switcher.choose(segment: 1)
             #expect(tab.viewState.viewMode == .details)
@@ -553,7 +554,9 @@ extension ExplorerWindowlessTests {
             // In the » menu it is the switch's entry.
             let entry = try #require(toolbar.item(.viewMenu)?.menuFormRepresentation)
             #expect(entry.title == "View Mode")
-            #expect(entry.submenu?.items.map(\.title) == ["as Icons", "as List", "as Compact List", "as Previews"])
+            #expect(
+                entry.submenu?.items.map(\.title)
+                    == ["as Icons", "as List", "as Compact List", "as Preview Grid", "as Preview Rows"])
             await harness.close()
         }
 

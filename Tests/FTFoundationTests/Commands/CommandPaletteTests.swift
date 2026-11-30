@@ -198,9 +198,12 @@ struct CommandPaletteTests {
     // Of two that fit as well, the one run most recently comes first.
     @Test func breaksTiesByWhatWasRunLast() {
         let plain = Self.titles("view as")
-        #expect(plain.prefix(4) == ["View as Icons", "View as List", "View as Compact List", "View as Previews"])
-        let recent = Self.titles("view as", recent: ["viewAsPreviewGrid"])
-        #expect(recent.first == "View as Previews")
+        #expect(
+            plain.prefix(5) == [
+                "View as Icons", "View as List", "View as Compact List", "View as Preview Grid", "View as Preview Rows",
+            ])
+        let recent = Self.titles("view as", recent: ["viewAsPreviewRows"])
+        #expect(recent.first == "View as Preview Rows")
     }
 
     // A command named just what was typed comes before the longer names that begin with it, so Return runs it; one

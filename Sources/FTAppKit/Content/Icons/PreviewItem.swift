@@ -8,6 +8,8 @@ import UniformTypeIdentifiers
 struct PreviewItemLook: Equatable {
     /// The picture's room and the caption, in the item's own coordinates (from its top left corner).
     var picture: NSRect
+    /// The whole room the picture is placed in: Preview Grid's square, behind which its selection is drawn.
+    var place: NSRect = .zero
     var captionFrame: NSRect?
     var captionPlace: PreviewCaptionPlace
     var captions: PreviewCaption
@@ -669,7 +671,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         // Grid's backdrop behind the whole square room, a little past it.
         ring.frame = drawn
         selectionParts?.gap.frame = drawn.insetBy(dx: Self.ringWidth, dy: Self.ringWidth)
-        selectionParts?.backdrop.frame = pictureRoom.insetBy(dx: -Self.backdropPadding, dy: -Self.backdropPadding)
+        selectionParts?.backdrop.frame = look.place.insetBy(dx: -Self.backdropPadding, dy: -Self.backdropPadding)
         let inset: CGFloat = drawn.width < 80 ? 3 : 5
         if !badge.isHidden {
             let size = badge.badgeSize

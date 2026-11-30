@@ -135,14 +135,15 @@ final class InfoController {
         relativeRelease?()
     }
 
-    /// A pane's list read more of its items' details: the panel and the row update when it is the active one.
+    /// A pane's list read more of its items' details: the panel and the row update when it is the active one. The
+    /// host is held weakly here: a read can end after its tab has gone, and `host` is unowned.
     func watchDetails(of content: ContentPaneController) {
-        content.onDetailsChanged = { [weak self, weak content] in
-            guard let self, let content, content === self.host.content else { return }
+        content.onDetailsChanged = { [weak self, weak content, weak host] in
+            guard let self, let content, let host, content === host.content else { return }
             self.queueUpdate()
         }
-        content.onTagsChanged = { [weak self, weak content] in
-            guard let self, let content, content === self.host.content else { return }
+        content.onTagsChanged = { [weak self, weak content, weak host] in
+            guard let self, let content, let host, content === host.content else { return }
             self.tagsChanged()
         }
     }

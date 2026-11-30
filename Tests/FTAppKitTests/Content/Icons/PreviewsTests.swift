@@ -103,7 +103,7 @@ extension ExplorerWindowlessTests {
             let bar = tab.content.contentShell.pathBarRow
             #expect(bar.previewLook == look && !bar.previewOptions.isHidden)
             // Its menu checks the same.
-            #expect(bar.previewOptions.checkedTitles == ["Grid", "Details", "On Top", "Show as Files"])
+            #expect(bar.previewOptions.checkedTitles == ["Details", "On Top", "Show as Files"])
 
             tab.perform(.previewCaptionNone)
             #expect(tab.menuState.disabledCommands.contains(.previewCaptionsUnder))
@@ -112,7 +112,7 @@ extension ExplorerWindowlessTests {
 
             tab.perform(.viewAsIcons)
             #expect(bar.previewLook == nil && bar.previewOptions.isHidden)
-            for command in [AppCommand.viewAsPreviewGrid, .previewCaptionName, .previewCaptionsUnder] {
+            for command in [AppCommand.togglePreviewLayout, .previewCaptionName, .previewCaptionsUnder] {
                 #expect(tab.menuState.disabledCommands.contains(command))
             }
             // What is behind pictures is for the viewer too: it stays.
@@ -120,17 +120,12 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // The status bar's options set the layout and the captions as the menu does.
-        @Test func theStatusBarSetsTheLayoutAndTheCaptions() async throws {
+        // The status bar's options set the view's captions as the menu does.
+        @Test func theStatusBarSetsTheCaptions() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviewGrid, files: 6)
             let previews = try #require(probe.pane as? PreviewsViewController)
             let options = tab.content.contentShell.pathBarRow.previewOptions
-            // Rows, and Grid.
-            for layout in ["Rows", "Grid"] {
-                try options.choose(layout)
-                #expect(previews.metrics.layout == (layout == "Rows" ? .rows : .grid))
-            }
             try options.choose("Details")
             #expect(previews.metrics.caption == .details)
             func onTop() -> NSMenuItem? { options.button.menu?.items.first { $0.title == "On Top" } }
@@ -154,6 +149,7 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsPreviewGrid, files: 6)
             for layout in [AppCommand.viewAsPreviewGrid, .viewAsPreviewRows] {
                 tab.perform(layout)
+                tab.perform(.previewCaptionName)
                 tab.perform(.previewCaptionsUnder)
                 probe.layout()
                 for item in probe.previewItems.values {

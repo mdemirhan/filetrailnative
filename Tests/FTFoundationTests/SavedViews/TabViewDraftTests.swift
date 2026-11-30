@@ -162,7 +162,7 @@ struct TabViewDraftTests {
             ])
         #expect(
             SavedViewText.parts(TabViewKeeps(pane: PaneKeeps(view: FolderViewKeeps(view: .previewGrid))))
-                == ["Active pane: Previews", "Folders from the tab"])
+                == ["Active pane: Preview Grid", "Folders from the tab"])
         #expect(
             SavedViewText.parts(TabViewKeeps(panes: 2, right: PaneKeeps(opensViewer: true, viewerEditing: true)))
                 == ["Two panes", "Right: viewer", "Right: edit", "Folders from the tab"])

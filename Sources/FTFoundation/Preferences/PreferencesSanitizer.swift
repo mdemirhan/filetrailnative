@@ -352,7 +352,7 @@ public enum PreferencesSanitizer {
             return PreviewLooks(
                 grid: previewLook(looks["grid"], fallback.grid), rows: previewLook(looks["rows"], fallback.rows))
         }
-        guard let one = record[earlier] else { return fallback }
+        guard let one = record[earlier], one.object != nil else { return fallback }
         return PreviewLooks(grid: previewLook(one, fallback.grid), rows: previewLook(one, fallback.grid))
     }
 

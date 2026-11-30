@@ -411,6 +411,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func setMode(_ newMode: ExplorerViewMode) {
         guard newMode != mode || pane == nil else { return }
         let foldedBefore = foldsSidecars
+        // Preview Grid and Preview Rows are one pane laid out two ways: the other lays it out again with its own size
+        // and captions, keeping its place and its selection, as a size changed does.
+        let staysPreviews = mode.isPreviews && newMode.isPreviews && pane is PreviewsViewController
         mode = newMode
         // Only the Previews view folds sidecars: the folder's items are taken again from the listing as it was read,
         // with or without them, before the new view draws them.
@@ -420,6 +423,20 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             listed = foldedListing
             rowsCache = nil
             reorder()
+        }
+        if staysPreviews {
+            if refolds {
+                reloadPane(scrollToTop: false)
+                resanitizeSelection(previousPaths: previousPaths)
+                closeRenameIfItemLeft()
+                refreshState()
+                updateStatus()
+            } else {
+                pane?.columnsChanged()
+            }
+            syncSizeSlider()
+            pane?.syncSelection()
+            return
         }
         installPane()
         // The new view starts at the top and then brings the selection's lead into view.

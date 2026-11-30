@@ -206,8 +206,9 @@ final class PreviewsViewController: IconViewController {
                 pages: facts?.pages) : nil
         let badge = showsFormats && isPicture(entry) ? PreviewCaptionText.format(ofExtension: entry.fileExtension) : nil
         return PreviewItemLook(
-            picture: inItem(room), captionFrame: places.caption(ofItem: index).map(inItem),
-            captionPlace: metrics.captionPlace, captions: metrics.caption, fills: fills, details: details, badge: badge,
+            picture: inItem(room), place: inItem(places.pictureRoom(ofItem: index) ?? room),
+            captionFrame: places.caption(ofItem: index).map(inItem), captionPlace: metrics.captionPlace,
+            captions: metrics.caption, fills: fills, details: details, badge: badge,
             lightText: background.wantsLightText)
     }
 

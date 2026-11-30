@@ -43,6 +43,8 @@ extension ExplorerWindowlessTests {
             for name in names { try writePicture(folder.appendingPathComponent(name), width: width, height: height) }
             let tab = try await harness.open(folder.path)
             tab.perform(layout == .rows ? .viewAsPreviewRows : .viewAsPreviewGrid)
+            // Names below, as these tests read where captions go; Preview Rows starts with none.
+            tab.perform(.previewCaptionName)
             let probe = GridProbe(tab: tab)
             #expect(await waitUntil { tab.content.entries.count == names.count && probe.pane != nil })
             harness.layout(tab)
@@ -669,7 +671,8 @@ extension ExplorerWindowlessTests {
             #expect(selected.ring.isHidden && selected.ringGapView?.isHidden != false)
             let backdrop = try #require(selected.selectedBackdrop)
             // Behind the whole square place, a little past it, and behind the picture.
-            #expect(backdrop.frame.width == backdrop.frame.height || backdrop.frame.width > selected.pictureFrame.width)
+            #expect(backdrop.frame.width == backdrop.frame.height)
+            #expect(backdrop.frame.height > selected.pictureFrame.height + PreviewItem.backdropPadding * 2)
             #expect(backdrop.frame.contains(selected.pictureFrame))
             #expect(
                 selected.view.subviews.firstIndex(of: backdrop)! < selected.view.subviews.firstIndex(
@@ -699,6 +702,7 @@ extension ExplorerWindowlessTests {
             tab.content.tagsChanged([folder.appendingPathComponent("Album").path])
             for layout in [AppCommand.viewAsPreviewGrid, .viewAsPreviewRows] {
                 tab.perform(layout)
+                tab.perform(.previewCaptionName)
                 tab.perform(.previewCaptionsUnder)
                 probe.layout()
                 let album = try #require(probe.previewItems["Album"])

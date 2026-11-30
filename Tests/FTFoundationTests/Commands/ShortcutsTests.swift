@@ -49,17 +49,17 @@ struct ShortcutsTests {
         #expect(defaults.command(pressed: "Cmd+5") == .viewAsPreviewRows)
         let earlier = ShortcutCommands.resolve(
             JSONNode.object([
-                "viewAsPreviews": .array([.string("Cmd+Shift+4")]), "previewLayoutRows": .array([.string("Ctrl+R")]),
+                "viewAsPreviews": .array([.string("Ctrl+Cmd+G")]), "previewLayoutRows": .array([.string("Ctrl+Cmd+R")]),
             ]))
-        #expect(earlier.command(pressed: "Cmd+Shift+4") == .viewAsPreviewGrid)
-        #expect(earlier.command(pressed: "Ctrl+R") == .viewAsPreviewRows)
+        #expect(earlier.command(pressed: "Ctrl+Cmd+G") == .viewAsPreviewGrid)
+        #expect(earlier.command(pressed: "Ctrl+Cmd+R") == .viewAsPreviewRows)
         let own = ShortcutCommands.resolve(
             JSONNode.object([
-                "viewAsPreviews": .array([.string("Cmd+Shift+4")]),
-                "viewAsPreviewGrid": .array([.string("Cmd+Shift+G")]),
+                "viewAsPreviews": .array([.string("Ctrl+Cmd+G")]),
+                "viewAsPreviewGrid": .array([.string("Ctrl+Cmd+H")]),
             ]))
-        #expect(own.command(pressed: "Cmd+Shift+G") == .viewAsPreviewGrid)
-        #expect(own.command(pressed: "Cmd+Shift+4") == nil)
+        #expect(own.command(pressed: "Ctrl+Cmd+H") == .viewAsPreviewGrid)
+        #expect(own.command(pressed: "Ctrl+Cmd+G") == nil)
     }
 
     @Test func namesEveryCommandOnceAndGivesNoKeyToTwoCommands() {
@@ -486,7 +486,7 @@ struct ShortcutsTests {
             (.focusFileSearch, ["Cmd+F"]), (.showLastSearchResults, []),
             (.advancedSearch, ["Cmd+Option+F"]), (.clearSearchConditions, []), (.revealInFolder, []),
             (.viewAsIcons, ["Cmd+1"]), (.viewAsDetails, ["Cmd+2"]), (.viewAsList, ["Cmd+3"]),
-            (.viewAsPreviewGrid, ["Cmd+4"]), (.viewAsPreviewGrid, []), (.viewAsPreviewRows, []),
+            (.viewAsPreviewGrid, ["Cmd+4"]), (.viewAsPreviewRows, ["Cmd+5"]),
             (.togglePreviewLayout, []),
             (.previewCaptionNone, []), (.previewCaptionName, []), (.previewCaptionDetails, []),
             (.previewCaptionsUnder, []), (.previewCaptionsOver, []), (.pictureBackgroundWindow, []),

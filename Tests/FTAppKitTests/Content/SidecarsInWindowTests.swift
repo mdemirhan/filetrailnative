@@ -134,10 +134,11 @@ extension ExplorerWindowlessTests {
                 #expect(bar.previewOptions.isHidden, "\(view)")
                 #expect(bar.status.stringValue == "10 items", "\(view)")
                 #expect(mark("IMG_0001.JPG") == nil, "\(view)")
-                // View ▸ Sidecar Files is dimmed, as View ▸ Layout is, and still checks the pane's choice.
+                // View ▸ Sidecar Files is dimmed, as View ▸ Captions and Switch Preview Grid and Rows are, and still
+                // checks the pane's choice.
                 #expect(
                     Set(tab.menuState.disabledCommands).isSuperset(of: [.sidecarsFolded, .sidecarsAsFiles]), "\(view)")
-                #expect(tab.menuState.disabledCommands.contains(.viewAsPreviewRows), "\(view)")
+                #expect(tab.menuState.disabledCommands.contains(.togglePreviewLayout), "\(view)")
                 #expect(checked(tab, .sidecarsFolded) == true, "\(view)")
                 #expect(sameListing(tab.content.listedWhole, read), "\(view)")
             }

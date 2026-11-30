@@ -51,7 +51,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             tab.perform(.focusTreePane)
             #expect(tab.paneWithListKeyboard == nil)
-            try pane.content.contentShell.pathBarRow.previewOptions.choose("Rows")
+            try pane.content.contentShell.pathBarRow.previewOptions.choose("Details")
             #expect(await waitUntil { tab.paneWithListKeyboard === pane })
             await harness.close()
         }

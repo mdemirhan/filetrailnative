@@ -1053,7 +1053,7 @@ extension ExplorerWindowlessTests {
             for mode in ExplorerViewMode.menuOrder {
                 pane.setFolderViewValue(.view) { $0.view = mode }
                 popover.refresh()
-                if mode == .previewGrid {
+                if mode.isPreviews {
                     previews = popover.contentView.frame.height
                 } else {
                     heights.insert(popover.contentView.frame.height)
@@ -1061,8 +1061,8 @@ extension ExplorerWindowlessTests {
                 #expect(FolderViewPopover.settings(for: mode).count == 5)
                 #expect(FolderViewPopover.settings(for: mode).prefix(3) == [.view, .groupBy, .sort])
             }
-            // The same height in every view but Previews, whose captions and sidecars have two lines of their own
-            // under its size.
+            // The same height in every view but the two preview views, whose captions and sidecars have two lines of
+            // their own under the size.
             #expect(heights.count == 1)
             #expect(previews > (heights.first ?? 0))
             await harness.close()

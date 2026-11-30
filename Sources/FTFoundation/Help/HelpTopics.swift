@@ -1124,7 +1124,7 @@ extension HelpContent {
             group: .views, .command(.sidecarsAsFiles), "Show a picture’s sidecar files, such as its XMP, as items"),
         HelpShortcutItem(
             group: .views, .command(.sidecarsFolded),
-            "In Preview Grid or Rows, fold sidecar files into their pictures, which carry them along"),
+            "In the preview views, fold sidecar files into their pictures, which go with them"),
         HelpShortcutItem(
             group: .views, .command(.toggleFilterBar),
             "Show or hide the filter bar: names, tags, category, date, extension"),

@@ -51,7 +51,8 @@ import Testing
             ])
         #expect(
             titles(submenu(main, "View")) == [
-                "as Icons", "as List", "as Compact List", "as Previews", "Layout", "Captions",
+                "as Icons", "as List", "as Compact List", "as Preview Grid", "as Preview Rows",
+                "Switch Preview Grid and Rows", "Captions",
                 "Background Behind Pictures", "-", "Make Bigger",
                 "Make Smaller",
                 "Default Size", "Zoom to Fit", "-", "Group By", "Sort By", "Folders First", "Hidden Files",
@@ -404,16 +405,12 @@ import Testing
         }
     }
 
-    // The Previews view's layout and captions, and what is behind pictures, each a submenu of View under as Previews,
-    // with no keys until one is chosen.
-    @Test func choosesThePreviewsLayoutCaptionsAndBackgroundFromTheirSubmenus() {
+    // The preview views' captions, and what is behind pictures, each a submenu of View under the five views, with no keys
+    // until one is chosen.
+    @Test func choosesThePreviewsCaptionsAndBackgroundFromTheirSubmenus() {
         let (built, _) = build()
         let view = submenu(built.menu, "View")
         let submenus: [(String, [(String, AppCommand)])] = [
-            (
-                "Layout",
-                [("Grid", .viewAsPreviewGrid), ("Rows", .viewAsPreviewRows), ("Switch Layout", .togglePreviewLayout)]
-            ),
             (
                 "Captions",
                 [
@@ -442,10 +439,16 @@ import Testing
                 #expect(accelerator(found) == nil)
             }
         }
-        // Right under the four views.
+        // Right under the five views, after the switch between the two preview views.
         let viewTitles = titles(view)
-        let previews = viewTitles.firstIndex(of: "as Previews") ?? 0
-        #expect(Array(viewTitles[(previews + 1)...].prefix(3)) == ["Layout", "Captions", "Background Behind Pictures"])
+        let rows = viewTitles.firstIndex(of: "as Preview Rows") ?? 0
+        #expect(
+            Array(viewTitles[(rows + 1)...].prefix(3)) == [
+                "Switch Preview Grid and Rows", "Captions", "Background Behind Pictures",
+            ])
+        #expect(item(view, "as Preview Grid").identifier?.rawValue == AppCommand.viewAsPreviewGrid.rawValue)
+        #expect(
+            item(view, "Switch Preview Grid and Rows").identifier?.rawValue == AppCommand.togglePreviewLayout.rawValue)
     }
 
     @Test func givesEveryItemThatSendsACommandAnIDOfItsOwn() {
