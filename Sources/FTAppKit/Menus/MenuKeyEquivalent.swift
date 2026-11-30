@@ -24,6 +24,27 @@ struct MenuKeyEquivalent: Equatable {
         return MenuKeyEquivalent(key: key, modifiers: modifiers)
     }
 
+    /// The key equivalent of a key as a menu writes it ("⇧⌘S", "→", "Z", "Esc"); nil for one a menu cannot show.
+    static func fromLabel(_ label: String) -> MenuKeyEquivalent? {
+        let marks: [Character: NSEvent.ModifierFlags] = ["⌃": .control, "⌥": .option, "⇧": .shift, "⌘": .command]
+        var modifiers: NSEvent.ModifierFlags = []
+        var rest = Substring(label)
+        while rest.count > 1, let first = rest.first, let flag = marks[first] {
+            modifiers.insert(flag)
+            rest = rest.dropFirst()
+        }
+        guard let last = rest.first, rest.count > 1 || marks[last] == nil,
+            let key = character(for: labelNames[String(rest)] ?? String(rest))
+        else { return nil }
+        return MenuKeyEquivalent(key: key, modifiers: modifiers)
+    }
+
+    /// The names of the keys `ShortcutLabels` writes as symbols.
+    private static let labelNames: [String: String] = [
+        "⌫": "Backspace", "⌦": "Delete", "←": "Left", "→": "Right", "↑": "Up", "↓": "Down", "↩": "Return",
+        "Esc": "Escape", "⎋": "Escape", "⇥": "Tab", "↖": "Home", "↘": "End", "⇞": "PageUp", "⇟": "PageDown",
+    ]
+
     private static func functionKey(_ key: Int) -> String {
         String(Character(UnicodeScalar(UInt32(key)) ?? " "))
     }

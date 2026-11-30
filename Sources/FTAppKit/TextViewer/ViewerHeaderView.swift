@@ -345,10 +345,17 @@ final class ViewerHeaderView: NSView {
         menu.addItem(title)
         func add(_ title: String, _ action: Action, key: String? = nil, enabled: Bool = true, on: Bool = false) {
             let item = ClosureMenuItem(title: title) { [weak self] in self?.onAction(action) }
-            // The key is written beside the title, not given to the item: a pop-up button's menu takes its items' keys
-            // wherever the keyboard is in the window, so ⌘S in the list saved and ⌘F found in the text. The viewer
-            // takes its keys itself while it has the keyboard (`ViewerRootView`).
-            if let key, !key.isEmpty { item.attributedTitle = Self.titleWithKey(title, key: key) }
+            // The key is the item's only while the menu is open, shown as every menu shows keys, lined up with the
+            // submenus' arrows: a pop-up button's menu takes its items' keys wherever the keyboard is in the window,
+            // so ⌘S in the list saved and ⌘F found in the text. The viewer takes its keys itself while it has the
+            // keyboard (`ViewerRootView`).
+            if let key, !key.isEmpty {
+                if let equivalent = MenuKeyEquivalent.fromLabel(key) {
+                    item.shownKey = equivalent
+                } else {
+                    item.attributedTitle = Self.titleWithKey(title, key: key)
+                }
+            }
             item.isEnabled = enabled
             item.state = on ? .on : .off
             menu.addItem(item)
@@ -527,7 +534,7 @@ final class ViewerHeaderView: NSView {
         func width(of view: NSView) -> Double {
             if view === menuButton { return style.menuWidth }
             if view === spinner { return 16 }
-            if view === zoomLevelButton { return max(style.zoomLevelMinWidth, fitting(view)) }
+            if view === zoomLevelButton { return zoomLevelWidth(fitting: fitting(view)) }
             if iconButtons.contains(where: { $0 === view }) { return style.buttonWidth }
             return fitting(view)
         }
@@ -602,6 +609,19 @@ final class ViewerHeaderView: NSView {
         }
     }
 
+    /// The zoom's width: that of the widest level it can say, so the buttons beside it stay where they are as the
+    /// zoom goes from 99% to 100% or to 1,600%.
+    private func zoomLevelWidth(fitting: Double) -> Double {
+        let font =
+            zoomLevelButton.font ?? .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        func text(_ title: String) -> Double {
+            Double(ceil((title as NSString).size(withAttributes: [.font: font]).width))
+        }
+        let padding = fitting - text(zoomLevelButton.title)
+        let widest = Int((ViewerImageView.scales.upperBound * 100).rounded())
+        return max(style.zoomLevelMinWidth, padding + text("\(FormatLocale.count(widest))%"), fitting)
+    }
+
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         needsLayout = true
@@ -609,8 +629,8 @@ final class ViewerHeaderView: NSView {
     }
 }
 
-/// The viewer's ⋯ menu. Its items' keys are only written beside their titles (`titleWithKey`), so a key pressed in
-/// the list (⌘F, Find Files; ⌘S) never reaches an item of this menu.
+/// The viewer's ⋯ menu. Its items have their keys only while it is open (`menuWillOpen`), so a key pressed in the list
+/// (⌘F, Find Files; ⌘S) never reaches an item of this menu.
 final class ViewerMenuButton: NSPopUpButton {
     override func performKeyEquivalent(with event: NSEvent) -> Bool { false }
 }
@@ -634,6 +654,8 @@ extension ViewerHeaderView {
 /// A menu item that runs a closure.
 final class ClosureMenuItem: NSMenuItem {
     private let run: () -> Void
+    /// The key the item shows while its menu is open, where the menu gives keys only then.
+    var shownKey: MenuKeyEquivalent?
 
     init(title: String, run: @escaping () -> Void) {
         self.run = run
@@ -843,6 +865,21 @@ struct ViewerBarStyle: Sendable {
 }
 
 extension ViewerHeaderView: NSMenuDelegate {
+    /// The ⋯ menu's items take their keys as it opens, to show them, and give them up as it closes: closed, the
+    /// viewer acts on them itself.
+    func menuWillOpen(_ menu: NSMenu) {
+        guard menu === menuButton.menu else { return }
+        for case let item as ClosureMenuItem in menu.items {
+            item.keyEquivalent = item.shownKey?.key ?? ""
+            item.keyEquivalentModifierMask = item.shownKey?.modifiers ?? []
+        }
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        guard menu === menuButton.menu else { return }
+        for case let item as ClosureMenuItem in menu.items { item.keyEquivalent = "" }
+    }
+
     /// The ⋯ menu made again as it opens when only the zoom changed since it was made.
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard menuIsStale, let state, menu === menuButton.menu else { return }

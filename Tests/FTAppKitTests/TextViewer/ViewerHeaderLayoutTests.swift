@@ -102,12 +102,23 @@ struct ViewerHeaderLayoutTests {
         let menu = try #require(
             (header.subviews.first { $0.accessibilityIdentifier() == "textViewer.menu" } as? NSPopUpButton)?.menu)
         let titles = menu.items.map { $0.attributedTitle?.string ?? $0.title }
-        #expect(titles.contains("Histogram\tH") && titles.contains("Filmstrip"))
+        #expect(titles.contains("Histogram") && titles.contains("Filmstrip"))
         func item(_ title: String) -> NSMenuItem? {
             menu.items.first { ($0.attributedTitle?.string ?? $0.title).hasPrefix(title) }
         }
         #expect(item("Compare")?.isEnabled == false)
         #expect(item("Histogram")?.state == .on && item("Histogram")?.isEnabled == true)
+        // Its keys are a menu's own while it is open, lined up as every menu's are; closed, it takes none.
+        let pressedH = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                characters: "h", charactersIgnoringModifiers: "h", isARepeat: false, keyCode: 4))
+        #expect(item("Histogram")?.keyEquivalent == "")
+        #expect(!menu.performKeyEquivalent(with: pressedH))
+        menu.delegate?.menuWillOpen?(menu)
+        #expect(item("Histogram")?.keyEquivalent == "h" && item("Histogram")?.keyEquivalentModifierMask == [])
+        menu.delegate?.menuDidClose?(menu)
+        #expect(item("Histogram")?.keyEquivalent == "")
         #expect(item("Pictures")?.submenu?.items.map(\.title).contains("Embedded JPEG, Then RAW") == true)
 
         header.setFrameSize(NSSize(width: 420, height: ViewerHeaderView.height))
@@ -177,6 +188,15 @@ struct ViewerHeaderLayoutTests {
         #expect(button("zoomLevel")?.title == "100%")
         #expect((header.subviews.first { $0 is ViewerMenuButton } as? NSPopUpButton)?.menu === menu)
         #expect(button("zoomOut")?.isEnabled == true)
+        // Nothing beside the zoom moves as its level gets longer.
+        for percent in [100, 1600, 2] {
+            picture.zoomPercent = percent
+            header.update(picture)
+            header.layoutSubtreeIfNeeded()
+            #expect(try frame("textViewer.zoomLevel", in: header) == level)
+            #expect(try frame("textViewer.zoomIn", in: header) == zoomIn)
+        }
+        #expect(button("zoomLevel")?.title == "2%")
 
         // Narrower: Rotate goes first, then the zoom's steps, then the zoom; the tools stay longest.
         var gone: [String] = []

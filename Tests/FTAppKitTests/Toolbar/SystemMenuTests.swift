@@ -15,6 +15,21 @@ import Testing
         return window
     }
 
+    // A key as a menu writes it is read back into the key a menu item shows.
+    @Test func aKeysLabelGivesItsMenuKey() {
+        func key(_ label: String) -> MenuKeyEquivalent? { MenuKeyEquivalent.fromLabel(label) }
+        #expect(key("⇧⌘S") == MenuKeyEquivalent(key: "s", modifiers: [.shift, .command]))
+        #expect(key("Z") == MenuKeyEquivalent(key: "z", modifiers: []))
+        #expect(key("⇧R") == MenuKeyEquivalent(key: "r", modifiers: [.shift]))
+        #expect(key("⌘+") == MenuKeyEquivalent(key: "+", modifiers: [.command]))
+        #expect(key("⌘0") == MenuKeyEquivalent(key: "0", modifiers: [.command]))
+        #expect(key("→")?.key == String(Character(UnicodeScalar(UInt32(NSRightArrowFunctionKey))!)))
+        #expect(key("⌥⌘←")?.modifiers == [.option, .command])
+        #expect(key("Esc") == MenuKeyEquivalent(key: "\u{1b}", modifiers: []))
+        #expect(key("⎋") == MenuKeyEquivalent(key: "\u{1b}", modifiers: []))
+        #expect(key("⇧") == nil && key("") == nil && key("Wheel") == nil)
+    }
+
     @Test func aMenuHoldsAnItemForEachRow() throws {
         let key = try #require(MenuKeyEquivalent.parse("Cmd+Shift+G"))
         let menu = AppMenu(
