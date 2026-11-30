@@ -749,6 +749,97 @@ extension ExplorerWindowlessTests {
             #expect(menuItem("Pictures", in: viewer)?.submenu?.items.first { $0.title == "Neutral Grey" }?.state == .on)
         }
 
+        // The navigator shows while the picture is zoomed past the pane, from the picture drawn already, its mark
+        // following the place and the turn; it goes when the picture fits again, and the ⋯ menu's Navigator, which
+        // Settings keeps, turns it off. Stepping at 100% keeps it, with the next picture; in Compare each picture has
+        // its own.
+        @Test func theNavigatorShowsWhileZoomedFromThePictureDrawn() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "b.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 3000, height: 2000, color: .blue, to: harness.folder.appending("a.jpg"))
+                try TestPictures.writeJPEG(
+                    width: 3000, height: 2000, color: .green, to: harness.folder.appending("b.jpg"))
+            }
+            let (a, b) = (real(harness, "a.jpg"), real(harness, "b.jpg"))
+            let viewer = try open(a, in: tab)
+            let slot = viewer.pictures.main
+            let navigator = slot.panel.navigator
+            #expect(await waitUntil { slot.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            #expect(tab.preferences.textViewerSettings.pictureTools.navigator)
+            // Fitted: none.
+            #expect(navigator.isHidden && navigator.image == nil)
+            #expect(viewer.runPictureCommand(.viewerZoom))
+            #expect(slot.imageView.isActualSize && slot.imageView.isLargerThanPane)
+            // Zoomed: the picture drawn, the same one, not one made for it.
+            #expect(!navigator.isHidden)
+            #expect(navigator.image === slot.drawn?.image)
+            #expect(menuItem("Navigator", in: viewer)?.state == .on)
+            // Moved, the mark follows.
+            slot.imageView.show(place: (1, CGPoint(x: 0, y: 0)))
+            try #require(tab.window).layoutIfNeeded()
+            #expect(navigator.markRect.origin == .zero, "\(navigator.markRect)")
+            // Turned, the overview stands on its end.
+            let upright = navigator.frame.size
+            #expect(viewer.runPictureCommand(.viewerRotateRight))
+            try #require(tab.window).layoutIfNeeded()
+            #expect(navigator.frame.size == NSSize(width: upright.height, height: upright.width))
+            #expect(viewer.runPictureCommand(.viewerRotateLeft))
+
+            // Turned off, kept by Settings, and on again.
+            #expect(viewer.runPictureCommand(.viewerNavigator))
+            #expect(navigator.isHidden && navigator.image == nil)
+            #expect(!tab.preferences.textViewerSettings.pictureTools.navigator)
+            #expect(menuItem("Navigator", in: viewer)?.state == .off)
+            #expect(viewer.runPictureCommand(.viewerNavigator))
+            #expect(!navigator.isHidden && tab.preferences.textViewerSettings.pictureTools.navigator)
+
+            // The next file opens at 100%, its own picture in the navigator.
+            #expect(tab.runPaletteKeyCommand(.nextViewerFile))
+            #expect(await waitUntil { viewer.path == b && slot.drawn != nil })
+            #expect(slot.imageView.isActualSize)
+            #expect(!navigator.isHidden && navigator.image === slot.drawn?.image)
+
+            // In Compare, each picture has its own, the select's under its caption.
+            #expect(viewer.runPictureCommand(.viewerCompare))
+            let candidate = viewer.pictures.candidate
+            #expect(await waitUntil { candidate.drawn != nil && candidate.imageView.isActualSize })
+            try #require(tab.window).layoutIfNeeded()
+            #expect(await waitUntil { !candidate.panel.navigator.isHidden })
+            #expect(candidate.panel.navigator.image === candidate.drawn?.image)
+            #expect(navigator.frame.minY > slot.panel.caption.frame.maxY)
+            viewer.endCompare()
+
+            // Fitted again: gone, holding no picture.
+            #expect(viewer.runPictureCommand(.viewerZoom))
+            #expect(slot.imageView.fits)
+            #expect(navigator.isHidden && navigator.image == nil)
+        }
+
+        // A RAW zoomed while its embedded JPEG shows: the navigator shows that, then the RAW rendered once it is drawn
+        // in its place, the picture drawn each time.
+        @Test func theNavigatorOfARawFollowsTheVersionDrawn() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "r.dng") {
+                try TestPictures.writeDNG(
+                    width: 3000, height: 2000, raw: .green, embedded: .red, embeddedWidth: 1500,
+                    to: harness.folder.appending("r.dng"))
+            }
+            let viewer = try open(real(harness, "r.dng"), in: tab)
+            let slot = viewer.pictures.main
+            let navigator = slot.panel.navigator
+            #expect(await waitUntil { slot.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            #expect(viewer.runPictureCommand(.viewerZoom))
+            #expect(!navigator.isHidden && navigator.image === slot.drawn?.image)
+            #expect(await waitUntil { slot.badge == .raw && !slot.isRendering })
+            #expect(navigator.image === slot.drawn?.image)
+            #expect(isGreen(navigator.image.flatMap { TestPictures.middleColor(of: $0) }))
+        }
+
         // ⌘⌫ on a file shown in place: the next file shows, and the file goes to the Trash.
         @Test func moveToTrashGoesOnToTheNextFile() async throws {
             PreparingSheet.isEnabled = false

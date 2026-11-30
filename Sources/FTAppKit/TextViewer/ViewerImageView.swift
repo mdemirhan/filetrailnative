@@ -14,6 +14,8 @@ final class ViewerImageView: NSScrollView {
     var onViewChange: () -> Void = {}
     /// The scale and the place have rested a moment: the part shown may be made at its own pixels.
     var onSettled: () -> Void = {}
+    /// The view was laid out, at a new size maybe: the navigator follows.
+    var onLayout: () -> Void = {}
     private let canvas = PictureCanvas()
     private lazy var keyScroller = ViewerKeyScroller { [weak self] in self }
     /// How the picture is sized: to fit as it opens (never enlarged), to fit (enlarged too), or a scale chosen.
@@ -78,7 +80,7 @@ final class ViewerImageView: NSScrollView {
     var image: CGImage? { canvas.picture?.image }
 
     /// The picture's pixels on screen, upright and turned as it is.
-    private var shownSize: NSSize { rotation.turned(pixelSize) }
+    var shownSize: NSSize { rotation.turned(pixelSize) }
 
     /// Shows `picture`, `pixelSize` pixels upright, as it opens, or at `kept`, the zoom the picture before it had; the
     /// rotation goes back upright.
@@ -206,6 +208,7 @@ final class ViewerImageView: NSScrollView {
         super.layout()
         // A fitted picture stays fitted as the pane is resized.
         if fit != .none { refit() }
+        onLayout()
     }
 
     @objc private func pinched() {
@@ -230,6 +233,24 @@ final class ViewerImageView: NSScrollView {
         let visible = contentView.bounds.intersection(canvas.bounds)
         guard !visible.isEmpty else { return .zero }
         return canvas.uprightRect(of: visible, pixelSize: pixelSize, rotation: rotation)
+    }
+
+    /// The part of the picture shown, as a share of the picture as it shows (turned as it is), from its top left.
+    var visibleShare: CGRect {
+        PictureNavigatorGeometry.share(visible: contentView.bounds, canvas: canvas.bounds.size)
+    }
+
+    /// Moves the picture, at its scale, so the middle of what shows is at `middle`, a share of the picture as it shows,
+    /// as near as its edges allow: the navigator's drag and click.
+    func move(middle: CGPoint) {
+        keyScroller.stop()
+        let visible = contentView.bounds
+        let origin = PictureNavigatorGeometry.origin(
+            middle: middle, canvas: canvas.bounds.size, visible: visible.size)
+        let next = contentView.constrainBoundsRect(NSRect(origin: origin, size: visible.size)).origin
+        guard next != visible.origin else { return }
+        contentView.scroll(to: next)
+        reflectScrolledClipView(contentView)
     }
 
     /// The scale and the middle of what shows, as a share of the picture's width and height: where a picture of

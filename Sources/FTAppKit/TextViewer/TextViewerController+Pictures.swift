@@ -24,8 +24,8 @@ extension TextViewerController {
         return pictures.applies(command, canCompare: command == .viewerCompare && mode == .inPlace && canCompare())
     }
 
-    /// Runs a picture tool's command: Z, J, H, E, I, C, R and ⇧R, and the filmstrip. False when it doesn't apply now,
-    /// for the key to beep.
+    /// Runs a picture tool's command: Z, J, H, E, I, C, R and ⇧R, the navigator and the filmstrip. False when it
+    /// doesn't apply now, for the key to beep.
     @discardableResult
     func runPictureCommand(_ command: ShortcutCommandID) -> Bool {
         guard pictureCommandApplies(command) else { return false }
@@ -34,6 +34,11 @@ extension TextViewerController {
             guard let tool = PictureTool.allCases.first(where: { $0.command == command }) else { return false }
             var next = settings
             next.pictureTools[tool].toggle()
+            settings = next
+            onSettingsChange(next)
+        case .viewerNavigator:
+            var next = settings
+            next.pictureTools.navigator.toggle()
             settings = next
             onSettingsChange(next)
         case .viewerCompare:
@@ -142,7 +147,10 @@ extension TextViewerController {
         for command in ViewerHeaderView.menuTools {
             let tool = PictureTool.allCases.first { $0.command == command }
             let on =
-                tool.map(pictures.isOn) ?? (command == .viewerRawPreview && pictures.badge == .embedded && showsPicture)
+                command == .viewerNavigator
+                ? settings.pictureTools.navigator
+                : tool.map(pictures.isOn)
+                    ?? (command == .viewerRawPreview && pictures.badge == .embedded && showsPicture)
             tools[command] = ViewerHeaderView.Tool(enabled: pictureCommandApplies(command), on: on)
         }
         return tools

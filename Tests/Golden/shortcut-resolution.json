@@ -197,6 +197,7 @@
           "viewerHistogram": ["H"],
           "viewerExposureWarnings": ["E"],
           "viewerInfo": ["I"],
+          "viewerNavigator": [],
           "viewerCompare": ["C"],
           "viewerFilmstrip": ["F"],
           "viewerRotateRight": ["R"],

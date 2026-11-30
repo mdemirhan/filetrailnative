@@ -5,10 +5,12 @@ import Testing
 @testable import FTFoundation
 
 @Suite struct PictureToolsTests {
-    // The filmstrip shows at first; the histogram, the warnings and the info don't. Compare isn't kept.
+    // The filmstrip and the navigator show at first; the histogram, the warnings and the info don't. Compare isn't
+    // kept.
     @Test func theFilmstripShowsAtFirstAndTheRestDont() {
         let shown = TextViewerSettings().pictureTools
         #expect(shown.filmstrip && !shown.histogram && !shown.exposureWarnings && !shown.info)
+        #expect(shown.navigator)
         #expect(!shown[.compare])
         var changed = shown
         changed[.compare] = true
@@ -23,15 +25,19 @@ import Testing
         var settings = TextViewerSettings()
         settings.pictureTools.histogram = true
         settings.pictureTools.filmstrip = false
+        settings.pictureTools.navigator = false
         settings.rawFiles = .rawOnly
         let saved = try JSONDecoder().decode(JSONNode.self, from: JSONEncoder().encode(settings))
         #expect(TextViewerSettings.sanitize(saved) == settings)
         let odd = JSONNode.object([
-            "pictureTools": .object(["histogram": .string("yes"), "info": .bool(true), "compare": .bool(true)]),
+            "pictureTools": .object([
+                "histogram": .string("yes"), "info": .bool(true), "compare": .bool(true), "navigator": .number(0),
+            ]),
             "rawFiles": .string("sometimes"),
         ])
         let read = TextViewerSettings.sanitize(odd)
         #expect(read.pictureTools.info && !read.pictureTools.histogram && read.pictureTools.filmstrip)
+        #expect(read.pictureTools.navigator)
         #expect(read.rawFiles == .embeddedThenRaw)
     }
 
@@ -42,6 +48,10 @@ import Testing
             #expect(ShortcutCommands.definition(tool.command).label == tool.label)
             #expect(!tool.symbol.isEmpty)
         }
+        // The navigator is the ⋯ menu's, with no button in the bar and no key at first.
+        #expect(ShortcutCommands.definition(.viewerNavigator).group == .viewer)
+        #expect(ShortcutCommands.definition(.viewerNavigator).label == "Navigator")
+        #expect(ShortcutCommands.definition(.viewerNavigator).defaults.isEmpty)
         #expect(RawFilesShow.embeddedThenRaw.showsEmbedded && RawFilesShow.embeddedThenRaw.rendersRaw)
         #expect(RawFilesShow.embeddedOnly.showsEmbedded && !RawFilesShow.embeddedOnly.rendersRaw)
         #expect(!RawFilesShow.rawOnly.showsEmbedded && RawFilesShow.rawOnly.rendersRaw)

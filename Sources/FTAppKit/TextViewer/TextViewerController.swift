@@ -1220,8 +1220,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// The commands of the picture's tools, taken while the viewer has the keyboard.
     static let pictureCommands: Set<ShortcutCommandID> = [
-        .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerCompare,
-        .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
+        .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerNavigator,
+        .viewerCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
     ]
 
     /// Whether a key stays with the text that has the keyboard: one it types or moves the caret with, in text being

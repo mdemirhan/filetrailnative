@@ -40,13 +40,17 @@ public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
     }
 }
 
-/// Which of the tools that stay on are shown, for the whole app: the filmstrip at first, the histogram, the exposure
-/// warnings and the info over the picture not. Compare isn't kept: it is begun for a picture, and ends with it.
+/// Which of the tools that stay on are shown, for the whole app: the filmstrip and the navigator at first, the
+/// histogram, the exposure warnings and the info over the picture not. Compare isn't kept: it is begun for a picture,
+/// and ends with it.
 public struct PictureToolsShown: Codable, Equatable, Sendable {
     public var histogram = false
     public var exposureWarnings = false
     public var info = false
     public var filmstrip = true
+    /// The overview of the whole picture over a corner of it while it is zoomed past the pane, with the part shown
+    /// marked: the ⋯ menu's Navigator, with no button in the bar.
+    public var navigator = true
 
     public init() {}
 
@@ -78,6 +82,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
         for tool in PictureTool.allCases where tool != .compare {
             if let on = record[tool.rawValue]?.bool { shown[tool] = on }
         }
+        if let on = record["navigator"]?.bool { shown.navigator = on }
         return shown
     }
 }

@@ -36,8 +36,8 @@ final class ViewerPictures {
         for slot in [main, candidate] {
             slot.onChange = { [weak self] in self?.onChange() }
         }
-        main.imageView.onViewChange = { [weak self] in self?.link(from: self?.main, to: self?.candidate) }
-        candidate.imageView.onViewChange = { [weak self] in self?.link(from: self?.candidate, to: self?.main) }
+        main.onViewChange = { [weak self] in self?.link(from: self?.main, to: self?.candidate) }
+        candidate.onViewChange = { [weak self] in self?.link(from: self?.candidate, to: self?.main) }
         // The candidate opens at the select's zoom, place and turn, which the link gives it all at once: turned on its
         // own first, the candidate's move would be followed by the select, to the place the candidate opened at.
         candidate.onFirstDrawn = { [weak self] in
@@ -187,7 +187,7 @@ final class ViewerPictures {
     /// Whether `tool` can be used now; Compare also needs another file to compare with (`canCompare`).
     func applies(_ command: ShortcutCommandID, canCompare: Bool) -> Bool {
         switch command {
-        case .viewerZoom, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerRotateRight,
+        case .viewerZoom, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerNavigator, .viewerRotateRight,
             .viewerRotateLeft:
             showsPicture
         case .viewerRawPreview: showsPicture && slots.contains { $0.switchesRaw }

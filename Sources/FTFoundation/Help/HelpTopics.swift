@@ -964,6 +964,9 @@ extension HelpContent {
             group: .files, .command(.viewerInfo),
             "Show or hide the camera, lens, exposure and time over the picture in the viewer"),
         HelpShortcutItem(
+            group: .files, .command(.viewerNavigator),
+            "Show or hide the overview of the picture in the viewer, to move the part shown"),
+        HelpShortcutItem(
             group: .files, .command(.viewerCompare),
             "Compare the picture shown with the folder’s others, side by side in the viewer"),
         HelpShortcutItem(

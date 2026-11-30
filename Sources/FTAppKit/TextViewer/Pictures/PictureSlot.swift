@@ -91,6 +91,9 @@ final class PictureSlot {
     var onChange: () -> Void = {}
     /// The first version of a picture is drawn: the place it opens at may be set.
     var onFirstDrawn: () -> Void = {}
+    /// The scale or the place shown changed, by anything, after the navigator followed: a picture compared beside it
+    /// follows too.
+    var onViewChange: () -> Void = {}
     /// The screen the picture is made for, in pixels, and whether it shows light above white.
     var room: () -> (size: CGSize, hdr: Bool) = { (CGSize(width: 3840, height: 2160), false) }
 
@@ -98,6 +101,16 @@ final class PictureSlot {
         self.panel = panel
         self.loader = loader
         imageView.onSettled = { [weak self] in self?.settled() }
+        imageView.onViewChange = { [weak self] in
+            self?.updateNavigator()
+            self?.onViewChange()
+        }
+        imageView.onLayout = { [weak self] in self?.updateNavigator() }
+        panel.navigator.onMove = { [weak self] middle in self?.imageView.move(middle: middle) }
+        panel.navigator.onPress = { [weak self] in
+            guard let self, let window = self.imageView.window else { return }
+            window.makeFirstResponder(self.imageView.keyboardView)
+        }
         // The part kept of the file before is given back when macOS is short of memory, as the pictures are.
         MemoryPressure.shared.subscribe(self) { [weak self] _ in self?.partBehind = nil }
     }
@@ -148,6 +161,7 @@ final class PictureSlot {
             opening = (fit, scale)
             drawn = nil
             imageView.show(nil, pixelSize: .zero, kept: fit, scale: scale)
+            panel.navigator.clear()
         }
         panel.histogram.histogram = nil
         guard let path else { return }
@@ -419,6 +433,7 @@ final class PictureSlot {
     private func toolsChanged() {
         panel.histogram.isHidden = !tools.histogram || drawn == nil
         panel.info.isHidden = !tools.info || drawn == nil
+        updateNavigator()
         showInfo()
         guard tools.histogram || tools.exposureWarnings, let drawn else {
             imageView.marks = nil
@@ -439,6 +454,15 @@ final class PictureSlot {
             self.analysed = (id, withMarks)
             self.showAnalysis()
         }
+    }
+
+    /// The navigator shows while the picture is zoomed past the pane, its mark where the pane shows: the picture
+    /// drawn already, the screen's size one, never one made for it, so a step or a pan costs no decoding; while
+    /// it is hidden it holds no picture.
+    private func updateNavigator() {
+        guard tools.navigator, let drawn, imageView.isLargerThanPane else { return panel.navigator.clear() }
+        panel.showNavigator(
+            drawn.image, shown: imageView.shownSize, rotation: imageView.rotation, share: imageView.visibleShare)
     }
 
     private func showAnalysis() {

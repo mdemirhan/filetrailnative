@@ -204,6 +204,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 - **Pictures in the viewer, made for culling**: → and ← step through the folder's pictures at once, as the ones on either side are made ready ahead.
   A camera's RAW file shows its embedded JPEG the moment it is chosen, then the RAW rendered in its place (J shows either), and one from a camera macOS doesn't know still shows its JPEG.
   Plain keys show the tools: Z 100% and back to fit (or click where to zoom, and drag), H a histogram, E blown highlights in red and blocked shadows in blue, I the camera, lens, exposure and time over the picture, R and ⇧R turn it on screen, and C compares it side by side with the next ones, zoom and place together.
+  Zoomed past the pane, a navigator at the top left shows the whole picture with the part on screen marked; drag the mark or click beside it to move there (the ⋯ menu turns it off).
   A filmstrip of the folder runs under the picture, ⌘⌫ moves a picture to the Trash and goes on to the next, HDR photos show with the display's extra brightness, and the background can be the window's, a neutral grey or black.
   The keys can be changed in Settings → Shortcuts → Viewer.
 - **Groups**: put a folder's items in groups by name, a date (Today, Yesterday, Previous 7 Days and on), size, kind or tag, or photos by the day they were taken with a count for each day, in every view, under a title for each, with the sort ordering the items inside each group, and the groups' own order reversed when you want the oldest or largest first.

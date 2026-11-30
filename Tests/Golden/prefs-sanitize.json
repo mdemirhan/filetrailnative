@@ -180,7 +180,7 @@
             "wrapLines": true,
             "lineNumbers": true,
             "opensForEditing": false,
-            "pictureTools": {"histogram": false, "exposureWarnings": false, "info": false, "filmstrip": true},
+            "pictureTools": {"histogram": false, "exposureWarnings": false, "info": false, "filmstrip": true, "navigator": true},
             "rawFiles": "embeddedThenRaw"
           },
           "tabViews": [],
@@ -426,7 +426,7 @@
             "wrapLines": true,
             "lineNumbers": true,
             "opensForEditing": false,
-            "pictureTools": {"histogram": false, "exposureWarnings": false, "info": false, "filmstrip": true},
+            "pictureTools": {"histogram": false, "exposureWarnings": false, "info": false, "filmstrip": true, "navigator": true},
             "rawFiles": "embeddedThenRaw"
           },
           "tabViews": [],
