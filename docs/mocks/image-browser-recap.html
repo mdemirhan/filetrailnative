@@ -1,0 +1,365 @@
+<title>File Trail Image Browser</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column; a summary by area, the numbers measured, the decisions taken, then a checklist to try everything, ticks kept in this browser. Same type and palette as the other File Trail pages. */
+:root{
+  --bg:#f4f5f7; --surface:#ffffff; --fg:#1b1d21; --muted:#5b616c; --line:#dcdfe5; --soft:#eceef2;
+  --accent:#0a63d6; --accent-soft:rgba(10,99,214,.12); --good:#278a3d; --good-soft:rgba(39,138,61,.12);
+  --sans:"IBM Plex Sans",-apple-system,"Helvetica Neue",Arial,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.2); --good:#46b35c; --good-soft:rgba(70,179,92,.18); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.2); --good:#46b35c; --good-soft:rgba(70,179,92,.18); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15.5px/1.6 var(--sans);margin:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 80px}
+.wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:34px}
+h1{font-size:34px;line-height:1.15;margin:0 0 8px;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:23px;line-height:1.25;margin:0 0 12px;font-weight:650;text-wrap:balance;padding-top:6px;border-top:1px solid var(--line)}
+h3{font-size:16.5px;margin:20px 0 6px;font-weight:600}
+p{margin:0 0 10px}
+ul{margin:0 0 10px;padding-left:22px}
+li{margin:4px 0}
+li::marker{color:var(--muted)}
+.lede{font-size:17px;color:var(--muted)}
+code,.k{font-family:var(--mono);font-size:.86em;background:var(--soft);border-radius:4px;padding:1px 5px}
+.k{border:1px solid var(--line);border-bottom-width:2px;background:var(--surface)}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:0;flex:1 1 150px}
+.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat span{font-size:13px;color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
+nav a{color:var(--accent);text-decoration:none}
+nav a:hover{text-decoration:underline}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:14.5px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;color:var(--muted);font-weight:600;background:var(--soft);letter-spacing:.02em}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+.note{font-size:13.5px;color:var(--muted)}
+/* Checklist */
+.progress{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:10px 0;display:flex;align-items:center;gap:12px}
+.bar{flex:1;height:8px;background:var(--soft);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--good);width:0;transition:width .2s}
+.progress span{font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.progress button{font:500 13px var(--sans);color:var(--muted);background:none;border:1px solid var(--line);border-radius:7px;padding:4px 9px;cursor:pointer}
+.group{margin:18px 0 6px;font-weight:600;font-size:15.5px}
+.check{display:flex;gap:10px;align-items:flex-start;padding:7px 10px;border-radius:8px;cursor:pointer}
+.check:hover{background:var(--soft)}
+.check input{margin-top:4px;width:16px;height:16px;accent-color:var(--good);flex:none}
+.check input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.check span{min-width:0}
+.check.done span{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
+@media (prefers-reduced-motion: reduce){.bar i{transition:none}}
+</style>
+
+<div class="wrap">
+<header>
+  <h1>File Trail as an image browser</h1>
+  <p class="lede">Everything on the branch <code>claude/image-browser-features-a2ab6c</code>: what it does, how fast, the decisions behind it, and a list to try it all. Nothing is landed or pushed.</p>
+  <div class="stats">
+    <div class="stat"><b>102</b><span>commits on the branch</span></div>
+    <div class="stat"><b>6,254</b><span>tests, all passing</span></div>
+    <div class="stat"><b>299</b><span>files changed</span></div>
+    <div class="stat"><b>2</b><span>review rounds, every finding fixed or answered</span></div>
+  </div>
+</header>
+
+<nav aria-label="Sections">
+  <a href="#filters">Filter bar and tag keys</a><a href="#info">Info panel</a><a href="#viewer">Picture viewer</a><a href="#previews">Previews view</a><a href="#sidecars">Sidecar files</a><a href="#dates">Date Taken</a><a href="#perf">Performance</a><a href="#fixes">Reliability</a><a href="#decisions">Decisions</a><a href="#try">Things to try</a>
+</nav>
+
+<section id="filters">
+<h2>Filter bar and tag keys</h2>
+<h3>The filter bar</h3>
+<ul>
+  <li>One bar across the top of each pane replaces the old filter bar at the foot of the list and Pin Filter. It holds the typed name, its match mode (Fuzzy or Contains), Add to Filters, and Tags, Kind, Date and Ext menus. <b>View ▸ Show Filters</b> (<span class="k">⇧⌘F</span>) and the toolbar funnel show and hide it.</li>
+  <li>The menus list what the whole folder has, each value with how many items choosing it would leave. Values in one menu are OR; menus, name filters and the typed name are AND. A value chosen in another folder stays listed under "Not in This Folder", with a dashed button so you can see it and take it off.</li>
+  <li>The menus work from the keyboard as Tags… does: <span class="k">↑</span><span class="k">↓</span> move a highlight, <span class="k">↩</span> applies it, typing narrows the list, <span class="k">esc</span> clears and then closes. Short lists without a field take the same keys. They look like Tags…, and the counts sit on the names' baseline.</li>
+  <li>Add to Filters turns the typed name into a name chip that can match or "doesn't match" (to hide names with "copy", for example). Several chips collapse into one Names menu, which ends with <b>Remove All Names</b>.</li>
+  <li><b>Folders are filtered as every item is</b>: by tags, Kind (Folders), date and name. A folder has no extension, so any Ext choice hides it. Counts include folders, so Orange counts your orange folders.</li>
+  <li>Shown, the filters apply in every folder the pane goes to; hidden, nothing filters and the choices are kept. Each pane has its own bar, saved with the pane at quit, carried by Duplicate Tab and copied panes, and kept by tab views.</li>
+  <li>The toolbar funnel looks pressed while the bar shows and turns accent-coloured while filters narrow the list. A toolbar you never customized gets the funnel after the update.</li>
+  <li>In a narrow pane the bar gives way a step at a time: titles go first, then counts, then menus move into a » menu.</li>
+  <li>Safety: items a filter comes to hide leave the selection (after a tag key, Tags…, the colour row, or another app's change), so <span class="k">⌘⌫</span> never acts on something out of sight.</li>
+</ul>
+<h3>Tag keys</h3>
+<ul>
+  <li>Settings → Shortcuts → Tags has nine slots, Tag Key 1 to 9. Each slot is a tag (your own or one of the seven colours) plus a key, and all are empty at first. A key needs <span class="k">⌥</span>, <span class="k">⌃</span> or <span class="k">⌘</span>, because plain letters start the filter.</li>
+  <li>A key toggles its tag by the colour row's rule: if every selected item has it, it comes off all of them; otherwise it goes on the ones without it. Each press is one Undo. It works in all four views and on the file the viewer shows. In Compare it tags the candidate.</li>
+  <li>"Show Next File After a Tag Key" (viewer ⋯ menu) turns culling into one key per picture. A tag no item has any more shows "Not in use" in Settings and still works.</li>
+  <li><b>File ▸ Remove All Tags</b> removes every tag from the selection as one Undo. The palette lists set tag keys as "Toggle Tag: Green".</li>
+</ul>
+</section>
+
+<section id="info">
+<h2>Info panel and EXIF</h2>
+<ul>
+  <li>The item's own section (Image, Movie, Sound, Document…) now comes right after Dates. For a picture it shows Camera, Lens, Focal Length with its 35 mm equivalent, Exposure, Compensation, Mode, Metering, White Balance, Flash, Taken (with the camera's offset), Location and Previews (what the file holds: a RAW's embedded JPEG, a HEIC's thumbnail). Each row appears only when the picture has it.</li>
+  <li><b>All Metadata…</b> opens a popover of every EXIF/TIFF/GPS/IPTC field, grouped, read off the main thread, with a Copy per value. Long values are cut in the row and tooltip and copied whole.</li>
+  <li>The Info panel, the viewer and Previews' captions write camera numbers the same way ("1/250 s", "RICOH GR III", "24 mm (35 mm: 36 mm)"). Odd values from files never crash: a 0 or infinite exposure, an impossible date, numbers too large for a whole number, −0.</li>
+</ul>
+</section>
+
+<section id="viewer">
+<h2>Picture viewer</h2>
+<h3>Moving around</h3>
+<ul>
+  <li><span class="k">→</span> and <span class="k">←</span> step through the folder's files, for every kind of file. They <b>stop at the first and last file</b>: the key beeps there, and the bar's buttons and the ⋯ menu items are dimmed. Move to Trash on the last file shows the one before it.</li>
+  <li><span class="k">↑</span><span class="k">↓</span>, Space and the page keys move within a file. <span class="k">⌥←</span><span class="k">⌥→</span><span class="k">⌥↑</span><span class="k">⌥↓</span> move sideways or within a zoomed picture.</li>
+  <li>The filmstrip (<span class="k">F</span>) shows the folder's files under any file. It glides only when the file shown nears an edge, and keeps only the previews of the frames on screen.</li>
+  <li><b>Follow with two panes</b>: Follow now also shows on a file opened in place while the other pane shows a folder. Turn it on and the file follows that folder's selection, with the keyboard in that folder. Follow is hidden with one pane, or when both panes show a file.</li>
+</ul>
+<h3>Tools (single letters while the viewer has the keyboard, all changeable in Settings)</h3>
+<ul>
+  <li><span class="k">Z</span> toggles 100% and fit. <span class="k">J</span> switches between a RAW's embedded JPEG and the RAW rendered. <span class="k">H</span> shows the histogram, <span class="k">E</span> exposure warnings, <span class="k">I</span> info over the picture, and <span class="k">C</span> starts Compare. <span class="k">R</span> and <span class="k">⇧R</span> rotate on screen only.</li>
+  <li><b>Navigator</b>: zoomed past the pane, a small overview of the whole picture shows top left, with the visible part marked. Drag the mark, or click beside it, to pan. It follows zoom, scroll and rotation, uses the picture already in memory (about 28 µs per update), and Compare gives each side its own. Turn it off in ⋯ ▸ Navigator.</li>
+  <li><b>Compare</b>: the picture shown stays on the left as the select; <span class="k">←</span><span class="k">→</span> step the candidate on the right. Zoom, place and rotation move together, and the candidate stops at the ends too.</li>
+  <li>The tools are now <b>each pane's</b>: a new pane starts with the last choice made anywhere, and each pane's choice is saved with its tab.</li>
+</ul>
+<h3>The bar and the menus</h3>
+<ul>
+  <li>The bar groups its buttons: tools, then Compare and Filmstrip, then zoom (with the percentage), then Rotate, then ⋯ and ✕. In a narrow pane they drop out a group at a time. The zoom field keeps its width, so nothing moves between 99% and 100%.</li>
+  <li>The ⋯ menu holds only what applies to the file shown. Its keys show as real menu keys, lined up natively, but only while the menu is open, so a key pressed in the list never reaches it.</li>
+  <li><b>Right-click menus</b>:
+    <ul>
+      <li>The filmstrip gives a frame the same menu the list gives a file, built by the same code; right-clicking another frame first steps to it.</li>
+      <li>On a picture: Open With, Reveal in Folder, Copy, Copy Image, Copy Path, tag colours and Tags…, Rename, Duplicate, Move to Trash, Rotate, Share and Get Info.</li>
+      <li>Text and PDFs keep their own items, with the file items below; there they read "Copy File" and "Share File…".</li>
+    </ul>
+  </li>
+</ul>
+<h3>RAW and large pictures</h3>
+<ul>
+  <li>A RAW shows its embedded JPEG at once, then the RAW rendered by Core Image in its place. A camera macOS doesn't know shows the JPEG found in the file, labelled "Not supported by macOS". Gain maps and ProRAW show with the display's extra brightness.</li>
+  <li>Pictures above 50 MP are made only for the part on screen, at the screen's share of their pixels. A 144 MP JPEG at 100% now takes 0.3 s and 250 MB instead of 3.4 s and 1.2 GB.</li>
+  <li>Files on either side are made ahead, under a share of memory. <b>Use more memory, disk and processor for speed</b> (Settings → General) chooses Standard or More.</li>
+</ul>
+</section>
+
+<section id="previews">
+<h2>Previews view</h2>
+<ul>
+  <li>The fourth view (<span class="k">⌘4</span>) shows a pane's files as large previews, at any size from 64 to 512 pt (slider, <span class="k">⌘+</span><span class="k">⌘−</span>, pinch). It has two layouts: <b>Grid</b> (the new default, names below) and <b>Rows</b> (each picture in its own shape, rows filled to the pane's width, as Photos does).</li>
+  <li><b>Rows zoom by pictures per row, as Photos does</b>: each <span class="k">⌘+</span>/<span class="k">⌘−</span> changes how many pictures a full row holds by about one. The steps come from the whole folder's shapes, so a scroll doesn't change them. The slider and a pinch move freely.</li>
+  <li><b>Captions</b>: None, Name or Details (name plus exposure, or a document's size and pages), placed Below or On Top (white text on a fade). Below now puts every name in a row on one line, as Finder does: pictures and icons stand on the bottom of their space. The old placement is kept on the branch <code>claude/captions-under-each-picture</code>.</li>
+  <li>Badges: the format (RAW, JPG…) top left only where the folder mixes formats, tags as dots top right, and the selection as a 3 pt accent ring with a light tint. Names are cut in the middle, as Finder cuts them, with the extension kept.</li>
+  <li><b>Background Behind Pictures</b>: Window, Neutral Grey (18%) or Black, one setting shared with the viewer.</li>
+  <li>Layout, captions and size are kept per pane, with the tab, by tab views and by folder views, as other view options are.</li>
+  <li>Every picture ImageIO can read (JPEG, HEIC, PNG, TIFF, WebP, GIF, RAWs, DNG) is read by ImageIO, using the file's own thumbnail when it is big enough. Documents, PDFs and movies go through Quick Look.</li>
+  <li><b>Disk cache</b> in <code>~/Library/Caches/com.filetrail.native/Previews</code>: 1 GB (Standard) or 2 GB (More), keyed by volume and file ID, and made again when a file changes. Nothing is kept for other encrypted volumes, so previews don't stay readable after you eject them.</li>
+</ul>
+</section>
+
+<section id="sidecars">
+<h2>Sidecar files</h2>
+<ul>
+  <li><b>View ▸ Sidecar Files</b>: Show as Files (the default) or Fold into Pictures, plus a two-segment toggle in the status bar beside Grid/Rows. Folding applies <b>only in the Previews view</b>: Icons, List and Compact List always show every file.</li>
+  <li>Folded, sidecars (<code>.xmp</code>, <code>.aae</code>, <code>.thm</code>, <code>.lrv</code>, <code>.dop</code>, <code>.pp3</code>, <code>.on1</code>, <code>.cos</code>, and <code>.srt</code> beside a video) leave the view, the viewer's steps and the filmstrip. Each picture with one shows a small "XMP" mark bottom right, and the status bar says "8 items · 3 with sidecars".</li>
+  <li>Folded, writes carry sidecars: copy, move, drop, paste, duplicate, compress, Trash (one Undo) and rename (<code>IMG.xmp</code> → <code>Trip.xmp</code>, <code>IMG.ARW.xmp</code> → <code>Trip.ARW.xmp</code>). A sidecar shared by a RAW and its JPEG travels with either, and goes to the Trash only with the last of them.</li>
+  <li>Matching uses names only, in one pass off the main thread, compared the way the disk compares names (case, accents). A sidecar with no picture of its name stays an item.</li>
+  <li>The option is saved per pane, with the tab and at quit, and by tab and folder views alongside the Previews layout.</li>
+  <li>Not covered yet: search results aren't folded; dragging to Finder carries the picture alone; duplicating a picture whose sidecar is named like <code>IMG.ARW.xmp</code> leaves the copied sidecar as its own file.</li>
+</ul>
+</section>
+
+<section id="dates">
+<h2>Date Taken</h2>
+<ul>
+  <li><b>Group By ▸ Date Taken</b> groups by day ("Wed, Oct 14", plus the year when it isn't this year's), newest first, with counts. <b>Sort By ▸ Date Taken</b> sorts by it, and the List has a Date Taken column. It works in every view.</li>
+  <li>The date comes from EXIF DateTimeOriginal, on the camera's clock, read from the header only. Files in iCloud only aren't downloaded; they get their date once they come down. Impossible dates count as none. Groups use the Gregorian calendar, so a Mac set to another calendar still groups correctly.</li>
+</ul>
+</section>
+
+<section id="perf">
+<h2>Performance (measured)</h2>
+<div class="tablebox"><table>
+<thead><tr><th>What</th><th>Before</th><th>After</th></tr></thead>
+<tbody>
+<tr><td>A folder seen in an earlier run, its previews on screen (disk cache)</td><td class="n">3.92 s</td><td class="n">0.24 s</td></tr>
+<tr><td>Late frames scrolling at 64 pt (screen colour space, no main-thread conversion)</td><td class="n">18%</td><td class="n">2%</td></tr>
+<tr><td>Late frames with two pages read ahead at 64 pt (one page now)</td><td class="n">32%</td><td class="n">21%</td></tr>
+<tr><td>RAW folder: screen of previews (ImageIO instead of Quick Look)</td><td class="n">5.7 s</td><td class="n">3.1 s</td></tr>
+<tr><td>144 MP JPEG at 100%: time and memory (region decode)</td><td class="n">3.4 s, 1.2 GB</td><td class="n">0.3 s, 250 MB</td></tr>
+<tr><td>Listing 1,000 JPEGs by Date Taken (four reads at a time)</td><td class="n">0.218 s</td><td class="n">0.057 s</td></tr>
+<tr><td>Filter: a key typed with a tag and an extension chosen, 5,000 files (List)</td><td class="n">78–90 ms</td><td class="n">64–79 ms (same as no bar)</td></tr>
+<tr><td>Leaving a folder of 100,000 files (main thread)</td><td class="n">32 ms</td><td class="n">2.5 ms</td></tr>
+<tr><td>Holding → across 40 files: decodes running at once</td><td class="n">7</td><td class="n">4 at most, last file just as quick</td></tr>
+<tr><td>Navigator update per pan or zoom</td><td class="n">—</td><td class="n">~28 µs</td></tr>
+</tbody></table></div>
+<ul style="margin-top:12px">
+  <li>A viewer step costs the same in a folder of thousands as in one of ten: the file lists are worked out once per listing, and the next file is looked up beside the last.</li>
+  <li>Previews: shapes are read from file headers ahead of the pictures, off the main thread and outside Swift's shared pool. Rows are laid out again only from the row a shape changes. A pane out of sight reads nothing ahead, and a decode stuck on a dead share gives up its place after 5 s.</li>
+  <li>Date Taken and picture facts are cached per version of a file, so tagging in a folder grouped by Date Taken no longer re-reads every header. The facts cache grows to keep folders of up to 200,000 files whole.</li>
+  <li>Shortcut tables and changed keys are worked out once, not on every key press.</li>
+</ul>
+</section>
+
+<section id="fixes">
+<h2>Reliability (found in review, all fixed with tests)</h2>
+<ul>
+  <li>Items hidden by a filter could stay selected, so <span class="k">⌘⌫</span> would trash them out of sight.</li>
+  <li>A tag key colour too large for a whole number crashed the app at every launch.</li>
+  <li>Compare lost the select's rotation and zoom as the candidate stepped; with two pictures, it could show the select on both sides.</li>
+  <li>Animated GIFs froze; a 100% part drew in the wrong place and R turned left.</li>
+  <li>A RAW let go under memory pressure stopped rendering; a RAW macOS can't read took its sensor data as its preview.</li>
+  <li>Pictures changed on disk, or renamed while shown, kept the old version or path.</li>
+  <li>Move to Trash acted on a file shown from the Trash; a dimmed command's key ran while a file was shown.</li>
+  <li>A find in a Word document could find nothing while the page loaded; Quick Look could keep the keyboard on a busy Mac.</li>
+</ul>
+</section>
+
+<section id="decisions">
+<h2>Decisions behind the scenes</h2>
+<ul>
+  <li><b>ImageIO vs Quick Look</b>: measured on 2,000 RAWs and 2,000 JPEGs and HEICs, first visit, return and relaunch (<code>docs/records/previews-quick-look-and-imageio.md</code>). ImageIO wins for pictures, and the disk cache covers Quick Look's one advantage, its own cache on a return visit.</li>
+  <li><b>At most two decodes at once</b> in Previews and the viewer, plus the file shown, so holding → never piles up work behind where you land.</li>
+  <li><b>Pane or app</b>: a new principle in <code>docs/principles.md</code>. Before any setting is built, you're asked whether it belongs to the pane or the app. Per pane now: the filter bar, Previews layout, captions and size, sidecar folding, the viewer's tools, Read or Edit, Follow. For the app: background, RAW choice, next-after-tag-key, text look, memory setting.</li>
+  <li><b>No click steps or real events in tests</b>: every check here is windowless, plus screenshots from the debug app driven by scripted scenarios.</li>
+  <li><b>Flaky tests are investigated, not rerun</b>:
+    <ul>
+      <li>Test processes now record what ended them.</li>
+      <li>A wait that gives up samples its process's threads.</li>
+      <li>That showed waits gave up when a thousand tests kept the main actor busy, so a wait now counts its own turns rather than wall-clock time. <code>docs/process/debugging.md</code> records each case.</li>
+    </ul>
+  </li>
+  <li>Every owner decision is written in <code>docs/decisions/</code>, with what it replaced and why. Goldens are updated by hand, each value checked.</li>
+  <li>Still open from earlier: camera numbers and the region's decimal mark; four decodes for JPEG and HEIC on first visits; Sort and Group By keeping the selection; region decoding for JPEG and HEIC at every size; whether tab views keep the viewer's tools; Help text for the new right-click menus.</li>
+</ul>
+</section>
+
+<section id="try">
+<h2>Things to try</h2>
+<p class="note">Tick them off as you go; the ticks stay in this browser only.</p>
+<div class="progress"><div class="bar"><i id="fill"></i></div><span id="count">0 of 0</span><button id="reset" type="button">Clear ticks</button></div>
+<div id="list"></div>
+</section>
+</div>
+
+<script>
+(function(){
+  var groups=[
+    ["Filter bar",[
+      "⇧⌘F shows the bar; the toolbar funnel looks pressed while it shows",
+      "Choose a value in Tags, Kind, Date or Ext: the funnel turns accent and the status bar says \"N of M shown · filtered\"",
+      "In a filter menu: ↓ ↑ move the highlight, ↩ applies, typing narrows (9+ values), esc clears then closes",
+      "Short filter menu (no field): arrows and ↩ still work",
+      "Orange counts your orange folders; choosing it hides untagged folders",
+      "Choose an extension: folders hide (they have no extension)",
+      "Type a name, then Add to Filters (+): a name chip; edit it to Doesn't match",
+      "Add two name chips: one Names menu with Remove All Names at the bottom",
+      "Hide the bar (✕ or ⇧⌘F): everything shows again; show it: your choices come back",
+      "Go to another folder with the bar shown: the filters still apply",
+      "Duplicate Tab and quit/relaunch: each pane keeps its own bar",
+      "Narrow the window: the bar gives way, menus go into »"
+    ]],
+    ["Tag keys",[
+      "Settings → Shortcuts → Tags: set Tag Key 1 to a colour or your tag with ⌥1",
+      "Try a plain letter as a tag key: refused, with the reason",
+      "Press the key on a selection: tag on; again: tag off; ⌘Z undoes each",
+      "Tags menu and Tags… show each tag's key",
+      "In the viewer, turn on ⋯ ▸ Show Next File After a Tag Key and cull with one key a picture",
+      "With a Tags filter chosen, tag items so they no longer match: they leave the list and the selection",
+      "File ▸ Remove All Tags, then ⌘Z",
+      "⇧⌘P: \"Toggle Tag: …\" entries for set slots"
+    ]],
+    ["Info panel",[
+      "Select a photo: the Image section after Dates, with Camera, Lens, Exposure, Taken and so on",
+      "All Metadata…: grouped fields; right-click Copy on a value",
+      "A RAW: Previews row says it holds an embedded JPEG"
+    ]],
+    ["Viewer: moving",[
+      "Open a picture (Space or Return): → and ← step; at the last file → beeps, Next is dimmed",
+      "At the first file ← beeps; Previous dimmed in the bar and the ⋯ menu",
+      "⌘⌫ on the last file: the one before it shows",
+      "F toggles the filmstrip; it glides only near the edges",
+      "Two panes: open a file in place in one; Follow shows; turn it on and select files in the other pane",
+      "Open a file in the other pane too: Follow disappears in both"
+    ]],
+    ["Viewer: tools",[
+      "Z: 100% and back; the zoom field doesn't shift the buttons at 100%",
+      "Zoomed: the navigator top left; drag its mark, click beside it",
+      "R and ⇧R rotate; the navigator turns too",
+      "H histogram, E exposure warnings, I info over picture",
+      "A RAW: embedded JPEG first, then the RAW (badge); J switches",
+      "C Compare: ← → step the candidate; stops at the ends; zoom and rotation move together",
+      "Turn Histogram on in one pane only (two panes): the other pane keeps its own tools",
+      "⋯ menu: keys line up at the right like a native menu; Navigator item",
+      "A 50+ MP picture at 100%: sharp quickly, the part on screen only"
+    ]],
+    ["Viewer: right-click",[
+      "Right-click the picture: Open With, Reveal in Folder, Copy Image, Rotate…",
+      "Copy Image, then paste into Preview (File ▸ New from Clipboard)",
+      "Right-click a filmstrip frame: the same menu a file gets in the list, after stepping to it",
+      "Right-click text being viewed: its own items, then Copy File / Share File… below",
+      "Right-click a PDF: selection items plus file items, no zoom items"
+    ]],
+    ["Previews view",[
+      "⌘4: Grid with names below is the default in a fresh setup",
+      "Captions below: every name in a row on one line, in Grid and Rows",
+      "Rows: ⌘+ / ⌘− change pictures per row by about one each press, the same after a scroll",
+      "Rows: the slider and a pinch move freely",
+      "Captions ▸ Details and On Top; narrow pictures drop the on-top caption",
+      "Background Behind Pictures: Window, Neutral Grey, Black (the viewer follows)",
+      "A folder mixing RAW and JPEG: format badges; tags as dots",
+      "Revisit a big folder after relaunch: previews from the disk cache almost at once",
+      "Settings → General → Use more memory, disk and processor for speed: Standard and More",
+      "Very long names: cut in the middle, extension kept"
+    ]],
+    ["Sidecar files",[
+      "A folder with .xmp files in Previews: the status bar toggle shows; Fold into Pictures",
+      "Folded: XMP mark on pictures; status bar \"N items · M with sidecars\"",
+      "Switch to Icons or List: every .xmp shows again; back to Previews: folded",
+      "Folded, step in the viewer from Previews: no .xmp between pictures",
+      "Folded, rename a picture: its sidecar renames too; ⌘Z undoes both",
+      "Folded, Move to Trash a picture: its sidecar goes too; ⌘Z brings both back",
+      "Folded, copy a picture to another folder: the sidecar comes along",
+      "View ▸ Sidecar Files is dimmed outside Previews",
+      "Quit and relaunch: the pane keeps its sidecar choice"
+    ]],
+    ["Date Taken",[
+      "Group By ▸ Date Taken: day groups with counts, newest first",
+      "Sort By ▸ Date Taken; the List's Date Taken column",
+      "Tag photos while grouped by Date Taken: no slowdown"
+    ]],
+    ["Panes and keys",[
+      "View ▸ Close Other Pane with two panes: the pane you're not in closes",
+      "Give Close Other Pane a key in Settings → Shortcuts and try it",
+      "⇧⌘P: Close Other Pane and Navigator are in the palette"
+    ]]
+  ];
+  var key="ft-recap-ticks", ticks={};
+  try{ticks=JSON.parse(localStorage.getItem(key)||"{}")||{}}catch(e){ticks={}}
+  var list=document.getElementById("list"), total=0, html="";
+  groups.forEach(function(g,gi){
+    html+='<div class="group">'+g[0]+'</div>';
+    g[1].forEach(function(t,ti){
+      var id="t"+gi+"-"+ti; total++;
+      html+='<label class="check'+(ticks[id]?' done':'')+'"><input type="checkbox" id="'+id+'"'+(ticks[id]?' checked':'')+'><span>'+t.replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</span></label>';
+    });
+  });
+  list.innerHTML=html;
+  function update(){
+    var done=list.querySelectorAll("input:checked").length;
+    document.getElementById("count").textContent=done+" of "+total;
+    document.getElementById("fill").style.width=(total?done/total*100:0)+"%";
+  }
+  list.addEventListener("change",function(e){
+    var box=e.target; if(!box.id) return;
+    ticks[box.id]=box.checked; box.parentNode.classList.toggle("done",box.checked);
+    try{localStorage.setItem(key,JSON.stringify(ticks))}catch(err){}
+    update();
+  });
+  document.getElementById("reset").addEventListener("click",function(){
+    ticks={}; try{localStorage.removeItem(key)}catch(err){}
+    list.querySelectorAll("input").forEach(function(b){b.checked=false;b.parentNode.classList.remove("done")});
+    update();
+  });
+  update();
+})();
+</script>
