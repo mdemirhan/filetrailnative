@@ -99,8 +99,9 @@ extension ExplorerWindowlessTests {
             // The status bar shows the same.
             let bar = tab.content.contentShell.pathBarRow
             #expect(bar.previewLook == look && !bar.previewControls.isHidden)
-            // One button, the layout shown its symbol, a click the other.
-            #expect(bar.previewControls.layoutControl.segmentCount == 1 && bar.previewControls.otherLayout == .rows)
+            // A menu, the layout shown checked.
+            #expect(
+                bar.previewControls.layoutButton.menu?.items.filter { $0.state == .on }.map(\.title) == ["Grid"])
 
             tab.perform(.previewCaptionNone)
             #expect(tab.menuState.disabledCommands.contains(.previewCaptionsUnder))
@@ -123,11 +124,13 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 6)
             let previews = try #require(probe.pane as? PreviewsViewController)
             let controls = tab.content.contentShell.pathBarRow.previewControls
-            // The layout's one button turns Grid to Rows, and back.
-            controls.layoutControl.sendAction(controls.layoutControl.action, to: controls.layoutControl.target)
-            #expect(previews.metrics.layout == .rows)
-            controls.layoutControl.sendAction(controls.layoutControl.action, to: controls.layoutControl.target)
-            #expect(previews.metrics.layout == .grid)
+            // The layout's menu gives Rows, and Grid.
+            for layout in ["Rows", "Grid"] {
+                let layouts = try #require(controls.layoutButton.menu)
+                let item = try #require(layouts.items.first { $0.title == layout })
+                layouts.performActionForItem(at: layouts.index(of: item))
+                #expect(previews.metrics.layout == (layout == "Rows" ? .rows : .grid))
+            }
             let menu = try #require(controls.captionsButton.menu)
             let details = try #require(menu.items.first { $0.title == "Details" })
             menu.performActionForItem(at: menu.index(of: details))

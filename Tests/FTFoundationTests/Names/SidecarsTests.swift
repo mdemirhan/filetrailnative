@@ -115,9 +115,6 @@ struct SidecarsTests {
         #expect(SidecarNames.mark("IMG_0138.xmp") == "XMP")
         #expect(SidecarNames.mark("IMG_0138.ARW.aae") == "AAE")
         #expect(SidecarNames.statusCount(6) == "6 with sidecars")
-        #expect(SidecarNames.carried(1, pictures: 1) == "with its sidecar")
-        #expect(SidecarNames.carried(2, pictures: 1) == "with its 2 sidecars")
-        #expect(SidecarNames.carried(12, pictures: 12) == "with their 12 sidecars")
         #expect(SidecarMode.allCases.map(\.title) == ["Show as Files", "Fold into Pictures"])
         #expect(SidecarMode.allCases.map(\.command) == [.sidecarsAsFiles, .sidecarsFolded])
     }
@@ -130,18 +127,19 @@ struct SidecarsTests {
         #expect(StatusSummary.content(itemCount: 13, selectedCount: 0, size: nil) == "13 items")
     }
 
-    @Test func aWritesReportCountsTheSidecarsItCarried() {
-        func summary(_ count: Int, sidecars: Int) -> String? {
-            var write = WriteEndSummary(
+    // A write's report counts every file it did, the sidecars carried among them, as a paste of them from the
+    // clipboard does.
+    @Test func aWritesReportCountsEveryFile() {
+        func summary(_ count: Int) -> String? {
+            let write = WriteEndSummary(
                 action: .moveTo, status: .completed, targetPath: "/b", topLevelItemCount: count,
                 completedItemCount: count, failedItemCount: 0, skippedItemCount: 0, cancelledItemCount: 0,
                 items: [.init(sourcePath: "/a/IMG_1.ARW", destinationPath: "/b/IMG_1.ARW", status: .completed)])
-            write.sidecarCount = sidecars
             return WriteEndNotices.itemSummary(write)
         }
-        #expect(summary(24, sidecars: 12) == "\u{201C}IMG_1.ARW\u{201D} and 11 more, with their 12 sidecars")
-        #expect(summary(2, sidecars: 1) == "\u{201C}IMG_1.ARW\u{201D} with its sidecar")
-        #expect(summary(3, sidecars: 0) == "\u{201C}IMG_1.ARW\u{201D} and 2 more")
+        #expect(summary(24) == "\u{201C}IMG_1.ARW\u{201D} and 23 more")
+        #expect(summary(2) == "\u{201C}IMG_1.ARW\u{201D} and 1 more")
+        #expect(summary(1) == "\u{201C}IMG_1.ARW\u{201D}")
     }
 
     // MARK: Kept with the Previews view's size

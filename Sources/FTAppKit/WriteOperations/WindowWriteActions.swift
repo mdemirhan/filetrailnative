@@ -293,7 +293,6 @@ final class WindowWriteActions {
         // A picture's sidecars take its new name with it, in the same step of Undo.
         let sidecars = tab?.sidecarsCarried(with: [path], onlyWhenAllGo: true) ?? []
         if !sidecars.isEmpty { return await rename(path, to: name, with: sidecars) }
-        session.carriedSidecars = []
         return await startLocal(
             .rename,
             card: WriteOperationCardState(
@@ -885,7 +884,6 @@ final class WindowWriteActions {
                 return .error(message: "An item named \u{201C}\(item.destinationName)\u{201D} already exists.")
             }
         }
-        session.carriedSidecars = Set(sidecars.map { DiskPath($0.path) })
         let request = BatchRenameRequest(items: items, onConflict: .block)
         return await startLocal(
             .batchRename,
@@ -955,12 +953,11 @@ final class WindowWriteActions {
     // MARK: Sidecars
 
     /// `paths` and the sidecars their pictures carry, where the pane that shows them folds sidecars into pictures
-    /// (`MainWindowController.sidecarsCarried`), each once, after them; recorded for the write's report. Every write
+    /// (`MainWindowController.sidecarsCarried`), each once, after them. Every write
     /// that moves, copies, renames or removes items takes its paths through here, so none leaves a picture's sidecars
     /// behind; a sidecar given on its own is acted on alone.
     private func withSidecars(_ paths: [String], onlyWhenAllGo: Bool = false) -> [String] {
         let carried = tab?.sidecarsCarried(with: paths, onlyWhenAllGo: onlyWhenAllGo) ?? []
-        session.carriedSidecars = Set(carried.lazy.map { DiskPath($0.path) })
         return paths + carried.map(\.path)
     }
 
@@ -991,13 +988,10 @@ final class WindowWriteActions {
                 names[key, default: (sidecar, [])].names.insert(name)
             }
         }
-        var carried = Set<DiskPath>()
         for key in order {
             guard let (sidecar, given) = names[key], given.count == 1, let name = given.first else { continue }
-            carried.insert(key)
             next.items.append(BatchRenameRequest.Item(sourcePath: sidecar.path, destinationName: name, isFolder: false))
         }
-        session.carriedSidecars = carried
         return next
     }
 

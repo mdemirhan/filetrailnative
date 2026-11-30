@@ -185,11 +185,4 @@ public enum SidecarNames {
     public static func statusCount(_ pictures: Int) -> String {
         "\(FormatLocale.count(pictures)) with sidecars"
     }
-
-    /// What a write's report adds for the sidecars it carried: "with its sidecar", "with 12 sidecars".
-    public static func carried(_ sidecars: Int, pictures: Int) -> String {
-        if sidecars == 1 { return pictures <= 1 ? "with its sidecar" : "with 1 sidecar" }
-        if pictures <= 1 { return "with its \(FormatLocale.count(sidecars)) sidecars" }
-        return "with their \(FormatLocale.count(sidecars)) sidecars"
-    }
 }

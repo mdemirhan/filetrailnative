@@ -275,7 +275,7 @@ final class PathBarRowView: NSView {
         // list's arrows would then move the slider), and using one gives it to the pane's list, as a click on the
         // bar does: the list keeps the keyboard.
         for control in [
-            sizeSlider, previewControls.layoutControl, previewControls.captionsButton, sidecarControl.segments,
+            sizeSlider, previewControls.layoutButton, previewControls.captionsButton, sidecarControl.button,
             folderViewButton,
         ] as [NSControl] {
             control.refusesFirstResponder = true

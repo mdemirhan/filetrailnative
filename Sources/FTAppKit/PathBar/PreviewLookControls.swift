@@ -2,13 +2,13 @@
 import AppKit
 import FTFoundation
 
-/// The status bar's controls of the Previews view, left of its size slider: the layout, one button with the symbol of
-/// the layout shown that a click turns to the other (the owner, 2026-11-30: one button where two segments took twice
-/// the room), and the captions, a pull-down with what they show and where. Small, as the slider beside them. Either
-/// gives way in a narrow pane, the captions first (`showsCaptions`, `showsLayout`): View ▸ Layout and Captions, and
-/// the toolbar's view menu, have them too.
+/// The status bar's controls of the Previews view, left of its size slider: the layout, a pull-down with the symbol of
+/// the layout shown, and the captions, a pull-down with what they show and where (the owner, 2026-11-30: menus, as
+/// the captions were, where a button that turned the layout on a click was odd to use). Small, as the slider beside
+/// them. Either gives way in a narrow pane, the captions first (`showsCaptions`, `showsLayout`): View ▸ Layout and
+/// Captions, and the toolbar's view menu, have them too.
 final class PreviewLookControls: NSView {
-    let layoutControl = NSSegmentedControl()
+    let layoutButton = NSPopUpButton(frame: .zero, pullsDown: true)
     let captionsButton = NSPopUpButton(frame: .zero, pullsDown: true)
     /// A layout or captions chosen.
     var onChange: (PreviewLook) -> Void = { _ in }
@@ -20,7 +20,7 @@ final class PreviewLookControls: NSView {
     var showsLayout = true {
         didSet {
             guard showsLayout != oldValue else { return }
-            layoutControl.isHidden = !showsLayout
+            layoutButton.isHidden = !showsLayout
             needsLayout = true
         }
     }
@@ -38,19 +38,15 @@ final class PreviewLookControls: NSView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        layoutControl.segmentCount = 1
-        layoutControl.controlSize = .small
-        layoutControl.trackingMode = .momentary
-        layoutControl.segmentStyle = .automatic
-        layoutControl.setImageScaling(.scaleProportionallyDown, forSegment: 0)
-        layoutControl.target = self
-        layoutControl.action = #selector(layoutChosen(_:))
-        layoutControl.setAccessibilityIdentifier("statusBar.previewLayout")
+        layoutButton.controlSize = .small
+        layoutButton.isBordered = false
+        layoutButton.toolTip = "Layout"
+        layoutButton.setAccessibilityIdentifier("statusBar.previewLayout")
         captionsButton.controlSize = .small
         captionsButton.isBordered = false
         captionsButton.toolTip = "Captions"
         captionsButton.setAccessibilityIdentifier("statusBar.previewCaptions")
-        addSubview(layoutControl)
+        addSubview(layoutButton)
         addSubview(captionsButton)
         show()
     }
@@ -60,7 +56,7 @@ final class PreviewLookControls: NSView {
     override var isFlipped: Bool { true }
 
     /// The layout button's width, and the captions'.
-    var layoutWidth: CGFloat { ceil(layoutControl.intrinsicContentSize.width) }
+    var layoutWidth: CGFloat { ceil(layoutButton.intrinsicContentSize.width) }
     var captionsWidth: CGFloat { ceil(captionsButton.intrinsicContentSize.width) }
 
     /// The width those shown take side by side.
@@ -73,10 +69,10 @@ final class PreviewLookControls: NSView {
         super.layout()
         var x: CGFloat = 0
         if showsLayout {
-            let segments = layoutControl.intrinsicContentSize
-            layoutControl.frame = NSRect(
-                x: x, y: ((bounds.height - segments.height) / 2).rounded(), width: layoutWidth, height: segments.height)
-            x = layoutControl.frame.maxX + Self.gap
+            let button = layoutButton.intrinsicContentSize
+            layoutButton.frame = NSRect(
+                x: x, y: ((bounds.height - button.height) / 2).rounded(), width: layoutWidth, height: button.height)
+            x = layoutButton.frame.maxX + Self.gap
         }
         if showsCaptions {
             let button = captionsButton.intrinsicContentSize
@@ -85,21 +81,31 @@ final class PreviewLookControls: NSView {
         }
     }
 
-    /// The layout a click turns to.
-    var otherLayout: PreviewsLayout { look.layout == .grid ? .rows : .grid }
+    /// A pull-down's menu: its title, the symbol it shows (a pull-down shows its first item as its title), then a
+    /// heading, as the toolbar's view menu has.
+    static func pullDownMenu(symbol: String, description: String, heading: String) -> NSMenu {
+        let menu = NSMenu()
+        let title = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        title.image = NSImage(systemSymbolName: symbol, accessibilityDescription: description)
+        menu.addItem(title)
+        menu.addItem(.sectionHeader(title: heading))
+        menu.autoenablesItems = false
+        return menu
+    }
 
     private func show() {
-        layoutControl.setImage(
-            NSImage(
-                systemSymbolName: Self.layoutSymbols[look.layout] ?? "", accessibilityDescription: look.layout.title),
-            forSegment: 0)
-        layoutControl.setToolTip("\(look.layout.title): click for \(otherLayout.title)", forSegment: 0)
-        layoutControl.setAccessibilityValue(look.layout.title)
-        let menu = NSMenu()
-        // A pull-down shows its first item as its title: the captions' symbol.
-        let title = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        title.image = NSImage(systemSymbolName: Self.captionsSymbol, accessibilityDescription: "Captions")
-        menu.addItem(title)
+        let layouts = Self.pullDownMenu(
+            symbol: Self.layoutSymbols[look.layout] ?? "", description: look.layout.title, heading: "Layout")
+        for layout in PreviewsLayout.allCases {
+            let item = NSMenuItem(title: layout.title, action: #selector(layoutChosen(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = layout.rawValue
+            item.state = look.layout == layout ? .on : .off
+            layouts.addItem(item)
+        }
+        layoutButton.menu = layouts
+        layoutButton.setAccessibilityValue(look.layout.title)
+        let menu = Self.pullDownMenu(symbol: Self.captionsSymbol, description: "Captions", heading: "Captions")
         for caption in PreviewCaption.allCases {
             let item = NSMenuItem(title: caption.title, action: #selector(captionChosen(_:)), keyEquivalent: "")
             item.target = self
@@ -117,17 +123,14 @@ final class PreviewLookControls: NSView {
             item.isEnabled = look.caption != .none
             menu.addItem(item)
         }
-        menu.autoenablesItems = false
         captionsButton.menu = menu
         needsLayout = true
     }
 
-    @objc private func layoutChosen(_ sender: NSSegmentedControl) { toggleLayout() }
-
-    /// A click on the layout: the other one.
-    func toggleLayout() {
+    @objc private func layoutChosen(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let layout = PreviewsLayout(rawValue: raw) else { return }
         var next = look
-        next.layout = otherLayout
+        next.layout = layout
         onChange(next)
     }
 

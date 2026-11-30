@@ -61,8 +61,6 @@ public struct WriteEndSummary: Equatable, Sendable {
     /// A paste that copied some items and moved others: how many of the items it completed it moved. Nil for a write
     /// that did one thing.
     public var movedItemCount: Int?
-    /// How many of its items were sidecars its pictures carried, which the report counts apart (0 for none).
-    public var sidecarCount = 0
 
     public init(
         action: WriteOperationAction, status: WriteEndStatus, targetPath: String?, topLevelItemCount: Int,
@@ -223,16 +221,12 @@ public enum WriteEndNotices {
         return item?.sourcePath ?? item?.destinationPath ?? write.currentSourcePath ?? write.currentDestinationPath
     }
 
-    /// “notes.md”, or “notes.md” and 2 more; with the sidecars pictures carried, “IMG_0138.ARW” and 11 more, with their
-    /// 12 sidecars.
+    /// “notes.md”, or “notes.md” and 2 more: every item counted, the sidecars pictures carried among them.
     public static func itemSummary(_ write: WriteEndSummary) -> String? {
         guard let path = representativePath(write) else { return nil }
-        let sidecars = min(max(0, write.sidecarCount), max(0, write.topLevelItemCount - 1))
-        let count = write.topLevelItemCount - sidecars
         let name = "\u{201C}\(PathText.leafName(path))\u{201D}"
-        let items = count <= 1 ? name : "\(name) and \(FormatLocale.count(count - 1)) more"
-        guard sidecars > 0 else { return items }
-        return "\(items)\(count <= 1 ? "" : ",") \(SidecarNames.carried(sidecars, pictures: count))"
+        let count = write.topLevelItemCount
+        return count <= 1 ? name : "\(name) and \(FormatLocale.count(count - 1)) more"
     }
 
     static func plannedSkipTitle(_ action: WriteOperationAction, completed: Int) -> String {

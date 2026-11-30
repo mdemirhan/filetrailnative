@@ -346,7 +346,8 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   - **A rename takes the sidecars to the picture's new name, in their own form**: `IMG_0138.xmp` to `Trip.xmp`, `IMG_0138.ARW.xmp` to `Trip.ARW.xmp`, the sidecar's extension as it was spelled; picture and sidecars are one rename of several items, one step of Undo.
     A name a sidecar would take that another item has refuses the whole rename, as a rename of one item is refused ("An item named “Trip.xmp” already exists."), and nothing is renamed.
     The Rename sheet's renames take their pictures' sidecars the same way, under the sheet's own rule for a name taken.
-  - The report counts them: "“IMG_0138.ARW” and 11 more, with their 12 sidecars", "“IMG_0138.ARW” with its sidecar".
+  - **The report counts files, the sidecars among them** (the owner, 2026-11-30): 12 pictures and their 12 sidecars are "“IMG_0138.ARW” and 23 more", whether they went by a drag, Move To or a paste from the clipboard, which holds them all.
+    Replaced: the sidecars counted apart ("and 11 more, with their 12 sidecars"), which a paste couldn't do, as the clipboard doesn't keep which of its items were carried.
   - Duplicate names the copies as it names any copy: `IMG_0138 copy.ARW` and `IMG_0138 copy.xmp` still match, a darktable sidecar's copy (`IMG_0138.ARW copy.xmp`) doesn't, and shows as an item.
   - A drag to another app (Finder) carries the picture alone: the drag's items are those selected.
 

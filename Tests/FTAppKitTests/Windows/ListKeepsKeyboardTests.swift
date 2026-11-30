@@ -13,8 +13,8 @@ extension ExplorerWindowlessTests {
         @Test func theStatusBarsControlsRefuseTheKeyboard() {
             let bar = PathBarRowView(frame: NSRect(x: 0, y: 0, width: 800, height: 28))
             for control in [
-                bar.sizeSlider, bar.previewControls.layoutControl, bar.previewControls.captionsButton,
-                bar.sidecarControl.segments,
+                bar.sizeSlider, bar.previewControls.layoutButton, bar.previewControls.captionsButton,
+                bar.sidecarControl.button,
             ] as [NSControl] {
                 #expect(control.refusesFirstResponder && !control.acceptsFirstResponder)
             }
@@ -46,7 +46,7 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A click on the bar's layout gives the keyboard to that pane's list, from wherever it was, as a click on the
+        // A layout chosen from the bar's menu gives the keyboard to that pane's list, from wherever it was, as a click on the
         // bar does.
         @Test func usingTheStatusBarGivesTheKeyboardToItsList() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -54,7 +54,9 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             tab.perform(.focusTreePane)
             #expect(tab.paneWithListKeyboard == nil)
-            pane.content.contentShell.pathBarRow.previewControls.toggleLayout()
+            let layouts = try #require(pane.content.contentShell.pathBarRow.previewControls.layoutButton.menu)
+            let rows = try #require(layouts.items.first { $0.title == "Rows" })
+            layouts.performActionForItem(at: layouts.index(of: rows))
             #expect(await waitUntil { tab.paneWithListKeyboard === pane })
             await harness.close()
         }

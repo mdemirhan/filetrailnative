@@ -68,21 +68,34 @@ struct StatusBarGiveWayTests {
         #expect(bar.status.stringValue == "120 items")
     }
 
-    // One button each: the sidecars' is pressed while they fold, and a click turns it; the layout's shows the layout
-    // and a click gives the other.
-    @Test func theSidecarsAndTheLayoutAreOneButtonEach() {
+    // Menus each, as the captions are: the sidecars' in the accent colour while they fold, its choice checked; the
+    // layout's showing the layout's symbol, its choice checked. Choosing what is already chosen does nothing.
+    @Test func theSidecarsAndTheLayoutAreMenus() throws {
         let bar = bar(width: 1400)
         var chosen: [SidecarMode] = []
         bar.sidecarControl.onChange = { chosen.append($0) }
-        #expect(bar.sidecarControl.segments.segmentCount == 1 && bar.sidecarControl.isFolded)
-        bar.sidecarControl.toggle()
+        let sidecars = try #require(bar.sidecarControl.button.menu)
+        #expect(bar.sidecarControl.button.pullsDown && bar.sidecarControl.isFolded)
+        #expect(sidecars.items.filter { $0.state == .on }.map(\.title) == ["Fold into Pictures"])
+        #expect(sidecars.items.contains { $0.isSectionHeader && $0.title == "Sidecar Files" })
+        try choose("Fold into Pictures", in: sidecars)
+        try choose("Show as Files", in: sidecars)
         #expect(chosen == [.files])
         bar.sidecarMode = .files
         #expect(!bar.sidecarControl.isFolded)
+        #expect(bar.sidecarControl.button.menu?.items.filter { $0.state == .on }.map(\.title) == ["Show as Files"])
         var looks: [PreviewLook] = []
         bar.previewControls.onChange = { looks.append($0) }
-        #expect(bar.previewControls.layoutControl.segmentCount == 1)
-        bar.previewControls.toggleLayout()
-        #expect(looks.map(\.layout) == [PreviewLook.defaults.layout == .grid ? .rows : .grid])
+        let layouts = try #require(bar.previewControls.layoutButton.menu)
+        #expect(bar.previewControls.layoutButton.pullsDown)
+        #expect(layouts.items.first?.image != nil)
+        #expect(layouts.items.filter { $0.state == .on }.map(\.title) == [PreviewLook.defaults.layout.title])
+        try choose("Rows", in: layouts)
+        #expect(looks.map(\.layout) == [.rows])
+    }
+
+    private func choose(_ title: String, in menu: NSMenu) throws {
+        let item = try #require(menu.items.first { $0.title == title && $0.action != nil })
+        menu.performActionForItem(at: menu.index(of: item))
     }
 }

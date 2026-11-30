@@ -127,9 +127,10 @@ extension ExplorerWindowlessTests {
             #expect(bar.sidecarMode == .fold && !bar.sidecarControl.isHidden)
             #expect(bar.status.stringValue == "7 items · 4 with sidecars")
             #expect(sameListing(tab.content.listedWhole, read))
-            // Back to files from the status bar's one button: they come back.
-            let control = bar.sidecarControl.segments
-            control.sendAction(control.action, to: control.target)
+            // Back to files from the status bar's menu: they come back.
+            let menu = try #require(bar.sidecarControl.button.menu)
+            let files = try #require(menu.items.first { $0.title == "Show as Files" })
+            menu.performActionForItem(at: menu.index(of: files))
             #expect(await waitUntil { tab.content.entries.count == 10 })
             #expect(tab.preferences.sidecars == .files)
             #expect(mark("IMG_0001.JPG") == nil)
