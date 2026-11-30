@@ -348,7 +348,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Tag keys",
                             description:
-                                "Settings → Shortcuts → Tags has nine tag keys: give each a tag, one of yours or a color, and a key with Option, Control or Command (plain letters filter the list). The key puts its tag on the selected items, or takes it off when they all have it, in every view and on the file a viewer shows, and each press is one Undo. In the viewer, turn on Show Next File After a Tag Key in its ⋯ menu to go through a folder of pictures a key each. An item the filters then hide is left, and the next one selected. The Tags menus show each tag’s key. A tag no item has any more says Not in use, and its key still puts it on, in the color it was chosen in."
+                                "Settings → Shortcuts → Tags has five tag keys: give each a tag, one of yours or a color, and a key with Option, Control or Command (plain letters filter the list). The key puts its tag on the selected items, or takes it off when they all have it, in every view and on the file a viewer shows, and each press is one Undo. Under Viewer, each tag key and Remove All Tags can also have a key of its own for the file the viewer shows, a plain letter too, which acts only while the viewer has the keyboard. In the viewer, turn on Show Next File After a Tag Key in its ⋯ menu to go through a folder of pictures a key each. An item the filters then hide is left, and the next one selected. The Tags menus show each tag’s key. A tag no item has any more says Not in use, and its key still puts it on, in the color it was chosen in."
                         ),
                     ]),
                 HelpSection(
@@ -986,6 +986,23 @@ extension HelpContent {
             group: .files, .command(.viewerRotateLeft),
             "Turn the picture in the viewer a quarter left, on screen only"),
         HelpShortcutItem(
+            group: .files, .command(.viewerTagKey1),
+            "Put the first tag key’s tag on the file the viewer shows, or take it off"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerTagKey2),
+            "Put the second tag key’s tag on the file the viewer shows, or take it off"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerTagKey3),
+            "Put the third tag key’s tag on the file the viewer shows, or take it off"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerTagKey4),
+            "Put the fourth tag key’s tag on the file the viewer shows, or take it off"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerTagKey5),
+            "Put the fifth tag key’s tag on the file the viewer shows, or take it off"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerRemoveAllTags), "Take every tag off the file the viewer shows"),
+        HelpShortcutItem(
             group: .files, .command(.calculateSize),
             "Calculate the size of the selected folders, or of the folder on screen"),
         HelpShortcutItem(
@@ -1075,14 +1092,6 @@ extension HelpContent {
             group: .files, .command(.tagKey4), "Put the fourth tag key’s tag on the selected items, or take it off"),
         HelpShortcutItem(
             group: .files, .command(.tagKey5), "Put the fifth tag key’s tag on the selected items, or take it off"),
-        HelpShortcutItem(
-            group: .files, .command(.tagKey6), "Put the sixth tag key’s tag on the selected items, or take it off"),
-        HelpShortcutItem(
-            group: .files, .command(.tagKey7), "Put the seventh tag key’s tag on the selected items, or take it off"),
-        HelpShortcutItem(
-            group: .files, .command(.tagKey8), "Put the eighth tag key’s tag on the selected items, or take it off"),
-        HelpShortcutItem(
-            group: .files, .command(.tagKey9), "Put the ninth tag key’s tag on the selected items, or take it off"),
         HelpShortcutItem(group: .files, .fixed("Esc"), "Cancel a dialog (Cmd+. also works)"),
         HelpShortcutItem(
             group: .search, .command(.focusFileSearch), "Search the folder you are in, and the folders inside it"),

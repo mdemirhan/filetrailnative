@@ -1,4 +1,4 @@
-// Tag keys: Tag Key 1 to 9 put the tag Settings gave them on the selected items, or on the file a viewer shows, and
+// Tag keys: Tag Key 1 to 5 put the tag Settings gave them on the selected items, or on the file a viewer shows, and
 // take it off when they all have it; Remove All Tags takes every tag off them the same way
 import AppKit
 import FTFileSystem

@@ -461,8 +461,7 @@ struct ShortcutsTests {
             (.removeFromClipboard, []), (.showClipboard, ["Ctrl+Cmd+V"]), (.clearClipboard, []), (.showInFinder, []),
             (.toggleFavorite, ["Ctrl+Cmd+T"]), (.editTags, []), (.removeAllTags, []),
             // The tag keys start with no key, as with no tag.
-            (.tagKey1, []), (.tagKey2, []), (.tagKey3, []), (.tagKey4, []), (.tagKey5, []), (.tagKey6, []),
-            (.tagKey7, []), (.tagKey8, []), (.tagKey9, []),
+            (.tagKey1, []), (.tagKey2, []), (.tagKey3, []), (.tagKey4, []), (.tagKey5, []),
             (.focusFileSearch, ["Cmd+F"]), (.showLastSearchResults, []),
             (.advancedSearch, ["Cmd+Option+F"]), (.clearSearchConditions, []), (.revealInFolder, []),
             (.viewAsIcons, ["Cmd+1"]), (.viewAsDetails, ["Cmd+2"]), (.viewAsList, ["Cmd+3"]),
@@ -501,6 +500,9 @@ struct ShortcutsTests {
             (.viewerHistogram, ["H"]), (.viewerExposureWarnings, ["E"]), (.viewerInfo, ["I"]), (.viewerNavigator, []),
             (.viewerCompare, ["C"]),
             (.viewerFilmstrip, ["F"]), (.viewerRotateRight, ["R"]), (.viewerRotateLeft, ["Shift+R"]),
+            // The viewer's rows of the tag keys and of Remove All Tags start with no key too.
+            (.viewerTagKey1, []), (.viewerTagKey2, []), (.viewerTagKey3, []), (.viewerTagKey4, []),
+            (.viewerTagKey5, []), (.viewerRemoveAllTags, []),
             (.pageUp, ["PageUp"]), (.pageDown, ["PageDown"]),
             (.halfPageUp, ["Ctrl+U"]),
             (.halfPageDown, ["Ctrl+D"]), (.undo, ["Cmd+Z"]), (.redo, ["Cmd+Shift+Z"]), (.cut, ["Cmd+X"]),

@@ -217,8 +217,9 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 - **Dates that read the way you would say them** ("24 min ago", "Yesterday, 6:03 PM").
 - **Finder's tags** show as colored dots, and by name in a Tags column, a tooltip on the dots and the Info panel.
   The right-click menu and the File menu set the colors, and **Tags…** puts any tag in use on your Mac on the selected items or takes it off, with a check for a tag on all of them and a dash for one on some.
-- **Tag keys**: Settings → Shortcuts → Tags gives up to nine of your tags or colors a key (⌥ and a letter is enough), which puts the tag on the selected items or takes it off, one Undo a press, in every view and on the file the viewer shows; in the viewer, Show Next File After a Tag Key goes through a folder of pictures a key each.
+- **Tag keys**: Settings → Shortcuts → Tags gives up to five of your tags or colors a key (⌥ and a letter is enough), which puts the tag on the selected items or takes it off, one Undo a press, in every view and on the file the viewer shows; in the viewer, Show Next File After a Tag Key goes through a folder of pictures a key each.
   **Remove All Tags** (File menu) takes every tag off the same way, and takes a key of its own.
+  Under Viewer, each tag key and Remove All Tags can have a key of their own for the viewer, a plain letter too, which the list leaves to its filter.
 
 ## Sizes and information
 

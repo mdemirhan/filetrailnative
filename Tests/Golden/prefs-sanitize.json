@@ -6289,9 +6289,12 @@
       "changes": {}
     },
     {
-      "name": "310: a tag key's color is kept",
+      "name": "310: a tag key's color is kept; a tag saved for a sixth tag key is dropped, as there are five",
       "base": "0: empty object",
-      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"tagKeys\":{\"tagKey1\":{\"name\":\"Picks\",\"color\":2}}}}"},
+      "input": {
+        "defaultTheme": null,
+        "text": "{\"preferences\":{\"tagKeys\":{\"tagKey1\":{\"name\":\"Picks\",\"color\":2},\"tagKey6\":{\"name\":\"Rejects\",\"color\":1}}}}"
+      },
       "changes": {"preferences": {"tagKeys": {"tagKey1": {"name": "Picks", "color": 2}}}}
     },
     {

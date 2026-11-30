@@ -299,14 +299,26 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   A click opens Tags… from the row.
   The tags are read while the panel shows the items, for up to 1,000 of them, and read again when this window changes them or the folder changes;
   the home folder's Desktop, Documents and Downloads aren't read (macOS would ask, as for their dots).
-- **Tag keys put one's own tags on with a key** (the owner, 2026-11-29, `docs/plans/quick-filters.md`): nine rows of the shortcut table, Tag Key 1 to 9, each a tag and a key, as Tab View 1 to 5 are places that point at what the user chose.
+- **Tag keys put one's own tags on with a key** (the owner, 2026-11-29, `docs/plans/quick-filters.md`): five rows of the shortcut table, Tag Key 1 to 5, each a tag and a key, as Tab View 1 to 5 are places that point at what the user chose.
   Culling pictures is a key a picture, and it serves any folder.
+  **Five, not nine** (the owner, 2026-11-30): a tag saved for a sixth to ninth, or a key, is ignored when read, with nothing moved over, as the version that had nine was never public.
+  Replaced: nine tag keys, Tag Key 1 to 9 (2026-11-29 to 2026-11-30).
   - **Every tag key is empty at first**, no tag and no key, as Finder has no tag keys (the owner, 2026-11-29).
   - **They are set in Settings → Shortcuts → Tags only** (the owner, 2026-11-29: setting them from the main window is unexpected): each row a tag picker and the usual key recorder, and a note over them.
     The picker lists the tags Spotlight knows on this Mac and the seven colors, as Tags… lists them.
     Tags… and the filter bar's Tags show each tag's key on its row, and no line about Settings (the owner, 2026-11-29: help text there made the menus large and odd).
   - **A key needs ⌥, ⌃ or ⌘** (`ShortcutCommandDefinition.optionIsEnough`): a letter or a digit on its own is refused while recording, saying why, as typing it filters the list.
     ⌥ and a letter is enough for a tag key, where every other command needs ⌘ or ⌃: nothing types ⌥ and a letter into the list, and only the viewer's ⌥← and ⌥→ had ⌥ without ⌘.
+  - **Each tag key has a row of the viewer's too, with a key of its own** (the owner, 2026-11-30): under Viewer in Settings → Shortcuts, Tag Key 1 in Viewer to Tag Key 5 in Viewer, and Remove All Tags in Viewer, each a command of the table, so culling in the viewer can be a letter a picture.
+    - The tag is the slot's, chosen only under Tags: the viewer's row names it, "Tag Key 1 (Green) in Viewer", and has no picker, so the two never disagree.
+      A slot with no tag dims its viewer's row, which says where to choose one; a tag no item has says "Not in use" there as on the slot's row.
+    - Its keys are the Viewer group's: a letter or a digit on its own, with ⇧ or not, which is the viewer's only while it has the keyboard, so the list still filters by it, or a key with ⌘, ⌥ or ⌃.
+      A letter the viewer uses already (Z, J, H, E, I, C, F, R, ⇧R) is another command's, named, and moved only on Reassign; what the Tags rows refuse beyond a letter (Space, the arrows ↑ and ↓, Return, macOS's and the fixed keys) the viewer's rows refuse too.
+      Text being edited in the viewer and the find bar type the letter.
+    - It acts as the slot's own key does, on the file the viewer shows: the color row's rule, one Undo, Compare's candidate, Show Next File After a Tag Key, and the filters' rule for what they come to hide.
+      Outside the viewer it does nothing: a letter types the filter, and a key with ⌥ is kept by the window, as every command's key is.
+    - No key to begin with, as the tag keys have none.
+    - The command palette doesn't list them: its Toggle Tag entries and Remove All Tags act on the file a viewer shows already, and only the key differs.
   - **A key toggles by the color row's rule**: on every selected item, its tag comes off them all; otherwise it goes on those without it, in its color.
     A tag is its name, case aside, as in Tags….
     Each press is one Undo, named as the colors' are, and waits its turn behind a running operation, which is said;

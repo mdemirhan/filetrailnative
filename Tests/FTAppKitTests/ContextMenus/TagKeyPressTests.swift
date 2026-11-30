@@ -1,6 +1,6 @@
 // Tag keys in a window: a key puts its tag on the selection and takes it off, one Undo a press, the next item after it
-// when Settings says so or the filters come to hide what was tagged, the file a viewer shows, and the Tags menus'
-// keys and line to Settings
+// when Settings says so or the filters come to hide what was tagged, the file a viewer shows, the viewer's own keys of
+// the tag keys and of Remove All Tags, and the Tags menus' keys and line to Settings
 import AppKit
 import FTFileSystem
 import FTFoundation
@@ -306,6 +306,110 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerPagesKey(try option(3, tab)))
             await written(tab)
             #expect(read(paths[1]).isEmpty)
+            await harness.close()
+        }
+
+        // The viewer's own key of a tag key, a letter on its own, tags the file the viewer shows while it has the
+        // keyboard, as the slot's key does: one Undo, and the next file shown when the viewer's setting says so. In the
+        // list the letter is no command's: it types the filter, and nothing is tagged. Remove All Tags in Viewer takes
+        // every tag off the file shown. Text being edited keeps the letter.
+        @Test func theViewersOwnKeyTagsTheFileShownAndTheListFiltersByIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness)
+            let paths = files(tab)
+            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            setKeys(tab, selectNext: true)
+            tab.updatePreferences {
+                $0.shortcutOverrides["viewerTagKey1"] = ["G"]
+                $0.shortcutOverrides["viewerRemoveAllTags"] = ["X"]
+            }
+            let g = SettingsTestKit.letter("g", window: tab.window)
+            let x = SettingsTestKit.letter("x", window: tab.window)
+
+            // In the list: the letter types the filter, and tags nothing.
+            tab.content.select(paths: [paths[0]])
+            #expect(!tab.viewerPagesKey(g))
+            #expect(!tab.windowKeyDown(g))
+            let icons = try #require(tab.content.pane as? ItemGridPane)
+            #expect(icons.handleKeyDown(g))
+            #expect(tab.content.filter == "g")
+            await written(tab)
+            #expect(paths.allSatisfy { self.read($0).isEmpty })
+            tab.content.clearFilter()
+            #expect(tab.content.filter.isEmpty)
+
+            // In the viewer: the file shown is tagged, and the next one shown.
+            let pane = tab.activePane
+            tab.content.select(paths: [paths[0]])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.path == paths[0] && viewer.isText })
+            tab.focusPane(pane)
+            #expect(await waitUntil { viewer.hasKeyboard })
+            #expect(tab.viewerPagesKey(g))
+            #expect(await waitUntil { viewer.path == paths[1] })
+            await written(tab)
+            #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
+            #expect(read(paths[1]).isEmpty)
+            #expect(undoTitle() == "Tags of \u{201C}\(NodePath.basename(paths[0]))\u{201D}")
+            // Held down, it tags once a press.
+            #expect(tab.viewerPagesKey(SettingsTestKit.key("g", code: 5, repeat: true, window: tab.window)))
+            await written(tab)
+            #expect(read(paths[1]).isEmpty)
+            #expect(viewer.path == paths[1])
+
+            // Remove All Tags in Viewer, with moving on off: every tag comes off the file shown, which stays.
+            tab.updatePreferences { $0.selectNextAfterTagKey = false }
+            try FinderTags.write(
+                [FinderTag(name: "Work", color: nil), FinderTag(name: "Red", color: .red)], to: paths[1])
+            #expect(tab.viewerPagesKey(x))
+            await written(tab)
+            #expect(read(paths[1]).isEmpty)
+            #expect(viewer.path == paths[1])
+            #expect(undoTitle() == "Tags of \u{201C}\(NodePath.basename(paths[1]))\u{201D}")
+
+            // Text being edited types the letter: the key isn't the viewer's there.
+            viewer.setEditing(true)
+            tab.window?.makeFirstResponder(viewer.textView)
+            #expect(await waitUntil { viewer.textView.isEditable && viewer.hasKeyboard })
+            #expect(!tab.viewerPagesKey(g))
+            await written(tab)
+            #expect(read(paths[1]).isEmpty)
+            viewer.setEditing(false)
+            await harness.close()
+        }
+
+        // The viewer's key of a slot with no tag is still its own, and writes nothing; one given ⌥ and a letter acts
+        // in the viewer as a letter does, and runs nothing in the list.
+        @Test func theViewersOwnKeyOfASlotWithNoTagWritesNothing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness)
+            let paths = files(tab)
+            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            setKeys(tab)
+            tab.updatePreferences {
+                $0.shortcutOverrides["viewerTagKey3"] = ["N"]
+                $0.shortcutOverrides["viewerTagKey2"] = ["Option+P"]
+            }
+            let optionP = SettingsTestKit.letter("p", .option, window: tab.window)
+            tab.content.select(paths: [paths[0]])
+            // In the list the window keeps ⌥P, as any command's key, and tags nothing.
+            #expect(tab.windowKeyDown(optionP))
+            await written(tab)
+            #expect(read(paths[0]).isEmpty)
+
+            let pane = tab.activePane
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.path == paths[0] && viewer.isText })
+            tab.focusPane(pane)
+            #expect(await waitUntil { viewer.hasKeyboard })
+            #expect(tab.viewerPagesKey(SettingsTestKit.letter("n", window: tab.window)))
+            await written(tab)
+            #expect(read(paths[0]).isEmpty)
+            #expect(tab.viewerPagesKey(optionP))
+            await written(tab)
+            #expect(read(paths[0]) == [FinderTag(name: Self.gone.name, color: .purple)])
             await harness.close()
         }
 

@@ -791,19 +791,25 @@ extension MainWindowController {
         return panes.contains { $0.viewer?.pagesKey(event) == true }
     }
 
-    /// A tag key pressed while a viewer has the keyboard: the file it shows is tagged (`pressTagKey`), before the view
-    /// with the keyboard takes the key. Text being edited keeps ⌥ and a letter, which type a character there.
+    /// A tag key pressed while a viewer has the keyboard, or the viewer's own key of a tag key or of Remove All Tags
+    /// (Settings → Shortcuts → Viewer), which may be a letter on its own: the file it shows is tagged (`pressTagKey`),
+    /// or has its tags taken off, before the view with the keyboard takes the key. Text being edited keeps ⌥ and a
+    /// letter, and a letter on its own, which type a character there.
     private func viewerTagKey(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown, let viewer = panes.first(where: { $0.viewer?.hasKeyboard == true })?.viewer,
             let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
-            let command = windowShortcuts.shortcuts.command(pressed: pressed), TagKeys.slot(of: command) != nil
+            let command = windowShortcuts.shortcuts.viewerCommand(pressed: pressed)
         else { return false }
+        let slotCommand = TagKeys.slotCommand(of: command)
+        guard slotCommand != nil || command == .viewerRemoveAllTags else { return false }
         if let text = viewer.view.window?.firstResponder as? NSTextView, text.isEditable,
             event.modifierFlags.intersection([.command, .control]).isEmpty
         {
             return false
         }
-        if !event.isARepeat { pressTagKey(command) }
+        if !event.isARepeat {
+            if let slotCommand { pressTagKey(slotCommand) } else { removeAllTagsByKey() }
+        }
         return true
     }
 

@@ -1,14 +1,14 @@
-// The tag keys: their places in the table, the keys they take, the tags they keep, where the selection goes after one,
-// and how the palette and Settings → Shortcuts name them
+// The tag keys: their places in the table and their rows of the viewer's, the keys they take, the tags they keep,
+// where the selection goes after one, and how the palette and Settings → Shortcuts name them
 import Foundation
 import Testing
 
 @testable import FTFoundation
 
 struct TagKeysTests {
-    // Nine places, Tag Key 1 to 9, in the Tags group, with no key to begin with.
-    @Test func theTableHasNineTagKeysWithoutKeys() {
-        #expect(TagKeys.slotCommands.count == 9)
+    // Five places, Tag Key 1 to 5, in the Tags group, with no key to begin with; a sixth to ninth is no command.
+    @Test func theTableHasFiveTagKeysWithoutKeys() {
+        #expect(TagKeys.slotCommands.count == 5)
         for (index, command) in TagKeys.slotCommands.enumerated() {
             let definition = ShortcutCommands.definition(command)
             #expect(definition.label == "Tag Key \(index + 1)")
@@ -19,9 +19,98 @@ struct TagKeysTests {
             #expect(TagKeys.slot(of: command) == index)
         }
         #expect(TagKeys.slot(of: .editTags) == nil)
-        // Remove All Tags, beside them, takes ⌥ and a letter too.
-        #expect(ShortcutCommands.all.filter(\.optionIsEnough).map(\.id) == [.removeAllTags] + TagKeys.slotCommands)
+        for name in ["tagKey6", "tagKey7", "tagKey8", "tagKey9"] {
+            #expect(ShortcutCommandID(rawValue: name) == nil)
+        }
+        // Remove All Tags, beside them, takes ⌥ and a letter too, and so do the viewer's rows of them all.
+        #expect(
+            ShortcutCommands.all.filter(\.optionIsEnough).map(\.id)
+                == [.removeAllTags] + TagKeys.slotCommands + TagKeys.viewerCommands + [.viewerRemoveAllTags])
         #expect(ShortcutGroup.tags.label == "Tags")
+    }
+
+    // Each tag key has a row under Viewer, Tag Key 1 in Viewer to Tag Key 5 in Viewer, and Remove All Tags one too,
+    // with no key to begin with and no menu item. A viewer's row puts on its slot's tag: it has none of its own.
+    @Test func eachTagKeyHasARowInTheViewer() {
+        #expect(TagKeys.viewerCommands.count == TagKeys.slotCommands.count)
+        for (index, command) in TagKeys.viewerCommands.enumerated() {
+            let definition = ShortcutCommands.definition(command)
+            #expect(definition.label == "Tag Key \(index + 1) in Viewer")
+            #expect(definition.group == .viewer)
+            #expect(definition.defaults.isEmpty)
+            #expect(definition.menuPath == nil)
+            #expect(TagKeys.viewerSlot(of: command) == index)
+            #expect(TagKeys.slot(of: command) == nil)
+            #expect(TagKeys.slotCommand(of: command) == TagKeys.slotCommands[index])
+            #expect(TagKeys.slotCommand(of: TagKeys.slotCommands[index]) == TagKeys.slotCommands[index])
+        }
+        let remove = ShortcutCommands.definition(.viewerRemoveAllTags)
+        #expect(remove.label == "Remove All Tags in Viewer" && remove.group == .viewer && remove.defaults.isEmpty)
+        #expect(TagKeys.slotCommand(of: .viewerRemoveAllTags) == nil)
+        #expect(TagKeys.viewerSlot(of: .tagKey1) == nil)
+
+        let green = TagKeyTag(name: "Green", color: 2)
+        let tags: TagKeyTags = ["tagKey2": green]
+        #expect(TagKeys.tag(of: .viewerTagKey2, in: tags) == green)
+        #expect(TagKeys.tag(of: .viewerTagKey1, in: tags) == nil)
+        #expect(TagKeys.tag(of: .viewerRemoveAllTags, in: tags) == nil)
+        #expect(TagKeys.viewerLabel(of: .viewerTagKey2, in: tags) == "Tag Key 2 (Green) in Viewer")
+        #expect(TagKeys.viewerLabel(of: .viewerTagKey1, in: tags) == "Tag Key 1 in Viewer")
+        #expect(TagKeys.viewerLabel(of: .viewerRemoveAllTags, in: tags) == nil)
+        #expect(TagKeys.viewerLabel(of: .tagKey2, in: tags) == nil)
+        #expect(TagKeys.names(tags) == [.tagKey2: "Green", .viewerTagKey2: "Green"])
+    }
+
+    // A viewer's row takes what the viewer's commands take: a letter or a digit on its own, with ⇧ or not, and a key
+    // with ⌥, ⌃ or ⌘. A letter the viewer uses already is another command's; what the Tags rows refuse beyond a
+    // letter, the viewer's rows refuse too.
+    @Test func aViewerRowTakesALetterOnItsOwn() {
+        let none = ShortcutCommands.defaultBindings
+        for command in TagKeys.viewerCommands + [.viewerRemoveAllTags] {
+            for key in ["G", "1", "Shift+G", "Option+G", "Ctrl+G", "Cmd+Shift+J"] {
+                #expect(ShortcutCommands.checkAssignment(none, command, key) == .ok, "\(command): \(key)")
+            }
+        }
+        // The Tags rows refuse the letter on its own.
+        #expect(ShortcutCommands.checkAssignment(none, .tagKey1, "G") == .refused(.needsCommandOrControl))
+        // The viewer's letters are taken, by the command that has them.
+        let taken: [(String, ShortcutCommandID)] = [
+            ("Z", .viewerZoom), ("J", .viewerRawPreview), ("H", .viewerHistogram), ("E", .viewerExposureWarnings),
+            ("I", .viewerInfo), ("C", .viewerCompare), ("F", .viewerFilmstrip), ("R", .viewerRotateRight),
+            ("Shift+R", .viewerRotateLeft), ("Right", .nextViewerFile),
+        ]
+        for (key, other) in taken {
+            #expect(ShortcutCommands.checkAssignment(none, .viewerTagKey1, key) == .conflict(other), "\(key)")
+        }
+        // As for the Tags rows: Space and ↑ are refused, macOS's and the fixed keys stay theirs, and a key another
+        // command has is a conflict.
+        #expect(ShortcutCommands.checkAssignment(none, .viewerTagKey1, "Space") == .refused(.needsCommandOrControl))
+        #expect(ShortcutCommands.checkAssignment(none, .viewerTagKey1, "Up") == .refused(.needsModifier))
+        #expect(ShortcutCommands.checkAssignment(none, .viewerTagKey1, "Cmd+Q") == .refused(.fixedCommand(.quit)))
+        #expect(ShortcutCommands.checkAssignment(none, .viewerTagKey1, "Cmd+Tab") == .refused(.macOS))
+        #expect(ShortcutCommands.checkAssignment(none, .viewerTagKey1, "Cmd+T") == .conflict(.newTab))
+        for key in ["Space", "Up", "Cmd+Q", "Cmd+Tab", "Cmd+T"] {
+            #expect(
+                ShortcutCommands.checkAssignment(none, .viewerTagKey1, key)
+                    == ShortcutCommands.checkAssignment(none, .tagKey1, key), "\(key)")
+        }
+        #expect(
+            ShortcutSettingsText.refusal(.needsModifier, "Up", for: .viewerTagKey1)
+                == "The viewer moves within a file with \(ShortcutLabels.format("Up")). Add ⌘, ⌃ or ⌥ to use it as a "
+                + "shortcut.")
+
+        // Saved: a letter is the viewer's alone, so the list still filters by it; a key with ⌥ is the window's, which
+        // runs nothing with it in the list. A key saved for a tag key past the fifth is dropped.
+        let resolved = ShortcutCommands.resolve([
+            "viewerTagKey1": ["G"], "viewerRemoveAllTags": ["X"], "viewerTagKey2": ["Option+P"],
+            "tagKey7": ["Option+7"],
+        ])
+        #expect(resolved.command(pressed: "G") == nil)
+        #expect(resolved.viewerCommand(pressed: "G") == .viewerTagKey1)
+        #expect(resolved.viewerCommand(pressed: "X") == .viewerRemoveAllTags)
+        #expect(resolved.command(pressed: "Option+P") == .viewerTagKey2)
+        #expect(resolved.viewerCommand(pressed: "Option+7") == nil)
+        #expect(ShortcutCommands.sanitizeOverrides(.object(["tagKey7": .array([.string("Option+7")])])).isEmpty)
     }
 
     // ⌥ and a letter or a digit is enough of a key for a tag key, not for another command; a key on its own, or with ⇧
@@ -70,26 +159,37 @@ struct TagKeysTests {
         #expect(ShortcutSettingsText.groupNote(.files) == nil)
     }
 
-    // The search of Settings → Shortcuts finds a tag key by its tag.
+    // The search of Settings → Shortcuts finds a tag key by its tag, and its row in the viewer.
     @Test func settingsFindsATagKeyByItsTag() {
         var model = ShortcutSettingsModel(overrides: [:])
-        model.tagNames = [.tagKey4: "Portfolio"]
+        model.tagNames = TagKeys.names(["tagKey4": TagKeyTag(name: "Portfolio", color: 0)])
         model.query = "portf"
-        #expect(model.groups.map(\.group) == [.tags])
-        #expect(model.groups.first?.commands.map(\.id) == [.tagKey4])
+        #expect(model.groups.map(\.group) == [.tags, .viewer])
+        #expect(model.groups.map { $0.commands.map(\.id) } == [[.tagKey4], [.viewerTagKey4]])
         model.query = "tag key"
-        #expect(model.groups.first?.commands.count == 9)
+        #expect(model.groups.map(\.group) == [.tags, .viewer])
+        #expect(model.groups.map(\.commands.count) == [5, 5])
+        // The viewer's rows say where their tag is chosen, and how a letter on its own acts.
+        #expect(ShortcutSettingsText.viewerNoTag(.tagKey3) == "No tag: choose one for Tag Key 3 under Tags.")
+        for command in TagKeys.viewerCommands + [.viewerRemoveAllTags] {
+            #expect(
+                ShortcutSettingsText.hint(command, returnKeyAction: .rename)
+                    == ShortcutSettingsText.hint(.viewerZoom, returnKeyAction: .rename))
+        }
     }
 
-    // A tag key is kept by its command with its name and color; what isn't a tag key, has no name or a color that
-    // isn't Finder's is dropped or made none.
+    // A tag key is kept by its command with its name and color; what isn't a tag key (a sixth to ninth, as there are
+    // five, or a viewer's row, which has its slot's), has no name or a color that isn't Finder's is dropped or made
+    // none.
     @Test func savedTagsAreReadAsTheAppUsesThem() throws {
         let node = try JSONNode.parse(
             Data(
                 """
                 {"tagKey1": {"name": "Green", "color": 2}, "tagKey2": {"name": "Print"},
                  "tagKey3": {"name": "Odd", "color": 12}, "tagKey4": {"name": "  ", "color": 1},
-                 "tagKey5": {"color": 3}, "tagKey6": "Red", "tagKey10": {"name": "Gone", "color": 1}}
+                 "tagKey5": {"color": 3}, "tagKey6": {"name": "Rejects", "color": 1},
+                 "tagKey9": {"name": "Maybe", "color": 4}, "tagKey10": {"name": "Gone", "color": 1},
+                 "viewerTagKey1": {"name": "Viewer", "color": 2}}
                 """.utf8))
         #expect(
             TagKeys.sanitize(node) == [
@@ -154,6 +254,16 @@ struct TagKeysTests {
         #expect(entries.first { $0.id == "tagKey5" }?.title == "Toggle Tag: Print")
         #expect(entries.first { $0.id == "tagKey5" }?.keys == [])
         #expect(!entries.contains { $0.id == "tagKey1" })
+        // The viewer's rows aren't listed, with a key or not: the entries above act on the file a viewer shows.
+        bindings[.viewerTagKey2] = ["G"]
+        bindings[.viewerRemoveAllTags] = ["X"]
+        let withViewerKeys = CommandPalette.entries(bindings: bindings, states: states, tagKeys: tags)
+        for command in TagKeys.viewerCommands + [.viewerRemoveAllTags] {
+            #expect(CommandPalette.run(of: command) == nil)
+            #expect(CommandPalette.excludedCommands.contains(command))
+            #expect(!withViewerKeys.contains { $0.id == command.rawValue })
+        }
+        #expect(withViewerKeys.filter { $0.group == .tags }.map(\.id) == ["tagKey2", "tagKey5"])
         #expect(CommandPalette.entries(bindings: bindings, states: states).allSatisfy { $0.group != .tags })
         // Dimmed where Remove All Tags is; on where only Tags… is dimmed (a file the viewer shows in place).
         var locked = ApplicationMenuState.initial
@@ -168,11 +278,16 @@ struct TagKeysTests {
         #expect(shown.first { $0.id == "tagKey2" }?.enabled == true)
     }
 
-    // Help has a line for each tag key, shown once it has a key, and the topic says what they do.
+    // Help has a line for each tag key and each of the viewer's rows, shown once it has a key, and the topic says what
+    // they do.
     @Test func helpNamesTheTagKeys() {
-        for command in TagKeys.slotCommands {
-            #expect(HelpContent.line(of: command) != nil)
+        for command in TagKeys.slotCommands + TagKeys.viewerCommands + [.viewerRemoveAllTags] {
+            #expect(HelpContent.line(of: command) != nil, "\(command)")
         }
+        #expect(
+            HelpContent.line(of: .viewerTagKey2)
+                == "Put the second tag key’s tag on the file the viewer shows, or take it off")
+        #expect(HelpContent.line(of: .viewerRemoveAllTags) == "Take every tag off the file the viewer shows")
         var bindings = ShortcutCommands.defaultBindings
         bindings[.tagKey1] = ["Option+1"]
         let display = ShortcutDisplay(
@@ -181,6 +296,8 @@ struct TagKeysTests {
         #expect(HelpContent.listShortcuts(display).contains { $0.shortcut == "Option+1" })
         #expect(!HelpContent.listShortcuts().contains { $0.description.contains("tag key") })
         let rows = HelpContent.topic(.files).sections.flatMap(\.rows)
-        #expect(rows.contains { $0.label == "Tag keys" && $0.description.contains("Settings → Shortcuts → Tags") })
+        #expect(
+            rows.contains { $0.label == "Tag keys" && $0.description.contains("Settings → Shortcuts → Tags has five") })
+        #expect(rows.contains { $0.label == "Tag keys" && $0.description.contains("Under Viewer") })
     }
 }

@@ -41,13 +41,20 @@ public enum ShortcutSettingsText {
         "These are the same in every Mac app or shared with text fields, so they can’t be changed."
     public static let tagsGroupNote =
         "Each tag key puts its tag on the selected items, or takes it off when they all have it. A key needs ⌥, ⌃ "
-        + "or ⌘: plain letters start the filter. The tags listed are those in use on this Mac and the seven colors."
+        + "or ⌘: plain letters start the filter. The tags listed are those in use on this Mac and the seven colors. "
+        + "Under Viewer, each can have a key of its own for the file the viewer shows."
     /// The setting under the tag keys, and what it does.
     /// Under a tag key whose tag no item on this Mac has any more: its key still puts it on, in the color it was
     /// chosen in.
     public static let tagNotInUse = "Not in use"
     /// The tag picker's choice of none.
     public static let noTag = "None"
+
+    /// Under a viewer's row of a tag key whose slot has no tag: where it is chosen.
+    public static func viewerNoTag(_ slotCommand: ShortcutCommandID) -> String {
+        "No tag: choose one for \(label(slotCommand)) under Tags."
+    }
+
     public static let searchPlaceholder = "Search commands or keys"
 
     /// And Rename's while Return renames.
@@ -63,7 +70,8 @@ public enum ShortcutSettingsText {
         case .duplicatePane: "Opens a copy of this pane beside it, in place of the other pane if there is one."
         case .nextViewerFile, .previousViewerFile: "Text being edited keeps the arrows for its caret."
         case .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerNavigator,
-            .viewerCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft:
+            .viewerCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft, .viewerTagKey1, .viewerTagKey2,
+            .viewerTagKey3, .viewerTagKey4, .viewerTagKey5, .viewerRemoveAllTags:
             "A letter on its own is the viewer’s only while it has the keyboard; the list still filters by it."
         default: nil
         }

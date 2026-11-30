@@ -117,10 +117,6 @@
           "tagKey3": [],
           "tagKey4": [],
           "tagKey5": [],
-          "tagKey6": [],
-          "tagKey7": [],
-          "tagKey8": [],
-          "tagKey9": [],
           "focusFileSearch": ["Cmd+F"],
           "showLastSearchResults": [],
           "advancedSearch": ["Cmd+Option+F"],
@@ -206,6 +202,12 @@
           "viewerFilmstrip": ["F"],
           "viewerRotateRight": ["R"],
           "viewerRotateLeft": ["Shift+R"],
+          "viewerTagKey1": [],
+          "viewerTagKey2": [],
+          "viewerTagKey3": [],
+          "viewerTagKey4": [],
+          "viewerTagKey5": [],
+          "viewerRemoveAllTags": [],
           "deselectAll": ["Cmd+Option+A"],
           "invertSelection": [],
           "newFolderWithSelection": ["Ctrl+Cmd+N"],
@@ -3716,9 +3718,9 @@
       }
     },
     {
-      "name": "29: a tag key takes Option and a letter",
+      "name": "29: a tag key takes Option and a letter; a key saved for a tag key past the fifth is ignored",
       "input": {
-        "overrides": {"tagKey1": ["Option+G"], "newTab": ["Option+H"]},
+        "overrides": {"tagKey1": ["Option+G"], "newTab": ["Option+H"], "tagKey9": ["Option+9"]},
         "probes": [],
         "assignments": [
           {"id": "tagKey2", "shortcut": "Option+1", "slot": 0},
@@ -3771,6 +3773,146 @@
             "assigned": {"tagKey1": ["Option+G"], "newTab": ["Option+1"]},
             "removed": {"tagKey1": ["Option+G"], "newTab": []},
             "reset": {"tagKey1": ["Option+G"]},
+            "takenFrom": [],
+            "menuShortcut": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "30: the viewer's row of a tag key takes a letter on its own, and keys the viewer and the Tags rows refuse",
+      "input": {
+        "overrides": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"], "viewerTagKey4": ["Down"]},
+        "probes": [],
+        "assignments": [
+          {"id": "viewerTagKey3", "shortcut": "Z", "slot": 0},
+          {"id": "viewerTagKey3", "shortcut": "Shift+Z", "slot": 0},
+          {"id": "viewerTagKey3", "shortcut": "Space", "slot": 0},
+          {"id": "viewerTagKey3", "shortcut": "Up", "slot": 0},
+          {"id": "viewerTagKey3", "shortcut": "Option+P", "slot": 0},
+          {"id": "tagKey3", "shortcut": "G", "slot": 0},
+          {"id": "viewerTagKey5", "shortcut": "G", "slot": 0},
+          {"id": "viewerTagKey1", "shortcut": "G", "slot": 0}
+        ],
+        "events": []
+      },
+      "changes": {
+        "bindings": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+        "commandByShortcut": {"$insert": [[null, ["Option+P", "viewerTagKey2"]]]},
+        "viewerCommandByShortcut": {
+          "$insert": [[null, ["G", "viewerTagKey1"]], [["G", "viewerTagKey1"], ["X", "viewerRemoveAllTags"]]]
+        },
+        "sanitized": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+        "assignments": [
+          {
+            "id": "viewerTagKey3",
+            "shortcut": "Z",
+            "slot": 0,
+            "status": "conflict",
+            "refusal": null,
+            "command": "viewerZoom",
+            "customized": false,
+            "assigned": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"], "viewerZoom": [], "viewerTagKey3": ["Z"]},
+            "removed": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "reset": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "takenFrom": [],
+            "menuShortcut": null
+          },
+          {
+            "id": "viewerTagKey3",
+            "shortcut": "Shift+Z",
+            "slot": 0,
+            "status": "ok",
+            "refusal": null,
+            "command": null,
+            "customized": false,
+            "assigned": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"], "viewerTagKey3": ["Shift+Z"]},
+            "removed": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "reset": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "takenFrom": [],
+            "menuShortcut": null
+          },
+          {
+            "id": "viewerTagKey3",
+            "shortcut": "Space",
+            "slot": 0,
+            "status": "refused",
+            "refusal": {"reason": "needsCommandOrControl", "command": null},
+            "command": null,
+            "customized": false,
+            "assigned": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"], "viewFile": ["Cmd+Shift+E"], "viewerTagKey3": ["Space"]},
+            "removed": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "reset": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "takenFrom": [],
+            "menuShortcut": null
+          },
+          {
+            "id": "viewerTagKey3",
+            "shortcut": "Up",
+            "slot": 0,
+            "status": "refused",
+            "refusal": {"reason": "needsModifier", "command": null},
+            "command": null,
+            "customized": false,
+            "assigned": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"], "viewerTagKey3": ["Up"]},
+            "removed": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "reset": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "takenFrom": [],
+            "menuShortcut": null
+          },
+          {
+            "id": "viewerTagKey3",
+            "shortcut": "Option+P",
+            "slot": 0,
+            "status": "conflict",
+            "refusal": null,
+            "command": "viewerTagKey2",
+            "customized": false,
+            "assigned": {"viewerTagKey1": ["G"], "viewerRemoveAllTags": ["X"], "viewerTagKey3": ["Option+P"]},
+            "removed": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "reset": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "takenFrom": [],
+            "menuShortcut": null
+          },
+          {
+            "id": "tagKey3",
+            "shortcut": "G",
+            "slot": 0,
+            "status": "refused",
+            "refusal": {"reason": "needsCommandOrControl", "command": null},
+            "command": null,
+            "customized": false,
+            "assigned": {"viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"], "tagKey3": ["G"]},
+            "removed": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "reset": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "takenFrom": [],
+            "menuShortcut": null
+          },
+          {
+            "id": "viewerTagKey5",
+            "shortcut": "G",
+            "slot": 0,
+            "status": "conflict",
+            "refusal": null,
+            "command": "viewerTagKey1",
+            "customized": false,
+            "assigned": {"viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"], "viewerTagKey5": ["G"]},
+            "removed": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "reset": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "takenFrom": [],
+            "menuShortcut": null
+          },
+          {
+            "id": "viewerTagKey1",
+            "shortcut": "G",
+            "slot": 0,
+            "status": "unchanged",
+            "refusal": null,
+            "command": null,
+            "customized": true,
+            "assigned": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "removed": {"viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "reset": {"viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
             "takenFrom": [],
             "menuShortcut": null
           }

@@ -137,7 +137,7 @@ struct ShortcutGoldenTests {
 
     @Test func keysAreResolvedAsTheGoldenFileSays() throws {
         let cases: [GoldenCase<Input, Output>] = try GoldenChanges.load(suite: "shortcut-resolution")
-        #expect(cases.count == 31)
+        #expect(cases.count == 32)
         Golden.expectMatches(cases) { Self.run($0) }
     }
 

@@ -108,8 +108,11 @@ public enum CommandPalette {
         .openWindowView1, .openWindowView2, .openWindowView3, .openWindowView4, .openWindowView5,
         .openWindowView1InThisWindow, .openWindowView2InThisWindow, .openWindowView3InThisWindow,
         .openWindowView4InThisWindow, .openWindowView5InThisWindow,
-        // Tag Key 1 to 9: the palette lists each that has a tag by its tag's name instead.
-        .tagKey1, .tagKey2, .tagKey3, .tagKey4, .tagKey5, .tagKey6, .tagKey7, .tagKey8, .tagKey9,
+        // Tag Key 1 to 5: the palette lists each that has a tag by its tag's name instead.
+        .tagKey1, .tagKey2, .tagKey3, .tagKey4, .tagKey5,
+        // The viewer's rows of the tag keys and of Remove All Tags: only their keys differ. Run over a viewer, the
+        // palette's Toggle Tag entries and Remove All Tags act on the file it shows already.
+        .viewerTagKey1, .viewerTagKey2, .viewerTagKey3, .viewerTagKey4, .viewerTagKey5, .viewerRemoveAllTags,
     ]
 
     /// Menu items with no row in the table that the palette leaves out: Services is the system's own submenu of other

@@ -135,10 +135,6 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case tagKey3
     case tagKey4
     case tagKey5
-    case tagKey6
-    case tagKey7
-    case tagKey8
-    case tagKey9
     case focusFileSearch
     case showLastSearchResults
     case advancedSearch
@@ -228,6 +224,12 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerFilmstrip
     case viewerRotateRight
     case viewerRotateLeft
+    case viewerTagKey1
+    case viewerTagKey2
+    case viewerTagKey3
+    case viewerTagKey4
+    case viewerTagKey5
+    case viewerRemoveAllTags
     case undo
     case redo
     case cut
@@ -530,17 +532,13 @@ extension ShortcutCommands {
             id: .removeAllTags, label: "Remove All Tags", group: .files, defaults: [],
             menuPath: "File > Remove All Tags",
             optionIsEnough: true),
-        // Nine places for the user's own tags, each put on and taken off by its key (Settings → Shortcuts → Tags): no
+        // Five places for the user's own tags, each put on and taken off by its key (Settings → Shortcuts → Tags): no
         // tag and no key to begin with, as Finder has no tag keys. ⌥ with a letter is enough for them.
         ShortcutCommandDefinition(id: .tagKey1, label: "Tag Key 1", group: .tags, defaults: [], optionIsEnough: true),
         ShortcutCommandDefinition(id: .tagKey2, label: "Tag Key 2", group: .tags, defaults: [], optionIsEnough: true),
         ShortcutCommandDefinition(id: .tagKey3, label: "Tag Key 3", group: .tags, defaults: [], optionIsEnough: true),
         ShortcutCommandDefinition(id: .tagKey4, label: "Tag Key 4", group: .tags, defaults: [], optionIsEnough: true),
         ShortcutCommandDefinition(id: .tagKey5, label: "Tag Key 5", group: .tags, defaults: [], optionIsEnough: true),
-        ShortcutCommandDefinition(id: .tagKey6, label: "Tag Key 6", group: .tags, defaults: [], optionIsEnough: true),
-        ShortcutCommandDefinition(id: .tagKey7, label: "Tag Key 7", group: .tags, defaults: [], optionIsEnough: true),
-        ShortcutCommandDefinition(id: .tagKey8, label: "Tag Key 8", group: .tags, defaults: [], optionIsEnough: true),
-        ShortcutCommandDefinition(id: .tagKey9, label: "Tag Key 9", group: .tags, defaults: [], optionIsEnough: true),
         ShortcutCommandDefinition(
             id: .focusFileSearch, label: "Find Files…", group: .search, defaults: ["Cmd+F"],
             menuPath: "Edit > Find Files…"),
@@ -785,6 +783,21 @@ extension ShortcutCommands {
         // ⌘R is Refresh, so Preview's rotate keys can't be used.
         ShortcutCommandDefinition(id: .viewerRotateRight, label: "Rotate Right", group: .viewer, defaults: ["R"]),
         ShortcutCommandDefinition(id: .viewerRotateLeft, label: "Rotate Left", group: .viewer, defaults: ["Shift+R"]),
+        // Each tag key, and Remove All Tags, with a key of its own in the viewer: the slot's tag, chosen under Tags, and
+        // a key that may be a letter on its own, as the viewer never filters. No key to begin with.
+        ShortcutCommandDefinition(
+            id: .viewerTagKey1, label: "Tag Key 1 in Viewer", group: .viewer, defaults: [], optionIsEnough: true),
+        ShortcutCommandDefinition(
+            id: .viewerTagKey2, label: "Tag Key 2 in Viewer", group: .viewer, defaults: [], optionIsEnough: true),
+        ShortcutCommandDefinition(
+            id: .viewerTagKey3, label: "Tag Key 3 in Viewer", group: .viewer, defaults: [], optionIsEnough: true),
+        ShortcutCommandDefinition(
+            id: .viewerTagKey4, label: "Tag Key 4 in Viewer", group: .viewer, defaults: [], optionIsEnough: true),
+        ShortcutCommandDefinition(
+            id: .viewerTagKey5, label: "Tag Key 5 in Viewer", group: .viewer, defaults: [], optionIsEnough: true),
+        ShortcutCommandDefinition(
+            id: .viewerRemoveAllTags, label: "Remove All Tags in Viewer", group: .viewer, defaults: [],
+            optionIsEnough: true),
         ShortcutCommandDefinition(id: .undo, label: "Undo", group: .standard, defaults: ["Cmd+Z"], fixed: true),
         ShortcutCommandDefinition(id: .redo, label: "Redo", group: .standard, defaults: ["Cmd+Shift+Z"], fixed: true),
         ShortcutCommandDefinition(id: .cut, label: "Cut", group: .standard, defaults: ["Cmd+X"], fixed: true),

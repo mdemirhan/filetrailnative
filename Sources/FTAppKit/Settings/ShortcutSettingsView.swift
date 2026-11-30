@@ -193,7 +193,9 @@ final class ShortcutSlotView: TextControl {
 }
 
 /// A command's row: its label (and hint), Restore Default when it differs from the default, its keys, and the note
-/// under it. A tag key's row has its tag's picker after the label, and says under it when no item has that tag.
+/// under it. A tag key's row has its tag's picker after the label, and says under it when no item has that tag. A
+/// viewer's row of a tag key names its slot's tag in its label, and is dimmed, saying where to choose one, while the
+/// slot has none.
 final class ShortcutRowView: ThemedView {
     let command: ShortcutCommandDefinition
     let labelText: ThemedText
@@ -264,9 +266,22 @@ final class ShortcutRowView: ThemedView {
         if let hintText { addSubview(hintText) }
     }
 
+    /// The label is dimmed: a viewer's row of a tag key whose slot has no tag.
+    private(set) var labelDimmed = false
+
+    /// A viewer's row of a tag key: its label as `TagKeys.viewerLabel` gives it, dimmed while the slot has no tag.
+    func showSlotTag(label text: String, dimmed: Bool) {
+        guard text != labelText.stringValue || dimmed != labelDimmed else { return }
+        let style = SettingsStyle.style(DesignTokens.typeScale.body) {
+            dimmed ? $0.palette.textTertiary : $0.palette.textPrimary
+        }
+        labelDimmed = dimmed
+        labelText.content = { style.string(text, $0) }
+    }
+
     /// The width of a tag key's label, the same for each so their pickers line up.
     private static var tagLabelColumn: CGFloat {
-        ceil(SettingsGlyph.textWidth("Tag Key 8", ThemeFonts.sans(DesignTokens.typeScale.body)))
+        ceil(SettingsGlyph.textWidth("Tag Key 5", ThemeFonts.sans(DesignTokens.typeScale.body)))
     }
 
     /// Only a customized row has the button, and hidden it is no stop for Tab.
@@ -695,6 +710,10 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         for group in groups {
             for row in group.rows {
                 row.update(model: model)
+                if let label = TagKeys.viewerLabel(of: row.command.id, in: tagKeys) {
+                    showSlotTag(on: row, label: label)
+                    continue
+                }
                 guard let picker = row.tagPicker else { continue }
                 let tag = TagKeys.tag(of: row.command.id, in: tagKeys)
                 picker.update(choices: choices, tag: tag)
@@ -745,11 +764,24 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     }
 
     private static func tagNames(_ tags: TagKeyTags) -> [ShortcutCommandID: String] {
-        var names: [ShortcutCommandID: String] = [:]
-        for command in TagKeys.slotCommands {
-            if let tag = TagKeys.tag(of: command, in: tags) { names[command] = tag.name }
+        TagKeys.names(tags)
+    }
+
+    /// A viewer's row of a tag key: its slot's tag in its label, and under it "Not in use" as under the slot's own
+    /// row; with no tag, dimmed, and where to choose one.
+    private func showSlotTag(on row: ShortcutRowView, label: String) {
+        let id = row.command.id
+        let tag = TagKeys.tag(of: id, in: tagKeys)
+        row.showSlotTag(label: label, dimmed: tag == nil)
+        let hint: String?
+        if tag == nil, let slot = TagKeys.slotCommand(of: id) {
+            hint = ShortcutSettingsText.viewerNoTag(slot)
+        } else if let tag, tagsInUseKnown, !TagKeyChoices.isInUse(tag, inUse: tagsInUse) {
+            hint = ShortcutSettingsText.tagNotInUse
+        } else {
+            hint = ShortcutSettingsText.hint(id, returnKeyAction: returnKeyAction)
         }
-        return names
+        row.setHint(hint)
     }
 
     // MARK: What the rows ask
