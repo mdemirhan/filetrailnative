@@ -407,6 +407,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return [pdfView, quickLook, pictures.stage, mediaView].contains { responder.isDescendant(of: $0) }
     }
 
+    /// Whether Copy copies what is selected in the file shown rather than the file: the keyboard in a PDF, a movie or
+    /// Quick Look's preview. Over a picture Copy copies the file, as Cut does; Copy Image copies its pixels.
+    var copiesWhatIsSelected: Bool {
+        guard let responder = view.window?.firstResponder as? NSView else { return false }
+        return [pdfView, quickLook, mediaView].contains { responder.isDescendant(of: $0) }
+    }
+
     /// What takes the keyboard when the pane is focused: the text or its Preview while it shows, a PDF, Quick Look's
     /// preview, else the viewer itself, so Esc and Tab still reach it over a picture or a message.
     var keyboardView: NSView {

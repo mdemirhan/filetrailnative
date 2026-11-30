@@ -1,5 +1,6 @@
 import AppKit
 import FTFoundation
+import FTFileSystem
 import Foundation
 import PDFKit
 import Testing
@@ -1672,6 +1673,42 @@ extension ExplorerWindowlessTests {
                     bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
                     hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
             try #require(rep.representation(using: .png, properties: [:])).write(to: url)
+        }
+
+        /// Over a picture, Copy takes the file shown, as Cut does, not the picture's pixels; Add to Copied, Add to Cut
+        /// and Remove from Clipboard act on it too, never on the list's selection under it.
+        @Test func overAPictureCopyAndTheClipboardsOwnTakeTheFileShown() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try writePNG(width: 400, height: 300, to: harness.folder.appending("p.png"))
+            try writePNG(width: 40, height: 30, to: harness.folder.appending("q.png"))
+            let tab = try await tabWithFiles(harness)
+            let operations = AppWriteOperations(
+                userData: harness.folder.url, directoryService: DirectoryService(), windows: harness.windows,
+                trash: .standIn, emptyTrash: { (true, nil) }, log: { _ in })
+            defer { withExtendedLifetime(operations) {} }
+            let pane = tab.activePane
+            let shown = real(harness, "p.png")
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "q.png")) != nil })
+            select(shown, in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.imageView.image != nil })
+            #expect(viewer.keyboardInPages && !viewer.copiesWhatIsSelected)
+            let clipboard = tab.services.clipboard
+            tab.perform(.editCopy)
+            #expect(clipboard.contents.sourcePaths == [shown])
+            #expect(tab.canPerform(.removeFromClipboard))
+            tab.perform(.removeFromClipboard)
+            #expect(clipboard.contents.sourcePaths.isEmpty)
+            #expect(tab.canPerform(.addToCopied) && tab.canPerform(.addToCut))
+            tab.perform(.addToCopied)
+            #expect(clipboard.contents.sourcePaths == [shown])
+            // Stepped on, Add to Copied adds the next file shown.
+            tab.stepFile(by: 1)
+            #expect(await waitUntil { viewer.imageView.pixelSize.width == 40 })
+            tab.perform(.addToCopied)
+            #expect(Set(clipboard.contents.sourcePaths) == [shown, real(harness, "q.png")])
         }
 
         /// A picture opens fitted and never enlarged; it zooms, shows at its actual size (its pixels as points) and

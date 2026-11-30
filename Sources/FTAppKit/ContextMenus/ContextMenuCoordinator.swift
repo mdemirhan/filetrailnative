@@ -134,12 +134,15 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         return session.adding(to: own)
     }
 
-    /// The keys a menu over the file shown shows: those the window would run now, as the viewer has the keyboard,
-    /// so ⌘C, which copies what the viewer shows, isn't beside Copy; and R and ⇧R, the viewer's own.
+    /// The keys a menu over the file shown shows: those the window would run now, as the viewer has the keyboard;
+    /// ⌘C beside Copy over a picture, where it copies the file (text, a PDF or a movie copy what is selected in
+    /// them); and R and ⇧R, the viewer's own.
     private func viewerKeys() -> (ShortcutCommandID) -> Bool {
         let canRun = tab.commandAvailability()
+        let copiesFile = tab.activePane.viewer.map { $0.shownBodyIsPicture && $0.targetPath != nil } ?? false
         return { command in
             if command == .viewerRotateLeft || command == .viewerRotateRight { return true }
+            if command == .copy { return copiesFile }
             return AppCommand(rawValue: command.rawValue).map(canRun) ?? false
         }
     }

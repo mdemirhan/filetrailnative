@@ -432,6 +432,13 @@ public enum CommandAvailability {
     }
 
     public static func canRun(_ command: AppCommand, _ context: CommandAvailabilityContext) -> Bool {
+        // While a pane shows a file, the clipboard's own act on it, as Cut and Copy do: never on the list's selection
+        // out of sight under it.
+        if context.paneShowsFile, context.shortcutContext.focusedPane != .tree,
+            command == .addToCopied || command == .addToCut || command == .removeFromClipboard
+        {
+            return context.fileShownCanOpen && (command != .removeFromClipboard || context.selectionOnClipboard)
+        }
         // The clipboard's own: each runs where the command it is a kind of runs, as the window takes it for that one.
         switch command {
         case .addToCopied: return canRun(.copySelection, context)

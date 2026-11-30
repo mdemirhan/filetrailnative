@@ -70,7 +70,7 @@ extension ExplorerWindowlessTests {
         // A file right-clicked in the filmstrip is shown first, as the list selects what it right-clicks, and its menu
         // is the list's for it: the same items in the same order, enabled alike, but Open in Viewer and New Folder
         // with Selection, whose row is out of sight. Its keys are those that act now: ⌘⌫ moves the file shown to the
-        // Trash, ⌘C copies the picture. Its items act on that file, Move to Trash going on to the next one.
+        // Trash, ⌘C copies the file shown. Its items act on that file, Move to Trash going on to the next one.
         @Test func theFilmstripsMenuIsTheListsForTheFileRightClicked() async throws {
             PreparingSheet.isEnabled = false
             let harness = try ExplorerHarness.windowless()
@@ -94,7 +94,7 @@ extension ExplorerWindowlessTests {
             }
             #expect(enabled(menu) == enabled(listMenu))
             #expect(try item("Copy", in: listMenu).keyEquivalent == "c")
-            #expect(try item("Copy", in: menu).keyEquivalent.isEmpty)
+            #expect(try item("Copy", in: menu).keyEquivalent == "c")
             #expect(try item("Move to Trash", in: menu).keyEquivalent.isEmpty == false)
 
             let pasteboard = NSPasteboard.withUniqueName()
@@ -135,7 +135,7 @@ extension ExplorerWindowlessTests {
             let body = try #require(
                 sequence(first: viewer.imageView as NSView, next: \.superview).first { $0 is ViewerBodyView })
             #expect(rows(body.menu(for: try rightClick(on: viewer.imageView))) == rows(menu))
-            #expect(try item("Copy", in: menu).keyEquivalent.isEmpty)
+            #expect(try item("Copy", in: menu).keyEquivalent == "c")
             #expect(try item("Move to Trash", in: menu).keyEquivalent.isEmpty == false)
             #expect(try item("Rotate Right", in: menu).keyEquivalent == "r")
 

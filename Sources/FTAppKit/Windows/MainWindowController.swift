@@ -2191,10 +2191,11 @@ extension MainWindowController: ExplorerWindowHandle {
     ])
 
     private func performCommand(_ command: AppCommand) {
-        // Copy and Select All while the keyboard is in a PDF, a picture or Quick Look's preview act there: the file isn't
-        // what is in front.
+        // Select All while the keyboard is in a PDF, a picture or Quick Look's preview acts there, and Copy but over a
+        // picture: the list's selection isn't what is in front. Over a picture Copy copies the file shown, as Cut does.
         if command == .editCopy || command == .editSelectAll,
-            let viewer = panes.first(where: { $0.viewer?.keyboardInPages == true })?.viewer
+            let viewer = panes.first(where: { $0.viewer?.keyboardInPages == true })?.viewer,
+            command == .editSelectAll || viewer.copiesWhatIsSelected
         {
             if !viewer.performEdit(command) { NSSound.beep() }
             return
