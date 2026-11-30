@@ -98,15 +98,10 @@ final class ViewerPictures {
         main.keepsPartBehind = memory.keepsPartBehind
         candidate.keepsPartBehind = memory.keepsPartBehind
         var wanted: [(path: String, wants: PictureWants)] = []
-        var picturesAhead = 0
         for (index, path) in paths.enumerated() where PictureReader.isPicture(path: path) {
             var wants = main.wantsAhead(settings.rawFiles)
-            if index < aheadCount {
-                wants.rendersRaw = picturesAhead < memory.rawsRenderedAhead
-                picturesAhead += 1
-            } else {
-                wants.rendersRaw = false
-            }
+            // Every file ahead has its RAW rendered (the owner, 2026-11-30); those behind keep their embedded JPEG.
+            wants.rendersRaw = index < aheadCount
             wanted.append((path, wants))
         }
         ahead = wanted.map(\.path)

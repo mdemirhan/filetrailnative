@@ -18,7 +18,7 @@ public enum MemoryForSpeed: String, Codable, CaseIterable, Sendable, Hashable {
     }
 
     /// The files the viewer makes ready beyond the one shown, in the direction the last step went: each one's embedded
-    /// JPEG, or its picture for one that isn't a RAW.
+    /// JPEG and its RAW rendered, or its picture for one that isn't a RAW.
     public var filesAhead: Int {
         switch self {
         case .standard: 3
@@ -26,20 +26,11 @@ public enum MemoryForSpeed: String, Codable, CaseIterable, Sendable, Hashable {
         }
     }
 
-    /// The files it keeps ready on the other side, for a step back.
+    /// The files it keeps ready on the other side, for a step back: their embedded JPEGs, not their RAWs rendered.
     public var filesBehind: Int {
         switch self {
         case .standard: 1
         case .more: 2
-        }
-    }
-
-    /// How many of the files ahead, nearest first, have their RAW rendered too: the next one, so a step usually lands
-    /// on the RAW rendered, or every one.
-    public var rawsRenderedAhead: Int {
-        switch self {
-        case .standard: 1
-        case .more: filesAhead
         }
     }
 

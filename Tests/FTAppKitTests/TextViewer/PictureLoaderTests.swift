@@ -676,6 +676,36 @@ private final class Order: @unchecked Sendable {
         #expect(loader.versions(of: "/far.arw")?.embeddedTried == true)
     }
 
+    // Standard makes three files ahead ready and one behind: every RAW ahead is rendered, the one behind has its
+    // embedded JPEG only.
+    @Test func everyRawAheadIsRenderedAndTheOneBehindIsNot() async throws {
+        let renders = Started()
+        let work: PictureLoader.Work = { step, path, wants, kept in
+            var made = kept
+            switch step {
+            case .first:
+                let header = PictureHeader(pixelSize: CGSize(width: 8, height: 8), isRaw: true)
+                made.header = header
+                made.headerTried = true
+                made.longestSide = PictureLoader.longestSide(header, room: wants.room)
+                made.embeddedTried = true
+            case .render:
+                made.renderTried = true
+                renders.add(path)
+            }
+            return made
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        let pictures = ViewerPictures(loader: loader)
+        var settings = TextViewerSettings()
+        settings.rawFiles = .rawOnly
+        pictures.settings = settings
+        let ahead = ["/a1.arw", "/a2.arw", "/a3.arw"]
+        pictures.prepareAhead(ahead + ["/b1.arw"], aheadCount: MemoryForSpeed.standard.filesAhead, memory: .standard)
+        #expect(await waitUntil { loader.workCount == 0 && ahead.allSatisfy(renders.has) })
+        #expect(!renders.has("/b1.arw") && loader.versions(of: "/b1.arw")?.embeddedTried == true)
+    }
+
     // Work of which only the latest matters: one runs at a time, the last asked for waits in place of the others, and
     // what was asked before a cancel is no longer wanted.
     @Test func latestWorkRunsOneAtATimeAndTheLastAskedFor() async throws {
