@@ -32,7 +32,7 @@ import Testing
         for index in 0..<80 {
             let url = folder.url.appending(path: String(format: "%02d.jpg", index))
             try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
-            items.append(FilmstripItem(path: url.path, kind: .file, tagColors: []))
+            items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
         }
         let step = FilmstripView.place + FilmstripView.gap
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 6 * step, height: FilmstripView.height))
@@ -49,5 +49,26 @@ import Testing
         strip.ring(0)
         #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.isSuperset(of: first) })
         #expect(strip.previewPaths.isDisjoint(with: last))
+    }
+
+    // A file with no preview of its own, as an app is, shows the icon the Icons view draws for it, from the window's
+    // store: the app's own, not the icon every app shares.
+    @Test func anAppShowsItsOwnIcon() async throws {
+        let path = "/System/Applications/Calculator.app"
+        let entry = IconEntry(path: path, name: "Calculator.app", extension: "app", kind: .bundle)
+        let store = FileIconStore()
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.height))
+        strip.iconStore = store
+        strip.show([FilmstripItem(path: path, icon: entry, tagColors: [])], current: 0)
+        let request = IconRequest(entry: entry)
+        func own() -> NSImage? {
+            if case .image(let image) = store.lookup(request) { return image }
+            return nil
+        }
+        let shared = strip.drawnPicture(at: 0)
+        #expect(await waitUntil(timeout: .seconds(30)) { own() != nil })
+        let drawn = strip.drawnPicture(at: 0)
+        #expect(drawn === own())
+        #expect(drawn !== shared)
     }
 }

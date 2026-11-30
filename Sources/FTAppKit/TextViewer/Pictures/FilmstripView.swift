@@ -7,8 +7,12 @@ import UniformTypeIdentifiers
 /// A file in the filmstrip.
 struct FilmstripItem: Equatable {
     var path: String
-    var kind: IconEntryKind
+    /// What its icon is drawn from, as the Icons view draws it: an app, an alias or a file with an icon of its own
+    /// shows that icon rather than its kind's.
+    var icon: IconEntry
     var tagColors: [FinderTagColor]
+
+    var kind: IconEntryKind { icon.kind }
 }
 
 /// The folder's files after the filter bar's choices, in a strip under the picture, as the list orders them: each a
@@ -184,6 +188,15 @@ final class FilmstripView: NSView {
         return first..<max(first, last)
     }
 
+    /// The window's icons, which a file without a preview shows until one comes, or for good.
+    var iconStore: FileIconStore? {
+        get { strip.iconStore }
+        set { strip.iconStore = newValue }
+    }
+
+    /// What the place at `index` draws now, for a test.
+    func drawnPicture(at index: Int) -> NSImage { strip.picture(of: strip.items[index]) }
+
     /// The previews drawn, for a test.
     var previewCount: Int { strip.previews.count }
     /// The files whose previews are kept, for a test.
@@ -199,9 +212,12 @@ private final class FilmstripStrip: NSView {
             previews = [:]
             for handle in loads.values { handle.cancel() }
             loads = [:]
+            for handle in iconLoads.values { handle.cancel() }
+            iconLoads = [:]
             listing = NSObject()
         }
     }
+    var iconStore: FileIconStore?
     var current: Int? {
         didSet { if current != oldValue { needsDisplay = true } }
     }
@@ -211,6 +227,8 @@ private final class FilmstripStrip: NSView {
     /// The icons of the kinds of file in the strip, by extension.
     private var icons: [String: NSImage] = [:]
     private var loads: [String: LoadHandle] = [:]
+    /// The icons asked of the window's store, by their key in it.
+    private var iconLoads: [String: LoadHandle] = [:]
     /// Stands for this list of files in the previews' cache, which checks a preview against its file once for it.
     private var listing = NSObject()
     private var store: ThumbnailStore { IconThumbnails.store }
@@ -269,7 +287,7 @@ private final class FilmstripStrip: NSView {
             let place = rect(of: index)
             guard place.intersects(dirtyRect) else { continue }
             let item = items[index]
-            let picture = previews[item.path] ?? icon(of: item.path)
+            let picture = picture(of: item)
             let drawn = Self.fitted(picture.size, in: place.insetBy(dx: 3, dy: 3))
             picture.draw(in: drawn, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             if index == current {
@@ -291,9 +309,33 @@ private final class FilmstripStrip: NSView {
         }
     }
 
-    /// The icon of a file's kind, drawn until its preview comes: looked up once for each extension, not for each place
-    /// each time the strip is drawn.
-    private func icon(of path: String) -> NSImage {
+    /// What a place draws: the file's preview, or its icon.
+    func picture(of item: FilmstripItem) -> NSImage { previews[item.path] ?? icon(of: item) }
+
+    /// The icon of a file, drawn until its preview comes or where it has none: the one the Icons view draws, from the
+    /// window's store, whose kinds share an icon; the icon of its kind while that is read.
+    private func icon(of item: FilmstripItem) -> NSImage {
+        if let iconStore {
+            let request = IconRequest(entry: item.icon)
+            switch iconStore.lookup(request) {
+            case .image(let image): return image
+            case .missing where iconLoads[request.cacheKey] == nil:
+                let key = request.cacheKey
+                let handle = iconStore.load(request) { [weak self] _ in
+                    guard let self else { return }
+                    self.iconLoads[key] = nil
+                    self.needsDisplay = true
+                }
+                // A load that finished at once has nothing left to take back.
+                if case .missing = iconStore.lookup(request) { iconLoads[key] = handle }
+            case .missing, .none: break
+            }
+        }
+        return kindIcon(of: item.path)
+    }
+
+    /// The icon of a file's kind: looked up once for each extension, not for each place each time the strip is drawn.
+    private func kindIcon(of path: String) -> NSImage {
         let fileExtension = String(NodePath.extname(path).dropFirst()).lowercased()
         if let known = icons[fileExtension] { return known }
         let icon = NSWorkspace.shared.icon(for: UTType(filenameExtension: fileExtension) ?? .data)

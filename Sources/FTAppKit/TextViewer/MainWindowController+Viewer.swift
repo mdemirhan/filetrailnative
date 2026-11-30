@@ -668,6 +668,7 @@ extension MainWindowController {
         let viewer = TextViewerController(
             mode: mode, settings: pane.viewerSettings(preferences), opensForEditing: pane.viewerDefaults.editing)
         _ = viewer.view
+        viewer.filmstrip.iconStore = services.iconStore
         viewer.onClose = { [weak self, weak pane] in
             guard let self, let pane else { return }
             Task { await self.closeViewer(in: pane) }
@@ -1107,7 +1108,7 @@ final class ViewerFolderFiles {
     private(set) lazy var pictures: [String] = files.filter(PictureReader.isPicture(path:))
     /// What the filmstrip shows of each file.
     private(set) lazy var filmstripItems: [FilmstripItem] = entries.map {
-        FilmstripItem(path: $0.path, kind: $0.iconEntry.kind, tagColors: $0.tagColors ?? [])
+        FilmstripItem(path: $0.path, icon: $0.iconEntry, tagColors: $0.tagColors ?? [])
     }
     /// Where the last file and the last picture looked for were: a step finds the next one beside it.
     private var lastFile: Int?
