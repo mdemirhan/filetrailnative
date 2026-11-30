@@ -19,7 +19,7 @@ struct PreferenceKeyTests {
                  "searchColumns": {"folder": false, "kind": true, "created": true},
                  "searchColumnOrder": ["size", "folder", "modified", "kind", "created", "permissions"],
                  "searchColumnWidths": {"name": 400, "folder": 300}, "compactListWidths": {"standard": 400, "finder": 200}, "iconSizes": {"standard": 96, "finder": 40},
-                 "previewPointSizes": {"standard": 320, "finder": 96}, "previewLook": {"layout": "grid"},
+                 "previewPointSizes": {"standard": 320, "finder": 96}, "previewLook": {"layout": "rows"},
                  "searchCompactListWidths": {"standard": 360, "finder": 240},
                  "searchIconSizes": {"standard": 80, "finder": 48}, "searchPreviewSizes": {"standard": 240, "finder": 128},
                  "searchPreviewLook": {"caption": "details"}, "pictureBackground": "black",

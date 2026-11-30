@@ -97,7 +97,7 @@ struct ApplicationMenuTests {
                 "sortByKind": false, "sortByTags": false,
                 "toggleFoldersFirst": false,
                 "toggleHiddenFiles": true, "toggleInfoPanel": true, "toggleInfoRow": false, "toggleTwoPanes": false,
-                "viewAsPreviews": false, "previewLayoutGrid": false, "previewLayoutRows": true,
+                "viewAsPreviews": false, "previewLayoutGrid": true, "previewLayoutRows": false,
                 "previewCaptionNone": false, "previewCaptionName": true, "previewCaptionDetails": false,
                 "previewCaptionsUnder": true, "previewCaptionsOver": false, "pictureBackgroundWindow": true,
                 "pictureBackgroundNeutralGrey": false, "pictureBackgroundBlack": false, "rememberFolderView": false,
@@ -121,7 +121,7 @@ struct ApplicationMenuTests {
         }
         #expect(
             checked(.defaults, .window) == [
-                "previewLayoutRows", "previewCaptionName", "previewCaptionsUnder", "pictureBackgroundWindow",
+                "previewLayoutGrid", "previewCaptionName", "previewCaptionsUnder", "pictureBackgroundWindow",
             ])
         #expect(
             checked(PreviewLook(layout: .grid, caption: .details, captionPlace: .over), .neutralGrey) == [

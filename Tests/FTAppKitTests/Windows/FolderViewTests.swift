@@ -1062,13 +1062,13 @@ extension ExplorerWindowlessTests {
                 iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .previewSizeDefaults)
             var shown = saved
             shown.previewSizes[.standard] = 320
-            shown.previewLook.layout = .grid
+            shown.previewLook.layout = .rows
             var view = FolderViewOnScreen(
                 FolderViewUse(view: FolderView(path: "/a", keeps: FolderViewKeeps(size: saved)), own: true))
             view.shown.size = shown
             // In Icons, the icon size is the same: the Previews view's size and look are what changed.
             let text = FolderViewText.saved(.size, of: view, mode: .icons, density: .standard)
-            #expect(text == "Saved: Previews 160 pt, Rows, name under")
+            #expect(text == "Saved: Previews 160 pt, Grid, name under")
         }
 
         @Test func theSizeIsChosenFromEveryStepAndPreviewsFromEveryFourthStep() {

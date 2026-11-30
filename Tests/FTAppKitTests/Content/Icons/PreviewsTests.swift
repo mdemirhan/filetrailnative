@@ -11,13 +11,13 @@ import Testing
 extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct PreviewsTests {
-        @Test func viewAsPreviewsShowsRowsAtTheDefaultSizeWithNamesUnder() async throws {
+        @Test func viewAsPreviewsShowsAGridAtTheDefaultSizeWithNamesUnder() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 12)
             let previews = try #require(probe.pane as? PreviewsViewController)
             #expect(tab.viewState.viewMode == .previews)
             #expect(tab.menuState.viewMode == .previews)
-            #expect(previews.metrics.size == 160 && previews.metrics.layout == .rows)
+            #expect(previews.metrics.size == 160 && previews.metrics.layout == .grid)
             #expect(previews.metrics.caption == .name && previews.metrics.captionPlace == .under)
             #expect(previews.thumbnailStore === PreviewThumbnails.store)
             #expect(previews.thumbnailPixelSize >= 256)
@@ -78,7 +78,11 @@ extension ExplorerWindowlessTests {
                 ApplicationMenu.itemStates(tab.menuState, window: .init(explorerFocused: true))
                     .first { $0.id == command.rawValue }?.checked
             }
-            #expect(checked(.previewLayoutRows) == true && checked(.previewCaptionName) == true)
+            #expect(checked(.previewLayoutGrid) == true && checked(.previewCaptionName) == true)
+            tab.perform(.previewLayoutRows)
+            probe.layout()
+            #expect(previews.metrics.layout == .rows && tab.preferences.previewLook.layout == .rows)
+            #expect(checked(.previewLayoutRows) == true && checked(.previewLayoutGrid) == false)
             tab.perform(.previewLayoutGrid)
             tab.perform(.previewCaptionDetails)
             tab.perform(.previewCaptionsOver)
@@ -197,15 +201,15 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             pane.setFolderViewKeeps(.size, true)
             pane.updateFolderView()
-            tab.perform(.previewLayoutGrid)
+            tab.perform(.previewLayoutRows)
             #expect(pane.shownFolderView?.hasUnsavedChanges == true)
-            #expect(pane.shownFolderView?.shown.size?.previewLook.layout == .grid)
-            #expect(tab.content.previewLook.layout == .grid)
+            #expect(pane.shownFolderView?.shown.size?.previewLook.layout == .rows)
+            #expect(tab.content.previewLook.layout == .rows)
             // The pane's own look is as it was.
-            #expect((pane.viewSizes?.previewLook ?? tab.preferences.previewLook).layout == .rows)
+            #expect((pane.viewSizes?.previewLook ?? tab.preferences.previewLook).layout == .grid)
             pane.updateFolderView()
             #expect(pane.shownFolderView?.hasUnsavedChanges == false)
-            #expect(pane.shownFolderView?.saved.size?.previewLook.layout == .grid)
+            #expect(pane.shownFolderView?.saved.size?.previewLook.layout == .rows)
             await harness.close()
         }
 
@@ -263,6 +267,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 80)
             let previews = try #require(probe.pane as? PreviewsViewController)
+            tab.perform(.previewLayoutRows)
+            probe.layout()
             #expect(previews.metrics.layout == .rows)
             // How many a full row holds on average.
             func perRow() -> Double {

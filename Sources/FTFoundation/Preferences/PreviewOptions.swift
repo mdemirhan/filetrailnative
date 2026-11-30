@@ -86,8 +86,8 @@ public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
         self.captionPlace = captionPlace
     }
 
-    /// Rows, with the name under each picture.
-    public static let defaults = PreviewLook(layout: .rows, caption: .name, captionPlace: .under)
+    /// Grid, with the name under each picture.
+    public static let defaults = PreviewLook(layout: .grid, caption: .name, captionPlace: .under)
 
     /// What View ▸ Layout's or Captions' `command` makes of `look`; any other command leaves it as it is.
     public static func apply(_ command: AppCommand, to look: inout PreviewLook) {

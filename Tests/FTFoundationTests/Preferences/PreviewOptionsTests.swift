@@ -8,7 +8,7 @@ struct PreviewOptionsTests {
     // View ▸ Layout and Captions each change one part of the look; any other command none.
     @Test func eachCommandChangesItsPartOfTheLook() {
         var look = PreviewLook.defaults
-        #expect(look == PreviewLook(layout: .rows, caption: .name, captionPlace: .under))
+        #expect(look == PreviewLook(layout: .grid, caption: .name, captionPlace: .under))
         PreviewLook.apply(.previewLayoutGrid, to: &look)
         PreviewLook.apply(.previewCaptionDetails, to: &look)
         PreviewLook.apply(.previewCaptionsOver, to: &look)

@@ -237,7 +237,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     The steps are worked out from the folder's own shapes as they are, so no typical shape is assumed, and from the pane's width.
     What is kept is still the size in points, so a tab, a folder's view, Folder View Options and the slider keep working in points; a wider pane holds more pictures a row at the same size, as it holds more icons, rather than making them larger.
     Replaced: steps of 8 points in Rows.
-  - **Two layouts: Rows at first, and Grid.**
+  - **Two layouts: Grid at first, and Rows** (the owner, 2026-11-30: "the very initial default should be Grid, Names under"; Rows was first before).
     Rows lays every picture at the row's height and its width by its own shape, and fills each row to the pane's width by growing its height a little, or shrinking it where that is the nearer to the size chosen (taking the next picture in), as Photos and Lightroom lay out;
     the last row of each group keeps the size chosen.
     A file without a picture (a document Quick Look draws, a folder) takes its preview's shape, or a square;

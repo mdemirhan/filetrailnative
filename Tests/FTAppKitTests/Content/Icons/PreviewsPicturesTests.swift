@@ -36,12 +36,14 @@ extension ExplorerWindowlessTests {
         /// A window on a folder of pictures `width` by `height`, in the Previews view, each showing its preview: the
         /// first `shown` of them, when the others are out of view.
         private func openPictures(
-            _ harness: ExplorerHarness, _ names: [String], width: Int, height: Int, shown: Int? = nil
+            _ harness: ExplorerHarness, _ names: [String], width: Int, height: Int, shown: Int? = nil,
+            layout: PreviewsLayout = .rows
         ) async throws -> (MainWindowController, GridProbe, PreviewsViewController) {
             let folder = try harness.makeFolder(named: "Pictures", files: 0)
             for name in names { try writePicture(folder.appendingPathComponent(name), width: width, height: height) }
             let tab = try await harness.open(folder.path)
             tab.perform(.viewAsPreviews)
+            tab.perform(layout.command)
             let probe = GridProbe(tab: tab)
             #expect(await waitUntil { tab.content.entries.count == names.count && probe.pane != nil })
             harness.layout(tab)
@@ -73,6 +75,7 @@ extension ExplorerWindowlessTests {
             try writePicture(folder.appendingPathComponent("b tall.png"), width: 400, height: 600)
             let tab = try await harness.open(folder.path)
             tab.perform(.viewAsPreviews)
+            tab.perform(.previewLayoutRows)
             let probe = GridProbe(tab: tab)
             #expect(await waitUntil { tab.content.entries.count == 2 && probe.pane != nil })
             harness.layout(tab)
@@ -419,6 +422,7 @@ extension ExplorerWindowlessTests {
             try writePicture(folder.appendingPathComponent("b.png"), width: 600, height: 200)
             let tab = try await harness.open(folder.path)
             tab.perform(.viewAsPreviews)
+            tab.perform(.previewLayoutRows)
             let probe = GridProbe(tab: tab)
             #expect(await waitUntil { tab.content.entries.count == 2 && probe.pane != nil })
             harness.layout(tab)
@@ -461,6 +465,7 @@ extension ExplorerWindowlessTests {
             }
             let tab = try await harness.open(folder.path)
             tab.perform(.viewAsPreviews)
+            tab.perform(.previewLayoutRows)
             let probe = GridProbe(tab: tab)
             #expect(await waitUntil { tab.content.entries.count == names.count && probe.pane != nil })
             harness.layout(tab)
