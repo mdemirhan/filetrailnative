@@ -668,7 +668,7 @@ final class SearchSession {
             sortDirection = sortDirection == .asc ? .desc : .asc
         } else {
             sortBy = value
-            sortDirection = value.readsEveryResult ? .desc : .asc
+            sortDirection = value.startsDescending ? .desc : .asc
         }
         resultsChanged()
         emit(.results)

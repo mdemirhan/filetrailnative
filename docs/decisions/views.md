@@ -6,7 +6,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 ## Groups
 
 - **A folder's items, and search results, can be put in groups** (2026-11-20).
-  View ▸ Group By, in every view: a folder by name, one of the four dates (Finder's relative groups, counted from midnight), size, kind or the first of an item's tags A to Z (the owner, 2026-11-26: as Sort by Tags reads them; before, the tag put on first);
+  View ▸ Group By, in every view: a folder by name, one of the four dates (Finder's relative groups, counted from midnight), size, kind, category or the first of an item's tags A to Z (the owner, 2026-11-26: as Sort by Tags reads them; before, the tag put on first);
   search results by any of these or by Folder.
   A group's title is the name alone, in the system's secondary label color and Finder's layout with the app's own fonts;
   the Previews label keeps the label's own color, as it sits on glass over the pictures.
@@ -24,6 +24,13 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Replaced each group starting a column of its own, which read as disjointed.
   - The grouping is the pane's, as its order is;
     a saved tab keeps it, and a folder's view and a tab view can keep it.
+  - **Kind is what the system calls an item; Category is the app's own broad group** (the owner, 2026-11-30).
+    Kind, wherever it is (the column, Sort By, Group By, `kind:` in a search, the Info panel), is the system's word for the item, the one Finder's Kind column shows ("JPEG image", "Swift Source", "Folder"), asked once for each extension (`FileKind`, through `KindLabeler`); the words the app gives itself (Folder, Symbolic Link, Alias, Application, "MD File" where the system gives none) are in one place (`KindNames`).
+    Category is a few broad groups of the app's own (Pictures, Movies, Music, Presentations, PDFs, Documents, Fonts and 3D Models, Spreadsheets, Text, Source Code, Archives, Disk Images, Applications, Folders, Other), from the extension's type where macOS knows one and the app's own lists for the code and text it doesn't know or names otherwise (`.ts` is TypeScript), so it is the same on every Mac (`FileCategory`).
+    Category has a column of its own after Kind (hidden until chosen), Sort By, Group By, `category:` in a search and the filter bar's Category; Settings → Previews' switches are categories, those it doesn't name going by Everything else; the Info panel's section for what a file is follows it too.
+    Grouped by Kind, each kind is a group, A to Z, the folders' first with Folders First, items whose kind isn't read yet last; grouped by Category, Other last.
+    Replaced Group by Kind's thirteen hard-coded groups (Documents, Images…), which said other things than the Kind column beside them, and three lists of the app's own that disagreed with each other (Group By's, Settings → Previews', and `kind:`'s extension lists: `.ts` was a movie to one and code to another, `.csv` text to one and a spreadsheet to another).
+    It reverses "Each kind as its own group: too many small groups" in [records/group-by.md](../records/group-by.md): the broad groups are still there, as Category.
   - **Date Taken groups by day** (the owner, 2026-11-29), in every view, off until chosen: a group for each day by its own date ("Wed, Oct 14", with the year when it isn't this one's), the latest first, its title followed by how many items it holds, as a shoot's photos are counted;
     the items without a date last.
     A day's groups don't change at midnight, as they are no Today or Yesterday.
@@ -58,7 +65,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   A file in iCloud only is not read, so nothing is downloaded for it, and goes by its creation date.
   The order and the groups read it for every item of the folder, only while chosen, as the listing is made ("What the folder on screen needs is read for it" in decisions.md); the column, hidden until shown, reads it for the rows on screen off the main thread and fills in as it comes.
   It sorts newest first, as the other dates.
-- **Fields and columns are listed in one order** (2026-11-19): Name, Date Modified, Date Created, Date Last Opened, Date Added, Date Taken (2026-11-29), Size, Kind, Tags, Permissions (search results put Folder after Name; Tags after Kind as Finder has it, 2026-11-26), in every menu, the palette, Settings and Help: the order of Finder's column header menu, used everywhere.
+- **Fields and columns are listed in one order** (2026-11-19): Name, Date Modified, Date Created, Date Last Opened, Date Added, Date Taken (2026-11-29), Size, Kind, Category (2026-11-30), Tags, Permissions (search results put Folder after Name; Tags after Kind as Finder has it, 2026-11-26, and Category between them as Kind's companion), in every menu, the palette, Settings and Help: the order of Finder's column header menu, used everywhere.
   A column shown takes its standard place among those shown;
   one moved by hand stays there until it is hidden.
   Date Created sorts too, newest first.
@@ -87,7 +94,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   the List has none.
   An Icons item's column is its icon plus 40 pt, never below 80, so a name keeps a 78 pt label for its two lines.
   Dropped: dragging the gaps between columns, as nothing on screen shows they can be dragged.
-- **Settings → Previews turns the Icons view's previews on or off by kind of file** (the owner, 2026-11-28).
+- **Settings → Previews turns the Icons view's previews on or off by kind of file** (the owner, 2026-11-28), its kinds the categories ("Kind is what the system calls an item; Category is the app's own broad group").
   A section of its own in Settings, with one switch for each kind: Pictures, Movies, Music, Presentations, PDFs, Documents, Fonts and 3D models, Spreadsheets, Text, Source code, and Everything else for the rest (often an app's own documents, whose app may draw their previews).
   A note under the section's title, above the switches, says what they do. Every kind is on at first, as Finder shows icon previews; Restore Defaults turns them all on again.
   Files with no extension, archives, disk images, links and email stay in Everything else (the owner, 2026-11-28).

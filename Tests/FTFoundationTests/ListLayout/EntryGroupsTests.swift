@@ -116,11 +116,32 @@ struct EntryGroupsTests {
     }
 
     @Test func foldersFirstPutsTheFoldersGroupFirst() {
-        let keys = [KindGroup.images.key, KindGroup.folders.key, KindGroup.applications.key, KindGroup.other.key]
+        let keys = [
+            FileCategory.pictures.groupKey, FileCategory.folders.groupKey, FileCategory.applications.groupKey,
+            FileCategory.other.groupKey,
+        ]
+        let first = EntryGroups.make(keys: keys, groupBy: .category, foldersFirst: true)
+        #expect(Self.titles(first) == ["Folders", "Applications", "Pictures", "Other"])
+        let mixed = EntryGroups.make(keys: keys, groupBy: .category, foldersFirst: false)
+        #expect(Self.titles(mixed) == ["Applications", "Folders", "Pictures", "Other"])
+    }
+
+    // Grouped by Kind, each kind the system names is a group, A to Z; the folders' group first with Folders First,
+    // and items whose kind isn't read yet last.
+    @Test func kindGroupsAreTheSystemsKindsAToZ() {
+        let keys = [
+            KindGroups.key(label: "PNG image", isFolder: false), KindGroups.key(label: "Folder", isFolder: true),
+            KindGroups.key(label: nil, isFolder: false), KindGroups.key(label: "JPEG image", isFolder: false),
+            KindGroups.key(label: "PNG image", isFolder: false), KindGroups.key(label: "", isFolder: false),
+        ]
         let first = EntryGroups.make(keys: keys, groupBy: .kind, foldersFirst: true)
-        #expect(Self.titles(first) == ["Folders", "Applications", "Images", "Other"])
+        #expect(Self.titles(first) == ["Folder", "JPEG image", "PNG image", "No Kind"])
+        #expect(first[2].positions == [0, 4])
+        #expect(first[3].positions == [2, 5])
         let mixed = EntryGroups.make(keys: keys, groupBy: .kind, foldersFirst: false)
-        #expect(Self.titles(mixed) == ["Applications", "Folders", "Images", "Other"])
+        #expect(Self.titles(mixed) == ["Folder", "JPEG image", "PNG image", "No Kind"])
+        let reversed = EntryGroups.make(keys: keys, groupBy: .kind, foldersFirst: false, reversed: true)
+        #expect(Self.titles(reversed) == ["PNG image", "JPEG image", "Folder", "No Kind"])
     }
 
     // MARK: Sizes, names, kinds, tags
@@ -186,28 +207,6 @@ struct EntryGroupsTests {
         #expect(seconds < 0.02)
     }
 
-    @Test func kindsComeFromTheExtensionsType() {
-        func kind(_ ext: String, folder: Bool = false) -> KindGroup {
-            KindGroup.of(fileExtension: ext, isFolder: folder)
-        }
-        #expect(kind("pdf") == .pdfs)
-        #expect(kind("JPG") == .images)
-        #expect(kind("heic") == .images)
-        #expect(kind("mov") == .movies)
-        #expect(kind("m4a") == .music)
-        #expect(kind("key") == .presentations)
-        #expect(kind("numbers") == .spreadsheets)
-        #expect(kind("swift") == .sourceCode)
-        #expect(kind("zip") == .archives)
-        #expect(kind("dmg") == .diskImages)
-        #expect(kind("app") == .applications)
-        #expect(kind("txt") == .documents)
-        #expect(kind("docx") == .documents)
-        #expect(kind("") == .other)
-        #expect(kind("qqqzz") == .other)
-        #expect(kind("anything", folder: true) == .folders)
-    }
-
     @Test func tagsGroupByTheFirstTagNoTagsLast() {
         let spans = EntryGroups.make(
             keys: ["Work", nil, "Home", "Work"].map { TagGroups.key(firstTag: $0) }, groupBy: .tags,
@@ -260,15 +259,16 @@ struct EntryGroupsTests {
         #expect(
             GroupByPreference.menuOrder.map(\.title) == [
                 "Name", "Date Modified", "Date Created", "Date Last Opened", "Date Added", "Date Taken", "Size", "Kind",
-                "Tags",
+                "Category", "Tags",
             ])
         #expect(
             GroupByPreference.searchMenuOrder == [
-                .name, .folder, .modified, .created, .lastOpened, .added, .dateTaken, .size, .kind, .tags,
+                .name, .folder, .modified, .created, .lastOpened, .added, .dateTaken, .size, .kind, .category, .tags,
             ])
+        // Search results' kinds are read for them, as their dates, sizes and tags are; a category is told from the name.
         #expect(
             GroupByPreference.allCases.filter(\.readsEveryResult) == [
-                .modified, .created, .lastOpened, .added, .dateTaken, .size, .tags,
+                .modified, .created, .lastOpened, .added, .dateTaken, .size, .kind, .tags,
             ])
         #expect(GroupByPreference.allCases.filter(\.isDate) == [.modified, .created, .lastOpened, .added])
         #expect(!GroupByPreference.folder.isForFolders && GroupByPreference.folder.isForSearch)
@@ -292,16 +292,6 @@ struct EntryGroupsTests {
         #expect(spans[2].positions == [0, 3])
     }
 
-    // Each extension's kind is looked up once in a run; a folder is a folder whatever its name.
-    @Test func kindsAreLookedUpOncePerExtension() {
-        var cache = KindGroupCache()
-        #expect(cache.group(fileExtension: "pdf", isFolder: false) == .pdfs)
-        #expect(cache.group(fileExtension: "pdf", isFolder: false) == .pdfs)
-        #expect(cache.group(fileExtension: "pdf", isFolder: true) == .folders)
-        #expect(KindGroup.allCases.allSatisfy { !$0.title.isEmpty })
-        #expect(KindGroup.other.key.isLast && KindGroup.folders.key.isFolders)
-    }
-
     // More than a hundred years back is still its own year.
     @Test func aVeryOldDateIsInItsYear() {
         #expect(Self.title("1850-03-01T12:00") == "1850")
@@ -321,9 +311,12 @@ struct EntryGroupsTests {
         keys.append(Self.dates.key(milliseconds: nil, missing: "Never Opened"))
         let dates = EntryGroups.make(keys: keys, groupBy: .modified, foldersFirst: true, reversed: true)
         #expect(Self.titles(dates) == ["2025", "Yesterday", "Today", "Never Opened"])
-        let kinds = [KindGroup.images.key, KindGroup.folders.key, KindGroup.applications.key, KindGroup.other.key]
-        let reversed = EntryGroups.make(keys: kinds, groupBy: .kind, foldersFirst: true, reversed: true)
-        #expect(Self.titles(reversed) == ["Folders", "Images", "Applications", "Other"])
+        let categories = [
+            FileCategory.pictures.groupKey, FileCategory.folders.groupKey, FileCategory.applications.groupKey,
+            FileCategory.other.groupKey,
+        ]
+        let reversed = EntryGroups.make(keys: categories, groupBy: .category, foldersFirst: true, reversed: true)
+        #expect(Self.titles(reversed) == ["Folders", "Pictures", "Applications", "Other"])
         let sizes = [1, 2_000_000_000, nil, 0].map { SizeGroups.key(bytes: $0) }
         #expect(
             Self.titles(EntryGroups.make(keys: sizes, groupBy: .size, foldersFirst: true, reversed: true)) == [

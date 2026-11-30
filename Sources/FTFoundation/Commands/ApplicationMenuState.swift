@@ -280,7 +280,7 @@ public enum ApplicationMenu {
             case .pictureBackgroundNeutralGrey: state.pictureBackground == .neutralGrey
             case .pictureBackgroundBlack: state.pictureBackground == .black
             case .groupByNone, .groupByName, .groupByModified, .groupByCreated, .groupByLastOpened, .groupByAdded,
-                .groupByDateTaken, .groupBySize, .groupByKind, .groupByTags, .groupByFolder:
+                .groupByDateTaken, .groupBySize, .groupByKind, .groupByCategory, .groupByTags, .groupByFolder:
                 GroupByPreference(command: type) == state.groupBy
             case .reverseGroupOrder: state.groupReversed
             case .sortByFolder: false
@@ -292,6 +292,7 @@ public enum ApplicationMenu {
             case .sortByDateTaken: state.sortBy == .dateTaken
             case .sortBySize: state.sortBy == .size
             case .sortByKind: state.sortBy == .kind
+            case .sortByCategory: state.sortBy == .category
             case .sortByTags: state.sortBy == .tags
             case .toggleFoldersFirst: state.foldersFirst
             case .toggleHiddenFiles: state.hiddenFilesShown
@@ -301,7 +302,8 @@ public enum ApplicationMenu {
             case .toggleInfoRow: state.infoRowOpen
             case .toggleTwoPanes: state.twoPanesShown
             case .rememberFolderView: state.folderViewRemembered
-            case .showModifiedColumn, .showSizeColumn, .showKindColumn, .showCreatedColumn, .showAddedColumn,
+            case .showModifiedColumn, .showSizeColumn, .showKindColumn, .showCategoryColumn, .showCreatedColumn,
+                .showAddedColumn,
                 .showLastOpenedColumn, .showDateTakenColumn, .showPermissionsColumn, .showTagsColumn:
                 OptionalDetailColumnKey(columnCommand: type).map(state.shownColumns.contains)
             case .showFolderColumn: false
@@ -494,6 +496,7 @@ extension OptionalDetailColumnKey {
         case .showModifiedColumn: self = .modified
         case .showSizeColumn: self = .size
         case .showKindColumn: self = .kind
+        case .showCategoryColumn: self = .category
         case .showCreatedColumn: self = .created
         case .showAddedColumn: self = .added
         case .showLastOpenedColumn: self = .lastOpened
@@ -510,6 +513,7 @@ extension OptionalDetailColumnKey {
         case .modified: .showModifiedColumn
         case .size: .showSizeColumn
         case .kind: .showKindColumn
+        case .category: .showCategoryColumn
         case .created: .showCreatedColumn
         case .added: .showAddedColumn
         case .lastOpened: .showLastOpenedColumn

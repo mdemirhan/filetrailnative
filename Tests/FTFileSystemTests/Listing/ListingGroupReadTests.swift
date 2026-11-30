@@ -99,3 +99,74 @@ struct ListingGroupReadTests {
         #expect(ListingKey(path: "/a", groupRead: .size) != ListingKey(path: "/a"))
     }
 }
+
+/// Groups by kind read the kind the system calls each item, as the Kind column shows it; an order by category is told
+/// from the names, nothing read.
+struct ListingKindAndCategoryTests {
+    private func workspace() -> FakeFileSystem {
+        let fake = FakeFileSystem()
+        fake.directory = { _ in
+            [
+                fakeDirent("notes.md", file: true), fakeDirent("main.swift", file: true),
+                fakeDirent("photo.png", file: true), fakeDirent("Makefile", file: true),
+                fakeDirent("Folder", directory: true), fakeDirent("app.ts", file: true),
+            ]
+        }
+        fake.statHandler = { path in
+            path == "/workspace" || path.hasSuffix("Folder")
+                ? fakeStats(directory: true, file: false, size: 0) : fakeStats(directory: false, file: true, size: 1)
+        }
+        fake.lstatHandler = fake.statHandler
+        return fake
+    }
+
+    private func service(_ fake: FakeFileSystem, _ describer: KindLabeler.Describer?) -> DirectoryService {
+        DirectoryService(fileSystem: fake, cache: ResponseCache(), kinds: KindLabeler(describer: describer))
+    }
+
+    @Test func groupsByKindHaveEachItemsKind() async throws {
+        let labels: KindLabeler.Describer = { path in
+            switch (path as NSString).pathExtension {
+            case "swift": "Swift Source"
+            case "png": "PNG image"
+            default: nil
+            }
+        }
+        let snapshot = try await service(workspace(), labels).snapshot(path: "/workspace", groupRead: .kind)
+        let kinds = Dictionary(uniqueKeysWithValues: snapshot.entries.map { ($0.name, $0.kindLabel) })
+        #expect(kinds["main.swift"] == "Swift Source")
+        #expect(kinds["photo.png"] == "PNG image")
+        #expect(kinds["Folder"] == "Folder")
+        // Where the system gives none, the app's own words, as the column has them.
+        #expect(kinds["notes.md"] == "MD File")
+        #expect(kinds["Makefile"] == "File")
+        // Not grouped by kind, nothing is read for it.
+        let plain = try await service(workspace(), labels).snapshot(path: "/workspace")
+        #expect(plain.entries.allSatisfy { $0.kindLabel == nil })
+    }
+
+    @Test func anOrderByCategoryIsToldFromTheNames() async throws {
+        let asked = AskedKinds()
+        let snapshot = try await service(workspace()) {
+            asked.add($0)
+            return nil
+        }
+        .snapshot(path: "/workspace", sortBy: .category, foldersFirst: false)
+        // Folders, Pictures, Source Code (Swift and TypeScript), Text, Other last; each by name.
+        #expect(
+            snapshot.entries.map(\.name) == ["Folder", "photo.png", "app.ts", "main.swift", "notes.md", "Makefile"])
+        #expect(asked.count == 0)
+        let descending = try await service(workspace(), nil)
+            .snapshot(path: "/workspace", sortBy: .category, sortDirection: .descending, foldersFirst: false)
+        #expect(descending.entries.first?.name == "Makefile" && descending.entries.last?.name == "Folder")
+    }
+}
+
+/// How many times a stand-in for the system was asked, from any thread.
+private final class AskedKinds: @unchecked Sendable {
+    private let lock = NSLock()
+    private var asked = 0
+
+    func add(_: String) { lock.withLock { asked += 1 } }
+    var count: Int { lock.withLock { asked } }
+}

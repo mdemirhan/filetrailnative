@@ -2,8 +2,6 @@ import CoreGraphics
 import FTFoundation
 import Foundation
 import ImageIO
-import UniformTypeIdentifiers
-import os
 
 /// What the Previews view knows of a picture before its preview comes, read from the file's header and never from its
 /// pixels: its shape upright, which Rows lays the picture out by, and the exposure its caption's details show; for a
@@ -41,23 +39,16 @@ public struct PreviewFacts: Sendable, Hashable {
         case picture, pdf
     }
 
-    /// The kind of a file of this extension whose facts can be read, found once per extension; nil for any other.
+    /// The kind of a file of this extension whose facts can be read: a picture or a PDF, as its category says; nil for
+    /// any other.
     public static func kind(ofExtension fileExtension: String) -> Kind? {
-        let lowered = fileExtension.lowercased()
-        guard !lowered.isEmpty else { return nil }
-        if let known = kinds.withLock({ $0[lowered] }) { return known.kind }
-        let type = UTType(filenameExtension: lowered)
-        let kind: Kind? =
-            type?.conforms(to: .pdf) == true ? .pdf : type?.conforms(to: .image) == true ? .picture : nil
-        kinds.withLock { $0[lowered] = KnownKind(kind: kind) }
-        return kind
+        guard !fileExtension.isEmpty else { return nil }
+        switch FileCategory.of(fileExtension: fileExtension, isFolder: false) {
+        case .pictures: return .picture
+        case .pdfs: return .pdf
+        default: return nil
+        }
     }
-
-    private struct KnownKind: Sendable {
-        var kind: Kind?
-    }
-
-    private static let kinds = OSAllocatedUnfairLock(initialState: [String: KnownKind]())
 
     /// What a read of a file's facts found.
     public enum Found: Sendable, Hashable {

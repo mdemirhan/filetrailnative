@@ -1,19 +1,22 @@
 // What a search's conditions ask of each item the walk passes, checked cheapest first: what its folder's entry tells
-// (kind, extension, a link, a file or a folder) as its name is matched, then, of what is still kept, the `lstat` the
-// walk makes (size, the modified and created dates, permissions, locked, owner, only in the cloud, a file's emptiness),
-// then Finder's flags (an alias, broken), the date added, one list of the item's attribute names (downloaded, then
-// tags and their colors, last opened and where from, read only of an item that has them), `access`, and last a
-// folder opened (empty), each only for a search that asks for it, as "What the folder on screen needs is read for it"
-// (docs/decisions.md) allows: the search asks for it.
+// (category, extension, a link, a file or a folder) as its name is matched, then, of what is still kept, the kind the
+// system calls it (asked once for each extension), then the `lstat` the walk makes (size, the modified and created
+// dates, permissions, locked, owner, only in the cloud, a file's emptiness), then Finder's flags (an alias, broken),
+// the date added, one list of the item's attribute names (downloaded, then tags and their colors, last opened and where
+// from, read only of an item that has them), `access`, and last a folder opened (empty), each only for a search that
+// asks for it, as "What the folder on screen needs is read for it" (docs/decisions.md) allows: the search asks for it.
 import Darwin
 import FTFoundation
 import Foundation
 
 struct SearchConditionCheck: Sendable {
-    /// Any of these extensions, or a folder that isn't a package, or an application; nil asks for no kind.
-    private let extensions: Set<String>?
-    private let plainFolders: Bool
-    private let applications: Bool
+    /// An item is of one of these categories; nil asks for none.
+    private let categories: Set<FileCategory>?
+    /// The item's kind has a word of each group (`kind:image,movie`), and none of `excludedKindWords`.
+    private let kindGroups: [[String]]
+    private let excludedKindWords: [String]
+    /// What the system calls each kind: asked once for each extension.
+    private let kindLabels: KindLabeler
     private let named: Set<String>?
     private let link: Bool?
     private let hidden: Bool?
@@ -32,8 +35,8 @@ struct SearchConditionCheck: Sendable {
     private let tagGroups: [[String]]
     /// Lowercased: an item has no tag of any of these (`tag:!red,blue`).
     private let excludedTags: Set<String>
-    /// Kinds an item is none of (`kind:!pdf`), and extensions it has none of (`ext:!tmp`).
-    private let excludedKinds: Set<SearchKind>
+    /// Categories an item is none of (`category:!code`), and extensions it has none of (`ext:!tmp`).
+    private let excludedCategories: Set<FileCategory>
     private let excludedExtensions: Set<String>
     /// An item's mode is one of each group (`perm:755,750`), and none of `excludedModes` (`perm:!777`).
     private let modeGroups: [[SearchPermission]]
@@ -64,8 +67,13 @@ struct SearchConditionCheck: Sendable {
     /// created, or the flag that locks it (locked, read-only), or a file's size (empty). The walk reads it then.
     let needsStat: Bool
 
-    init(_ conditions: [SearchCondition], now: Date = Date(), calendar: Calendar = .current) {
-        var kinds: Set<SearchKind>?
+    init(
+        _ conditions: [SearchCondition], now: Date = Date(), calendar: Calendar = .current,
+        kindLabels: KindLabeler = .system
+    ) {
+        var categories: Set<FileCategory>?
+        var kindGroups: [[String]] = []
+        var excludedKindWords: [String] = []
         var fileExtensions: Set<String>?
         var link: Bool?
         var hidden: Bool?
@@ -78,7 +86,7 @@ struct SearchConditionCheck: Sendable {
         var eitherGroups: [[SearchAttribute]] = []
         var tagGroups: [[String]] = []
         var excludedTags = Set<String>()
-        var excludedKinds = Set<SearchKind>()
+        var excludedCategories = Set<FileCategory>()
         var excludedExtensions = Set<String>()
         var modeGroups: [[SearchPermission]] = []
         var excludedModes: [SearchPermission] = []
@@ -97,8 +105,10 @@ struct SearchConditionCheck: Sendable {
         }
         for condition in conditions where condition.asksForSomething {
             switch condition {
-            case .not(.kind(let chosen)):
-                excludedKinds.formUnion(chosen)
+            case .not(.kind(let words)):
+                excludedKindWords += words
+            case .not(.category(let chosen)):
+                excludedCategories.formUnion(chosen)
             case .not(.fileExtension(let chosen)):
                 excludedExtensions.formUnion(chosen.map { $0.lowercased() })
             case .not(.tags(let chosen, _)):
@@ -120,9 +130,11 @@ struct SearchConditionCheck: Sendable {
                 continue
             case .permissions(let modes):
                 modeGroups.append(modes)
-            case .kind(let chosen):
-                // Two Kind chips: an item of a kind both have.
-                kinds = kinds.map { $0.intersection(chosen) } ?? chosen
+            case .kind(let words):
+                kindGroups.append(words)
+            case .category(let chosen):
+                // Two category words: an item of a category both have.
+                categories = categories.map { $0.intersection(chosen) } ?? chosen
             case .fileExtension(let chosen):
                 let lowered = Set(chosen.map { $0.lowercased() })
                 fileExtensions = fileExtensions.map { $0.intersection(lowered) } ?? lowered
@@ -157,15 +169,10 @@ struct SearchConditionCheck: Sendable {
                 placeGroups.append(places.map { $0.lowercased() })
             }
         }
-        if let kinds {
-            extensions = kinds.reduce(into: Set<String>()) { $0.formUnion($1.extensions) }
-            plainFolders = kinds.contains(.folder)
-            applications = kinds.contains(.application)
-        } else {
-            extensions = nil
-            plainFolders = false
-            applications = false
-        }
+        self.categories = categories
+        self.kindGroups = kindGroups
+        self.excludedKindWords = excludedKindWords
+        self.kindLabels = kindLabels
         named = fileExtensions
         self.link = link
         self.hidden = hidden
@@ -176,7 +183,7 @@ struct SearchConditionCheck: Sendable {
         self.eitherGroups = eitherGroups
         self.tagGroups = tagGroups
         self.excludedTags = excludedTags
-        self.excludedKinds = excludedKinds
+        self.excludedCategories = excludedCategories
         self.excludedExtensions = excludedExtensions
         self.modeGroups = modeGroups
         self.excludedModes = excludedModes
@@ -203,7 +210,7 @@ struct SearchConditionCheck: Sendable {
         let owners = !ownerGroups.isEmpty || !excludedOwners.isEmpty
         let asked = attributes.map(\.0) + eitherGroups.joined()
         readsEachItem =
-            sized || !excludedSizes.isEmpty || !dates.isEmpty
+            !kindGroups.isEmpty || !excludedKindWords.isEmpty || sized || !excludedSizes.isEmpty || !dates.isEmpty
             || asked.contains { Self.cost($0) > Self.entryCost }
             || !tagGroups.isEmpty || !excludedTags.isEmpty || !colorGroups.isEmpty || !excludedColors.isEmpty
             || !placeGroups.isEmpty || !excludedPlaces.isEmpty || permissions || owners
@@ -215,7 +222,8 @@ struct SearchConditionCheck: Sendable {
 
     /// Whether there is anything to check.
     var isEmpty: Bool {
-        extensions == nil && named == nil && link == nil && hidden == nil && !readsEachItem && excludedKinds.isEmpty
+        categories == nil && named == nil && link == nil && hidden == nil && !readsEachItem
+            && excludedCategories.isEmpty
             && excludedExtensions.isEmpty && attributes.isEmpty && eitherGroups.isEmpty
     }
 
@@ -237,7 +245,7 @@ struct SearchConditionCheck: Sendable {
         return false
     }
 
-    /// What the item's name and type tell, as it is matched: kind, extension, whether it is a link, a file or a
+    /// What the item's name and type tell, as it is matched: category, extension, whether it is a link, a file or a
     /// folder.
     func keepsByEntry(name: String, isFolder: Bool, isLink: Bool) -> Bool {
         if let link, link != isLink { return false }
@@ -250,25 +258,31 @@ struct SearchConditionCheck: Sendable {
                 return false
             }
         }
-        if extensions == nil && named == nil && excludedKinds.isEmpty && excludedExtensions.isEmpty { return true }
+        if categories == nil && named == nil && excludedCategories.isEmpty && excludedExtensions.isEmpty { return true }
         let fileExtension = SearchResults.extensionOf(name)
         let package = isFolder && Self.isPackage(name)
         let byExtension = !isFolder || package
         if let named, !(byExtension && named.contains(fileExtension)) { return false }
         if byExtension && excludedExtensions.contains(fileExtension) { return false }
-        func isOf(_ extensions: Set<String>, folders: Bool, applications: Bool) -> Bool {
-            (byExtension && extensions.contains(fileExtension)) || (folders && isFolder && !package)
-                || (applications && isFolder && fileExtension == "app")
-        }
-        if let extensions, !isOf(extensions, folders: plainFolders, applications: applications) { return false }
-        if !excludedKinds.isEmpty,
-            isOf(
-                excludedKinds.reduce(into: Set<String>()) { $0.formUnion($1.extensions) },
-                folders: excludedKinds.contains(.folder), applications: excludedKinds.contains(.application))
-        {
-            return false
+        if categories != nil || !excludedCategories.isEmpty {
+            let category = FileCategory.of(fileExtension: fileExtension, isFolder: isFolder && !package)
+            if let categories, !categories.contains(category) { return false }
+            if excludedCategories.contains(category) { return false }
         }
         return true
+    }
+
+    /// Whether the kind the system calls the item has a word of each group asked and none of those asked for not.
+    /// Asked of the system once for each extension, so most items cost a look in what was asked before.
+    private func keepsByKind(path: String, name: String, isFolder: Bool, isLink: Bool) -> Bool {
+        let fileExtension = SearchResults.extensionOf(name)
+        let kind: EntryKind =
+            isLink
+            ? (isFolder ? .symlinkDirectory : .symlinkFile)
+            : isFolder ? (Self.isPackage(name) ? .bundle : .directory) : .file
+        let label = kindLabels.label(for: kind, fileExtension: fileExtension, path: path)
+        if !kindGroups.allSatisfy({ SearchKindLabels.matches(label, any: $0) }) { return false }
+        return !SearchKindLabels.matches(label, any: excludedKindWords)
     }
 
     /// A folder counts by its extension only as a package (Keynote's .key, .rtfd): a folder named "x.pdf" is no
@@ -290,17 +304,23 @@ struct SearchConditionCheck: Sendable {
 
     // MARK: Read of the item
 
-    /// What reading the item tells: run only for an item kept by its name and entry. `info` is the walk's own read
-    /// of it (`needsStat`); it is read here only when a condition needs it and the walk didn't. Each check makes the
-    /// calls it needs and no others, the cheapest first, so that an item one check leaves out is asked nothing that
-    /// costs more: what `info` holds; Finder's flags (an alias, broken); the date added; the list of attribute names
-    /// and what it tells alone (downloaded), then the reads of the tags, the date last opened and where from, each
-    /// only of an item that has it; `access` to run, then to write; a folder opened (empty). Nothing opens a file to
-    /// read what is in it.
+    /// What reading the item tells: run only for an item kept by its name and entry. The kind the system calls it comes
+    /// first, as it is asked once for each extension. `info` is the walk's own read of it (`needsStat`); it is read
+    /// here only when a condition needs it and the walk didn't. Each check makes the calls it needs and no others, the
+    /// cheapest first, so that an item one check leaves out is asked nothing that costs more: what `info` holds;
+    /// Finder's flags (an alias, broken); the date added; the list of attribute names and what it tells alone
+    /// (downloaded), then the reads of the tags, the date last opened and where from, each only of an item that has it;
+    /// `access` to run, then to write; a folder opened (empty). Nothing opens a file to read what is in it.
     func keepsByItem(
         path: String, name: String? = nil, isFolder: Bool, isHidden: Bool, isLink: Bool = false, info given: stat? = nil
     ) -> Bool {
         if let hidden, hidden != isHidden { return false }
+        if !kindGroups.isEmpty || !excludedKindWords.isEmpty,
+            !keepsByKind(
+                path: path, name: name ?? (path as NSString).lastPathComponent, isFolder: isFolder, isLink: isLink)
+        {
+            return false
+        }
         // The choices the entry doesn't settle alone: those it says yes to are met, and what is left of the others is
         // asked as it comes, the cheapest first.
         let name = eitherGroups.isEmpty ? "" : name ?? (path as NSString).lastPathComponent

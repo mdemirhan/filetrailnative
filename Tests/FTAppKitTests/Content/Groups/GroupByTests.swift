@@ -10,6 +10,9 @@ extension ExplorerWindowlessTests {
     /// View ▸ Group By in a folder: the groups, their fixed order, the sort inside them, and what keeps the grouping.
     @MainActor
     @Suite struct GroupByTests {
+        /// The grouped folder's files.
+        static let files = ["a-today.pdf", "b-today.txt", "c-yesterday.png", "d-old.txt", "e-old.swift"]
+
         private func opened(_ harness: ExplorerHarness, view: AppCommand = .viewAsDetails) async throws
             -> MainWindowController
         {
@@ -51,9 +54,18 @@ extension ExplorerWindowlessTests {
                 by: .groupBySize,
                 expecting: ["Zero bytes", "Under 100 KB", "100 KB to 1 MB", "1 to 10 MB", "Not Measured"])
             #expect(tab.groupedNames.last == ["Folder"])
-            await tab.group(by: .groupByKind, expecting: ["Folders", "Documents", "Images", "PDFs", "Source Code"])
+            // By kind, each kind the Kind column shows is a group, A to Z, the folder's first.
+            await tab.group(by: .groupByKind, expecting: tab.kindGroupTitles(Self.files, folder: true))
+            #expect(tab.groupedNames.first == ["Folder"])
+            #expect(tab.groupedNames.joined().count == 6)
+            // By category, the app's own groups: Folders first, then A to Z.
+            await tab.group(by: .groupByCategory, expecting: ["Folders", "PDFs", "Pictures", "Source Code", "Text"])
+            #expect(
+                tab.groupedNames == [
+                    ["Folder"], ["a-today.pdf"], ["c-yesterday.png"], ["e-old.swift"], ["b-today.txt", "d-old.txt"],
+                ])
             tab.perform(.toggleFoldersFirst)
-            #expect(await waitUntil { tab.groupTitles == ["Documents", "Folders", "Images", "PDFs", "Source Code"] })
+            #expect(await waitUntil { tab.groupTitles == ["Folders", "PDFs", "Pictures", "Source Code", "Text"] })
             await tab.group(by: .groupByName, expecting: ["A", "B", "C", "D", "E", "F"])
             await tab.group(by: .groupByNone, expecting: [])
             #expect(tab.content.entries.count == 6)
@@ -69,7 +81,7 @@ extension ExplorerWindowlessTests {
             NotificationCenter.default.post(name: .NSCalendarDayChanged, object: nil)
             #expect(await waitUntil { tab.groupTitles == ["Yesterday", "Previous 7 Days", "2020"] })
             // Not grouped by a date, nothing is done.
-            await tab.group(by: .groupByKind, expecting: ["Folders", "Documents", "Images", "PDFs", "Source Code"])
+            await tab.group(by: .groupByKind, expecting: tab.kindGroupTitles(Self.files, folder: true))
             let before = tab.content.groups
             NotificationCenter.default.post(name: .NSCalendarDayChanged, object: nil)
             await settle()
@@ -81,7 +93,7 @@ extension ExplorerWindowlessTests {
         @Test func thePaneCarriesItsGroupingAndKeepsItWithTheTab() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
-            await tab.group(by: .groupByKind, expecting: ["Folders", "Documents", "Images", "PDFs", "Source Code"])
+            await tab.group(by: .groupByKind, expecting: tab.kindGroupTitles(Self.files, folder: true))
             #expect(tab.openTab.groupBy == .kind)
             #expect(tab.snapshot.groupBy == .kind)
             #expect(tab.startupTab.groupBy == .kind)
@@ -136,8 +148,8 @@ extension ExplorerWindowlessTests {
             tab.content.setSearchGroupBy(.folder)
             #expect(tab.groupTitles == ["Grouped", "Folder"])
             #expect(tab.groupedNames == [["a-today.pdf", "b-today.txt"], ["inner.txt"]])
-            tab.content.setSearchGroupBy(.kind)
-            #expect(tab.groupTitles == ["Documents", "PDFs"])
+            tab.content.setSearchGroupBy(.category)
+            #expect(tab.groupTitles == ["PDFs", "Text"])
             // The folder's grouping is its own, and comes back with the folder.
             tab.content.endSearch()
             #expect(tab.groupTitles.isEmpty)

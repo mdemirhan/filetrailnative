@@ -84,7 +84,8 @@ public struct SearchQuerySuggestions: Equatable, Sendable {
     /// of a name.
     public static func make(
         query: String, caret: Int, tags: @autoclosure () -> [String] = [],
-        folders: @autoclosure () -> [String] = [], listsWordsForNewWord: Bool = false,
+        folders: @autoclosure () -> [String] = [], kinds: @autoclosure () -> [String] = [],
+        listsWordsForNewWord: Bool = false,
         offersConditionWords: Bool = true, now: Date = Date(), calendar: Calendar = .current
     ) -> SearchQuerySuggestions? {
         let words = SearchQuery.words(query, calendar: calendar)
@@ -115,7 +116,8 @@ public struct SearchQuerySuggestions: Equatable, Sendable {
         {
             return make(
                 query: (query as NSString).substring(to: caret), caret: caret, tags: tags(), folders: folders(),
-                listsWordsForNewWord: listsWordsForNewWord, offersConditionWords: offersConditionWords, now: now,
+                kinds: kinds(), listsWordsForNewWord: listsWordsForNewWord, offersConditionWords: offersConditionWords,
+                now: now,
                 calendar: calendar)
         }
         if let key = word.key {
@@ -141,7 +143,7 @@ public struct SearchQuerySuggestions: Equatable, Sendable {
                 ? Set(head.lowercased().split(separator: ",").map { Self.listedValue(key, String($0)) }) : []
             let rows = values(
                 key, partial: partial, tags: key == .tag ? tags() : [], folders: key == .skip ? folders() : [],
-                now: now, calendar: calendar
+                kinds: key == .kind ? kinds() : [], now: now, calendar: calendar
             )
             .filter { !listed.contains(Self.listedValue(key, $0.1.lowercased())) }
             .map { title, typed in
@@ -173,12 +175,11 @@ public struct SearchQuerySuggestions: Equatable, Sendable {
             SearchQuerySuggestion(title: $0.title, hint: $0.word, replacement: $0.word, keepsListOpen: true)
         }
         if typed.count >= 2 {
-            for kind in SearchKind.allCases
-            where kind.rawValue.hasPrefix(typed) || kind.label.lowercased().hasPrefix(typed) {
-                let condition = SearchCondition.kind([kind])
-                rows.append(row(condition, typed: "kind:" + kind.rawValue))
+            for category in FileCategory.allCases
+            where category.searchWord.hasPrefix(typed) || category.title.lowercased().hasPrefix(typed) {
+                rows.append(row(.category([category]), typed: "category:" + category.searchWord))
             }
-            if SearchKind.allCases.contains(where: { $0.extensions.contains(typed) }) {
+            if SearchQuerySuggestions.commonExtensions.contains(typed) {
                 rows.append(row(.fileExtension([typed]), typed: "ext:" + typed))
             }
             for tag in tags() where tag.lowercased().hasPrefix(typed) {
@@ -191,25 +192,32 @@ public struct SearchQuerySuggestions: Equatable, Sendable {
             range: word.range, sections: [Section(title: "Conditions", rows: rows)], highlightsFirst: false)
     }
 
+    /// The extensions `ext:` lists, and a plain word offers as one.
+    static let commonExtensions = [
+        "pdf", "jpg", "png", "heic", "mov", "mp4", "mp3", "docx", "xlsx", "key", "zip", "swift", "txt",
+    ]
+
     private static func row(_ condition: SearchCondition, typed: String) -> SearchQuerySuggestion {
         SearchQuerySuggestion(title: SearchConditionText.chip(condition), hint: typed, replacement: typed + " ")
     }
 
     /// The values `key` lists for `partial`: (what the row says, what it types).
     static func values(
-        _ key: SearchQueryKey, partial: String, tags: [String], folders: [String], now: Date, calendar: Calendar
+        _ key: SearchQueryKey, partial: String, tags: [String], folders: [String], kinds: [String] = [], now: Date,
+        calendar: Calendar
     ) -> [(String, String)] {
         let typed = partial.lowercased()
         var all: [(String, String)] = []
         switch key {
         case .kind:
-            all = SearchKind.allCases.map { ($0.label, $0.rawValue) }
+            // Words of the kinds the system gives the commonest files, as the caller has them (`FileKind`): any words
+            // of a kind find it, so what is typed is offered first when none starts with it.
+            return names(kinds, partial: partial)
+        case .category:
+            all = FileCategory.allCases.map { ($0.title, $0.searchWord) }
         case .ext:
-            let common = [
-                "pdf", "jpg", "png", "heic", "mov", "mp4", "mp3", "docx", "xlsx", "key", "zip", "swift", "txt",
-            ]
             // Typed without a dot, and listed without one: "DOCX files" types `docx`.
-            all = common.map { ("\($0.uppercased()) files", $0) } + [("No extension", "none")]
+            all = commonExtensions.map { ("\($0.uppercased()) files", $0) } + [("No extension", "none")]
         case .size:
             return sizes(typed)
         case .modified, .created, .added, .opened:

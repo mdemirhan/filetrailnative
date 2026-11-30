@@ -168,12 +168,14 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case groupByDateTaken
     case groupBySize
     case groupByKind
+    case groupByCategory
     case groupByTags
     case groupByFolder
     case reverseGroupOrder
     case sortByName
     case sortByFolder
     case sortByKind
+    case sortByCategory
     case sortByModified
     case sortByCreated
     case sortByAdded
@@ -189,6 +191,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case showModifiedColumn
     case showSizeColumn
     case showKindColumn
+    case showCategoryColumn
     case showTagsColumn
     case showCreatedColumn
     case showAddedColumn
@@ -639,6 +642,9 @@ extension ShortcutCommands {
             id: .groupByKind, label: "Group by Kind", group: .view, defaults: [],
             menuPath: "View > Group By > Kind"),
         ShortcutCommandDefinition(
+            id: .groupByCategory, label: "Group by Category", group: .view, defaults: [],
+            menuPath: "View > Group By > Category"),
+        ShortcutCommandDefinition(
             id: .groupByTags, label: "Group by Tags", group: .view, defaults: [],
             menuPath: "View > Group By > Tags"),
         ShortcutCommandDefinition(
@@ -670,6 +676,9 @@ extension ShortcutCommands {
             id: .sortBySize, label: "Sort by Size", group: .view, defaults: [], menuPath: "View > Sort By > Size"),
         ShortcutCommandDefinition(
             id: .sortByKind, label: "Sort by Kind", group: .view, defaults: [], menuPath: "View > Sort By > Kind"),
+        ShortcutCommandDefinition(
+            id: .sortByCategory, label: "Sort by Category", group: .view, defaults: [],
+            menuPath: "View > Sort By > Category"),
         ShortcutCommandDefinition(
             id: .sortByTags, label: "Sort by Tags", group: .view, defaults: [], menuPath: "View > Sort By > Tags"),
         ShortcutCommandDefinition(
@@ -709,6 +718,9 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .showKindColumn, label: "Kind Column", group: .view, defaults: [],
             menuPath: "View > Columns > Kind"),
+        ShortcutCommandDefinition(
+            id: .showCategoryColumn, label: "Category Column", group: .view, defaults: [],
+            menuPath: "View > Columns > Category"),
         ShortcutCommandDefinition(
             id: .showTagsColumn, label: "Tags Column", group: .view, defaults: [],
             menuPath: "View > Columns > Tags"),

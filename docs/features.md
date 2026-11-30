@@ -68,7 +68,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   One click widens it to Home or the whole disk.
 - **Plain text** ignores case, and a plain letter finds its accented forms: `resume` finds Résumé.
 - **Options**: hidden files, and leaving out `.git` folders.
-- **Conditions typed in the search**: `kind:pdf`, `ext:docx`, `size:>10mb`, `modified:7d` (and `created:`, `added:`, `opened:`), `tag:red`, `color:red` (a tag's color, whatever its name), `is:locked`, `not:hidden`, `owner:me` (or a user's name or number), `perm:755`, `from:github.com` (where it was downloaded from), `skip:node_modules`, beside the name to find;
+- **Conditions typed in the search**: `kind:pdf` (what the Kind column says), `category:code` (the broad groups of the Category column), `ext:docx`, `size:>10mb`, `modified:7d` (and `created:`, `added:`, `opened:`), `tag:red`, `color:red` (a tag's color, whatever its name), `is:locked`, `not:hidden`, `owner:me` (or a user's name or number), `perm:755`, `from:github.com` (where it was downloaded from), `skip:node_modules`, beside the name to find;
   `ext:none` is a name without an extension, and `is:` takes file, folder, alias, link, hidden, locked, readonly, executable, empty, tagged, cloud (a file not downloaded from iCloud or another cloud, which finding it doesn't download), downloaded and broken (a link or an alias whose original is gone), tinted in the field as you type.
   Every word must match and a comma gives a choice (`tag:red tag:blue` has both tags, `tag:red,blue` either);
   `!` asks for anything else (`kind:!pdf`, `!draft` for names without “draft”);
@@ -82,7 +82,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   **Advanced Search…** (⌥⌘F, or the button at the field's end) opens the search in a larger box that says how it reads and lists every word to click.
   What a name or a folder's listing can't say is read only for the items the rest of the search kept, the cheapest first, and no file is opened for it.
   Results narrow a moment after you stop typing, not at each letter.
-- **Results grouped and sorted your way**: by the folder each result is in, by name or kind, or by a date, size or tag, which File Trail reads for the results in the background while they are grouped or sorted by it.
+- **Results grouped and sorted your way**: by the folder each result is in, by name, kind or category, or by a date, size or tag, which File Trail reads for the results in the background while they are grouped or sorted by it.
 - **Results in any view**, with columns, sizes and an order of their own in each pane, apart from its folders', and a filter field that trims them by name or by folder without searching again.
   A search stops at 50,000 results.
 - **Each tab keeps its own search**, a search keeps running while you look at another tab, and Go ▸ Show Last Search Results shows the last results again.
@@ -91,7 +91,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   Fuzzy keeps the names with your letters in order, and marks them;
   Contains keeps the names with the letters side by side.
   Backspace edits what you typed, Space still opens the viewer and ⇧Space types a space in it (Space types it while Settings gives Space to no command), Esc brings the rest back, and ⌘F turns the same text into a search of the subfolders.
-- **The filter bar** (⇧⌘F, or the funnel in the toolbar) across the top of the list narrows by tags, kind, date and extension, several of each at once, each with how many items choosing it would leave, and keeps a name typed as a filter of its own (or one that leaves out what it matches).
+- **The filter bar** (⇧⌘F, or the funnel in the toolbar) across the top of the list narrows by tags, category, date and extension, several of each at once, each with how many items choosing it would leave, and keeps a name typed as a filter of its own (or one that leaves out what it matches).
   Its choices stay while you go from folder to folder, come back with the tab after a quit, and are kept by tab views; hidden, nothing filters and they wait for the bar to show again.
 
 ## Copying, moving and undoing
@@ -159,7 +159,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 
 - **Icons** shows Quick Look previews of photos, PDFs and other documents, at the size you set.
   Settings → Previews turns the previews of each kind of file on or off, so code or text can show their icons instead.
-- **List** has columns for date, size and kind, and optionally date created, date added, date last opened, date taken and permissions.
+- **List** has columns for date, size and kind, and optionally category, date created, date added, date last opened, date taken and permissions.
   Right-click a column heading, or choose View ▸ Columns, to show or hide columns, and drag a heading to move its column.
   Each column keeps the width you give it, in each pane apart.
 - **Folder views**: a folder can keep its own view, order, columns and size, for itself or for every folder inside it.
@@ -214,7 +214,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   A filmstrip of the folder runs under the picture, ⌘⌫ moves a picture to the Trash and goes on to the next, HDR photos show with the display's extra brightness, and the background can be the window's, a neutral grey or black.
   Each pane keeps the tools it shows, with its tab, and a new pane starts with the ones chosen last.
   The keys can be changed in Settings → Shortcuts → Viewer.
-- **Groups**: put a folder's items in groups by name, a date (Today, Yesterday, Previous 7 Days and on), size, kind or tag, or photos by the day they were taken with a count for each day, in every view, under a title for each, with the sort ordering the items inside each group, and the groups' own order reversed when you want the oldest or largest first.
+- **Groups**: put a folder's items in groups by name, a date (Today, Yesterday, Previous 7 Days and on), size, kind (as the Kind column names it), category (Pictures, Source Code, Folders…) or tag, or photos by the day they were taken with a count for each day, in every view, under a title for each, with the sort ordering the items inside each group, and the groups' own order reversed when you want the oldest or largest first.
   Search results group by any of these or by folder, and sort by a date or size too, and a folder can keep its grouping in its own view.
 - **Sorting** by name, date modified, date created, date last opened, date added, date taken, size, kind or tags, with folders kept first when you want them, and hidden files on a key (⇧⌘.).
 - **Names sorted the way your language sorts them**, with numbers in order (`file2` before `file10`), and documents such as Keynote files shown as one item, not a folder.

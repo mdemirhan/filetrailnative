@@ -406,10 +406,13 @@ public enum CommandAvailability {
             .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
             .previewCaptionsOver, .groupByNone, .groupByName, .groupByModified,
             .groupByCreated, .groupByLastOpened, .groupByAdded, .groupByDateTaken, .groupBySize, .groupByKind,
+            .groupByCategory,
             .groupByTags, .groupByFolder, .reverseGroupOrder, .sortByName, .sortByFolder, .sortByModified,
-            .sortByCreated, .sortByAdded, .sortByLastOpened, .sortByDateTaken, .sortBySize, .sortByKind, .sortByTags,
+            .sortByCreated, .sortByAdded, .sortByLastOpened, .sortByDateTaken, .sortBySize, .sortByKind,
+            .sortByCategory, .sortByTags,
             .toggleFoldersFirst, .toggleHiddenFiles, .sidecarsAsFiles, .sidecarsFolded, .showModifiedColumn,
-            .showSizeColumn, .showKindColumn, .showCreatedColumn, .showAddedColumn, .showLastOpenedColumn,
+            .showSizeColumn, .showKindColumn, .showCategoryColumn, .showCreatedColumn, .showAddedColumn,
+            .showLastOpenedColumn,
             .showDateTakenColumn, .showPermissionsColumn,
             .showTagsColumn, .showFolderColumn,
             .rememberFolderView, .updateFolderView,
@@ -622,7 +625,7 @@ public enum CommandAvailability {
             return context.isSearchMode && context.hasSearchConditions != false
         // Search results group by what each result carries; a folder by any of its fields but the folder.
         case .groupByNone, .groupByName, .groupByModified, .groupByCreated, .groupByLastOpened, .groupByAdded,
-            .groupByDateTaken, .groupBySize, .groupByKind, .groupByTags, .groupByFolder:
+            .groupByDateTaken, .groupBySize, .groupByKind, .groupByCategory, .groupByTags, .groupByFolder:
             guard let field = GroupByPreference(command: command) else { return false }
             return context.isSearchMode ? field.isForSearch : field.isForFolders
         case .reverseGroupOrder:
@@ -630,7 +633,7 @@ public enum CommandAvailability {
             return context.listIsGrouped ?? true
         // Search results sort by every field a folder does and by their folder; they have no Folders First.
         case .sortByName, .sortByModified, .sortByCreated, .sortByAdded, .sortByLastOpened, .sortByDateTaken,
-            .sortBySize, .sortByKind, .sortByTags:
+            .sortBySize, .sortByKind, .sortByCategory, .sortByTags:
             return true
         case .sortByFolder:
             return context.isSearchMode
@@ -648,7 +651,8 @@ public enum CommandAvailability {
         case .clearFilters:
             return context.filtersClearable != false
         // A folder's columns, or search results' own while they show: Folder is theirs alone.
-        case .showModifiedColumn, .showSizeColumn, .showKindColumn, .showCreatedColumn, .showAddedColumn,
+        case .showModifiedColumn, .showSizeColumn, .showKindColumn, .showCategoryColumn, .showCreatedColumn,
+            .showAddedColumn,
             .showLastOpenedColumn, .showDateTakenColumn, .showPermissionsColumn, .showTagsColumn:
             return true
         case .showFolderColumn:

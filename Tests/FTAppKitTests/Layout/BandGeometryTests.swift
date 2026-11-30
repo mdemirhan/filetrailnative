@@ -56,7 +56,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 titles(menu) == [
                     "Name", "Folder", "Date Modified", "Date Created", "Date Last Opened", "Date Added", "Date Taken",
-                    "Size", "Kind",
+                    "Size", "Kind", "Category",
                     "Tags", "-",
                     "Ascending",
                     "Descending", "-", "Group By: None",

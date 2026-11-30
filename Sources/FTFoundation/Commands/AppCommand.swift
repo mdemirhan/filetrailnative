@@ -125,6 +125,7 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case groupByDateTaken
     case groupBySize
     case groupByKind
+    case groupByCategory
     case groupByTags
     case groupByFolder
     case reverseGroupOrder
@@ -137,6 +138,7 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case sortByDateTaken
     case sortBySize
     case sortByKind
+    case sortByCategory
     case sortByTags
     case toggleFoldersFirst
     case toggleHiddenFiles
@@ -146,6 +148,7 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case showModifiedColumn
     case showSizeColumn
     case showKindColumn
+    case showCategoryColumn
     case showTagsColumn
     case showCreatedColumn
     case showAddedColumn

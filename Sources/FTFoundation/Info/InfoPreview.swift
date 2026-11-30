@@ -144,13 +144,8 @@ public enum InfoPreview {
         Paths.isTrashFolder(path, homePath: homePath) ? "Trash" : name
     }
 
-    /// The kind shown before the system's own description is known.
+    /// The kind shown before the system's own description is known (`KindNames.fallback`).
     public static func fallbackKindLabel(kind: EntryKind, fileExtension: String) -> String {
-        switch kind {
-        case .directory: "Folder"
-        case .bundle: fileExtension == "app" ? "Application" : "Package"
-        case .symlinkDirectory, .symlinkFile: "Symbolic Link"
-        default: fileExtension.isEmpty ? "File" : "\(fileExtension.uppercased()) File"
-        }
+        KindNames.fallback(kind, fileExtension: fileExtension)
     }
 }

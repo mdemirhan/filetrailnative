@@ -1,5 +1,6 @@
 // A folder of files of known dates, sizes and kinds for the Group By suites
 import AppKit
+import FTFileSystem
 import FTFoundation
 import Foundation
 import Testing
@@ -33,6 +34,15 @@ extension ExplorerHarness {
 
 @MainActor
 extension MainWindowController {
+    /// The groups by kind of the grouped folder's files named, and its Folder first: what the Kind column says of each
+    /// (`FileKind`, in the Mac's language), A to Z.
+    func kindGroupTitles(_ names: [String], folder: Bool = false) -> [String] {
+        let root = searchRootPath ?? shownFolderPath
+        let kinds = Set(names.map { FileKind.kind(forPath: root + "/" + $0) ?? "" })
+        let sorted = kinds.sorted { NameOrder.current.compareWords($0, $1) < 0 }
+        return (folder ? ["Folder"] : []) + sorted
+    }
+
     /// The titles of the groups shown, in order.
     var groupTitles: [String] { content.groups.map(\.group.title) }
 

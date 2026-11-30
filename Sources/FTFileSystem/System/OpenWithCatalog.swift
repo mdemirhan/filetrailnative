@@ -155,14 +155,10 @@ public final class OpenWithCatalog: @unchecked Sendable {
             version: version.flatMap { $0.isEmpty ? nil : $0 })
     }
 
-    /// What Finder's Kind column says for the file ("Markdown Document", "Plain Text Document"): Spotlight's kind,
-    /// else the type's own description ("Markdown", "text").
+    /// What Finder's Kind column says for the file ("Markdown Document", "Plain Text Document"), as the Kind column
+    /// asks it (`FileKind`), else the type's own description ("Markdown", "text").
     static func kindName(path: String, type: UTType) -> String? {
-        if let item = MDItemCreate(kCFAllocatorDefault, path as CFString),
-            let kind = MDItemCopyAttribute(item, kMDItemKind) as? String, !kind.isEmpty
-        {
-            return kind
-        }
+        if let kind = FileKind.kind(forPath: path) { return kind }
         let description = type.localizedDescription ?? ""
         return description.isEmpty ? nil : description
     }

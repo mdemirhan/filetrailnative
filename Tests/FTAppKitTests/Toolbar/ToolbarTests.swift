@@ -450,7 +450,7 @@ extension ExplorerWindowlessTests {
             tab.explorerToolbar.refreshStates()
             #expect(filters.tooltip.hasPrefix("Hide Filters") && filters.isOn && filters.isHighlighted)
             #expect(filters.contentTintColor == nil)
-            tab.content.toggleFilterValue(FilterValue.folders.id, in: .kind)
+            tab.content.toggleFilterValue(FilterValue.category(.folders).id, in: .category)
             tab.explorerToolbar.refreshStates()
             #expect(filters.isOn && filters.contentTintColor == .controlAccentColor)
             // Hidden, its choices kept and filtering nothing, it is off.
@@ -757,7 +757,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 titles(menu) == [
                     "Name", "Folder", "Date Modified", "Date Created", "Date Last Opened", "Date Added", "Date Taken",
-                    "Size", "Kind",
+                    "Size", "Kind", "Category",
                     "Tags", "-",
                     "Ascending",
                     "Descending", "-", "Group By: None",

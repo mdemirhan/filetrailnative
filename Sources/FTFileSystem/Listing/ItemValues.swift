@@ -4,11 +4,12 @@ import Foundation
 
 /// A field of an item that its listing or search result doesn't carry: what an order or groups by it read.
 public enum ItemValueField: String, Sendable, Hashable, CaseIterable {
-    case modified, created, added, lastOpened, dateTaken, size, tags
+    case modified, created, added, lastOpened, dateTaken, size, tags, kind
 }
 
 /// An item's value of a field: a time in milliseconds since 1970 or a size in bytes; or its tags' names A to Z, one
-/// line a name (`TagNameList`). Nil where the item has none (never opened, a folder's size, no tags) or can't be read.
+/// line a name (`TagNameList`), or its kind as the system calls it and the Kind column shows it. Nil where the item has
+/// none (never opened, a folder's size, no tags) or can't be read.
 public enum ItemValue: Sendable, Hashable {
     case number(Int64?)
     case text(String?)
@@ -29,7 +30,9 @@ extension ExplorerListing {
     /// item for its times or size (a link's are what it leads to, as its columns show; its own when it leads nowhere),
     /// Date Added and Date Last Opened from their own attributes, the tags from theirs. A folder has no size of its
     /// own: its size is measured.
-    static func values(_ paths: [String], field: ItemValueField, _ fileSystem: any ExplorerFileSystem) -> [ItemValue] {
+    static func values(
+        _ paths: [String], field: ItemValueField, _ fileSystem: any ExplorerFileSystem, kinds: KindLabeler = .system
+    ) -> [ItemValue] {
         switch field {
         case .modified, .created, .size:
             return paths.map { path in
@@ -57,6 +60,9 @@ extension ExplorerListing {
             }
         case .tags:
             return paths.map { .text(TagNameList.sorted(fileSystem.tagNames($0), order: .current)) }
+        case .kind:
+            // As the Kind column shows it, asked of the system once for each extension.
+            return paths.map { .text(kindLabel(path: $0, fileSystem, kinds: kinds)) }
         }
     }
 }

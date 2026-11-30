@@ -255,6 +255,7 @@ enum ApplicationMenuBuilder {
             sortMenu.addItem(context.command(.sortByDateTaken, "Date Taken"))
             sortMenu.addItem(context.command(.sortBySize, "Size"))
             sortMenu.addItem(context.command(.sortByKind, "Kind"))
+            sortMenu.addItem(context.command(.sortByCategory, "Category"))
             sortMenu.addItem(context.command(.sortByTags, "Tags"))
             sortBy.submenu = sortMenu
             menu.addItem(sortBy)

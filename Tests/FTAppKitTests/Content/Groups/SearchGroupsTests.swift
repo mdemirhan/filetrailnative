@@ -75,11 +75,11 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.searchFieldsNeeded.isEmpty && reads.fields.isEmpty)
             let canRun = tab.commandAvailability()
             #expect(GroupByPreference.allCases.allSatisfy { canRun($0.command) })
-            // By name, folder or kind: what each result carries, nothing read.
+            // By name, folder or category: what each result carries, nothing read.
             tab.perform(.groupByFolder)
             #expect(tab.activePane.searchGroupBy == .folder && tab.groupTitles == ["Grouped"])
-            tab.perform(.groupByKind)
-            #expect(tab.groupTitles == ["Documents", "Images", "PDFs"])
+            tab.perform(.groupByCategory)
+            #expect(tab.groupTitles == ["PDFs", "Pictures", "Text"])
             #expect(reads.fields.isEmpty)
             // By a date: the date of every result is read, and only that.
             tab.perform(.groupByModified)
@@ -103,6 +103,13 @@ extension ExplorerWindowlessTests {
             tab.perform(.groupByTags)
             #expect(await waitUntil { tab.groupTitles == ["Work", "No Tags"] })
             #expect(tab.content.searchValues.fields == [.tags])
+            // By kind, as the Kind column names it: the kind of every result is read, and only that.
+            tab.perform(.groupByKind)
+            #expect(
+                await waitUntil {
+                    tab.groupTitles == tab.kindGroupTitles(["a-today.pdf", "c-yesterday.png", "d-old.txt"])
+                })
+            #expect(tab.content.searchValues.fields == [.kind] && reads.fields.last == .kind)
             // Back to name: nothing is read any more.
             tab.perform(.groupByName)
             #expect(tab.groupTitles == ["A", "C", "D"] && tab.content.searchValues.fields.isEmpty)

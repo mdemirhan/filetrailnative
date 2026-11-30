@@ -176,14 +176,14 @@ public enum SearchResults {
         switch sortBy {
         case .name:
             first = byName()
-        case .kind:
-            // Kind is told from the extension, which every result has at once (the kind's name loads only for the rows
-            // on screen): folders first, then files by extension, those without one last, each group by name.
-            let kinds = compareKindKeys(kindKey(left), kindKey(right), order: order)
-            first = kinds != 0 ? kinds : byName()
+        case .category:
+            // A category is told from the extension, which every result has at once; each category by name.
+            let categories = FileCategory.compare(
+                category(of: left), category(of: right), compareWords: order.compareWords)
+            first = categories != 0 ? categories : byName()
         case .path:
             first = order.compare(left.path, right.path)
-        case .modified, .created, .lastOpened, .added, .dateTaken, .size, .tags:
+        case .kind, .modified, .created, .lastOpened, .added, .dateTaken, .size, .tags:
             // Ordered by values read for every result once they come (`ContentPaneController`): until then, and among
             // results of the same value, by name.
             first = byName()
@@ -191,14 +191,8 @@ public enum SearchResults {
         return first != 0 ? first : NameOrder.compareText(left.path, right.path)
     }
 
-    /// Folders (and links to them) are 0, files with an extension 1, files without one 2.
-    private static func kindKey(_ item: SearchResultItem) -> (Int, String) {
-        if item.kind == .directory || item.kind == .symlinkDirectory { return (0, "") }
-        return item.fileExtension.isEmpty ? (2, "") : (1, jsLowercased(item.fileExtension))
-    }
-
-    private static func compareKindKeys(_ left: (Int, String), _ right: (Int, String), order: NameOrder) -> Int {
-        left.0 != right.0 ? left.0 - right.0 : order.compareWords(left.1, right.1)
+    static func category(of item: SearchResultItem) -> FileCategory {
+        FileCategory.of(kind: item.kind, fileExtension: item.fileExtension)
     }
 
     // MARK: - Highlighting

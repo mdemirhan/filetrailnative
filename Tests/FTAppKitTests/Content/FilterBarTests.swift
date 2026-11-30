@@ -145,11 +145,11 @@ extension ExplorerWindowlessTests {
             state.filters = PaneFilters(
                 isShown: true, names: [NameFilter(text: "edit", mode: .contains)],
                 chosen: [
-                    .tags: [FilterValue.tag("Green").id], .kind: [FilterValue.kind(.pictures).id],
+                    .tags: [FilterValue.tag("Green").id], .category: [FilterValue.category(.pictures).id],
                     .fileExtension: [FilterValue.fileExtension("cr3").id],
                 ])
             let titles = [
-                FilterValue.tag("Green").id: "Green", FilterValue.kind(.pictures).id: "Pictures",
+                FilterValue.tag("Green").id: "Green", FilterValue.category(.pictures).id: "Pictures",
                 FilterValue.fileExtension("cr3").id: "cr3",
             ]
             state.title = { titles[$0] }
@@ -206,7 +206,7 @@ extension ExplorerWindowlessTests {
             #expect(bar.stage == ListFilterBarView.Stage())
             #expect(bar.groupButtons[.date]?.title == "Date")
             #expect(bar.groupButtons[.tags]?.title == "Green")
-            #expect(bar.groupButtons[.kind]?.title == "Pictures")
+            #expect(bar.groupButtons[.category]?.title == "Pictures")
             #expect(bar.groupButtons[.fileExtension]?.title == "cr3")
             #expect(bar.names.title == "“edit”")
             // A menu with something chosen is highlighted; one without isn't.

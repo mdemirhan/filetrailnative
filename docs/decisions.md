@@ -45,7 +45,7 @@ The longer story is in git.
   Nothing is read for a folder not shown, and nothing keeps running in the background with no window showing it.
   A field the view doesn't show (a column hidden, an order or groups not chosen) is still read only once something asks for it: an order or groups by it read it for every item, only while chosen, and only the one field.
   What the folder read gives with each item (a file's size, its dates and permissions) is kept, in every view, whatever the order (the owner, 2026-11-21).
-  Search results order and group by name, folder and kind from what the search gives, and by any other field through a read of that field.
+  Search results order and group by name, folder and category from what the search gives, and by any other field through a read of that field, the kind the system calls each result among them (2026-11-30; kind was told from the extension before, an order of extensions the Kind column didn't show).
   Replaced "Nothing is read before it is needed" (the owner, 2026-11-20), which read details only for the rows on screen and nothing ahead "in case it is asked for".
   It was there to keep the app from needless background work; the details and previews of a folder being looked at are needed as it is scrolled, and reading them only as rows came on screen left the rows waiting for them (`docs/plans/performance.md`).
 - **Font sizes and row heights are the app's own, not Finder's**: sidebar 14 pt, icon labels 13, list 14, path bar 12.

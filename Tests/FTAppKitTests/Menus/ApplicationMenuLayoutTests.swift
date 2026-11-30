@@ -63,7 +63,7 @@ import Testing
         #expect(
             titles(item(submenu(main, "View"), "Group By").submenu!) == [
                 "None", "-", "Name", "Date Modified", "Date Created", "Date Last Opened", "Date Added", "Date Taken",
-                "Size", "Kind",
+                "Size", "Kind", "Category",
                 "Tags", "Folder", "-", "Reverse Group Order",
             ])
         // Each kind under a heading of its own; the tab views and window views come between Save and Manage.
@@ -394,7 +394,7 @@ import Testing
             ("Date Created", .sortByCreated),
             ("Date Last Opened", .sortByLastOpened),
             ("Date Added", .sortByAdded), ("Date Taken", .sortByDateTaken), ("Size", .sortBySize),
-            ("Kind", .sortByKind), ("Tags", .sortByTags),
+            ("Kind", .sortByKind), ("Category", .sortByCategory), ("Tags", .sortByTags),
         ]
         #expect(titles(sortMenu) == expected.map(\.0))
         for (title, command) in expected {

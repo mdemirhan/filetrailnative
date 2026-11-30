@@ -64,7 +64,8 @@ import Testing
     /// default, min, max
     static let columns: [DetailColumn: [Double]] = [
         .name: [320, 140, 1000], .modified: [152, 80, 280], .size: [108, 60, 240], .kind: [148, 60, 320],
-        .created: [152, 80, 280], .added: [152, 80, 280], .lastOpened: [152, 80, 280], .dateTaken: [152, 80, 280],
+        .category: [120, 60, 240], .created: [152, 80, 280], .added: [152, 80, 280], .lastOpened: [152, 80, 280],
+        .dateTaken: [152, 80, 280],
         .permissions: [108, 36, 260], .tags: [190, 60, 600], .folder: [240, 80, 1000],
     ]
 

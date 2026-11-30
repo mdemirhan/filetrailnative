@@ -495,7 +495,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         guard listClosedFor == nil, selection.length == 0,
             let list = SearchQuerySuggestions.make(
                 query: text, caret: selection.location, tags: Self.colorTags,
-                folders: resultFolderNames(), listsWordsForNewWord: true)
+                folders: resultFolderNames(), kinds: FileKind.commonKindWords, listsWordsForNewWord: true)
         else {
             dropdown.hide()
             return

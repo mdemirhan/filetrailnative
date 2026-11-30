@@ -400,7 +400,7 @@
           {
             "group": "views",
             "shortcut": "Cmd+Shift+F",
-            "description": "Show or hide the filter bar over the list: names, tags, kind, date, extension"
+            "description": "Show or hide the filter bar: names, tags, category, date, extension"
           },
           {
             "group": "views",
@@ -983,7 +983,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -1079,7 +1080,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -1405,7 +1407,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -1842,7 +1844,7 @@
           {
             "group": "views",
             "shortcut": "Cmd+Shift+F",
-            "description": "Show or hide the filter bar over the list: names, tags, kind, date, extension"
+            "description": "Show or hide the filter bar: names, tags, category, date, extension"
           },
           {
             "group": "views",
@@ -2428,7 +2430,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -2529,7 +2532,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -2840,7 +2844,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -3494,7 +3498,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -3590,7 +3595,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -3910,7 +3916,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -4596,7 +4602,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -4692,7 +4699,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -5017,7 +5025,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -5674,7 +5682,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -5770,7 +5779,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -6083,7 +6093,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -6815,7 +6825,8 @@
               "shortcuts": [],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -6893,7 +6904,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -7165,7 +7177,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -7824,7 +7836,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -7920,7 +7933,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -8232,7 +8246,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -8914,7 +8928,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -9010,7 +9025,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -9330,7 +9346,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -10054,7 +10070,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -10143,7 +10160,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -10441,7 +10459,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -11111,7 +11129,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -11207,7 +11226,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -11527,7 +11547,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -12236,7 +12256,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -12325,7 +12346,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -12636,7 +12658,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -13350,7 +13372,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -13446,7 +13469,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -13776,7 +13800,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -14457,7 +14481,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -14553,7 +14578,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -14873,7 +14899,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -15560,7 +15586,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -15649,7 +15676,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -15975,7 +16003,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [
@@ -16988,7 +17016,8 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
@@ -17089,7 +17118,8 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
-                ["Conditions", "kind:pdf"],
+                ["Conditions", "kind:image"],
+                ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
                 ["Conditions", "size:>10mb"],
                 ["Conditions", "size:1.5mb"],
@@ -17418,7 +17448,7 @@
                 ["Undo and Redo: if something has changed since", "A disk was ejected"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "kind:image"], ["Conditions", "category:code"], ["Conditions", "is:locked"], ["Results", "Search elsewhere"]]},
             {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
           ],
           [

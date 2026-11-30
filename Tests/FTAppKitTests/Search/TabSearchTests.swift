@@ -184,7 +184,8 @@ extension ExplorerWindowlessTests {
             #expect(
                 menu.rows.map(\.title) == [
                     "Name", "Full Path", "Plain Text", "Glob", "Regex", "Search Subfolders", "Skip .git Folders",
-                    "Kind", "Extension", "Size", "Date Modified", "Date Created", "Date Added", "Date Last Opened",
+                    "Kind", "Category", "Extension", "Size", "Date Modified", "Date Created", "Date Added",
+                    "Date Last Opened",
                     "Tags", "Tag Color", "Attribute", "Attribute Is Not", "Owner", "Permissions", "Downloaded From",
                     "Skip a Folder",
                 ])

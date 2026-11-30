@@ -473,7 +473,7 @@ extension ExplorerWindowlessTests {
             #expect(choices.key(of: FilterValue.tag("Green")) == "⌥1")
             #expect(choices.key(of: FilterValue.tag("Red")) == nil)
             #expect(choices.key(of: FilterValue.noTags) == nil)
-            let kinds = FilterChoicesPopover(group: .kind, rows: { [] }, onToggle: { _ in }, onClearGroup: {})
+            let kinds = FilterChoicesPopover(group: .category, rows: { [] }, onToggle: { _ in }, onClearGroup: {})
             #expect(kinds.key(of: FilterValue.tag("Green")) == nil)
 
             let row = TagColorsMenuRow { _ in }

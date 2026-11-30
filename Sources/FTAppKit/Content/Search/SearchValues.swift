@@ -125,7 +125,8 @@ extension SearchResultsSortByPreference {
         case .dateTaken: .dateTaken
         case .size: .size
         case .tags: .tags
-        case .name, .path, .kind: nil
+        case .kind: .kind
+        case .name, .path, .category: nil
         }
     }
 }
@@ -141,7 +142,8 @@ extension GroupByPreference {
         case .dateTaken: .dateTaken
         case .size: .size
         case .tags: .tags
-        case .none, .name, .folder, .kind: nil
+        case .kind: .kind
+        case .none, .name, .folder, .category: nil
         }
     }
 }

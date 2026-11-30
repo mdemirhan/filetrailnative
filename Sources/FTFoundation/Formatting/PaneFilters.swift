@@ -23,15 +23,18 @@ public struct NameFilter: Codable, Equatable, Hashable, Sendable {
 }
 
 /// A group of the filter bar's menus.
-/// Saved as a JSON object's keys, so `chosen` reads as `{"tags": [...]}`.
+/// Saved as a JSON object's keys, so `chosen` reads as `{"tags": [...]}`: Category is saved as "kind", as it was
+/// named before Kind came to mean what the system calls an item.
 public enum FilterGroup: String, CaseIterable, Codable, CodingKeyRepresentable, Hashable, Sendable {
-    case tags, kind, date, fileExtension
+    case tags
+    case category = "kind"
+    case date, fileExtension
 
     /// What one value of the group is called in a count: "2 tags".
     var countedWord: String {
         switch self {
         case .tags: "tag"
-        case .kind: "kind"
+        case .category: "category"
         case .date: "date"
         case .fileExtension: "extension"
         }
@@ -41,7 +44,7 @@ public enum FilterGroup: String, CaseIterable, Codable, CodingKeyRepresentable, 
     var idPrefix: String {
         switch self {
         case .tags: "tag:"
-        case .kind: "kind:"
+        case .category: "kind:"
         case .date: "date:"
         case .fileExtension: "ext:"
         }
@@ -51,7 +54,7 @@ public enum FilterGroup: String, CaseIterable, Codable, CodingKeyRepresentable, 
     public var title: String {
         switch self {
         case .tags: "Tags"
-        case .kind: "Kind"
+        case .category: "Category"
         case .date: "Date"
         case .fileExtension: "Extension"
         }
@@ -91,14 +94,12 @@ public struct FilterValue: Hashable, Sendable {
         return FilterValue(id: FilterGroup.tags.idPrefix + key, title: name, rank: [1])
     }
 
-    /// Folders, first in the Kind menu.
-    public static let folders = FilterValue(id: "kind:folders", title: "Folders", rank: [0])
-
-    /// A file's kind, as Settings → Previews names its kinds and in its order.
-    public static func kind(_ kind: PreviewKind) -> FilterValue {
-        let position = PreviewKind.allCases.firstIndex(of: kind) ?? PreviewKind.allCases.count
+    /// An item's category (`FileCategory`): Folders first, then the others in their order, Other last.
+    public static func category(_ category: FileCategory) -> FilterValue {
+        let position = FileCategory.allCases.firstIndex(of: category) ?? FileCategory.allCases.count
         return FilterValue(
-            id: FilterGroup.kind.idPrefix + kind.rawValue, title: kind.label, rank: [1, Double(position)])
+            id: FilterGroup.category.idPrefix + category.rawValue, title: category.title,
+            rank: category == .folders ? [0] : [1, Double(position)])
     }
 
     /// A date group, as Group By's (Today, Previous 7 Days, a month, a year): the newest first, no date last.
@@ -128,18 +129,18 @@ public struct FilterFacts: Sendable {
     public var name: String
     public var isFolder: Bool
     public var tags: [FilterValue]
-    public var kind: FilterValue
+    public var category: FilterValue
     public var date: FilterValue
     public var fileExtension: FilterValue?
 
     public init(
-        name: String, isFolder: Bool, tags: [FilterValue], kind: FilterValue, date: FilterValue,
+        name: String, isFolder: Bool, tags: [FilterValue], category: FilterValue, date: FilterValue,
         fileExtension: FilterValue?
     ) {
         self.name = name
         self.isFolder = isFolder
         self.tags = tags.isEmpty ? [.noTags] : tags
-        self.kind = kind
+        self.category = category
         self.date = date
         self.fileExtension = fileExtension
     }
@@ -148,7 +149,7 @@ public struct FilterFacts: Sendable {
     public func values(_ group: FilterGroup) -> [FilterValue] {
         switch group {
         case .tags: tags
-        case .kind: [kind]
+        case .category: [category]
         case .date: [date]
         case .fileExtension: fileExtension.map { [$0] } ?? []
         }
@@ -177,7 +178,8 @@ public struct FilterMenuRow: Equatable, Sendable {
 /// are OR, the menus and the names AND.
 ///
 /// Folders: a name applies to them as to any item. The other menus leave them showing, so the tree can still be walked,
-/// unless Kind is chosen: without Folders among its values they are hidden, with it they are filtered by Tags and Date.
+/// unless Category is chosen: without Folders among its values they are hidden, with it they are filtered by Tags and
+/// Date.
 public struct PaneFilters: Codable, Equatable, Sendable {
     public var isShown: Bool
     public var names: [NameFilter]

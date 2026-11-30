@@ -380,7 +380,7 @@ extension ExplorerWindowlessTests {
                 titles(menu) == [
                     "None", "-", "Name", "Date Modified", "Date Created", "Date Last Opened", "Date Added",
                     "Date Taken",
-                    "Size", "Kind", "Tags", "-", "Reverse Group Order",
+                    "Size", "Kind", "Category", "Tags", "-", "Reverse Group Order",
                 ])
             #expect(menu?.items.first { $0.title == "Date Modified" }?.checked == true)
             choose("Kind")

@@ -106,7 +106,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
 
     /// Each group's symbol, which is all its button shows when there is no room for its title.
     static let groupSymbols: [FilterGroup: String] = [
-        .tags: "tag", .kind: "square.grid.2x2", .date: "calendar", .fileExtension: "doc.plaintext",
+        .tags: "tag", .category: "square.grid.2x2", .date: "calendar", .fileExtension: "doc.plaintext",
     ]
     /// A group's title on its button, as short as it reads.
     static func shortTitle(_ group: FilterGroup) -> String { group == .fileExtension ? "Ext" : group.title }

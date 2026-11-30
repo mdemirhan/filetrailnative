@@ -1,6 +1,5 @@
 // The groups a folder's items are shown in (View ▸ Group By): which group each item is in, and the groups' order
 import Foundation
-import UniformTypeIdentifiers
 
 /// One group as the views show it: its header and the items under it.
 public struct EntryGroup: Equatable, Sendable {
@@ -110,11 +109,11 @@ public enum EntryGroups {
         return ordered.map { spans[$0] }
     }
 
-    /// Dates come the newest first; sizes the smallest first; names, kinds, tags and folders A to Z.
+    /// Dates come the newest first; sizes the smallest first; names, kinds, categories, tags and folders A to Z.
     static func ascends(_ groupBy: GroupByPreference) -> Bool {
         switch groupBy {
         case .modified, .created, .lastOpened, .added, .dateTaken: false
-        case .none, .name, .size, .kind, .tags, .folder: true
+        case .none, .name, .size, .kind, .category, .tags, .folder: true
         }
     }
 }
@@ -381,65 +380,15 @@ public struct NameGroupCache {
 
 // MARK: - Kinds
 
-/// The broad kinds items are grouped by: an item's type, from its extension, put in one of a few groups.
-public enum KindGroup: String, CaseIterable, Sendable {
-    case applications, archives, diskImages, documents, folders, images, movies, music, pdfs, presentations
-    case sourceCode, spreadsheets, other
-
-    public var title: String {
-        switch self {
-        case .applications: "Applications"
-        case .archives: "Archives"
-        case .diskImages: "Disk Images"
-        case .documents: "Documents"
-        case .folders: "Folders"
-        case .images: "Images"
-        case .movies: "Movies"
-        case .music: "Music"
-        case .pdfs: "PDFs"
-        case .presentations: "Presentations"
-        case .sourceCode: "Source Code"
-        case .spreadsheets: "Spreadsheets"
-        case .other: "Other"
+public enum KindGroups {
+    /// The group of an item's Kind as the system names it and its column shows it ("JPEG image", "Folder"), A to Z;
+    /// folders' group is the one Folders First puts first, and items whose kind isn't read yet are last.
+    public static func key(label: String?, isFolder: Bool) -> EntryGroupKey {
+        guard let label, !label.isEmpty else {
+            return EntryGroupKey(group: EntryGroup(id: "kind-none", title: "No Kind"), rank: .text(""), isLast: true)
         }
-    }
-
-    public var key: EntryGroupKey {
-        EntryGroupKey(
-            group: EntryGroup(id: "kind-\(rawValue)", title: title), rank: .text(title), isLast: self == .other,
-            isFolders: self == .folders)
-    }
-
-    /// The kind of an item: a folder (or a link to one), else by its extension's type.
-    public static func of(fileExtension: String, isFolder: Bool) -> KindGroup {
-        if isFolder { return .folders }
-        let lowered = fileExtension.lowercased()
-        if lowered == "app" { return .applications }
-        guard !lowered.isEmpty, let type = UTType(filenameExtension: lowered) else { return .other }
-        let checks: [(UTType, KindGroup)] = [
-            (.application, .applications), (.applicationBundle, .applications), (.pdf, .pdfs),
-            (.diskImage, .diskImages), (.archive, .archives), (.image, .images), (.movie, .movies),
-            (.audio, .music), (.presentation, .presentations), (.spreadsheet, .spreadsheets),
-            (.sourceCode, .sourceCode), (.script, .sourceCode), (.text, .documents),
-            (.compositeContent, .documents),
-        ]
-        for (parent, group) in checks where type.conforms(to: parent) { return group }
-        return .other
-    }
-}
-
-/// Each extension's kind, looked up once for a run of grouping.
-public struct KindGroupCache {
-    private var known: [String: KindGroup] = [:]
-
-    public init() {}
-
-    public mutating func group(fileExtension: String, isFolder: Bool) -> KindGroup {
-        if isFolder { return .folders }
-        if let group = known[fileExtension] { return group }
-        let group = KindGroup.of(fileExtension: fileExtension, isFolder: false)
-        known[fileExtension] = group
-        return group
+        return EntryGroupKey(
+            group: EntryGroup(id: "kind-\(label)", title: label), rank: .text(label), isFolders: isFolder)
     }
 }
 

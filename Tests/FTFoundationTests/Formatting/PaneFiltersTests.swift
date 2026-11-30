@@ -9,13 +9,13 @@ struct PaneFiltersTests {
     private static let older = EntryGroupKey(group: EntryGroup(id: "month-3", title: "March"), rank: .number(100))
 
     private static func item(
-        _ name: String, folder: Bool = false, tags: [String] = [], kind: PreviewKind = .pictures,
+        _ name: String, folder: Bool = false, tags: [String] = [], category: FileCategory = .pictures,
         today: Bool = true
     ) -> FilterFacts {
         let ext = folder ? nil : String(name.split(separator: ".").last ?? "")
         return FilterFacts(
             name: name, isFolder: folder, tags: tags.map(FilterValue.tag),
-            kind: folder ? .folders : .kind(kind), date: .date(today ? Self.today : Self.older),
+            category: .category(folder ? .folders : category), date: .date(today ? Self.today : Self.older),
             fileExtension: ext.map(FilterValue.fileExtension))
     }
 
@@ -25,8 +25,8 @@ struct PaneFiltersTests {
         item("IMG_1.CR3", tags: ["Green"]),
         item("IMG_2.CR3", tags: ["Red"]),
         item("IMG_3.HEIC", tags: ["Green", "Print"], today: false),
-        item("itinerary.pdf", tags: ["Orange"], kind: .pdfs),
-        item("notes.md", kind: .text, today: false),
+        item("itinerary.pdf", tags: ["Orange"], category: .pdfs),
+        item("notes.md", category: .text, today: false),
     ]
 
     private func kept(_ filters: PaneFilters) -> [String] {
@@ -72,13 +72,13 @@ struct PaneFiltersTests {
     }
 
     @Test func kindWithoutFoldersHidesThem() {
-        let filters = shown { $0.toggle(FilterValue.kind(.pictures).id, in: .kind) }
+        let filters = shown { $0.toggle(FilterValue.category(.pictures).id, in: .category) }
         #expect(kept(filters) == ["IMG_1.CR3", "IMG_2.CR3", "IMG_3.HEIC"])
     }
 
     @Test func kindFoldersFiltersFoldersByTagsAndDate() {
         let filters = shown {
-            $0.toggle(FilterValue.folders.id, in: .kind)
+            $0.toggle(FilterValue.category(.folders).id, in: .category)
             $0.toggle(FilterValue.tag("Green").id, in: .tags)
         }
         #expect(kept(filters) == ["Exports"])
@@ -135,27 +135,28 @@ struct PaneFiltersTests {
         // Two green files and the green folder: what choosing Green leaves on screen.
         #expect(green?.count == 3)
         #expect(shown { $0.toggle(FilterValue.tag("Green").id, in: .tags) }.filter(items, facts: { $0 }).count == 3)
-        let withFolders = shown { $0.toggle(FilterValue.folders.id, in: .kind) }
+        let withFolders = shown { $0.toggle(FilterValue.category(.folders).id, in: .category) }
         #expect(withFolders.menu(.tags, items: items).first { $0.value.title == "Green" }?.count == 1)
     }
 
     // Kind's Folders counts the folders choosing it would leave: with Green chosen, the green one.
     @Test func kindsFoldersCountsWhatTagsAndDateLeave() {
         let filters = shown { $0.toggle(FilterValue.tag("Green").id, in: .tags) }
-        #expect(filters.menu(.kind, items: items).first { $0.value.title == "Folders" }?.count == 1)
-        #expect(PaneFilters(isShown: true).menu(.kind, items: items).first { $0.value.title == "Folders" }?.count == 2)
+        #expect(filters.menu(.category, items: items).first { $0.value.title == "Folders" }?.count == 1)
+        #expect(
+            PaneFilters(isShown: true).menu(.category, items: items).first { $0.value.title == "Folders" }?.count == 2)
     }
 
     @Test func countsApplyTheOtherMenusButNotTheirOwn() {
         let filters = shown {
             $0.toggle(FilterValue.tag("Green").id, in: .tags)
-            $0.toggle(FilterValue.kind(.pictures).id, in: .kind)
+            $0.toggle(FilterValue.category(.pictures).id, in: .category)
         }
         let tags = filters.menu(.tags, items: items)
         #expect(tags.first { $0.value.title == "Red" }?.count == 1)
         #expect(tags.first { $0.value.title == "Orange" }?.count == 0)
         #expect(tags.first { $0.value.title == "Green" }?.isChosen == true)
-        let kinds = filters.menu(.kind, items: items)
+        let kinds = filters.menu(.category, items: items)
         #expect(kinds.map(\.value.title) == ["Folders", "Pictures", "PDFs", "Text"])
         #expect(kinds.first { $0.value.title == "Pictures" }?.count == 2)
     }
@@ -181,13 +182,24 @@ struct PaneFiltersTests {
         let data = try JSONEncoder().encode(filters)
         #expect(try JSONDecoder().decode(PaneFilters.self, from: data) == filters)
     }
+
+    // Category is saved as "kind", as it was before Kind came to mean what the system calls an item: a filter saved
+    // then reads back as the same category, Folders among them.
+    @Test func aCategoryIsSavedAsItWasBefore() throws {
+        let saved = #"{"isShown": true, "names": [], "chosen": {"kind": ["kind:pictures", "kind:folders"]}}"#
+        let read = try JSONDecoder().decode(PaneFilters.self, from: Data(saved.utf8))
+        #expect(read.chosen[.category] == [FilterValue.category(.pictures).id, FilterValue.category(.folders).id])
+        let written = String(decoding: try JSONEncoder().encode(read), as: UTF8.self)
+        #expect(written.contains(#""kind":["kind:pictures","kind:folders"]"#))
+        #expect(FilterGroup.category.title == "Category")
+    }
 }
 
 extension PaneFiltersTests {
     // A name typed changes the counts, never which values a menu lists.
     @Test func itemsLeftOutOfTheCountsStillGiveTheirValues() {
         let counted = items.map { $0.name.hasPrefix("IMG") }
-        let rows = PaneFilters(isShown: true).menu(.kind, items: items, counted: counted)
+        let rows = PaneFilters(isShown: true).menu(.category, items: items, counted: counted)
         #expect(rows.map(\.value.title) == ["Folders", "Pictures", "PDFs", "Text"])
         #expect(rows.map(\.count) == [0, 3, 0, 0])
     }
@@ -243,7 +255,7 @@ extension PaneFiltersTests {
 
     @Test func aSavedTabAndItsSecondPaneKeepTheirBars() throws {
         var first = PaneFilters(isShown: true, names: [NameFilter(text: "scr", mode: .contains)])
-        first.toggle(FilterValue.kind(.pictures).id, in: .kind)
+        first.toggle(FilterValue.category(.pictures).id, in: .category)
         let second = PaneFilters(isShown: true)
         let pane = OpenPanePreference(
             path: "/Users/demo/Desk", viewMode: .details, searchViewMode: .details, sortBy: .name,

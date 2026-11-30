@@ -25,8 +25,8 @@ import Testing
         let search = session()
         search.submit("report kind:pdf q3")
         #expect(engine.starts.last?.query == "report q3")
-        #expect(engine.starts.last?.conditions == [.kind([.pdf])])
-        #expect(search.conditions == [.kind([.pdf])])
+        #expect(engine.starts.last?.conditions == [.kind(["pdf"])])
+        #expect(search.conditions == [.kind(["pdf"])])
         // The field keeps the text as typed.
         #expect(search.committedQuery == "report kind:pdf q3")
     }
@@ -35,7 +35,7 @@ import Testing
         let search = session()
         search.submit("kind:pdf")
         #expect(engine.starts.last?.query == "")
-        #expect(engine.starts.last?.conditions == [.kind([.pdf])])
+        #expect(engine.starts.last?.conditions == [.kind(["pdf"])])
         #expect(search.isSearchMode)
     }
 
@@ -54,12 +54,12 @@ import Testing
     @Test func anUnfinishedWordSearchesNothingNew() {
         let search = session()
         search.submit("report")
-        search.updateDraft("report kind:pd")
+        search.updateDraft("report category:pd")
         timers.advance(1)
         #expect(engine.starts.count == 1)
         #expect(search.isSearchMode)
         // On its own, it neither searches nor ends the search there is.
-        search.updateDraft("kind:")
+        search.updateDraft("category:")
         timers.advance(1)
         #expect(engine.starts.count == 1)
         #expect(search.hasCachedSearch)
@@ -70,9 +70,9 @@ import Testing
         let search = session()
         engine.finds = { _ in (["a.pdf"], true, false) }
         search.submit("report kind:pdf")
-        search.submit("report kind:picture")
+        search.submit("report kind:image")
         #expect(engine.starts.count == 2)
-        #expect(engine.starts.last?.conditions == [.kind([.picture])])
+        #expect(engine.starts.last?.conditions == [.kind(["image"])])
     }
 
     @Test func clearingTheSearchClearsItsConditions() {

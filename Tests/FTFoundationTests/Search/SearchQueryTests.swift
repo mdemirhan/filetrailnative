@@ -45,13 +45,13 @@ import Testing
     @Test func tabsAndLineBreaksSeparateWordsAsSpacesDo() {
         let read = query("report\tkind:pdf\nq3")
         #expect(read.names == ["report", "q3"])
-        #expect(read.conditions == [.kind([.pdf])])
+        #expect(read.conditions == [.kind(["pdf"])])
     }
 
     @Test func conditionWordsAreTakenOutOfTheText() {
         let read = query("report kind:pdf q3 size:>10mb")
         #expect(read.text == "report q3")
-        #expect(read.conditions == [.kind([.pdf])] + size(.larger, 10, .megabytes))
+        #expect(read.conditions == [.kind(["pdf"])] + size(.larger, 10, .megabytes))
     }
 
     // Wherever the condition is, the words on either side are still the name's.
@@ -77,12 +77,13 @@ import Testing
 
     // A condition's word whose value can't be read is neither text nor a condition yet.
     @Test func anUnfinishedWordIsLeftOut() {
-        let read = query("report kind:pd")
+        let read = query("report category:pd")
         #expect(read.text == "report")
         #expect(read.conditions.isEmpty)
         #expect(read.hasUnfinished)
         for word in [
-            "size:", "size:10", "size:>", "kind:", "kind:,", "tag:", "tag:,", "skip:", "is:", "not:", "modified:",
+            "size:", "size:10", "size:>", "kind:", "kind:,", "category:", "category:,", "category:pd", "tag:", "tag:,",
+            "skip:", "is:", "not:", "modified:",
         ] {
             #expect(query(word).hasUnfinished, "\(word)")
             #expect(query(word).conditions.isEmpty, "\(word)")
@@ -91,9 +92,11 @@ import Testing
     }
 
     @Test func wordsAreReadCaseAside() {
-        #expect(query("Kind:PDF").conditions == [.kind([.pdf])])
-        #expect(query("KIND:pdf").conditions == [.kind([.pdf])])
-        #expect(query("kind:Pictures,video").conditions == [.kind([.picture, .video])])
+        // A kind's words as typed: they are matched case aside.
+        #expect(query("Kind:PDF").conditions == [.kind(["PDF"])])
+        #expect(query("KIND:pdf").conditions == [.kind(["pdf"])])
+        #expect(query("kind:Pictures,video").conditions == [.kind(["Pictures", "video"])])
+        #expect(query("Category:Pictures,VIDEO").conditions == [.category([.pictures, .movies])])
         #expect(query("SIZE:>1MB").conditions == size(.larger, 1, .megabytes))
         #expect(query("IS:Hidden").conditions == [.attribute(.hidden, is: true)])
         #expect(query("Modified:Today").conditions == [.date(.modified, .today)])
@@ -103,7 +106,8 @@ import Testing
     @Test func aWordTypedTwiceIsTwoConditions() {
         #expect(
             query("tag:orange tag:purple").conditions == [.tags(["orange"], all: false), .tags(["purple"], all: false)])
-        #expect(query("kind:pdf kind:picture").conditions == [.kind([.pdf]), .kind([.picture])])
+        #expect(query("kind:pdf kind:image").conditions == [.kind(["pdf"]), .kind(["image"])])
+        #expect(query("category:pdf category:picture").conditions == [.category([.pdfs]), .category([.pictures])])
         #expect(
             query("size:>1mb size:<10mb").conditions == size(.larger, 1, .megabytes) + size(.smaller, 10, .megabytes))
     }
@@ -111,15 +115,18 @@ import Testing
     // A comma gives a choice within one word.
     @Test func commasListChoicesInOneWord() {
         #expect(query("tag:orange,purple").conditions == [.tags(["orange", "purple"], all: false)])
-        #expect(query("kind:pdf,picture").conditions == [.kind([.pdf, .picture])])
+        #expect(query("kind:pdf,image").conditions == [.kind(["pdf", "image"])])
+        #expect(query("category:pdf,picture").conditions == [.category([.pdfs, .pictures])])
         #expect(query("ext:jpg,heic").conditions == [.fileExtension(["jpg", "heic"])])
         #expect(query("skip:node_modules,.git").conditions == [.skipFolders(["node_modules", ".git"])])
         // An empty choice, as typing a comma leaves one, is passed over.
         #expect(query("tag:red,").conditions == [.tags(["red"], all: false)])
         #expect(query("tag:,red,,blue").conditions == [.tags(["red", "blue"], all: false)])
-        #expect(query("kind:pdf,").conditions == [.kind([.pdf])])
-        // One choice that can't be read leaves the whole word unread.
-        #expect(query("kind:pdf,nothing").hasUnfinished)
+        #expect(query("kind:pdf,").conditions == [.kind(["pdf"])])
+        #expect(query("category:pdf,").conditions == [.category([.pdfs])])
+        // One choice that can't be read leaves the whole word unread; any words can be a kind's.
+        #expect(query("category:pdf,nothing").hasUnfinished)
+        #expect(query("kind:pdf,nothing").conditions == [.kind(["pdf", "nothing"])])
         #expect(query("ext:jpg,h-e").hasUnfinished)
     }
 
@@ -188,7 +195,7 @@ import Testing
     @Test func quotesKeepAPhraseAndHideConditions() {
         let phrase = query("\"annual  report\" kind:pdf")
         #expect(phrase.names == ["annual  report"])
-        #expect(phrase.conditions == [.kind([.pdf])])
+        #expect(phrase.conditions == [.kind(["pdf"])])
         #expect(query("\"kind:pdf\"").conditions.isEmpty)
         #expect(query("\"kind:pdf\"").names == ["kind:pdf"])
         #expect(query("\"kind:pdf notes\" size:>1k").names == ["kind:pdf notes"])
@@ -200,16 +207,19 @@ import Testing
     @Test func anUnclosedQuoteIsACharacter() {
         let read = query("\"annual report kind:pdf")
         #expect(read.names == ["\"annual", "report"])
-        #expect(read.conditions == [.kind([.pdf])])
+        #expect(read.conditions == [.kind(["pdf"])])
         #expect(query("5\" floppy").names == ["5\"", "floppy"])
-        #expect(query("kind:\"pdf\"").hasUnfinished)
+        // A kind of several words is typed in quotes.
+        #expect(query("kind:\"pdf\"").conditions == [.kind(["pdf"])])
+        #expect(query("kind:\"plain text\",image").conditions == [.kind(["plain text", "image"])])
+        #expect(query("category:\"pdf\"").hasUnfinished)
     }
 
     // Quotes with nothing in them are no name: a condition alone is searched, or nothing is.
     @Test func emptyQuotesAreNoName() {
         #expect(query("\"\"").names.isEmpty)
         #expect(query("\"\" kind:pdf").names.isEmpty)
-        #expect(query("\"\" kind:pdf").conditions == [.kind([.pdf])])
+        #expect(query("\"\" kind:pdf").conditions == [.kind(["pdf"])])
         #expect(query("\"   \"").names == ["   "])
     }
 
@@ -296,23 +306,40 @@ import Testing
     private func suggest(_ text: String, caret: Int? = nil, newWord: Bool = false) -> SearchQuerySuggestions? {
         SearchQuerySuggestions.make(
             query: text, caret: caret ?? text.utf16.count, tags: ["Red", "Work"], folders: ["node_modules", "build"],
-            listsWordsForNewWord: newWord, now: day(2026, 11, 24), calendar: calendar)
+            kinds: ["Folder", "Application", "PDF", "JPEG", "Swift", "Microsoft"], listsWordsForNewWord: newWord,
+            now: day(2026, 11, 24), calendar: calendar)
     }
 
     @Test func aWordAndColonListItsValues() throws {
-        let list = try #require(suggest("report kind:pd"))
-        #expect(list.range == NSRange(location: 7, length: 7))
-        #expect(list.sections.first?.title == "Kind")
-        #expect(list.rows.first == SearchQuerySuggestion(title: "PDF", hint: "pdf", replacement: "kind:pdf "))
+        let list = try #require(suggest("report category:pd"))
+        #expect(list.range == NSRange(location: 7, length: 11))
+        #expect(list.sections.first?.title == "Category")
+        #expect(list.rows.first == SearchQuerySuggestion(title: "PDFs", hint: "pdf", replacement: "category:pdf "))
         #expect(list.highlightsFirst)
+    }
+
+    // A kind's values are words of the kinds the system gives the commonest files, as the caller has them; any words
+    // can be a kind's, so what is typed is offered first when no word starts with it, and nothing is chosen until ↑ or
+    // ↓.
+    @Test func aKindListsWordsOfTheSystemsKinds() throws {
+        let list = try #require(suggest("kind:sw"))
+        #expect(list.sections.first?.title == "Kind")
+        #expect(list.rows.map(\.hint) == ["Swift"])
+        #expect(list.rows.first?.replacement == "kind:Swift ")
+        #expect(!list.highlightsFirst)
+        #expect(try #require(suggest("kind:")).rows.map(\.title).prefix(2) == ["Folder", "Application"])
+        #expect(try #require(suggest("kind:plain")).rows.first?.hint == "plain")
+        // Without words from the caller, what is typed alone.
+        let bare = SearchQuerySuggestions.make(query: "kind:sw", caret: 7)
+        #expect(bare?.rows.map(\.hint) == ["sw"])
     }
 
     // After a comma, the next value is offered, the ones before kept.
     @Test func aListGoesOnAfterAComma() throws {
         let list = try #require(suggest("tag:red,w"))
         #expect(list.rows.map(\.replacement) == ["tag:red,Work "])
-        let kinds = try #require(suggest("kind:pdf,pic"))
-        #expect(kinds.rows.first?.replacement == "kind:pdf,picture ")
+        let categories = try #require(suggest("category:pdf,pic"))
+        #expect(categories.rows.first?.replacement == "category:pdf,picture ")
     }
 
     @Test func numbersAreOfferedInEachUnit() throws {
@@ -337,12 +364,12 @@ import Testing
 
     @Test func aPlainWordOffersWhatItCouldBe() throws {
         let list = try #require(suggest("pdf"))
-        #expect(list.rows.map(\.hint) == ["kind:pdf", "ext:pdf"])
+        #expect(list.rows.map(\.hint) == ["category:pdf", "ext:pdf"])
         // Nothing is chosen until ↑ or ↓: Return searches for the word.
         #expect(!list.highlightsFirst)
         let start = try #require(suggest("mo"))
-        #expect(start.rows.map(\.hint) == ["modified:"])
-        #expect(start.rows.last?.keepsListOpen == true)
+        #expect(start.rows.map(\.hint) == ["modified:", "category:movie"])
+        #expect(start.rows.first?.keepsListOpen == true)
         // A word that is no condition offers nothing.
         #expect(suggest("report") == nil)
         #expect(suggest("x") == nil)
@@ -384,7 +411,7 @@ import Testing
     @Test func aNewWordListsTheWordsAfterNothingOrACondition() throws {
         #expect(suggest("") == nil)
         let words = try #require(suggest("", newWord: true))
-        #expect(words.rows.map(\.hint).prefix(3) == ["kind:", "ext:", "size:"])
+        #expect(words.rows.map(\.hint).prefix(4) == ["kind:", "category:", "ext:", "size:"])
         #expect(!words.highlightsFirst)
         #expect(suggest("   ", newWord: true) != nil)
         #expect(suggest("size:>1kb ", newWord: true) != nil)
@@ -392,7 +419,7 @@ import Testing
         #expect(try #require(suggest("size:>1kb ", newWord: true)).range == NSRange(location: 10, length: 0))
         // After the name, or a word that can't be read yet, nothing.
         #expect(suggest("report ", newWord: true) == nil)
-        #expect(suggest("kind:pd ", newWord: true) == nil)
+        #expect(suggest("category:pd ", newWord: true) == nil)
         #expect(suggest("\"annual report\" ", newWord: true) == nil)
         // Not asked: nothing at a new word.
         #expect(suggest("size:>1kb ") == nil)

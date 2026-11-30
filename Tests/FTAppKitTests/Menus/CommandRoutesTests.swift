@@ -214,7 +214,8 @@ extension ExplorerWindowlessTests {
             [
                 "viewAsIcons": state.viewMode == .icons, "viewAsDetails": state.viewMode == .details,
                 "viewAsList": state.viewMode == .list, "sortByName": state.sortBy == .name,
-                "sortByKind": state.sortBy == .kind, "sortByModified": state.sortBy == .modified,
+                "sortByKind": state.sortBy == .kind, "sortByCategory": state.sortBy == .category,
+                "sortByModified": state.sortBy == .modified,
                 "sortBySize": state.sortBy == .size, "toggleFoldersFirst": state.foldersFirst,
                 "toggleHiddenFiles": state.hiddenFilesShown,
             ]
@@ -242,7 +243,8 @@ extension ExplorerWindowlessTests {
             #expect(try shown(menu) == marks(tab.menuState))
 
             let chosen = [
-                "viewAsIcons", "viewAsList", "viewAsDetails", "sortBySize", "sortByKind", "sortByModified",
+                "viewAsIcons", "viewAsList", "viewAsDetails", "sortBySize", "sortByKind", "sortByCategory",
+                "sortByModified",
                 "sortByName", "toggleFoldersFirst", "toggleFoldersFirst", "toggleHiddenFiles", "toggleHiddenFiles",
             ]
             for id in chosen {

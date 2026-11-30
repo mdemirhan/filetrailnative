@@ -19,8 +19,12 @@ import Testing
 
     @Test func eachChipSaysWhatItAsksInASentence() {
         let chip = { SearchConditionText.chip($0, locale: locale) }
-        #expect(chip(.kind([.picture, .pdf])) == "Kind is PDF, Picture")
+        #expect(chip(.kind(["pdf", "image"])) == "Kind is pdf, image")
         #expect(chip(.kind([])) == "Kind is any")
+        #expect(chip(.category([.pictures, .pdfs])) == "Category is Pictures, PDFs")
+        #expect(chip(.category([])) == "Category is any")
+        #expect(chip(.not(.kind(["pdf", "image"]))) == "Kind is not pdf or image")
+        #expect(chip(.not(.category([.sourceCode, .text]))) == "Category is not Text or Source Code")
         #expect(chip(.fileExtension(["swift", "md"])) == "Extension is swift, md")
         #expect(chip(SearchCondition.sizeDefault) == "Size is larger than 10 MB")
         #expect(
@@ -88,7 +92,12 @@ import Testing
         #expect(!SearchCondition.tagsDefault.asksForSomething)
         #expect(!SearchCondition.skipFoldersDefault.asksForSomething)
         #expect(SearchCondition.kindDefault.asksForSomething)
-        #expect(!SearchCondition.kind([.pdf]).readsEachItem)
+        #expect(SearchCondition.categoryDefault.asksForSomething)
+        #expect(!SearchCondition.kind([]).asksForSomething)
+        #expect(!SearchCondition.category([]).asksForSomething)
+        // The kind the system calls an item is asked of it; its category is told from its name.
+        #expect(SearchCondition.kind(["pdf"]).readsEachItem)
+        #expect(!SearchCondition.category([.pdfs]).readsEachItem)
         #expect(SearchCondition.sizeDefault.readsEachItem)
         #expect(!SearchCondition.attribute(.hidden, is: true).readsEachItem)
     }

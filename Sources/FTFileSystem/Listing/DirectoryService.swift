@@ -82,7 +82,10 @@ public final class DirectoryService: Sendable {
     @concurrent
     public func values(of paths: [String], field: ItemValueField) async -> [ItemValue] {
         let fileSystem = fileSystem
-        return await BlockingWork.run(qos: .utility) { ExplorerListing.values(paths, field: field, fileSystem) }
+        let kinds = kinds
+        return await BlockingWork.run(qos: .utility) {
+            ExplorerListing.values(paths, field: field, fileSystem, kinds: kinds)
+        }
     }
 
     /// Details of items in one folder, in the order asked; a folder's size is deferred. The folder is named as

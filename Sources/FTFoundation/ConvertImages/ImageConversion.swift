@@ -145,7 +145,10 @@ public enum ImageConversion {
     /// that turns out not to be an image fails when it is converted.
     public static func isConvertible(name: String) -> Bool {
         let ext = String(NodePath.extname(name).dropFirst()).lowercased()
-        guard !ext.isEmpty, let type = UTType(filenameExtension: ext), type.conforms(to: .image) else { return false }
+        // A picture by its category, as every other picture check has it, that ImageIO reads.
+        guard FileCategory.of(fileExtension: ext, isFolder: false) == .pictures,
+            let type = UTType(filenameExtension: ext)
+        else { return false }
         return readableTypes.contains { type.conforms(to: $0) }
     }
 

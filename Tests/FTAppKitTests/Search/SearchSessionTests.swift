@@ -489,6 +489,10 @@ final class FakeSearchHost: SearchSessionHost {
         #expect(names(search) == ["zeta.txt", "mid.txt", "alpha.md"])
         search.sortByColumn(.kind)
         #expect(search.sortDirection == .asc)
+        search.sortByColumn(.category)
+        #expect(search.sortDirection == .asc)
+        search.sortByColumn(.size)
+        #expect(search.sortDirection == .desc)
     }
 
     @Test func aBackgroundTabsSearchKeepsRunningAndSaysWhenItHasFinished() {

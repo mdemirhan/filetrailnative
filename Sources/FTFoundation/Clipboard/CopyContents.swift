@@ -38,14 +38,10 @@ public enum CopyContents {
     /// The largest image file copied.
     public static let imageLimit: Int64 = 100 * 1_000_000
 
-    /// Extensions of text the system calls something else (`.ts` is a video to it, `.svg` an image, `.pem` a
-    /// certificate, which in a `.pem` file is always text) or doesn't know. An SVG is copied as its markup, which is
-    /// what is pasted into code.
-    static let textExtensions: Set<String> = [
-        "ts", "tsx", "jsx", "mjs", "cjs", "svg", "md", "markdown", "rs", "go", "kt", "kts", "toml", "yaml", "yml",
-        "ini", "cfg", "conf", "env", "log", "vue", "svelte", "gradle", "lock", "tf", "proto", "graphql", "sql", "csv",
-        "tsv", "pem", "csr",
-    ]
+    /// Extensions copied as text that aren't text or code by their category (`FileCategory`, which already knows that
+    /// `.ts` is code, not a video): `.svg`, a picture, is copied as its markup, which is what is pasted into code;
+    /// `.pem` and `.csr` hold a certificate or a request in text; a `.lock` file is a package manager's list.
+    static let textExtensions: Set<String> = ["svg", "pem", "csr", "lock"]
 
     /// Extensions that name text or something else: `.key` is a private key or a Keynote document, and `.crt` and
     /// `.cer` a certificate in text (PEM) or in binary (DER). What it holds is found out as it is read, so a Keynote
@@ -63,10 +59,15 @@ public enum CopyContents {
         guard !ext.isEmpty else { return .unknown }
         if textExtensions.contains(ext) { return .text }
         if eitherExtensions.contains(ext) { return .unknown }
+        switch FileCategory.of(fileExtension: ext, isFolder: false) {
+        case .text, .sourceCode: return .text
+        case .pictures: return .image
+        default: break
+        }
+        // Text the categories file elsewhere (an RTF is a document) is still text; a type this Mac doesn't know is
+        // found out as it is read.
         guard let type = UTType(filenameExtension: ext), type.isDeclared else { return .unknown }
-        if type.conforms(to: .image) { return .image }
-        if type.conforms(to: .text) { return .text }
-        return .other
+        return type.conforms(to: .text) ? .text : .other
     }
 
     /// What the file holds, by the bytes ImageIO found in it, when its name doesn't say.

@@ -7,8 +7,9 @@ extension SearchQueryKey {
     /// What its values are, said where a word can't be read: "Not a size: a number and a unit, like …".
     public var expects: String {
         switch self {
-        case .kind:
-            "Not a kind: pdf, picture, video, audio, document, spreadsheet, presentation, archive, code, text, folder or application"
+        case .kind: "Not a kind: words of the kind the system gives, like pdf, image or \"plain text\""
+        case .category:
+            "Not a category: picture, movie, music, presentation, pdf, document, font, spreadsheet, text, code, archive, diskimage, application, folder or other"
         case .ext: "Not an extension: letters and digits, like docx or mp4, or none for a name without one"
         case .size: "Not a size: a number and a unit, like 10mb, >1gb, <500kb, >=1mb or 1mb..10mb"
         case .modified, .created, .added, .opened:
@@ -68,6 +69,7 @@ extension SearchQuery {
                 switch key {
                 case .tag: return "One ! before the first tag is for all of them: tag:!red,blue is neither"
                 case .from: return "One ! before the first is for all of them: from:!github.com,gitlab.com is neither"
+                case .kind: return "One ! before the first is for all of them: kind:!\(example(key)) is neither"
                 default: return "A folder skipped is already left out: no ! before it"
                 }
             case .afterQuote: return "Only a comma follows a closing quote: \(key.word)\"a name\",another"
@@ -76,7 +78,7 @@ extension SearchQuery {
             case nil: break
             }
         }
-        if [.kind, .ext, .perm, .is, .not, .color, .owner].contains(key),
+        if [.category, .ext, .perm, .is, .not, .color, .owner].contains(key),
             value.split(separator: ",").dropFirst().contains(where: { $0.hasPrefix("!") })
         {
             let reads = key == .not ? "either" : "neither"
@@ -96,8 +98,8 @@ extension SearchQuery {
         switch key {
         case .size: return sizeCanBecome(value)
         case .modified, .created, .added, .opened: return dateCanBecome(value)
-        case .tag, .skip, .from: return namesCanBecome(value)
-        case .kind, .ext, .perm, .is, .not, .color, .owner:
+        case .kind, .tag, .skip, .from: return namesCanBecome(value)
+        case .category, .ext, .perm, .is, .not, .color, .owner:
             // Values before the last comma are whole ones; the last is the start of one. One `!` before the first
             // is for all of them, so none stands before a later one.
             let parts = value.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
@@ -144,7 +146,8 @@ extension SearchQuery {
     /// Two values of `key` for a message: `pdf,doc`.
     private static func example(_ key: SearchQueryKey) -> String {
         switch key {
-        case .kind: "pdf,picture"
+        case .kind: "pdf,image"
+        case .category: "pdf,picture"
         case .ext: "pdf,docx"
         case .perm: "755,644"
         case .is, .not: "hidden,locked"
@@ -158,11 +161,9 @@ extension SearchQuery {
         let lower = value.lowercased()
         if lower.isEmpty { return true }
         switch key {
-        case .kind:
-            return SearchKind.allCases.contains { $0.rawValue.hasPrefix(lower) }
-                || kindAliases.keys.contains {
-                    $0.hasPrefix(lower)
-                }
+        case .category:
+            return FileCategory.allCases.contains { $0.searchWord.hasPrefix(lower) }
+                || FileCategory.searchAliases.keys.contains { $0.hasPrefix(lower) }
         case .ext:
             let name = lower.hasPrefix(".") ? lower.dropFirst() : Substring(lower)
             return name.allSatisfy { $0.isLetter || $0.isNumber }

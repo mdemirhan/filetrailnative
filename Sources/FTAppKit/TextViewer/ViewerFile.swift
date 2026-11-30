@@ -226,10 +226,12 @@ struct ViewerCardFacts: @unchecked Sendable {
     static func read(_ card: ViewerCard, shownPath: String, original: String, size: Int?) -> ViewerCardFacts {
         let shown = DiskPath(shownPath).url(isDirectory: false)
         let values = try? shown.resourceValues(forKeys: [
-            .localizedTypeDescriptionKey, .contentModificationDateKey, .fileSizeKey, .isPackageKey,
+            .contentModificationDateKey, .fileSizeKey, .isPackageKey,
         ])
         var facts = ViewerCardFacts(
-            card: card, icon: WorkspaceIconSource().icon(atPath: shownPath), kind: values?.localizedTypeDescription,
+            card: card, icon: WorkspaceIconSource().icon(atPath: shownPath),
+            // As the Kind column names it.
+            kind: FileKind.kind(forPath: shownPath),
             size: values?.isPackage == true ? nil : Int64(values?.fileSize ?? size ?? 0),
             modified: values?.contentModificationDate)
         let originalURL = DiskPath(original).url(isDirectory: false)

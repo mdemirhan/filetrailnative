@@ -108,14 +108,16 @@ struct SearchValuesTests {
     @Test func eachOrderAndGroupingNamesTheFieldItReads() {
         #expect(
             SearchResultsSortByPreference.allCases.filter(\.readsEveryResult).compactMap(\.valueField) == [
-                .modified, .created, .lastOpened, .added, .dateTaken, .size, .tags,
+                .kind, .modified, .created, .lastOpened, .added, .dateTaken, .size, .tags,
             ])
+        // A category is told from each result's name; its kind as the system calls it is read.
         #expect(
-            SearchResultsSortByPreference.name.valueField == nil && !SearchResultsSortByPreference.kind.readsEveryResult
-        )
+            SearchResultsSortByPreference.name.valueField == nil
+                && !SearchResultsSortByPreference.category.readsEveryResult
+                && SearchResultsSortByPreference.kind.readsEveryResult)
         #expect(
             GroupByPreference.allCases.compactMap(\.valueField) == [
-                .modified, .created, .lastOpened, .added, .dateTaken, .size, .tags,
+                .modified, .created, .lastOpened, .added, .dateTaken, .size, .kind, .tags,
             ])
     }
 }

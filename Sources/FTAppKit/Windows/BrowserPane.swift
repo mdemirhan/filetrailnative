@@ -39,7 +39,8 @@ extension GroupByPreference {
         case .dateTaken: .dateTaken
         case .size: .size
         case .tags: .tags
-        case .none, .name, .kind, .folder: .none
+        case .kind: .kind
+        case .none, .name, .category, .folder: .none
         }
     }
 }
@@ -57,6 +58,7 @@ extension GroupByPreference {
         case "dateTaken": .dateTaken
         case "size": .size
         case "kind": .kind
+        case "category": .category
         case "tags": .tags
         case "folder": .folder
         default: nil

@@ -60,7 +60,7 @@ public enum InfoDetailsReader {
         // Finder's comment is one of the item's attributes: read only when it has one.
         if details.more.attributes.contains(commentAttribute) { details.comment = comment(path) }
         let type = details.more.contentType.flatMap(UTType.init)
-        let kind = InfoContentKind.of(type)
+        let kind = InfoContentKind.of(type, fileExtension: String(NodePath.extname(path).dropFirst()))
         // A file on the disk is read for its own header (a picture's, a PDF's, a movie's), which costs less than asking
         // Spotlight and needs no index; Spotlight is asked for a file kept only in the cloud, which reading would
         // download, and for what only it reads (a Word or Pages document).

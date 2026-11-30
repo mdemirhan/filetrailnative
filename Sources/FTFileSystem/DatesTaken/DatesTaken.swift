@@ -1,7 +1,6 @@
 import FTFoundation
 import Foundation
 import ImageIO
-import UniformTypeIdentifiers
 import os
 
 /// When photos were taken, for renaming by date, and for the order, the groups and the List's column of Date Taken.
@@ -156,8 +155,7 @@ public enum DatesTaken {
     }
 
     private static func dateTaken(_ path: String) -> String? {
-        let ext = String(NodePath.extname(path).dropFirst())
-        guard !ext.isEmpty, let type = UTType(filenameExtension: ext), type.conforms(to: .image) else { return nil }
+        guard PreviewFacts.kind(ofExtension: String(NodePath.extname(path).dropFirst())) == .picture else { return nil }
         // A file whose data is in iCloud only isn't read: reading its header would download it.
         var info = stat()
         guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }

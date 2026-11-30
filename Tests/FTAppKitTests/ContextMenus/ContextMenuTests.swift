@@ -132,7 +132,7 @@ extension ExplorerWindowlessTests {
                 titles(try #require(item(background, "Group By")).submenu) == [
                     "None", "-", "Name", "Date Modified", "Date Created", "Date Last Opened", "Date Added",
                     "Date Taken", "Size",
-                    "Kind", "Tags", "-", "Reverse Group Order",
+                    "Kind", "Category", "Tags", "-", "Reverse Group Order",
                 ])
             // Folder View's submenu: View ▸ Folder View's items, Remember first.
             #expect(
@@ -289,9 +289,9 @@ extension ExplorerWindowlessTests {
             #expect(
                 sortBy.items.map(\.title) == [
                     "Name", "Date Modified", "Date Created", "Date Last Opened", "Date Added", "Date Taken", "Size",
-                    "Kind", "Tags",
+                    "Kind", "Category", "Tags",
                 ])
-            #expect(sortBy.items.map(\.state) == [.on, .off, .off, .off, .off, .off, .off, .off, .off])
+            #expect(sortBy.items.map(\.state) == [.on, .off, .off, .off, .off, .off, .off, .off, .off, .off])
             let compact = try #require(viewAs.items.last)
             _ = NSApp.sendAction(try #require(compact.action), to: compact.target, from: compact)
             #expect(tab.viewMode == ExplorerViewMode.menuOrder.last)

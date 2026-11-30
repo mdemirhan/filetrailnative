@@ -62,26 +62,30 @@ public enum DiskImageTypes {
 public enum InfoContentKind: Equatable, Sendable {
     case image, movie, sound, pdf, document, text, diskImage, other
 
-    public static func of(_ type: UTType?) -> InfoContentKind {
-        guard let type else { return .other }
-        if type.conforms(to: .diskImage) { return .diskImage }
-        if type.conforms(to: .image) { return .image }
-        if type.conforms(to: .movie) || type.conforms(to: .video) { return .movie }
-        if type.conforms(to: .audio) { return .sound }
-        if type.conforms(to: .pdf) { return .pdf }
-        if [UTType.presentation, .spreadsheet, .rtf, .rtfd, .epub].contains(where: { type.conforms(to: $0) })
-            || type.identifier.hasPrefix("org.openxmlformats.") || type.identifier.hasPrefix("com.apple.iwork.")
-            || type.identifier == "com.microsoft.word.doc"
-        {
-            return .document
-        }
-        if type.conforms(to: .text) || type.conforms(to: .sourceCode) { return .text }
-        return .other
+    /// The content of a file of a type read from it (its content type), its name's extension deciding where the app's
+    /// own lists do: as its category (`FileCategory`) says.
+    public static func of(_ type: UTType?, fileExtension: String = "") -> InfoContentKind {
+        guard let type else { return of(extension: fileExtension) }
+        return of(FileCategory.of(type: type, fileExtension: fileExtension))
     }
 
+    /// The content of a file by its name's extension alone, before anything is read: as its category says.
     public static func of(extension fileExtension: String) -> InfoContentKind {
-        if DiskImageTypes.extensions.contains(fileExtension.lowercased()) { return .diskImage }
-        return fileExtension.isEmpty ? .other : of(UTType(filenameExtension: fileExtension))
+        of(FileCategory.of(fileExtension: fileExtension, isFolder: false))
+    }
+
+    /// The section a category's content has: presentations and spreadsheets are documents, code is text.
+    public static func of(_ category: FileCategory) -> InfoContentKind {
+        switch category {
+        case .pictures: .image
+        case .movies: .movie
+        case .music: .sound
+        case .pdfs: .pdf
+        case .documents, .presentations, .spreadsheets: .document
+        case .text, .sourceCode: .text
+        case .diskImages: .diskImage
+        case .fontsAndModels, .archives, .applications, .folders, .other: .other
+        }
     }
 
     var section: InfoSection.ID? {

@@ -957,7 +957,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private var beforeBarFilters: [DirectoryEntry] = []
 
     /// What the bar's filters ask of an entry, from what the folder read gave: its tags (read while the bar shows),
-    /// its kind as Settings → Previews names kinds, its Date Modified in Group By's date groups, its extension. Only
+    /// its category, its Date Modified in Group By's date groups, its extension. Only
     /// the groups in `groups` are worked out, a pass over thousands of items asking only those it reads; the others
     /// are left as `FilterValue.unread`.
     func filterFacts(
@@ -966,16 +966,16 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let isFolder = entry.isDirectoryLike
         let changed = tagNamesChangedHere.isEmpty ? nil : tagNamesChangedHere[DiskPath(entry.path)]
         let tags = groups.contains(.tags) ? changed ?? entry.tagNames ?? (entry.firstTag.map { [$0] } ?? []) : []
-        let kind: FilterValue =
-            !groups.contains(.kind)
-            ? .unread : isFolder ? .folders : .kind(PreviewKind.of(fileExtension: entry.fileExtension))
+        let category: FilterValue =
+            groups.contains(.category)
+            ? .category(FileCategory.of(kind: entry.kind, fileExtension: entry.fileExtension)) : .unread
         let date: FilterValue =
             groups.contains(.date)
             ? .date((dates ?? DateGroups(now: now())).key(milliseconds: entry.modifiedMs, missing: "No Date")) : .unread
         let fileExtension: FilterValue? =
             isFolder ? nil : groups.contains(.fileExtension) ? .fileExtension(entry.fileExtension) : .unread
         return FilterFacts(
-            name: entry.name, isFolder: isFolder, tags: tags.map(FilterValue.tag), kind: kind, date: date,
+            name: entry.name, isFolder: isFolder, tags: tags.map(FilterValue.tag), category: category, date: date,
             fileExtension: fileExtension)
     }
 
@@ -1257,7 +1257,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         positionsCache = nil
     }
 
-    /// Search results ordered by a date, the size or the tags: by the values read for them, in the order's direction,
+    /// Search results ordered by a date, the size, the kind or the tags: by the values read for them, in the order's direction,
     /// those not read yet or without one last either way; among the same value, as the search ordered them (by name).
     private func orderByValues(_ display: ContentSearchDisplay) {
         guard let field = display.sortBy.valueField else { return }
@@ -1287,8 +1287,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         entries = positions.map { entries[$0] }
     }
 
-    /// What search results' order and groups need read for every result: the field of an order by a date or the
-    /// size, and of groups by a date, the size or the tags. Nothing for a folder, or for search results ordered and
+    /// What search results' order and groups need read for every result: the field of an order or of groups by a
+    /// date, the size, the kind or the tags. Nothing for a folder, or for search results ordered and
     /// grouped by what they carry.
     var searchFieldsNeeded: Set<ItemValueField> {
         guard let searchDisplay else { return [] }
@@ -1337,8 +1337,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         groups = shown
     }
 
-    /// The group of each entry: by its name, its kind, the date or the size or the tag its listing read, or the
-    /// folder a search result is in.
+    /// The group of each entry: by its name, its category, the kind or the date or the size or the tag its listing
+    /// read, or the folder a search result is in.
     private func groupKeys(_ shown: [DirectoryEntry], by: GroupByPreference) -> [EntryGroupKey] {
         switch by {
         case .none:
@@ -1347,8 +1347,16 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             var names = NameGroupCache()
             return shown.map { names.key(name: $0.name) }
         case .kind:
-            var kinds = KindGroupCache()
-            return shown.map { kinds.group(fileExtension: $0.fileExtension, isFolder: $0.isDirectoryLike).key }
+            // The kind the system calls each item: a search result's is the one read for it, a folder's item's its
+            // listing's.
+            if searchDisplay != nil {
+                return shown.map {
+                    KindGroups.key(label: searchValues.value(.kind, of: $0.path)?.text, isFolder: $0.kind == .directory)
+                }
+            }
+            return shown.map { KindGroups.key(label: $0.kindLabel, isFolder: $0.kind == .directory) }
+        case .category:
+            return shown.map { FileCategory.of(kind: $0.kind, fileExtension: $0.fileExtension).groupKey }
         case .dateTaken:
             // Each day by its own date: a search result's is the one read for it, a folder's item's its listing's.
             let days = DayGroups(now: now())

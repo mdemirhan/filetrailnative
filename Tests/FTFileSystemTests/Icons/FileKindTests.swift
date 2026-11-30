@@ -1,3 +1,4 @@
+import FTFoundation
 import FTTestSupport
 import Foundation
 import Testing
@@ -16,6 +17,22 @@ private let hasFixtures = ["names", "lighthouse"].allSatisfy {
 }
 
 @Suite struct FileKindTests {
+    // `kind:` offers a word of each common kind; each finds a file of that kind as the Kind column names it, in this
+    // Mac's language, where the whole of the two names often differs ("Swift Source Code", "Swift Source").
+    @Test func eachKindWordOfferedFindsAFileOfThatKind() throws {
+        #expect(FileKind.commonKindWords.prefix(2) == ["Folder", "Application"])
+        #expect(Set(FileKind.commonKindWords.map { $0.lowercased() }).count == FileKind.commonKindWords.count)
+        try withTemporaryDirectory { folder in
+            for fileExtension in FileKind.commonExtensions {
+                let path = folder.path + "/sample." + fileExtension
+                #expect(FileManager.default.createFile(atPath: path, contents: Data("x".utf8)))
+                let word = try #require(FileKind.firstKindWord(forExtension: fileExtension), "\(fileExtension)")
+                let label = try #require(FileKind.kind(forPath: path), "\(fileExtension)")
+                #expect(SearchKindLabels.matches(label, word), "\(fileExtension): \(word) in \(label)")
+            }
+        }
+    }
+
     // Machine-local: Spotlight's kind strings depend on the macOS version, language and installed apps, so the golden
     // holds only on the machine that recorded it.
     @Test(.enabled(if: hasFixtures, "needs the shared fixtures"))

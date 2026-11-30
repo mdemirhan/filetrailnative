@@ -60,7 +60,7 @@ struct InfoPreviewTests {
 
     @Test func labelsKindsBeforeTheSystemsDescriptionIsKnown() {
         #expect(InfoPreview.fallbackKindLabel(kind: .bundle, fileExtension: "app") == "Application")
-        #expect(InfoPreview.fallbackKindLabel(kind: .bundle, fileExtension: "key") == "Package")
+        #expect(InfoPreview.fallbackKindLabel(kind: .bundle, fileExtension: "key") == "Bundle")
         #expect(InfoPreview.fallbackKindLabel(kind: .file, fileExtension: "md") == "MD File")
         #expect(InfoPreview.fallbackKindLabel(kind: .file, fileExtension: "") == "File")
         #expect(InfoPreview.fallbackKindLabel(kind: .symlinkDirectory, fileExtension: "") == "Symbolic Link")

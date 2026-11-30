@@ -613,7 +613,7 @@
       ]
     },
     {
-      "name": "4: kind asc of 47",
+      "name": "4: category asc of 47",
       "input": {
         "items": [
           {"id": 0, "path": "/Users/demo/project/a.ts", "name": "a.ts", "extension": "ts", "kind": "file"},
@@ -712,19 +712,16 @@
           {"id": 45, "path": "/Users/demo/project/Utils.md", "name": "Utils.md", "extension": "md", "kind": "file"},
           {"id": 46, "path": "/Users/demo/project/utils.ts", "name": "utils.ts", "extension": "ts", "kind": "file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
       "output": [
-        13,
         44,
-        26,
-        25,
         36,
         35,
-        5,
-        8,
-        45,
+        26,
+        25,
+        13,
         10,
         11,
         12,
@@ -743,10 +740,13 @@
         20,
         19,
         18,
+        5,
         21,
+        8,
         9,
         29,
         30,
+        45,
         24,
         43,
         23,
@@ -766,7 +766,7 @@
       ]
     },
     {
-      "name": "5: kind desc of 47",
+      "name": "5: category desc of 47",
       "input": {
         "items": [
           {"id": 0, "path": "/Users/demo/project/a.ts", "name": "a.ts", "extension": "ts", "kind": "file"},
@@ -865,7 +865,7 @@
           {"id": 45, "path": "/Users/demo/project/Utils.md", "name": "Utils.md", "extension": "md", "kind": "file"},
           {"id": 46, "path": "/Users/demo/project/utils.ts", "name": "utils.ts", "extension": "ts", "kind": "file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
       "output": [
@@ -885,10 +885,13 @@
         23,
         43,
         24,
+        45,
         30,
         29,
         9,
+        8,
         21,
+        5,
         18,
         19,
         20,
@@ -907,15 +910,12 @@
         12,
         11,
         10,
-        45,
-        8,
-        5,
-        35,
-        36,
+        13,
         25,
         26,
-        44,
-        13
+        35,
+        36,
+        44
       ]
     },
     {
@@ -1555,7 +1555,7 @@
       ]
     },
     {
-      "name": "10: kind asc of 47",
+      "name": "10: category asc of 47",
       "input": {
         "items": [
           {"id": 0, "path": "/Users/demo/project/a.ts", "name": "a.ts", "extension": "ts", "kind": "file"},
@@ -1660,19 +1660,16 @@
           {"id": 45, "path": "/Users/demo/Évènement/Utils.md", "name": "Utils.md", "extension": "md", "kind": "file"},
           {"id": 46, "path": "/Users/demo/evenement/utils.ts", "name": "utils.ts", "extension": "ts", "kind": "file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
       "output": [
-        13,
         44,
-        26,
-        25,
         36,
         35,
-        5,
-        8,
-        45,
+        26,
+        25,
+        13,
         12,
         11,
         10,
@@ -1691,10 +1688,13 @@
         20,
         19,
         18,
+        5,
         21,
+        8,
         9,
         30,
         29,
+        45,
         24,
         43,
         23,
@@ -1714,7 +1714,7 @@
       ]
     },
     {
-      "name": "11: kind desc of 47",
+      "name": "11: category desc of 47",
       "input": {
         "items": [
           {"id": 0, "path": "/Users/demo/project/a.ts", "name": "a.ts", "extension": "ts", "kind": "file"},
@@ -1819,7 +1819,7 @@
           {"id": 45, "path": "/Users/demo/Évènement/Utils.md", "name": "Utils.md", "extension": "md", "kind": "file"},
           {"id": 46, "path": "/Users/demo/evenement/utils.ts", "name": "utils.ts", "extension": "ts", "kind": "file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
       "output": [
@@ -1839,10 +1839,13 @@
         23,
         43,
         24,
+        45,
         29,
         30,
         9,
+        8,
         21,
+        5,
         18,
         19,
         20,
@@ -1861,15 +1864,12 @@
         10,
         11,
         12,
-        45,
-        8,
-        5,
-        35,
-        36,
+        13,
         25,
         26,
-        44,
-        13
+        35,
+        36,
+        44
       ]
     },
     {
@@ -1969,7 +1969,7 @@
       "output": [2, 3, 4, 5, 0, 1, 6, 7, 8, 9, 12, 13, 10, 11]
     },
     {
-      "name": "16: kind asc of 14",
+      "name": "16: category asc of 14",
       "input": {
         "items": [
           {"id": 0, "path": "/Users/demo/project/same.txt", "name": "same.txt", "extension": "txt", "kind": "file"},
@@ -1987,13 +1987,13 @@
           {"id": 12, "path": "/same.txt", "name": "same.txt", "extension": "txt", "kind": "file"},
           {"id": 13, "path": "/Same.txt", "name": "Same.txt", "extension": "txt", "kind": "file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
       "output": [11, 10, 13, 12, 9, 8, 7, 6, 1, 0, 5, 4, 3, 2]
     },
     {
-      "name": "17: kind desc of 14",
+      "name": "17: category desc of 14",
       "input": {
         "items": [
           {"id": 0, "path": "/Users/demo/project/same.txt", "name": "same.txt", "extension": "txt", "kind": "file"},
@@ -2011,7 +2011,7 @@
           {"id": 12, "path": "/same.txt", "name": "same.txt", "extension": "txt", "kind": "file"},
           {"id": 13, "path": "/Same.txt", "name": "Same.txt", "extension": "txt", "kind": "file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
       "output": [2, 3, 4, 5, 0, 1, 6, 7, 8, 9, 12, 13, 10, 11]
@@ -2149,7 +2149,7 @@
       "output": [0, 1, 3, 2, 4]
     },
     {
-      "name": "22: kind asc of 5",
+      "name": "22: category asc of 5",
       "input": {
         "items": [
           {"id": 0, "path": "/z..", "name": "z..", "extension": "", "kind": "bundle"},
@@ -2176,13 +2176,13 @@
             "kind": "symlink_directory"
           }
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
-      "output": [4, 2, 1, 3, 0]
+      "output": [4, 3, 2, 1, 0]
     },
     {
-      "name": "23: kind desc of 5",
+      "name": "23: category desc of 5",
       "input": {
         "items": [
           {"id": 0, "path": "/z..", "name": "z..", "extension": "", "kind": "bundle"},
@@ -2209,10 +2209,10 @@
             "kind": "symlink_directory"
           }
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
-      "output": [0, 3, 1, 2, 4]
+      "output": [0, 1, 2, 3, 4]
     },
     {
       "name": "24: name asc of 7",
@@ -2307,7 +2307,7 @@
       "output": [0, 2, 6, 3, 1, 5, 4]
     },
     {
-      "name": "28: kind asc of 7",
+      "name": "28: category asc of 7",
       "input": {
         "items": [
           {
@@ -2324,13 +2324,13 @@
           {"id": 5, "path": "/a/README.md", "name": "README.md", "extension": "md", "kind": "directory"},
           {"id": 6, "path": "/Users/demo/Évènement/z..", "name": "z..", "extension": "", "kind": "file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
       "output": [3, 5, 0, 1, 4, 2, 6]
     },
     {
-      "name": "29: kind desc of 7",
+      "name": "29: category desc of 7",
       "input": {
         "items": [
           {
@@ -2347,7 +2347,7 @@
           {"id": 5, "path": "/a/README.md", "name": "README.md", "extension": "md", "kind": "directory"},
           {"id": 6, "path": "/Users/demo/Évènement/z..", "name": "z..", "extension": "", "kind": "file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
       "output": [6, 2, 4, 1, 0, 5, 3]
@@ -2469,7 +2469,7 @@
       "output": [11, 4, 1, 7, 12, 3, 10, 0, 9, 2, 8, 6, 5]
     },
     {
-      "name": "34: kind asc of 13",
+      "name": "34: category asc of 13",
       "input": {
         "items": [
           {"id": 0, "path": "/Users/demo/Évènement/1.txt", "name": "1.txt", "extension": "txt", "kind": "symlink_file"},
@@ -2492,13 +2492,13 @@
           },
           {"id": 12, "path": "/Users/demo/project/a.md", "name": "a.md", "extension": "md", "kind": "symlink_file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
-      "output": [1, 3, 8, 2, 11, 12, 10, 5, 0, 7, 6, 4, 9]
+      "output": [1, 3, 8, 2, 11, 10, 5, 0, 12, 7, 6, 4, 9]
     },
     {
-      "name": "35: kind desc of 13",
+      "name": "35: category desc of 13",
       "input": {
         "items": [
           {"id": 0, "path": "/Users/demo/Évènement/1.txt", "name": "1.txt", "extension": "txt", "kind": "symlink_file"},
@@ -2521,10 +2521,10 @@
           },
           {"id": 12, "path": "/Users/demo/project/a.md", "name": "a.md", "extension": "md", "kind": "symlink_file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
-      "output": [9, 4, 6, 7, 0, 5, 10, 12, 11, 2, 8, 3, 1]
+      "output": [9, 4, 6, 7, 12, 0, 5, 10, 11, 2, 8, 3, 1]
     },
     {
       "name": "36: name asc of 3",
@@ -2603,7 +2603,7 @@
       "output": [0, 2, 1]
     },
     {
-      "name": "40: kind asc of 3",
+      "name": "40: category asc of 3",
       "input": {
         "items": [
           {
@@ -2616,13 +2616,13 @@
           {"id": 1, "path": "/a/ä.ts", "name": "ä.ts", "extension": "ts", "kind": "bundle"},
           {"id": 2, "path": "/a/x.TAR.GZ", "name": "x.TAR.GZ", "extension": "gz", "kind": "bundle"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
-      "output": [0, 2, 1]
+      "output": [2, 0, 1]
     },
     {
-      "name": "41: kind desc of 3",
+      "name": "41: category desc of 3",
       "input": {
         "items": [
           {
@@ -2635,10 +2635,10 @@
           {"id": 1, "path": "/a/ä.ts", "name": "ä.ts", "extension": "ts", "kind": "bundle"},
           {"id": 2, "path": "/a/x.TAR.GZ", "name": "x.TAR.GZ", "extension": "gz", "kind": "bundle"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
-      "output": [1, 2, 0]
+      "output": [1, 0, 2]
     },
     {
       "name": "42: name asc of 5",
@@ -2749,7 +2749,7 @@
       "output": [4, 1, 2, 3, 0]
     },
     {
-      "name": "46: kind asc of 5",
+      "name": "46: category asc of 5",
       "input": {
         "items": [
           {"id": 0, "path": "/a-b.txt", "name": "a-b.txt", "extension": "txt", "kind": "bundle"},
@@ -2770,13 +2770,13 @@
             "kind": "symlink_file"
           }
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
       "output": [2, 1, 3, 0, 4]
     },
     {
-      "name": "47: kind desc of 5",
+      "name": "47: category desc of 5",
       "input": {
         "items": [
           {"id": 0, "path": "/a-b.txt", "name": "a-b.txt", "extension": "txt", "kind": "bundle"},
@@ -2797,7 +2797,7 @@
             "kind": "symlink_file"
           }
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
       "output": [4, 0, 3, 1, 2]
@@ -2899,7 +2899,7 @@
       "output": [3, 6, 7, 2, 0, 1, 4, 5]
     },
     {
-      "name": "52: kind asc of 8",
+      "name": "52: category asc of 8",
       "input": {
         "items": [
           {"id": 0, "path": "/a/Utils.md", "name": "Utils.md", "extension": "md", "kind": "directory"},
@@ -2917,13 +2917,13 @@
           {"id": 6, "path": "/Users/demo/project/src/.env", "name": ".env", "extension": "", "kind": "directory"},
           {"id": 7, "path": "/README.md", "name": "README.md", "extension": "md", "kind": "file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
-      "output": [6, 4, 3, 0, 1, 2, 7, 5]
+      "output": [1, 2, 6, 4, 3, 0, 5, 7]
     },
     {
-      "name": "53: kind desc of 8",
+      "name": "53: category desc of 8",
       "input": {
         "items": [
           {"id": 0, "path": "/a/Utils.md", "name": "Utils.md", "extension": "md", "kind": "directory"},
@@ -2941,10 +2941,10 @@
           {"id": 6, "path": "/Users/demo/project/src/.env", "name": ".env", "extension": "", "kind": "directory"},
           {"id": 7, "path": "/README.md", "name": "README.md", "extension": "md", "kind": "file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
-      "output": [5, 7, 2, 1, 0, 3, 4, 6]
+      "output": [7, 5, 0, 3, 4, 6, 2, 1]
     },
     {
       "name": "54: name asc of 15",
@@ -3239,7 +3239,7 @@
       "output": [12, 3, 14, 5, 10, 4, 11, 1, 9, 2, 0, 13, 6, 8, 7]
     },
     {
-      "name": "58: kind asc of 15",
+      "name": "58: category asc of 15",
       "input": {
         "items": [
           {"id": 0, "path": "/a/zeta", "name": "zeta", "extension": "", "kind": "bundle"},
@@ -3306,13 +3306,13 @@
             "kind": "bundle"
           }
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
-      "output": [7, 8, 4, 10, 6, 11, 5, 3, 12, 14, 9, 2, 1, 13, 0]
+      "output": [14, 9, 7, 8, 4, 10, 6, 11, 5, 3, 12, 2, 1, 13, 0]
     },
     {
-      "name": "59: kind desc of 15",
+      "name": "59: category desc of 15",
       "input": {
         "items": [
           {"id": 0, "path": "/a/zeta", "name": "zeta", "extension": "", "kind": "bundle"},
@@ -3379,10 +3379,10 @@
             "kind": "bundle"
           }
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
-      "output": [0, 13, 1, 2, 9, 14, 12, 3, 5, 11, 6, 10, 4, 8, 7]
+      "output": [0, 13, 1, 2, 12, 3, 5, 11, 6, 10, 4, 8, 7, 9, 14]
     },
     {
       "name": "60: name asc of 2",
@@ -3457,7 +3457,7 @@
       "output": [0, 1]
     },
     {
-      "name": "64: kind asc of 2",
+      "name": "64: category asc of 2",
       "input": {
         "items": [
           {
@@ -3469,13 +3469,13 @@
           },
           {"id": 1, "path": "/Users/demo/evenement/.hidden", "name": ".hidden", "extension": "", "kind": "bundle"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
       "output": [0, 1]
     },
     {
-      "name": "65: kind desc of 2",
+      "name": "65: category desc of 2",
       "input": {
         "items": [
           {
@@ -3487,7 +3487,7 @@
           },
           {"id": 1, "path": "/Users/demo/evenement/.hidden", "name": ".hidden", "extension": "", "kind": "bundle"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
       "output": [1, 0]
@@ -3609,7 +3609,7 @@
       "output": [4, 5, 6, 2, 3, 1, 0]
     },
     {
-      "name": "70: kind asc of 7",
+      "name": "70: category asc of 7",
       "input": {
         "items": [
           {"id": 0, "path": "/a-b.txt", "name": "a-b.txt", "extension": "txt", "kind": "symlink_directory"},
@@ -3632,13 +3632,13 @@
           },
           {"id": 6, "path": "/Users/demo/Évènement/ä.ts", "name": "ä.ts", "extension": "ts", "kind": "symlink_file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
       "output": [4, 0, 1, 5, 6, 3, 2]
     },
     {
-      "name": "71: kind desc of 7",
+      "name": "71: category desc of 7",
       "input": {
         "items": [
           {"id": 0, "path": "/a-b.txt", "name": "a-b.txt", "extension": "txt", "kind": "symlink_directory"},
@@ -3661,7 +3661,7 @@
           },
           {"id": 6, "path": "/Users/demo/Évènement/ä.ts", "name": "ä.ts", "extension": "ts", "kind": "symlink_file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
       "output": [2, 3, 6, 5, 1, 0, 4]
@@ -3759,7 +3759,7 @@
       "output": [4, 3, 2, 0, 1, 6, 5]
     },
     {
-      "name": "76: kind asc of 7",
+      "name": "76: category asc of 7",
       "input": {
         "items": [
           {
@@ -3776,13 +3776,13 @@
           {"id": 5, "path": "/a/_under", "name": "_under", "extension": "", "kind": "bundle"},
           {"id": 6, "path": "/a/#hash", "name": "#hash", "extension": "", "kind": "file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
-      "output": [0, 1, 2, 3, 5, 6, 4]
+      "output": [1, 0, 2, 3, 5, 6, 4]
     },
     {
-      "name": "77: kind desc of 7",
+      "name": "77: category desc of 7",
       "input": {
         "items": [
           {
@@ -3799,10 +3799,10 @@
           {"id": 5, "path": "/a/_under", "name": "_under", "extension": "", "kind": "bundle"},
           {"id": 6, "path": "/a/#hash", "name": "#hash", "extension": "", "kind": "file"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
-      "output": [4, 6, 5, 3, 2, 1, 0]
+      "output": [4, 6, 5, 3, 2, 0, 1]
     },
     {
       "name": "78: name asc of 10",
@@ -3885,7 +3885,7 @@
       "output": [7, 4, 8, 9, 6, 5, 3, 2, 0, 1]
     },
     {
-      "name": "82: kind asc of 10",
+      "name": "82: category asc of 10",
       "input": {
         "items": [
           {"id": 0, "path": "/a/10.txt", "name": "10.txt", "extension": "txt", "kind": "bundle"},
@@ -3899,13 +3899,13 @@
           {"id": 8, "path": "/Users/demo/project/src/ab.txt", "name": "ab.txt", "extension": "txt", "kind": "file"},
           {"id": 9, "path": "/Users/demo/project/src/10.txt", "name": "10.txt", "extension": "txt", "kind": "bundle"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
       "output": [6, 7, 2, 3, 5, 1, 0, 9, 8, 4]
     },
     {
-      "name": "83: kind desc of 10",
+      "name": "83: category desc of 10",
       "input": {
         "items": [
           {"id": 0, "path": "/a/10.txt", "name": "10.txt", "extension": "txt", "kind": "bundle"},
@@ -3919,7 +3919,7 @@
           {"id": 8, "path": "/Users/demo/project/src/ab.txt", "name": "ab.txt", "extension": "txt", "kind": "file"},
           {"id": 9, "path": "/Users/demo/project/src/10.txt", "name": "10.txt", "extension": "txt", "kind": "bundle"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
       "output": [4, 8, 9, 0, 1, 5, 3, 2, 7, 6]
@@ -4081,7 +4081,7 @@
       "output": [9, 3, 1, 5, 4, 6, 8, 0, 7, 2, 10]
     },
     {
-      "name": "88: kind asc of 11",
+      "name": "88: category asc of 11",
       "input": {
         "items": [
           {"id": 0, "path": "/resume.pdf", "name": "resume.pdf", "extension": "pdf", "kind": "symlink_directory"},
@@ -4114,13 +4114,13 @@
           {"id": 9, "path": "/Users/demo/project/Src/ǆ", "name": "ǆ", "extension": "", "kind": "bundle"},
           {"id": 10, "path": "/😀.png", "name": "😀.png", "extension": "png", "kind": "bundle"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "asc"
       },
       "output": [2, 0, 6, 4, 5, 10, 8, 3, 7, 9, 1]
     },
     {
-      "name": "89: kind desc of 11",
+      "name": "89: category desc of 11",
       "input": {
         "items": [
           {"id": 0, "path": "/resume.pdf", "name": "resume.pdf", "extension": "pdf", "kind": "symlink_directory"},
@@ -4153,7 +4153,7 @@
           {"id": 9, "path": "/Users/demo/project/Src/ǆ", "name": "ǆ", "extension": "", "kind": "bundle"},
           {"id": 10, "path": "/😀.png", "name": "😀.png", "extension": "png", "kind": "bundle"}
         ],
-        "sortBy": "kind",
+        "sortBy": "category",
         "direction": "desc"
       },
       "output": [1, 9, 7, 3, 8, 10, 5, 4, 6, 0, 2]

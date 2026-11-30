@@ -1,57 +1,7 @@
-// What a search can ask of an item besides its name: its kind, extension, size, dates, tags and
+// What a search can ask of an item besides its name: its kind, category, extension, size, dates, tags and
 // attributes, and folders it leaves out. Each condition is a chip under the search bar, kept as it was set ("within the
 // last 2 weeks"), and made into what the walk checks when the search runs.
 import Foundation
-
-/// The kinds of item a condition can ask for, each by its extensions; a folder by being one.
-public enum SearchKind: String, CaseIterable, Codable, Sendable, Hashable {
-    case pdf, picture, video, audio, document, spreadsheet, presentation, archive, code, text, folder, application
-
-    /// The extensions of the kind, lowercase and without the dot; none for a folder, which is told by being one.
-    public var extensions: Set<String> {
-        switch self {
-        case .pdf: ["pdf"]
-        case .picture:
-            [
-                "jpg", "jpeg", "png", "heic", "heif", "gif", "tif", "tiff", "bmp", "webp", "avif", "raw", "dng", "cr2",
-                "cr3", "nef", "arw", "orf", "rw2", "svg", "psd",
-            ]
-        case .video: ["mov", "mp4", "m4v", "avi", "mkv", "webm", "mpg", "mpeg", "3gp", "wmv"]
-        case .audio: ["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "ogg", "opus", "caf"]
-        case .document: ["doc", "docx", "pages", "rtf", "rtfd", "odt", "epub"]
-        case .spreadsheet: ["xls", "xlsx", "numbers", "csv", "tsv", "ods"]
-        case .presentation: ["ppt", "pptx", "key", "odp"]
-        case .archive: ["zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar", "dmg", "xar", "zst"]
-        case .code:
-            [
-                "swift", "c", "h", "m", "mm", "cpp", "hpp", "cc", "cs", "java", "kt", "go", "rs", "py", "rb", "js",
-                "jsx", "ts", "tsx", "php", "sh", "zsh", "html", "css", "scss", "json", "yaml", "yml", "toml", "xml",
-                "sql", "lua", "pl", "r", "dart", "vue",
-            ]
-        case .text: ["txt", "md", "markdown", "log"]
-        case .folder: []
-        case .application: ["app"]
-        }
-    }
-
-    /// As the editor and a chip name it.
-    public var label: String {
-        switch self {
-        case .pdf: "PDF"
-        case .picture: "Picture"
-        case .video: "Video"
-        case .audio: "Audio"
-        case .document: "Document"
-        case .spreadsheet: "Spreadsheet"
-        case .presentation: "Presentation"
-        case .archive: "Archive"
-        case .code: "Code"
-        case .text: "Text"
-        case .folder: "Folder"
-        case .application: "Application"
-        }
-    }
-}
 
 /// Which of an item's dates a condition is about.
 public enum SearchDateField: String, CaseIterable, Codable, Sendable, Hashable {
@@ -425,8 +375,12 @@ public struct SearchDateSpan: Equatable, Sendable, Hashable {
 
 /// One condition: a chip under the search bar.
 public enum SearchCondition: Equatable, Codable, Sendable, Hashable {
-    /// Any of these kinds; none chosen asks for nothing.
-    case kind(Set<SearchKind>)
+    /// Any of these kinds, as the system names them and the Kind column shows them: each a word or words the kind has,
+    /// from the start of a word of it, case and accents aside (`kind:image` is "JPEG image" and "PNG image",
+    /// `kind:"plain text"` is "Plain Text Document"); none asks for nothing.
+    case kind([String])
+    /// Any of these categories, the app's own; none chosen asks for nothing.
+    case category(Set<FileCategory>)
     /// Any of these extensions, lowercase, without the dot, "" being a name without one (`ext:none`); none asks for
     /// nothing.
     case fileExtension([String])
@@ -447,12 +401,13 @@ public enum SearchCondition: Equatable, Codable, Sendable, Hashable {
     /// An item's permissions are any of these modes (`0o7777`: the read, write and run bits of its owner, its group and
     /// everyone, with set-user, set-group and sticky).
     case permissions([SearchPermission])
-    /// What the condition asks for, not: for a kind, an extension, tags, colors, owners, permissions, where from, a
-    /// size and a date (`kind:!pdf`, `size:!1mb`, `modified:!today`).
+    /// What the condition asks for, not: for a kind, a category, an extension, tags, colors, owners, permissions, where
+    /// from, a size and a date (`kind:!pdf`, `category:!code`, `size:!1mb`, `modified:!today`).
     indirect case not(SearchCondition)
 
     /// What the Add a Condition menu offers, in its order, with what each starts as.
-    public static let kindDefault = SearchCondition.kind([.pdf])
+    public static let kindDefault = SearchCondition.kind(["pdf"])
+    public static let categoryDefault = SearchCondition.category([.pdfs])
     public static let extensionDefault = SearchCondition.fileExtension([])
     public static let sizeDefault = SearchCondition.size(
         SearchSizeRule(comparison: .larger, value: 10, unit: .megabytes))
@@ -472,6 +427,7 @@ public enum SearchCondition: Equatable, Codable, Sendable, Hashable {
     public var asksForSomething: Bool {
         switch self {
         case .kind(let kinds): !kinds.isEmpty
+        case .category(let categories): !categories.isEmpty
         case .fileExtension(let extensions): !extensions.isEmpty
         case .tags(let tags, _): !tags.isEmpty
         case .skipFolders(let names): !names.isEmpty
@@ -485,10 +441,12 @@ public enum SearchCondition: Equatable, Codable, Sendable, Hashable {
         }
     }
 
-    /// Whether checking it reads more of an item than its folder lists: its attributes, tags or contents.
+    /// Whether checking it reads more of an item than its folder lists: its attributes, tags or contents, or the
+    /// kind the system calls it.
     public var readsEachItem: Bool {
         switch self {
-        case .kind, .fileExtension, .skipFolders: false
+        case .category, .fileExtension, .skipFolders: false
+        case .kind: true
         case .owners, .tagColors, .downloadedFrom: true
         case .attributes(let attributes, _):
             !attributes.allSatisfy { [.hidden, .symbolicLink, .file, .folder].contains($0) }
@@ -504,12 +462,15 @@ public enum SearchConditionText {
     public static let clearAll = "Clear All"
     public static let addButtonName = "Add a condition"
 
-    /// "Kind is PDF, Picture", "Size is larger than 10 MB", "Modified within the last 2 weeks", "Not locked".
+    /// "Kind is pdf, image", "Category is PDFs, Pictures", "Size is larger than 10 MB", "Modified within the last 2
+    /// weeks", "Not locked".
     public static func chip(_ condition: SearchCondition, locale: Locale = FormatLocale.current) -> String {
         switch condition {
         case .kind(let kinds):
-            let names = SearchKind.allCases.filter(kinds.contains).map(\.label)
-            return names.isEmpty ? "Kind is any" : "Kind is " + names.joined(separator: ", ")
+            return kinds.isEmpty ? "Kind is any" : "Kind is " + kinds.joined(separator: ", ")
+        case .category(let categories):
+            let names = FileCategory.allCases.filter(categories.contains).map(\.title)
+            return names.isEmpty ? "Category is any" : "Category is " + names.joined(separator: ", ")
         case .fileExtension(let extensions):
             return extensions.isEmpty
                 ? "Extension is any" : "Extension is " + extensions.map(extensionWords).joined(separator: ", ")
@@ -552,11 +513,15 @@ public enum SearchConditionText {
         }
     }
 
-    /// "Kind is not PDF or Picture", "Not tagged red", "Permissions are not 777 (rwxrwxrwx)".
+    /// "Kind is not pdf or image", "Category is not PDFs or Pictures", "Not tagged red", "Permissions are not 777
+    /// (rwxrwxrwx)".
     private static func negated(_ condition: SearchCondition, locale: Locale) -> String {
         switch condition {
         case .kind(let kinds):
-            return "Kind is not " + SearchKind.allCases.filter(kinds.contains).map(\.label).joined(separator: " or ")
+            return "Kind is not " + kinds.joined(separator: " or ")
+        case .category(let categories):
+            return "Category is not "
+                + FileCategory.allCases.filter(categories.contains).map(\.title).joined(separator: " or ")
         case .fileExtension(let extensions):
             return "Extension is not " + extensions.map(extensionWords).joined(separator: " or ")
         case .owners(let names):
@@ -759,4 +724,32 @@ public enum SearchPermissions {
         return SearchPermissions.permission(letters) == permission ? "\(octal) (\(letters))" : octal
     }
 
+}
+
+/// How `kind:` matches the kind the system calls an item.
+public enum SearchKindLabels {
+    /// Whether `label` ("JPEG image") has `typed` ("image", "jpeg im") from the start of one of its words, case and
+    /// accents aside.
+    public static func matches(_ label: String, _ typed: String) -> Bool {
+        let label = folded(label)
+        let typed = folded(typed)
+        guard !typed.isEmpty else { return false }
+        var from = label.startIndex
+        while let found = label.range(of: typed, range: from..<label.endIndex) {
+            if found.lowerBound == label.startIndex { return true }
+            let before = label[label.index(before: found.lowerBound)]
+            if !before.isLetter && !before.isNumber { return true }
+            from = label.index(after: found.lowerBound)
+        }
+        return false
+    }
+
+    /// Whether `label` has any of `words` from the start of one of its words.
+    public static func matches(_ label: String, any words: [String]) -> Bool {
+        words.contains { matches(label, $0) }
+    }
+
+    private static func folded(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+    }
 }

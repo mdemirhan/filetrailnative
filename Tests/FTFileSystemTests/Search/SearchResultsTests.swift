@@ -52,20 +52,25 @@ private func result(_ path: String, kind: FTFileSystem.EntryKind = .file) -> Sea
             SearchResults.sort(items, by: .name, direction: .desc).map(\.name) == ["zeta.ts", "beta.ts", "alpha.ts"])
     }
 
-    @Test func putsFoldersFirstThenFilesByExtensionThoseWithoutOneLast() {
+    // By category, told from each result's name: A to Z by the category's title, Other last, each by name.
+    @Test func ordersByCategoryWithOtherLast() {
         let items = [
             result("/Users/demo/project/b.ts"), result("/Users/demo/project/Makefile"),
             result("/Users/demo/project/a.md"),
             result("/Users/demo/project/zeta", kind: .directory), result("/Users/demo/project/a.ts"),
         ]
         #expect(
-            SearchResults.sort(items, by: .kind, direction: .asc).map(\.name) == [
-                "zeta", "a.md", "a.ts", "b.ts", "Makefile",
+            SearchResults.sort(items, by: .category, direction: .asc).map(\.name) == [
+                "zeta", "a.ts", "b.ts", "a.md", "Makefile",
             ])
         #expect(
-            SearchResults.sort(items, by: .kind, direction: .desc).map(\.name) == [
-                "Makefile", "b.ts", "a.ts", "a.md", "zeta",
+            SearchResults.sort(items, by: .category, direction: .desc).map(\.name) == [
+                "Makefile", "a.md", "b.ts", "a.ts", "zeta",
             ])
+        // By kind, the system's words are read for every result: until they come, the results go by name.
+        #expect(
+            SearchResults.sort(items, by: .kind, direction: .asc).map(\.name)
+                == SearchResults.sort(items, by: .name, direction: .asc).map(\.name))
     }
 
     @Test func putsNumbersInNamesInOrderOfValueAsAFolderDoes() {

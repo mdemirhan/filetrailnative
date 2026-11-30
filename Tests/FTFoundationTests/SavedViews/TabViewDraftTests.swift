@@ -201,14 +201,14 @@ extension TabViewDraftTests {
     @Test func theFiltersRowKeepsThePanesBarWhole() {
         var state = Self.tab(["/a"])
         var now = PaneFilters(isShown: true)
-        now.toggle(FilterValue.kind(.pictures).id, in: .kind)
+        now.toggle(FilterValue.category(.pictures).id, in: .category)
         state.panes[0].filters = now
         var draft = TabViewDraft(tab: state, columnWidth: 1009)
         #expect(!draft[.onePane].keepsFilters && draft[.onePane].filters == now)
         #expect(draft.keeps.pane?.filters == nil)
         draft[.onePane].keepsFilters = true
         #expect(draft.keeps.pane?.filters == now)
-        #expect(SavedViewText.parts(draft.keeps).contains("filters shown, 1 kind"))
+        #expect(SavedViewText.parts(draft.keeps).contains("filters shown, 1 category"))
 
         let saved = TabView(id: "t", name: "Saved", keeps: TabViewKeeps(pane: PaneKeeps(filters: PaneFilters())))
         let edited = TabViewDraft(tab: state, columnWidth: 1009, editing: saved)

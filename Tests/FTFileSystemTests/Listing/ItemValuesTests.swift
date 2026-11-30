@@ -21,6 +21,26 @@ struct ItemValuesTests {
 
     private let paths = ["/r/a.txt", "/r/b.txt", "/r/Folder"]
 
+    // A search result's kind is what the Kind column says of it: the system's word for a file, asked once for each
+    // extension, and the app's own for a folder.
+    @Test func theKindIsTheOneTheColumnShows() {
+        let asked = AskedPaths()
+        let labels = KindLabeler { path in
+            asked.add(path)
+            return path.hasSuffix(".txt") ? "Plain Text Document" : nil
+        }
+        let fake = fake()
+        fake.statHandler = fake.lstatHandler
+        let kinds = ExplorerListing.values(paths, field: .kind, fake, kinds: labels).map(\.text)
+        #expect(kinds == ["Plain Text Document", "Plain Text Document", "Folder"])
+        #expect(asked.paths == ["/r/a.txt"])
+        // Where the system gives none, the app's own words.
+        #expect(ExplorerListing.values(["/r/x.qqq"], field: .kind, fake, kinds: labels).map(\.text) == ["QQQ File"])
+        // An item that can't be read is an Item.
+        let gone = FakeFileSystem()
+        #expect(ExplorerListing.values(["/r/gone"], field: .kind, gone, kinds: labels).map(\.text) == ["Item"])
+    }
+
     @Test func eachFieldReadsItsOwnValueAndNothingElse() {
         let fake = fake()
         #expect(ExplorerListing.values(paths, field: .modified, fake) == [.number(2_000), .number(2_000), .number(9)])
@@ -62,4 +82,13 @@ struct ItemValuesTests {
         #expect(await service.values(of: ["/gone"], field: .modified) == [.number(nil)])
         #expect(ItemValue.text("x").number == nil && ItemValue.number(1).text == nil)
     }
+}
+
+/// The paths a stand-in for the system was asked about, from any thread.
+private final class AskedPaths: @unchecked Sendable {
+    private let lock = NSLock()
+    private var asked: [String] = []
+
+    func add(_ path: String) { lock.withLock { asked.append(path) } }
+    var paths: [String] { lock.withLock { asked } }
 }

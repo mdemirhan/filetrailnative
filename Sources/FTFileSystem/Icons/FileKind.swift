@@ -45,6 +45,38 @@ public enum FileKind {
         return nil
     }
 
+    /// The extensions whose kinds `kind:`'s list offers: the commonest files.
+    public static let commonExtensions = [
+        "pdf", "jpg", "png", "heic", "mov", "mp4", "mp3", "txt", "md", "docx", "xlsx", "pptx", "key", "pages",
+        "numbers", "zip", "dmg", "swift", "py", "js", "json", "html", "csv",
+    ]
+
+    /// Words `kind:` finds the commonest kinds by, in the Mac's language: the first word of what Launch Services calls
+    /// each extension's kind ("Swift" of "Swift Source Code"), which the kind Spotlight gives a file of it (the Kind
+    /// column's) starts with too ("Swift Source"), where the rest of the two often differ; Folder and Application first.
+    public static let commonKindWords: [String] = {
+        var seen = Set<String>()
+        let words = commonExtensions.compactMap(firstKindWord(forExtension:))
+        return (["Folder", "Application"] + words).filter { seen.insert($0.lowercased()).inserted }
+    }()
+
+    /// The first word of what Launch Services calls the kind of a file with this extension, without asking a file.
+    static func firstKindWord(forExtension fileExtension: String) -> String? {
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "LSCopyKindStringForTypeInfo") else {
+            return nil
+        }
+        let copyKindString = unsafeBitCast(symbol, to: CopyKindStringForType.self)
+        var kind: Unmanaged<CFString>?
+        // Any type and creator: only the extension says what it is.
+        let any: OSType = 0x3F3F_3F3F
+        guard copyKindString(any, any, fileExtension as CFString, &kind) == 0, let kind else { return nil }
+        let word = (kind.takeRetainedValue() as String).split(separator: " ").first.map(String.init)
+        return word?.isEmpty == false ? word : nil
+    }
+
+    private typealias CopyKindStringForType =
+        @convention(c) (OSType, OSType, CFString?, UnsafeMutablePointer<Unmanaged<CFString>?>) -> Int32
+
     private typealias CopyKindString = @convention(c) (CFURL, UnsafeMutablePointer<Unmanaged<CFString>?>) -> Int32
 
     /// `LSCopyKindStringForURL`, looked up by name so the deprecation does not become a build warning.

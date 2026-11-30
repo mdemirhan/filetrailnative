@@ -190,6 +190,7 @@ public enum PreferencesSanitizer {
         switch record["sortBy"]?.string {
         case "modified": .modified
         case "kind": .kind
+        case "category": .category
         case "size": .size
         case "added": .added
         case "lastOpened": .lastOpened

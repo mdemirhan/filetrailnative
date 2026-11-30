@@ -87,7 +87,7 @@ extension ExplorerWindowlessTests {
             // Text chosen in Kind, then the bar hidden: nothing filters, and the choice is kept.
             tab.perform(.toggleFilterBar)
             #expect(bar.isShowingFilter)
-            tab.content.toggleFilterValue(FilterValue.kind(.text).id, in: .kind)
+            tab.content.toggleFilterValue(FilterValue.category(.text).id, in: .category)
             #expect(names(tab) == ["notes.md"])
             tab.perform(.toggleFilterBar)
             #expect(!bar.isShowingFilter)
@@ -201,14 +201,14 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(try desk(harness))
             #expect(await waitUntil { tab.content.entries.count == 4 })
             tab.perform(.toggleFilterBar)
-            #expect(rows(tab, .kind) == ["Folders": 1, "Pictures": 2, "Text": 1])
+            #expect(rows(tab, .category) == ["Folders": 1, "Pictures": 2, "Text": 1])
             #expect(tab.content.filterMenuRows(.fileExtension).map(\.value.title) == ["md", "png"])
             // The folder is counted as every item is.
             #expect(rows(tab, .date) == ["Today": 4])
 
             // A name typed changes the counts, not which values are listed.
             type("scr", tab.content)
-            #expect(rows(tab, .kind) == ["Folders": 0, "Pictures": 2, "Text": 0])
+            #expect(rows(tab, .category) == ["Folders": 0, "Pictures": 2, "Text": 0])
 
             // A value chosen in a folder that has none is listed, with no items.
             tab.content.applyFilterKey(.clear)
@@ -264,12 +264,12 @@ extension ExplorerWindowlessTests {
             tab.activate(tab.panes[0])
             type("scr", tab.content)
             tab.perform(.togglePinFilter)
-            tab.panes[0].content.toggleFilterValue(FilterValue.kind(.pictures).id, in: .kind)
+            tab.panes[0].content.toggleFilterValue(FilterValue.category(.pictures).id, in: .category)
             right.content.setFilterBarShown(true)
 
             let saved = tab.openTab
             #expect(saved.filters?.names.map(\.text) == ["scr"])
-            #expect(saved.filters?.chosenIDs(.kind) == [FilterValue.kind(.pictures).id])
+            #expect(saved.filters?.chosenIDs(.category) == [FilterValue.category(.pictures).id])
             #expect(saved.secondPane?.filters == PaneFilters(isShown: true))
 
             let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -297,8 +297,8 @@ extension ExplorerWindowlessTests {
 
             tab.perform(.toggleFilterBar)
             #expect(await waitUntil { kept() == PaneFilters(isShown: true) }, "\(String(describing: kept()))")
-            tab.content.toggleFilterValue(FilterValue.kind(.pictures).id, in: .kind)
-            #expect(await waitUntil { kept()?.chosenIDs(.kind) == [FilterValue.kind(.pictures).id] })
+            tab.content.toggleFilterValue(FilterValue.category(.pictures).id, in: .category)
+            #expect(await waitUntil { kept()?.chosenIDs(.category) == [FilterValue.category(.pictures).id] })
             type("scr", tab.content)
             tab.perform(.togglePinFilter)
             #expect(await waitUntil { kept()?.names.map(\.text) == ["scr"] })
@@ -314,7 +314,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(try desk(harness))
             #expect(await waitUntil { tab.content.entries.count == 4 })
             tab.perform(.toggleFilterBar)
-            tab.content.toggleFilterValue(FilterValue.kind(.pictures).id, in: .kind)
+            tab.content.toggleFilterValue(FilterValue.category(.pictures).id, in: .category)
             let chosen = tab.content.paneFilters
 
             let engine = FakeSearchEngine()
@@ -363,7 +363,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(try desk(harness))
             #expect(await waitUntil { tab.content.entries.count == 4 })
             var pictures = PaneFilters(isShown: true)
-            pictures.toggle(FilterValue.kind(.pictures).id, in: .kind)
+            pictures.toggle(FilterValue.category(.pictures).id, in: .category)
             tab.updatePreferences {
                 $0.tabViews = [
                     TabView(id: "pictures", name: "Pictures", keeps: TabViewKeeps(pane: PaneKeeps(filters: pictures))),

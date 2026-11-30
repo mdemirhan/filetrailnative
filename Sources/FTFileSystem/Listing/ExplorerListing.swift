@@ -43,26 +43,13 @@ public final class KindLabeler: @unchecked Sendable {
     }
 
     /// The label of an entry, given the facts the caller already has.
+    /// What the app names itself first (a folder, a link, an alias, an app: `KindNames`), then what the system calls a
+    /// file or any other package ("Keynote Presentation"), and the app's own words where it gives none.
     func label(for kind: EntryKind, fileExtension: String, path: @autoclosure () -> String) -> String {
-        // Human-readable labels are used directly in details/info UI and intentionally stay simple.
-        switch kind {
-        case .directory: return "Folder"
-        case .symlinkDirectory, .symlinkFile: return "Symbolic Link"
-        case .alias, .aliasDirectory: return "Alias"
-        case .bundle:
-            switch fileExtension {
-            case "app": return "Application"
-            case "framework": return "Framework"
-            case "xcodeproj": return "Xcode Project"
-            case "playground": return "Playground"
-            // Any other package as the system names it ("Keynote Presentation"), as a file is.
-            default: return describe(path: path(), fileExtension: fileExtension) ?? "Bundle"
-            }
-        case .file:
-            if let described = describe(path: path(), fileExtension: fileExtension) { return described }
-            return fileExtension.isEmpty ? "File" : "\(fileExtension.uppercased()) File"
-        case .other: return "Item"
-        }
+        let named = FTFoundation.EntryKind(rawValue: kind.rawValue) ?? .other
+        if let fixed = KindNames.fixed(named, fileExtension: fileExtension) { return fixed }
+        return describe(path: path(), fileExtension: fileExtension)
+            ?? KindNames.fallback(named, fileExtension: fileExtension)
     }
 }
 
@@ -269,6 +256,7 @@ enum ExplorerListing {
         var times: [Int64?] = []
         var sizes: [Int64?] = []
         var labels: [String] = []
+        var categories: [FileCategory] = []
         // The names of the tags, one line a name: nil for an item without.
         var tagNames: [String?] = []
         var tagsLeft = listedTagLimit
@@ -357,6 +345,7 @@ enum ExplorerListing {
                 case .dateTaken: entry.groupTimeMs = taken
                 case .size: entry.sizeBytes = listedSize(record, kind: kind, stats: stats, path: entryPath, fileSystem)
                 case .tags: entry.firstTag = TagNameList.first(of: names)
+                case .kind: entry.kindLabel = kinds.label(for: kind, fileExtension: fileExtension, path: entryPath)
                 case .none: break
                 }
                 switch sortBy {
@@ -376,7 +365,11 @@ enum ExplorerListing {
                 case .size:
                     sizes.append(listedSize(record, kind: kind, stats: stats, path: entryPath, fileSystem))
                 case .kind:
-                    labels.append(kinds.label(for: kind, fileExtension: fileExtension, path: entryPath))
+                    let label = entry.kindLabel ?? kinds.label(for: kind, fileExtension: fileExtension, path: entryPath)
+                    entry.kindLabel = label
+                    labels.append(label)
+                case .category:
+                    categories.append(FileCategory.of(kind: kind, fileExtension: fileExtension))
                 case .tags:
                     tagNames.append(names)
                 case .name:
@@ -397,7 +390,8 @@ enum ExplorerListing {
         }
 
         let positions = sortedPositions(
-            entries: entries, keys: keys, times: times, sizes: sizes, labels: labels, tagNames: tagNames,
+            entries: entries, keys: keys, times: times, sizes: sizes, labels: labels, categories: categories,
+            tagNames: tagNames,
             sortBy: sortBy,
             sortDirection: sortDirection, foldersFirst: foldersFirst, order: order)
         let parent = NodePath.dirname(directoryPath)
@@ -429,7 +423,8 @@ enum ExplorerListing {
     /// The order of the entries.
     private static func sortedPositions(
         entries: [DirectoryEntry], keys: NameKeys, times: [Int64?], sizes: [Int64?], labels: [String],
-        tagNames: [String?], sortBy: DirectorySortKey, sortDirection: SortDirection, foldersFirst: Bool,
+        categories: [FileCategory], tagNames: [String?], sortBy: DirectorySortKey, sortDirection: SortDirection,
+        foldersFirst: Bool,
         order: NameOrder
     ) -> [Int] {
         let isFolder = entries.map { $0.kind.isDirectoryKind }
@@ -469,6 +464,9 @@ enum ExplorerListing {
                 case .kind:
                     compared =
                         labelRanks[left] == labelRanks[right] ? 0 : (labelRanks[left] < labelRanks[right] ? -1 : 1)
+                case .category:
+                    compared = FileCategory.compare(
+                        categories[left], categories[right], compareWords: order.compareWords)
                 case .tags:
                     // Items without tags stay at the end in both directions.
                     switch (tagNames[left], tagNames[right]) {
@@ -573,6 +571,22 @@ enum ExplorerListing {
         var permissionMode: Int?
         var addedAt: Date?
         var lastOpenedAt: Date?
+    }
+
+    /// The kind the system calls an item, as its Kind column shows it: what it is read as it is now (a folder, a
+    /// package, a link, an alias, a file), then named.
+    static func kindLabel(path: String, _ fileSystem: any ExplorerFileSystem, kinds: KindLabeler) -> String {
+        let resolved = resolve(path)
+        let symlinkStats = safeLstat(resolved, fileSystem)
+        let isSymlink = symlinkStats?.isSymbolicLink ?? false
+        guard let stats = safeStat(resolved, fileSystem) else {
+            return isSymlink ? kinds.label(for: .symlinkFile, path: resolved) : kinds.label(for: .other, path: resolved)
+        }
+        var kind = self.kind(from: stats, isSymlink: isSymlink, path: resolved, listedAsPackage: nil, fileSystem)
+        if kind == .file, fileSystem.isFinderAlias(resolved) {
+            kind = fileSystem.aliasLeadsToFolder(resolved) ? .aliasDirectory : .alias
+        }
+        return kinds.label(for: kind, path: resolved)
     }
 
     /// `listedKind`: what a folder read made of the item, which tells whether a folder is a package; everything else

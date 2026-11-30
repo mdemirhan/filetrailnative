@@ -134,6 +134,7 @@ public enum DetailColumn: String, CaseIterable, Sendable {
     case modified
     case size
     case kind
+    case category
     case created
     case added
     case lastOpened
@@ -159,6 +160,7 @@ public struct ColumnWidths: Equatable, Sendable {
         case .modified: return spec(152, 80, 280)
         case .size: return spec(108, 60, 240)
         case .kind: return spec(148, 60, 320)
+        case .category: return spec(120, 60, 240)
         case .created, .added, .lastOpened, .dateTaken: return spec(152, 80, 280)
         case .permissions: return spec(108, 36, 260)
         case .tags: return spec(190, 60, 600)

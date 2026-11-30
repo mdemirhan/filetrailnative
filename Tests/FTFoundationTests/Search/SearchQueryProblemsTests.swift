@@ -11,7 +11,9 @@ import Testing
     // alone.
     @Test func wordsBeingTypedCanStillBeRead() throws {
         let typing = [
-            "kind:", "kind:p", "kind:pd", "kind:pdf,p", "kind:pic", "ext:do", "ext:.d", "size:", "size:1", "size:1.",
+            "kind:", "kind:p", "kind:pd", "kind:pdf,p", "kind:pic", "kind:\"plain te", "category:", "category:p",
+            "category:pd", "category:pdf,p", "category:pic", "category:!pd", "!category:pd", "ext:do", "ext:.d",
+            "size:", "size:1", "size:1.",
             "size:1.5", "size:1m", "size:1k", "size:>", "size:<5", "size:>1k", "size:1mb.", "size:1mb..", "size:1mb..2",
             "size:1mb..2m", "modified:to", "modified:yest",
             "modified:7", "modified:>1", "modified:2026", "modified:2026-", "modified:2026-0", "modified:2026-03-1",
@@ -32,7 +34,8 @@ import Testing
     // Each of these can never be a value, however much more is typed: it is marked at once.
     @Test func wordsNoTypingCanSave() throws {
         let hopeless = [
-            "kind:zzz", "kind:pdf,zz", "kind:nothing,pdf", "ext:d-o", "ext:do.c", "size:x", "size:1x", "size:1mbx",
+            "category:zzz", "category:pdf,zz", "category:nothing,pdf", "ext:d-o", "ext:do.c", "size:x", "size:1x",
+            "size:1mbx",
             "size:0mb", "size:>1mb..", "size:1..2mb", "size:1tb", "size:mb", "modified:zz", "modified:0d",
             "modified:2026-13", "modified:2026-1-", "modified:20266",
             "modified:<7d", "modified:2026-02-32", "is:zzz", "not:hiddenx", "perm:8", "perm:77777", "perm:rwz",
@@ -72,7 +75,7 @@ import Testing
         #expect(try #require(SearchQuery.problems("!!kind:pdf").first).detail == "One ! is enough")
         #expect(try #require(SearchQuery.problems("kind:").first).detail.hasPrefix("Give a kind"))
         // Every word that can't be read, in order.
-        #expect(SearchQuery.problems("size:x report kind:zz").map(\.word.text) == ["size:x", "kind:zz"])
+        #expect(SearchQuery.problems("size:x report category:zz").map(\.word.text) == ["size:x", "category:zz"])
     }
 
     // While typing, the word at the caret is left alone while it can still become a value; elsewhere, or hopeless, it
@@ -97,7 +100,7 @@ import Testing
         // One still being typed offers values.
         #expect(try #require(SearchQuerySuggestions.make(query: "size:1", caret: 6)).rows.allSatisfy(\.canBeChosen))
         // Every problem Return found, each with what would do.
-        let all = try #require(SearchQuerySuggestions.problems(SearchQuery.problems("size:x kind:zz")))
+        let all = try #require(SearchQuerySuggestions.problems(SearchQuery.problems("size:x category:zz")))
         #expect(all.rows.map(\.tone) == [.problem, .note, .problem, .note])
         #expect(all.typedIsComplete)
     }
@@ -111,12 +114,18 @@ import Testing
         #expect(detail("tag:\"\"") == "Give a tag")
         #expect(detail("skip:\"\"") == "Give a folder's name")
         #expect(detail("tag:\"To Do") == "Close the quote: tag:\"a name\"")
-        #expect(detail("kind:pdf,!doc") == "One ! before the first is for all of them: kind:!pdf,picture is neither")
-        for text in ["kind:pdf,!doc,", "ext:pdf,!doc,", "perm:755,!644,", "modified:2026-02-30", "modified:2026-04-31"]
-        {
+        #expect(detail("kind:pdf,!doc") == "One ! before the first is for all of them: kind:!pdf,image is neither")
+        #expect(
+            detail("category:pdf,!doc") == "One ! before the first is for all of them: category:!pdf,picture is neither"
+        )
+        #expect(detail("category:zz")?.hasPrefix("Not a category: picture, movie") == true)
+        for text in [
+            "kind:pdf,!doc,", "category:pdf,!doc,", "ext:pdf,!doc,", "perm:755,!644,", "modified:2026-02-30",
+            "modified:2026-04-31",
+        ] {
             #expect(word(text)?.canStillBeRead == false, "\(text)")
         }
-        for text in ["modified:2026-02-2", "modified:2024-02-29", "kind:!pdf,doc", "tag:\"\""] {
+        for text in ["modified:2026-02-2", "modified:2024-02-29", "kind:!pdf,doc", "category:!pdf,doc", "tag:\"\""] {
             #expect(word(text)?.canStillBeRead == true, "\(text)")
         }
     }

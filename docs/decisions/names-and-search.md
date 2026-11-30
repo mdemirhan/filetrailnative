@@ -44,24 +44,24 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 - **The filter bar is across the top of the pane, for the typed name and the filters chosen** (the owner, 2026-11-29; the plan is `docs/plans/quick-filters.md`, the mocks `docs/mocks/quick-filters.html`).
   - **The toolbar's funnel** (Filters, no text) is in the default toolbar, left of Search, and shows or hides the active pane's bar; it is on (the system's pressed look, as every toggle) while the bar shows, and its funnel is in the accent while the bar's filters narrow the list (the owner, 2026-11-30: a bar shown with the funnel off looked out of step), and says Show Filters or Hide Filters (the owner, 2026-11-29).
   From the left: the name typed (no caret), its count, how it matches (a menu of Fuzzy and Contains) and Add to Filters while a name is typed;
-  from the right: a button that hides the bar, Clear, then a button for the names added and one each for Tags, Kind, Date and Extension.
+  from the right: a button that hides the bar, Clear, then a button for the names added and one each for Tags, Category, Date and Extension (Category was called Kind until Kind came to mean what the system calls an item, 2026-11-30; a filter saved before reads back the same).
   The list starts under it, so no item is under it; text typed that matches nothing turns it red.
   Its controls take only clicks, so typing stays in the list, and a press anywhere on it makes its pane the active one.
   - **Every button that opens something looks the same**: a symbol, a title while there is room, no arrow (the owner, 2026-11-29: an up-down arrow on one, a down arrow on another and none on the rest read as three kinds of control).
     A menu with something chosen is highlighted, and names it ("● Green", "Pictures", "Tags · 2").
-  - **Tags, Kind, Date and Extension open popovers that stay open** while values are chosen, each value with a ✓, a tag's dot and how many items choosing it would leave (the owner, 2026-11-29: a menu that closed after each choice made several tags a trip each).
+  - **Tags, Category, Date and Extension open popovers that stay open** while values are chosen, each value with a ✓, a tag's dot and how many items choosing it would leave (the owner, 2026-11-29: a menu that closed after each choice made several tags a trip each).
     A long list has a field to narrow it, and each has a Clear of its own, a link as the bar's Clear is.
     They look and work as Tags… does (the owner, 2026-11-30: the menus couldn't be worked from the keyboard, unlike Tags…): ↓ and ↑ move a highlight while the field (in a short list without one, the list) has the keyboard, Return chooses or takes off the value highlighted and nothing with none, typing highlights the first value left, and Esc empties the field, then closes.
     The names button's menu ends with Remove All Names, which takes every name off and leaves the name typed and the menus' values (the owner, 2026-11-30).
     While one is open the bar's buttons keep their titles and places, so the popover doesn't move under the pointer; they catch up as it closes.
   - **The menus list what the whole folder has**, and a name typed changes their counts, never which values they list (the owner, 2026-11-29: filters are about the folder, not about what typing left).
     A value chosen that no item here has stays listed, under "Not in This Folder", with 0.
-    Kind uses Settings → Previews' kinds and Folders; Date, Date Modified in Group By's groups; Extension, the extensions in lowercase (the owner, 2026-11-29).
+    Category uses the categories ("Kind is what the system calls an item; Category is the app's own broad group" in views.md), Folders first; Date, Date Modified in Group By's groups; Extension, the extensions in lowercase (the owner, 2026-11-29; Category had Settings → Previews' kinds and Folders before the two were one, 2026-11-30).
     Values in a menu are either, the menus and the names all.
   - **Clear is always there**, a link, dimmed with nothing to clear, so nothing moves when the first value is chosen; it never becomes an icon (the owner, 2026-11-29: an icon for it read as a close button).
     A separate ✕ hides the bar.
   - **It is one line, and gives way a step at a time**: the titles of the menus with nothing chosen, the count of items, values as counts, then the names and menus one at a time from the right end into a » menu, as the toolbar's items go, and how a name matches last (the owner, 2026-11-29: folding all of them at once was all or nothing).
-  - **Folders are filtered as every item is** (the owner, 2026-11-30): by their tags, Kind (Folders), their date and the names; a folder has no extension, so a value chosen in Extension hides it. The menus' counts include them, so a count is what choosing the value leaves on screen.
+  - **Folders are filtered as every item is** (the owner, 2026-11-30): by their tags, Category (Folders), their date and the names; a folder has no extension, so a value chosen in Extension hides it. The menus' counts include them, so a count is what choosing the value leaves on screen.
     Replaced: only a name, or Kind without Folders, hid folders, so the pane could still be walked while culling (2026-11-29); its counts then left folders out, and Orange said 0 in a folder of orange folders.
   - The folder is read with its items' tags only while the bar shows.
   Replaced a bar across the foot of the list for the typed filter alone, with Fuzzy and Contains, a pin and a ✕ (2026-11-15), which had replaced a glass pill over the foot of the list.
@@ -103,11 +103,12 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - Skip Files Ignored by Git was dropped (following `.gitignore` as Git does is a large piece of its own).
     A search says why it would find nothing, rather than run: a Name search with a "/" (no name has one), and a Glob or Regex that only finds names starting with a dot while hidden items are left out.
 - **A search's conditions are typed in its text** (the owner, 2026-11-24).
-  Kind, Extension, Size, Date Modified, Created, Added and Last Opened, Tags, an attribute, permissions, and folders to leave out are words of the search field's text: `kind:pdf`, `ext:heic`, `size:>10mb`, `modified:7d`, `tag:red`, `is:locked`, `not:hidden`, `perm:755`, `skip:node_modules` (`SearchQuery`).
+  Kind, Category, Extension, Size, Date Modified, Created, Added and Last Opened, Tags, an attribute, permissions, and folders to leave out are words of the search field's text: `kind:pdf`, `category:code`, `ext:heic`, `size:>10mb`, `modified:7d`, `tag:red`, `is:locked`, `not:hidden`, `perm:755`, `skip:node_modules` (`SearchQuery`).
   The rest of the text is the name to find;
   a condition alone is a search.
   A word and a colon lists, under the field, what it can be;
-  a plain word that is also a kind, an extension or a tag offers that condition, its name staying the first choice;
+  a plain word that is also a category, an extension or a tag offers that condition, its name staying the first choice;
+  `kind:` takes words of the kind the system calls an item, as the Kind column shows it, each matched from the start of a word of it, capitals and accents aside (`kind:image` is JPEG image, PNG image and Disk Image; several words in quotes, `kind:"plain text"`), and its list offers a word of each kind the system gives the commonest files, the first of what Launch Services calls it ("Swift" of "Swift Source Code"), as Spotlight's kind of a file, the Kind column's, starts with it too ("Swift Source"); `category:` takes the categories by their words (`picture`, `code`, `folder`…) and their other names (the owner, 2026-11-30; `kind:` took the app's own twelve kinds by fixed lists of extensions before, which said other things than the Kind column).
   a word whose value can't be read is searched for once it can, and is marked once the caret has left it.
   The magnifier's menu lists each condition after the options, flat, with its word, and picking one types it;
   Edit ▸ Advanced Search… (⌥⌘F, and the button at the field's end) opens the search in a box that wraps its text, says how it reads and lists every word to click (with the results closed and nothing typed it brings the pane's last search back first, text and results, in the folder it was made from, as ⌘F does: the owner, 2026-11-25; it opened empty before, with a search there to edit), and Clear Search Conditions takes the words out of the text, with no key by default and undone by ⌘Z in the field (corrected 2026-11-25: this entry named an Add Search Condition… command, which was built as Edit Search…; the magnifier's menu and the box's buttons are what add a word; named Advanced Search… before it was released, the owner, 2026-11-25: with nothing searched yet there is no search to edit, and Advanced Search is the name looked for by someone who wants to search by size, date or kind, which the box lists to click.
@@ -116,7 +117,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   They are called conditions, not filters, as the results bar already has a filter.
   The walk checks them in the order of what each costs, the cheapest first, so that what costs most is asked of the fewest items and the search as a whole costs least (the order as built, written down 2026-11-25): a folder left out by its name, before anything else is asked of it;
   the name, matched from the bytes its folder lists;
-  a kind, an extension and whether it is a link, a file or a folder, from the same entry;
+  a category, an extension and whether it is a link, a file or a folder, from the same entry;
+  then the kind the system calls it, asked once for each extension (a file without one each time), as the Kind column asks it;
   then the one `fstatat` the walk makes of an item it keeps, which gives size, permissions, owner, locked, only in the cloud and the dates modified and created;
   then Finder's flags, which say whether it is an alias, and for nearly every item whether it is broken (a link is followed and an alias resolved only for one);
   then Date Added;
@@ -131,11 +133,11 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   The mocks and prototypes are on the design canvas "File Trail search conditions" and the page "Search Field Prototypes".
 - **How a search's words combine, and what they say** (the owner, 2026-11-24).
   A space is AND, every word must match, a condition's as much as a name's;
-  a comma in a condition's value is OR (`tag:red,blue`), for kinds, extensions, tags, attributes, permissions and folders skipped.
+  a comma in a condition's value is OR (`tag:red,blue`), for kinds, categories, extensions, tags, attributes, permissions and folders skipped.
   `is:link,alias` is either, `is:hidden is:locked` both, and `not:hidden,locked` neither, as one `!` is for all of a word's values;
   after a comma the list offers the attributes not yet typed (the owner, 2026-11-25: with a space already AND, “link or alias” couldn't be asked at all; replaced an attribute one to a word, which could only ever say both).
   The walk asks a choice's attributes the cheapest first and stops at the first an item has, so `is:link,alias` asks no alias of a link.
-  `is:file`, `is:folder` and `is:tagged` are attributes too (the owner, 2026-11-25): a folder is what `kind:folder` finds, a package not being one;
+  `is:file`, `is:folder` and `is:tagged` are attributes too (the owner, 2026-11-25): a folder is what `category:folder` finds, a package not being one;
   a file is anything else but a link, apps, other packages and aliases included (`is:file not:alias` leaves aliases out);
   tagged is having any tag, told from the list of the item's attribute names that `tag:` reads.
   `not:` is in the magnifier's menu and the Advanced Search box after `is:`, as Attribute Is Not (the owner, 2026-11-25; it was typed only, `is:` standing for both).

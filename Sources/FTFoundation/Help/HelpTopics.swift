@@ -556,9 +556,14 @@ extension HelpContent {
                                 "A word and a colon in the search field starts a condition, and the list under the field offers its values. The rest of the text is the name to find. Syntax Help at the foot of the list opens this page."
                         ),
                         HelpRow(
-                            label: "kind:pdf", code: true,
+                            label: "kind:image", code: true,
                             description:
-                                "Kind: pdf, picture, video, audio, document, spreadsheet, presentation, archive, code, text, folder or application. Other words read the same: `image` or `photo` for picture, `movie` for video, `music` or `sound` for audio, `doc` for document, `sheet` for spreadsheet, `slides` for presentation, `zip` for archive, `source` for code, `app` for application, and most plurals (`pdfs`, `photos`, `folders`)."
+                                "Kind, as the Kind column shows it: any word of it, from the start of the word, capitals and accents aside. `kind:image` finds JPEG image, PNG image and Disk Image, `kind:jpeg` only the first, `kind:pdf` PDF document, `kind:folder` folders. A kind of several words is typed in quotes: `kind:\"plain text\"`."
+                        ),
+                        HelpRow(
+                            label: "category:code", code: true,
+                            description:
+                                "Category, as the Category column shows it: picture, movie, music, presentation, pdf, document, font, spreadsheet, text, code, archive, diskimage, application, folder or other. Other words read the same: `image` or `photo` for picture, `video` for movie, `audio` or `sound` for music, `doc` for document, `sheet` for spreadsheet, `slides` for presentation, `zip` for archive, `source` for code, `app` for application, and most plurals (`pdfs`, `photos`, `folders`)."
                         ),
                         HelpRow(
                             label: "ext:docx", code: true,
@@ -614,12 +619,12 @@ extension HelpContent {
                         HelpRow(
                             label: "All or either",
                             description:
-                                "Every word must match: `tag:red tag:blue` finds items with both tags, and `size:>1mb size:<10mb` those between 1 and 10 MB. A comma gives a choice: `tag:red,blue` finds items with either tag, and `kind:pdf,picture` PDFs and pictures. Kinds, extensions, tags, colors, attributes, owners, permissions, places downloaded from and folders skipped take a comma: `is:link,alias` is either, `is:hidden is:locked` both."
+                                "Every word must match: `tag:red tag:blue` finds items with both tags, and `size:>1mb size:<10mb` those between 1 and 10 MB. A comma gives a choice: `tag:red,blue` finds items with either tag, and `category:pdf,picture` PDFs and pictures. Kinds, categories, extensions, tags, colors, attributes, owners, permissions, places downloaded from and folders skipped take a comma: `is:link,alias` is either, `is:hidden is:locked` both."
                         ),
                         HelpRow(
                             label: "Not",
                             description:
-                                "`!` before a value asks for anything else: `kind:!pdf`, `tag:!red`, `ext:!tmp`, `perm:!777`, `size:!1mb`, `modified:!today`, `is:!locked`, `color:!red`, `owner:!root`, `from:!github.com`; `kind:!pdf,picture` is neither. Before the whole word it is the same: `!tag:red` is `tag:!red`. `skip:` takes no `!`, as a folder skipped is already left out. A name without a word: `!draft`."
+                                "`!` before a value asks for anything else: `kind:!pdf`, `tag:!red`, `ext:!tmp`, `perm:!777`, `size:!1mb`, `modified:!today`, `is:!locked`, `color:!red`, `owner:!root`, `from:!github.com`; `category:!pdf,picture` is neither. Before the whole word it is the same: `!tag:red` is `tag:!red`. `skip:` takes no `!`, as a folder skipped is already left out. A name without a word: `!draft`."
                         ),
                         HelpRow(
                             label: "No text needed",
@@ -753,12 +758,12 @@ extension HelpContent {
                         HelpRow(
                             label: "Sort",
                             description:
-                                "The sort button, View > Sort By, or a click on a column heading in List view orders by name, kind, date or size. Choosing the same order again in View > Sort By, or clicking the same heading, reverses it; the sort button has Ascending and Descending. Search results order the same ways, and by the folder each is in (View > Sort By > Folder); Folders First is for folders only. Their dates and sizes are read only while they are ordered by them."
+                                "The sort button, View > Sort By, or a click on a column heading in List view orders by name, kind, category, date or size. Choosing the same order again in View > Sort By, or clicking the same heading, reverses it; the sort button has Ascending and Descending. Search results order the same ways, and by the folder each is in (View > Sort By > Folder); Folders First is for folders only. Their dates, sizes and kinds are read only while they are ordered by them."
                         ),
                         HelpRow(
                             label: "Groups",
                             description:
-                                "View > Group By puts the items in groups by name, a date, size, kind or tag, under a title for each: Today, Yesterday, Previous 7 Days, Previous 30 Days, the earlier months of this year, then each year before; or Zero bytes up to Over 10 GB. Date Taken puts photos in a group for each day they were taken, its title saying how many, and other files by the day they were made. The groups keep their own order, the newest dates and the smallest sizes first and the rest A to Z, and the sort orders the items inside each group. Search results group by any of these, or by the folder each is in; their dates, sizes and tags are read only while they are grouped by them. A folder can keep its grouping in its own view."
+                                "View > Group By puts the items in groups by name, a date, size, kind, category or tag, under a title for each: Today, Yesterday, Previous 7 Days, Previous 30 Days, the earlier months of this year, then each year before; or Zero bytes up to Over 10 GB. Date Taken puts photos in a group for each day they were taken, its title saying how many, and other files by the day they were made. Kind groups by what the Kind column shows (JPEG image, Folder); Category by the broad groups of the Category column (Pictures, Source Code, Folders). The groups keep their own order, the newest dates and the smallest sizes first and the rest A to Z, and the sort orders the items inside each group. Search results group by any of these, or by the folder each is in; their dates, sizes, kinds and tags are read only while they are grouped by them. A folder can keep its grouping in its own view."
                         ),
                         HelpRow(
                             label: "Hidden files",
@@ -773,7 +778,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Filters",
                             description:
-                                "{toggleFilterBar} shows the filter bar over the list, and hides it. Tags, Kind, Date and Ext list what the folder has, each with how many items choosing it would leave: choose as many as you like, and the list narrows to items with any of a menu's choices and all of the menus'. While the bar shows, its filters stay as the pane goes to other folders; hidden, nothing is filtered and they wait for it to show again. {togglePinFilter}, the + beside a name you typed, keeps that name as a filter in every folder; click it in the bar to match it otherwise or to keep the names it doesn't match. Clear takes every filter off. Folders are filtered as files are: by their tags, Kind's Folders and their date; a folder has no extension, so a choice in Ext hides folders."
+                                "{toggleFilterBar} shows the filter bar over the list, and hides it. Tags, Category, Date and Ext list what the folder has, each with how many items choosing it would leave: choose as many as you like, and the list narrows to items with any of a menu's choices and all of the menus'. While the bar shows, its filters stay as the pane goes to other folders; hidden, nothing is filtered and they wait for it to show again. {togglePinFilter}, the + beside a name you typed, keeps that name as a filter in every folder; click it in the bar to match it otherwise or to keep the names it doesn't match. Clear takes every filter off. Folders are filtered as files are: by their tags, Category's Folders and their date; a folder has no extension, so a choice in Ext hides folders."
                         ),
                         HelpRow(
                             label: "Dates",
@@ -1122,7 +1127,7 @@ extension HelpContent {
             "In Previews, fold sidecar files into their pictures, which carry them along"),
         HelpShortcutItem(
             group: .views, .command(.toggleFilterBar),
-            "Show or hide the filter bar over the list: names, tags, kind, date, extension"),
+            "Show or hide the filter bar: names, tags, category, date, extension"),
         HelpShortcutItem(
             group: .views, .command(.togglePinFilter), "Keep the typed name as a filter in every folder"),
         HelpShortcutItem(group: .views, .command(.clearFilters), "Take every name and value off the filter bar"),
@@ -1178,7 +1183,9 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.groupBySize), "Group the list by size, from Zero bytes to Over 10 GB"),
         HelpShortcutItem(
-            group: .views, .command(.groupByKind), "Group the list by kind: folders, images, documents and the rest"),
+            group: .views, .command(.groupByKind), "Group the list by kind, as the Kind column names it: JPEG image…"),
+        HelpShortcutItem(
+            group: .views, .command(.groupByCategory), "Group the list by category: Folders, Pictures, Documents…"),
         HelpShortcutItem(group: .views, .command(.groupByTags), "Group the list by each item’s first tag"),
         HelpShortcutItem(group: .views, .command(.groupByFolder), "Group search results by the folder each one is in"),
         HelpShortcutItem(
@@ -1196,7 +1203,9 @@ extension HelpContent {
             group: .views, .command(.sortByDateTaken),
             "Order the list by when each photo was taken, other files by when they were made"),
         HelpShortcutItem(group: .views, .command(.sortBySize), "Order the list by size"),
-        HelpShortcutItem(group: .views, .command(.sortByKind), "Order the list by kind, each type of file together"),
+        HelpShortcutItem(group: .views, .command(.sortByKind), "Order the list by kind, as the Kind column names it"),
+        HelpShortcutItem(
+            group: .views, .command(.sortByCategory), "Order the list by category: Pictures, Source Code and the rest"),
         HelpShortcutItem(group: .views, .command(.sortByTags), "Order the list by the names of each item’s tags"),
         HelpShortcutItem(
             group: .views, .command(.toggleFoldersFirst), "List the folders before the files, or among them"),
@@ -1213,6 +1222,8 @@ extension HelpContent {
             group: .views, .command(.showDateTakenColumn), "Show or hide the Date Taken column in List view"),
         HelpShortcutItem(group: .views, .command(.showSizeColumn), "Show or hide the Size column in List view"),
         HelpShortcutItem(group: .views, .command(.showKindColumn), "Show or hide the Kind column in List view"),
+        HelpShortcutItem(
+            group: .views, .command(.showCategoryColumn), "Show or hide the Category column in List view"),
         HelpShortcutItem(group: .views, .command(.showTagsColumn), "Show or hide the Tags column in List view"),
         HelpShortcutItem(
             group: .views, .command(.showPermissionsColumn), "Show or hide the Permissions column in List view"),

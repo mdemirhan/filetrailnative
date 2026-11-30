@@ -314,8 +314,9 @@ import Testing
     // MARK: Not
 
     @Test func anExclamationMarkAsksForWhatItDoesntSay() {
-        #expect(query("kind:!pdf").conditions == [.not(.kind([.pdf]))])
-        #expect(query("kind:!pdf,picture").conditions == [.not(.kind([.pdf, .picture]))])
+        #expect(query("kind:!pdf").conditions == [.not(.kind(["pdf"]))])
+        #expect(query("kind:!pdf,image").conditions == [.not(.kind(["pdf", "image"]))])
+        #expect(query("category:!code,text").conditions == [.not(.category([.sourceCode, .text]))])
         #expect(query("ext:!tmp").conditions == [.not(.fileExtension(["tmp"]))])
         #expect(query("ext:!.tmp,log").conditions == [.not(.fileExtension(["tmp", "log"]))])
         #expect(query("tag:!red").conditions == [.not(.tags(["red"], all: false))])
@@ -329,7 +330,8 @@ import Testing
         #expect(query("!tag:Red,blue").conditions == [.not(.tags(["Red", "blue"], all: false))])
         #expect(query("!ext:tmp").conditions == [.not(.fileExtension(["tmp"]))])
         #expect(query("!perm:777").conditions == [.not(.permissions([0o777]))])
-        #expect(query("!KIND:PDF").conditions == [.not(.kind([.pdf]))])
+        #expect(query("!KIND:PDF").conditions == [.not(.kind(["PDF"]))])
+        #expect(query("!category:pdf").conditions == query("category:!pdf").conditions)
         let words = SearchQuery.words("!kind:pdf", calendar: calendar)
         #expect(words.first?.keyLength == 6)
         #expect(words.first?.key == .kind)
@@ -349,7 +351,7 @@ import Testing
         for text in [
             "skip:!build", "!skip:build", "kind:!!pdf", "!kind:!pdf",
             "!!kind:pdf",
-            "kind:!", "kind:!,", "tag:!", "!kind:", "kind:!nothing", "perm:!8", "is:!nothing", "size:!!1mb",
+            "kind:!", "kind:!,", "tag:!", "!kind:", "category:!nothing", "perm:!8", "is:!nothing", "size:!!1mb",
             "!size:!1mb", "modified:!!today", "size:!", "modified:!",
         ] {
             #expect(query(text).hasUnfinished, "\(text)")
@@ -459,10 +461,10 @@ import Testing
 
     @Test func notIsWorded() {
         func words(_ text: String) -> String? { query(text).conditions.first.map { SearchConditionText.chip($0) } }
-        #expect(words("kind:!pdf") == "Kind is not PDF")
-        #expect(
-            words("kind:!pdf,picture") == "Kind is not Picture or PDF"
-                || words("kind:!pdf,picture") == "Kind is not PDF or Picture")
+        #expect(words("kind:!pdf") == "Kind is not pdf")
+        #expect(words("kind:!pdf,image") == "Kind is not pdf or image")
+        #expect(words("category:!pdf") == "Category is not PDFs")
+        #expect(words("category:!pdf,picture") == "Category is not Pictures or PDFs")
         #expect(words("ext:!tmp,log") == "Extension is not tmp or log")
         #expect(words("tag:!red") == "Not tagged red")
         #expect(words("perm:!777") == "Permissions are not 777 (rwxrwxrwx)")
@@ -474,7 +476,7 @@ import Testing
         let read = query("report !draft kind:pdf")
         #expect(read.names == ["report"])
         #expect(read.leftOutNames == ["draft"])
-        #expect(read.conditions == [.kind([.pdf])])
+        #expect(read.conditions == [.kind(["pdf"])])
         #expect(query("!draft").names.isEmpty)
         #expect(query("!draft").leftOutNames == ["draft"])
         #expect(query("\"!draft\"").names == ["!draft"])
@@ -499,7 +501,7 @@ import Testing
     ) -> SearchQuerySuggestions? {
         SearchQuerySuggestions.make(
             query: text, caret: caret ?? text.utf16.count, tags: ["Red", "Work"], folders: ["node_modules"],
-            listsWordsForNewWord: newWord, offersConditionWords: conditionWords,
+            kinds: ["Folder", "PDF"], listsWordsForNewWord: newWord, offersConditionWords: conditionWords,
             now: calendar.date(from: DateComponents(year: 2026, month: 11, day: 24))!, calendar: calendar)
     }
 
@@ -553,14 +555,16 @@ import Testing
     }
 
     @Test func notIsOfferedAsTyped() throws {
-        let kinds = try #require(suggest("kind:!pd"))
-        #expect(kinds.rows.first == SearchQuerySuggestion(title: "Not PDF", hint: "!pdf", replacement: "kind:!pdf "))
-        let before = try #require(suggest("!kind:pd"))
-        #expect(before.rows.first?.replacement == "!kind:pdf ")
+        let categories = try #require(suggest("category:!pd"))
+        #expect(
+            categories.rows.first
+                == SearchQuerySuggestion(title: "Not PDFs", hint: "!pdf", replacement: "category:!pdf "))
+        let before = try #require(suggest("!category:pd"))
+        #expect(before.rows.first?.replacement == "!category:pdf ")
         let tags = try #require(suggest("tag:!r"))
         #expect(tags.rows.first?.replacement == "tag:!Red ")
-        let after = try #require(suggest("kind:!pdf,pic"))
-        #expect(after.rows.first?.replacement == "kind:!pdf,picture ")
+        let after = try #require(suggest("category:!pdf,pic"))
+        #expect(after.rows.first?.replacement == "category:!pdf,picture ")
         // Sizes and dates take it, their rows said as a sentence goes on.
         let sizes = try #require(suggest("size:!1"))
         #expect(sizes.rows.first?.hint == "!1kb")
@@ -569,7 +573,7 @@ import Testing
         let days = try #require(suggest("modified:!7"))
         #expect(days.rows.first?.hint == "!7d")
         #expect(days.rows.first?.title == "Not within the last 7 days")
-        #expect(try #require(suggest("kind:!pd")).rows.first?.title == "Not PDF")
+        #expect(try #require(suggest("category:!pd")).rows.first?.title == "Not PDFs")
         // Where `!` means nothing, the list says so.
         #expect(suggest("skip:!x")?.rows.first?.tone == .problem)
     }
@@ -588,10 +592,10 @@ import Testing
 
     // A value that reads as it is isn't replaced by one nobody chose; one being typed is completed.
     @Test func whatIsCompleteIsKept() throws {
-        #expect(try #require(suggest("kind:pdf")).typedIsComplete)
-        #expect(try !#require(suggest("kind:pdf")).highlightsFirst)
-        #expect(try #require(suggest("kind:pd")).highlightsFirst)
-        #expect(try !#require(suggest("kind:pdf,pic")).typedIsComplete)
+        #expect(try #require(suggest("category:pdf")).typedIsComplete)
+        #expect(try !#require(suggest("category:pdf")).highlightsFirst)
+        #expect(try #require(suggest("category:pd")).highlightsFirst)
+        #expect(try !#require(suggest("category:pdf,pic")).typedIsComplete)
         #expect(try #require(suggest("modified:7d")).typedIsComplete)
         #expect(try !#require(suggest("modified:7")).typedIsComplete)
         // A tag or a folder, free names, is whole only as one listed.
@@ -606,7 +610,7 @@ import Testing
         #expect(suggest("pdf", conditionWords: false) == nil)
         #expect(suggest("d", conditionWords: false) == nil)
         #expect(suggest("kind:pdf ", conditionWords: false) == nil)
-        #expect(try #require(suggest("kind:pd", conditionWords: false)).rows.first?.hint == "pdf")
+        #expect(try #require(suggest("category:pd", conditionWords: false)).rows.first?.hint == "pdf")
         #expect(try #require(suggest("size:1", conditionWords: false)).rows.count == 4)
     }
 
@@ -854,7 +858,7 @@ import Testing
         #expect(!mixed.hasUnfinished)
         // A quote elsewhere in a value is a character, and quotes after other words are too.
         #expect(query("tag:a\"b").conditions == [.tags(["a\"b"], all: false)])
-        #expect(query("kind:\"pdf\"").hasUnfinished)
+        #expect(query("category:\"pdf\"").hasUnfinished)
         // Left open, the name runs to the end of the text and is still being typed: nothing is searched for it.
         let open = query("tag:\"To Do report")
         #expect(open.hasUnfinished && open.conditions.isEmpty && open.text.isEmpty)
@@ -1041,6 +1045,7 @@ import Testing
             let list = try #require(
                 SearchQuerySuggestions.make(
                     query: text, caret: text.utf16.count, tags: tags, folders: folders,
+                    kinds: ["Folder", "PDF", "Plain"],
                     now: calendar.date(from: DateComponents(year: 2026, month: 11, day: 24))!, calendar: calendar),
                 "\(text)")
             for row in list.rows where row.canBeChosen && !row.keepsListOpen {

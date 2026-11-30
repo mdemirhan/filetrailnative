@@ -2,6 +2,7 @@
 // over the window as Go To is. A text view that wraps, the condition words tinted and the list of what the word at the
 // caret can be under it; a line saying how the search reads; the words to click; Cancel and Search.
 import AppKit
+import FTFileSystem
 import FTFoundation
 
 @MainActor
@@ -322,7 +323,8 @@ final class AdvancedSearchBox: DialogPanelView, NSTextViewDelegate {
             listClosedFor == nil && selection.length == 0 && window?.firstResponder === textView
             // Only a condition's values: the words are the buttons below.
             ? SearchQuerySuggestions.make(
-                query: text, caret: selection.location, tags: tags, folders: folders(), offersConditionWords: false)
+                query: text, caret: selection.location, tags: tags, folders: folders(), kinds: FileKind.commonKindWords,
+                offersConditionWords: false)
             : nil
         suggestions.show(list)
         suggestions.isHidden = list == nil

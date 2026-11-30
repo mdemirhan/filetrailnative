@@ -76,11 +76,11 @@ import UniformTypeIdentifiers
             try makeTree(top)
             let found = { (conditions: [SearchCondition]) in try names(runtime, top, conditions) }
             // A folder counts by its extension only as a package: x.pdf is a folder, Deck.key a presentation.
-            #expect(try found([.kind([.pdf])]) == ["small.pdf", "big.pdf"])
-            #expect(try found([.kind([.presentation])]) == ["Deck.key"])
-            #expect(try found([.kind([.application])]) == ["Tool.app"])
-            #expect(try found([.kind([.folder])]) == ["docs", "x.pdf", "empty", "node_modules", "pkg", "src"])
-            #expect(try found([.kind([.picture, .pdf])]) == ["small.pdf", "big.pdf", "wide.png", "tiny.png"])
+            #expect(try found([.category([.pdfs])]) == ["small.pdf", "big.pdf"])
+            #expect(try found([.category([.presentations])]) == ["Deck.key"])
+            #expect(try found([.category([.applications])]) == ["Tool.app"])
+            #expect(try found([.category([.folders])]) == ["docs", "x.pdf", "empty", "node_modules", "pkg", "src"])
+            #expect(try found([.category([.pictures, .pdfs])]) == ["small.pdf", "big.pdf", "wide.png", "tiny.png"])
             #expect(try found([.fileExtension(["SH", "swift"])]) == ["run.sh", "main.swift"])
             // A size leaves out folders.
             #expect(
@@ -90,7 +90,7 @@ import UniformTypeIdentifiers
                     .isEmpty)
             #expect(try found([.date(.modified, .moreThanAgo(1, .years))]) == ["notes.txt"])
             #expect(
-                try found([.date(.modified, .withinLast(1, .years)), .kind([.text])]) == [
+                try found([.date(.modified, .withinLast(1, .years)), .category([.text])]) == [
                     "empty.txt", "readonly.txt", "locked.txt",
                 ])
             #expect(try found([.tags(["work"], all: false)]) == ["notes.txt", "main.swift"])
@@ -118,7 +118,7 @@ import UniformTypeIdentifiers
             let found = { (conditions: [SearchCondition]) in try names(runtime, top, conditions) }
             let folders: Set<String> = ["docs", "x.pdf", "empty", "node_modules", "pkg", "src"]
             #expect(try found([.attribute(.folder, is: true)]) == folders)
-            #expect(try found([.attribute(.folder, is: true)]) == found([.kind([.folder])]))
+            #expect(try found([.attribute(.folder, is: true)]) == found([.category([.folders])]))
             // A package is a file, and so is an alias; a link is neither, and found only when asked for.
             let files = try found([.attribute(.file, is: true)])
             #expect(files.isSuperset(of: ["Deck.key", "Tool.app", "run alias", "run.sh", "small.pdf"]))
@@ -138,7 +138,7 @@ import UniformTypeIdentifiers
                 try found([.attributes([.file, .folder], is: false), .attribute(.symbolicLink, is: true)]) == [
                     "link-to-docs"
                 ])
-            let neither = try found([.attributes([.locked, .readOnly], is: false), .kind([.text])])
+            let neither = try found([.attributes([.locked, .readOnly], is: false), .category([.text])])
             #expect(neither == ["notes.txt", "empty.txt"])
         }
     }
@@ -238,12 +238,73 @@ import UniformTypeIdentifiers
         let needsNot: [SearchCondition] = [
             .tags(["red"], all: false), .date(.added, .today), .date(.lastOpened, .today),
             .attribute(.executable, is: true), .attribute(.alias, is: true), .attribute(.hidden, is: true),
-            .kind([.pdf]), .fileExtension(["txt"]),
+            .category([.pdfs]), .fileExtension(["txt"]),
             .skipFolders(["build"]),
         ]
         for condition in needs { #expect(SearchConditionCheck([condition]).needsStat, "\(condition)") }
         for condition in needsNot { #expect(!SearchConditionCheck([condition]).needsStat, "\(condition)") }
         #expect(SearchConditionCheck([.tags(["red"], all: false), .date(.modified, .today)]).needsStat)
+    }
+
+    // `kind:` asks the kind the system calls an item, as the Kind column shows it: a word of it from the start of a
+    // word, any of a word's choices, every word given, and none of those asked for not. Folders, links and apps are
+    // named by the app; files by the system, asked once for each extension.
+    @Test func aKindIsTheOneTheKindColumnShows() {
+        let asked = AskedPaths()
+        let labels = KindLabeler { path in
+            asked.add(path)
+            switch (path as NSString).pathExtension {
+            case "png": return "PNG image"
+            case "jpg": return "JPEG image"
+            case "txt": return "Plain Text Document"
+            case "": return "Unix Executable File"
+            default: return nil
+            }
+        }
+        func keeps(_ conditions: [SearchCondition], _ path: String, folder: Bool = false, link: Bool = false) -> Bool {
+            let check = SearchConditionCheck(conditions, kindLabels: labels)
+            let name = (path as NSString).lastPathComponent
+            return check.keepsByEntry(name: name, isFolder: folder, isLink: link)
+                && check.keepsByItem(path: path, isFolder: folder, isHidden: false, isLink: link)
+        }
+        #expect(keeps([.kind(["image"])], "/a/b.png"))
+        #expect(keeps([.kind(["IMAGE"])], "/a/c.jpg"))
+        #expect(!keeps([.kind(["mage"])], "/a/b.png"))
+        #expect(keeps([.kind(["plain text"])], "/a/notes.txt"))
+        #expect(!keeps([.kind(["image"])], "/a/notes.txt"))
+        #expect(keeps([.kind(["pdf", "png"])], "/a/b.png"))
+        #expect(keeps([.kind(["image"]), .kind(["png"])], "/a/b.png"))
+        #expect(!keeps([.kind(["image"]), .kind(["jpeg"])], "/a/b.png"))
+        #expect(!keeps([.not(.kind(["png"]))], "/a/b.png"))
+        #expect(keeps([.not(.kind(["png"]))], "/a/c.jpg"))
+        #expect(keeps([.kind(["folder"])], "/a/Photos", folder: true))
+        #expect(!keeps([.kind(["folder"])], "/a/b.png"))
+        #expect(keeps([.kind(["application"])], "/a/Tool.app", folder: true))
+        #expect(keeps([.kind(["symbolic link"])], "/a/link", link: true))
+        #expect(keeps([.kind(["unix"])], "/a/run"))
+        // An extension the system doesn't name is the app's: "QQQ File".
+        #expect(keeps([.kind(["qqq file"])], "/a/x.qqq"))
+        // Each extension is asked once; a file without one each time, as files without one differ.
+        _ = keeps([.kind(["image"])], "/a/d.png")
+        _ = keeps([.kind(["unix"])], "/a/other")
+        #expect(asked.paths.filter { $0.hasSuffix(".png") } == ["/a/b.png"])
+        #expect(asked.paths.filter { !$0.contains(".") }.count == 2)
+        // Asking a kind reads each item kept by its name; a category doesn't.
+        #expect(SearchConditionCheck([.kind(["pdf"])]).readsEachItem)
+        #expect(!SearchConditionCheck([.category([.pdfs])]).readsEachItem)
+        #expect(!SearchConditionCheck([.kind(["pdf"])]).needsStat)
+    }
+
+    // A category is told from the item's name and what its folder lists, nothing more read.
+    @Test func aCategoryIsToldFromTheEntry() {
+        let check = SearchConditionCheck([.category([.sourceCode])])
+        #expect(check.keepsByEntry(name: "main.swift", isFolder: false, isLink: false))
+        #expect(check.keepsByEntry(name: "app.ts", isFolder: false, isLink: false))
+        #expect(!check.keepsByEntry(name: "notes.md", isFolder: false, isLink: false))
+        #expect(!check.keepsByEntry(name: "src.swift", isFolder: true, isLink: false))
+        let not = SearchConditionCheck([.not(.category([.folders]))])
+        #expect(!not.keepsByEntry(name: "docs", isFolder: true, isLink: false))
+        #expect(not.keepsByEntry(name: "Deck.key", isFolder: true, isLink: false))
     }
 
     // The walk's own read of an item, a read of the check's own, and none where no condition needs one: each condition
@@ -286,20 +347,27 @@ import UniformTypeIdentifiers
             let top = folder.path
             try makeTree(top)
             let found = { (conditions: [SearchCondition]) in try names(runtime, top, conditions) }
-            let everything = try found([.not(.kind([.audio]))])
-            for kinds: Set<SearchKind> in [
-                [.pdf], [.folder], [.application], [.presentation], [.picture, .pdf], [.text],
+            let everything = try found([.not(.category([.music]))])
+            for categories: Set<FileCategory> in [
+                [.pdfs], [.folders], [.applications], [.presentations], [.pictures, .pdfs], [.text],
             ] {
-                let of = try found([.kind(kinds)])
-                let notOf = try found([.not(.kind(kinds))])
-                #expect(of.isDisjoint(with: notOf), "\(kinds)")
-                #expect(of.union(notOf) == everything, "\(kinds)")
+                let of = try found([.category(categories)])
+                let notOf = try found([.not(.category(categories))])
+                #expect(of.isDisjoint(with: notOf), "\(categories)")
+                #expect(of.union(notOf) == everything, "\(categories)")
             }
-            #expect(try found([.not(.kind([.pdf]))]).contains("x.pdf"))
-            #expect(try !found([.not(.kind([.pdf]))]).contains("small.pdf"))
-            #expect(try found([.not(.kind([.folder]))]).contains("Deck.key"))
-            #expect(try !found([.not(.kind([.presentation]))]).contains("Deck.key"))
-            #expect(try !found([.not(.kind([.application]))]).contains("Tool.app"))
+            // The same of a kind as the system names it.
+            for words in [["pdf"], ["folder"], ["image"], ["plain text"], ["pdf", "image"]] {
+                let of = try found([.kind(words)])
+                let notOf = try found([.not(.kind(words))])
+                #expect(of.isDisjoint(with: notOf), "\(words)")
+                #expect(of.union(notOf) == everything, "\(words)")
+            }
+            #expect(try found([.not(.category([.pdfs]))]).contains("x.pdf"))
+            #expect(try !found([.not(.category([.pdfs]))]).contains("small.pdf"))
+            #expect(try found([.not(.category([.folders]))]).contains("Deck.key"))
+            #expect(try !found([.not(.category([.presentations]))]).contains("Deck.key"))
+            #expect(try !found([.not(.category([.applications]))]).contains("Tool.app"))
             // An extension, likewise: a folder isn't by its extension, a package is.
             for extensions in [["pdf"], ["key"], ["app"], ["txt", "sh"], ["swift"]] {
                 let of = try found([.fileExtension(extensions)])
@@ -322,20 +390,21 @@ import UniformTypeIdentifiers
         try withTemporaryDirectory { folder in
             let top = folder.path
             try makeTree(top)
-            #expect(try names(runtime, top, [.kind([.pdf])], query: "big") == ["big.pdf"])
+            #expect(try names(runtime, top, [.category([.pdfs])], query: "big") == ["big.pdf"])
             #expect(
                 try names(
                     runtime, top,
-                    [.kind([.pdf]), .size(SearchSizeRule.init(comparison: .smaller, value: 1, unit: .kilobytes))]) == [
+                    [.category([.pdfs]), .size(SearchSizeRule.init(comparison: .smaller, value: 1, unit: .kilobytes))])
+                    == [
                         "small.pdf"
                     ])
             // Two Kind chips: what is of both.
             #expect(
-                try names(runtime, top, [.kind([.pdf, .text]), .kind([.text])]) == [
+                try names(runtime, top, [.category([.pdfs, .text]), .category([.text])]) == [
                     "notes.txt", "empty.txt", "readonly.txt", "locked.txt",
                 ])
             // A chip with an empty list asks for nothing.
-            #expect(try names(runtime, top, [.fileExtension([]), .kind([.application])]) == ["Tool.app"])
+            #expect(try names(runtime, top, [.fileExtension([]), .category([.applications])]) == ["Tool.app"])
         }
     }
 
@@ -364,9 +433,10 @@ import UniformTypeIdentifiers
             try makeTree(top)
             let (sized, _) = try runWalk(
                 runtime,
-                SearchRequest(rootPath: top, query: "", conditions: [.kind([.pdf]), SearchCondition.sizeDefault]))
+                SearchRequest(rootPath: top, query: "", conditions: [.category([.pdfs]), SearchCondition.sizeDefault]))
             #expect(sized.itemsRead == 2)
-            let (byName, _) = try runWalk(runtime, SearchRequest(rootPath: top, query: "", conditions: [.kind([.pdf])]))
+            let (byName, _) = try runWalk(
+                runtime, SearchRequest(rootPath: top, query: "", conditions: [.category([.pdfs])]))
             #expect(byName.itemsRead == 0)
         }
     }
@@ -480,4 +550,13 @@ import UniformTypeIdentifiers
             #expect(try found([.size(SearchSizeRule(comparison: .smaller, value: 1, unit: .kilobytes))]).count == 4)
         }
     }
+}
+
+/// The paths a stand-in for the system was asked about, from any thread.
+private final class AskedPaths: @unchecked Sendable {
+    private let lock = NSLock()
+    private var asked: [String] = []
+
+    func add(_ path: String) { lock.withLock { asked.append(path) } }
+    var paths: [String] { lock.withLock { asked } }
 }

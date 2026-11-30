@@ -25,24 +25,22 @@ public enum DetailsColumns {
         [.name] + order.filter { visibility[$0] }.compactMap { DetailColumn(rawValue: $0.rawValue) }
     }
 
-    /// The saved widths of a folder's columns (Folder has none there).
+    /// The saved widths of a folder's columns (Folder has none there): every column of the list, so one added later
+    /// has its width.
     public static func widths(_ saved: DetailColumnWidths) -> [DetailColumn: Double] {
-        [
-            .name: Double(saved.name), .modified: Double(saved.modified), .size: Double(saved.size),
-            .kind: Double(saved.kind), .created: Double(saved.created), .added: Double(saved.added),
-            .lastOpened: Double(saved.lastOpened), .dateTaken: Double(saved.dateTaken),
-            .permissions: Double(saved.permissions), .tags: Double(saved.tags), .folder: 0,
-        ]
+        var widths: [DetailColumn: Double] = [.folder: 0]
+        for key in DetailColumnKey.allCases {
+            if let column = DetailColumn(rawValue: key.rawValue) { widths[column] = Double(saved[key]) }
+        }
+        return widths
     }
 
     public static func widths(_ saved: SearchColumnWidths) -> [DetailColumn: Double] {
-        [
-            .name: Double(saved.name), .folder: Double(saved.folder), .modified: Double(saved.modified),
-            .size: Double(saved.size), .kind: Double(saved.kind), .created: Double(saved.created),
-            .added: Double(saved.added),
-            .lastOpened: Double(saved.lastOpened), .dateTaken: Double(saved.dateTaken),
-            .permissions: Double(saved.permissions), .tags: Double(saved.tags),
-        ]
+        var widths: [DetailColumn: Double] = [:]
+        for key in SearchColumnKey.allCases {
+            if let column = DetailColumn(rawValue: key.rawValue) { widths[column] = Double(saved[key]) }
+        }
+        return widths
     }
 
     /// The columns, the gaps between them and the row padding. Rows are also at least as

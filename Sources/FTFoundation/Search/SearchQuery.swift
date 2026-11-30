@@ -1,11 +1,12 @@
-// The search field's text read as a search: the words that are conditions ("kind:pdf", "size:>10mb", "modified:7d"),
-// and the rest, the text names are matched against. A word whose value can't be read is left out of both until it can.
+// The search field's text read as a search: the words that are conditions ("kind:pdf", "category:code", "size:>10mb",
+// "modified:7d"), and the rest, the text names are matched against. A word whose value can't be read is left out of
+// both until it can.
 import Darwin
 import Foundation
 
 /// A condition's word, as typed before its colon.
 public enum SearchQueryKey: String, CaseIterable, Sendable {
-    case kind, ext, size, modified, created, added, opened, tag, color, `is`, not, owner, perm, from, skip
+    case kind, category, ext, size, modified, created, added, opened, tag, color, `is`, not, owner, perm, from, skip
 
     /// The word as typed, with its colon.
     public var word: String { rawValue + ":" }
@@ -14,6 +15,7 @@ public enum SearchQueryKey: String, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .kind: "Kind"
+        case .category: "Category"
         case .ext: "Extension"
         case .size: "Size"
         case .tag: "Tags"
@@ -41,13 +43,13 @@ public enum SearchQueryKey: String, CaseIterable, Sendable {
 
     /// The words the field's menu lists, in its order: `not:` after `is:`, as its other side.
     public static let menuOrder: [SearchQueryKey] = [
-        .kind, .ext, .size, .modified, .created, .added, .opened, .tag, .color, .is, .not, .owner, .perm, .from,
-        .skip,
+        .kind, .category, .ext, .size, .modified, .created, .added, .opened, .tag, .color, .is, .not, .owner, .perm,
+        .from, .skip,
     ]
 
-    /// Whether its values are names, any text, a name with a space or a comma in quotes: tags, places downloaded
-    /// from, folders skipped.
-    public var takesNames: Bool { self == .tag || self == .from || self == .skip }
+    /// Whether its values are names, any text, a name with a space or a comma in quotes: kinds, tags, places
+    /// downloaded from, folders skipped.
+    public var takesNames: Bool { self == .kind || self == .tag || self == .from || self == .skip }
 
     /// Whether `!` before its value, or before the word, asks for what it doesn't say: `kind:!pdf`, `!tag:red`,
     /// `size:!1mb`, `modified:!today`. A folder skipped is already left out.
@@ -244,15 +246,6 @@ public struct SearchQuery: Equatable, Sendable {
 
     // MARK: Values
 
-    static let kindAliases: [String: SearchKind] = [
-        "pdfs": .pdf, "image": .picture, "images": .picture, "pictures": .picture, "photo": .picture,
-        "photos": .picture, "videos": .video, "movie": .video, "movies": .video, "music": .audio, "sound": .audio,
-        "doc": .document, "docs": .document, "documents": .document, "sheet": .spreadsheet, "sheets": .spreadsheet,
-        "spreadsheets": .spreadsheet, "slides": .presentation, "presentations": .presentation, "archives": .archive,
-        "zip": .archive, "source": .code, "folders": .folder, "app": .application, "apps": .application,
-        "applications": .application,
-    ]
-
     static let attributeWords: [String: SearchAttribute] = [
         "hidden": .hidden, "executable": .executable, "runnable": .executable, "readonly": .readOnly,
         "read-only": .readOnly, "locked": .locked, "empty": .empty, "tagged": .tagged, "file": .file,
@@ -289,9 +282,9 @@ public struct SearchQuery: Equatable, Sendable {
         }
     }
 
-    public static func kind(_ word: String) -> SearchKind? {
-        let word = word.lowercased()
-        return SearchKind(rawValue: word) ?? kindAliases[word]
+    /// The category a word of `category:` names.
+    public static func category(_ word: String) -> FileCategory? {
+        FileCategory.named(word)
     }
 
     /// The condition `key` with `value` asks for, or nil when the value can't be read.
@@ -311,9 +304,12 @@ public struct SearchQuery: Equatable, Sendable {
         guard !list.isEmpty || key.takesNames else { return nil }
         switch key {
         case .kind:
-            let kinds = list.map(kind)
-            guard kinds.allSatisfy({ $0 != nil }) else { return nil }
-            return .kind(Set(kinds.compactMap { $0 }))
+            // Words of the kind as typed, any words: `kind:image`, `kind:"plain text"`.
+            return names(value).map { .kind($0) }
+        case .category:
+            let categories = list.map(category)
+            guard categories.allSatisfy({ $0 != nil }) else { return nil }
+            return .category(Set(categories.compactMap { $0 }))
         case .ext:
             // `none` is a name without an extension; `.none` the extension itself.
             let extensions = list.map { $0 == "none" ? "" : $0.hasPrefix(".") ? String($0.dropFirst()) : $0 }

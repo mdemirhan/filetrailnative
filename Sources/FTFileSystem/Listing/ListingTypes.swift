@@ -1,3 +1,4 @@
+import FTFoundation
 import Foundation
 
 /// What an entry of a folder is, as the listing classifies it.
@@ -23,7 +24,10 @@ public enum EntryKind: String, Sendable, Hashable, Codable, CaseIterable {
 public enum DirectorySortKey: String, Sendable, Hashable, Codable, CaseIterable {
     case name
     case modified
+    /// The kind the system calls each item, as the Kind column shows it.
     case kind
+    /// The app's own category of each item (`FileCategory`), from its extension.
+    case category
     case size
     /// When each item was put in the folder (Date Added), as the folder read gives it.
     case added
@@ -38,7 +42,7 @@ public enum DirectorySortKey: String, Sendable, Hashable, Codable, CaseIterable 
 }
 
 /// What a listing reads besides what its order needs, for the groups the items are shown in: a date of each item, its
-/// size, or its first tag. Groups by name or kind need nothing more.
+/// size, its first tag or its kind. Groups by name or category need nothing more.
 public enum DirectoryGroupRead: String, Sendable, Hashable, Codable, CaseIterable {
     case none
     case modified
@@ -48,6 +52,8 @@ public enum DirectoryGroupRead: String, Sendable, Hashable, Codable, CaseIterabl
     case dateTaken
     case size
     case tags
+    /// The kind the system calls each item (`DirectoryEntry.kindLabel`).
+    case kind
 }
 
 public enum SortDirection: String, Sendable, Hashable, Codable, CaseIterable {
@@ -117,6 +123,8 @@ public struct DirectoryEntry: Sendable, Hashable, Codable {
     /// Only when listed with its tags' names (the filter bar shows, or the order or groups are by tags): the names,
     /// A to Z; empty for an item without tags. Nil when not read.
     public var tagNames: [String]?
+    /// Only when listed for an order or groups by kind: the kind the system calls it, as the Kind column shows it.
+    public var kindLabel: String?
 }
 
 public struct DirectorySnapshot: Sendable, Hashable, Codable {
@@ -242,4 +250,12 @@ public enum ExplorerError: Error, Equatable, CustomStringConvertible, Sendable {
         ENOMEM: "not enough memory", ENAMETOOLONG: "name too long", EMFILE: "too many open files",
         ETIMEDOUT: "connection timed out", ENOTSUP: "operation not supported on socket",
     ]
+}
+
+extension FileCategory {
+    /// An item's category from what its listing or search says of it: a folder, a link to one or an alias of one is a
+    /// folder; a package and a file go by their extension. The one way every list, order, group and filter finds it.
+    public static func of(kind: EntryKind, fileExtension: String) -> FileCategory {
+        of(fileExtension: fileExtension, isFolder: kind.isDirectoryKind)
+    }
 }

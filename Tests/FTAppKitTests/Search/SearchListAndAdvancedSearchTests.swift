@@ -41,7 +41,7 @@ extension ExplorerWindowlessTests {
             let (harness, tab, _, _) = try await open()
             _ = try focus(tab)
             let shown = try #require(list(tab))
-            #expect(shown.rows.map(\.hint).prefix(3) == ["kind:", "ext:", "size:"])
+            #expect(shown.rows.map(\.hint).prefix(4) == ["kind:", "category:", "ext:", "size:"])
             #expect(shown.rows.allSatisfy { !$0.opensHelp })
             #expect(tab.search.dropdown.view.highlighted == -1)
             // The foot of the list has the link to Help.
@@ -52,11 +52,11 @@ extension ExplorerWindowlessTests {
         @Test func tabCompletesAValueBeingTyped() async throws {
             let (harness, tab, _, _) = try await open()
             let editor = try focus(tab)
-            type("kind:pd", into: editor)
-            #expect(list(tab)?.sections.first?.title == "Kind")
+            type("category:pd", into: editor)
+            #expect(list(tab)?.sections.first?.title == "Category")
             #expect(tab.search.dropdown.view.highlighted == 0)
             editor.doCommand(by: #selector(NSResponder.insertTab(_:)))
-            #expect(editor.string == "kind:pdf ")
+            #expect(editor.string == "category:pdf ")
             // After a whole condition, the words again.
             #expect(list(tab)?.rows.first?.hint == "kind:")
             await harness.close()
@@ -93,7 +93,7 @@ extension ExplorerWindowlessTests {
         @Test func escClosesTheListUntilTheTextChanges() async throws {
             let (harness, tab, _, _) = try await open()
             let editor = try focus(tab)
-            type("kind:pd", into: editor)
+            type("category:pd", into: editor)
             #expect(list(tab) != nil)
             editor.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
             #expect(list(tab) == nil)
@@ -136,7 +136,7 @@ extension ExplorerWindowlessTests {
             type("doc", into: editor)
             timers.advance(0.4)
             #expect(tab.search.session.isSearchMode)
-            #expect(list(tab)?.rows.map(\.hint).contains("kind:document") == true)
+            #expect(list(tab)?.rows.map(\.hint).contains("category:document") == true)
             #expect(tab.search.dropdown.view.highlighted == -1)
             // ↑ is the way into the list.
             editor.doCommand(by: #selector(NSResponder.moveUp(_:)))
@@ -165,6 +165,8 @@ extension ExplorerWindowlessTests {
             editor.doCommand(by: #selector(NSResponder.moveDown(_:)))
             #expect(tab.search.dropdown.view.highlighted == 0)
             editor.doCommand(by: #selector(NSResponder.moveDown(_:)))
+            #expect(tab.search.dropdown.view.highlightedRow?.hint == "category:")
+            editor.doCommand(by: #selector(NSResponder.moveDown(_:)))
             #expect(tab.search.dropdown.view.highlightedRow?.hint == "ext:")
             editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
             #expect(editor.string == "ext:")
@@ -180,13 +182,13 @@ extension ExplorerWindowlessTests {
         @Test func aRowTakenMidTextLeavesOneSpace() async throws {
             let (harness, tab, _, _) = try await open()
             let editor = try focus(tab)
-            type("alpha kind:pd beta", into: editor)
-            editor.setSelectedRange(NSRange(location: 13, length: 0))
+            type("alpha category:pd beta", into: editor)
+            editor.setSelectedRange(NSRange(location: 17, length: 0))
             let shown = try #require(list(tab))
             #expect(shown.rows.first?.hint == "pdf")
             editor.doCommand(by: #selector(NSResponder.insertTab(_:)))
-            #expect(editor.string == "alpha kind:pdf beta")
-            #expect(editor.selectedRange().location == 15)
+            #expect(editor.string == "alpha category:pdf beta")
+            #expect(editor.selectedRange().location == 19)
             #expect(TabSearch.range(NSRange(location: 0, length: 3), taking: "kind:", in: "kin beta").length == 3)
             await harness.close()
         }
@@ -421,7 +423,7 @@ extension ExplorerWindowlessTests {
             tab.search.session.setPatternMode(.regex)
             let box = try box(tab)
             typeInBox("^a !b$ kind:pdf", box)
-            #expect(box.readsLabel.stringValue == "Finds: Name matches “^a !b$”  ·  Kind is PDF")
+            #expect(box.readsLabel.stringValue == "Finds: Name matches “^a !b$”  ·  Kind is pdf")
             await harness.close()
         }
 
@@ -444,7 +446,7 @@ extension ExplorerWindowlessTests {
             #expect(box.suggestions.isHidden)
             typeInBox("pdf ", box)
             #expect(box.suggestions.isHidden)
-            typeInBox("kind:pd", box)
+            typeInBox("category:pd", box)
             #expect(!box.suggestions.isHidden)
             #expect(box.suggestions.suggestions?.rows.first?.hint == "pdf")
             typeInBox("f ", box)
@@ -455,10 +457,10 @@ extension ExplorerWindowlessTests {
         @Test func theBoxReadsTheSearchBack() async throws {
             let (harness, tab, _, _) = try await open()
             let box = try box(tab)
-            typeInBox("annual report !draft kind:!pdf size:1mb tag:red,blue", box)
+            typeInBox("annual report !draft category:!pdf size:1mb tag:red,blue", box)
             #expect(
                 box.readsLabel.stringValue
-                    == "Finds: Name contains “annual” and “report”  ·  Name doesn’t contain “draft”  ·  Kind is not PDF"
+                    == "Finds: Name contains “annual” and “report”  ·  Name doesn’t contain “draft”  ·  Category is not PDFs"
                     + "  ·  Size is 1 MB to under 2 MB  ·  Tagged red or blue")
             await harness.close()
         }

@@ -75,6 +75,8 @@ enum ListCellText {
         case .folder: return ListCellContent(text: "")
         case .size: return size(entry: entry, metadata: metadata, folderSize: folderSize)
         case .kind: return ListCellContent(text: metadata?.kindLabel ?? "")
+        case .category:
+            return ListCellContent(text: FileCategory.of(kind: entry.kind, fileExtension: entry.fileExtension).title)
         case .permissions: return permissions(entry: entry, metadata: metadata)
         case .modified: return date(modifiedAt(entry, metadata), now: now)
         case .created: return date(createdAt(entry, metadata), now: now)
