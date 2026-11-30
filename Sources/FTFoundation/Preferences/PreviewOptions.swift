@@ -246,8 +246,13 @@ public enum PictureBackground: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// Whether what is written over it (captions, group titles) is light.
+    /// Whether what is written over it (captions, group titles, the pane's messages, the viewer's card) is light.
     public var wantsLightText: Bool { self != .window }
+
+    /// How opaque light text written over it at `alpha` is. Over black, as asked: dimmer for what matters less. Over 18%
+    /// grey, always opaque: the grey is midway between black and white, white on it is about 4.6 to 1 and no color does
+    /// better, so anything dimmed falls below what reads well, and what matters less is told by its size and weight.
+    public func lightTextAlpha(_ alpha: Double) -> Double { self == .neutralGrey ? 1 : alpha }
 }
 
 /// The Previews view's sizes, each layout's its own at each density: Grid's is a place's side, Rows' a row's height. The

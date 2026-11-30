@@ -238,7 +238,7 @@ final class PreviewsViewController: IconViewController {
             picture: inItem(room), place: inItem(places.pictureRoom(ofItem: index) ?? room),
             captionFrame: places.caption(ofItem: index).map(inItem), captionPlace: metrics.captionPlace,
             captions: metrics.caption, fills: fills, details: details, badge: badge,
-            lightText: background.wantsLightText)
+            background: background)
     }
 
     // MARK: The entries
@@ -776,8 +776,7 @@ final class PreviewsViewController: IconViewController {
     /// The background's color; nil for the window's own.
     var backgroundColor: NSColor? { background.color }
 
-    override var groupHeaderBackground: NSColor? { backgroundColor }
-    override var groupHeaderLightText: Bool { background.wantsLightText }
+    override var itemsBackground: PictureBackground { background }
 
     // MARK: Groups
 

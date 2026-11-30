@@ -345,14 +345,29 @@ extension ExplorerWindowlessTests {
             #expect(
                 titleColors().count == 3
                     && titleColors().allSatisfy { ($0.usingColorSpace(.sRGB)?.redComponent ?? 0) > 0.9 })
+            // Over black a little dimmed, as the dark look's titles are; over 18% grey not at all, where any dimming
+            // reads badly.
+            #expect(titleColors().allSatisfy { $0.alphaComponent == 0.85 })
+            // The count after the title a step fainter over black, and not at all over grey.
+            func countAlphas() -> [CGFloat] {
+                descendants(of: tab.window?.contentView, GroupHeaderView.self).map(\.countColor.alphaComponent)
+            }
+            #expect(countAlphas().count == 3 && countAlphas().allSatisfy { abs($0 - 0.85 * 0.75) < 0.001 })
+            tab.perform(.pictureBackgroundNeutralGrey)
+            probe.layout()
+            #expect(
+                titleColors().count == 3
+                    && titleColors().allSatisfy {
+                        $0.usingColorSpace(.sRGB)?.redComponent == 1 && $0.alphaComponent == 1
+                    })
+            #expect(countAlphas().count == 3 && countAlphas().allSatisfy { $0 == 1 })
             tab.perform(.pictureBackgroundWindow)
 
             // Drawn on white in the light appearance, the title's darkest point is a medium gray, not a name's black.
             let drawn = GroupHeaderView(frame: NSRect(x: 0, y: 0, width: 200, height: GroupHeaderView.gridHeight))
             drawn.appearance = NSAppearance(named: .aqua)
             drawn.configure(
-                tab.content.groups[0], style: .grid, theme: Theme(appearance: .light, accentHex: "#007aff"),
-                background: .white)
+                tab.content.groups[0], style: .grid, theme: Theme(appearance: .light, accentHex: "#007aff"))
             let bitmap = try #require(drawn.bitmapImageRepForCachingDisplay(in: drawn.bounds))
             drawn.cacheDisplay(in: drawn.bounds, to: bitmap)
             var darkest = 1.0

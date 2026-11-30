@@ -233,6 +233,9 @@ protocol FolderPane: NSViewController {
     func previewKindsChanged()
     /// The background behind pictures changed.
     func pictureBackgroundChanged()
+    /// What the view's items are drawn over, which the pane's messages are written on too: the window's own, or the
+    /// Previews view's grey or black.
+    var itemsBackground: PictureBackground { get }
     /// Settings → General ▸ Use more memory, disk and processor for speed changed: how far ahead previews are read.
     func memoryForSpeedChanged()
     /// Where the view is scrolled (a folder left remembers it, Back puts it back).
@@ -264,6 +267,7 @@ extension FolderPane {
     func columnsChanged() {}
     func previewKindsChanged() {}
     func pictureBackgroundChanged() {}
+    var itemsBackground: PictureBackground { .window }
     func memoryForSpeedChanged() {}
     var scrollPosition: (top: Double, left: Double) {
         get { (0, 0) }

@@ -36,6 +36,8 @@ final class GroupHeaderView: NSView {
     /// How many items the group holds, after the title: Date Taken's days.
     private var count: String?
     private var drawnColor = GroupHeaderView.titleColor
+    /// The count's color, a step fainter than the title's, but over grey, where nothing is dimmed, the same.
+    private(set) var countColor = GroupHeaderView.titleColor
     private var titleFont = ChromeColors.font(size: DesignTokens.typeScale.small, weight: 600)
     private var style = Style.grid
     private var lineColor = NSColor.separatorColor
@@ -60,11 +62,11 @@ final class GroupHeaderView: NSView {
         needsDisplay = true
     }
 
-    /// `background` is what a grid's header, held at the top over the items scrolling under it, is filled with. A
-    /// header that goes on with its group from the column before (`continued`, the Compact List's) is fainter.
-    /// `lightText`: the title is written light, over the Previews view's grey or black.
+    /// `background` is what the header is over: a grid's header, held at the top over the items scrolling under it, is
+    /// filled with it, and over the Previews view's grey or black the title is written light. A header that goes on
+    /// with its group from the column before (`continued`, the Compact List's) is fainter.
     func configure(
-        _ shown: ShownGroup, style: Style, theme: Theme, background: NSColor? = nil, lightText: Bool = false,
+        _ shown: ShownGroup, style: Style, theme: Theme, over background: PictureBackground = .window,
         continued: Bool = false
     ) {
         self.style = style
@@ -73,11 +75,15 @@ final class GroupHeaderView: NSView {
         count = shown.group.countText
         titleFont = ChromeColors.font(size: DesignTokens.typeScale.small, weight: continued ? 400 : 600)
         drawnColor =
-            lightText
-            ? NSColor.white.withAlphaComponent(continued ? 0.6 : 0.85)
+            background.wantsLightText
+            ? background.lightText(alpha: continued ? 0.6 : 0.85)
             : continued ? Self.continuedTitleColor : Self.titleColor
-        lineColor = lightText ? NSColor.white.withAlphaComponent(0.2) : NSColor(palette.borderLight)
-        backgroundColor = style == .grid ? background ?? NSColor(palette.bgBase) : .clear
+        countColor =
+            background.wantsLightText
+            ? background.lightText(alpha: (continued ? 0.6 : 0.85) * 0.75)
+            : drawnColor.withAlphaComponent(drawnColor.alphaComponent * 0.75)
+        lineColor = background.wantsLightText ? NSColor.white.withAlphaComponent(0.2) : NSColor(palette.borderLight)
+        backgroundColor = style == .grid ? background.color ?? NSColor(palette.bgBase) : .clear
         // The days of Previous 7 Days and Previous 30 Days, which the name alone doesn't say.
         toolTip = shown.group.detail
         setAccessibilityLabel(
@@ -127,7 +133,7 @@ final class GroupHeaderView: NSView {
             string: count,
             attributes: [
                 .font: ChromeColors.font(size: DesignTokens.typeScale.small, weight: 400),
-                .foregroundColor: drawnColor.withAlphaComponent(drawnColor.alphaComponent * 0.75),
+                .foregroundColor: countColor,
             ])
         let left = frame.minX + titleWidth + gap
         guard left + counted.size().width <= frame.maxX else { return }

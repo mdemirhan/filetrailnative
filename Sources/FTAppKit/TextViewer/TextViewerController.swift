@@ -1775,7 +1775,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewScroll.backgroundColor = NSColor(theme.background)
         message.theme = theme
         pictures.stage.background = pictureBackground.color
-        card.background = pictureBackground.color
+        card.background = pictureBackground
         updateFilmstripShown()
         coloring.theme = theme
         if !previewScroll.isHidden { renderPreview() }

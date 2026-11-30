@@ -19,8 +19,9 @@ struct PreviewItemLook: Equatable {
     var details: String?
     /// The format's badge, where the folder has more than one format.
     var badge: String?
-    /// The caption and the badge are written light: over a grey or black background, or over the picture.
-    var lightText: Bool
+    /// What is behind the item: over grey or black the caption is written light, over grey without dimming its
+    /// details (`PictureBackground.lightTextAlpha`).
+    var background: PictureBackground
 }
 
 /// The picture: a layer showing the preview, in its own shape, with rounded corners. It fades in over the
@@ -579,8 +580,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         selectedMarker.isHidden = !selected
         selectedMarker.keep(in: root)
         belowColors =
-            look.lightText
-            ? (NSColor.white.withAlphaComponent(0.96), NSColor.white.withAlphaComponent(0.78))
+            look.background.wantsLightText
+            ? (look.background.lightText(alpha: 0.96), look.background.lightText(alpha: 0.78))
             : (NSColor(theme.palette.textPrimary), NSColor(theme.palette.textSecondary))
         caption.details = look.captions == .details ? look.details ?? "" : nil
         caption.marks = NameHighlight.mapToLabel(name: entry.name, label: entry.name, marks: host.nameMarks(entry.name))

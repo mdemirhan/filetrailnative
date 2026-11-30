@@ -160,10 +160,9 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     func item(page size: SelectionNavigation.PageSize, from index: Int, forward: Bool) -> (
         index: Int, distance: Double
     )? { nil }
-    /// What a grid's group headers are drawn over, and whether their titles are light on it: the pane's own
-    /// background unless a view has another (the Previews view's grey or black).
-    var groupHeaderBackground: NSColor? { nil }
-    var groupHeaderLightText: Bool { false }
+    /// What the items, their group headers and the pane's messages are drawn over: the pane's own background unless a
+    /// view has another (the Previews view's grey or black).
+    var itemsBackground: PictureBackground { .window }
     /// A pinch on the trackpad: whether the view took it (the Previews view's size follows it).
     func magnify(_ event: NSEvent) -> Bool { false }
     func isWhollyInView(index: Int) -> Bool { true }
@@ -258,8 +257,8 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         while headerViews.count > shown.count { headerViews.removeLast().removeFromSuperview() }
         for (header, (place, end)) in zip(headerViews, shown) where groups.indices.contains(place.group) {
             header.configure(
-                groups[place.group], style: .grid, theme: host.theme, background: groupHeaderBackground,
-                lightText: groupHeaderLightText, continued: place.continued)
+                groups[place.group], style: .grid, theme: host.theme, over: itemsBackground,
+                continued: place.continued)
             header.frame = pinned(place.frame, until: end, in: clip, header: header)
             // Over the items that scroll under it.
             collection.addSubview(header, positioned: .above, relativeTo: nil)

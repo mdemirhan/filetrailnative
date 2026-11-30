@@ -74,6 +74,37 @@ extension ExplorerWindowlessTests {
         // each file the viewer doesn't show the content of has its card, and the count counts files only.
         // A program with no extension holds nothing the viewer shows: a card, not Quick Look's icon; one with an
         // extension the rule doesn't know is still Quick Look's to draw.
+        // The card is drawn on the background behind pictures: in the window's own look over its own color, in the
+        // dark look's light text over black, and over 18% grey with nothing dimmed, where any dimming reads badly.
+        @Test func theCardIsWrittenOnTheBackground() throws {
+            let card = ViewerCardView(frame: NSRect(x: 0, y: 0, width: 600, height: 500))
+            card.show(
+                name: "Disk.sparseimage",
+                facts: ViewerCardFacts(
+                    card: .diskImage, icon: nil, kind: "Sparse Disk Image", size: 10_000_000, modified: Date(),
+                    appName: nil, extra: "/a/b"),
+                unavailable: nil)
+            func colors() throws -> [NSColor] {
+                try ["name", "details", "date", "extra"].map {
+                    let label = try #require(identified("textViewer.card.\($0)", in: card).first as? NSTextField)
+                    return try #require(label.textColor)
+                }
+            }
+            #expect(card.appearance == nil)
+            #expect(try colors() == [.labelColor, .secondaryLabelColor, .secondaryLabelColor, .secondaryLabelColor])
+            card.background = .black
+            #expect(card.appearance?.name == .darkAqua)
+            #expect(try colors() == [.labelColor, .secondaryLabelColor, .secondaryLabelColor, .secondaryLabelColor])
+            card.background = .neutralGrey
+            #expect(card.appearance?.name == .darkAqua)
+            #expect(try colors() == [.white, .white, .white, .white])
+            let grey = try #require(card.layer?.backgroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB))
+            #expect(abs(grey.redComponent - 118.0 / 255) < 0.01)
+            card.background = .window
+            #expect(card.appearance == nil)
+            #expect(try colors() == [.labelColor, .secondaryLabelColor, .secondaryLabelColor, .secondaryLabelColor])
+        }
+
         @Test func aBinaryWithNoExtensionIsACard() async throws {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("card-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

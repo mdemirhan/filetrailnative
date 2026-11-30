@@ -362,22 +362,87 @@ extension ExplorerWindowlessTests {
             #expect(abs(srgb.redComponent - 118.0 / 255) < 0.01 && srgb.redComponent == srgb.blueComponent)
             let item = try #require(probe.previewItems.values.first)
             #expect(item.caption.textColor?.usingColorSpace(.sRGB)?.whiteComponentLevel ?? 0 > 0.9)
-            #expect(previews.groupHeaderLightText && previews.groupHeaderBackground != nil)
+            #expect(previews.itemsBackground == .neutralGrey)
+            // Over 18% grey the details aren't dimmed, where any dimming reads badly; over black they are.
+            #expect(item.caption.detailsColor.alphaComponent == 1)
             tab.perform(.pictureBackgroundBlack)
             #expect(
                 previews.root.layer?.backgroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB)?
                     .redComponent == 0)
+            probe.layout()
+            let onBlack = try #require(probe.previewItems.values.first)
+            #expect(onBlack.caption.detailsColor.alphaComponent == 0.78)
             // Preview Rows has its own, the window's; back in Grid, black again.
             tab.perform(.viewAsPreviewRows)
-            #expect(previews.root.layer?.backgroundColor == nil && !previews.groupHeaderLightText)
+            #expect(previews.root.layer?.backgroundColor == nil && previews.itemsBackground == .window)
             #expect(tab.content.previewLook.background == .window && tab.menuState.pictureBackground == .window)
             tab.perform(.viewAsPreviewGrid)
             #expect(
                 previews.root.layer?.backgroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB)?
                     .redComponent == 0)
             tab.perform(.pictureBackgroundWindow)
-            #expect(previews.root.layer?.backgroundColor == nil && !previews.groupHeaderLightText)
+            #expect(previews.root.layer?.backgroundColor == nil && previews.itemsBackground == .window)
             await harness.close()
+        }
+
+        // What the pane says in place of items, an empty folder's line, is written on the background behind the
+        // pictures: light over grey and black, not dimmed over grey, and in the theme's colors in the other views.
+        @Test func theMessagesAreWrittenOnTheBackground() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, _) = try await harness.openGrid(.viewAsPreviewGrid, files: 0)
+            let state = tab.content.container.stateView
+            #expect(await waitUntil { if case .empty = state.kind { true } else { false } })
+            func lineColor() throws -> NSColor {
+                let line = try #require(identified("content.state.empty", in: state).first as? ThemedText)
+                return try #require(line.textColor?.usingColorSpace(.sRGB))
+            }
+            let themed = try lineColor()
+            #expect(themed == NSColor(tab.content.theme.palette.textSecondary).usingColorSpace(.sRGB))
+            tab.perform(.pictureBackgroundNeutralGrey)
+            #expect(state.background == .neutralGrey)
+            let onGrey = try lineColor()
+            #expect(onGrey.redComponent == 1 && onGrey.alphaComponent == 1)
+            tab.perform(.pictureBackgroundBlack)
+            let onBlack = try lineColor()
+            #expect(onBlack.redComponent == 1 && onBlack.alphaComponent == 0.78)
+            // Preview Rows has the window's; the List draws no background, though the pane keeps Grid's black.
+            tab.perform(.viewAsPreviewRows)
+            #expect(state.background == .window)
+            #expect(try lineColor() == themed)
+            tab.perform(.viewAsPreviewGrid)
+            #expect(state.background == .black)
+            tab.perform(.viewAsList)
+            #expect(tab.content.pictureBackground == .black)
+            #expect(state.background == .window)
+            #expect(try lineColor() == themed)
+            await harness.close()
+        }
+
+        // A card's title (Loading) and its border are light over grey and black too, the title not dimmed over grey;
+        // and a state written again for another background takes the theme of now, not the one it was first shown in.
+        @Test func aCardIsWrittenOnTheBackgroundInTheThemeOfNow() throws {
+            let state = ContentStateView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+            func titleColor() throws -> NSColor {
+                let title = try #require(identified("content.state.title", in: state).first as? ThemedText)
+                return try #require(title.textColor?.usingColorSpace(.sRGB))
+            }
+            let now = AppearanceModel.shared.theme
+            state.show(.loading, theme: now)
+            #expect(try titleColor() == NSColor(now.palette.textPrimary).usingColorSpace(.sRGB))
+            state.setBackground(.neutralGrey)
+            #expect(try titleColor().redComponent == 1 && titleColor().alphaComponent == 1)
+            state.setBackground(.black)
+            let onBlack = try titleColor()
+            #expect(onBlack.redComponent == 1 && onBlack.alphaComponent == 0.96)
+            state.setBackground(.window)
+            #expect(try titleColor() == NSColor(now.palette.textPrimary).usingColorSpace(.sRGB))
+
+            let other = Theme(appearance: now.appearance == .dark ? .light : .dark, accentHex: now.accentHex)
+            state.onSearchSubfolders = {}
+            state.show(.noMatches(query: "x"), theme: other)
+            state.setBackground(.black)
+            let button = try #require(identified("content.state.button", in: state).first as? SystemButton)
+            #expect(button.theme == now)
         }
 
         // ↑ and ↓ go to the item of the row above or below nearest across, and a page key by as many rows as fit.

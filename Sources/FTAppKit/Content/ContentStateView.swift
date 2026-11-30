@@ -22,6 +22,16 @@ enum ContentStateKind: Equatable {
 /// The cards and the quiet line of the states, laid out by hand over the area below the list's header.
 final class ContentStateView: NSView {
     private(set) var kind: ContentStateKind = .none
+    /// What the state is written over: over the Previews view's grey or black, its text is light
+    /// (`PictureBackground.lightTextAlpha`).
+    private(set) var background = PictureBackground.window
+
+    /// The state shown is written again over `next`, in the theme of now.
+    func setBackground(_ next: PictureBackground) {
+        guard next != background else { return }
+        background = next
+        if kind != .none { show(kind, theme: AppearanceModel.shared.theme) }
+    }
     var onOpenPrivacySettings: () -> Void = {}
     var onSearchSubfolders: (() -> Void)?
 
@@ -53,8 +63,10 @@ final class ContentStateView: NSView {
         return hit is NSButton ? hit : nil
     }
 
-    func show(_ next: ContentStateKind, theme: Theme) {
+    /// Shows `next`, over `background` when it is given.
+    func show(_ next: ContentStateKind, theme: Theme, over background: PictureBackground? = nil) {
         self.theme = theme
+        if let background { self.background = background }
         kind = next
         for view in [title, message, line, button, searchButton] as [NSView?] { view?.removeFromSuperview() }
         title = nil
@@ -66,13 +78,20 @@ final class ContentStateView: NSView {
         card.isHidden = true
         if next == .none { return }
         let type = DesignTokens.typeScale
+        let background = self.background
+        func light(_ alpha: Double) -> RGBA? {
+            background.wantsLightText ? RGBA(r: 255, g: 255, b: 255, alpha: background.lightTextAlpha(alpha)) : nil
+        }
+        let primary = light(0.96)
+        let secondary = light(0.78)
         let strong = TextStyle(
-            font: ThemeFonts.sans(type.body, .bold), color: { $0.palette.textPrimary })
-        let plain = TextStyle(font: ThemeFonts.sans(type.body), color: { $0.palette.textSecondary })
-        let quiet = TextStyle(font: ThemeFonts.sans(type.callout), color: { $0.palette.textSecondary })
+            font: ThemeFonts.sans(type.body, .bold), color: { primary ?? $0.palette.textPrimary })
+        let plain = TextStyle(font: ThemeFonts.sans(type.body), color: { secondary ?? $0.palette.textSecondary })
+        let quiet = TextStyle(font: ThemeFonts.sans(type.callout), color: { secondary ?? $0.palette.textSecondary })
         // The empty state's title: the body size in the primary color, at a weight of 500.
         let emptyTitle = TextStyle(
-            font: ThemeFonts.sans(type.body, .medium), color: { $0.palette.textPrimary })
+            font: ThemeFonts.sans(type.body, .medium), color: { primary ?? $0.palette.textPrimary })
+        let border = light(0.2)
         func text(_ string: String, _ style: TextStyle, id: String, wrapping: Bool = false) -> ThemedText {
             let made = ThemedText(string, style: style, wrapping: wrapping)
             made.setAccessibilityIdentifier(id)
@@ -84,7 +103,7 @@ final class ContentStateView: NSView {
             break
         case .loading:
             card.isHidden = false
-            card.borderColor = { $0.palette.border }
+            card.borderColor = { border ?? $0.palette.border }
             title = text(ContentStateText.loading, strong, id: "content.state.title")
         case .error(let messageText):
             card.isHidden = false
@@ -111,7 +130,7 @@ final class ContentStateView: NSView {
             card.isHidden = false
             switch state {
             case .searching:
-                card.borderColor = { $0.palette.border }
+                card.borderColor = { border ?? $0.palette.border }
                 title = text(state.title, strong, id: "content.state.title")
             case .failed(let failure):
                 card.borderColor = { $0.palette.danger.withAlpha(0.18) }

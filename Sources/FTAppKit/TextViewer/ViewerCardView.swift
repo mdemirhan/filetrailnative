@@ -9,9 +9,9 @@ import FTFoundation
 final class ViewerCardView: NSView {
     /// The button was pressed.
     var onAction: () -> Void = {}
-    /// The background behind pictures; nil for the window's own.
-    var background: NSColor? {
-        didSet { applyBackground() }
+    /// The background behind pictures, which the card is drawn on.
+    var background = PictureBackground.window {
+        didSet { if background != oldValue { applyBackground() } }
     }
 
     private let icon = NSImageView()
@@ -92,11 +92,15 @@ final class ViewerCardView: NSView {
     }
 
     private func applyBackground() {
-        // Grey and black take light text, as the system's dark look has it.
-        appearance = background == nil ? nil : NSAppearance(named: .darkAqua)
+        // Grey and black take light text, as the system's dark look has it; over grey none of it is dimmed
+        // (`PictureBackground.lightTextAlpha`), the details told from the name by size and weight alone.
+        appearance = background.wantsLightText ? NSAppearance(named: .darkAqua) : nil
+        let full = background == .neutralGrey
+        nameLabel.textColor = full ? .white : .labelColor
+        for label in [detailsLabel, dateLabel, extraLabel] { label.textColor = full ? .white : .secondaryLabelColor }
         // The window's own color is resolved in the card's look, light or dark, not in whatever look is current.
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = (background ?? .windowBackgroundColor).cgColor
+            layer?.backgroundColor = (background.color ?? .windowBackgroundColor).cgColor
         }
     }
 

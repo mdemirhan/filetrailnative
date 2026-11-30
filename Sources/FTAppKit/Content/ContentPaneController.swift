@@ -1544,9 +1544,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if case .noMatches = kind { nothingMatches = true } else { nothingMatches = false }
         pane?.showNothingMatches(nothingMatches)
         container.topInset = nothingMatches ? 0 : pane?.contentTopInset ?? 0
+        let background = pane?.itemsBackground ?? .window
         if container.stateView.kind != kind {
-            container.stateView.show(kind, theme: theme)
+            container.stateView.show(kind, theme: theme, over: background)
             container.needsLayout = true
+        } else {
+            container.stateView.setBackground(background)
         }
     }
 
@@ -2167,6 +2170,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onPictureBackgroundChanged: (() -> Void)?
 
     private func backgroundMayHaveChanged(from before: PictureBackground) {
+        // Another view may draw over another background, the same as before or not: the messages are written on it.
+        container.stateView.setBackground(pane?.itemsBackground ?? .window)
         guard pictureBackground != before else { return }
         pane?.pictureBackgroundChanged()
         onPictureBackgroundChanged?()
