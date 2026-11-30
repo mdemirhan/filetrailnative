@@ -74,7 +74,7 @@ final class ViewerCardView: NSView {
         nameLabel.stringValue = name
         icon.image = facts?.icon
         let details = [facts?.kind, facts?.size.map { SizeText.size($0) }].compactMap { $0 }
-        detailsLabel.stringValue = details.joined(separator: " \u{2014} ")
+        detailsLabel.stringValue = details.joined(separator: " · ")
         dateLabel.stringValue = facts?.modified.map { "Modified \(DateText.shared.dateTime($0))" } ?? ""
         extraLabel.stringValue = facts?.extra ?? ""
         extraLabel.isHidden = facts?.extra == nil
