@@ -104,6 +104,7 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
             {
                 return .kept(ThumbnailPicture(cgImage: drawn, isOpaque: kept.isOpaque, averageColor: kept.averageColor))
             }
+            SlowDiskForTrying.wait(before: path)
             return .read(url, source)
         }
         let url: URL

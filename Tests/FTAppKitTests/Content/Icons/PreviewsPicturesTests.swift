@@ -416,6 +416,7 @@ extension ExplorerWindowlessTests {
 
         // A shape learned from a preview, of a file whose header says none, gives way to that of a new preview of
         // another shape, as a document edited has; one read from a picture's header stands whatever a preview shows.
+        // Its row shows already, so it changes that row alone: wider, drawn whole in its square; narrower, its width.
         @Test func aShapeLearnedFromAPreviewFollowsANewPreview() async throws {
             let harness = try ExplorerHarness.windowless()
             let folder = try harness.makeFolder(named: "Learned", files: 0)
@@ -436,12 +437,17 @@ extension ExplorerWindowlessTests {
             }
             #expect(await waitUntil { abs(aspect(1) - 3) < 0.05 })
             let document = DiskPath(try path(tab, "a.bin"))
+            // Shown already, in a square: wider, it is drawn whole inside its place, which doesn't move.
+            let square = previews.places.place(ofItem: 0)
             previews.pictureShapeKnown(of: document, size: NSSize(width: 300, height: 200))
-            #expect(await waitUntil { abs(aspect(0) - 1.5) < 0.05 })
-            // A rounding's worth changes nothing; another shape is taken.
+            #expect(await waitUntil { previews.places.aspect(ofItem: 0) == 1.5 })
+            #expect(previews.places.place(ofItem: 0) == square)
+            #expect(previews.places.picture(ofItem: 0) != previews.places.pictureRoom(ofItem: 0))
+            // A rounding's worth changes nothing; another shape is taken: narrower, it takes its own width.
             previews.pictureShapeKnown(of: document, size: NSSize(width: 301, height: 200))
             previews.pictureShapeKnown(of: document, size: NSSize(width: 200, height: 300))
             #expect(await waitUntil { abs(aspect(0) - 2.0 / 3) < 0.05 })
+            #expect(previews.places.place(ofItem: 0)?.y == square?.y)
             // The picture's header said 3:1: a preview of another shape doesn't move it.
             previews.pictureShapeKnown(of: DiskPath(try path(tab, "b.png")), size: NSSize(width: 200, height: 200))
             try await Task.sleep(for: .milliseconds(300))

@@ -201,7 +201,15 @@ final class PreviewsViewController: IconViewController {
         places(width: viewport.width).place(ofItem: index).map(NSRect.init) ?? .zero
     }
 
+    /// The items shown in `rect`: those of the rows settled (`shownEnd`).
     override func items(in rect: NSRect, viewport: NSSize) -> Range<Int> {
+        let placed = placedItems(in: rect, viewport: viewport)
+        let end = max(placed.lowerBound, min(placed.upperBound, shownEnd))
+        return placed.lowerBound..<end
+    }
+
+    /// The items laid out in `rect`, shown or waiting for their row to settle: what is read and asked for ahead.
+    private func placedItems(in rect: NSRect, viewport: NSSize) -> Range<Int> {
         places(width: viewport.width).items(from: Double(rect.minY), to: Double(rect.maxY))
     }
 
@@ -213,8 +221,9 @@ final class PreviewsViewController: IconViewController {
         func inItem(_ rect: GridRect) -> NSRect {
             NSRect(x: rect.x - place.x, y: rect.y - place.y, width: rect.width, height: rect.height)
         }
-        let aspect = places.aspect(ofItem: index)
-        let fills = metrics.layout == .rows && (aspect.map(PreviewPlaces.aspectRange.contains) ?? true)
+        // In Rows a picture fills a place of its own shape; one that came late into another, or beyond the shapes Rows
+        // lays out, is drawn whole inside it.
+        let fills = metrics.layout == .rows && places.picture(ofItem: index) == room
         let facts = PreviewFactsCache.shared.facts(of: key, entry) ?? nil
         let details =
             metrics.caption == .details
@@ -262,6 +271,7 @@ final class PreviewsViewController: IconViewController {
         let learnedBefore = learnedShapes
         var learned: [DiskPath: Double] = [:]
         var wanted: [(index: Int, wanted: PreviewFactsReading.Wanted)] = []
+        var waits = IndexSet()
         for (index, entry) in entries.enumerated() {
             let key = keys[index]
             var aspect: Double?
@@ -283,6 +293,8 @@ final class PreviewsViewController: IconViewController {
                     case .inCloudOnly, .unknown:
                         let stamp = PreviewFactsCache.Stamp(entry)
                         wanted.append((index, .init(key: key, path: entry.path, stamp: stamp)))
+                        // A file in iCloud only has no shape to come for now: its row doesn't wait for it.
+                        if case .unknown = cache.known(key, entry) { waits.insert(index) }
                     }
                 }
             }
@@ -301,6 +313,151 @@ final class PreviewsViewController: IconViewController {
         formatCounts = formats
         factsWanted = wanted
         factsToSend = true
+        startSettling(waits)
+    }
+
+    // MARK: Rows settled
+
+    /// The items whose shapes are still to come, from the disk or their files' headers. In Rows the first row not
+    /// settled (`PreviewPlaces.settledEnd`) and every row after it wait to show, so no row shown moves as shapes come:
+    /// the rows fill in from the top as their shapes are read.
+    private var waiting = IndexSet()
+    /// Whether this listing's rows wait for their shapes: until the pane goes past the rows waiting (a jump deep into a
+    /// folder never seen), when they show laid out with the shapes known and move as the rest come, as they did.
+    private var settles = true
+    /// The first item waiting on screen, and since when it is the first: the row waits for it `lateAfter` at most.
+    private var front: (item: Int, since: TimeInterval)?
+    private var frontWatched = false
+    /// How long the first row waiting on screen waits for a shape before it shows without it: the file is late, its
+    /// place a square, and its shape, once it comes, changes its own row alone (`PreviewPlaces.settleLate`).
+    static var lateAfter: TimeInterval = 0.5
+    /// How long a row takes to move to take a late shape in.
+    static var lateMoveDuration: TimeInterval = 0.2
+
+    /// Where the items shown end: in Rows while shapes are to come, before the first row not settled; the end
+    /// otherwise.
+    var shownEnd: Int {
+        guard settles, metrics.layout == .rows, let first = waiting.first else { return entries.count }
+        return places.settledEnd(firstWaiting: first)
+    }
+
+    /// Whether rows wait for shapes now.
+    var isSettling: Bool { settles && metrics.layout == .rows && !waiting.isEmpty }
+
+    /// Whether the item shows in a settled row, which a shape coming now changes alone.
+    private func showsSettled(_ index: Int) -> Bool {
+        settles && metrics.layout == .rows && index < shownEnd
+    }
+
+    /// A new listing: its rows wait for the shapes of `waits`.
+    private func startSettling(_ waits: IndexSet) {
+        waiting = waits
+        settles = true
+        front = nil
+        watchFront()
+    }
+
+    /// The shapes of these items are placed, or known to change nothing: the rows that waited for them show.
+    private func shapesSettled(_ indices: IndexSet) {
+        guard !waiting.isEmpty, !waiting.intersection(indices).isEmpty else { return }
+        let before = shownEnd
+        waiting.subtract(indices)
+        showSettledRows(after: before)
+    }
+
+    private func showSettledRows(after before: Int) {
+        guard shownEnd != before else { return }
+        gridLayout.invalidateLayout()
+        placeItems()
+        prefetchSoon()
+    }
+
+    /// Every tenth of a second while rows wait: the first row waiting on screen stops waiting once its shapes are
+    /// `lateAfter` late, and a pane gone past the rows waiting stops waiting for them.
+    private func watchFront() {
+        guard !frontWatched, isSettling else { return }
+        frontWatched = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.frontWatched = false
+                self.checkFront()
+                self.watchFront()
+            }
+        }
+    }
+
+    private func checkFront() {
+        stopSettlingIfPassed()
+        guard isSettling else {
+            front = nil
+            return
+        }
+        let end = shownEnd
+        let clip = scroll.contentView.bounds
+        // Below the screen nothing waits on it: it is read before it comes into view.
+        guard view.window != nil, clip.height > 0, let place = places.place(ofItem: end), place.y < Double(clip.maxY)
+        else {
+            front = nil
+            return
+        }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard let front, front.item == end else {
+            self.front = (end, now)
+            return
+        }
+        if now - front.since >= Self.lateAfter { giveUp(at: end) }
+    }
+
+    /// The first row waiting stops waiting: the shapes of its pictures, and of the picture after it, that haven't come
+    /// are late. It shows with those as squares, and the rows after it go on waiting for their own.
+    private func giveUp(at end: Int) {
+        guard let number = places.row(ofItem: end) else { return }
+        let row = places.rows[number]
+        let late = waiting.filter { $0 >= end && $0 <= row.items.upperBound }
+        guard !late.isEmpty else { return }
+        let before = shownEnd
+        waiting.subtract(IndexSet(late))
+        front = nil
+        showSettledRows(after: before)
+    }
+
+    /// Gone past the rows waiting (a jump deep into a folder never seen, Back to a place far down it): waiting would
+    /// leave the screen empty until every shape above it is read, so the rows show laid out with what is known, and
+    /// move as the rest come, as they did before they waited.
+    private func stopSettlingIfPassed() {
+        guard isSettling, let place = places.place(ofItem: shownEnd) else { return }
+        let clip = scroll.contentView.bounds
+        guard clip.height > 0, place.y + place.height < Double(clip.minY) else { return }
+        settles = false
+        waiting = []
+        front = nil
+        gridLayout.invalidateLayout()
+        placeItems()
+        prefetchSoon()
+        if !unplacedShapes.isEmpty { placeShapesSoon() }
+    }
+
+    /// Shapes that came for pictures already shown: each changes its own row alone, the pictures after it in the row
+    /// sliding left where it is narrower than its place, or is drawn whole inside its place where it is wider.
+    private func settleLate(_ late: [(Int, Double)]) {
+        guard !late.isEmpty, let cached = placesCache, cached.key.entries == entriesVersion else { return }
+        var places = cached.places
+        placesCache = nil
+        var changed = IndexSet()
+        for (index, aspect) in late { changed.insert(integersIn: places.settleLate(index, aspect: aspect)) }
+        placesCache = (cached.key, places)
+        guard !changed.isEmpty else { return }
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || view.window == nil
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = still ? 0 : Self.lateMoveDuration
+            context.allowsImplicitAnimation = !still
+            gridLayout.invalidateLayout()
+            collection.layoutSubtreeIfNeeded()
+        }
+        forEachVisibleIndex { item, index in
+            if changed.contains(index) { self.refreshLook(of: item, at: index) }
+        }
     }
 
     // MARK: Shapes
@@ -319,7 +476,11 @@ final class PreviewsViewController: IconViewController {
         }
         learnedShapes[key] = aspect
         aspects[index] = aspect
-        shapesKnown(IndexSet(integer: index))
+        if showsSettled(index) {
+            settleLate([(index, aspect)])
+        } else {
+            shapesKnown(IndexSet(integer: index))
+        }
     }
 
     /// The facts of these files were read: their shapes are taken in, and the places laid out again where one changed.
@@ -328,17 +489,28 @@ final class PreviewsViewController: IconViewController {
         let listed = indexByPath
         let cache = PreviewFactsCache.shared
         var changed = IndexSet()
+        var late: [(Int, Double)] = []
+        var known = IndexSet()
         for key in read {
-            guard let index = listed[key], aspects.indices.contains(index),
-                let aspect = (cache.facts(of: key, entries[index]) ?? nil)?.aspect
-            else { continue }
+            guard let index = listed[key], aspects.indices.contains(index) else { continue }
+            guard let aspect = (cache.facts(of: key, entries[index]) ?? nil)?.aspect else {
+                known.insert(index)
+                continue
+            }
             // The header's shape stands from now on, whatever a preview showed.
             learnedShapes[key] = nil
-            if let known = aspects[index], abs(known - aspect) < 0.01 { continue }
+            if let had = aspects[index], abs(had - aspect) < 0.01 {
+                known.insert(index)
+                continue
+            }
             aspects[index] = aspect
-            changed.insert(index)
+            // A row shown keeps its place: the picture takes its shape in it alone.
+            if showsSettled(index) { late.append((index, aspect)) } else { changed.insert(index) }
         }
+        settleLate(late)
         shapesKnown(changed)
+        // The rows waiting for these, whose shapes change nothing, may show now.
+        if !known.isEmpty { shapesSettled(known) }
         // The details shown come with the facts.
         if metrics.caption == .details {
             let keys = Set(read)
@@ -354,6 +526,11 @@ final class PreviewsViewController: IconViewController {
     private func shapesKnown(_ indices: IndexSet) {
         guard !indices.isEmpty else { return }
         unplacedShapes.formUnion(indices)
+        // Rows wait for these to show: placed at once, out of sight, so the rows show as soon as they settle.
+        if isSettling {
+            placeShapes(unplacedShapes)
+            return
+        }
         placeShapesSoon()
     }
 
@@ -372,7 +549,7 @@ final class PreviewsViewController: IconViewController {
     private var itemsNearTheScreen: Range<Int> {
         let clip = scroll.contentView.bounds
         guard clip.height > 0 else { return 0..<0 }
-        return items(in: clip.insetBy(dx: 0, dy: -clip.height), viewport: clip.size)
+        return placedItems(in: clip.insetBy(dx: 0, dy: -clip.height), viewport: clip.size)
     }
 
     private func placeShapesSoon() {
@@ -433,6 +610,7 @@ final class PreviewsViewController: IconViewController {
         let indices = wanted.intersection(unplacedShapes)
         guard !indices.isEmpty else { return }
         unplacedShapes.subtract(indices)
+        defer { shapesSettled(indices) }
         // No places yet: they are made with every shape known.
         guard let key = placesCache?.key, key.entries == entriesVersion else { return }
         let anchor = metrics.layout == .rows ? scrollAnchor() : nil
@@ -466,7 +644,13 @@ final class PreviewsViewController: IconViewController {
     /// The facts of the folder's pictures and PDFs, read for the files in view first and then for the rest of the
     /// folder, off the main thread ("What the folder on screen needs is read for it, ahead of the scroll"); the files
     /// coming into view are read first as the pane scrolls.
-    private let factsReading = PreviewFactsReading(disk: PreviewThumbnails.factsDisk)
+    private lazy var factsReading = PreviewFactsReading(
+        read: Self.readFactsForTests ?? {
+            SlowDiskForTrying.wait(before: $0)
+            return PreviewFacts.find($0)
+        }, disk: PreviewThumbnails.factsDisk)
+    /// What reads a file's facts in place of its header, for a test, which holds some to see the rows wait for them.
+    static var readFactsForTests: (@Sendable (String) -> PreviewFacts.Found)?
     /// Whether the files' headers are being read now, for a test.
     var isReadingFacts: Bool { factsReading.isReading }
     /// The files whose facts are to be read, in the entries' order, until they are sent to be read.
@@ -486,7 +670,7 @@ final class PreviewsViewController: IconViewController {
             return
         }
         let clip = scroll.contentView.bounds
-        let shown = items(in: clip, viewport: clip.size)
+        let shown = placedItems(in: clip, viewport: clip.size)
         let firstShown = wanted.firstIndex { $0.index >= shown.lowerBound } ?? wanted.endIndex
         let afterShown = wanted[firstShown...].firstIndex { $0.index >= shown.upperBound } ?? wanted.endIndex
         let inView = wanted[firstShown..<afterShown].map(\.wanted)
@@ -517,10 +701,10 @@ final class PreviewsViewController: IconViewController {
         guard mayReadAhead, factsReading.isReading else { return }
         let clip = scroll.contentView.bounds
         guard clip.height > 0 else { return }
-        let shown = items(in: clip, viewport: clip.size)
+        let shown = placedItems(in: clip, viewport: clip.size)
         let next = NSRect(
             x: clip.minX, y: wentUp ? clip.minY - clip.height : clip.maxY, width: clip.width, height: clip.height)
-        let page = items(in: next, viewport: clip.size).filter { !shown.contains($0) }
+        let page = placedItems(in: next, viewport: clip.size).filter { !shown.contains($0) }
         let cache = PreviewFactsCache.shared
         var wanted: [PreviewFactsReading.Wanted] = []
         for index in Array(shown) + (wentUp ? page.reversed() : page) where entries.indices.contains(index) {
@@ -579,7 +763,9 @@ final class PreviewsViewController: IconViewController {
 
     override func headerFrames(viewport: NSSize) -> [NSRect] {
         guard !groups.isEmpty else { return [] }
-        return places(width: viewport.width).groups.map {
+        // A group shows its header once its first row shows.
+        let end = shownEnd
+        return places(width: viewport.width).groups.filter { $0.items.lowerBound < end || $0.items.isEmpty }.map {
             NSRect(x: 0, y: $0.headerTop, width: viewport.width, height: CGFloat(metrics.headerExtent))
         }
     }
@@ -900,20 +1086,22 @@ final class PreviewsViewController: IconViewController {
         var wanted: [Int] = []
         if mayReadAhead, !entries.isEmpty, clip.height > 0 {
             let shown = items(in: clip, viewport: clip.size)
+            // The items on screen whose rows wait to settle: their previews are made meanwhile, so a row shows whole.
+            let waiting = placedItems(in: clip, viewport: clip.size).filter { !shown.contains($0) }
             // As many pages the way the pane goes as the setting says, and fewer the other way.
             let (ahead, behind) = Self.pages(
                 PreviewThumbnails.memory, perPage: shown.count, pixels: thumbnailPixelSize,
                 memoryLimit: PreviewThumbnails.memoryLimit)
             let down = CGFloat(wentUp ? behind : ahead)
             let up = CGFloat(wentUp ? ahead : behind)
-            let below = items(
+            let below = placedItems(
                 in: NSRect(x: 0, y: clip.maxY, width: clip.width, height: clip.height * down), viewport: clip.size)
-            let above = items(
+            let above = placedItems(
                 in: NSRect(x: 0, y: clip.minY - clip.height * up, width: clip.width, height: clip.height * up),
                 viewport: clip.size)
-            let after = below.filter { !shown.contains($0) }
-            let before = above.filter { !shown.contains($0) }.reversed()
-            wanted = wentUp ? before + after : after + before
+            let after = below.filter { !shown.contains($0) && !waiting.contains($0) }
+            let before = above.filter { !shown.contains($0) && !waiting.contains($0) }.reversed()
+            wanted = waiting + (wentUp ? before + after : after + before)
         }
         let paths = Set(wanted.lazy.map { self.keys[$0] })
         for (path, handle) in prefetched where !paths.contains(path) { handle.cancel() }
@@ -936,6 +1124,7 @@ final class PreviewsViewController: IconViewController {
         wentUp = top < lastTop
         lastTop = top
         lastScrolled = ProcessInfo.processInfo.systemUptime
+        stopSettlingIfPassed()
         prefetchSoon()
         readFactsFirstSoon()
         if !unplacedShapes.isEmpty { placeShapesSoon() }

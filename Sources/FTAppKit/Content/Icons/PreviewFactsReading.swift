@@ -205,11 +205,12 @@ final class PreviewFactsReading {
             }
         }
 
-        /// Whether every reader has been held by one file for longer than `limit`.
-        func allStuck(longerThan limit: Duration) -> Bool {
+        /// Whether each of the `readers` reading has been held by one file for longer than `limit`: one between two
+        /// files is reading on.
+        func allStuck(longerThan limit: Duration, readers: Int) -> Bool {
             state.withLock { state in
                 let now = ContinuousClock.now
-                return !state.busy.isEmpty && state.busy.values.allSatisfy { now - $0 > limit }
+                return state.busy.count >= readers && state.busy.values.allSatisfy { now - $0 > limit }
             }
         }
 
@@ -382,7 +383,7 @@ final class PreviewFactsReading {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, !self.tasks.isEmpty, self.queue.generation == generation else { return }
-                if self.queue.allStuck(longerThan: self.stuckAfter) {
+                if self.queue.allStuck(longerThan: self.stuckAfter, readers: self.tasks.count) {
                     // What the stuck readers read before the file that holds them is told now, not after it.
                     self.keep(self.queue.takeRead(), record: true)
                     if self.tasks.count < Self.mostReaders, self.queue.hasMore(generation) { self.addReader() }

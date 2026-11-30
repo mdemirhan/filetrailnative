@@ -140,13 +140,13 @@ public final class PreviewFactsDiskStore: Sendable {
     /// main thread.
     public func load(folder: String) -> [String: Kept] {
         guard keeps(folder: folder) else { return [:] }
-        let url = fileURL(folder: folder)
+        let file = filePath(folder: folder)
         var kept: [String: Kept] = [:]
-        if let data = try? Data(contentsOf: url),
+        if let data = try? Data(contentsOf: file.url(isDirectory: false)),
             let stored = try? PropertyListDecoder().decode(Folder.self, from: data),
             stored.version == Self.formatVersion, stored.path == folder
         {
-            touch(url)
+            touch(file)
             kept.reserveCapacity(stored.files.count)
             for (name, file) in stored.files { kept[name] = file.kept }
         }
@@ -197,20 +197,22 @@ public final class PreviewFactsDiskStore: Sendable {
     }
 
     private func write(folder: String, files: [String: Kept]) {
-        let url = fileURL(folder: folder)
+        let file = filePath(folder: folder)
         var stored =
-            (try? Data(contentsOf: url)).flatMap { try? PropertyListDecoder().decode(Folder.self, from: $0) }
+            (try? Data(contentsOf: file.url(isDirectory: false))).flatMap {
+                try? PropertyListDecoder().decode(Folder.self, from: $0)
+            }
             .flatMap { $0.version == Self.formatVersion && $0.path == folder ? $0 : nil }
             ?? Folder(version: Self.formatVersion, path: folder, files: [:])
         for (name, kept) in files { stored.files[name] = File(kept) }
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
         guard let data = try? encoder.encode(stored) else { return }
-        let folderURL = url.deletingLastPathComponent()
-        try? FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
-        let temporary = folderURL.appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString)")
-        guard (try? data.write(to: temporary)) != nil else { return }
-        if rename(temporary.path, url.path) != 0 { try? FileManager.default.removeItem(at: temporary) }
+        let bucket = file.parent
+        try? FileManager.default.createDirectory(at: bucket.url(isDirectory: true), withIntermediateDirectories: true)
+        let temporary = bucket.appending(".\(file.name).\(UUID().uuidString)")
+        guard (try? data.write(to: temporary.url(isDirectory: false))) != nil else { return }
+        if rename(temporary.string, file.string) != 0 { try? FileManager.default.removeItem(atPath: temporary.string) }
     }
 
     // MARK: Which folders
@@ -247,12 +249,13 @@ public final class PreviewFactsDiskStore: Sendable {
     // MARK: Files
 
     /// The folder's file: in one of 256 folders by its hash, so none holds tens of thousands.
-    func fileURL(folder: String) -> URL {
+    func filePath(folder: String) -> DiskPath {
         let hash = Self.hash(folder)
-        let bucket = String(format: "%02x", hash & 0xff)
-        return directory.url(isDirectory: true).appendingPathComponent(bucket, isDirectory: true)
-            .appendingPathComponent(String(format: "%016llx", hash) + ".facts")
+        return directory.appending(String(format: "%02x", hash & 0xff))
+            .appending(String(format: "%016llx", hash) + ".facts")
     }
+
+    func fileURL(folder: String) -> URL { filePath(folder: folder).url(isDirectory: false) }
 
     static func hash(_ text: String) -> UInt64 {
         var hash: UInt64 = 0xcbf2_9ce4_8422_2325
@@ -264,15 +267,15 @@ public final class PreviewFactsDiskStore: Sendable {
     }
 
     /// Sets a file read's date, at most once a day, so the folders read often are the last to go.
-    private func touch(_ url: URL) {
+    private func touch(_ file: DiskPath) {
         let at = now()
         guard
-            let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate?.timeIntervalSince1970,
-            at - modified > Self.touchAfter
+            let modified = (try? FileManager.default.attributesOfItem(atPath: file.string))?[.modificationDate]
+                as? Date,
+            at - modified.timeIntervalSince1970 > Self.touchAfter
         else { return }
         try? FileManager.default.setAttributes(
-            [.modificationDate: Date(timeIntervalSince1970: at)], ofItemAtPath: url.path)
+            [.modificationDate: Date(timeIntervalSince1970: at)], ofItemAtPath: file.string)
     }
 
     // MARK: Trimming

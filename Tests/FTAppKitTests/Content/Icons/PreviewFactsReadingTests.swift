@@ -48,6 +48,9 @@ import Testing
 
     private func reading(_ reads: Reads, cache: PreviewFactsCache) -> (PreviewFactsReading, Told) {
         let reading = PreviewFactsReading(cache: cache) { reads($0) }
+        // A file held here stays one reader's, however long a busy run takes: no other goes on past it, but where a
+        // test says so.
+        reading.stuckAfter = .seconds(60)
         let told = Told()
         reading.onRead = { told.batches.append($0.map(\.name)) }
         return (reading, told)
