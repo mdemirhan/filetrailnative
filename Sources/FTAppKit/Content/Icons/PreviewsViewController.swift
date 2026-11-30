@@ -656,8 +656,17 @@ final class PreviewsViewController: IconViewController {
 
     // MARK: Drag-to-select
 
+    /// What a drag-to-select's box touches: by the places, and for an item on screen only where it takes a click (what
+    /// is drawn and its caption's text), so a box over the empty room beside a short name or above a picture in its
+    /// square selects nothing, as a click there does.
     override func marqueeHits(box: DragSelectionBox, sizes: [DiskPath: DragSelectionSize]) -> [DragSelectionHit] {
-        places.hits(box: box, entryPaths: entryPaths)
+        let rect = NSRect(x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top)
+        return places.hits(box: box, entryPaths: entryPaths).filter { hit in
+            guard let index = indexByPath[DiskPath(hit.path)],
+                let item = collection.item(at: IndexPath(item: index, section: 0)) as? PreviewItem
+            else { return true }
+            return item.clickAreas.contains { item.view.convert($0, to: collection).intersects(rect) }
+        }
     }
 
     // MARK: Rows' steps

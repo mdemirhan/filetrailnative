@@ -737,6 +737,41 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // MARK: Clicks
+
+        // A click takes an item only on what is drawn (its picture, a few points around it) and on its caption's
+        // text: the room above a wide picture in its Grid square, and the strip beside a short name, are empty space,
+        // where a click selects nothing, as in Finder; a drag's box over them touches nothing either.
+        @Test func aClickTakesWhatIsDrawnNotItsPlace() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe, previews) = try await openPictures(
+                harness, ["a.png"], width: 900, height: 300, layout: .grid)
+            let item = try #require(probe.previewItems["a.png"])
+            let collection = previews.collection
+            let place = item.view.frame
+            let drawn = item.view.convert(item.drawnFrame, to: collection)
+            #expect(drawn.height < place.height / 2)
+            // On the picture, and on the name.
+            #expect(previews.itemIndex(at: NSPoint(x: drawn.midX, y: drawn.midY)) == 0)
+            let text = item.caption.convert(item.caption.textBounds, to: collection)
+            #expect(previews.itemIndex(at: NSPoint(x: text.midX, y: text.midY)) == 0)
+            // Above the picture in its square, and beside the name: nothing.
+            #expect(previews.itemIndex(at: NSPoint(x: drawn.midX, y: place.minY + 4)) == nil)
+            #expect(text.minX > place.minX + 10)
+            #expect(previews.itemIndex(at: NSPoint(x: place.minX + 2, y: text.midY)) == nil)
+            // A box over the empty room above the picture touches nothing; one over the picture, the item.
+            let above = DragSelectionBox(
+                left: Double(place.minX + 2), top: Double(place.minY + 2), right: Double(place.maxX - 2),
+                bottom: Double(drawn.minY - PreviewItem.clickSlack - 2))
+            #expect(previews.marqueeHits(box: above, sizes: [:]).isEmpty)
+            let over = DragSelectionBox(
+                left: Double(drawn.minX), top: Double(drawn.minY), right: Double(drawn.midX), bottom: Double(drawn.midY)
+            )
+            #expect(previews.marqueeHits(box: over, sizes: [:]).count == 1)
+            _ = tab
+            await harness.close()
+        }
+
         // MARK: The screen
 
         // A window that moves to a sharper screen asks for its previews again at that screen's pixels.

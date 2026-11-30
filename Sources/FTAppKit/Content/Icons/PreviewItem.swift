@@ -162,6 +162,21 @@ final class PreviewCaptionLabel: PictureLabel {
 }
 
 extension PreviewCaptionLabel {
+    /// Where its text is drawn, in its own coordinates: as wide as the longer of the name and the details as they
+    /// show, not the whole strip, so a click beside a short name is on nothing.
+    var textBounds: NSRect {
+        let name = SplitName.width(stringValue, extension: fileExtension, marks: marks, font: Self.nameFont)
+        let detailsWidth =
+            details.map {
+                ceil(
+                    (Self.fitted($0, width: bounds.width) as NSString).size(withAttributes: [.font: Self.detailsFont])
+                        .width)
+            } ?? 0
+        let width = min(bounds.width, max(name, detailsWidth))
+        return NSRect(
+            x: centred ? ((bounds.width - width) / 2).rounded() : 0, y: 0, width: width, height: bounds.height)
+    }
+
     /// The details line as it fits `width`: whole, or with its last facts left off ("1/125 s · f/10 · ISO 1600" becomes
     /// "1/125 s · f/10"), so no fact is cut short; only a first fact that doesn't fit alone is cut with an ellipsis.
     static func fitted(_ details: String, width: CGFloat) -> String {
@@ -574,6 +589,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     private var captionOff = false
     /// A caption on top of a picture too narrow to carry it, left off as Photos leaves it off small pictures.
     private var captionCrowded = false
+    /// What is drawn, the picture or the icon, in the item's view: what takes a click.
+    private(set) var drawnFrame = NSRect.zero
 
     /// Whether a caption on top fits a picture drawn `width` wide: its name's start and its details' first fact.
     static func carriesCaptionOnTop(width: CGFloat) -> Bool { width >= onTopLeastWidth }
@@ -624,6 +641,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         iconView.frame = icon
         // What is drawn: the selection, the format, the tags and the clipboard's badge go on it.
         let drawn = iconView.isHidden ? shown : icon
+        drawnFrame = drawn
         // The ring on the edge of what is drawn, and the gap inside it, so neither reaches past the place.
         ring.frame = drawn
         selectionParts?.gap.frame = drawn.insetBy(dx: Self.ringWidth, dy: Self.ringWidth)
@@ -747,13 +765,24 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     // MARK: GridItemView
 
     /// A press is on the item on its picture's room, or on its caption under it.
-    func takesClick(at point: NSPoint) -> Bool {
-        guard let look else { return false }
-        if look.picture.contains(point) { return true }
-        if let frame = look.captionFrame, look.captionPlace == .under, !caption.isHidden {
-            return frame.contains(point)
+    /// The parts that take a click, in the item's view: what is drawn (the picture, or the icon, a few points around
+    /// it so a small one is easy to hit) and the caption's text under it, as Finder's icons take clicks; the room
+    /// around them is the view's empty space.
+    var clickAreas: [NSRect] {
+        guard look != nil else { return [] }
+        var areas = [drawnFrame.insetBy(dx: -Self.clickSlack, dy: -Self.clickSlack)]
+        if !caption.isHidden, !captionOnTop {
+            let text = caption.textBounds
+            areas.append(caption.convert(text, to: view))
         }
-        return false
+        return areas
+    }
+
+    /// How far around what is drawn a click still takes it.
+    static let clickSlack: CGFloat = 4
+
+    func takesClick(at point: NSPoint) -> Bool {
+        clickAreas.contains { $0.contains(point) }
     }
 
     var measuredSize: DragSelectionSize? {
