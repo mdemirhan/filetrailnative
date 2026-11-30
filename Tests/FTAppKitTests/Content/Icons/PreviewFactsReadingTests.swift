@@ -3,6 +3,7 @@
 // read again, and a file changed since it was read read again
 import FTFileSystem
 import FTFoundation
+import FTTestSupport
 import Foundation
 import Testing
 
@@ -198,6 +199,76 @@ import Testing
         var entry = ContentModelTests.entry("a.jpg")
         entry.modifiedMs = (entry.modifiedMs ?? 0) + 1000
         #expect(cache.facts(of: DiskPath(entry.path), entry)??.height == 3)
+    }
+
+    private func diskStore(_ directory: TemporaryDirectory) -> PreviewFactsDiskStore {
+        PreviewFactsDiskStore(
+            directory: DiskPath(directory.url.appending(path: "facts").path), ownVolume: "own",
+            encrypted: { _ in false })
+    }
+
+    // The facts read of the files are kept on disk, and a later launch's list finds them there: told at once, its
+    // files not read again, but one changed since, whose stamp differs, which is read.
+    @Test func aLaterLaunchFindsTheFactsOnDiskAndReadsOnlyWhatChanged() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let first = diskStore(directory)
+        let reads = Reads()
+        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { reads($0) }, disk: first)
+        earlier.read(wanted(["a.jpg", "b.jpg", "c.jpg"]))
+        #expect(await waitUntil { !earlier.isReading })
+        #expect(reads.read.count == 3)
+        first.flush()
+
+        let laterReads = Reads()
+        let cache = PreviewFactsCache()
+        let later = PreviewFactsReading(cache: cache, read: { laterReads($0) }, disk: diskStore(directory))
+        let told = Told()
+        later.onRead = { told.batches.append($0.map(\.name)) }
+        var changed = ContentModelTests.entry("c.jpg")
+        changed.modifiedMs = (changed.modifiedMs ?? 0) + 1000
+        let list =
+            wanted(["a.jpg", "b.jpg"])
+            + [.init(key: DiskPath(changed.path), path: changed.path, stamp: PreviewFactsCache.Stamp(changed))]
+        later.read(list)
+        #expect(await waitUntil { !later.isReading })
+        #expect(laterReads.read == ["/f/c.jpg"])
+        #expect(told.batches.first.map(Set.init) == ["a.jpg", "b.jpg"])
+        #expect(Set(told.all) == ["a.jpg", "b.jpg", "c.jpg"])
+        let a = ContentModelTests.entry("a.jpg")
+        #expect(cache.facts(of: DiskPath(a.path), a)??.aspect == 1.5)
+    }
+
+    // A file that holds its reader past `stuckAfter` (a share that stopped answering) doesn't hold the rest of the
+    // list: another reader goes on with it, and the file is told once it is read at last.
+    @Test func aStuckFileDoesntHoldTheRestOfTheList() async {
+        let reads = Reads()
+        let cache = PreviewFactsCache()
+        let (reading, told) = reading(reads, cache: cache)
+        reading.stuckAfter = .milliseconds(150)
+        reads.hold("/f/b.jpg")
+        reading.read(wanted(["a.jpg", "b.jpg", "c.jpg", "d.jpg"]))
+        // The file read before the stuck one is told, and the files after it are read by another reader.
+        #expect(await waitUntil { Set(told.all) == ["a.jpg", "c.jpg", "d.jpg"] })
+        #expect(!reads.read.isEmpty && reading.isReading)
+        reads.letGo()
+        #expect(await waitUntil { !reading.isReading })
+        #expect(Set(told.all) == ["a.jpg", "b.jpg", "c.jpg", "d.jpg"] && told.all.count == 4)
+    }
+
+    // Many files in view are told a frame's worth at a time as they are read, so the rows in view come in as their
+    // shapes do, not all after the last of them.
+    @Test func manyFilesInViewAreToldAFrameAtATime() async {
+        let reads = Reads()
+        reads.delay = 0.004
+        let cache = PreviewFactsCache()
+        let (reading, told) = reading(reads, cache: cache)
+        let all = names(40)
+        reading.read(wanted(all))
+        reading.readFirst(wanted(all))
+        #expect(await waitUntil { !reading.isReading })
+        #expect(told.all == all)
+        #expect(told.batches.count >= 4 && told.batches.allSatisfy { $0.count <= 10 })
     }
 
     // The facts of a folder of more than 50,000 files all stay, as the cache makes room for a quarter more than the

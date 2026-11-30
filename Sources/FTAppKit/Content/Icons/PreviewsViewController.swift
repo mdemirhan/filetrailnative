@@ -25,6 +25,22 @@ enum PreviewThumbnails {
         memoryLimit: ThumbnailStore.previewMemoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory),
         previewsAliasesOriginals: true)
 
+    /// The facts of pictures (their shapes above all) kept on disk between launches, beside the pictures, so Rows lays a
+    /// folder seen before out once, before any header is read again (`PreviewFactsDiskStore`).
+    static let factsDisk = PreviewFactsDiskStore(directory: factsDirectory)
+
+    private static var factsDirectory: DiskPath {
+        if let named = ProcessInfo.processInfo.environment["FILETRAIL_PREVIEWS_CACHE"], !named.isEmpty {
+            return DiskPath(named + "-facts")
+        }
+        if Bundle.main.bundleIdentifier == AppStatePaths.bundleID {
+            return AppStatePaths.previewsCache().parent.appending("PreviewFacts")
+        }
+        let temporary =
+            DiskPath(urlSpelling: FileManager.default.temporaryDirectory) ?? DiskPath(NSTemporaryDirectory())
+        return temporary.appending("filetrail-preview-facts-\(ProcessInfo.processInfo.processIdentifier)")
+    }
+
     private static var diskCacheDirectory: DiskPath {
         if let named = ProcessInfo.processInfo.environment["FILETRAIL_PREVIEWS_CACHE"], !named.isEmpty {
             return DiskPath(named)
@@ -54,6 +70,7 @@ enum PreviewThumbnails {
     static func start(_ memory: MemoryForSpeed) {
         apply(memory)
         diskCache.walkSoon()
+        factsDisk.walkSoon()
     }
 
     /// The panes that show the Previews view now: the previews go once there are none.
@@ -449,7 +466,7 @@ final class PreviewsViewController: IconViewController {
     /// The facts of the folder's pictures and PDFs, read for the files in view first and then for the rest of the
     /// folder, off the main thread ("What the folder on screen needs is read for it, ahead of the scroll"); the files
     /// coming into view are read first as the pane scrolls.
-    private let factsReading = PreviewFactsReading()
+    private let factsReading = PreviewFactsReading(disk: PreviewThumbnails.factsDisk)
     /// Whether the files' headers are being read now, for a test.
     var isReadingFacts: Bool { factsReading.isReading }
     /// The files whose facts are to be read, in the entries' order, until they are sent to be read.

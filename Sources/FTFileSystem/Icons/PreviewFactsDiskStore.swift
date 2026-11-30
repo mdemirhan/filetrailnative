@@ -1,0 +1,314 @@
+// The facts of a folder's pictures kept on disk between launches: each folder's in one small file, beside the
+// Previews view's pictures
+import FTFoundation
+import Foundation
+import os
+
+/// The facts read of pictures and PDFs (`PreviewFacts`: their shape, exposure, pages and date taken) kept on disk, so a
+/// folder seen in an earlier launch has its shapes at once: Rows lays it out once, before any header is read again.
+///
+/// - **Where**: `directory`, beside the Previews view's pictures: one file for each folder, named by a hash of the
+///   folder's path, which the file holds too (another folder of the same hash is a miss).
+/// - **What**: each file's name, its modification time and size as the folder read gave them, and what was found of
+///   it: facts, or none. A file in iCloud only isn't kept, as it is read again once it may have come.
+/// - **Checked**: a file whose time or size differs from what was kept is a miss, and read again.
+/// - **Encrypted volumes**: nothing is kept for a folder on an encrypted volume other than the cache's own, as the
+///   Previews view's pictures aren't (`PreviewDiskCache.keeps`).
+/// - **Limit**: `limit` folders; the least recently written or read first out, in the background, a while after launch
+///   and after every few hundred folders written. A folder read sets its file's date at most once a day.
+/// - **Robust**: a file is written to a temporary one and renamed into place; one that can't be read is a miss. Writes
+///   wait a moment, so the facts of a folder being read go in together, on a queue of their own at a low priority.
+public final class PreviewFactsDiskStore: Sendable {
+    /// A file as the folder read gave it.
+    public struct Stamp: Hashable, Sendable {
+        public var modifiedMs: Int64?
+        public var sizeBytes: Int64?
+
+        public init(modifiedMs: Int64?, sizeBytes: Int64?) {
+            self.modifiedMs = modifiedMs
+            self.sizeBytes = sizeBytes
+        }
+    }
+
+    /// What is kept of a file.
+    public struct Kept: Sendable, Hashable {
+        public var stamp: Stamp
+        public var found: PreviewFacts.Found
+
+        public init(stamp: Stamp, found: PreviewFacts.Found) {
+            self.stamp = stamp
+            self.found = found
+        }
+    }
+
+    /// The folder's file as written.
+    private struct Folder: Codable {
+        var version: Int
+        var path: String
+        var files: [String: File]
+    }
+
+    private struct File: Codable {
+        var modified: Int64?
+        var size: Int64?
+        var width: Double?
+        var height: Double?
+        var exposure: String?
+        var pages: Int?
+        var taken: Int64?
+
+        init(_ kept: Kept) {
+            modified = kept.stamp.modifiedMs
+            size = kept.stamp.sizeBytes
+            if case .facts(let facts) = kept.found {
+                width = facts.width
+                height = facts.height
+                exposure = facts.exposure
+                pages = facts.pages
+                taken = facts.dateTakenMs
+            }
+        }
+
+        var kept: Kept {
+            let found: PreviewFacts.Found =
+                if let width, let height {
+                    .facts(
+                        PreviewFacts(width: width, height: height, exposure: exposure, pages: pages, dateTakenMs: taken)
+                    )
+                } else {
+                    .none
+                }
+            return Kept(stamp: Stamp(modifiedMs: modified, sizeBytes: size), found: found)
+        }
+    }
+
+    static let formatVersion = 1
+    /// How long writes wait, so a folder's facts go in together.
+    static let writeAfter: TimeInterval = 1
+    /// How old a file read may be before its date is set again: at most once a day.
+    static let touchAfter: TimeInterval = 24 * 60 * 60
+    /// The share of the limit a trim leaves.
+    static let trimTarget = 0.8
+    /// How many folders are written between looks at the count.
+    static let checkEvery = 200
+
+    private struct State {
+        var limit: Int
+        /// The facts waiting to be written, by folder, then by file name.
+        var pending: [String: [String: Kept]] = [:]
+        var writeWaits = false
+        var writtenSinceCheck = 0
+        var trimWaits = false
+        /// Whether each folder's facts are kept, by its path.
+        var keeps: [String: Bool] = [:]
+    }
+
+    public let directory: DiskPath
+    private let state: OSAllocatedUnfairLock<State>
+    private let queue: DispatchQueue
+    private let now: @Sendable () -> TimeInterval
+    private let givenVolume: String?
+    private let encrypted: (@Sendable (String) -> Bool)?
+    private let firstWalkAfter: TimeInterval
+
+    /// A store in `directory` of `limit` folders at most. `now` is the clock its dates are read by; `ownVolume` the
+    /// token of the volume it is on (found from `directory` when nil); `encrypted` says whether a folder's volume is
+    /// encrypted (a test's stands for one); `firstWalkAfter` how long after `walkSoon` the first trim waits.
+    public init(
+        directory: DiskPath, limit: Int = 20_000,
+        now: @escaping @Sendable () -> TimeInterval = { Date().timeIntervalSince1970 }, ownVolume: String? = nil,
+        encrypted: (@Sendable (String) -> Bool)? = nil, firstWalkAfter: TimeInterval = 30
+    ) {
+        self.directory = directory
+        state = OSAllocatedUnfairLock(initialState: State(limit: limit))
+        queue = DispatchQueue(label: "filetrail.previews.facts", qos: .utility)
+        self.now = now
+        givenVolume = ownVolume
+        self.encrypted = encrypted
+        self.firstWalkAfter = firstWalkAfter
+    }
+
+    /// The folders kept at most.
+    public var limit: Int {
+        get { state.withLock { $0.limit } }
+        set { state.withLock { $0.limit = newValue } }
+    }
+
+    // MARK: Reading
+
+    /// What is kept of the folder's files, by name; nothing for a folder not kept or not seen. Reads a file: off the
+    /// main thread.
+    public func load(folder: String) -> [String: Kept] {
+        guard keeps(folder: folder) else { return [:] }
+        let url = fileURL(folder: folder)
+        var kept: [String: Kept] = [:]
+        if let data = try? Data(contentsOf: url),
+            let stored = try? PropertyListDecoder().decode(Folder.self, from: data),
+            stored.version == Self.formatVersion, stored.path == folder
+        {
+            touch(url)
+            kept.reserveCapacity(stored.files.count)
+            for (name, file) in stored.files { kept[name] = file.kept }
+        }
+        // Written since, not yet on disk: the newer.
+        let pending = state.withLock { $0.pending[folder] } ?? [:]
+        for (name, file) in pending { kept[name] = file }
+        return kept
+    }
+
+    // MARK: Writing
+
+    /// Keeps what was found of a file of `folder`, a moment later with the rest of what was found then. A file in
+    /// iCloud only is passed over.
+    public func record(folder: String, name: String, _ kept: Kept) {
+        if case .inCloudOnly = kept.found { return }
+        let start = state.withLock { state -> Bool in
+            state.pending[folder, default: [:]][name] = kept
+            guard !state.writeWaits else { return false }
+            state.writeWaits = true
+            return true
+        }
+        guard start else { return }
+        queue.asyncAfter(deadline: .now() + Self.writeAfter) { [weak self] in self?.writePending() }
+    }
+
+    /// Writes what waits now, on the calling thread: for a test, and at quit.
+    public func flush() {
+        queue.sync { writePending() }
+    }
+
+    private func writePending() {
+        let pending = state.withLock { state -> [String: [String: Kept]] in
+            state.writeWaits = false
+            defer { state.pending = [:] }
+            return state.pending
+        }
+        guard !pending.isEmpty else { return }
+        for (folder, files) in pending where keeps(folder: folder) {
+            write(folder: folder, files: files)
+        }
+        let trim = state.withLock { state -> Bool in
+            state.writtenSinceCheck += pending.count
+            guard state.writtenSinceCheck >= Self.checkEvery else { return false }
+            state.writtenSinceCheck = 0
+            return true
+        }
+        if trim { trimNow() }
+    }
+
+    private func write(folder: String, files: [String: Kept]) {
+        let url = fileURL(folder: folder)
+        var stored =
+            (try? Data(contentsOf: url)).flatMap { try? PropertyListDecoder().decode(Folder.self, from: $0) }
+            .flatMap { $0.version == Self.formatVersion && $0.path == folder ? $0 : nil }
+            ?? Folder(version: Self.formatVersion, path: folder, files: [:])
+        for (name, kept) in files { stored.files[name] = File(kept) }
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        guard let data = try? encoder.encode(stored) else { return }
+        let folderURL = url.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        let temporary = folderURL.appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString)")
+        guard (try? data.write(to: temporary)) != nil else { return }
+        if rename(temporary.path, url.path) != 0 { try? FileManager.default.removeItem(at: temporary) }
+    }
+
+    // MARK: Which folders
+
+    /// Whether a folder's facts are kept: not those of an encrypted volume other than the store's own, whose facts
+    /// would otherwise stay readable on this one after it is ejected.
+    func keeps(folder: String) -> Bool {
+        if let known = state.withLock({ $0.keeps[folder] }) { return known }
+        let kept: Bool
+        if let encrypted {
+            kept = !encrypted(folder) || folderVolume(folder) == ownVolume
+        } else if let volume = VolumeTokens.volume(ofPath: folder) {
+            kept = !volume.encrypted || volume.token == ownVolume
+        } else {
+            kept = false
+        }
+        state.withLock { $0.keeps[folder] = kept }
+        return kept
+    }
+
+    private func folderVolume(_ folder: String) -> String? { VolumeTokens.token(ofPath: folder) }
+
+    private var ownVolume: String? {
+        if let givenVolume { return givenVolume }
+        var folder = directory
+        while true {
+            if let token = VolumeTokens.token(ofPath: folder.string) { return token }
+            let parent = folder.parent
+            guard parent != folder else { return nil }
+            folder = parent
+        }
+    }
+
+    // MARK: Files
+
+    /// The folder's file: in one of 256 folders by its hash, so none holds tens of thousands.
+    func fileURL(folder: String) -> URL {
+        let hash = Self.hash(folder)
+        let bucket = String(format: "%02x", hash & 0xff)
+        return directory.url(isDirectory: true).appendingPathComponent(bucket, isDirectory: true)
+            .appendingPathComponent(String(format: "%016llx", hash) + ".facts")
+    }
+
+    static func hash(_ text: String) -> UInt64 {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in text.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x100_0000_01b3
+        }
+        return hash
+    }
+
+    /// Sets a file read's date, at most once a day, so the folders read often are the last to go.
+    private func touch(_ url: URL) {
+        let at = now()
+        guard
+            let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate?.timeIntervalSince1970,
+            at - modified > Self.touchAfter
+        else { return }
+        try? FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: at)], ofItemAtPath: url.path)
+    }
+
+    // MARK: Trimming
+
+    /// The first trim, at launch, a while on.
+    public func walkSoon() {
+        let start = state.withLock { state -> Bool in
+            guard !state.trimWaits else { return false }
+            state.trimWaits = true
+            return true
+        }
+        guard start else { return }
+        queue.asyncAfter(deadline: .now() + firstWalkAfter) { [weak self] in
+            guard let self else { return }
+            state.withLock { $0.trimWaits = false }
+            trimNow()
+        }
+    }
+
+    /// Removes the least recently written or read folders past `limit`, down to `trimTarget` of it: on the store's
+    /// queue.
+    func trimNow() {
+        let limit = self.limit
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .isRegularFileKey]
+        guard
+            let walk = FileManager.default.enumerator(
+                at: directory.url(isDirectory: true), includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])
+        else { return }
+        var files: [(url: URL, date: TimeInterval)] = []
+        for case let url as URL in walk where url.pathExtension == "facts" {
+            let date = (try? url.resourceValues(forKeys: Set(keys)))?.contentModificationDate?.timeIntervalSince1970
+            files.append((url, date ?? 0))
+        }
+        guard files.count > limit else { return }
+        files.sort { $0.date < $1.date }
+        let keep = Int(Double(limit) * Self.trimTarget)
+        for file in files.prefix(files.count - keep) { try? FileManager.default.removeItem(at: file.url) }
+    }
+}

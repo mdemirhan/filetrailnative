@@ -345,7 +345,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             if parent.isMiniaturized { parent.deminiaturize(nil) }
             parent.makeKeyAndOrderFront(nil)
         }
-        quit.hooks.flushStore = { [weak self] in self?.store?.flush() }
+        quit.hooks.flushStore = { [weak self] in
+            self?.store?.flush()
+            // The facts of pictures read in the last moment, which wait to go in with the rest of their folder's.
+            PreviewThumbnails.factsDisk.flush()
+        }
         quit.hooks.shutDown = { [weak self] in
             // The running operation stops (not Empty Trash), waited for up to 15 s; the folder sizes stop measuring.
             await self?.writeOperations?.shutDown()

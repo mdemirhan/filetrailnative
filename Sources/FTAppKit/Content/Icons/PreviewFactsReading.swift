@@ -125,6 +125,12 @@ final class PreviewFactsReading {
             /// Those read or being read, of this list, each as it was asked for.
             var taken = Set<Version>()
             var paused = false
+            /// Whether the list is still to be looked up on disk before any file of it is read.
+            var toLookUp = false
+            /// The readers reading a file now, and since when.
+            var busy: [Int: ContinuousClock.Instant] = [:]
+            /// What was read and not yet told, of this list.
+            var read: [(Wanted, PreviewFacts.Found)] = []
         }
 
         let state = OSAllocatedUnfairLock(initialState: State())
@@ -162,6 +168,51 @@ final class PreviewFactsReading {
             }
         }
 
+        /// The whole list to look up on disk, once, for `generation`; nil when it was looked up, or isn't to be.
+        func takeLookUp(_ generation: Int) -> [Wanted]? {
+            state.withLock { state in
+                guard state.generation == generation, state.toLookUp else { return nil }
+                state.toLookUp = false
+                return state.list
+            }
+        }
+
+        /// Marks files found on disk as read for this list.
+        func markTaken(_ versions: [Version], _ generation: Int) {
+            state.withLock { state in
+                guard state.generation == generation else { return }
+                state.taken.formUnion(versions)
+            }
+        }
+
+        func setBusy(_ reader: Int, _ since: ContinuousClock.Instant?) {
+            state.withLock { $0.busy[reader] = since }
+        }
+
+        /// What a reader found of a file of `generation`, kept until it is told.
+        func found(_ wanted: Wanted, _ found: PreviewFacts.Found, _ generation: Int) {
+            state.withLock { state in
+                guard state.generation == generation else { return }
+                state.read.append((wanted, found))
+            }
+        }
+
+        /// What was read and not yet told, now told.
+        func takeRead() -> [(Wanted, PreviewFacts.Found)] {
+            state.withLock { state in
+                defer { state.read = [] }
+                return state.read
+            }
+        }
+
+        /// Whether every reader has been held by one file for longer than `limit`.
+        func allStuck(longerThan limit: Duration) -> Bool {
+            state.withLock { state in
+                let now = ContinuousClock.now
+                return !state.busy.isEmpty && state.busy.values.allSatisfy { now - $0 > limit }
+            }
+        }
+
         /// Whether `generation` has files left to read and may read them now.
         func hasMore(_ generation: Int) -> Bool {
             state.withLock { state in
@@ -173,23 +224,38 @@ final class PreviewFactsReading {
 
     private let cache: PreviewFactsCache
     private let read: @Sendable (String) -> PreviewFacts.Found
+    /// Where the facts read are kept between launches, looked up before any file is read; nil keeps none.
+    private let disk: PreviewFactsDiskStore?
     /// Told the paths whose facts were read.
     var onRead: ([DiskPath]) -> Void = { _ in }
     private let queue = Queue()
-    private var task: Task<Void, Never>?
+    /// The readers, by number: one, and another for each that a file holds past `stuckAfter`.
+    private var tasks: [Int: Task<Void, Never>] = [:]
+    private var nextReader = 0
     /// How long a batch of what was read waits to be told, at most.
     nonisolated static let batchTime: Duration = .milliseconds(100)
+    /// How long a batch of the files to read first waits, at most: a frame, so the rows in view come in as their
+    /// shapes are read.
+    nonisolated static let firstBatchTime: Duration = .milliseconds(16)
+    /// How long a file may hold a reader before another goes on with the rest of the list (a disk or a share that
+    /// stopped answering holds the first alone), and how many read at most.
+    var stuckAfter: Duration = .milliseconds(500)
+    static let mostReaders = 4
 
     init(
         cache: PreviewFactsCache = .shared,
-        read: @escaping @Sendable (String) -> PreviewFacts.Found = { PreviewFacts.find($0) }
+        read: @escaping @Sendable (String) -> PreviewFacts.Found = { PreviewFacts.find($0) },
+        disk: PreviewFactsDiskStore? = nil
     ) {
         self.cache = cache
         self.read = read
+        self.disk = disk
     }
 
     /// Whether it is reading now, for a test.
-    var isReading: Bool { task != nil }
+    var isReading: Bool { !tasks.isEmpty }
+    /// How many read at once now, for a test.
+    var readers: Int { tasks.count }
     /// Where the reading is, and how many batches it told: for a test that waited too long to say where it stopped.
     private(set) var stage = "not started"
     private var batchesTold = 0
@@ -199,13 +265,14 @@ final class PreviewFactsReading {
             "generation \(state.generation), \(state.next) of \(state.list.count) taken, "
                 + "\(state.nextFirst) of \(state.first.count) first, paused \(state.paused)"
         }
-        return "\(stage) after \(batchesTold) batches; \(left); task \(task == nil ? "none" : "running")"
+        return "\(stage) after \(batchesTold) batches; \(left); \(tasks.count) readers"
     }
 
     /// Reads `wanted`, in their order, in the place of what was left to read: those read before for this list are
     /// passed over. Held (`pause`), it waits for `resume`: a new list doesn't start a pane out of sight reading.
     func read(_ wanted: [Wanted]) {
-        task = nil
+        tasks = [:]
+        let lookUp = disk != nil
         queue.state.withLock { state in
             state.generation += 1
             state.list = wanted
@@ -213,6 +280,9 @@ final class PreviewFactsReading {
             state.first = []
             state.nextFirst = 0
             state.taken = []
+            state.toLookUp = lookUp
+            state.busy = [:]
+            state.read = []
         }
         start()
     }
@@ -251,7 +321,7 @@ final class PreviewFactsReading {
     }
 
     func stop() {
-        task = nil
+        tasks = [:]
         queue.state.withLock { state in
             state.generation += 1
             state.list = []
@@ -259,58 +329,133 @@ final class PreviewFactsReading {
             state.first = []
             state.nextFirst = 0
             state.taken = []
+            state.toLookUp = false
+            state.busy = [:]
+            state.read = []
         }
     }
 
-    /// Reads, a batch a hop off the main thread, until the list is read, replaced, paused or stopped.
+    /// Reads, a batch a hop off the main thread, until the list is read, replaced, paused or stopped: the list looked
+    /// up on disk first, then one reader, and another for each file that holds the readers past `stuckAfter`.
     private func start() {
+        guard tasks.isEmpty, queue.hasMore(queue.generation) else { return }
+        addReader()
+        watchForStuckReads()
+    }
+
+    private func addReader() {
         let queue = self.queue
         let generation = queue.generation
-        guard task == nil, queue.hasMore(generation) else { return }
         let read = self.read
-        task = Task { [weak self] in
+        let disk = self.disk
+        let number = nextReader
+        nextReader += 1
+        tasks[number] = Task { [weak self] in
+            if let disk, let list = queue.takeLookUp(generation) {
+                self?.stage = "looking up on disk"
+                let found = await BlockingWork.run(qos: .userInitiated) {
+                    Self.lookUp(list, in: disk, queue: queue, generation: generation)
+                }
+                guard let self, queue.generation == generation else { return }
+                self.keep(found, record: false)
+            }
             while true {
                 self?.stage = "waiting for a batch"
-                let batch = await BlockingWork.run(qos: .utility) {
-                    Self.readBatch(queue: queue, generation: generation, read: read)
+                await BlockingWork.run(qos: .utility) {
+                    Self.readBatch(queue: queue, generation: generation, reader: number, read: read)
                 }
                 guard let self, queue.generation == generation else { return }
                 self.stage = "keeping a batch"
                 self.batchesTold += 1
-                self.keep(batch)
+                self.keep(queue.takeRead(), record: true)
                 guard queue.hasMore(generation) else {
-                    self.task = nil
+                    self.tasks[number] = nil
                     return
                 }
             }
         }
     }
 
+    /// While it reads, looks every quarter of a second whether one file holds every reader: then another goes on.
+    private func watchForStuckReads() {
+        let generation = queue.generation
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.tasks.isEmpty, self.queue.generation == generation else { return }
+                if self.queue.allStuck(longerThan: self.stuckAfter) {
+                    // What the stuck readers read before the file that holds them is told now, not after it.
+                    self.keep(self.queue.takeRead(), record: true)
+                    if self.tasks.count < Self.mostReaders, self.queue.hasMore(generation) { self.addReader() }
+                }
+                self.watchForStuckReads()
+            }
+        }
+    }
+
+    /// The files of `list` whose facts were kept on disk for the version the folder read gives, marked read.
+    private nonisolated static func lookUp(
+        _ list: [Wanted], in disk: PreviewFactsDiskStore, queue: Queue, generation: Int
+    ) -> [(Wanted, PreviewFacts.Found)] {
+        var byFolder: [String: [Wanted]] = [:]
+        for wanted in list { byFolder[NodePath.dirname(wanted.path), default: []].append(wanted) }
+        var found: [(Wanted, PreviewFacts.Found)] = []
+        for (folder, files) in byFolder {
+            guard queue.generation == generation else { return [] }
+            let kept = disk.load(folder: folder)
+            guard !kept.isEmpty else { continue }
+            for wanted in files {
+                guard let entry = kept[NodePath.basename(wanted.path)],
+                    entry.stamp == PreviewFactsDiskStore.Stamp(wanted.stamp)
+                else { continue }
+                found.append((wanted, entry.found))
+            }
+        }
+        queue.markTaken(found.map(\.0.version), generation)
+        return found
+    }
+
     /// Reads files of the list until a tenth of a second has gone, the files to read first are read, or there are no
     /// more: on a thread of its own, which a disk that stops answering holds alone.
     private nonisolated static func readBatch(
-        queue: Queue, generation: Int, read: (String) -> PreviewFacts.Found
-    ) -> [(Wanted, PreviewFacts.Found)] {
-        var batch: [(Wanted, PreviewFacts.Found)] = []
+        queue: Queue, generation: Int, reader: Int, read: (String) -> PreviewFacts.Found
+    ) {
         let began = ContinuousClock.now
-        var readFirst = false
+        // When the first file to read first was taken.
+        var firstSince: ContinuousClock.Instant?
         while let next = queue.take(generation) {
-            batch.append((next.wanted, read(next.wanted.path)))
-            if next.first { readFirst = true }
-            // The files in view are told of at once.
-            if readFirst, queue.firstAreTaken() { break }
+            if next.first, firstSince == nil { firstSince = .now }
+            queue.setBusy(reader, .now)
+            let found = read(next.wanted.path)
+            queue.setBusy(reader, nil)
+            queue.found(next.wanted, found, generation)
+            // The files in view are told of at once, or a frame's worth at a time while they are many.
+            if let firstSince, queue.firstAreTaken() || ContinuousClock.now - firstSince > firstBatchTime { break }
             if ContinuousClock.now - began > batchTime { break }
         }
-        return batch
     }
 
-    private func keep(_ batch: [(Wanted, PreviewFacts.Found)]) {
+    /// Keeps what was found, in memory and, read from the files (`record`), on disk too, and tells the pane.
+    private func keep(_ batch: [(Wanted, PreviewFacts.Found)], record: Bool) {
         guard !batch.isEmpty else { return }
-        for (item, found) in batch { cache.keep(found, of: item.key, stamp: item.stamp) }
+        for (item, found) in batch {
+            cache.keep(found, of: item.key, stamp: item.stamp)
+            if record, let disk {
+                disk.record(
+                    folder: NodePath.dirname(item.path), name: NodePath.basename(item.path),
+                    .init(stamp: PreviewFactsDiskStore.Stamp(item.stamp), found: found))
+            }
+        }
         onRead(batch.map(\.0.key))
     }
 
     isolated deinit {
         queue.state.withLock { $0.generation += 1 }
+    }
+}
+
+extension PreviewFactsDiskStore.Stamp {
+    /// A file's stamp as the facts in memory have it.
+    init(_ stamp: PreviewFactsCache.Stamp) {
+        self.init(modifiedMs: stamp.modifiedMs, sizeBytes: stamp.sizeBytes)
     }
 }
