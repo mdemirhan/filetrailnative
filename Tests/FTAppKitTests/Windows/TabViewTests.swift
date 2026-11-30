@@ -402,6 +402,29 @@ extension ExplorerWindowlessTests {
             #expect(tab.panes[1].viewMode == .details)
         }
 
+        // A tab view's picture tools are the pane's from then on, and a viewer open in it shows them at once; a tab
+        // view that keeps none leaves the pane's as they are.
+        @Test func aTabViewGivesThePaneItsPictureTools() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let note = harness.folder.appending("note.txt").path
+            let pane = tab.activePane
+            pane.content.select(paths: [note])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.path.map { samePath($0, note) } == true })
+            var tools = PictureToolsShown()
+            tools.histogram = true
+            tools.filmstrip = false
+            await apply(TabViewKeeps(pane: PaneKeeps(pictureTools: tools)), to: tab)
+            #expect(pane.viewerSettings(tab.preferences).pictureTools == tools)
+            #expect(viewer.settings.pictureTools == tools)
+            #expect(tab.preferences.textViewerSettings.pictureTools.histogram)
+            await apply(TabViewKeeps(pane: PaneKeeps(viewerFollows: false)), to: tab, id: "tv-2")
+            #expect(pane.viewerSettings(tab.preferences).pictureTools == tools)
+        }
+
         // Edits not saved in a viewer are never dropped unasked: the same tab view again keeps them; one that closes
         // the viewer asks, Cancel keeping the viewer as it was and Don't Save closing it.
         @Test func aViewersEditsAreAskedAboutBeforeATabViewTakesItsPlace() async throws {

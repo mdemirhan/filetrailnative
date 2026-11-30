@@ -114,12 +114,16 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
     public var searchResults: SearchResultsKeeps?
     /// The pane's filter bar, shown or hidden, and what is chosen in it, all of it or nothing.
     public var filters: PaneFilters?
+    /// The viewer's picture tools in the pane (Filmstrip, Histogram, Exposure Warnings, Info, Navigator), all of them
+    /// or nothing.
+    public var pictureTools: PictureToolsShown?
 
     /// The sizes `view` keeps, three together as a folder's view keeps them, are kept as `sizes` where it has none.
     public init(
         folder: String? = nil, view: FolderViewKeeps = FolderViewKeeps(), sizes: ViewSizesKeeps? = nil,
         opensViewer: Bool = false, viewerFollows: Bool? = nil,
-        viewerEditing: Bool? = nil, searchResults: SearchResultsKeeps? = nil, filters: PaneFilters? = nil
+        viewerEditing: Bool? = nil, searchResults: SearchResultsKeeps? = nil, filters: PaneFilters? = nil,
+        pictureTools: PictureToolsShown? = nil
     ) {
         self.folder = folder?.isEmpty == true ? nil : folder
         var view = view
@@ -132,6 +136,7 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
         self.viewerEditing = viewerEditing
         self.searchResults = searchResults
         self.filters = filters
+        self.pictureTools = pictureTools
     }
 
     /// The keys a file written before the viewer had rows of its own may have: `viewer`, with its Follow and Read or
@@ -152,13 +157,17 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
             viewerFollows: viewer?.follows ?? (try? container.decode(Bool.self, forKey: .viewerFollows)),
             viewerEditing: viewer?.editing ?? (try? container.decode(Bool.self, forKey: .viewerEditing)),
             searchResults: viewer != nil ? nil : try? container.decode(SearchResultsKeeps.self, forKey: .searchResults),
-            filters: PaneFilters.keeps(try? container.decode(JSONNode.self, forKey: .filters)))
+            filters: PaneFilters.keeps(try? container.decode(JSONNode.self, forKey: .filters)),
+            pictureTools: (try? container.decode(JSONNode.self, forKey: .pictureTools)).flatMap {
+                $0.object == nil ? nil : PictureToolsShown.sanitize($0)
+            })
     }
 
     /// Keeps nothing and changes nothing: not kept.
     public var isEmpty: Bool {
         folder == nil && view.isEmpty && sizes == nil && opensViewer == nil
             && viewerFollows == nil && viewerEditing == nil && searchResults == nil && filters == nil
+            && pictureTools == nil
     }
 
 }
@@ -311,11 +320,13 @@ public struct PaneState: Equatable, Sendable {
     public var searchResults: SearchResultsKeeps
     /// Its filter bar now, shown or hidden, and what is chosen in it.
     public var filters: PaneFilters
+    /// The viewer's picture tools in it now.
+    public var pictureTools: PictureToolsShown
 
     public init(
         folder: String?, settings: FolderViewKeeps, viewer: PaneViewer? = nil, viewerInPlace: Bool = false,
         viewerDefaults: PaneViewer = PaneViewer(), searchResults: SearchResultsKeeps = .defaults,
-        filters: PaneFilters = PaneFilters()
+        filters: PaneFilters = PaneFilters(), pictureTools: PictureToolsShown = PictureToolsShown()
     ) {
         self.folder = folder
         self.settings = settings
@@ -324,6 +335,7 @@ public struct PaneState: Equatable, Sendable {
         self.viewerDefaults = viewerDefaults
         self.searchResults = searchResults
         self.filters = filters
+        self.pictureTools = pictureTools
     }
 }
 

@@ -1047,14 +1047,60 @@ extension ExplorerWindowlessTests {
             tab.perform(.rememberFolderView)
             let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
             var heights: Set<Double> = []
+            var previews = 0.0
             for mode in ExplorerViewMode.menuOrder {
                 pane.setFolderViewValue(.view) { $0.view = mode }
                 popover.refresh()
-                heights.insert(popover.contentView.frame.height)
+                if mode == .previews {
+                    previews = popover.contentView.frame.height
+                } else {
+                    heights.insert(popover.contentView.frame.height)
+                }
                 #expect(FolderViewPopover.settings(for: mode).count == 5)
                 #expect(FolderViewPopover.settings(for: mode).prefix(3) == [.view, .groupBy, .sort])
             }
+            // The same height in every view but Previews, whose captions and sidecars have two lines of their own
+            // under its size.
             #expect(heights.count == 1)
+            #expect(previews > (heights.first ?? 0))
+            await harness.close()
+        }
+
+        // In Previews, the size's row has the layout and that layout's size, and lines under it the captions (what,
+        // then where) and how sidecars show: chosen there, they are the folder's view's, unsaved until Save, and
+        // dimmed with the row while the size isn't kept.
+        @Test func previewsHasItsCaptionsAndSidecarsOnLinesOfTheirOwn() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            await go(tab, harness, "Alpha")
+            tab.perform(.viewAsPreviews)
+            tab.perform(.rememberFolderView)
+            let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
+            func popUp(_ id: String) throws -> NSPopUpButton {
+                try #require(
+                    SheetInput.control("folderViewPopover.\(id)", in: popover.contentView) as? NSPopUpButton, "\(id)")
+            }
+            #expect(try popUp("previewLayout").titleOfSelectedItem == "Grid")
+            #expect(try popUp("previewCaptions").titleOfSelectedItem == "Name")
+            #expect(try popUp("previewCaptionPlace").titleOfSelectedItem == "Below")
+            #expect(try popUp("previewSidecars").titleOfSelectedItem == "Show as Files")
+            #expect(try popUp("previewSidecars").isEnabled)
+            try SheetInput.choose(
+                "Fold into Pictures", in: "folderViewPopover.previewSidecars", of: popover.contentView)
+            #expect(pane.shownKeeps.size?.sidecars == .fold)
+            #expect(pane.shownFolderView?.unsaved.contains(.size) == true)
+            popover.refresh()
+            try SheetInput.choose("None", in: "folderViewPopover.previewCaptions", of: popover.contentView)
+            popover.refresh()
+            #expect(pane.shownKeeps.size?.previewLook.caption == PreviewCaption.none)
+            // Where nothing shows, there is no place to choose.
+            #expect(try !popUp("previewCaptionPlace").isEnabled)
+            // Not kept: the lines are dimmed with the row.
+            pane.setFolderViewKeeps(.size, false)
+            popover.refresh()
+            #expect(try !popUp("previewSidecars").isEnabled && !popUp("previewCaptions").isEnabled)
+            await harness.close()
         }
 
         @Test func aChangedSizeSaysWhichOfItsSizesIsSaved() {

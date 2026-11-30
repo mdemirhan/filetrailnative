@@ -18,7 +18,7 @@
             "goMacintoshHD", "goApplications", "goTrash", "rootTreeAtSelection", "newWindow", "newTab",
             "reopenClosedTab", "closePane", "closeTab", "selectNextTab", "selectPreviousTab", "openSelectionInNewTab",
             "openSelectionInNewWindow", "moveTabToNewWindow", "mergeAllWindows", "toggleTwoPanes", "duplicatePane",
-            "switchToOtherPane", "openSelectionInOtherPane", "viewFile",
+            "switchToOtherPane", "openSelectionInOtherPane", "viewFile", "saveTabView",
             "quickLookSelection",
             "calculateSize", "revealInFolder", "showOriginal", "makeAlias", "toggleFavorite", "editTags",
             "removeAllTags",

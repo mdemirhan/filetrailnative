@@ -39,6 +39,10 @@ public struct TabViewDraft: Equatable, Sendable {
         /// The pane's filter bar, as it is now or as the tab view being edited keeps it; kept whole where checked.
         public var keepsFilters: Bool
         public var filters: PaneFilters
+        /// The viewer's picture tools, as the pane has them now or as the tab view being edited keeps them; kept
+        /// all together where checked.
+        public var keepsPictureTools: Bool
+        public var pictureTools: PictureToolsShown
 
         public init(state: PaneState, keeps: PaneKeeps?) {
             keepsFolder = keeps?.folder != nil
@@ -59,6 +63,8 @@ public struct TabViewDraft: Equatable, Sendable {
             searchResults = keeps?.searchResults ?? state.searchResults
             keepsFilters = keeps?.filters != nil
             filters = keeps?.filters ?? state.filters
+            keepsPictureTools = keeps?.pictureTools != nil
+            pictureTools = keeps?.pictureTools ?? state.pictureTools
         }
 
         /// What it keeps: the folder where checked, each setting and each view's size checked with its value, the
@@ -73,7 +79,8 @@ public struct TabViewDraft: Equatable, Sendable {
                 folder: keepsFolder ? folder : nil, view: view, sizes: sizes,
                 opensViewer: opensViewer, viewerFollows: keepsFollows ? viewer.follows : nil,
                 viewerEditing: keepsEditing ? viewer.editing : nil,
-                searchResults: keepsSearchResults ? searchResults : nil, filters: keepsFilters ? filters : nil)
+                searchResults: keepsSearchResults ? searchResults : nil, filters: keepsFilters ? filters : nil,
+                pictureTools: keepsPictureTools ? pictureTools : nil)
         }
 
         /// Keep `setting` or not.
@@ -101,6 +108,18 @@ public struct TabViewDraft: Equatable, Sendable {
         /// The Previews view's layout or captions chosen: kept from then on, with its size.
         public mutating func set(previewLook look: PreviewLook) {
             values.size?.previewLook = look
+            sizesKept.insert(.previews)
+        }
+
+        /// The size of one of the Previews view's layouts at `density`, whichever layout shows: kept from then on.
+        public mutating func set(previewSize value: Int, of layout: PreviewsLayout, at density: Density) {
+            values.size?.previewSizes[layout][density] = value
+            sizesKept.insert(.previews)
+        }
+
+        /// How the Previews view shows sidecars: kept from then on, with its sizes.
+        public mutating func set(sidecars mode: SidecarMode) {
+            values.size?.sidecars = mode
             sizesKept.insert(.previews)
         }
     }
@@ -282,6 +301,7 @@ public struct TabViewDraft: Equatable, Sendable {
             pane.keepsFollows = false
             pane.keepsEditing = false
             pane.keepsSearchResults = false
+            pane.keepsPictureTools = false
             self[group] = pane
         }
     }
@@ -308,7 +328,7 @@ public enum SavedViewText {
         switch size {
         case .icons: "icon size"
         case .compactList: "column width"
-        case .previews: "previews size, layout and captions"
+        case .previews: "previews layout, sizes, captions and sidecars"
         }
     }
 
@@ -342,6 +362,7 @@ public enum SavedViewText {
         for size in pane.sizes?.kept ?? [] { parts.append(prefix + sizeName(size)) }
         if let results = pane.searchResults { parts.append(prefix + "search view: " + results.summary) }
         if let filters = pane.filters { parts.append(prefix + "filters " + filters.summary) }
+        if let tools = pane.pictureTools { parts.append(prefix + "picture tools: " + tools.summary) }
         return parts
     }
 }

@@ -19,9 +19,13 @@ extension BrowserPane {
         return settings
     }
 
-    /// A tab view's Follow and Read or Edit for this pane: its own from then on, and the app's Read or Edit, as one
-    /// chosen by hand is.
+    /// A tab view's Follow, Read or Edit and picture tools for this pane: its own from then on, and the app's Read or
+    /// Edit and picture tools, as those chosen by hand are; a viewer open in it shows the tools at once.
     func takeViewerDefaults(_ keeps: PaneKeeps) {
+        if let tools = keeps.pictureTools, let tab {
+            changeOwnSettings { $0.pictureTools = tools }
+            viewer?.settings = viewerSettings(tab.preferences)
+        }
         if let editing = keeps.viewerEditing { changeOwnSettings { $0.viewerEditing = editing } }
         if let follows = keeps.viewerFollows { setViewSize { $0.viewerFollows = follows } }
         if let editing = keeps.viewerEditing, let viewer, viewer.mode != .inPlace { viewer.opensForEditing = editing }
@@ -42,7 +46,8 @@ extension BrowserPane {
         return PaneState(
             folder: folderLetGo ? nil : folderPath, settings: settings, viewer: viewer,
             viewerInPlace: self.viewer?.mode == .inPlace, viewerDefaults: viewerDefaults,
-            searchResults: searchResultsState, filters: content.keptFilters)
+            searchResults: searchResultsState, filters: content.keptFilters,
+            pictureTools: tab.map { viewerSettings($0.preferences).pictureTools } ?? PictureToolsShown())
     }
 
     /// How the pane shows search results now, whether they show or not.

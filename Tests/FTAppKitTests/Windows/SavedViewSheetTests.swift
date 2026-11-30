@@ -167,7 +167,8 @@ extension ExplorerWindowlessTests {
             #expect(
                 SheetInput.tabOrder(sheet) == [
                     "tabViewOptions.name", "tabViewOptions.parts", "tabViewOptions.keep.Opens the Viewer",
-                    "tabViewOptions.keep.Read or Edit", "tabViewOptions.keep.Follow", "tabViewOptions.reset",
+                    "tabViewOptions.keep.Read or Edit", "tabViewOptions.keep.Follow",
+                    "tabViewOptions.keep.Picture Tools", "tabViewOptions.reset",
                     "tabViewOptions.manage", "tabViewOptions.cancel", "tabViewOptions.save",
                 ])
             // With one pane too, the pane can open the viewer.

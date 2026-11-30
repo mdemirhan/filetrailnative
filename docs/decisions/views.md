@@ -172,7 +172,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - In a folder that uses a view from above, the popover says whose the settings are, with a Go to button to that folder;
     Save gives this folder a view of its own, and Apply to Subfolders starts off.
     Dropped: saving to the folder above from below, and a Customize This Folder button (two ways to save from a subfolder, where Go to already leads there).
-  - There are always four setting rows and the buttons are dimmed rather than removed, so the popover keeps its height.
+  - There are always four setting rows and the buttons are dimmed rather than removed, so the popover keeps its height; but in Previews, whose size row has the layout and that layout's size, and two lines under it for the captions (what, then where) and the sidecars (the owner, 2026-11-30: every value a folder's view keeps has a control).
     A changed row has an orange dot whose tooltip says what is saved.
     No control has the keyboard as it opens.
     Folders First is a pop-up.
@@ -337,7 +337,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Replaced: folding in every view (2026-11-30, the same day), the List leaving them out with no rows under a file.
   - **View ▸ Sidecar Files ▸ Show as Files, at first, or Fold into Pictures**, beside Hidden Files, checked; no keys; dimmed outside the Previews view, as View ▸ Layout and Captions are.
     The choice is the pane's, and the app's as set last, kept as the Previews view's layout and captions are, as one of its options (the owner, 2026-11-30: "make sure that sidecar shown or hidden is also saved in the pane settings"): with its tab, in a pane opened from it, at quit (`PaneViewSizes.sidecars`), by a tab view that keeps the Previews size (`ViewSizesKeeps.sidecars`) and by a folder's view that keeps the size (`FolderViewSizes.sidecars`; a change while the folder's view keeps the size is the view's, unsaved until Save, as a layout chosen is).
-    Folder View Options and Tab View Options have no control of their own for it: what shows when the view is saved or the sheet opened is kept, and the Size row's tooltip names it where folded ("…, sidecars folded").
+    Folder View Options and Tab View Options each have a Sidecar Files line in their Previews group (the owner, 2026-11-30); replaced keeping what showed when the view was saved, with no control, the Size row's tooltip naming it where folded.
     Replaced: tab views and folder views not keeping it, as they don't keep Hidden Files (2026-11-30, the same day).
   - **The status bar's options have the same**, dimmed where the toolbar's view menu dims it, over search results, and nowhere else, whether or not the folder has sidecars (the owner, 2026-11-30: dimmed in a folder without, it disagreed with the toolbar).
   - **Folded, the sidecars leave the Previews view**, the viewer's steps and filmstrip opened from it or following it, and the filter bar's counts, which follow what is shown.
@@ -495,7 +495,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       A pane that never chose starts with the last choice made in any pane, which is the app's;
       a tool turned on or off in a pane is that pane's from then on, and the app's, so the next new pane starts with it (each tool on its own: one turned in another pane meanwhile stays as it was turned there).
       They are kept with the pane in a saved tab and at quit and come back at launch, a pane opened from it takes them (Duplicate Tab, Two Panes on the active pane's folder, Open in Other Pane), and Swap Panes moves them with their panes.
-      A tab view doesn't set them, though it sets Read or Edit and Follow: those decide which file a viewer shows and whether it opens to be edited, where the tools are what is drawn over a picture, each a letter away while looking; a viewer a tab view opens shows its pane's tools, as any viewer does.
+      A tab view sets them where its Picture Tools row is checked (the owner, 2026-11-30), all five together, as the pane's and the app's from then on, a viewer open in the pane showing them at once; unchecked, a viewer it opens shows its pane's tools, as any viewer does. Replaced: a tab view never setting them.
       The background behind pictures, Show Next File After a Tag Key, what a RAW shows and the text's look stay the app's.
       Replaced: the tools remembered for the whole app, with the viewer's look (2026-11-29), so turning the histogram on in one pane turned it on in every pane and every window.
       Left out of the bar when it is narrow, after Source or Preview and the RAW's badge, before the place among the folder's files.

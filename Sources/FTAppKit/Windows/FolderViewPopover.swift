@@ -296,7 +296,22 @@ final class FolderViewPopover {
                     view.unsaved.contains(setting)
                         ? FolderViewText.saved(setting, of: view, mode: pane.shownMode, density: density) : nil
                 }
-            rows.append(keepRow(setting, control, pane: pane, kept: keeps, changed: note))
+            let row = keepRow(setting, control, pane: pane, kept: keeps, changed: note)
+            // The Previews view's captions and sidecars, kept with its size, on lines of their own under it.
+            if setting == .size, pane.shownMode == .previews, let sizes = current.size {
+                let group = NSStackView(
+                    views: [row] + previewLines(sizes, pane: pane, kept: keeps.keeps(.size)))
+                group.orientation = .vertical
+                group.alignment = .leading
+                group.spacing = 0
+                group.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 4, right: 0)
+                for view in group.arrangedSubviews {
+                    view.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
+                }
+                rows.append(group)
+            } else {
+                rows.append(row)
+            }
         }
         add(sectionTitle("Keep for This Folder"), to: stack, spacingAfter: 2)
         add(card(rows), to: stack, spacingAfter: 8)
@@ -357,9 +372,9 @@ final class FolderViewPopover {
         add(footer([reset, manage], [revert, save]), to: stack)
     }
 
-    /// The settings a view has rows for: always five, so the popover keeps its height as the view changes. Group By
-    /// comes before Sort By, as in Finder's View Options. The fifth is the List's columns in the List, and the size in
-    /// the others (the Previews count in Previews).
+    /// The settings a view has rows for: always five, so the popover keeps its height as the view changes but for
+    /// the Previews view's two lines under its size (its captions and sidecars). Group By comes before Sort By, as in
+    /// Finder's View Options. The fifth is the List's columns in the List, and the size in the others.
     static func settings(for mode: ExplorerViewMode) -> [FolderViewSetting] {
         [.view, .groupBy, .sort, .foldersFirst, mode == .details ? .columns : .size]
     }
@@ -567,19 +582,13 @@ final class FolderViewPopover {
         }
     }
 
-    /// The Previews view's size, then its layout and its captions, which a folder's view keeps with the size.
+    /// The Previews view's layout, then the size of that layout: each layout has its own, and choosing the other
+    /// shows that one's.
     static let previewSizeWidth = 80.0
     static let previewLayoutWidth = 72.0
-    static let previewCaptionsWidth = 112.0
-
-    /// The captions as one choice each: none, or what they show and where.
-    static let captionChoices: [(caption: PreviewCaption, place: PreviewCaptionPlace, title: String)] =
-        [(.none, .under, "No Captions")]
-        + [PreviewCaption.name, .details].flatMap { caption in
-            PreviewCaptionPlace.allCases.map { place in
-                (caption, place, "\(caption.title) \(place.title)")
-            }
-        }
+    /// The captions' two pop-ups, what they show and where, side by side.
+    static let previewCaptionWidth = 110.0
+    static let previewPlaceWidth = 100.0
 
     private func previewLookControls(size: NSView, look: PreviewLook, pane: BrowserPane) -> NSView {
         let layouts = PreviewsLayout.allCases
@@ -589,22 +598,57 @@ final class FolderViewPopover {
             pane?.setFolderViewValue(.size) { $0.size?.previewLook.layout = layouts[index] }
         }
         layout.setAccessibilityIdentifier("folderViewPopover.previewLayout")
-        let choices = Self.captionChoices
-        let shown = choices.firstIndex {
-            $0.caption == look.caption && ($0.caption == .none || $0.place == look.captionPlace)
-        }
-        let captions = popUp(choices.map(\.title), selected: shown ?? 0, width: Self.previewCaptionsWidth) {
-            [weak pane] index in
-            pane?.setFolderViewValue(.size) {
-                $0.size?.previewLook.caption = choices[index].caption
-                if choices[index].caption != .none { $0.size?.previewLook.captionPlace = choices[index].place }
-            }
-        }
-        captions.setAccessibilityIdentifier("folderViewPopover.previewCaptions")
-        let row = NSStackView(views: [size, layout, captions])
+        let row = NSStackView(views: [layout, size])
         row.orientation = .horizontal
         row.spacing = 8
         return row
+    }
+
+    /// The lines under the Previews row, kept with it: the captions (what, then where) and how sidecars show, their
+    /// names lined up with the row's title, dimmed while it isn't kept. In the order the toolbar's view menu and the
+    /// status bar list them.
+    private func previewLines(_ sizes: FolderViewSizes, pane: BrowserPane, kept: Bool) -> [NSView] {
+        let look = sizes.previewLook
+        let captions = PreviewCaption.allCases
+        let caption = popUp(
+            captions.map(\.title), selected: captions.firstIndex(of: look.caption) ?? 0,
+            width: Self.previewCaptionWidth
+        ) { [weak pane] index in
+            pane?.setFolderViewValue(.size) { $0.size?.previewLook.caption = captions[index] }
+        }
+        caption.setAccessibilityIdentifier("folderViewPopover.previewCaptions")
+        let places = PreviewCaptionPlace.allCases
+        let place = popUp(
+            places.map(\.title), selected: places.firstIndex(of: look.captionPlace) ?? 0, width: Self.previewPlaceWidth
+        ) { [weak pane] index in
+            pane?.setFolderViewValue(.size) { $0.size?.previewLook.captionPlace = places[index] }
+        }
+        place.setAccessibilityIdentifier("folderViewPopover.previewCaptionPlace")
+        let modes = SidecarMode.allCases
+        let sidecars = popUp(
+            modes.map(\.title), selected: modes.firstIndex(of: sizes.sidecars) ?? 0, width: Self.popUpWidth
+        ) { [weak pane] index in
+            pane?.setFolderViewValue(.size) { $0.size?.sidecars = modes[index] }
+        }
+        sidecars.setAccessibilityIdentifier("folderViewPopover.previewSidecars")
+        let pair = NSStackView(views: [caption, place])
+        pair.orientation = .horizontal
+        pair.spacing = 8
+        caption.isEnabled = kept
+        // Where nothing shows, there is no place to choose.
+        place.isEnabled = kept && look.caption != .none
+        sidecars.isEnabled = kept
+        return [lineRow("Captions", pair, kept: kept), lineRow("Sidecar Files", sidecars, kept: kept)]
+    }
+
+    /// A line under a setting's row: its name lined up with the checkbox's title, dimmed with it while the setting
+    /// isn't kept, and its control in the controls' column.
+    private func lineRow(_ title: String, _ control: NSView, kept: Bool) -> NSView {
+        let name = label(title)
+        if !kept { name.textColor = .disabledControlTextColor }
+        let indented = NSStackView(views: [name])
+        indented.edgeInsets = NSEdgeInsets(top: 0, left: 20, bottom: 0, right: 0)
+        return row(indented, control, height: 30)
     }
 
     /// A row's name with an explanation under it, wrapped to `room`, what the row leaves beside its control.

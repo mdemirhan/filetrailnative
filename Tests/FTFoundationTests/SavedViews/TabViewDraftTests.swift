@@ -181,7 +181,8 @@ struct TabViewDraftTests {
         #expect(
             SavedViewText.parts(TabViewKeeps(pane: PaneKeeps(sizes: sizes)))
                 == [
-                    "Active pane: icon size", "Active pane: previews size, layout and captions", "Folders from the tab",
+                    "Active pane: icon size", "Active pane: previews layout, sizes, captions and sidecars",
+                    "Folders from the tab",
                 ])
     }
 
@@ -213,5 +214,60 @@ extension TabViewDraftTests {
         let edited = TabViewDraft(tab: state, columnWidth: 1009, editing: saved)
         #expect(edited[.activePane].keepsFilters && edited[.activePane].filters == PaneFilters())
         #expect(edited.keeps == saved.keeps)
+    }
+
+    // The Previews view's group: each layout's size, whichever layout shows, and how sidecars show, each kept with the
+    // rest of the group, as a folder's view keeps them.
+    @Test func previewsKeepsEachLayoutsSizeAndTheSidecars() {
+        var draft = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009)
+        draft[.onePane].set(previewSize: 288, of: .rows, at: .standard)
+        #expect(draft.keeps.pane?.sizes?.kept == [.previews])
+        #expect(draft.keeps.pane?.sizes?.previewSizes?.rows.standard == 288)
+        #expect(draft.keeps.pane?.sizes?.previewSizes?.grid == draft[.onePane].values.size?.previewSizes.grid)
+        draft[.onePane].set(sidecars: .fold)
+        #expect(draft.keeps.pane?.sizes?.sidecars == .fold)
+        #expect(SavedViewText.parts(draft.keeps).contains("previews layout, sizes, captions and sidecars"))
+        draft[.onePane].keep(.previews, false)
+        #expect(draft.keeps.pane?.sizes == nil)
+    }
+
+    // The viewer's picture tools are kept all together where checked: as the pane has them to begin with, the
+    // values chosen kept, and shown again when the tab view is edited.
+    @Test func thePictureToolsAreKeptAllTogether() {
+        var state = Self.tab(["/a"])
+        var tools = PictureToolsShown()
+        tools.histogram = true
+        state.panes[0].pictureTools = tools
+        var draft = TabViewDraft(tab: state, columnWidth: 1009)
+        #expect(!draft[.onePane].keepsPictureTools && draft[.onePane].pictureTools == tools)
+        #expect(draft.keeps.pane?.pictureTools == nil)
+        draft[.onePane].keepsPictureTools = true
+        draft[.onePane].pictureTools.filmstrip = false
+        var kept = tools
+        kept.filmstrip = false
+        #expect(draft.keeps.pane?.pictureTools == kept)
+        #expect(SavedViewText.parts(draft.keeps).contains("picture tools: histogram, navigator"))
+
+        let saved = TabView(id: "t", name: "Saved", keeps: draft.keeps)
+        let edited = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009, editing: saved)
+        #expect(edited[.activePane].keepsPictureTools && edited[.activePane].pictureTools == kept)
+        draft.reset()
+        #expect(draft.keeps.pane?.pictureTools == nil)
+    }
+
+    // Written and read back, the picture tools stay; a file without them, or with a part not understood, reads.
+    @Test func thePictureToolsAreReadBack() throws {
+        var tools = PictureToolsShown()
+        tools.info = true
+        tools.navigator = false
+        let keeps = PaneKeeps(view: FolderViewKeeps(view: .previews), pictureTools: tools)
+        let data = try JSONEncoder().encode(keeps)
+        #expect(try JSONDecoder().decode(PaneKeeps.self, from: data) == keeps)
+        let partial = Data(#"{"view":{"view":"previews"},"pictureTools":{"histogram":true}}"#.utf8)
+        var expected = PictureToolsShown()
+        expected.histogram = true
+        #expect(try JSONDecoder().decode(PaneKeeps.self, from: partial).pictureTools == expected)
+        let none = Data(#"{"view":{"view":"previews"}}"#.utf8)
+        #expect(try JSONDecoder().decode(PaneKeeps.self, from: none).pictureTools == nil)
     }
 }

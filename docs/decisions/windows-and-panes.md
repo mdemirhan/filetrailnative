@@ -142,10 +142,12 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     A pane's View has Starts In;
     In Every View (Group By, Sort By, Folders First);
     and Each View's Options (Icon Size, Columns, Column Width, Previews, all of them whatever the view it starts in).
-    Its Viewer has Opens the Viewer, Read or Edit and Follow, a part of its own so the View isn't the one long page (the owner, 2026-11-23).
+    **Previews is a group under one checkbox** (the owner, 2026-11-30): its layout on the checkbox's row, then lines for Grid Size, Rows Size, Captions (what, then where: two pop-ups) and Sidecar Files, in the order the toolbar's view menu and the status bar list them; replaced one row of a size, a layout and the captions as one choice, cut off at the sheet's edge, which kept the Rows size and the sidecars without showing them.
+    Its Viewer has Opens the Viewer, Read or Edit and Follow, a part of its own so the View isn't the one long page (the owner, 2026-11-23), and **Picture Tools** (the owner, 2026-11-30): one checkbox, with a line for each of Filmstrip, Histogram, Exposure Warnings, Info over Picture and Navigator, On or Off, kept all together.
     Its Folder has the folder and Filters, the pane's filter bar kept whole: shown or hidden and what is chosen in it, an empty bar taking a pane's filters off.
     Every value starts at what the pane has now, or at what the tab view being edited keeps;
     Columns names the columns, "as this pane has them now" or "as saved".
+    **The sheet shows everything a tab view sets** (the owner, 2026-11-30): no value is kept without a row of its own. Left out because a tab view doesn't set them: the app's own settings (the background behind pictures, Use More Memory for Speed, what a RAW shows, the opening rules, the tag keys) and the moment's state (the selection, the scroll, the zoom).
     Replaced one column of cards that grew with each row, with a Left Pane / Right Pane switch, and a fifth row that showed only the size of the view chosen.
   - **The sheets are made once**: every control exists from the start, and a change shows itself in the controls it touches;
     a row that doesn't apply is hidden or dimmed, never made again, so a field keeps what is typed and the keyboard stays where it is.

@@ -88,6 +88,15 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
         return next
     }
 
+    /// The tools on, as the list of tab views says them: "filmstrip, navigator", or "none".
+    public var summary: String {
+        let on = [
+            (filmstrip, "filmstrip"), (histogram, "histogram"), (exposureWarnings, "exposure warnings"),
+            (info, "info"), (navigator, "navigator"),
+        ].filter(\.0).map(\.1)
+        return on.isEmpty ? "none" : on.joined(separator: ", ")
+    }
+
     /// A saved value read back: anything not understood is as `defaults` has it.
     public static func sanitize(_ value: JSONNode?, defaults: PictureToolsShown = PictureToolsShown())
         -> PictureToolsShown
