@@ -379,6 +379,36 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // + on its own, as Settings records ⇧=, is the viewer's key of a tag key: ⇧= pressed tags the file shown, and the
+        // viewer's bar says the file's tags after its name, as they change.
+        @Test func shiftEqualsIsTheViewersPlusAndTheBarSaysTheTags() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness)
+            let paths = files(tab)
+            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            setKeys(tab)
+            tab.updatePreferences { $0.shortcutOverrides["viewerTagKey1"] = ["+"] }
+            let pane = tab.activePane
+            tab.content.select(paths: [paths[0]])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.path == paths[0] && viewer.isText })
+            tab.focusPane(pane)
+            #expect(await waitUntil { viewer.hasKeyboard })
+            #expect(viewer.tagsShown.isEmpty)
+            let shiftEquals = SettingsTestKit.key("+", code: 24, modifiers: [.shift], ignoring: "=", window: tab.window)
+            #expect(tab.viewerPagesKey(shiftEquals))
+            await written(tab)
+            #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
+            #expect(await waitUntil { viewer.tagsShown == "Green" })
+            // Pressed again, the tag comes off, and the bar says none.
+            #expect(tab.viewerPagesKey(shiftEquals))
+            await written(tab)
+            #expect(read(paths[0]).isEmpty)
+            #expect(await waitUntil { viewer.tagsShown.isEmpty })
+            await harness.close()
+        }
+
         // The viewer's key of a slot with no tag is still its own, and writes nothing; one given ⌥ and a letter acts
         // in the viewer as a letter does, and runs nothing in the list.
         @Test func theViewersOwnKeyOfASlotWithNoTagWritesNothing() async throws {

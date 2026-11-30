@@ -61,12 +61,12 @@ tr:last-child td{border-bottom:none}
 <div class="wrap">
 <header>
   <h1>File Trail as an image browser</h1>
-  <p class="lede">Everything on the branch <code>claude/image-browser-features-a2ab6c</code>: what it does, how fast, the decisions behind it, and a list to try it all. Nothing is landed or pushed.</p>
+  <p class="lede">Everything the image-browser work added, now on <code>main</code>: what it does, how fast, the decisions behind it, and a list to try it all. Nothing is pushed.</p>
   <div class="stats">
-    <div class="stat"><b>121</b><span>commits on the branch</span></div>
-    <div class="stat"><b>6,313</b><span>tests, all passing</span></div>
+    <div class="stat"><b>126</b><span>commits, landed on main</span></div>
+    <div class="stat"><b>6,315</b><span>tests, all passing</span></div>
     <div class="stat"><b>3</b><span>review rounds, every finding fixed or answered</span></div>
-    <div class="stat"><b>2.1.1+dev.120</b><span>release build in Applications</span></div>
+    <div class="stat"><b>2.1.1+dev.126</b><span>release build in Applications</span></div>
   </div>
 </header>
 
@@ -76,6 +76,14 @@ tr:last-child td{border-bottom:none}
 
 <section id="latest">
 <h2>Latest round</h2>
+<h3>Since landing</h3>
+<ul>
+  <li><b>The status bar's Previews options are one pull-down</b> left of the slider, showing the Grid or Rows symbol. Its menu has Layout, Captions (what, then where) and Sidecar Files under headings, the same groups as the toolbar's view menu. Sidecar Files is always listed, dimmed in a folder with no sidecars. In a narrow pane the options give way first, then the slider.</li>
+  <li><b>Write reports count every file</b>, sidecars included, whether by paste, drag or Move To: 12 pictures with 12 sidecars read "“IMG_0138.ARW” and 23 more". The status bar's "3 with sidecars" stays.</li>
+  <li><b>Standard renders the RAWs of all three files ahead</b>, not only the next one; the one behind keeps its embedded JPEG. More: six ahead, all rendered, and two behind.</li>
+  <li><b>The viewer's bar shows the file's tags</b> after its name: the dots of its coloured tags, then every tag's name ("Green, Keep"), in the secondary colour. It follows tag keys at once, and in Compare it's the candidate's.</li>
+  <li><b>A viewer key of +</b> (which Settings records from ⇧=) now works when typed as ⇧=, as ⌘⇧= already ran ⌘+'s command.</li>
+</ul>
 <h3>Opening files</h3>
 <ul>
   <li><b>Settings → Files → Opening Files</b> (app-wide) is a small grid with two columns, Icons/List/Compact List and Previews:
@@ -119,7 +127,7 @@ tr:last-child td{border-bottom:none}
   <li><b>Grid and Rows each keep their own size</b>, per pane and for the app. Switching brings each one's last size back.</li>
   <li><b>A click takes only what's drawn</b>: the picture or icon and the name's text. The empty room around them is empty space, for clicks and the selection rectangle alike.</li>
   <li>The <b>toolbar's view menu</b> lists the current view's options: Previews' layout, captions, sidecars and size; the size in Icons and Compact List.</li>
-  <li><b>The status bar gives way in order</b>: sidecars, captions, layout, slider, then the count's details, then the count. The path keeps its room. Layout and sidecars are <b>one button each</b>.</li>
+  <li><b>The status bar gives way in order</b>: the Previews options, the slider, then the count's details, then the count. The path keeps its room.</li>
   <li><b>View ▸ Layout ▸ Switch Layout</b> toggles Grid and Rows, with no key until you give it one.</li>
   <li>Sidecar folding applies <b>only in Previews</b>, and is kept by panes, tab views and folder views.</li>
   <li>The list keeps the keyboard: status bar controls never take it, and view-option commands give it back.</li>
@@ -130,7 +138,7 @@ tr:last-child td{border-bottom:none}
   <li>The Rename sheet renames a sidecar a RAW and its JPEG share when both are renamed to one name.</li>
   <li>While a pane shows a file, ⌘O, Cut and Copy act on that file, never on the list's selection hidden under it. With no file to open, ⌘O does nothing.</li>
   <li>The filmstrip's menu has no Move to Trash for the select in Compare; a program with no extension shows a card; the status bar counts sidecars among the items shown; the mark's tooltip reads "Sidecar: XMP."</li>
-  <li>Left as they are: a write from search results carries sidecars when a background tab folds that folder; a paste's report doesn't count sidecars; ⌘+ stays enabled at the top of the Rows steps.</li>
+  <li>Left as they are: a write from search results carries sidecars when a background tab folds that folder; ⌘+ stays enabled at the top of the Rows steps.</li>
 </ul>
 <h3>Panes, launch and tooling</h3>
 <ul>
@@ -204,7 +212,7 @@ tr:last-child td{border-bottom:none}
 <ul>
   <li>A RAW shows its embedded JPEG at once, then the RAW rendered by Core Image in its place. A camera macOS doesn't know shows the JPEG found in the file, labelled "Not supported by macOS". Gain maps and ProRAW show with the display's extra brightness.</li>
   <li>Pictures above 50 MP are made only for the part on screen, at the screen's share of their pixels. A 144 MP JPEG at 100% now takes 0.3 s and 250 MB instead of 3.4 s and 1.2 GB.</li>
-  <li>Files on either side are made ahead, under a share of memory. <b>Use more memory, disk and processor for speed</b> (Settings → General) chooses Standard or More.</li>
+  <li>Files on either side are made ahead, under a share of memory. <b>Use more memory, disk and processor for speed</b> (Settings → General) chooses Standard (three ahead with their RAWs rendered, one behind) or More (six ahead, all rendered, two behind, and the part made at full size of the file before kept).</li>
 </ul>
 </section>
 
@@ -225,7 +233,7 @@ tr:last-child td{border-bottom:none}
 <section id="sidecars">
 <h2>Sidecar files</h2>
 <ul>
-  <li><b>View ▸ Sidecar Files</b>: Show as Files (the default) or Fold into Pictures, plus a two-segment toggle in the status bar beside Grid/Rows. Folding applies <b>only in the Previews view</b>: Icons, List and Compact List always show every file.</li>
+  <li><b>View ▸ Sidecar Files</b>: Show as Files (the default) or Fold into Pictures, also in the status bar's options menu. Folding applies <b>only in the Previews view</b>: Icons, List and Compact List always show every file.</li>
   <li>Folded, sidecars (<code>.xmp</code>, <code>.aae</code>, <code>.thm</code>, <code>.lrv</code>, <code>.dop</code>, <code>.pp3</code>, <code>.on1</code>, <code>.cos</code>, and <code>.srt</code> beside a video) leave the view, the viewer's steps and the filmstrip. Each picture with one shows a small "XMP" mark bottom right, and the status bar says "8 items · 3 with sidecars".</li>
   <li>Folded, writes carry sidecars: copy, move, drop, paste, duplicate, compress, Trash (one Undo) and rename (<code>IMG.xmp</code> → <code>Trip.xmp</code>, <code>IMG.ARW.xmp</code> → <code>Trip.ARW.xmp</code>). A sidecar shared by a RAW and its JPEG travels with either, and goes to the Trash only with the last of them.</li>
   <li>Matching uses names only, in one pass off the main thread, compared the way the disk compares names (case, accents). A sidecar with no picture of its name stays an item.</li>
@@ -310,6 +318,14 @@ tr:last-child td{border-bottom:none}
 <script>
 (function(){
   var groups=[
+    ["Since landing",[
+      "Previews: the status bar's one options button: Layout, Captions and Sidecar Files under headings",
+      "In a folder with no sidecars: Sidecar Files is there, dimmed",
+      "Copy 5 pictures with their 5 folded sidecars and paste: the report says 10 files",
+      "Standard: step through RAWs quickly; the next three land on the RAW rendered",
+      "Tag a picture in the viewer: its dot and name appear after the file name at once",
+      "Give a viewer tag key + in Settings (⇧=), then press ⇧= in the viewer: it tags"
+    ]],
     ["Latest: opening files",[
       "Settings → Files → Opening Files: the grid with Double-click and Return for the file views and Previews",
       "Icons view: double-click a picture opens it in its app; Previews: double-click shows it in the viewer",
@@ -338,8 +354,7 @@ tr:last-child td{border-bottom:none}
       "Grid: click above a wide picture in its square, and beside a short name: nothing is selected",
       "Drag a box over the empty room above a picture: it selects nothing",
       "The toolbar's view button in Previews: Layout, Captions, Sidecar Files and the size under the views",
-      "Narrow the window: sidecars, captions, layout and the slider give way in order; nothing overlaps the path",
-      "The layout button is one button; the sidecar button looks pressed while folded",
+      "Narrow the window: the options and then the slider give way; nothing overlaps the path",
       "View ▸ Layout ▸ Switch Layout; give it a key in Settings → Shortcuts",
       "Click the status bar's slider or buttons, then use the arrow keys: the list still has the keyboard",
       "⌘+ / ⌘− several times, then arrows: the list still has the keyboard",

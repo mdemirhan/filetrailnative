@@ -271,10 +271,15 @@ extension MainWindowController {
         }
     }
 
-    /// The tags of the file at `path`, as its folder's listing has them.
+    /// The tags of the file at `path`, as the list it is in knows them now: the viewer's own pane's, or the list beside
+    /// it that a following viewer shows a file of.
     private func tags(of path: String, in pane: BrowserPane) -> (colors: [FinderTagColor], names: [String]) {
-        guard let entry = pane.content.listedEntry(at: path) else { return ([], []) }
-        return (entry.tagColors ?? [], entry.tagNames ?? [])
+        ([pane] + panes.filter { $0 !== pane }).lazy.compactMap { $0.content.tagsNow(at: path) }.first ?? ([], [])
+    }
+
+    /// Tags were read again in a pane: every viewer's bar says its file's as they are now.
+    func viewersTagsRead() {
+        for pane in panes { pane.viewer?.refreshChrome() }
     }
 
     /// Back, Forward or a jump in the history to a file: its folder, then the file in place of it. A file shown in

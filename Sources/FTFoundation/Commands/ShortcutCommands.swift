@@ -60,9 +60,12 @@ public struct ResolvedShortcuts: Sendable, Equatable {
         commandByShortcut[pressed] ?? commandByShortcut[Shortcuts.plusForShiftEquals(pressed)]
     }
 
-    /// The command of a key pressed while the viewer has the keyboard: one of the viewer's own keys, or any other.
+    /// The command of a key pressed while the viewer has the keyboard: one of the viewer's own keys, or any other. ⇧=
+    /// pressed is the + one of them has, as Settings records it, when nothing has ⇧= itself.
     public func viewerCommand(pressed: String) -> ShortcutCommandID? {
-        viewerCommandByShortcut[pressed] ?? command(pressed: pressed)
+        let plus = Shortcuts.plusForShiftEquals(pressed)
+        return viewerCommandByShortcut[pressed] ?? commandByShortcut[pressed] ?? viewerCommandByShortcut[plus]
+            ?? commandByShortcut[plus]
     }
 }
 

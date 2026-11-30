@@ -111,6 +111,12 @@ struct TagKeysTests {
         #expect(resolved.command(pressed: "Option+P") == .viewerTagKey2)
         #expect(resolved.viewerCommand(pressed: "Option+7") == nil)
         #expect(ShortcutCommands.sanitizeOverrides(.object(["tagKey7": .array([.string("Option+7")])])).isEmpty)
+
+        // + on its own, which Settings records from ⇧=, is what ⇧= pressed runs, as ⌘⇧= runs ⌘+'s command.
+        let plus = ShortcutCommands.resolve(["viewerTagKey3": ["+"]])
+        #expect(plus.viewerCommand(pressed: "Plus") == .viewerTagKey3)
+        #expect(plus.viewerCommand(pressed: "Shift+=") == .viewerTagKey3)
+        #expect(plus.viewerCommand(pressed: "=") == nil)
     }
 
     // ⌥ and a letter or a digit is enough of a key for a tag key, not for another command; a key on its own, or with ⇧

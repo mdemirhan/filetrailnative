@@ -147,6 +147,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onDetailsChanged: (() -> Void)?
     /// This window changed the tags of some items (`tagsChanged`).
     var onTagsChanged: (() -> Void)?
+    /// Tags were read for some items: what `tagsNow` says may have changed.
+    var onTagsRead: (() -> Void)?
     /// A List header asked for the search results to be ordered by a column.
     var onSearchSort: ((SearchResultsSortByPreference) -> Void)?
     var onSearchSortSet: ((SearchResultsSortByPreference, SortDirectionPreference) -> Void)?
@@ -2239,6 +2241,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return entry.tagColors ?? tags[entry.path].map(FinderTags.colors(of:)) ?? []
     }
 
+    /// The tags of the item listed at `path` as the pane knows them now, colors and names, as `tagColors(for:)` says;
+    /// nil for an item it doesn't list.
+    func tagsNow(at path: String) -> (colors: [FinderTagColor], names: [String])? {
+        guard let entry = listedEntry(at: path) else { return nil }
+        if let read = tags.current(entry.path) { return (FinderTags.colors(of: read), read.map(\.name)) }
+        let read = tags[entry.path]
+        return (
+            entry.tagColors ?? read.map(FinderTags.colors(of:)) ?? [], entry.tagNames ?? read?.map(\.name) ?? []
+        )
+    }
+
     func dateTaken(of entry: DirectoryEntry) -> Date? {
         if let taken = entry.listedDateTakenAt { return taken }
         let created = ListCellText.createdAt(entry, details[entry.path])
@@ -2323,6 +2336,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             else { return }
             self.tagsRead(colors)
             self.pane?.refresh(paths: Set(wanted.lazy.map(DiskPath.init)))
+            self.onTagsRead?()
             if !readAgain.isEmpty { self.requestTags(for: readAgain) }
         }
     }

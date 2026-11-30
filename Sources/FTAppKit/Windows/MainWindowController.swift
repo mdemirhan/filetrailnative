@@ -1504,6 +1504,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             self.group?.tabChanged(self)
         }
         content.onNeedsTagNames = { [weak pane] in pane?.readAgain() }
+        // A viewer's bar says its file's tags as they are read.
+        content.onTagsRead = { [weak self] in self?.viewersTagsRead() }
         // The chip switches the view on screen and its filter, and makes its mode the one new views start with.
         content.onToggleFilterMode = { [weak self, weak pane] in
             guard let self, let pane else { return }

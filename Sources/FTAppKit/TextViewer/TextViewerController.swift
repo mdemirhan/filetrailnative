@@ -150,6 +150,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private var themeObservation: AppearanceModel.Observation?
 
     private let header = ViewerHeaderView()
+    /// The tags the bar shows after the file's name, as they read.
+    var tagsShown: String { header.tagsShown }
     private let body = ViewerBodyView()
     private let conflictBar = ViewerConflictBar()
     let scrollView = NSScrollView()
@@ -1796,6 +1798,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // In Compare, the candidate: the file the arrows step, whose place among the folder's files the bar says; each
         // panel says which is the select.
         let name = comparePath.map(NodePath.basename) ?? fileName ?? (mode == .following ? "Nothing selected" : "")
+        // The tags of the file named: the candidate's in Compare, whose panels each say their own.
+        let tags = (comparePath ?? path).map(tagsOf) ?? (colors: [], names: [])
         shownCanFollow = canFollow()
         header.update(
             ViewerHeaderView.State(
@@ -1817,7 +1821,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                     ? ViewerHeaderView.Tool(enabled: filmstripApplies, on: settings.pictureTools.filmstrip) : nil,
                 showsNextAfterTagKey: showsNextAfterTagKey, opensInEditor: opensInEditor,
                 rawFiles: settings.rawFiles, background: pictureBackground, zoomPercent: zoomPercent,
-                canFollow: shownCanFollow))
+                canFollow: shownCanFollow, tags: tags.colors, tagNames: tags.names))
         refreshFooter()
         onStateChange()
         view.needsLayout = true
