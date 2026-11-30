@@ -127,8 +127,8 @@ final class PreviewFactsReading {
             var paused = false
             /// Whether the list is still to be looked up on disk before any file of it is read.
             var toLookUp = false
-            /// The readers reading a file now, and since when.
-            var busy: [Int: ContinuousClock.Instant] = [:]
+            /// The readers reading a file now: which, and since when.
+            var busy: [Int: (since: ContinuousClock.Instant, key: DiskPath)] = [:]
             /// What was read and not yet told, of this list.
             var read: [(Wanted, PreviewFacts.Found)] = []
         }
@@ -185,8 +185,16 @@ final class PreviewFactsReading {
             }
         }
 
-        func setBusy(_ reader: Int, _ since: ContinuousClock.Instant?) {
-            state.withLock { $0.busy[reader] = since }
+        func setBusy(_ reader: Int, _ file: (since: ContinuousClock.Instant, key: DiskPath)?) {
+            state.withLock { $0.busy[reader] = file }
+        }
+
+        /// The files being read for longer than `limit`.
+        func stuck(longerThan limit: Duration) -> Set<DiskPath> {
+            state.withLock { state in
+                let now = ContinuousClock.now
+                return Set(state.busy.values.filter { now - $0.since > limit }.map(\.key))
+            }
         }
 
         /// What a reader found of a file of `generation`, kept until it is told.
@@ -210,8 +218,13 @@ final class PreviewFactsReading {
         func allStuck(longerThan limit: Duration, readers: Int) -> Bool {
             state.withLock { state in
                 let now = ContinuousClock.now
-                return state.busy.count >= readers && state.busy.values.allSatisfy { now - $0 > limit }
+                return state.busy.count >= readers && state.busy.values.allSatisfy { now - $0.since > limit }
             }
+        }
+
+        /// Whether files to read first wait: those in view, which rows wait for.
+        func firstWait() -> Bool {
+            state.withLock { $0.nextFirst < $0.first.count }
         }
 
         /// Whether `generation` has files left to read and may read them now.
@@ -239,8 +252,9 @@ final class PreviewFactsReading {
     /// shapes are read.
     nonisolated static let firstBatchTime: Duration = .milliseconds(16)
     /// How long a file may hold a reader before another goes on with the rest of the list (a disk or a share that
-    /// stopped answering holds the first alone), and how many read at most.
-    var stuckAfter: Duration = .milliseconds(500)
+    /// stopped answering holds the first alone): sooner than a row gives up waiting for a file (`lateAfter`), so the
+    /// files behind one stuck are read in time. And how many read at most.
+    var stuckAfter: Duration = .milliseconds(300)
     static let mostReaders = 4
 
     init(
@@ -257,6 +271,9 @@ final class PreviewFactsReading {
     var isReading: Bool { !tasks.isEmpty }
     /// How many read at once now, for a test.
     var readers: Int { tasks.count }
+
+    /// The files whose reads have taken longer than `limit` so far: a disk or a share slow to answer for them.
+    func stuckFiles(longerThan limit: Duration) -> Set<DiskPath> { queue.stuck(longerThan: limit) }
     /// Where the reading is, and how many batches it told: for a test that waited too long to say where it stopped.
     private(set) var stage = "not started"
     private var batchesTold = 0
@@ -362,7 +379,9 @@ final class PreviewFactsReading {
             }
             while true {
                 self?.stage = "waiting for a batch"
-                await BlockingWork.run(qos: .utility) {
+                // The files in view at the pictures' priority, as their rows wait for them: a disk read at a lower one
+                // waits behind the pictures'. The rest of the folder at a low one.
+                await BlockingWork.run(qos: queue.firstWait() ? .userInitiated : .utility) {
                     Self.readBatch(queue: queue, generation: generation, reader: number, read: read)
                 }
                 guard let self, queue.generation == generation else { return }
@@ -377,10 +396,10 @@ final class PreviewFactsReading {
         }
     }
 
-    /// While it reads, looks every quarter of a second whether one file holds every reader: then another goes on.
+    /// While it reads, looks every tenth of a second whether one file holds every reader: then another goes on.
     private func watchForStuckReads() {
         let generation = queue.generation
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, !self.tasks.isEmpty, self.queue.generation == generation else { return }
                 if self.queue.allStuck(longerThan: self.stuckAfter, readers: self.tasks.count) {
@@ -425,7 +444,7 @@ final class PreviewFactsReading {
         var firstSince: ContinuousClock.Instant?
         while let next = queue.take(generation) {
             if next.first, firstSince == nil { firstSince = .now }
-            queue.setBusy(reader, .now)
+            queue.setBusy(reader, (.now, next.wanted.key))
             let found = read(next.wanted.path)
             queue.setBusy(reader, nil)
             queue.found(next.wanted, found, generation)

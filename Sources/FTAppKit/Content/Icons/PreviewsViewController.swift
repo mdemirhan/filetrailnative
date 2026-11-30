@@ -325,11 +325,10 @@ final class PreviewsViewController: IconViewController {
     /// Whether this listing's rows wait for their shapes: until the pane goes past the rows waiting (a jump deep into a
     /// folder never seen), when they show laid out with the shapes known and move as the rest come, as they did.
     private var settles = true
-    /// The first item waiting on screen, and since when it is the first: the row waits for it `lateAfter` at most.
-    private var front: (item: Int, since: TimeInterval)?
     private var frontWatched = false
-    /// How long the first row waiting on screen waits for a shape before it shows without it: the file is late, its
-    /// place a square, and its shape, once it comes, changes its own row alone (`PreviewPlaces.settleLate`).
+    /// How long a file's read may take before the first row waiting on screen shows without its shape: the file is
+    /// late, its place a square, and its shape, once it comes, changes its own row alone (`PreviewPlaces.settleLate`).
+    /// A file not read yet isn't late: it is behind one that is, and another reader goes on to it (`stuckAfter`).
     static var lateAfter: TimeInterval = 0.5
     /// How long a row takes to move to take a late shape in.
     static var lateMoveDuration: TimeInterval = 0.2
@@ -353,7 +352,6 @@ final class PreviewsViewController: IconViewController {
     private func startSettling(_ waits: IndexSet) {
         waiting = waits
         settles = true
-        front = nil
         watchFront()
     }
 
@@ -372,8 +370,8 @@ final class PreviewsViewController: IconViewController {
         prefetchSoon()
     }
 
-    /// Every tenth of a second while rows wait: the first row waiting on screen stops waiting once its shapes are
-    /// `lateAfter` late, and a pane gone past the rows waiting stops waiting for them.
+    /// Every tenth of a second while rows wait: the first row waiting on screen stops waiting for the files whose reads
+    /// have taken `lateAfter`, and a pane gone past the rows waiting stops waiting for them.
     private func watchFront() {
         guard !frontWatched, isSettling else { return }
         frontWatched = true
@@ -389,36 +387,25 @@ final class PreviewsViewController: IconViewController {
 
     private func checkFront() {
         stopSettlingIfPassed()
-        guard isSettling else {
-            front = nil
-            return
-        }
+        guard isSettling else { return }
         let end = shownEnd
         let clip = scroll.contentView.bounds
         // Below the screen nothing waits on it: it is read before it comes into view.
         guard view.window != nil, clip.height > 0, let place = places.place(ofItem: end), place.y < Double(clip.maxY)
-        else {
-            front = nil
-            return
-        }
-        let now = ProcessInfo.processInfo.systemUptime
-        guard let front, front.item == end else {
-            self.front = (end, now)
-            return
-        }
-        if now - front.since >= Self.lateAfter { giveUp(at: end) }
+        else { return }
+        let slow = factsReading.stuckFiles(longerThan: .milliseconds(Int(Self.lateAfter * 1000)))
+        if !slow.isEmpty { giveUp(at: end, slow: slow) }
     }
 
-    /// The first row waiting stops waiting: the shapes of its pictures, and of the picture after it, that haven't come
-    /// are late. It shows with those as squares, and the rows after it go on waiting for their own.
-    private func giveUp(at end: Int) {
+    /// The first row waiting stops waiting for the files of `slow` among its pictures and the picture after it: they
+    /// are late, and show as squares. The rows after it go on waiting for their own.
+    private func giveUp(at end: Int, slow: Set<DiskPath>) {
         guard let number = places.row(ofItem: end) else { return }
         let row = places.rows[number]
-        let late = waiting.filter { $0 >= end && $0 <= row.items.upperBound }
+        let late = waiting.filter { $0 >= end && $0 <= row.items.upperBound && slow.contains(keys[$0]) }
         guard !late.isEmpty else { return }
         let before = shownEnd
         waiting.subtract(IndexSet(late))
-        front = nil
         showSettledRows(after: before)
     }
 
@@ -431,7 +418,6 @@ final class PreviewsViewController: IconViewController {
         guard clip.height > 0, place.y + place.height < Double(clip.minY) else { return }
         settles = false
         waiting = []
-        front = nil
         gridLayout.invalidateLayout()
         placeItems()
         prefetchSoon()

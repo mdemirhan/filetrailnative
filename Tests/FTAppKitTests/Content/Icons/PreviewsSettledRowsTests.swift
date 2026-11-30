@@ -139,8 +139,8 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A file whose shape doesn't come within the wait shows as a square, its row shown with it, and the rows after
-        // go on as theirs come. When it comes, narrower, it takes its width and the rest of its row slides left; the
+        // A file whose read takes longer than the wait shows as a square, its row shown with it, and the rows after
+        // go on as theirs come; the files behind it in the list aren't late, as another reader goes on to them. When it comes, narrower, it takes its width and the rest of its row slides left; the
         // other rows don't move.
         @Test func aLateFileShowsAsASquareAndTakesItsShapeInItsRowAlone() async throws {
             let wait = PreviewsViewController.lateAfter
@@ -162,6 +162,10 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !previews.isSettling })
             #expect(previews.shownEnd == 16 && shown(probe).contains(names[1]))
             let laidOut = previews.places
+            // Only the file whose read is slow is late: those behind it in the list, read by another reader, show
+            // laid out by their shapes.
+            #expect((0..<16).filter { $0 != 1 }.allSatisfy { laidOut.aspect(ofItem: $0) != nil })
+            #expect(laidOut.aspect(ofItem: 1) == nil)
             let row = try #require(laidOut.row(ofItem: 1))
             let items = laidOut.rows[row].items
             let square = try #require(laidOut.place(ofItem: 1))

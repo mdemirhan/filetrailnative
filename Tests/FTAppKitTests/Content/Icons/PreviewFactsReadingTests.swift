@@ -251,8 +251,11 @@ import Testing
         reading.stuckAfter = .milliseconds(150)
         reads.hold("/f/b.jpg")
         reading.read(wanted(["a.jpg", "b.jpg", "c.jpg", "d.jpg"]))
-        // The file read before the stuck one is told, and the files after it are read by another reader.
+        // The file read before the stuck one is told, and the files after it are read by another reader; the stuck
+        // one is the file whose read is slow.
         #expect(await waitUntil { Set(told.all) == ["a.jpg", "c.jpg", "d.jpg"] })
+        let b = ContentModelTests.entry("b.jpg")
+        #expect(reading.stuckFiles(longerThan: .milliseconds(100)) == [DiskPath(b.path)])
         #expect(!reads.read.isEmpty && reading.isReading)
         reads.letGo()
         #expect(await waitUntil { !reading.isReading })
