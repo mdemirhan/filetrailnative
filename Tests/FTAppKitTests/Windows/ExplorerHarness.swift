@@ -166,14 +166,26 @@ final class ExplorerHarness {
 
 /// Waits by the clock, as a busy Mac can spend seconds on one read: the time only matters to a test that is failing, and
 /// that one says where it gave up.
+///
+/// The clock counts the wait's own turns, each at most a few steps: in a full run a thousand tests share the main actor,
+/// a step of 25 ms can come back a second late, and the work waited for waits its turn on the same main actor, so a wait
+/// by the wall clock gave up with the work's answer queued right behind it (`PreviewFactsReadingTests`, 2026-11-30). A
+/// wait still gives up after four times `timeout` by the wall clock, so a hang ends.
 @MainActor
 func waitUntil(
     timeout: Duration = .seconds(30), sourceLocation: SourceLocation = #_sourceLocation, _ condition: () -> Bool
 ) async -> Bool {
-    let deadline = ContinuousClock.now + timeout
-    while ContinuousClock.now < deadline {
+    let step = Duration.milliseconds(25)
+    let start = ContinuousClock.now
+    let hardDeadline = start + timeout * 4
+    var counted = Duration.zero
+    var last = start
+    while counted < timeout, ContinuousClock.now < hardDeadline {
         if condition() { return true }
-        try? await Task.sleep(for: .milliseconds(25))
+        try? await Task.sleep(for: step)
+        let now = ContinuousClock.now
+        counted += min(now - last, step * 4)
+        last = now
     }
     if condition() { return true }
     FileHandle.standardError.write(

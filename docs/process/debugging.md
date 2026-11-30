@@ -15,9 +15,10 @@ Look once and find the cause:
 - A test process that ends with no "Test run with" summary fails the run, and `scripts/ci.sh` names it: if it exited, the calls that ended it are in `bundles/<bundle>.exit.txt` (written as it exits by `tools/silent-alerts`, which every test process loads; `FILETRAIL_EXIT_LOG=<file>` by hand).
   One exited at 0 six seconds in on 2026-11-29, in the middle of the app bundle's tests, with its main thread just past an AppKit `sendAction:`: `NSApp.terminate` with no delegate exits so.
   The cause wasn't found from the logs alone, which is why the exit's calls are now kept.
-- Open now: `PreviewFactsReadingTests.aListIsReadInOrderAndToldInBatches` waited 30 s once in a full run (2026-11-30): 571 of 600 files read and told, then nothing, and its wait sample had 32 threads, all idle, none reading, so the next batch was neither running nor stuck in a read.
-  It didn't come back in 30 runs of its suite alone with every core kept busy, so it needs the rest of the app bundle's tests beside it.
-  Its wait now says where the reading stood (`PreviewFactsReading.state`: the stage, the batches told, the list's place) and how many pieces of work ran and waited in each of `BlockingWork`'s lanes (`BlockingWork.counts`): the next failure says whether the batch waited for a lane or for the main actor.
+- A wait in a full run that gives up with the work it waited for done but for its last step on the main actor is the main actor kept busy, not the work.
+  `PreviewFactsReadingTests.aListIsReadInOrderAndToldInBatches` and `LatestReadTests.askingAgainReplacesWhatWaits` gave up so (2026-11-30): the reading had told 577 of 601 files, its next batch read and handed back (`BlockingWork`'s lanes empty), waiting only for the main actor, whose thread the stall sample showed busy with other tests' layouts the whole run (the app bundle's plain process runs about a thousand tests at once, most on the main actor).
+  A reading of 600 files needs some 25 turns there, each behind everything queued; the wait's own steps of 25 ms came back a second late, and once the wall clock's 30 s were gone it looked once more and gave up, the batch's answer queued right behind it.
+  `waitUntil` now counts its own turns (a late one as a few steps) and gives up only after four times its time by the wall clock; the reading's wait says where it stood (`PreviewFactsReading.state`, `BlockingWork.counts`) if it ever stops short again.
 - A full run of more than about a minute, with nothing else running, means something is wrong.
 - Only one test run goes on at a time on one Mac;
   several at once stall each other.
