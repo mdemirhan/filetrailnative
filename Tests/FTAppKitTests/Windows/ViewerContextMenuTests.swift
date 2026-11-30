@@ -104,7 +104,7 @@ extension ExplorerWindowlessTests {
             #expect(pasteboard.string(forType: .string) == b)
 
             // Move to Trash on the file shown goes on to the next file, as ⌘⌫ does.
-            try choose("Move to Trash", in: try #require(viewer.filmstrip.onMenu(1)))
+            try choose("Move to Trash", in: viewer.filmstrip.onMenu(1))
             #expect(await waitUntil { viewer.path == c })
             #expect(await waitUntil { !FileManager.default.fileExists(atPath: b) && !tab.isWriteLocked })
             #expect(tab.activePane.viewer === viewer && viewer.gone == nil)
@@ -145,7 +145,7 @@ extension ExplorerWindowlessTests {
             try choose("Rotate Right", in: menu)
             #expect(viewer.imageView.rotation == PictureRotation(quarters: 1))
 
-            try choose("Reveal in Folder", in: try #require(viewer.fileContextMenu()))
+            try choose("Reveal in Folder", in: viewer.fileContextMenu())
             #expect(await waitUntil { tab.activePane.viewer == nil })
             #expect(tab.activePane.content.selection.paths == [a])
         }

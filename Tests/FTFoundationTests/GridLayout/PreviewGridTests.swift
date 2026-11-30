@@ -318,8 +318,8 @@ struct PreviewGridTests {
         }
         // Pictures that all fit in one row go by points.
         let few: [Double?] = [1.5, 1.5]
-        #expect(
-            PreviewPlaces.rowsSize(after: 160, bigger: true, aspects: few, width: 2000, sizes: 64...512, step: 8) == 168)
+        let next = PreviewPlaces.rowsSize(after: 160, bigger: true, aspects: few, width: 2000, sizes: 64...512, step: 8)
+        #expect(next == 168)
     }
 
     // MARK: Groups
