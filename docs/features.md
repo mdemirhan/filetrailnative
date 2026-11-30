@@ -188,6 +188,8 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   It's a step of Back and Forward, so Back returns to the folder with the file selected, and → and ← (or the viewer's bar) step to the next and previous file, whatever its kind.
 - **A card for what the viewer has nothing to show of**: an app, an installer, a disk image, an archive, a web link or an alias shows its icon, name, kind, size and date, a line of its own (an app's version, a web link's address, where an alias leads) and one button: Open, Open with Installer, Mount, Extract, Open in your browser or Show Original.
   Stepping never skips a file, and Open, at the top of the viewer's right-click menu, and ⌘O open the file shown.
+- **The viewer on several items**: select some files and press Space (or double-click one of them in Previews) to step through just those, "3 of 12 selected", the list's selection kept for when you go back.
+- **Double-click a picture in Previews** to show it in the viewer; Settings → Files → Opening Files sets what a double-click and Return do in each view, and ⌥-double-click does the other once.
 - **Open in Other Pane (⌥⌘↓ or ⌥⌘E)** on a file shows it in the other pane, which then follows the list as you move through it: text with colors, Markdown as it reads, pictures and other files as Quick Look shows them.
   It keeps following while you edit, and asks to save before it moves on.
   A tab view can keep it, and your tabs come back with it and the file it showed when File Trail opens again.
@@ -272,7 +274,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 - **Light and Dark**, following macOS or staying in the one you pick, with the accent color of System Settings or one you choose.
 - **The toolbar** is customized the way Finder's is: choose View ▸ Customize Toolbar, or right-click it, and drag buttons in, along or out.
 - **A long name in a menu** loses its middle, as in Finder's menus, so the menu keeps its width.
-- **Settings** cover the everyday choices: which app edits text files and which terminal opens, which apps come first in Open With, what Return does, whether a single click expands a folder in the tree, whether disk images and extracted archives open in a new window or a new tab, whether your tabs and last folder come back at launch, and File Trail's own text and icon sizes or Finder's.
+- **Settings** cover the everyday choices: which app edits text files and which terminal opens, which apps come first in Open With, what a double-click and Return do in the file views and in Previews (open, rename or show in the viewer), whether a single click expands a folder in the tree, whether disk images and extracted archives open in a new window or a new tab, whether your tabs and last folder come back at launch, and File Trail's own text and icon sizes or Finder's.
 
 ## With the rest of the Mac
 

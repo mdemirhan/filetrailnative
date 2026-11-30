@@ -33,12 +33,17 @@ extension MainWindowController {
 
     /// File ▸ Open in Viewer (⇧⌘E): the selected file in place of the active pane's folder, a step of its own in the
     /// pane's Back and Forward. Back, Esc and ⌘W return to the folder with the file selected.
-    func viewFile() {
-        guard let path = selectedViewableFile else { return }
+    /// Several items selected show as a set the viewer steps through (`viewSelection`). False when nothing could be
+    /// shown: no file selected, or a viewer there already.
+    @discardableResult
+    func viewFile() -> Bool {
         let pane = activePane
+        if pane.viewer == nil, pane.content.selection.paths.count > 1 { return viewSelection(in: pane, start: nil) }
+        guard let path = selectedViewableFile else { return false }
         pane.navigationHistory.record(path, mode: .push)
         openViewer(in: pane, mode: .inPlace, path: path, focus: true)
         paneChanged(.history, in: pane)
+        return true
     }
 
     /// Open in Viewer from a file's right-click menu: that file, selected first.
@@ -87,7 +92,8 @@ extension MainWindowController {
             pane.navigationHistory.record(next, mode: .replace)
             // The file first, whose picture is begun now; then the list under it, the files ahead and the bars.
             viewer.show(next, focus: true)
-            pane.content.select(paths: [next])
+            // Stepping through a selection of several leaves the list's selection as it is.
+            if viewer.selectionSet == nil { pane.content.select(paths: [next]) }
             updatePosition(of: viewer, in: pane, forward: forward)
             paneChanged(.history, in: pane)
         }
@@ -100,7 +106,7 @@ extension MainWindowController {
 
     /// Compare's candidate steps to `next`, which the list selects, so the tag keys act on it; no step of Back.
     private func showCandidate(_ next: String, in viewer: TextViewerController, of pane: BrowserPane, forward: Bool) {
-        pane.content.select(paths: [next])
+        if viewer.selectionSet == nil { pane.content.select(paths: [next]) }
         viewer.stepCompare(to: next)
         updatePosition(of: viewer, in: pane, forward: forward)
     }
@@ -114,8 +120,9 @@ extension MainWindowController {
     /// thousands as in one of ten.
     private func folderFiles(of pane: BrowserPane) -> ViewerFolderFiles {
         let list = pane.content.entries
-        if let kept = pane.viewer?.folderFiles, kept.isOf(list) { return kept }
-        let made = ViewerFolderFiles(list)
+        let set = pane.viewer?.selectionSet
+        if let kept = pane.viewer?.folderFiles, kept.isOf(list), kept.selectionSet === set { return kept }
+        let made = ViewerFolderFiles(list, only: set)
         pane.viewer?.folderFiles = made
         return made
     }
@@ -128,6 +135,7 @@ extension MainWindowController {
         let files = folder.files
         let index = (viewer.comparePath ?? viewer.path).flatMap { folder.place(of: $0) }
         viewer.position = index.map { ($0, files.count) }
+        viewer.positionIsOfSelection = viewer.selectionSet != nil
         guard viewer.mode == .inPlace else { return }
         // Ahead in the direction the last step went, and behind, as far as Settings → General says.
         let memory = preferences.memoryForSpeed
@@ -200,7 +208,9 @@ extension MainWindowController {
     private func compare(_ begins: Bool, in viewer: TextViewerController, of pane: BrowserPane) {
         guard let path = viewer.path else { return }
         guard begins else {
-            if pane.content.listedEntry(at: path) != nil { pane.content.select(paths: [path]) }
+            if viewer.selectionSet == nil, pane.content.listedEntry(at: path) != nil {
+                pane.content.select(paths: [path])
+            }
             updatePosition(of: viewer, in: pane)
             return
         }
@@ -211,7 +221,7 @@ extension MainWindowController {
         let index = folder.place(of: path, amongPictures: true) ?? -1
         let candidate = pictures[index + 1 < pictures.count ? index + 1 : index - 1]
         viewer.beginCompare(candidate: candidate)
-        pane.content.select(paths: [candidate])
+        if viewer.selectionSet == nil { pane.content.select(paths: [candidate]) }
         updatePosition(of: viewer, in: pane)
     }
 
@@ -250,7 +260,7 @@ extension MainWindowController {
                 // The next file, or the one before from the last.
                 if let index = folder.place(of: target), files.count > 1 {
                     let next = files[index + 1 < files.count ? index + 1 : index - 1]
-                    pane.content.select(paths: [next])
+                    if viewer.selectionSet == nil { pane.content.select(paths: [next]) }
                     pane.navigationHistory.record(next, mode: .replace)
                     viewer.show(next, focus: true)
                     self.updatePosition(of: viewer, in: pane)
@@ -569,6 +579,7 @@ extension MainWindowController {
         if wasInPlace, let pane = panes.first(where: { $0.viewer === viewer }) {
             leaveHistoryStep(of: viewer, in: pane)
             viewer.position = nil
+            viewer.selectionSet = nil
         }
         viewer.mode = .following
         if let source = followedPane, !Self.isShown(leadPath(of: source), in: viewer) {
@@ -635,10 +646,12 @@ extension MainWindowController {
     // MARK: Making and closing
 
     @discardableResult
-    private func openViewer(
-        in pane: BrowserPane, mode: TextViewerController.Mode, path: String?, focus: Bool, heading: String? = nil
+    func openViewer(
+        in pane: BrowserPane, mode: TextViewerController.Mode, path: String?, focus: Bool, heading: String? = nil,
+        selectionSet: ViewerSelectionSet? = nil
     ) -> TextViewerController {
         let viewer = makeViewer(in: pane, mode: mode)
+        viewer.selectionSet = selectionSet
         // The list it covers lets go of the keyboard: the viewer has it while the file is read.
         if focus { window?.makeFirstResponder(viewer.view) }
         viewer.show(path, focus: focus, heading: heading)
@@ -793,7 +806,12 @@ extension MainWindowController {
             }
             paneChanged(.history, in: pane)
         }
-        if pane.content.listedEntry(at: path) != nil { pane.content.select(paths: [path]) }
+        // Several items stepped through come back selected as they were, the last file shown leading.
+        if let set = viewer.selectionSet {
+            pane.content.restoreSelection(set.selection, lead: path)
+        } else if pane.content.listedEntry(at: path) != nil {
+            pane.content.select(paths: [path])
+        }
     }
 
     /// Whether every pane's file may be left: each with edits asks in turn.
@@ -1090,9 +1108,14 @@ final class ViewerFolderFiles {
     private var lastFile: Int?
     private var lastPicture: Int?
 
-    init(_ list: [DirectoryEntry]) {
+    /// The selection of several items they were worked out for, whose files alone are stepped through; nil for the
+    /// folder's.
+    let selectionSet: ViewerSelectionSet?
+
+    init(_ list: [DirectoryEntry], only set: ViewerSelectionSet? = nil) {
         self.list = list
-        entries = list.filter { $0.kind.isViewableFile || $0.kind == .alias }
+        selectionSet = set
+        entries = list.filter { ($0.kind.isViewableFile || $0.kind == .alias) && set?.contains($0.path) != false }
         files = entries.map(\.path)
     }
 

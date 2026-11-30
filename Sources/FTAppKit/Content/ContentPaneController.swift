@@ -93,6 +93,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var loaders: ContentLoaders
     /// Open the entries; `true` for a folder to open in a new tab.
     var onActivate: (([DirectoryEntry], Bool) -> Void)?
+    /// A double-click: the items it acts on (the selection it was made in), the one double-clicked, and whether ⌘
+    /// (a new tab) and ⌥ (the other choice of Settings) were held.
+    var onDoubleClick:
+        ((_ entries: [DirectoryEntry], _ clicked: DirectoryEntry, _ newTab: Bool, _ option: Bool) -> Void)?
+    /// The selection a click narrowed to one item, kept until the next click begins: a double-click on that item acts
+    /// on them all.
+    private var narrowedFrom: (path: DiskPath, selection: ContentSelection)?
     var onSortRequested: ((SortByPreference) -> Void)?
     var onSortSetFromOutside: ((SortByPreference, Bool) -> Void)?
     var onSelectionChanged: ((ContentSelection) -> Void)?
@@ -1592,6 +1599,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         pane?.syncSelection()
     }
 
+    /// `selection` back as it was, what has left the list since left out, `lead` leading when it is still selected:
+    /// the items a viewer stepped through, its last file leading, or those a double-click's first click narrowed.
+    func restoreSelection(_ selection: ContentSelection, lead: String?) {
+        applyPendingFilter()
+        var next = selection.sanitized(entryPaths: entryPaths)
+        if let lead, next.paths.contains(where: { DiskPath($0) == DiskPath(lead) }) { next.leadPath = lead }
+        for path in next.paths where position(of: path) == nil { showHidden(path) }
+        setSelection(next, notify: true)
+        pane?.syncSelection()
+    }
+
     /// The pane reports a selection from a click, a key or the marquee: the lead is brought into view when it changes.
     func selectionChanged(_ selection: ContentSelection) {
         restoredScroll = nil
@@ -1879,6 +1897,31 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     func activate(_ entries: [DirectoryEntry], newTab: Bool) {
         onActivate?(entries, newTab)
+    }
+
+    func doubleClicked(_ entry: DirectoryEntry, newTab: Bool, option: Bool) {
+        var entries = [entry]
+        // The first click narrowed a selection of several to this item: they come back, the item leading, and the
+        // double-click acts on them all.
+        if let narrowed = narrowedFrom, narrowed.path == DiskPath(entry.path), !newTab {
+            narrowedFrom = nil
+            let kept = narrowed.selection.paths.compactMap { rowsByPath[DiskPath($0)] }
+            if kept.count > 1 {
+                entries = kept
+                restoreSelection(narrowed.selection, lead: entry.path)
+            }
+        }
+        guard let onDoubleClick else { return activate([entry], newTab: newTab) }
+        onDoubleClick(entries, entry, newTab, option)
+    }
+
+    func narrowSelection(to entry: DirectoryEntry) {
+        narrowedFrom = (DiskPath(entry.path), selection)
+        selectionChanged(.single(entry.path))
+    }
+
+    func clickBegan() {
+        narrowedFrom = nil
     }
 
     func requestSort(_ sortBy: SortByPreference) {

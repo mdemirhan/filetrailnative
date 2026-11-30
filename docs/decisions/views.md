@@ -592,9 +592,19 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **Space opens the selected file in the viewer, as ⇧⌘E does** (the owner, 2026-11-23), in place of the folder;
     ⌘Y is Quick Look.
     The viewer shows what Quick Look shows and more (it draws a Word document, a presentation or a movie the system can't play with Quick Look's own preview), with the keyboard, the page keys, zoom and Back;
-    Quick Look of a folder or of several items, what the viewer doesn't open, shows little more than their icons, so on those Space beeps, as ⌘E does, and Quick Look isn't its fallback (the owner).
+    Quick Look of a folder shows little more than its icon, so on folders alone Space beeps, as ⇧⌘E does, and Quick Look isn't its fallback (the owner).
+    Several items selected show in the viewer as a set (below).
     Settings → Shortcuts can give Space back to Quick Look, and no other command can have it.
     Replaced Space as Quick Look, as in Finder, which this app kept until then.
+  - **The viewer on several items steps through them as a set** (the owner, 2026-11-30).
+    Space, ⇧⌘E, Return and a double-click set to Show in Viewer, on one of several selected items, open the viewer on the selected files, in place of the folder:
+    it opens on the first selected file in the list's order (for a double-click, the one double-clicked);
+    → and ← step through the selected files only, the folders among them passed over and what the viewer doesn't show as cards, and stop at the ends;
+    the bar says "3 of 12 selected" in place of "3 of 400", and the filmstrip shows the selection alone.
+    **The list's selection doesn't change while the files are stepped through** (in one file's viewer the list selects the file shown); Esc, the ✕ and Back give the list back with the same items selected, the last file shown leading.
+    The tag keys tag the file shown, Show Next File After a Tag Key moves within the set, Compare's candidate steps within it, ⌘⌫ moves the file shown to the Trash and goes on within it, and ⌘O opens the file shown.
+    With no file among the selection (only folders) it beeps.
+    Replaced: Space beeping on several items.
   - **Highlighting is the app's own lexer**, a line at a time with a state carried between lines;
     no dependency.
   - **Code inside other text is colored as its own language** (2026-11-24): a `<script>` as JavaScript and a `<style>` as CSS, or as their `lang` or `type` names (`lang="ts"`, `type="application/ld+json"`), in HTML, Vue and Svelte;

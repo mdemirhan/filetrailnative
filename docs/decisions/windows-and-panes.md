@@ -173,10 +173,20 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   the second click of a double-click only opens or closes the folder's branch in the tree.
   With single-click expand on, the first click already does both, and the second does nothing more.
   A click on a path bar segment still waits 250 ms, as a double-click there edits the path.
-- **Double-click always opens.**
-  Edit is File ▸ Edit in… (⌘E) and the file's context menu.
-  Replaced a "Double-click a file to: Edit" setting, which sent zips, pictures and PDFs to the text editor too;
-  a saved value of it is ignored.
+- **Opening files: what a double-click and Return do is the app's, set apart for the file views and for Previews** (the owner, 2026-11-30).
+  Settings → Files → Opening Files is a small grid, its columns Icons, List, Compact List and Previews, its rows Double-click a file (Open with its app, or Show in Viewer) and Return (Rename, or Show in Viewer), and under it "Apps, folders, installers, disk images and scripts always open."
+  At first a double-click opens a file in its app in the file views and shows it in the viewer in Previews, as a view of pictures is for looking at them, and Return renames in both, as Finder's does.
+  The setting is the app's, not each pane's (the owner, 2026-11-30): how the app answers a key or a click is the same everywhere, as the keys are.
+  - **What isn't content always opens**: Show in Viewer sends a file to the viewer only where the viewer shows its content ("The viewer shows a file's content, or a card" in [views.md](views.md)); a folder or a browsable package goes in, an app launches, an installer, a disk image, an archive or a script opens, as Open does.
+    Rename is as before.
+  - **⌥-double-click makes the other choice once**, between the viewer and the file's app, for a file the viewer shows; what always opens opens.
+  - **A double-click on one of several selected items acts on them all**, as in Finder: Open with its app opens them all, Show in Viewer steps through them from the one double-clicked ("The viewer on several items" in [views.md](views.md)).
+    The first click of the double-click narrowed the selection to the item clicked, as a click does; the second gives the selection back, the item leading.
+    Replaced: a double-click acting on the item double-clicked alone.
+  - ⌘O, ⌘↓ and the right-click menu's Open always open, whatever the setting.
+  - **"Open" is no longer a choice of Return** (the owner took it back, 2026-11-30): a file saved with it reads as Show in Viewer, in both columns, which opens a folder, an app or what the viewer doesn't show as Open did, and shows the rest.
+  - Edit is File ▸ Edit in… (⌘E) and the file's context menu.
+  Replaced "Double-click always opens" (it replaced a "Double-click a file to: Edit" setting, which sent zips, pictures and PDFs to the text editor too, and a saved value of that is still ignored), and a Return key setting of Renames or Opens for every view.
 - **An item opened from another app waits for the items given before it for 3 seconds at most**, so a disk that doesn't answer holds up only its own item.
 
 ## The Info panel in a window of its own
@@ -252,7 +262,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   Edit keeps its clipboard items at the top level.
 - **A menu shows a key the window handles, and never takes it.**
   The menu bar takes only keys with ⌘ or ⌃ (`ApplicationMainMenu`), so an item may show F2, F5, F6 or ↩ while a text field or a dialog keeps them.
-  Rename shows ↩ while Return renames, as Help and the right-click menu do, and F2 while it opens.
+  Rename shows ↩ while Return renames in the view on screen (the menu bar follows the window in front, the right-click menu its pane), and F2 while Return shows the file in the viewer; Help and Settings → Shortcuts show ↩ while Return renames in any view, the hint saying where.
   The right-click View As and Sort By submenus show the keys View has.
 - **⌘⇧= is ⌘+** when a key is recorded or compared in Settings → Shortcuts, as most keyboards type + with Shift;
   not with ⌥, which types another character.

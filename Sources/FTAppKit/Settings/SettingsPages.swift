@@ -386,25 +386,23 @@ final class SettingsPageView: NSView {
 
     private func buildFiles() {
         let opening = section("Opening Files")
-        let returnKey = SettingsPopup(
-            label: "Return key",
-            options: [
-                .init(value: ReturnKeyAction.rename.rawValue, title: "Renames"), .init(value: "open", title: "Opens"),
-            ],
-            value: preferences.returnKeyAction.rawValue, theme: theme)
-        returnKey.onChange = { [weak self] raw in
-            guard let value = ReturnKeyAction(rawValue: raw) else { return }
-            self?.update { $0.returnKeyAction = value }
+        let grid = SettingsOpeningGrid(preferences: preferences, theme: theme)
+        for views in OpeningViews.allCases {
+            grid.doubleClick[views]?.onChange = { [weak self] raw in
+                guard let value = DoubleClickAction(rawValue: raw) else { return }
+                self?.update {
+                    if views == .previews { $0.previewsDoubleClickAction = value } else { $0.doubleClickAction = value }
+                }
+            }
+            grid.returnKey[views]?.onChange = { [weak self] raw in
+                guard let value = ReturnKeyAction(rawValue: raw) else { return }
+                self?.update {
+                    if views == .previews { $0.previewsReturnKeyAction = value } else { $0.returnKeyAction = value }
+                }
+            }
         }
-        let returnRow = row("Return key", " ", returnKey)
-        opening.card.add(returnRow)
-        onRefresh { preferences in
-            returnKey.update(options: returnKey.options, value: preferences.returnKeyAction.rawValue)
-            let display = ShortcutDisplay(
-                shortcuts: ShortcutCommands.resolve(preferences.shortcutOverrides),
-                returnKeyAction: preferences.returnKeyAction)
-            returnRow.setDescription(SettingsValues.returnKeyDescription(display))
-        }
+        opening.card.add(grid)
+        onRefresh { grid.update($0) }
         popup(
             opening, "Open disk images and archives in",
             "Where a mounted disk image opens, and where an extracted archive opens when it goes to a folder not on screen.",
@@ -534,7 +532,7 @@ final class SettingsPageView: NSView {
 
     private func buildShortcuts() {
         let view = ShortcutSettingsView(
-            overrides: preferences.shortcutOverrides, returnKeyAction: preferences.returnKeyAction,
+            overrides: preferences.shortcutOverrides, openingFiles: preferences,
             tagKeys: preferences.tagKeys,
             tagsInUse: host?.services.knownTags() ?? [], theme: theme)
         view.onChange = { [weak self] overrides in self?.update { $0.shortcutOverrides = overrides } }
@@ -543,7 +541,7 @@ final class SettingsPageView: NSView {
         shortcuts = view
         add(view)
         onRefresh {
-            view.update(overrides: $0.shortcutOverrides, returnKeyAction: $0.returnKeyAction, tagKeys: $0.tagKeys)
+            view.update(overrides: $0.shortcutOverrides, openingFiles: $0, tagKeys: $0.tagKeys)
         }
         // The tag keys' pickers list the tags in use, asked of Spotlight again each time the page is built.
         if let read = host?.services.tagsInUse {

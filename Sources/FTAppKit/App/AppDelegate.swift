@@ -382,7 +382,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 ?? ShortcutCommands.defaultBindings
         }
         menu.textEditorName = { [weak self] in self?.store?.preferences().defaultTextEditor.appName }
-        menu.returnKeyAction = { [weak self] in self?.store?.preferences().returnKeyAction ?? .rename }
+        menu.returnKeyAction = { [weak self] views in self?.store?.preferences().returnKeyAction(in: views) ?? .rename }
         menu.tabViews = { [weak self] in
             (self?.store?.preferences().tabViews ?? []).map { SavedViewMenuEntry(id: $0.id, name: $0.name) }
         }
@@ -426,7 +426,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         pageWindows.preferencesChanged(preferences, change)
         if change.keys.contains(.shortcutOverrides) || change.keys.contains(.defaultTextEditor)
             || change.keys.contains(.tabViews) || change.keys.contains(.windowViews)
-            || change.keys.contains(.returnKeyAction)
+            || change.keys.contains(.returnKeyAction) || change.keys.contains(.previewsReturnKeyAction)
         {
             mainMenu?.build()
         }

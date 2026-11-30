@@ -139,6 +139,14 @@ protocol ContentPaneHost: AnyObject {
     func selectionChanged(_ selection: ContentSelection)
     /// Open the entries (double-click, Return, ⌘O); `newTab` for ⌘-double-click on a folder.
     func activate(_ entries: [DirectoryEntry], newTab: Bool)
+    /// A double-click on `entry`, with ⌘ (`newTab`) or ⌥ (`option`) held: the window opens it, or shows it in the
+    /// viewer, as Settings says.
+    func doubleClicked(_ entry: DirectoryEntry, newTab: Bool, option: Bool)
+    /// A click narrows a selection of several to `entry`: a double-click that follows on it acts on them all, as in
+    /// Finder.
+    func narrowSelection(to entry: DirectoryEntry)
+    /// A press that begins a click of its own, not the second of a double-click.
+    func clickBegan()
     /// A header asked for the folder to be ordered by this column.
     func requestSort(_ sortBy: SortByPreference)
     /// The view's sort descriptor was set directly (a scenario's sort step): the folder is put in exactly this order.

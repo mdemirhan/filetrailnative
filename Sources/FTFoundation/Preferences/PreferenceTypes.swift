@@ -238,9 +238,47 @@ public enum DiskImageOpensIn: String, Codable, CaseIterable, Sendable, Hashable 
     case window, tab
 }
 
-/// Finder renames with Return; "open" keeps the older behavior of opening the selection.
+/// What Return does to the selected file in a view (Settings → Files → Opening Files): renames it, as Finder's
+/// Return does, or shows it in the viewer. A file saved with "open", Return's choice until 2026-11-30, reads as the
+/// viewer, which opens a folder, an app or what the viewer doesn't show as Open did.
 public enum ReturnKeyAction: String, Codable, CaseIterable, Sendable, Hashable {
-    case rename, open
+    case rename, viewer
+
+    public init?(rawValue: String) {
+        switch rawValue {
+        case "rename": self = .rename
+        case "viewer", "open": self = .viewer
+        default: return nil
+        }
+    }
+}
+
+/// What a double-click does to a file in a view (Settings → Files → Opening Files): opens it in its app, as Finder
+/// does, or shows it in the viewer. Either way an app, a folder, an installer, a disk image or a script opens
+/// (`ViewerContent`).
+public enum DoubleClickAction: String, Codable, CaseIterable, Sendable, Hashable {
+    case open, viewer
+
+    /// The other choice, which ⌥-double-click makes once.
+    public var other: DoubleClickAction { self == .open ? .viewer : .open }
+}
+
+/// The views Opening Files sets apart: the file views (Icons, List, Compact List), and Previews, where a double-click
+/// shows a picture in the viewer at first.
+public enum OpeningViews: String, CaseIterable, Sendable, Hashable {
+    case files, previews
+
+    public init(_ mode: ExplorerViewMode) {
+        self = mode == .previews ? .previews : .files
+    }
+
+    /// The column's title in Settings.
+    public var title: String {
+        switch self {
+        case .files: "Icons, List, Compact List"
+        case .previews: "Previews"
+        }
+    }
 }
 
 /// The columns of the List view, in display order.

@@ -53,7 +53,9 @@ import Testing
         #expect(newFolder.slots[1].accessibilityLabel() == "Add an alternate shortcut for New Folder")
         #expect(newFolder.slots.allSatisfy { $0.frame.width >= 52 && $0.frame.height == 20 })
         #expect(view.row(.renameSelection)?.hintText?.stringValue == "Return renames too: Settings → Files.")
-        #expect(view.row(.openSelectedItem)?.hintText?.stringValue == "Does what a double-click does.")
+        #expect(
+            view.row(.openSelectedItem)?.hintText?.stringValue
+                == "Opens the selected items in their apps, whatever a double-click does.")
         #expect(
             view.row(.toggleFavorite)?.hintText?.stringValue == "Removes the folder when it is a favorite already.")
         #expect(!view.restoreAllButton.isEnabled)

@@ -114,7 +114,7 @@ struct TooltipsTests {
                 "trashSelection": ["Cmd+Delete"], "refreshOrApplySearchSort": [],
                 "toggleFoldersFirst": ["Cmd+Option+F"],
             ]),
-            returnKeyAction: .open)
+            returnKeyAction: .viewer)
         func tooltip(_ id: ToolbarItemID) -> String { Tooltips.toolbarItemTooltip(itemID: id, shortcuts: shortcuts) }
         #expect(tooltip(.trashSelection) == "Move to Trash (⌘⌦)")
         #expect(tooltip(.refresh) == "Refresh")

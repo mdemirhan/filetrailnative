@@ -194,7 +194,7 @@ extension ExplorerWindowlessTests {
             #expect(second.preferences.openItemLimit == 9)
 
             // A change from Settings, which is no tab.
-            harness.channel.update(from: nil) { $0.returnKeyAction = .open }
+            harness.channel.update(from: nil) { $0.returnKeyAction = .viewer }
             #expect(heard.preferences == before + 2)
             #expect(second.sidebarController.preferencesAppliedCount == tree)
             await harness.close()

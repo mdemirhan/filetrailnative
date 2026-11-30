@@ -212,7 +212,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Double-click a file",
                             description:
-                                "Opens it in its app. A disk image is mounted and an archive is extracted, here in File Trail. To open a text file in your text editor, use {editSelection}, also in the file’s right-click menu."
+                                "Opens it in its app, or shows it in the viewer: Settings → Files → Opening Files chooses, for Icons, List and Compact List and for Previews, where it shows in the viewer at first. Apps, folders, installers, disk images and scripts always open: a disk image is mounted and an archive is extracted, here in File Trail. Option-double-click does the other once. Double-click one of several selected items to open them all, or to step through them in the viewer. To open a text file in your text editor, use {editSelection}, also in the file’s right-click menu."
                         ),
                         HelpRow(
                             label: "Open With",
@@ -225,7 +225,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Open in Viewer",
                             description:
-                                "Open in Viewer, Space or {viewFile}, shows the selected file in its pane: text with colors for code, to read or to edit and save, as you last chose in that pane; Back goes back to the list. Settings → Shortcuts can give Space to Quick Look instead. Open in Other Pane shows it in the other pane instead, which then follows the list’s selection unless Follow was turned off there, and asks to save edits before it moves on. What else it does is in its bar: Read or Edit, Save, Follow, and its ⋯ menu, which names its keys. The ✕ at the bar’s right end closes the viewer, as Esc does, and the pane shows its folder again. ← and → step through every file of the folder; one the viewer has nothing to show of (an app, an installer, a disk image, an archive, a web link) shows as a card with its icon, kind, size and date, and one button: Open, Extract, Mount, Show Original for an alias, or Open with its app. Open, at the top of the viewer’s right-click menu, and {openSelection} open the file shown."
+                                "Open in Viewer, Space or {viewFile}, shows the selected file in its pane: text with colors for code, to read or to edit and save, as you last chose in that pane; Back goes back to the list. Settings → Shortcuts can give Space to Quick Look instead. Open in Other Pane shows it in the other pane instead, which then follows the list’s selection unless Follow was turned off there, and asks to save edits before it moves on. What else it does is in its bar: Read or Edit, Save, Follow, and its ⋯ menu, which names its keys. The ✕ at the bar’s right end closes the viewer, as Esc does, and the pane shows its folder again. ← and → step through every file of the folder; one the viewer has nothing to show of (an app, an installer, a disk image, an archive, a web link) shows as a card with its icon, kind, size and date, and one button: Open, Extract, Mount, Show Original for an alias, or Open with its app. Open, at the top of the viewer’s right-click menu, and {openSelection} open the file shown. With several items selected, the viewer steps through the selected files alone: the bar says “3 of 12 selected”, the list keeps its selection, and Esc goes back to it with the last file shown leading."
                         ),
                         HelpRow(
                             label: "PDFs, pictures and documents in the viewer",
@@ -323,7 +323,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Rename",
                             description:
-                                "{renameSelection} renames the selected item. With several selected it opens the Rename sheet: replace or add text, number or date them, or change their case, with every new name shown before anything is renamed, and settings saved as presets. Settings → Files chooses whether Return renames or opens."
+                                "{renameSelection} renames the selected item. With several selected it opens the Rename sheet: replace or add text, number or date them, or change their case, with every new name shown before anything is renamed, and settings saved as presets. Settings → Files chooses whether Return renames or shows the file in the viewer, for Icons, List and Compact List and for Previews."
                         ),
                         HelpRow(
                             label: "Aliases and symbolic links",
@@ -949,7 +949,8 @@ extension HelpContent {
             group: .files, .command(.editSelection), "Open the selected files in the text editor chosen in Settings"),
         HelpShortcutItem(group: .files, .command(.quickLookSelection), "Preview the selected item without opening it"),
         HelpShortcutItem(
-            group: .files, .command(.viewFile), "Show the selected file in this pane, to read or edit it"),
+            group: .files, .command(.viewFile),
+            "Show the selected file in this pane, or step through the selected files"),
         HelpShortcutItem(group: .files, .command(.saveViewerFile), "Save the file the viewer shows, in its pane"),
         HelpShortcutItem(
             group: .files, .command(.nextViewerFile), "Show the next file of the folder, in a file shown in place"),

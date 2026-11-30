@@ -105,6 +105,8 @@ final class ApplicationMenuSync {
         var afterCurrentTask: (@escaping @MainActor () -> Void) -> Void = { work in
             DispatchQueue.main.async { MainActor.assumeIsolated { work() } }
         }
+        /// Told the state the menu was just brought up to date with.
+        var afterSync: (ApplicationMenuState) -> Void = { _ in }
     }
 
     private let dependencies: Dependencies
@@ -201,6 +203,7 @@ final class ApplicationMenuSync {
         let state = current.entry.flatMap { states[$0.windowID] } ?? .initial
         ApplicationMenu.apply(ApplicationMenu.itemStates(state, window: facts)) { menu.control($0) }
         appliedFocus = current.focus
+        dependencies.afterSync(state)
     }
 
     /// What the menu's items would show for `target` with the keyboard in it, as it is now: the command palette's

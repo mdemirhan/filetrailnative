@@ -57,11 +57,13 @@ public enum ShortcutSettingsText {
 
     public static let searchPlaceholder = "Search commands or keys"
 
-    /// And Rename's while Return renames.
-    public static func hint(_ id: ShortcutCommandID, returnKeyAction: ReturnKeyAction) -> String? {
+    /// And Rename's while Return renames, in the views `returnRenamesIn` names (Settings → Files → Opening Files).
+    public static func hint(_ id: ShortcutCommandID, returnRenamesIn views: [OpeningViews] = OpeningViews.allCases)
+        -> String?
+    {
         switch id {
-        case .renameSelection: returnKeyAction == .rename ? "Return renames too: Settings → Files." : nil
-        case .openSelectedItem: "Does what a double-click does."
+        case .renameSelection: renameHint(views)
+        case .openSelectedItem: "Opens the selected items in their apps, whatever a double-click does."
         case .toggleFavorite: "Removes the folder when it is a favorite already."
         case .increaseSize, .decreaseSize, .resetSize:
             "Resizes the icons, the Compact List’s columns or the previews, and zooms a PDF or document in a pane."
@@ -75,6 +77,15 @@ public enum ShortcutSettingsText {
             "A letter on its own is the viewer’s only while it has the keyboard; the list still filters by it."
         default: nil
         }
+    }
+
+    /// Rename's hint: where Return renames too.
+    private static func renameHint(_ views: [OpeningViews]) -> String? {
+        let renames = Set(views)
+        if renames.count == OpeningViews.allCases.count { return "Return renames too: Settings → Files." }
+        if renames == [.files] { return "Return renames too in Icons, List and Compact List: Settings → Files." }
+        if renames == [.previews] { return "Return renames too in Previews: Settings → Files." }
+        return nil
     }
 
     /// The group's title above its card.

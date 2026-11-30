@@ -15,7 +15,10 @@ public final class MainMenu {
     /// The keys chosen in Settings → Shortcuts, and the text editor Settings → Files names. Read at every build.
     var shortcuts: () -> ShortcutBindings = { ShortcutCommands.defaultBindings }
     var textEditorName: () -> String? = { nil }
-    var returnKeyAction: () -> ReturnKeyAction = { .rename }
+    /// What Return does in each view: Rename shows ↩ while Return renames in the view the window in front shows.
+    var returnKeyAction: (OpeningViews) -> ReturnKeyAction = { _ in .rename }
+    /// The views the menu was last built for, those of the window in front.
+    private var builtViews = OpeningViews.files
     /// What the startup disk is called, which Go names; the menu is built again when it is renamed.
     var startupDiskName: () -> String = { StartupDisk.shared.name }
     /// The tab views and window views Layout lists; the menu is built again when they change.
@@ -35,7 +38,8 @@ public final class MainMenu {
     init(windows: any ExplorerWindowListing, focusedWindow: @escaping () -> NSWindow? = { NSApp.keyWindow }) {
         sync = ApplicationMenuSync(
             .init(
-                windows: windows, focusedWindow: focusedWindow, menu: { [weak self] in self?.index }))
+                windows: windows, focusedWindow: focusedWindow, menu: { [weak self] in self?.index },
+                afterSync: { [weak self] state in self?.follow(OpeningViews(state.viewMode)) }))
         router.focusedWindow = focusedWindow
         router.explorerFor = { [weak sync] window in sync?.explorerFor(window) }
         router.isTextEditing = { [weak sync] target in sync?.state(of: target).textEditing ?? false }
@@ -152,13 +156,23 @@ public final class MainMenu {
         router.onNewWindowFromOtherWindow = openNewWindowFromFront
     }
 
+    /// The window in front shows `views`: built again if Return does something else there, so Rename shows ↩ only
+    /// where Return renames. Settings sets Return apart for Previews alone, so this is rare.
+    private func follow(_ views: OpeningViews) {
+        guard views != builtViews else { return }
+        let before = returnKeyAction(builtViews)
+        builtViews = views
+        guard returnKeyAction(views) != before else { return }
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.build() } }
+    }
+
     /// Builds the menu with the shortcuts and the text editor chosen in Settings and sets it as the menu bar; called
     /// again when they change.
     func build() {
         let result = ApplicationMenuBuilder.build(
             target: router,
             options: ApplicationMenuOptions(
-                shortcuts: shortcuts(), textEditorName: textEditorName(), returnKeyAction: returnKeyAction(),
+                shortcuts: shortcuts(), textEditorName: textEditorName(), returnKeyAction: returnKeyAction(builtViews),
                 startupDiskName: startupDiskName(),
                 tabViews: tabViews(), windowViews: windowViews(), templates: templates()))
         built = result

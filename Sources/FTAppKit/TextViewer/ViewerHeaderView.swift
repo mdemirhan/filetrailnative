@@ -81,6 +81,8 @@ final class ViewerHeaderView: NSView {
     struct Position: Equatable {
         var index: Int
         var count: Int
+        /// Of the selected files the viewer steps through, not the folder's: "3 of 12 selected".
+        var ofSelection = false
     }
 
     /// What the bar and its menu ask of the viewer.
@@ -283,6 +285,7 @@ final class ViewerHeaderView: NSView {
         if let position = next.position {
             positionLabel.stringValue =
                 "\(FormatLocale.count(position.index + 1)) of \(FormatLocale.count(position.count))"
+                + (position.ofSelection ? " selected" : "")
         }
         // Beside a folder only: in place too, where it turns the file into one that follows the other pane.
         followButton.isHidden = !next.canFollow

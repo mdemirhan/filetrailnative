@@ -92,9 +92,12 @@ final class ViewerCardView: NSView {
     }
 
     private func applyBackground() {
-        layer?.backgroundColor = (background ?? .windowBackgroundColor).cgColor
         // Grey and black take light text, as the system's dark look has it.
         appearance = background == nil ? nil : NSAppearance(named: .darkAqua)
+        // The window's own color is resolved in the card's look, light or dark, not in whatever look is current.
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = (background ?? .windowBackgroundColor).cgColor
+        }
     }
 
     override func viewDidChangeEffectiveAppearance() {

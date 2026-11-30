@@ -196,13 +196,14 @@ import Testing
         #expect(here.keyEquivalentModifierMask == [.control, .option, .command])
     }
 
-    // Rename shows Return while Return renames, as Help and the right-click menu do, and F2 while Return opens; F5 and
+    // Rename shows Return while Return renames, as Help and the right-click menu do, and F2 while Return shows the
+    // file in the viewer; F5 and
     // F6 show beside Copy and Move to Other Pane. The menu bar never takes a key without ⌘ or ⌃: the window does, so a
     // text field or a dialog keeps it.
     @Test func showsTheWindowsOwnKeysAndNeverTakesThem() throws {
         let file = { (action: ReturnKeyAction) in submenu(self.build(.init(returnKeyAction: action)).0.menu, "File") }
         #expect(accelerator(item(file(.rename), "Rename")) == "Return")
-        #expect(accelerator(item(file(.open), "Rename")) == "F2")
+        #expect(accelerator(item(file(.viewer), "Rename")) == "F2")
         let (built, _) = build()
         #expect(accelerator(item(submenu(built.menu, "Edit"), "Copy to Other Pane")) == "F5")
         for (key, code) in [("\r", UInt16(36)), (String(UnicodeScalar(UInt16(NSF5FunctionKey))!), UInt16(96))] {

@@ -78,7 +78,7 @@ public final class PageWindows {
     func shortcutDisplay(_ preferences: AppPreferences) -> ShortcutDisplay {
         ShortcutDisplay(
             shortcuts: ShortcutCommands.resolve(preferences.shortcutOverrides),
-            returnKeyAction: preferences.returnKeyAction)
+            returnKeyAction: preferences.returnKeyActionForHelp)
     }
 
     /// Help opens on the topic asked for, or the one it was left on; one already open shows and focuses it, on the
@@ -121,7 +121,10 @@ public final class PageWindows {
     /// A preference changed: Settings shows a change made in another window, and Help the keys the commands have now.
     public func preferencesChanged(_ preferences: AppPreferences, _ change: PreferencesChange) {
         settings?.preferencesChanged(change)
-        guard change.keys.contains(.shortcutOverrides) || change.keys.contains(.returnKeyAction) else { return }
+        guard
+            change.keys.contains(.shortcutOverrides) || change.keys.contains(.returnKeyAction)
+                || change.keys.contains(.previewsReturnKeyAction)
+        else { return }
         help?.helpView.shortcuts = shortcutDisplay(preferences)
     }
 }

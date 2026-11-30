@@ -978,8 +978,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         entries.map { CommandEntry(path: $0.path, kind: AliasOriginals.shared.commandKind($0)) }
     }
 
-    /// Double-click, Return (set to Open) and ⌘↓: opens the items, archives extracted. ⌘-double-click on a folder
-    /// opens it in a new tab, as in Finder.
+    /// Double-click, ⌘↓ and what Show in Viewer doesn't show: opens the items, archives extracted. ⌘-double-click on
+    /// a folder opens it in a new tab, as in Finder.
     func open(_ entries: [DirectoryEntry], inNewTab: Bool = false) {
         if inNewTab, entries.count == 1, AliasOriginals.shared.commandKind(entries[0]).opensAsFolder {
             openFolderInNewTab(entries[0])
@@ -1188,16 +1188,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     // MARK: Keys and rename
-
-    /// Return in the file list (with an item selected): Open or Rename, as the Return key setting says.
-    private func pressedReturn() {
-        let selected = content.selectedEntries
-        guard !selected.isEmpty else { return }
-        switch preferences.returnKeyAction {
-        case .rename: renameSelected()
-        case .open: open(selected)
-        }
-    }
 
     /// Opens the command palette, or closes it: the app's menu sets it, for a key of the palette's that reaches the
     /// window and not the menu.
@@ -1450,6 +1440,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             guard let self, let pane else { return }
             self.activate(pane)
             self.open(entries, inNewTab: newTab)
+        }
+        content.onDoubleClick = { [weak self, weak pane] entries, clicked, newTab, option in
+            guard let self, let pane else { return }
+            self.activate(pane)
+            self.doubleClicked(entries, on: clicked, newTab: newTab, option: option)
         }
         content.onSortRequested = { [weak pane] field in pane?.sort(by: field) }
         content.onSortSetFromOutside = { [weak pane] field, ascending in

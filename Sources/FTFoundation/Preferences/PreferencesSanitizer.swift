@@ -340,6 +340,8 @@ public enum PreferencesSanitizer {
         let global = AppPreferences.defaults()
         let detailWidths = detailColumnWidths(record["detailColumnWidths"], defaults.detailColumnWidths)
         let searchWidths = searchColumnWidths(record["searchColumnWidths"], defaults.searchColumnWidths)
+        // "open", Return's choice until 2026-11-30, reads as the viewer (`ReturnKeyAction.init(rawValue:)`).
+        let returnKey: ReturnKeyAction = choice(record, "returnKeyAction", defaults.returnKeyAction)
         var checked = AppPreferences(
             theme: choice(record, "theme", defaults.theme),
             accent: record["accent"]?.string.map { AppPreferenceLimits.normalizeAccent($0) ?? defaults.accent }
@@ -395,7 +397,12 @@ public enum PreferencesSanitizer {
             defaultTextEditor: application(record["defaultTextEditor"]) ?? defaults.defaultTextEditor,
             openWithApplications: openWithApplications(record["openWithApplications"], defaults.openWithApplications),
             diskImageOpensIn: choice(record, "diskImageOpensIn", defaults.diskImageOpensIn),
-            returnKeyAction: choice(record, "returnKeyAction", defaults.returnKeyAction),
+            returnKeyAction: returnKey,
+            // A file from before Previews had its own takes the one Return had everywhere.
+            previewsReturnKeyAction: record["previewsReturnKeyAction"] == nil && record["returnKeyAction"] != nil
+                ? returnKey : choice(record, "previewsReturnKeyAction", defaults.previewsReturnKeyAction),
+            doubleClickAction: choice(record, "doubleClickAction", defaults.doubleClickAction),
+            previewsDoubleClickAction: choice(record, "previewsDoubleClickAction", defaults.previewsDoubleClickAction),
             shortcutOverrides: ShortcutCommands.sanitizeOverrides(record["shortcutOverrides"]),
             tagKeys: TagKeys.sanitize(record["tagKeys"]),
             selectNextAfterTagKey: bool(record, "selectNextAfterTagKey", defaults.selectNextAfterTagKey),

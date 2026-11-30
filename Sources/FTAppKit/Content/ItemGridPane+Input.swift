@@ -43,6 +43,7 @@ extension ItemGridPane {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let held = ContentSelection.Modifiers(
             meta: flags.contains(.command), shift: flags.contains(.shift), control: flags.contains(.control))
+        if event.clickCount < 2 { host.clickBegan() }
         let selected = host.selection.paths.contains { DiskPath($0) == key }
         if let next = host.selection.afterPress(
             entryPaths: host.entryPaths, path: entry.path, selected: selected, modifiers: held)
@@ -68,20 +69,23 @@ extension ItemGridPane {
             if dragged { return }
             let upPoint = collection.convert(next.locationInWindow, from: nil)
             guard itemIndex(at: upPoint) == index else { return }
-            clicked(entry: entry, key: key, clickCount: event.clickCount, modifiers: held)
+            clicked(
+                entry: entry, key: key, clickCount: event.clickCount, modifiers: held,
+                option: next.modifierFlags.contains(.option) || flags.contains(.option))
             return
         }
     }
 
     /// The click that completes a press on an item.
     private func clicked(
-        entry: DirectoryEntry, key: DiskPath, clickCount: Int, modifiers held: ContentSelection.Modifiers
+        entry: DirectoryEntry, key: DiskPath, clickCount: Int, modifiers held: ContentSelection.Modifiers,
+        option: Bool
     ) {
         guard let host else { return }
         // Only the second click: a double-click acts once, and a third click is just a click.
         if clickCount == 2 {
-            // ⌘-double-click on a folder opens it in a new tab.
-            host.activate([entry], newTab: held.meta)
+            // ⌘-double-click on a folder opens it in a new tab; ⌥ makes the other choice of Settings once.
+            host.doubleClicked(entry, newTab: held.meta, option: option)
             return
         }
         let selected = host.selection.paths.contains { DiskPath($0) == key }
@@ -89,7 +93,7 @@ extension ItemGridPane {
             button: 0, detail: clickCount, modifiers: held, selectedCount: host.selection.paths.count,
             isSelected: selected)
         {
-            host.selectionChanged(.single(entry.path))
+            host.narrowSelection(to: entry)
         }
     }
 

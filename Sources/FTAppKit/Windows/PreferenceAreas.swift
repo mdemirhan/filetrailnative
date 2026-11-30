@@ -79,6 +79,7 @@ extension PreferenceKey {
             .autoCalculateFolderSizes, .folderTreeOpen, .propertiesOpen, .detailRowOpen, .infoPanelPoppedOut,
             .infoPanelPopOutShown, .infoFoldedSections, .topToolbarItems,
             .terminalApp, .defaultTextEditor, .openWithApplications, .diskImageOpensIn, .returnKeyAction,
+            .previewsReturnKeyAction, .doubleClickAction, .previewsDoubleClickAction,
             .tagKeys, .selectNextAfterTagKey, .openItemLimit, .includeHidden, .searchPatternMode, .searchMatchScope,
             .searchRecursive,
             .searchSkipGitFolders, .searchResultsSortBy, .searchResultsSortDirection,

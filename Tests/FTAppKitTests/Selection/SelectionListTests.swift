@@ -410,8 +410,8 @@ extension ExplorerWindowlessTests {
             list.key("ArrowDown", modifiers: .command)
             #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Alpha" })
             await tab.navigate(to: harness.folder.url.path)
-            // Set to open, Return opens.
-            tab.updatePreferences { $0.returnKeyAction = .open }
+            // Set to Show in Viewer, Return on a folder opens it, as what the viewer doesn't show always opens.
+            tab.updatePreferences { $0.returnKeyAction = .viewer }
             await list.click(name: "Beta")
             list.key("Enter")
             #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Beta" })
@@ -429,13 +429,12 @@ extension ExplorerWindowlessTests {
             let (tab, list) = try await harness.openList()
             tab.updatePreferences {
                 $0.openItemLimit = 1
-                $0.returnKeyAction = .open
             }
             list.window.makeFirstResponder(list.table)
             // Edit › Select All, as the menu sends it (the test process need not be the active app).
             tab.perform(.editSelectAll)
             #expect(list.selectedNames.count == 4)
-            list.key("Enter")
+            list.key("ArrowDown", modifiers: .command)
             // The notice is an alert drawn in the window.
             #expect(await waitUntil { tab.frontAlert != nil })
             let alert = try #require(tab.frontAlert)

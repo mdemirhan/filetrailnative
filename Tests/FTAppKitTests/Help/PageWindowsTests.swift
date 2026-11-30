@@ -142,7 +142,10 @@ import Testing
         bindings[.newTab] = []
         bindings[.goBack] = ["Cmd+Shift+Y"]
         changed.shortcutOverrides = ShortcutCommands.overrides(for: bindings)
-        changed.returnKeyAction = .open
+        // Help shows Return beside Rename while Return renames in any view.
+        changed.returnKeyAction = .viewer
+        #expect(pages.shortcutDisplay(changed).written(.renameSelection) == "Return")
+        changed.previewsReturnKeyAction = .viewer
         let display = pages.shortcutDisplay(changed)
         #expect(display.written(.newTab) == nil)
         #expect(display.written(.goBack) == "Cmd+Shift+Y")

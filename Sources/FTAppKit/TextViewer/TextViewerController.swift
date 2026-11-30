@@ -42,6 +42,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
     /// The folder's files this viewer steps through, kept for the list they were worked out from (`ViewerFolderFiles`).
     var folderFiles: ViewerFolderFiles?
+    /// The selection of several items the viewer steps through, in place of the folder's files; nil for one file.
+    var selectionSet: ViewerSelectionSet? {
+        didSet { folderFiles = nil }
+    }
+    /// `position` is the file's place among the selected files: "3 of 12 selected".
+    var positionIsOfSelection = false {
+        didSet { if positionIsOfSelection != oldValue { refreshChrome() } }
+    }
     /// The folder's files the filmstrip shows: a step among the same files moves its ring only.
     weak var filmstripFiles: ViewerFolderFiles?
     /// The folder's files under whatever file shows, in place of the folder: shown or hidden for every kind of file
@@ -1794,7 +1802,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 name: name, mode: mode, isText: isText,
                 isEditing: isEditing, isDirty: isDirty, hasPreview: isText && language.hasPreview,
                 showsPreview: showsPreview, languageID: language.id,
-                position: position.map { ViewerHeaderView.Position(index: $0.index, count: $0.count) },
+                position: position.map {
+                    ViewerHeaderView.Position(index: $0.index, count: $0.count, ofSelection: positionIsOfSelection)
+                },
                 settings: settings, zoom: isText ? nil : zoomSteps, canFind: canFind,
                 keys: ViewerHeaderView.Keys(
                     save: keyLabel(.saveViewerFile), next: keyLabel(.nextViewerFile),

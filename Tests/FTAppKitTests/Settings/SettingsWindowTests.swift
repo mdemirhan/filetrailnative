@@ -578,12 +578,22 @@ import Testing
         }
         #expect(
             titles == [
-                "Return key", "Open disk images and archives in", "Open or edit at most", "Text editor",
-                "Terminal",
+                "Double-click a file", "Return", "Open disk images and archives in", "Open or edit at most",
+                "Text editor", "Terminal",
             ])
-        let returnRow = try Kit.row("Return key", in: controller)
-        #expect(returnRow.descriptionText?.stringValue == "⌘O and ⌘↓ always open.")
-        try Kit.control("Return key", SettingsPopup.self, in: controller).choose("open")
+        // Opening Files is a grid: a column for the file views and one for Previews, a row for a double-click and
+        // one for Return, and what always opens under it.
+        let grid = try #require(
+            views("settings.openingGrid", in: controller.settingsView).first as? SettingsOpeningGrid)
+        #expect(grid.note.stringValue == "Apps, folders, installers, disk images and scripts always open.")
+        #expect(grid.doubleClick[.files]?.value == "open" && grid.doubleClick[.previews]?.value == "viewer")
+        #expect(grid.returnKey[.files]?.value == "rename" && grid.returnKey[.previews]?.value == "rename")
+        #expect(grid.doubleClick[.files]?.itemTitles == ["Open with its app", "Show in Viewer"])
+        #expect(grid.returnKey[.previews]?.itemTitles == ["Rename", "Show in Viewer"])
+        grid.doubleClick[.files]?.choose("viewer")
+        grid.returnKey[.previews]?.choose("viewer")
+        #expect(grid.doubleClick[.files]?.frame.minX == grid.returnKey[.files]?.frame.minX)
+        #expect((grid.doubleClick[.files]?.frame.maxX ?? 0) < (grid.doubleClick[.previews]?.frame.minX ?? 0))
         try Kit.control("Open disk images and archives in", SettingsPopup.self, in: controller).choose("tab")
         let limit = try Kit.control("Open or edit at most", SettingsNumberField.self, in: controller)
         #expect(limit.field.stringValue == "5")
@@ -598,7 +608,8 @@ import Testing
         limit.commit()
         #expect(
             recorder.saved == [
-                "returnKeyAction": .string("open"), "diskImageOpensIn": .string("tab"),
+                "doubleClickAction": .string("viewer"), "previewsReturnKeyAction": .string("viewer"),
+                "diskImageOpensIn": .string("tab"),
                 "openItemLimit": .number(12),
             ])
     }

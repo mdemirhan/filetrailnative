@@ -179,7 +179,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             subject: subject, world: world, shortcutContext: shortcutContext,
             shortcuts: ShortcutDisplay(
                 shortcuts: ShortcutCommands.resolve(preferences.shortcutOverrides),
-                returnKeyAction: preferences.returnKeyAction),
+                returnKeyAction: preferences.returnKeyAction(in: tab.openingViews)),
             textEditorName: preferences.defaultTextEditor.appName,
             pinnedApps: preferences.openWithApplications,
             viewMode: tab.searchRootPath != nil ? tab.searchViewMode : tab.activePane.shownMode,

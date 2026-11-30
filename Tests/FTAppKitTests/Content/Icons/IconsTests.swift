@@ -101,7 +101,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)
             var opened: [String] = []
-            tab.content.onActivate = { entries, _ in opened += entries.map(\.name) }
+            tab.content.onDoubleClick = { entries, _, _, _ in opened += entries.map(\.name) }
             let beta = try #require(probe.iconItems["Beta"])
             probe.press(at: probe.point(in: beta.tile))
             #expect(probe.selectedNames == ["Beta"])

@@ -63,7 +63,12 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var defaultTextEditor: ApplicationSelection
     public var openWithApplications: [OpenWithApplication]
     public var diskImageOpensIn: DiskImageOpensIn
+    /// What Return does in Icons, List and Compact List, and in Previews; what a double-click on a file does in each
+    /// (Settings → Files → Opening Files, the app's, not each pane's: the owner, 2026-11-30).
     public var returnKeyAction: ReturnKeyAction
+    public var previewsReturnKeyAction: ReturnKeyAction
+    public var doubleClickAction: DoubleClickAction
+    public var previewsDoubleClickAction: DoubleClickAction
     /// The keyboard shortcuts that differ from their defaults, by command.
     public var shortcutOverrides: ShortcutOverrides
     /// The tag each tag key puts on (Settings → Shortcuts → Tags), by its command; none at first, as Finder has no tag
@@ -137,7 +142,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             infoPanelPoppedOut: false, infoPanelPopOutShown: false, infoFoldedSections: [.more],
             topToolbarItems: ToolbarItems.defaultTopItems, terminalApp: nil,
             defaultTextEditor: AppPreferenceLimits.defaultTextEditor, openWithApplications: [],
-            diskImageOpensIn: .window, returnKeyAction: .rename, shortcutOverrides: [:],
+            diskImageOpensIn: .window, returnKeyAction: .rename, previewsReturnKeyAction: .rename,
+            doubleClickAction: .open, previewsDoubleClickAction: .viewer, shortcutOverrides: [:],
             tagKeys: [:], selectNextAfterTagKey: false,
             openItemLimit: 5, includeHidden: false, searchPatternMode: .text, searchMatchScope: .name,
             searchRecursive: true, searchSkipGitFolders: true,
@@ -150,6 +156,29 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             convertImagesSettings: .defaults, textViewerSettings: .defaults, tabViews: [],
             windowViews: [],
             newTabViewID: nil, memoryForSpeed: .standard)
+    }
+}
+
+extension AppPreferences {
+    /// What Return does in views of `views`.
+    public func returnKeyAction(in views: OpeningViews) -> ReturnKeyAction {
+        views == .previews ? previewsReturnKeyAction : returnKeyAction
+    }
+
+    /// What a double-click on a file does in views of `views`.
+    public func doubleClickAction(in views: OpeningViews) -> DoubleClickAction {
+        views == .previews ? previewsDoubleClickAction : doubleClickAction
+    }
+
+    /// Return renames in every view, in some of them (which), or in none.
+    public var viewsWhereReturnRenames: [OpeningViews] {
+        OpeningViews.allCases.filter { returnKeyAction(in: $0) == .rename }
+    }
+
+    /// What Help and Settings → Shortcuts show for Rename, which no one view is on screen for: Return while it renames
+    /// in any view.
+    public var returnKeyActionForHelp: ReturnKeyAction {
+        viewsWhereReturnRenames.isEmpty ? .viewer : .rename
     }
 }
 

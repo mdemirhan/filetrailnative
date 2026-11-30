@@ -608,7 +608,8 @@ final class ShortcutGroupView: ThemedView, SettingsBlock {
 /// key. Each change is saved as it is made.
 final class ShortcutSettingsView: ThemedView, SettingsBlock {
     private(set) var model: ShortcutSettingsModel
-    private(set) var returnKeyAction: ReturnKeyAction
+    /// The views where Return renames (Settings → Files), which Rename's hint names.
+    private(set) var returnRenamesIn: [OpeningViews]
     /// The tag of each tag key, and the tags in use on this Mac they are chosen from (`tagsInUseRead`).
     private(set) var tagKeys: TagKeyTags
     private(set) var tagsInUse: [FinderTag]
@@ -642,11 +643,11 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     }
 
     init(
-        overrides: ShortcutOverrides, returnKeyAction: ReturnKeyAction, tagKeys: TagKeyTags = [:],
+        overrides: ShortcutOverrides, openingFiles: AppPreferences = .defaults(), tagKeys: TagKeyTags = [:],
         tagsInUse: [FinderTag] = [], theme: Theme
     ) {
         model = ShortcutSettingsModel(overrides: overrides)
-        self.returnKeyAction = returnKeyAction
+        returnRenamesIn = openingFiles.viewsWhereReturnRenames
         self.tagKeys = tagKeys
         self.tagsInUse = tagsInUse
         searchField = ThemedSearchField(placeholder: ShortcutSettingsText.searchPlaceholder, theme: theme)
@@ -686,7 +687,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
             let rows = entry.commands.map { command in
                 ShortcutRowView(
                     command: command,
-                    hint: ShortcutSettingsText.hint(command.id, returnKeyAction: returnKeyAction), owner: self,
+                    hint: ShortcutSettingsText.hint(command.id, returnRenamesIn: returnRenamesIn), owner: self,
                     theme: theme)
             }
             return ShortcutGroupView(group: entry.group, rows: rows, theme: theme)
@@ -743,10 +744,11 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     }
 
     /// The keys, the Return key setting or the tag keys' tags changed elsewhere.
-    func update(overrides: ShortcutOverrides, returnKeyAction: ReturnKeyAction, tagKeys: TagKeyTags? = nil) {
-        let hintsChanged = returnKeyAction != self.returnKeyAction
+    func update(overrides: ShortcutOverrides, openingFiles: AppPreferences, tagKeys: TagKeyTags? = nil) {
+        let renames = openingFiles.viewsWhereReturnRenames
+        let hintsChanged = renames != returnRenamesIn
         let tagsChanged = tagKeys.map { $0 != self.tagKeys } ?? false
-        self.returnKeyAction = returnKeyAction
+        returnRenamesIn = renames
         if let tagKeys { self.tagKeys = tagKeys }
         model.tagNames = Self.tagNames(self.tagKeys)
         let next = ShortcutCommands.resolve(overrides).bindings

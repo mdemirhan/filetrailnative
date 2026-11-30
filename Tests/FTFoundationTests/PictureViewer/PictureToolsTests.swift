@@ -88,8 +88,8 @@ import Testing
         }
         // Settings says so under them.
         #expect(
-            ShortcutSettingsText.hint(.viewerZoom, returnKeyAction: .rename)?.contains("list still filters") == true)
-        #expect(ShortcutSettingsText.hint(.nextViewerFile, returnKeyAction: .rename) != nil)
+            ShortcutSettingsText.hint(.viewerZoom)?.contains("list still filters") == true)
+        #expect(ShortcutSettingsText.hint(.nextViewerFile) != nil)
         // ⌥← and ⌥→ are free for the file's own sideways movement, and for the tag keys.
         #expect(resolved.viewerCommand(pressed: "Option+Right") == nil)
         #expect(resolved.viewerCommand(pressed: "Option+Left") == nil)

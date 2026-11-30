@@ -220,7 +220,7 @@
           {
             "group": "files",
             "shortcut": "Cmd+Shift+E",
-            "description": "Show the selected file in this pane, to read or edit it (Space also works)"
+            "description": "Show the selected file in this pane, or step through the selected files (Space also works)"
           },
           {"group": "files", "shortcut": "Cmd+S", "description": "Save the file the viewer shows, in its pane"},
           {
@@ -945,6 +945,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -1667,7 +1668,7 @@
           {
             "group": "files",
             "shortcut": "Cmd+Shift+E",
-            "description": "Show the selected file in this pane, to read or edit it (Space also works)"
+            "description": "Show the selected file in this pane, or step through the selected files (Space also works)"
           },
           {"group": "files", "shortcut": "Cmd+S", "description": "Save the file the viewer shows, in its pane"},
           {
@@ -2389,6 +2390,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -3454,6 +3456,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -4555,6 +4558,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -5632,6 +5636,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -6778,6 +6783,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -7780,6 +7786,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -8869,6 +8876,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -10008,6 +10016,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -11064,6 +11073,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -12188,6 +12198,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -13301,6 +13312,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -14407,6 +14419,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -15509,6 +15522,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
@@ -16936,6 +16950,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],

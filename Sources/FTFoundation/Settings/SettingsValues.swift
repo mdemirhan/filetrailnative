@@ -19,13 +19,6 @@ public enum SettingsValues {
         return keys.isEmpty ? "" : before + keys.joined(separator: separator) + after
     }
 
-    /// The Return key row's description: the keys of Open and Open Selected Item, which always open.
-    public static func returnKeyDescription(_ display: ShortcutDisplay) -> String {
-        describeKeys(
-            [display.label(.openSelection), display.label(.openSelectedItem)], before: "", after: " always open.",
-            separator: " and ")
-    }
-
     /// The item limit field when it is left or Return is pressed: what is not whole digits is the default
     /// 5; a number is brought into 1 to 50. The field shows the result; the value is nil when nothing changes.
     public static func commitOpenItemLimit(_ draft: String, current: Int) -> (text: String, value: Int?) {
