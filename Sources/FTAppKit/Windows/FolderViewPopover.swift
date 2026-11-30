@@ -476,7 +476,7 @@ final class FolderViewPopover {
     ) -> NSView? {
         switch setting {
         case .view:
-            // The four views with the toolbar's symbols; Previews' count is the size row's.
+            // The five views with the toolbar's symbols; a preview view's count is the size row's.
             let modes = ExplorerViewMode.menuOrder
             let popup = popUp(
                 modes.map(\.menuName), selected: modes.firstIndex(of: current.view ?? .details) ?? 0,

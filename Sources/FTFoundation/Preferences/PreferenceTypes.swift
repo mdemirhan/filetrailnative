@@ -11,7 +11,7 @@ public enum ThemePreference: String, Codable, CaseIterable, Sendable, Hashable {
 }
 
 /// The file list's views. "details" is the one called List, the table; "list" is Compact List, names in columns;
-/// "previews" is a grid of large previews of the files' content.
+/// "previewGrid" and "previewRows" show large previews of the files' content, in a grid or in rows.
 public enum ExplorerViewMode: String, Codable, CaseIterable, Sendable, Hashable {
     case icons, list, details, previewGrid, previewRows
 

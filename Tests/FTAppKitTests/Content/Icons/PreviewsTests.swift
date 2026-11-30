@@ -71,8 +71,9 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // View ▸ Layout and Captions choose the layout and the captions, checked in the menu, kept as the pane's and
-        // the app's; where the captions go is dimmed while they show nothing, and all of them in the other views.
+        // View ▸ Switch Preview Grid and Rows and View ▸ Captions choose the view and the captions, checked in the menu,
+        // kept as the pane's and the app's; where the captions go is dimmed while they show nothing, and all of them in
+        // the other views.
         @Test func layoutAndCaptionsAreChosenFromTheMenuAndKept() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviewGrid, files: 12)

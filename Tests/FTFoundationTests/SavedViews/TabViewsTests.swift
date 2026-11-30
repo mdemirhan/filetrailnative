@@ -106,6 +106,24 @@ struct TabViewsTests {
         #expect(pane.sizes?.compactListWidths == .compactListDefaults)
     }
 
+    // The one Previews view of an earlier tab view is Preview Rows when the sizes it kept beside the view were in Rows,
+    // as when the view kept them itself; with no layout it is Preview Grid.
+    @Test func anEarlierPreviewsViewIsTheLayoutItsSizesKept() throws {
+        func view(_ json: String) throws -> ExplorerViewMode? {
+            try JSONDecoder().decode(TabViewKeeps.self, from: Data(json.utf8)).pane?.view.view
+        }
+        #expect(
+            try view(#"{"pane": {"view": {"view": "previews"}, "sizes": {"previewLook": {"layout": "rows"}}}}"#)
+                == .previewRows)
+        #expect(
+            try view(#"{"pane": {"view": {"view": "previews", "size": {"previewLook": {"layout": "rows"}}}}}"#)
+                == .previewRows)
+        #expect(try view(#"{"pane": {"view": {"view": "previews"}, "sizes": {"iconSizes": {}}}}"#) == .previewGrid)
+        #expect(
+            try view(#"{"pane": {"view": {"view": "icons"}, "sizes": {"previewLook": {"layout": "rows"}}}}"#)
+                == .icons)
+    }
+
     // Applied, a viewer starts as the pane's own Follow and Read or Edit, with what the tab view keeps of them over
     // those, which are the pane's from then on; the list behind it takes the rest. Following, with a list in the
     // other pane, it shows beside that list; otherwise it shows its own list's file in place. A pane given a view of a

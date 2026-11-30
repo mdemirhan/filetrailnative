@@ -156,7 +156,7 @@ public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
     private enum CodingKeys: String, CodingKey { case caption, captionPlace }
 
     /// Read part by part: one the file doesn't have, or doesn't know, is as Preview Grid's first is. An earlier
-    /// file's `layout` is passed over: it names a view now (`ExplorerViewMode.previews(_:)`).
+    /// file's `layout` is passed over: it names a view now (`ExplorerViewMode.init(saved:layout:)`).
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         func read<Choice: RawRepresentable>(_ key: CodingKeys, _ fallback: Choice) -> Choice

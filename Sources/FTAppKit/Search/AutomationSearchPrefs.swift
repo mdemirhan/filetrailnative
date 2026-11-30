@@ -51,7 +51,7 @@
             }
             AutomationPrefs.register(.searchViewMode) { value, context in
                 guard let controller = context.controller else { return .unsupported("searchViewMode") }
-                guard let name = value.string, let mode = ExplorerViewMode(rawValue: name) else {
+                guard let name = value.string, let mode = ExplorerViewMode(saved: name) else {
                     return .failed("searchViewMode \(value)")
                 }
                 controller.setSearchViewMode(mode)

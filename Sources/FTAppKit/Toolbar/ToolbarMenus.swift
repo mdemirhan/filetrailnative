@@ -138,7 +138,7 @@ extension ExplorerToolbar {
             + [.separator, row("Reverse Group Order", .reverseGroupOrder, checked: reversed)]
     }
 
-    /// The View Mode Menu's menu: the four views.
+    /// The View Mode Menu's menu: the five views.
     func viewModeMenu(anchor: ToolbarButton) {
         guard let context else { return }
         let view = context.viewState
@@ -159,9 +159,10 @@ extension ExplorerToolbar {
         present(menu, from: anchor)
     }
 
-    /// Under the four views, the options of the view on screen, as the View menu has them (checked, dimmed and named
+    /// Under the five views, the options of the view on screen, as the View menu has them (checked, dimmed and named
     /// alike): the status bar's controls, which give way to the path and the count in a narrow pane, are all here too.
-    /// Previews: Layout, Captions and Sidecar Files; Icons, Compact List and Previews: the size. The List has none.
+    /// The preview views: Captions and Sidecar Files; Icons, Compact List and the preview views: the size. The List has
+    /// none.
     func viewOptionRows(for mode: ExplorerViewMode) -> [AppMenuItem] {
         guard let tab = context as? MainWindowController else { return [] }
         let states = Dictionary(

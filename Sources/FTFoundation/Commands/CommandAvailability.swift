@@ -114,8 +114,8 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     public var filtersClearable: Bool?
     /// The folder's view (nil: every Folder View command can act).
     public var folderView: FolderViewCommandState?
-    /// The active pane shows the Previews view, whose layout and captions View ▸ Layout and Captions choose (nil:
-    /// they can act).
+    /// The active pane shows a preview view, whose captions View ▸ Captions chooses and which View ▸ Switch Preview Grid
+    /// and Rows switches (nil: they can act).
     public var previewsShown: Bool?
     /// The Previews view's captions show something, so where they go can be chosen (nil: they do).
     public var previewCaptionsShown: Bool?

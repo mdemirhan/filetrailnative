@@ -5,7 +5,7 @@ import Foundation
 public struct ApplicationMenuState: Equatable, Sendable {
     public var disabledCommands: [AppCommand]
     public var viewMode: ExplorerViewMode
-    /// The active pane's layout and captions in Previews, which View ▸ Layout and Captions check.
+    /// The active pane's captions in the preview view on screen, which View ▸ Captions checks.
     public var previewLook: PreviewLook
     /// What is behind pictures, which View ▸ Background Behind Pictures checks.
     public var pictureBackground: PictureBackground

@@ -222,8 +222,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 - **Customize Toolbar offers the items in groups, as the menus group them** (2026-11-17): going about, the title, how the folder is shown, the search field, the panes and panels, opening the selection, changing files, the clipboard, undoing, where items are, the app, and the space last, where the system puts its own.
 - **The toolbar's title is in the label's color** (2026-11-20), dimmed only while the window isn't key.
   Replaced Finder's grey, which read as disabled beside the toolbar's black symbols.
-- **The View Mode Menu is the view switch in one button** (2026-11-17), for a toolbar short of room: 36 pt where the four-segment switch is about 136.
-  It shows the symbol of the view on screen, and its menu has the four views.
+- **The View Mode Menu is the view switch in one button** (2026-11-17), for a toolbar short of room: 36 pt where the five-segment switch is about 170.
+  It shows the symbol of the view on screen, and its menu has the five views.
   It is in the default toolbar;
   the switch stays in Customize Toolbar, and both can be in a toolbar at once.
   Dropped: a switch that folds itself into the button, as Finder's does (the owner asked for two items to choose from).

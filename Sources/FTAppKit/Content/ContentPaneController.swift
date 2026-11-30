@@ -426,7 +426,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         if staysPreviews {
             if refolds {
-                reloadPane(scrollToTop: false)
+                // Other items now: as in a view of another kind, the view starts at the top and then brings the
+                // selection's lead into view, rather than keeping an offset that no longer shows the same items.
+                reloadPane(scrollToTop: true)
                 resanitizeSelection(previousPaths: previousPaths)
                 closeRenameIfItemLeft()
                 refreshState()
@@ -2509,13 +2511,6 @@ extension ContentPaneController {
     fileprivate var foldedListing: [DirectoryEntry] {
         foldsInView && !sidecars.isEmpty ? sidecars.folded : listedWhole
     }
-
-    /// Whether the folder on screen has any picture with a sidecar, as files or folded.
-    var hasSidecars: Bool { searchDisplay == nil && !sidecars.isEmpty }
-
-    /// The status bar offers the choice of how sidecars show in the Previews view of a folder that has some, beside
-    /// its layout and captions, and nowhere else.
-    var offersSidecarChoice: Bool { hasSidecars && mode.isPreviews }
 
     /// A folder's listing, read, with sidecars in it: what shows can be taken again from it with or without them.
     private var canRefold: Bool {

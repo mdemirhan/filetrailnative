@@ -84,7 +84,7 @@ public enum ShortcutSettingsText {
         let renames = Set(views)
         if renames.count == OpeningViews.allCases.count { return "Return renames too: Settings → Files." }
         if renames == [.files] { return "Return renames too in Icons, List and Compact List: Settings → Files." }
-        if renames == [.previews] { return "Return renames too in Previews: Settings → Files." }
+        if renames == [.previews] { return "Return renames too in Preview Grid and Rows: Settings → Files." }
         return nil
     }
 

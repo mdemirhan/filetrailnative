@@ -72,7 +72,7 @@ extension ToolbarItems {
         ToolbarItemDefinition(
             id: .topSeparator, label: "Space", icon: nil, allowDuplicates: true),
         ToolbarItemDefinition(id: .view, label: "View Mode", icon: nil),
-        // The view switch's four views as one button and its menu, which takes the room of one item.
+        // The view switch's five views as one button and its menu, which takes the room of one item.
         ToolbarItemDefinition(id: .viewMenu, label: "View Mode Menu", icon: .viewAs),
         ToolbarItemDefinition(id: .sort, label: "Sort", icon: .sortBy),
         ToolbarItemDefinition(id: .groupBy, label: "Group", icon: .groupBy),

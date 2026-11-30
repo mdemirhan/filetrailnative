@@ -69,7 +69,7 @@ import Testing
                 == "Return renames too in Icons, List and Compact List: Settings → Files.")
         #expect(
             ShortcutSettingsText.hint(.renameSelection, returnRenamesIn: [.previews])
-                == "Return renames too in Previews: Settings → Files.")
+                == "Return renames too in Preview Grid and Rows: Settings → Files.")
         #expect(ShortcutSettingsText.hint(.renameSelection, returnRenamesIn: []) == nil)
         var preferences = AppPreferences.defaults()
         preferences.returnKeyAction = .viewer

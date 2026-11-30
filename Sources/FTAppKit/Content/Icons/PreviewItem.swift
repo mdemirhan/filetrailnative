@@ -141,6 +141,10 @@ final class PreviewCaptionLabel: PictureLabel {
     static let pillPadding: CGFloat = 5
     static let pillRadius: CGFloat = 4
 
+    /// How wide the name may be: a centred name, which a pill may go behind, leaves the pill's padding on each side,
+    /// selected or not, so a name cut to fit never touches the pill's ends and isn't cut again as it's selected.
+    var nameRoom: CGFloat { max(0, bounds.width - (centred ? 2 * Self.pillPadding : 0)) }
+
     static let nameFont = ThemeFonts.sans(12)
     static let detailsFont = NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: .regular)
 
@@ -148,7 +152,7 @@ final class PreviewCaptionLabel: PictureLabel {
         let color = textColor ?? .labelColor
         let font = Self.nameFont
         let lineHeight = CGFloat(PreviewPlaces.nameLineHeight)
-        let width = min(bounds.width, SplitName.width(stringValue, extension: fileExtension, marks: marks, font: font))
+        let width = min(nameRoom, SplitName.width(stringValue, extension: fileExtension, marks: marks, font: font))
         let left = centred ? ((bounds.width - width) / 2).rounded() : 0
         if let pillColor {
             pillColor.setFill()
@@ -187,7 +191,7 @@ extension PreviewCaptionLabel {
                     (Self.fitted($0, width: bounds.width) as NSString).size(withAttributes: [.font: Self.detailsFont])
                         .width)
             } ?? 0
-        let width = min(bounds.width, max(name, detailsWidth))
+        let width = min(bounds.width, max(min(nameRoom, name), detailsWidth))
         return NSRect(
             x: centred ? ((bounds.width - width) / 2).rounded() : 0, y: 0, width: width, height: bounds.height)
     }

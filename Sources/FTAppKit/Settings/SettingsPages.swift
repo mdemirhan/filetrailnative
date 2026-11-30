@@ -360,8 +360,8 @@ final class SettingsPageView: NSView {
         let kinds = section(
             "Icon previews",
             note: "In the Icons view, each file shows a preview of what’s in it, or the icon of its kind. Turn off "
-                + "the kinds whose previews you don’t need, and their icons show at once. The Previews view always "
-                + "shows previews.",
+                + "the kinds whose previews you don’t need, and their icons show at once. Preview Grid and Preview "
+                + "Rows always show previews.",
             notePlace: .aboveCard, footer: restore)
         for kind in PreviewKind.allCases {
             let control = SettingsSwitch(

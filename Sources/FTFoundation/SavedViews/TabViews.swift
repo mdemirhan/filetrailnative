@@ -148,7 +148,10 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let earlier = try decoder.container(keyedBy: EarlierKeys.self)
         let viewer = try? earlier.decode(PaneViewer.self, forKey: .viewer)
-        let view = viewer != nil ? nil : try? container.decode(FolderViewKeeps.self, forKey: .view)
+        var view = viewer != nil ? nil : try? container.decode(FolderViewKeeps.self, forKey: .view)
+        if view != nil, let layout = Self.earlierPreviewsLayout((try? JSONNode(from: decoder))?.object) {
+            view?.view = ExplorerViewMode(saved: "previews", layout: layout)
+        }
         self.init(
             folder: (try? container.decode(SavedPathIfAny.self, forKey: .folder))?.wrappedValue,
             view: view ?? FolderViewKeeps(),
@@ -161,6 +164,16 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
             pictureTools: (try? container.decode(JSONNode.self, forKey: .pictureTools)).flatMap {
                 $0.object == nil ? nil : PictureToolsShown.sanitize($0)
             })
+    }
+
+    /// The layout an earlier file's one Previews view had when the pane kept its sizes beside the view, in `sizes`,
+    /// rather than in the view's own: Preview Grid or Preview Rows by it. Nil when the view isn't that Previews view
+    /// or its own sizes name the layout, which the view's decoder reads.
+    private static func earlierPreviewsLayout(_ pane: [String: JSONNode]?) -> String? {
+        guard let saved = pane?["view"]?.object, saved["view"]?.string == "previews",
+            saved["size"]?.object?["previewLook"]?.object?["layout"] == nil
+        else { return nil }
+        return pane?["sizes"]?.object?["previewLook"]?.object?["layout"]?.string
     }
 
     /// Keeps nothing and changes nothing: not kept.
