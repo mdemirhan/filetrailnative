@@ -40,7 +40,7 @@ public enum ShortcutSettingsText {
     public static let standardGroupNote =
         "These are the same in every Mac app or shared with text fields, so they can’t be changed."
     public static let tagsGroupNote =
-        "Each tag key puts its tag on the selected items, or takes it off when they all have it. A key needs ⌥, ⌃ "
+        "Each tag key puts its tag on the selected items that don’t have it; Remove All Tags takes tags off. A key needs ⌥, ⌃ "
         + "or ⌘: plain letters start the filter. The tags listed are those in use on this Mac and the seven colors. "
         + "Under Viewer, each can have a key of its own for the file the viewer shows."
     /// The setting under the tag keys, and what it does.

@@ -1,5 +1,5 @@
 // Tag keys: Tag Key 1 to 5 put the tag Settings gave them on the selected items, or on the file a viewer shows, and
-// take it off when they all have it; Remove All Tags takes every tag off them the same way
+// never take it off; Remove All Tags takes every tag off them the same way
 import AppKit
 import FTFileSystem
 import FTFoundation
@@ -7,7 +7,7 @@ import FTOperations
 
 extension MainWindowController {
     /// The key of a tag key, or the tag key chosen in the command palette: its tag goes on the selected items in the
-    /// active pane's list, or on the file the viewer with the keyboard shows, by the color row's rule, as one Undo.
+    /// active pane's list, or on the file the viewer with the keyboard shows, added to those without it, as one Undo.
     /// The next item shown is selected after it when Settings says so, and whatever it says when the bar's filters come
     /// to hide what was tagged. Nothing to act on, or no tag, beeps; another operation running is said, as for every
     /// change of tags. True when `command` is a tag key.
@@ -18,7 +18,7 @@ extension MainWindowController {
             NSSound.beep()
             return true
         }
-        changeTagsByKey(.tag(FinderTag(name: saved.name, color: FinderTagColor(rawValue: saved.color))))
+        changeTagsByKey(.add(FinderTag(name: saved.name, color: FinderTagColor(rawValue: saved.color))))
         return true
     }
 
@@ -78,7 +78,7 @@ extension MainWindowController {
     /// The file the viewer with the keyboard shows (Compare's candidate while it compares); otherwise the items
     /// selected in the active pane's list, where Tags… could act on them (a folder's items or search results, not the
     /// Trash's). Nil for nothing to tag.
-    /// Whether a tag key would act now: the palette's Toggle Tag entries are on then.
+    /// Whether a tag key would act now: the palette's Add Tag entries are on then.
     var tagKeyCanRun: Bool { tagKeyTarget() != nil }
 
     private func tagKeyTarget() -> TagKeyTarget? {

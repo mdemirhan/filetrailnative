@@ -70,7 +70,7 @@ public enum TagKeys {
     }
 
     /// How the command palette names a tag key that has a tag.
-    public static func paletteTitle(_ tag: TagKeyTag) -> String { "Toggle Tag: \(tag.name)" }
+    public static func paletteTitle(_ tag: TagKeyTag) -> String { "Add Tag: \(tag.name)" }
 
     /// The key shown beside each tag in the Tags menus and the File menu's colors, by the tag's `key`: the main key of
     /// the first tag key that puts the tag on and has one.

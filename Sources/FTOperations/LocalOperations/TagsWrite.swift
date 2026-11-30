@@ -11,6 +11,8 @@ public enum TagsChange: Equatable, Sendable {
     case color(FinderTagColor, name: String)
     /// A tag of the popover, by its name, in its color.
     case tag(FinderTag)
+    /// A tag key's tag, put on the items that don't have it; those that do keep it.
+    case add(FinderTag)
     /// The popover's Remove All Tags.
     case removeAll
 }
@@ -90,6 +92,7 @@ public enum TagsWrite {
             switch change {
             case .color(let color, let name): FinderTags.toggle(color, name: name, on: paths)
             case .tag(let tag): FinderTags.toggle(tag, on: paths)
+            case .add(let tag): FinderTags.add(tag, to: paths)
             case .removeAll: FinderTags.removeAll(from: paths)
             }
         // A link and its original, both chosen, are one item with one set of tags: kept once, by the first path, or

@@ -103,6 +103,24 @@ import Testing
         }
     }
 
+    // A tag key's change: the tag goes on the items without it, those with it (by name, case aside) are left as they
+    // are, and a second time writes nothing.
+    @Test func addingPutsTheTagOnlyWhereItIsMissing() throws {
+        try withFile { first in
+            let second = first + ".2"
+            FileManager.default.createFile(atPath: second, contents: Data())
+            let work = FinderTag(name: "Work", color: nil)
+            try FinderTags.write([work, FinderTag(name: "green", color: .green)], to: first)
+            let green = FinderTag(name: "Green", color: .green)
+            let added = FinderTags.add(green, to: [first, second])
+            #expect(added.changed.map(\.path) == [second])
+            #expect(try FinderTags.read(first) == [work, FinderTag(name: "green", color: .green)])
+            #expect(try FinderTags.read(second) == [green])
+            #expect(FinderTags.add(green, to: [first, second]).changed.isEmpty)
+            #expect(try FinderTags.read(second) == [green])
+        }
+    }
+
     @Test func theLastTagGoneLeavesNoAttributeAndNoLabel() throws {
         try withFile { path in
             FinderTags.toggle(.red, name: "Red", on: [path])

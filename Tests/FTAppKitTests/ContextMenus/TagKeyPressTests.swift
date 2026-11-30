@@ -1,4 +1,4 @@
-// Tag keys in a window: a key puts its tag on the selection and takes it off, one Undo a press, the next item after it
+// Tag keys in a window: a key puts its tag on the selection, never taking it off, one Undo a press, the next item after it
 // when Settings says so or the filters come to hide what was tagged, the file a viewer shows, the viewer's own keys of
 // the tag keys and of Remove All Tags, and the Tags menus' keys and line to Settings
 import AppKit
@@ -61,15 +61,17 @@ extension ExplorerWindowlessTests {
 
         func undoTitle() -> String? { AppWriteOperations.current?.undoHistory.menu().undo }
 
-        // The key puts its tag on the selected items that don't have it, in its color; pressed again, with all of them
-        // having it, it takes it off. Each press is one Undo, named for what it changed, and Undo puts the tags back.
-        @Test func aTagKeyPutsItsTagOnAndTakesItOffAsOneUndoAPress() async throws {
+        // The key puts its tag on the selected items that don't have it, in its color, and never takes it off: pressed
+        // again, with all of them having it, nothing changes. Each press that changes something is one Undo, named for
+        // what it changed, and Undo puts the tags back.
+        @Test func aTagKeyPutsItsTagOnAndNeverTakesItOff() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let paths = Array(files(tab).prefix(2))
             defer { for path in paths { try? FinderTags.write([], to: path) } }
             let work = FinderTag(name: "Work", color: nil)
-            try FinderTags.write([work, FinderTag(name: "Green", color: .green)], to: paths[0])
+            let green = FinderTag(name: "Green", color: .green)
+            try FinderTags.write([work, green], to: paths[0])
             setKeys(tab)
             tab.content.select(paths: paths)
 
@@ -77,26 +79,28 @@ extension ExplorerWindowlessTests {
             let icons = try #require(tab.content.pane as? ItemGridPane)
             #expect(icons.handleKeyDown(try option(1, tab)))
             await written(tab)
-            #expect(read(paths[0]) == [work, FinderTag(name: "Green", color: .green)])
-            #expect(read(paths[1]) == [FinderTag(name: "Green", color: .green)])
+            #expect(read(paths[0]) == [work, green])
+            #expect(read(paths[1]) == [green])
             // Only the item that didn't have it changed.
-            #expect(undoTitle() == "Tags of \u{201C}\(NodePath.basename(paths[1]))\u{201D}")
+            let added = "Tags of \u{201C}\(NodePath.basename(paths[1]))\u{201D}"
+            #expect(undoTitle() == added)
             // Selected as before: moving on is off at first.
             #expect(tab.content.selection.paths == paths)
 
+            // Again, every item having it: it stays on every one, and nothing is written.
             #expect(tab.windowKeyDown(try option(1, tab)))
             await written(tab)
-            #expect(read(paths[0]) == [work])
-            #expect(read(paths[1]).isEmpty)
-            #expect(undoTitle() == "Tags of 2 Items")
+            #expect(read(paths[0]) == [work, green])
+            #expect(read(paths[1]) == [green])
+            #expect(undoTitle() == added)
             // A key held down tags once a press.
             #expect(tab.windowKeyDown(try option(1, tab, repeating: true)))
             await written(tab)
-            #expect(read(paths[1]).isEmpty)
+            #expect(read(paths[1]) == [green])
 
             tab.perform(.undo)
-            #expect(await waitUntil { self.read(paths[1]) == [FinderTag(name: "Green", color: .green)] })
-            #expect(read(paths[0]) == [work, FinderTag(name: "Green", color: .green)])
+            #expect(await waitUntil { self.read(paths[1]).isEmpty })
+            #expect(read(paths[0]) == [work, green])
             await written(tab)
 
             // The List's keys too.
@@ -106,7 +110,8 @@ extension ExplorerWindowlessTests {
             tab.content.select(paths: paths)
             #expect(list.handleKeyDown(try option(1, tab)))
             await written(tab)
-            #expect(read(paths[0]) == [work])
+            #expect(read(paths[1]) == [green])
+            #expect(read(paths[0]) == [work, green])
             await harness.close()
         }
 
@@ -401,8 +406,11 @@ extension ExplorerWindowlessTests {
             await written(tab)
             #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
             #expect(await waitUntil { viewer.tagsShown == "Green" })
-            // Pressed again, the tag comes off, and the bar says none.
+            // Pressed again, the tag stays: a tag key never takes it off. Remove All Tags does, and the bar says none.
             #expect(tab.viewerPagesKey(shiftEquals))
+            await written(tab)
+            #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
+            tab.removeAllTagsByKey()
             await written(tab)
             #expect(read(paths[0]).isEmpty)
             #expect(await waitUntil { viewer.tagsShown.isEmpty })

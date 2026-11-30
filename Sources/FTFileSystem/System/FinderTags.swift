@@ -208,6 +208,17 @@ public enum FinderTags {
         return toggle(on: paths, has: { $0.key == key }, adding: tag)
     }
 
+    /// Puts `tag` on the items that don't have it, and leaves those that do as they are: a tag key's change, which a
+    /// second press never takes off (the owner, 2026-11-30: a key that took the tag off an item that had it was
+    /// unpredictable).
+    @discardableResult
+    public static func add(_ tag: FinderTag, to paths: [String]) -> FinderTagsWritten {
+        let key = tag.key
+        return change(paths) { current in
+            current.map { item in item.tags.contains { $0.key == key } ? nil : item.tags + [tag] }
+        }
+    }
+
     /// Takes every tag off the items. One whose attribute can't be understood keeps it, and is reported.
     @discardableResult
     public static func removeAll(from paths: [String]) -> FinderTagsWritten {

@@ -315,11 +315,12 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     - Its keys are the Viewer group's: a letter or a digit on its own, with ⇧ or not, which is the viewer's only while it has the keyboard, so the list still filters by it, or a key with ⌘, ⌥ or ⌃.
       A letter the viewer uses already (Z, J, H, E, I, C, F, R, ⇧R) is another command's, named, and moved only on Reassign; what the Tags rows refuse beyond a letter (Space, the arrows ↑ and ↓, Return, macOS's and the fixed keys) the viewer's rows refuse too.
       Text being edited in the viewer and the find bar type the letter.
-    - It acts as the slot's own key does, on the file the viewer shows: the color row's rule, one Undo, Compare's candidate, Show Next File After a Tag Key, and the filters' rule for what they come to hide.
+    - It acts as the slot's own key does, on the file the viewer shows: adding its tag, one Undo, Compare's candidate, Show Next File After a Tag Key, and the filters' rule for what they come to hide.
       Outside the viewer it does nothing: a letter types the filter, and a key with ⌥ is kept by the window, as every command's key is.
     - No key to begin with, as the tag keys have none.
-    - The command palette doesn't list them: its Toggle Tag entries and Remove All Tags act on the file a viewer shows already, and only the key differs.
-  - **A key toggles by the color row's rule**: on every selected item, its tag comes off them all; otherwise it goes on those without it, in its color.
+    - The command palette doesn't list them: its Add Tag entries and Remove All Tags act on the file a viewer shows already, and only the key differs.
+  - **A key adds its tag, and never takes it off** (the owner, 2026-11-30: a key that took the tag off an item that had it was unpredictable): it goes on the items without it, in its color, and those that have it keep it; Remove All Tags, or Tags…, takes it off.
+    Replaced: toggling by the color row's rule, its tag coming off when every item had it.
     A tag is its name, case aside, as in Tags….
     Each press is one Undo, named as the colors' are, and waits its turn behind a running operation, which is said;
     a press while this window's last tag key is still being written waits behind it rather than being refused.
@@ -332,7 +333,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   - **A tag key keeps its tag's name and color.**
     A tag lives on the files that have it, and Finder's list of tags can't be read dependably, so a tag no item on this Mac has any more (renamed or removed in Finder) is still one a key may put on: its row says "Not in use", and its key puts it on in the color saved (the owner, 2026-11-29, an exception to "Tags aren't made here" for this case).
   - **The tags show their keys**: each tag's row in Tags… and in the filter bar's Tags, and each color of the File menu's row in its tooltip.
-    The command palette lists each tag key that has a tag by it, "Toggle Tag: Green", as it lists tab views by name, dimmed where Tags… is.
+    The command palette lists each tag key that has a tag by it, "Add Tag: Green", as it lists tab views by name, dimmed where Tags… is.
 
 ## Sidecars
 
