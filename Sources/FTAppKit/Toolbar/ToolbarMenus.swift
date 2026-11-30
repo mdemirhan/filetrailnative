@@ -179,10 +179,10 @@ extension ExplorerToolbar {
         }
         var rows: [AppMenuItem] = []
         if mode == .previews {
-            rows += [.separator, .heading("Layout")] + PreviewsLayout.allCases.map { row($0.title, $0.command) }
-            rows += [.separator, .heading("Captions")] + PreviewCaption.allCases.map { row($0.title, $0.command) }
-            rows += [.separator] + PreviewCaptionPlace.allCases.map { row($0.title, $0.command) }
-            rows += [.separator, .heading("Sidecar Files")] + SidecarMode.allCases.map { row($0.title, $0.command) }
+            for group in PreviewOptionGroup.all(sidecars: true) {
+                rows += [.separator] + (group.heading.map { [.heading($0)] } ?? [])
+                rows += group.choices.map { row($0.title, $0.command) }
+            }
         }
         if [.icons, .list, .previews].contains(mode) {
             rows += [.separator, row("Make Bigger", .increaseSize), row("Make Smaller", .decreaseSize)]

@@ -26,8 +26,7 @@ final class PathBarRowView: NSView {
             pathBar.isHidden = showsFile || isEditing
             status.isHidden = showsFile || isEditing
             sizeSlider.isHidden = showsFile || !showsSizeSlider || isEditing
-            previewControls.isHidden = showsFile || previewLook == nil || isEditing
-            sidecarControl.isHidden = showsFile || sidecarMode == nil || isEditing
+            previewOptions.isHidden = showsFile || previewLook == nil || isEditing
             sizeLabel.isHidden = showsFile || sizeLabel.isHidden
             folderViewButton.isHidden = showsFile || folderViewMark == nil || isEditing
             fileStatusLabel.isHidden = !showsFile
@@ -50,27 +49,25 @@ final class PathBarRowView: NSView {
         }
     }
     static let sizeSliderWidth = 96.0
-    /// The Previews view's layout and captions, left of the slider while it shows; nil in the other views.
-    let previewControls = PreviewLookControls()
+    /// The Previews view's options (its layout, captions and how sidecars show), left of the slider while it shows;
+    /// nil in the other views.
+    let previewOptions = PreviewOptionsButton()
     var previewLook: PreviewLook? {
         didSet {
             guard previewLook != oldValue else { return }
-            if let previewLook { previewControls.look = previewLook }
-            previewControls.isHidden = previewLook == nil || isEditing || fileStatus != nil
+            if let previewLook { previewOptions.look = previewLook }
+            previewOptions.isHidden = previewLook == nil || isEditing || fileStatus != nil
             needsLayout = true
         }
     }
     /// A layout or captions chosen in the bar.
     var onPreviewLook: (PreviewLook) -> Void = { _ in }
-    /// How the folder's sidecar files show, left of the Previews view's layout and captions, in the Previews view of a
-    /// folder that has some; nil elsewhere.
-    let sidecarControl = SidecarModeControl()
+    /// How the folder's sidecar files show, in the Previews view of a folder that has some, which the options offer;
+    /// nil elsewhere.
     var sidecarMode: SidecarMode? {
         didSet {
             guard sidecarMode != oldValue else { return }
-            if let sidecarMode { sidecarControl.mode = sidecarMode }
-            sidecarControl.isHidden = sidecarMode == nil || isEditing || fileStatus != nil
-            needsLayout = true
+            previewOptions.sidecarMode = sidecarMode
         }
     }
     /// A way of showing sidecars chosen in the bar.
@@ -123,20 +120,11 @@ final class PathBarRowView: NSView {
 
     /// The widths of what gives way, nil once it has (or isn't there), and the room they take together.
     struct GiveWay {
-        var sidecars: Double?
-        var captions: Double?
-        var layout: Double?
+        var options: Double?
         var slider: Double?
         var gap: Double
-        var previewGap: Double
 
-        var width: Double {
-            var total = 0.0
-            for part in [sidecars, slider] { if let part { total += part + gap } }
-            let preview = [layout, captions].compactMap { $0 }
-            if !preview.isEmpty { total += preview.reduce(0, +) + Double(preview.count - 1) * previewGap + gap }
-            return total
-        }
+        var width: Double { [options, slider].compactMap { $0 }.reduce(0) { $0 + $1 + gap } }
     }
 
     /// The size shows, in place of the status text, until the slider has been still for `sizeValueLinger`; not while
@@ -270,27 +258,24 @@ final class PathBarRowView: NSView {
         addSubview(fileStatusLabel)
         addSubview(sizeSlider)
         addSubview(sizeLabel)
-        previewControls.isHidden = true
+        previewOptions.isHidden = true
         // The bar's controls never take the keyboard (with Full Keyboard Access a click would give it them, and the
         // list's arrows would then move the slider), and using one gives it to the pane's list, as a click on the
         // bar does: the list keeps the keyboard.
         for control in [
-            sizeSlider, previewControls.layoutButton, previewControls.captionsButton, sidecarControl.button,
-            folderViewButton,
+            sizeSlider, previewOptions.button, folderViewButton,
         ] as [NSControl] {
             control.refusesFirstResponder = true
         }
-        previewControls.onChange = { [weak self] look in
+        previewOptions.onLook = { [weak self] look in
             self?.onPreviewLook(look)
             self?.onFocusContent()
         }
-        addSubview(previewControls)
-        sidecarControl.isHidden = true
-        sidecarControl.onChange = { [weak self] mode in
+        previewOptions.onSidecarMode = { [weak self] mode in
             self?.onSidecarMode(mode)
             self?.onFocusContent()
         }
-        addSubview(sidecarControl)
+        addSubview(previewOptions)
         folderViewButton.isHidden = true
         folderViewButton.setAccessibilityIdentifier("statusBar.folderView")
         folderViewButton.target = self
@@ -363,8 +348,7 @@ final class PathBarRowView: NSView {
         pathBar.isHidden = true
         status.isHidden = true
         sizeSlider.isHidden = true
-        previewControls.isHidden = true
-        sidecarControl.isHidden = true
+        previewOptions.isHidden = true
         folderViewButton.isHidden = true
         hideSizeValue(animated: false)
         editor.isHidden = false
@@ -381,8 +365,7 @@ final class PathBarRowView: NSView {
         pathBar.isHidden = false
         status.isHidden = false
         sizeSlider.isHidden = !showsSizeSlider
-        previewControls.isHidden = previewLook == nil
-        sidecarControl.isHidden = sidecarMode == nil
+        previewOptions.isHidden = previewLook == nil
         folderViewButton.isHidden = folderViewMark == nil
         needsLayout = true
         if restoreFocus { onFocusContent() }
@@ -429,7 +412,7 @@ final class PathBarRowView: NSView {
         if fileStatus != nil {
             // Whatever showed them again meanwhile, the folder's path and its controls stay hidden under a file.
             for view in [
-                pathBar, status, sizeSlider, sizeLabel, previewControls, sidecarControl, folderViewButton, editor,
+                pathBar, status, sizeSlider, sizeLabel, previewOptions, folderViewButton, editor,
             ]
                 as [NSView]
             {
@@ -457,8 +440,8 @@ final class PathBarRowView: NSView {
                 height: Self.folderViewWidth)
             right -= InfoMetrics.pathRowGap
         }
-        // What gives way where the pane is narrow, in this order: the sidecars' button, the captions, the layout, the
-        // slider, then the status text's details, then the status text (the owner, 2026-11-30). Each is in the
+        // What gives way where the pane is narrow, in this order: the Previews view's options, the slider, then the
+        // status text's details, then the status text (the owner, 2026-11-30). Each is in the
         // toolbar's view menu and the View menu too. The path keeps at least `pathKeeps`, or its share of the room.
         let gap = InfoMetrics.pathRowGap
         let room = max(0, right - left)
@@ -469,13 +452,10 @@ final class PathBarRowView: NSView {
             text.isEmpty ? 0 : statusSpacing + textExtent(text, status.font)
         }
         var giveWay = GiveWay(
-            sidecars: sidecarMode != nil && !isEditing ? Double(sidecarControl.fittingWidth) : nil,
-            captions: previewLook != nil && !isEditing ? Double(previewControls.captionsWidth) : nil,
-            layout: previewLook != nil && !isEditing ? Double(previewControls.layoutWidth) : nil,
-            slider: showsSizeSlider && !isEditing ? Self.sizeSliderWidth : nil, gap: gap,
-            previewGap: Double(PreviewLookControls.gap))
+            options: previewLook != nil && !isEditing ? Double(previewOptions.fittingWidth) : nil,
+            slider: showsSizeSlider && !isEditing ? Self.sizeSliderWidth : nil, gap: gap)
         var shownStatus = statusForms.full
-        let order: [WritableKeyPath<GiveWay, Double?>] = [\.sidecars, \.captions, \.layout, \.slider]
+        let order: [WritableKeyPath<GiveWay, Double?>] = [\.options, \.slider]
         var next = 0
         while giveWay.width + pathKeeps + statusWidth(shownStatus) > room {
             if next < order.count {
@@ -500,28 +480,18 @@ final class PathBarRowView: NSView {
                 x: right, y: contentTop + ((contentHeight - height) / 2), width: width, height: height)
             right -= gap
         }
-        previewControls.showsLayout = giveWay.layout != nil
-        previewControls.showsCaptions = giveWay.captions != nil
-        let previewShown = giveWay.layout != nil || giveWay.captions != nil
-        previewControls.isHidden = isEditing || previewLook == nil || !previewShown
-        if previewShown {
-            let width = previewControls.fittingWidth
+        let optionsShown = giveWay.options != nil
+        previewOptions.isHidden = isEditing || previewLook == nil || !optionsShown
+        if let width = giveWay.options {
             right -= width
-            previewControls.frame = NSRect(x: right, y: contentTop, width: width, height: contentHeight)
+            previewOptions.frame = NSRect(x: right, y: contentTop, width: width, height: contentHeight)
             right -= gap
         }
-        // Whether the size label sits next to the slider, or left of controls beside it.
-        let controlsBesideSlider = previewShown || giveWay.sidecars != nil
-        sidecarControl.isHidden = isEditing || sidecarMode == nil || giveWay.sidecars == nil
-        if giveWay.sidecars != nil {
-            let width = sidecarControl.fittingWidth
-            right -= width
-            sidecarControl.frame = NSRect(x: right, y: contentTop, width: width, height: contentHeight)
-            right -= gap
-        }
+        // Whether the size label sits next to the slider, or left of the options beside it.
+        let controlsBesideSlider = optionsShown
         if giveWay.slider != nil {
-            // Over the end of the status text, right of it and left of the controls beside the slider (the Previews
-            // view's layout and captions): it takes no room of its own, and the status text fades while it shows.
+            // Over the end of the status text, right of it and left of the options beside the slider (the Previews
+            // view's): it takes no room of its own, and the status text fades while it shows.
             // As wide as the size it shows, and at least the widest in points.
             let labelWidth = ceil(
                 max(textExtent("600 pt", sizeLabel.font), textExtent(sizeLabel.stringValue, sizeLabel.font)))

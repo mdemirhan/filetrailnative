@@ -12,10 +12,7 @@ extension ExplorerWindowlessTests {
         // them, and the list's arrows would then move the slider.
         @Test func theStatusBarsControlsRefuseTheKeyboard() {
             let bar = PathBarRowView(frame: NSRect(x: 0, y: 0, width: 800, height: 28))
-            for control in [
-                bar.sizeSlider, bar.previewControls.layoutButton, bar.previewControls.captionsButton,
-                bar.sidecarControl.button,
-            ] as [NSControl] {
+            for control in [bar.sizeSlider, bar.previewOptions.button] as [NSControl] {
                 #expect(control.refusesFirstResponder && !control.acceptsFirstResponder)
             }
         }
@@ -46,7 +43,7 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A layout chosen from the bar's menu gives the keyboard to that pane's list, from wherever it was, as a click on the
+        // A layout chosen from the bar's options gives the keyboard to that pane's list, from wherever it was, as a click on the
         // bar does.
         @Test func usingTheStatusBarGivesTheKeyboardToItsList() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -54,9 +51,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             tab.perform(.focusTreePane)
             #expect(tab.paneWithListKeyboard == nil)
-            let layouts = try #require(pane.content.contentShell.pathBarRow.previewControls.layoutButton.menu)
-            let rows = try #require(layouts.items.first { $0.title == "Rows" })
-            layouts.performActionForItem(at: layouts.index(of: rows))
+            try pane.content.contentShell.pathBarRow.previewOptions.choose("Rows")
             #expect(await waitUntil { tab.paneWithListKeyboard === pane })
             await harness.close()
         }

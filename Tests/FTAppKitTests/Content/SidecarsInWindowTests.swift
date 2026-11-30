@@ -73,15 +73,15 @@ extension ExplorerWindowlessTests {
             #expect(Set(names(tab)).isSuperset(of: Self.sidecars))
             #expect(checked(tab, .sidecarsAsFiles) == true && checked(tab, .sidecarsFolded) == false)
             let bar = tab.content.contentShell.pathBarRow
-            #expect(bar.sidecarMode == .files && !bar.sidecarControl.isHidden)
-            #expect(!bar.sidecarControl.isFolded)
+            #expect(bar.sidecarMode == .files && bar.previewOptions.headings.last == "Sidecar Files")
+            #expect(bar.previewOptions.checkedTitles.last == "Show as Files")
             #expect(bar.status.stringValue == "10 items")
             #expect(
                 tab.content.sidecarMark(for: DiskPath(window.folder.appendingPathComponent("IMG_0001.JPG").path)) == nil
             )
             // The other views have no toggle.
             await show(tab, .viewAsDetails, .details)
-            #expect(bar.sidecarMode == nil && bar.sidecarControl.isHidden)
+            #expect(bar.sidecarMode == nil && bar.previewOptions.isHidden)
             await window.close()
         }
 
@@ -96,7 +96,7 @@ extension ExplorerWindowlessTests {
             #expect(names(tab) == Self.folded)
             #expect(bar.status.stringValue == "7 items · 4 with sidecars")
             #expect(checked(tab, .sidecarsFolded) == true && checked(tab, .sidecarsAsFiles) == false)
-            #expect(bar.sidecarControl.isFolded && !bar.sidecarControl.isHidden)
+            #expect(bar.previewOptions.checkedTitles.last == "Fold into Pictures" && !bar.previewOptions.isHidden)
             #expect(!tab.menuState.disabledCommands.contains(.sidecarsFolded))
             let read = tab.content.listedWhole
             func mark(_ name: String) -> String? {
@@ -112,7 +112,7 @@ extension ExplorerWindowlessTests {
                 await show(tab, view, mode)
                 #expect(names(tab).count == 10 && Set(names(tab)).isSuperset(of: Self.sidecars), "\(view)")
                 #expect(tab.content.columnState.sidecars == .fold, "\(view)")
-                #expect(bar.sidecarMode == nil && bar.sidecarControl.isHidden, "\(view)")
+                #expect(bar.sidecarMode == nil && bar.previewOptions.isHidden, "\(view)")
                 #expect(bar.status.stringValue == "10 items", "\(view)")
                 #expect(mark("IMG_0001.JPG") == nil, "\(view)")
                 // View ▸ Sidecar Files is dimmed, as View ▸ Layout is, and still checks the pane's choice.
@@ -124,13 +124,11 @@ extension ExplorerWindowlessTests {
             }
             await show(tab, .viewAsPreviews, .previews)
             #expect(names(tab) == Self.folded)
-            #expect(bar.sidecarMode == .fold && !bar.sidecarControl.isHidden)
+            #expect(bar.sidecarMode == .fold && !bar.previewOptions.isHidden)
             #expect(bar.status.stringValue == "7 items · 4 with sidecars")
             #expect(sameListing(tab.content.listedWhole, read))
             // Back to files from the status bar's menu: they come back.
-            let menu = try #require(bar.sidecarControl.button.menu)
-            let files = try #require(menu.items.first { $0.title == "Show as Files" })
-            menu.performActionForItem(at: menu.index(of: files))
+            try bar.previewOptions.choose("Show as Files")
             #expect(await waitUntil { tab.content.entries.count == 10 })
             #expect(tab.preferences.sidecars == .files)
             #expect(mark("IMG_0001.JPG") == nil)

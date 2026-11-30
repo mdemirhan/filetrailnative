@@ -47,9 +47,9 @@ extension ExplorerWindowlessTests {
             #expect(tab.preferences.previewPointSizes.rows == .previewSizeDefaults)
             #expect(bar.sizeLabel.stringValue == "168 pt")
             bar.layoutSubtreeIfNeeded()
-            #expect(!bar.sizeLabel.isHidden && !bar.previewControls.isHidden)
-            #expect(bar.sizeLabel.frame.maxX <= bar.previewControls.frame.minX)
-            #expect(bar.previewControls.frame.maxX <= bar.sizeSlider.frame.minX)
+            #expect(!bar.sizeLabel.isHidden && !bar.previewOptions.isHidden)
+            #expect(bar.sizeLabel.frame.maxX <= bar.previewOptions.frame.minX)
+            #expect(bar.previewOptions.frame.maxX <= bar.sizeSlider.frame.minX)
             // The slider: a size between steps goes to the nearest.
             tab.content.previewSizeChanged(301, save: true)
             probe.layout()
@@ -98,10 +98,9 @@ extension ExplorerWindowlessTests {
             #expect(checked(.previewCaptionsOver) == true)
             // The status bar shows the same.
             let bar = tab.content.contentShell.pathBarRow
-            #expect(bar.previewLook == look && !bar.previewControls.isHidden)
-            // A menu, the layout shown checked.
-            #expect(
-                bar.previewControls.layoutButton.menu?.items.filter { $0.state == .on }.map(\.title) == ["Grid"])
+            #expect(bar.previewLook == look && !bar.previewOptions.isHidden)
+            // Its menu checks the same.
+            #expect(bar.previewOptions.checkedTitles == ["Grid", "Details", "On Top"])
 
             tab.perform(.previewCaptionNone)
             #expect(tab.menuState.disabledCommands.contains(.previewCaptionsUnder))
@@ -109,7 +108,7 @@ extension ExplorerWindowlessTests {
             #expect(!tab.menuState.disabledCommands.contains(.previewLayoutRows))
 
             tab.perform(.viewAsIcons)
-            #expect(bar.previewLook == nil && bar.previewControls.isHidden)
+            #expect(bar.previewLook == nil && bar.previewOptions.isHidden)
             for command in [AppCommand.previewLayoutGrid, .previewCaptionName, .previewCaptionsUnder] {
                 #expect(tab.menuState.disabledCommands.contains(command))
             }
@@ -118,30 +117,26 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // The status bar's controls set the layout and the captions as the menu does.
+        // The status bar's options set the layout and the captions as the menu does.
         @Test func theStatusBarSetsTheLayoutAndTheCaptions() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 6)
             let previews = try #require(probe.pane as? PreviewsViewController)
-            let controls = tab.content.contentShell.pathBarRow.previewControls
-            // The layout's menu gives Rows, and Grid.
+            let options = tab.content.contentShell.pathBarRow.previewOptions
+            // Rows, and Grid.
             for layout in ["Rows", "Grid"] {
-                let layouts = try #require(controls.layoutButton.menu)
-                let item = try #require(layouts.items.first { $0.title == layout })
-                layouts.performActionForItem(at: layouts.index(of: item))
+                try options.choose(layout)
                 #expect(previews.metrics.layout == (layout == "Rows" ? .rows : .grid))
             }
-            let menu = try #require(controls.captionsButton.menu)
-            let details = try #require(menu.items.first { $0.title == "Details" })
-            menu.performActionForItem(at: menu.index(of: details))
+            try options.choose("Details")
             #expect(previews.metrics.caption == .details)
-            let over = try #require(controls.captionsButton.menu?.items.first { $0.title == "On Top" })
-            #expect(over.isEnabled)
-            let none = try #require(controls.captionsButton.menu?.items.first { $0.title == "None" })
-            try #require(controls.captionsButton.menu).performActionForItem(
-                at: try #require(controls.captionsButton.menu).index(of: none))
+            func onTop() -> NSMenuItem? { options.button.menu?.items.first { $0.title == "On Top" } }
+            #expect(onTop()?.isEnabled == true)
+            try options.choose("None")
             #expect(previews.metrics.caption == .none)
-            #expect(controls.captionsButton.menu?.items.first { $0.title == "On Top" }?.isEnabled == false)
+            #expect(onTop()?.isEnabled == false)
+            // No sidecars in this folder: nothing offered for them.
+            #expect(options.headings == ["Layout", "Captions"])
             #expect(tab.preferences.previewLook.layout == .grid && tab.preferences.previewLook.caption == .none)
             await harness.close()
         }

@@ -121,6 +121,28 @@ public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
     }
 }
 
+/// The Previews view's options as its menus list them, group by group: Layout, Captions (what they show, then where),
+/// then Sidecar Files where they can be folded. The toolbar's view menu and the status bar's options button both list
+/// these, so the two list the same.
+public struct PreviewOptionGroup {
+    public let heading: String?
+    public let choices: [(title: String, command: AppCommand)]
+
+    public static func all(sidecars: Bool) -> [PreviewOptionGroup] {
+        var groups = [
+            PreviewOptionGroup(heading: "Layout", choices: PreviewsLayout.allCases.map { ($0.title, $0.command) }),
+            PreviewOptionGroup(heading: "Captions", choices: PreviewCaption.allCases.map { ($0.title, $0.command) }),
+            PreviewOptionGroup(heading: nil, choices: PreviewCaptionPlace.allCases.map { ($0.title, $0.command) }),
+        ]
+        if sidecars {
+            groups.append(
+                PreviewOptionGroup(
+                    heading: "Sidecar Files", choices: SidecarMode.allCases.map { ($0.title, $0.command) }))
+        }
+        return groups
+    }
+}
+
 /// What is behind the pictures in the Previews view and the viewer: the window's own background, or a fixed grey or
 /// black to judge a picture against. One setting for the app.
 public enum PictureBackground: String, Codable, CaseIterable, Sendable {

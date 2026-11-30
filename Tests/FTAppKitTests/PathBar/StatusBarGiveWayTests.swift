@@ -21,20 +21,17 @@ struct StatusBarGiveWayTests {
 
     private func shown(_ bar: PathBarRowView) -> [String] {
         var parts: [String] = []
-        if !bar.sidecarControl.isHidden { parts.append("sidecars") }
-        if !bar.previewControls.isHidden, bar.previewControls.showsCaptions { parts.append("captions") }
-        if !bar.previewControls.isHidden, bar.previewControls.showsLayout { parts.append("layout") }
+        if !bar.previewOptions.isHidden { parts.append("options") }
         if !bar.sizeSlider.isHidden { parts.append("slider") }
         if !bar.status.isHidden, !bar.status.stringValue.isEmpty { parts.append(bar.status.stringValue) }
         return parts
     }
 
-    // Wide, everything shows; narrower, the sidecars' button goes first, then the captions, the layout and the
-    // slider, then the status text's details, then the status text; the path keeps its room throughout, and nothing
+    // Wide, everything shows; narrower, the options go first, then the slider, then the status text's details, then the status text; the path keeps its room throughout, and nothing
     // overlaps it.
     @Test func controlsGiveWayInOrderBeforeThePathAndTheCount() {
         let full = "3 of 120 selected · 24.6 MB"
-        let all = ["sidecars", "captions", "layout", "slider", full]
+        let all = ["options", "slider", full]
         #expect(shown(bar(width: 1400)) == all)
         var seen: [[String]] = []
         for width in stride(from: 1400.0, through: 120, by: -10) {
@@ -42,14 +39,13 @@ struct StatusBarGiveWayTests {
             let now = shown(bar)
             if seen.last != now { seen.append(now) }
             // Nothing is drawn over the path.
-            for view in [bar.sizeSlider, bar.previewControls, bar.sidecarControl] as [NSView] where !view.isHidden {
+            for view in [bar.sizeSlider, bar.previewOptions] as [NSView] where !view.isHidden {
                 #expect(view.frame.minX >= bar.pathBar.frame.maxX, "\(width)")
             }
         }
         #expect(
             seen == [
-                all, ["captions", "layout", "slider", full], ["layout", "slider", full], ["slider", full], [full],
-                ["3 of 120 selected"], [],
+                all, ["slider", full], [full], ["3 of 120 selected"], [],
             ])
     }
 
@@ -68,33 +64,41 @@ struct StatusBarGiveWayTests {
         #expect(bar.status.stringValue == "120 items")
     }
 
-    // Menus each, as the captions are: the sidecars' in the accent colour while they fold, its choice checked; the
-    // layout's showing the layout's symbol, its choice checked. Choosing what is already chosen does nothing.
-    @Test func theSidecarsAndTheLayoutAreMenus() throws {
+    // One menu, the layout's symbol on it: the layout, the captions and, in a folder with sidecars, how they show,
+    // under headings as the toolbar's view menu has them, what the pane shows checked. Choosing what is already
+    // chosen does nothing.
+    @Test func theOptionsAreOneMenu() throws {
         let bar = bar(width: 1400)
-        var chosen: [SidecarMode] = []
-        bar.sidecarControl.onChange = { chosen.append($0) }
-        let sidecars = try #require(bar.sidecarControl.button.menu)
-        #expect(bar.sidecarControl.button.pullsDown && bar.sidecarControl.isFolded)
-        #expect(sidecars.items.filter { $0.state == .on }.map(\.title) == ["Fold into Pictures"])
-        #expect(sidecars.items.contains { $0.isSectionHeader && $0.title == "Sidecar Files" })
-        try choose("Fold into Pictures", in: sidecars)
-        try choose("Show as Files", in: sidecars)
-        #expect(chosen == [.files])
-        bar.sidecarMode = .files
-        #expect(!bar.sidecarControl.isFolded)
-        #expect(bar.sidecarControl.button.menu?.items.filter { $0.state == .on }.map(\.title) == ["Show as Files"])
+        let options = bar.previewOptions
         var looks: [PreviewLook] = []
-        bar.previewControls.onChange = { looks.append($0) }
-        let layouts = try #require(bar.previewControls.layoutButton.menu)
-        #expect(bar.previewControls.layoutButton.pullsDown)
-        #expect(layouts.items.first?.image != nil)
-        #expect(layouts.items.filter { $0.state == .on }.map(\.title) == [PreviewLook.defaults.layout.title])
-        try choose("Rows", in: layouts)
-        #expect(looks.map(\.layout) == [.rows])
+        var modes: [SidecarMode] = []
+        options.onLook = { looks.append($0) }
+        options.onSidecarMode = { modes.append($0) }
+        #expect(options.button.pullsDown && options.button.menu?.items.first?.image != nil)
+        #expect(options.headings == ["Layout", "Captions", "Sidecar Files"])
+        #expect(options.checkedTitles == ["Grid", "Name", "Below", "Fold into Pictures"])
+        try options.choose("Grid")
+        try options.choose("Fold into Pictures")
+        #expect(looks.isEmpty && modes.isEmpty)
+        try options.choose("Rows")
+        try options.choose("Show as Files")
+        #expect(looks.map(\.layout) == [.rows] && modes == [.files])
+        // With no sidecars, no Sidecar Files.
+        bar.sidecarMode = nil
+        #expect(options.headings == ["Layout", "Captions"])
+        #expect(!bar.previewOptions.isHidden)
     }
+}
 
-    private func choose(_ title: String, in menu: NSMenu) throws {
+extension PreviewOptionsButton {
+    /// The menu's headings, in order.
+    var headings: [String] { (button.menu?.items ?? []).filter(\.isSectionHeader).map(\.title) }
+    /// The titles of what the menu checks, in order.
+    var checkedTitles: [String] { (button.menu?.items ?? []).filter { $0.state == .on }.map(\.title) }
+
+    /// Chooses the item titled `title`, as a click on it in the menu does.
+    func choose(_ title: String) throws {
+        let menu = try #require(button.menu)
         let item = try #require(menu.items.first { $0.title == title && $0.action != nil })
         menu.performActionForItem(at: menu.index(of: item))
     }
