@@ -1332,8 +1332,11 @@ extension ExplorerWindowlessTests {
             let emptied = await evaluate("String(document.head.childNodes.length + document.body.childNodes.length)")
             #expect(emptied == "0")
             viewer.quickLook.checkEmptyPage(web)
+            // Asked again once, or, on a busy Mac where the page asked again comes empty for a moment first, up to the
+            // limit (seen in a full run, 2026-11-30: twice, then the document).
             let askedAgain = await eventually {
-                guard viewer.quickLook.emptyPageRetries == 1 else { return false }
+                let retries = viewer.quickLook.emptyPageRetries
+                guard (1...QuickLookHost.emptyPageRetryLimit).contains(retries) else { return false }
                 return await selectsAll()
             }
             let page = await evaluate("document.body.innerText")
