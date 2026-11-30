@@ -2,8 +2,10 @@
 import AppKit
 import FTFoundation
 
-/// The status bar's choice of how a folder's sidecar files show: as files, or folded into their pictures. Two segments
-/// with the system's symbols, small as the Previews view's layout segments beside it are.
+/// The status bar's choice of how a folder's sidecar files show: one button, a picture with what it carries stacked
+/// behind it, pressed while they fold into their pictures and not while they show as files; a click turns it. Small,
+/// as the Previews view's layout button beside it is (the owner, 2026-11-30: one button where two segments took twice
+/// the room for one choice).
 final class SidecarModeControl: NSView {
     let segments = NSSegmentedControl()
     /// A mode chosen.
@@ -13,21 +15,17 @@ final class SidecarModeControl: NSView {
         didSet { if mode != oldValue { show() } }
     }
 
-    /// The symbols of the modes: files side by side, and a picture with what it carries stacked behind it.
-    static let symbols: [SidecarMode: String] = [.files: "doc.on.doc", .fold: "photo.stack"]
+    static let symbol = "photo.stack"
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        segments.segmentCount = SidecarMode.allCases.count
+        segments.segmentCount = 1
         segments.controlSize = .small
-        segments.trackingMode = .selectOne
+        segments.trackingMode = .selectAny
         segments.segmentStyle = .automatic
-        for (index, mode) in SidecarMode.allCases.enumerated() {
-            let image = NSImage(systemSymbolName: Self.symbols[mode] ?? "", accessibilityDescription: mode.tooltip)
-            segments.setImage(image, forSegment: index)
-            segments.setImageScaling(.scaleProportionallyDown, forSegment: index)
-            segments.setToolTip(mode.tooltip, forSegment: index)
-        }
+        segments.setImage(
+            NSImage(systemSymbolName: Self.symbol, accessibilityDescription: "Fold Sidecar Files"), forSegment: 0)
+        segments.setImageScaling(.scaleProportionallyDown, forSegment: 0)
         segments.target = self
         segments.action = #selector(chosen(_:))
         segments.setAccessibilityIdentifier("statusBar.sidecars")
@@ -39,8 +37,11 @@ final class SidecarModeControl: NSView {
 
     override var isFlipped: Bool { true }
 
-    /// The width the segments take.
+    /// The width the button takes.
     var fittingWidth: CGFloat { ceil(segments.intrinsicContentSize.width) }
+
+    /// Whether the button is pressed: the sidecars fold.
+    var isFolded: Bool { segments.isSelected(forSegment: 0) }
 
     override func layout() {
         super.layout()
@@ -50,14 +51,22 @@ final class SidecarModeControl: NSView {
     }
 
     private func show() {
-        segments.selectedSegment = SidecarMode.allCases.firstIndex(of: mode) ?? 0
+        let folded = mode == .fold
+        segments.setSelected(folded, forSegment: 0)
+        segments.setToolTip(
+            folded
+                ? "Sidecar files folded into their pictures: click to show them as files"
+                : "Sidecar files shown as files: click to fold them into their pictures", forSegment: 0)
+        segments.setAccessibilityValue(folded ? "Folded into pictures" : "Shown as files")
     }
 
-    @objc private func chosen(_ sender: NSSegmentedControl) {
-        guard SidecarMode.allCases.indices.contains(sender.selectedSegment) else { return }
-        let next = SidecarMode.allCases[sender.selectedSegment]
-        // The control shows what the pane keeps, which follows the choice.
+    /// A click: the other mode.
+    func toggle() {
+        let next: SidecarMode = mode == .fold ? .files : .fold
+        // The button shows what the pane keeps, which follows the choice.
         show()
         onChange(next)
     }
+
+    @objc private func chosen(_ sender: NSSegmentedControl) { toggle() }
 }

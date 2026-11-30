@@ -536,7 +536,12 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewState.viewMode == .previews)
             #expect(button.iconName == .previews)
             _ = button.accessibilityPerformPress()
-            #expect(menu?.items.filter { $0.checked == true }.map(\.title) == ["Previews"])
+            // The view's own options follow the four views, checked as the View menu checks them.
+            #expect(menu?.items.prefix(4).filter { $0.checked == true }.map(\.title) == ["Previews"])
+            let titles = menu?.items.map(\.title) ?? []
+            #expect(
+                ["Layout", "Grid", "Rows", "Captions", "Name", "Below", "Sidecar Files", "Fold into Pictures"]
+                    .allSatisfy(titles.contains), "\(titles)")
             // Pressed again, the button closes its menu.
             _ = button.accessibilityPerformPress()
             #expect(menu == nil)

@@ -96,7 +96,8 @@ extension ExplorerWindowlessTests {
             // The status bar shows the same.
             let bar = tab.content.contentShell.pathBarRow
             #expect(bar.previewLook == look && !bar.previewControls.isHidden)
-            #expect(bar.previewControls.layoutControl.selectedSegment == 0)
+            // One button, the layout shown its symbol, a click the other.
+            #expect(bar.previewControls.layoutControl.segmentCount == 1 && bar.previewControls.otherLayout == .rows)
 
             tab.perform(.previewCaptionNone)
             #expect(tab.menuState.disabledCommands.contains(.previewCaptionsUnder))
@@ -119,7 +120,9 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 6)
             let previews = try #require(probe.pane as? PreviewsViewController)
             let controls = tab.content.contentShell.pathBarRow.previewControls
-            controls.layoutControl.selectedSegment = 0
+            // The layout's one button turns Grid to Rows, and back.
+            controls.layoutControl.sendAction(controls.layoutControl.action, to: controls.layoutControl.target)
+            #expect(previews.metrics.layout == .rows)
             controls.layoutControl.sendAction(controls.layoutControl.action, to: controls.layoutControl.target)
             #expect(previews.metrics.layout == .grid)
             let menu = try #require(controls.captionsButton.menu)

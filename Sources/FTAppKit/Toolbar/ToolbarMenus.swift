@@ -154,7 +154,41 @@ extension ExplorerToolbar {
                 title: mode.menuName, key: key(command), checked: shown == mode,
                 action: { [weak self] in self?.context?.perform(command) })
         }
-        present(AppMenu(items: items, identifier: "toolbarMenu", rowIdentifier: "toolbarMenu.item"), from: anchor)
+        let menu = AppMenu(
+            items: items + viewOptionRows(for: shown), identifier: "toolbarMenu", rowIdentifier: "toolbarMenu.item")
+        present(menu, from: anchor)
+    }
+
+    /// Under the four views, the options of the view on screen, as the View menu has them (checked, dimmed and named
+    /// alike): the status bar's controls, which give way to the path and the count in a narrow pane, are all here too.
+    /// Previews: Layout, Captions and Sidecar Files; Icons, Compact List and Previews: the size. The List has none.
+    func viewOptionRows(for mode: ExplorerViewMode) -> [AppMenuItem] {
+        guard let tab = context as? MainWindowController else { return [] }
+        let states = Dictionary(
+            ApplicationMenu.itemStates(tab.menuState, window: .init(explorerFocused: true)).map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first })
+        let canRun = tab.commandAvailability()
+        func row(_ title: String, _ command: AppCommand) -> AppMenuItem {
+            let state = states[command.rawValue]
+            return AppMenuItem(
+                title: state?.title ?? title,
+                key: ShortcutCommandID(rawValue: command.rawValue).flatMap { shortcuts.written($0) }
+                    .flatMap(MenuKeyEquivalent.parse),
+                checked: state?.checked, enabled: state?.enabled ?? canRun(command),
+                action: { [weak self] in self?.context?.perform(command) })
+        }
+        var rows: [AppMenuItem] = []
+        if mode == .previews {
+            rows += [.separator, .heading("Layout")] + PreviewsLayout.allCases.map { row($0.title, $0.command) }
+            rows += [.separator, .heading("Captions")] + PreviewCaption.allCases.map { row($0.title, $0.command) }
+            rows += [.separator] + PreviewCaptionPlace.allCases.map { row($0.title, $0.command) }
+            rows += [.separator, .heading("Sidecar Files")] + SidecarMode.allCases.map { row($0.title, $0.command) }
+        }
+        if [.icons, .list, .previews].contains(mode) {
+            rows += [.separator, row("Make Bigger", .increaseSize), row("Make Smaller", .decreaseSize)]
+            rows.append(row("Default Size", .resetSize))
+        }
+        return rows
     }
 
     /// The fields the Sort menus list, as View ▸ Sort By does: Folder after Name, dimmed while a folder shows.

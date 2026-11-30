@@ -73,7 +73,7 @@ extension ExplorerWindowlessTests {
             #expect(checked(tab, .sidecarsAsFiles) == true && checked(tab, .sidecarsFolded) == false)
             let bar = tab.content.contentShell.pathBarRow
             #expect(bar.sidecarMode == .files && !bar.sidecarControl.isHidden)
-            #expect(bar.sidecarControl.segments.selectedSegment == 0)
+            #expect(!bar.sidecarControl.isFolded)
             #expect(bar.status.stringValue == "10 items")
             #expect(
                 tab.content.sidecarMark(for: DiskPath(window.folder.appendingPathComponent("IMG_0001.JPG").path)) == nil
@@ -95,7 +95,7 @@ extension ExplorerWindowlessTests {
             #expect(names(tab) == Self.folded)
             #expect(bar.status.stringValue == "7 items · 4 with sidecars")
             #expect(checked(tab, .sidecarsFolded) == true && checked(tab, .sidecarsAsFiles) == false)
-            #expect(bar.sidecarControl.segments.selectedSegment == 1 && !bar.sidecarControl.isHidden)
+            #expect(bar.sidecarControl.isFolded && !bar.sidecarControl.isHidden)
             #expect(!tab.menuState.disabledCommands.contains(.sidecarsFolded))
             let read = tab.content.listedWhole
             func mark(_ name: String) -> String? {
@@ -126,9 +126,8 @@ extension ExplorerWindowlessTests {
             #expect(bar.sidecarMode == .fold && !bar.sidecarControl.isHidden)
             #expect(bar.status.stringValue == "7 items · 4 with sidecars")
             #expect(sameListing(tab.content.listedWhole, read))
-            // Back to files from the status bar: they come back.
+            // Back to files from the status bar's one button: they come back.
             let control = bar.sidecarControl.segments
-            control.selectedSegment = 0
             control.sendAction(control.action, to: control.target)
             #expect(await waitUntil { tab.content.entries.count == 10 })
             #expect(tab.preferences.sidecars == .files)

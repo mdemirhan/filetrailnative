@@ -286,7 +286,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private(set) var pane: (any FolderPane)?
     let container = ContentContainerView()
     private let shell = ContentPaneView()
-    private var status: NSTextField { shell.pathBarRow.status }
 
     var theme: Theme { AppearanceModel.shared.theme }
     var iconStore: FileIconStore? { loaders.iconStore() }
@@ -2383,12 +2382,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             if !unread.isEmpty { requestMetadata(for: unread) }
         }
         if let searchDisplay {
-            status.stringValue = StatusSummary.search(
+            shell.pathBarRow.statusText = StatusSummary.search(
                 isSearching: searchDisplay.isRunning, shown: entries.count, totalCount: listed.count,
                 selectedCount: selection.paths.count, selectionSize: size,
                 itemsRead: searchDisplay.itemsRead)
         } else {
-            status.stringValue = StatusSummary.content(
+            shell.pathBarRow.statusText = StatusSummary.content(
                 itemCount: listed.count,
                 shownCount: filter.isEmpty && !(paneFilters.isFiltering && searchDisplay == nil) ? nil : entries.count,
                 selectedCount: selection.paths.count,

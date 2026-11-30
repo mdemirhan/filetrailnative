@@ -100,8 +100,49 @@ final class PathBarRowView: NSView {
     /// The gap between the size and its slider.
     static let sizeLabelGap = 6.0
 
-    /// The size shows, in place of the status text, until the slider has been still for `sizeValueLinger`.
+    /// What the path keeps before the controls beside the slider give way: this many points, or this share of the
+    /// room, whichever is more.
+    static let pathKeeps = 160.0
+    static let pathKeepsShare = 0.3
+    /// The status text as the pane gives it; it shows whole, its first part, or not at all, as the room allows.
+    var statusText = "" {
+        didSet {
+            guard statusText != oldValue else { return }
+            status.stringValue = statusText
+            needsLayout = true
+        }
+    }
+    /// The slider gave way in a narrow pane: the size it would show doesn't show either.
+    private(set) var sliderGaveWay = false
+
+    /// The status text whole, and its first part ("3 of 12 selected" of "3 of 12 selected · 2.4 MB").
+    static func statusForms(_ text: String) -> (full: String, short: String) {
+        let short = text.components(separatedBy: " · ").first ?? text
+        return (text, short)
+    }
+
+    /// The widths of what gives way, nil once it has (or isn't there), and the room they take together.
+    struct GiveWay {
+        var sidecars: Double?
+        var captions: Double?
+        var layout: Double?
+        var slider: Double?
+        var gap: Double
+        var previewGap: Double
+
+        var width: Double {
+            var total = 0.0
+            for part in [sidecars, slider] { if let part { total += part + gap } }
+            let preview = [layout, captions].compactMap { $0 }
+            if !preview.isEmpty { total += preview.reduce(0, +) + Double(preview.count - 1) * previewGap + gap }
+            return total
+        }
+    }
+
+    /// The size shows, in place of the status text, until the slider has been still for `sizeValueLinger`; not while
+    /// the slider has given way to the path and the count.
     func flashSizeValue() {
+        guard !sliderGaveWay else { return }
         sizeValueHide?.cancel()
         sizeLabel.isHidden = false
         sizeLabel.alphaValue = 1
@@ -399,29 +440,69 @@ final class PathBarRowView: NSView {
                 height: Self.folderViewWidth)
             right -= InfoMetrics.pathRowGap
         }
-        if showsSizeSlider && !isEditing {
-            let height = sizeSlider.intrinsicContentSize.height
-            right -= Self.sizeSliderWidth
-            sizeSlider.frame = NSRect(
-                x: right, y: contentTop + ((contentHeight - height) / 2), width: Self.sizeSliderWidth,
-                height: height)
-            right -= InfoMetrics.pathRowGap
+        // What gives way where the pane is narrow, in this order: the sidecars' button, the captions, the layout, the
+        // slider, then the status text's details, then the status text (the owner, 2026-11-30). Each is in the
+        // toolbar's view menu and the View menu too. The path keeps at least `pathKeeps`, or its share of the room.
+        let gap = InfoMetrics.pathRowGap
+        let room = max(0, right - left)
+        let pathKeeps = min(room, max(Self.pathKeeps, room * Self.pathKeepsShare))
+        let statusForms = Self.statusForms(statusText)
+        let statusSpacing = InfoMetrics.pathRowGap + InfoMetrics.statusMarginLeft
+        func statusWidth(_ text: String) -> Double {
+            text.isEmpty ? 0 : statusSpacing + textExtent(text, status.font)
         }
-        if previewLook != nil && !isEditing {
+        var giveWay = GiveWay(
+            sidecars: sidecarMode != nil && !isEditing ? Double(sidecarControl.fittingWidth) : nil,
+            captions: previewLook != nil && !isEditing ? Double(previewControls.captionsWidth) : nil,
+            layout: previewLook != nil && !isEditing ? Double(previewControls.layoutWidth) : nil,
+            slider: showsSizeSlider && !isEditing ? Self.sizeSliderWidth : nil, gap: gap,
+            previewGap: Double(PreviewLookControls.gap))
+        var shownStatus = statusForms.full
+        let order: [WritableKeyPath<GiveWay, Double?>] = [\.sidecars, \.captions, \.layout, \.slider]
+        var next = 0
+        while giveWay.width + pathKeeps + statusWidth(shownStatus) > room {
+            if next < order.count {
+                giveWay[keyPath: order[next]] = nil
+                next += 1
+            } else if shownStatus == statusForms.full, statusForms.short != statusForms.full {
+                shownStatus = statusForms.short
+            } else if !shownStatus.isEmpty {
+                shownStatus = ""
+            } else {
+                break
+            }
+        }
+        if status.stringValue != shownStatus { status.stringValue = shownStatus }
+        sliderGaveWay = showsSizeSlider && !isEditing && giveWay.slider == nil
+        if sliderGaveWay { hideSizeValue(animated: false) }
+        sizeSlider.isHidden = isEditing || !showsSizeSlider || sliderGaveWay
+        if let width = giveWay.slider {
+            let height = sizeSlider.intrinsicContentSize.height
+            right -= width
+            sizeSlider.frame = NSRect(
+                x: right, y: contentTop + ((contentHeight - height) / 2), width: width, height: height)
+            right -= gap
+        }
+        previewControls.showsLayout = giveWay.layout != nil
+        previewControls.showsCaptions = giveWay.captions != nil
+        let previewShown = giveWay.layout != nil || giveWay.captions != nil
+        previewControls.isHidden = isEditing || previewLook == nil || !previewShown
+        if previewShown {
             let width = previewControls.fittingWidth
             right -= width
             previewControls.frame = NSRect(x: right, y: contentTop, width: width, height: contentHeight)
-            right -= InfoMetrics.pathRowGap
+            right -= gap
         }
         // Whether the size label sits next to the slider, or left of controls beside it.
-        let controlsBesideSlider = previewLook != nil || (sidecarMode != nil && !isEditing)
-        if sidecarMode != nil && !isEditing {
+        let controlsBesideSlider = previewShown || giveWay.sidecars != nil
+        sidecarControl.isHidden = isEditing || sidecarMode == nil || giveWay.sidecars == nil
+        if giveWay.sidecars != nil {
             let width = sidecarControl.fittingWidth
             right -= width
             sidecarControl.frame = NSRect(x: right, y: contentTop, width: width, height: contentHeight)
-            right -= InfoMetrics.pathRowGap
+            right -= gap
         }
-        if showsSizeSlider && !isEditing {
+        if giveWay.slider != nil {
             // Over the end of the status text, right of it and left of the controls beside the slider (the Previews
             // view's layout and captions): it takes no room of its own, and the status text fades while it shows.
             // As wide as the size it shows, and at least the widest in points.
