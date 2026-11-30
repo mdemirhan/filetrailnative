@@ -26,7 +26,7 @@ struct AppStateRoundTripTests {
             "searchColumns": {"folder": true, "modified": false, "size": true, "kind": true, "created": false, "added": true, "lastOpened": true, "dateTaken": false, "permissions": false, "tags": true},
             "searchColumnOrder": ["modified", "folder", "size", "kind", "created", "added", "lastOpened", "dateTaken", "permissions", "tags"],
             "searchColumnWidths": {"name": 310, "folder": 250, "modified": 150, "size": 110, "kind": 140, "created": 150, "added": 145, "lastOpened": 155, "dateTaken": 160, "permissions": 100, "tags": 230},
-            "previewPointSizes": {"standard": 240, "finder": 96},
+            "previewPointSizes": {"grid": {"standard": 240, "finder": 96}, "rows": {"standard": 320, "finder": 128}},
             "previewLook": {"layout": "grid", "caption": "details", "captionPlace": "over"},
             "pictureBackground": "neutralGrey",
             "notificationsEnabled": false,
@@ -126,6 +126,36 @@ struct AppStateRoundTripTests {
             second.update { $0.propertiesOpen = true }
             second.flush()
             #expect(try String(contentsOfFile: path, encoding: .utf8) == text)
+        }
+    }
+
+    // One Previews size saved before each layout had its own is written back as both layouts', each layout's at a
+    // density in the order of the densities; nothing jumps after the update.
+    @Test func oneSavedPreviewsSizeIsWrittenBackAsBothLayouts() throws {
+        try Kit.withFolder { folder in
+            let path = Kit.statePath(folder)
+            try
+                #"{"preferences": {"previewPointSizes": {"standard": 240, "finder": 96}, "searchPreviewSizes": {"standard": 320}}}"#
+                .write(toFile: path, atomically: true, encoding: .utf8)
+            let store = Kit.store(path)
+            #expect(
+                store.preferences().previewPointSizes == PreviewSizes(both: DensitySizes(standard: 240, finder: 96)))
+            store.update { $0.propertiesOpen = !$0.propertiesOpen }
+            store.flush()
+            let written = Kit.readFile(path)["preferences"]
+            #expect(
+                written?["previewPointSizes"]
+                    == Kit.json(
+                        #"{"grid": {"standard": 240, "finder": 96}, "rows": {"standard": 240, "finder": 96}}"#))
+            #expect(
+                written?["searchPreviewSizes"]
+                    == Kit.json(
+                        #"{"grid": {"standard": 320, "finder": 160}, "rows": {"standard": 320, "finder": 160}}"#))
+            let text = try String(contentsOfFile: path, encoding: .utf8)
+            #expect(
+                text.contains(
+                    "\"previewPointSizes\": {\n      \"grid\": {\n        \"standard\": 240,\n        \"finder\": 96\n      },\n      \"rows\": {"
+                ))
         }
     }
 

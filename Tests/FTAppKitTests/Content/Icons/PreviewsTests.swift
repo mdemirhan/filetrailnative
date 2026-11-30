@@ -42,7 +42,9 @@ extension ExplorerWindowlessTests {
             tab.perform(.increaseSize)
             probe.layout()
             #expect(previews.metrics.size == 168)
-            #expect(tab.preferences.previewPointSizes == DensitySizes(standard: 168, finder: 160))
+            #expect(tab.preferences.previewPointSizes.grid == DensitySizes(standard: 168, finder: 160))
+            // Rows keep their own.
+            #expect(tab.preferences.previewPointSizes.rows == .previewSizeDefaults)
             #expect(bar.sizeLabel.stringValue == "168 pt")
             bar.layoutSubtreeIfNeeded()
             #expect(!bar.sizeLabel.isHidden && !bar.previewControls.isHidden)
@@ -51,20 +53,21 @@ extension ExplorerWindowlessTests {
             // The slider: a size between steps goes to the nearest.
             tab.content.previewSizeChanged(301, save: true)
             probe.layout()
-            #expect(previews.metrics.size == 304 && tab.preferences.previewPointSizes.standard == 304)
+            #expect(previews.metrics.size == 304 && tab.preferences.previewPointSizes.grid.standard == 304)
             for _ in 0..<40 { tab.perform(.increaseSize) }
             #expect(previews.metrics.size == 512 && tab.menuState.disabledCommands.contains(.increaseSize))
             for _ in 0..<80 { tab.perform(.decreaseSize) }
             #expect(previews.metrics.size == 64 && tab.menuState.disabledCommands.contains(.decreaseSize))
             tab.perform(.resetSize)
-            #expect(tab.preferences.previewPointSizes.standard == 160)
+            #expect(tab.preferences.previewPointSizes.grid.standard == 160)
             // The icons keep their own size.
             #expect(tab.preferences.iconSizes == .iconDefaults)
             // A pinch follows the fingers, and keeps the size once it ends.
             tab.content.previewSizePinched(to: 250, done: false)
-            #expect(previews.metrics.size == 248 && tab.preferences.previewPointSizes.standard == 160)
+            #expect(previews.metrics.size == 248 && tab.preferences.previewPointSizes.grid.standard == 160)
             tab.content.previewSizePinched(to: 250, done: true)
-            #expect(tab.preferences.previewPointSizes.standard == 248)
+            #expect(tab.preferences.previewPointSizes.grid.standard == 248)
+            #expect(tab.preferences.previewPointSizes.rows == .previewSizeDefaults)
             await harness.close()
         }
 
@@ -193,6 +196,130 @@ extension ExplorerWindowlessTests {
             #expect(right.viewSizes?.previewLook == PreviewLook(layout: .rows, caption: .none, captionPlace: .under))
             // The app's are the ones set last.
             #expect(tab.preferences.previewLook.layout == .rows)
+            await harness.close()
+        }
+
+        // Grid and Rows each have their own size: the slider, Make Bigger, Make Smaller, Default Size, a pinch and the
+        // size shown act on the layout shown, and switching layout brings back the other's last size, nothing
+        // converted. Both are the pane's and the app's, each layout's as set last.
+        @Test func eachLayoutKeepsItsOwnSize() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 12)
+            let previews = try #require(probe.pane as? PreviewsViewController)
+            let bar = tab.content.contentShell.pathBarRow
+            let pane = tab.activePane
+            tab.perform(.previewLayoutGrid)
+            tab.content.previewSizeChanged(200, save: true)
+            probe.layout()
+            #expect(previews.metrics.size == 200)
+            tab.perform(.previewLayoutRows)
+            probe.layout()
+            // Rows were never set: they are as they first are, the slider and the size shown with them.
+            #expect(previews.metrics.layout == .rows && previews.metrics.size == 160)
+            #expect(bar.sizeSlider.doubleValue == 160 && tab.content.previewSize == 160)
+            #expect(tab.menuState.disabledCommands.contains(.resetSize))
+            tab.content.previewSizeChanged(320, save: true)
+            probe.layout()
+            #expect(previews.metrics.size == 320 && bar.sizeValue == 320)
+            tab.perform(.previewLayoutGrid)
+            probe.layout()
+            #expect(previews.metrics.size == 200 && bar.sizeSlider.doubleValue == 200 && bar.sizeValue == 200)
+            tab.perform(.previewLayoutRows)
+            probe.layout()
+            #expect(previews.metrics.size == 320)
+            // The pane's own, and the app's.
+            #expect(pane.viewSizes?.previewSizes.grid.standard == 200)
+            #expect(pane.viewSizes?.previewSizes.rows.standard == 320)
+            #expect(tab.preferences.previewPointSizes.grid.standard == 200)
+            #expect(tab.preferences.previewPointSizes.rows.standard == 320)
+            // Make Bigger in Rows goes by the pictures a row holds and changes Rows' size alone; Default Size in Grid
+            // gives Grid 160 and leaves Rows'.
+            tab.perform(.increaseSize)
+            probe.layout()
+            let rows = previews.metrics.size
+            #expect(rows > 320 && tab.preferences.previewPointSizes.rows.standard == Int(rows))
+            #expect(tab.preferences.previewPointSizes.grid.standard == 200)
+            tab.perform(.previewLayoutGrid)
+            tab.perform(.resetSize)
+            probe.layout()
+            #expect(previews.metrics.size == 160 && tab.preferences.previewPointSizes.grid.standard == 160)
+            #expect(tab.preferences.previewPointSizes.rows.standard == Int(rows))
+            // A pinch sets the layout shown.
+            tab.content.previewSizePinched(to: 240, done: true)
+            #expect(tab.preferences.previewPointSizes.grid.standard == 240)
+            #expect(tab.preferences.previewPointSizes.rows.standard == Int(rows))
+            // At the other density, each layout has its own too.
+            #expect(tab.preferences.previewPointSizes.grid.finder == 160)
+            #expect(tab.preferences.previewPointSizes.rows.finder == 160)
+            await harness.close()
+        }
+
+        // A pane opened from another takes both its layouts' sizes; each pane keeps its own after, and the app's for
+        // each layout are those set last in any pane.
+        @Test func eachPaneKeepsBothLayoutsSizes() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, _) = try await harness.openGrid(.viewAsPreviews, files: 6)
+            tab.perform(.previewLayoutGrid)
+            tab.content.previewSizeChanged(200, save: true)
+            tab.perform(.previewLayoutRows)
+            tab.content.previewSizeChanged(320, save: true)
+            tab.perform(.previewLayoutGrid)
+            let left = tab.panes[0]
+            let right = tab.openSecondPane()
+            #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
+            harness.layout(tab)
+            #expect(right.content.previewSize == 200)
+            #expect(right.viewSizes?.previewSizes.rows.standard == 320)
+            tab.focusPane(right)
+            tab.perform(.previewLayoutRows)
+            #expect(right.content.previewSize == 320)
+            right.content.previewSizeChanged(400, save: true)
+            // The left pane's Rows stay; the app's Rows follow the last change, its Grid the left pane's.
+            #expect(left.viewSizes?.previewSizes.rows.standard == 320 && left.content.previewSize == 200)
+            #expect(right.viewSizes?.previewSizes.rows.standard == 400)
+            #expect(right.viewSizes?.previewSizes.grid.standard == 200)
+            #expect(tab.preferences.previewPointSizes.rows.standard == 400)
+            #expect(tab.preferences.previewPointSizes.grid.standard == 200)
+            // The tab saved, and its second pane, keep both.
+            let saved = tab.openTab
+            #expect(saved.viewSizes?.previewSizes.grid.standard == 200)
+            #expect(saved.viewSizes?.previewSizes.rows.standard == 320)
+            #expect(saved.secondPane?.viewSizes?.previewSizes.rows.standard == 400)
+            // Duplicate Tab takes both panes' sizes of both layouts.
+            let group = try #require(tab.group)
+            group.duplicateTab(tab)
+            #expect(await waitUntil { group.tabs.count == 2 })
+            let copy = try #require(group.tabs.first { $0 !== tab })
+            copy.servicesOverride = tab.servicesOverride
+            #expect(await waitUntil { copy.panes.count == 2 && copy.panes.allSatisfy { $0.viewSizes != nil } })
+            #expect(copy.panes[0].viewSizes?.previewSizes == left.viewSizes?.previewSizes)
+            #expect(copy.panes[1].viewSizes?.previewSizes == right.viewSizes?.previewSizes)
+            await harness.close()
+        }
+
+        // A folder's view that keeps the size keeps each layout's: a change in the folder is the shown layout's, of
+        // its view, unsaved until Save; the other layout's stays as saved, and the pane's own as they were.
+        @Test func aFoldersViewKeepsEachLayoutsSize() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, _) = try await harness.openGrid(.viewAsPreviews, files: 6)
+            let pane = tab.activePane
+            tab.perform(.previewLayoutGrid)
+            pane.setFolderViewKeeps(.size, true)
+            pane.updateFolderView()
+            tab.content.previewSizeChanged(240, save: true)
+            tab.perform(.previewLayoutRows)
+            tab.content.previewSizeChanged(400, save: true)
+            let shown = try #require(pane.shownFolderView?.shown.size)
+            #expect(shown.previewSizes.grid.standard == 240 && shown.previewSizes.rows.standard == 400)
+            #expect(pane.shownFolderView?.saved.size?.previewSizes == .defaults)
+            // The pane's own and the app's are as they were.
+            #expect((pane.viewSizes?.previewSizes ?? tab.preferences.previewPointSizes) == .defaults)
+            #expect(tab.preferences.previewPointSizes == .defaults)
+            pane.updateFolderView()
+            #expect(pane.shownFolderView?.saved.size?.previewSizes.rows.standard == 400)
+            #expect(pane.shownFolderView?.saved.size?.previewSizes.grid.standard == 240)
+            tab.perform(.previewLayoutGrid)
+            #expect(tab.content.previewSize == 240)
             await harness.close()
         }
 
@@ -330,9 +457,10 @@ extension ExplorerWindowlessTests {
             #expect(previews.metrics.size == 512)
             _ = previews.magnify(try magnify(.changed, by: -0.1))
             #expect(previews.metrics.size == 496)
-            #expect(tab.preferences.previewPointSizes.standard == 160)
+            #expect(tab.preferences.previewPointSizes.grid.standard == 160)
             _ = previews.magnify(try magnify(.ended, by: 0))
-            #expect(tab.preferences.previewPointSizes.standard == 496)
+            #expect(tab.preferences.previewPointSizes.grid.standard == 496)
+            #expect(tab.preferences.previewPointSizes.rows.standard == 160)
             await harness.close()
         }
 

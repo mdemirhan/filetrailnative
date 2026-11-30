@@ -486,10 +486,12 @@ struct AppStateReaderTests {
         #expect(own?.detailColumnWidths.name == 410)
         // Results showed at the folders' sizes: the pane's, and for the app the app's.
         #expect(own?.searchIconSizes.standard == 96 && own?.searchCompactListWidths.standard == 320)
-        // An earlier build's counts of previews at a time are read as sizes: two as 512, four as 256.
-        #expect(own?.searchPreviewSizes.standard == 512 && own?.previewSizes.standard == 512)
-        #expect(app.searchIconSizes.standard == 112 && app.searchPreviewSizes.standard == 256)
-        #expect(app.previewPointSizes.standard == 256)
+        // An earlier build's counts of previews at a time are read as sizes of both layouts: two as 512, four as 256.
+        #expect(own?.searchPreviewSizes.grid.standard == 512 && own?.previewSizes.grid.standard == 512)
+        #expect(own?.searchPreviewSizes.rows.standard == 512 && own?.previewSizes.rows.standard == 512)
+        #expect(app.searchIconSizes.standard == 112 && app.searchPreviewSizes.grid.standard == 256)
+        #expect(app.previewPointSizes.grid.standard == 256 && app.previewPointSizes.rows.standard == 256)
+        #expect(app.searchPreviewSizes.rows.standard == 256)
         let second = tab?.secondPane?.viewSizes
         #expect(second?.detailColumns[.kind] == true && second?.detailColumns[.created] == true)
         #expect(second?.searchPatternMode == .glob)

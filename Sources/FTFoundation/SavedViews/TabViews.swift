@@ -34,7 +34,8 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
     public var columnWidths: SearchColumnWidths
     public var iconSizes: DensitySizes
     public var compactListWidths: DensitySizes
-    public var previewSizes: DensitySizes
+    /// The Previews view's sizes, Grid's and Rows'.
+    public var previewSizes: PreviewSizes
     public var previewLook: PreviewLook
 
     /// As a pane with `preferences` (its own laid over the app's) and these view and groups shows results.

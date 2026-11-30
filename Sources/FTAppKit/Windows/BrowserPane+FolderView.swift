@@ -39,12 +39,25 @@ struct SharedSettingChanges: Equatable {
         var after: Value
     }
 
+    /// Where a Previews size is: its layout and its density.
+    struct PreviewSizeAt: Hashable {
+        var layout: PreviewsLayout
+        var density: Density
+
+        static let all = PreviewsLayout.allCases.flatMap { layout in
+            Density.allCases.map { PreviewSizeAt(layout: layout, density: $0) }
+        }
+
+        func of(_ sizes: PreviewSizes) -> Int { sizes[layout][density] }
+    }
+
     var columns: [OptionalDetailColumnKey: Change<Bool>] = [:]
     var columnOrder: Change<[OptionalDetailColumnKey]>?
     var columnWidths: [DetailColumnKey: Change<Int>] = [:]
     var iconSizes: [Density: Change<Int>] = [:]
     var compactListWidths: [Density: Change<Int>] = [:]
-    var previewSizes: [Density: Change<Int>] = [:]
+    /// The Previews view's sizes, each layout's at each density.
+    var previewSizes: [PreviewSizeAt: Change<Int>] = [:]
     var previewLook: Change<PreviewLook>?
     var sidecars: Change<SidecarMode>?
 
@@ -71,8 +84,10 @@ struct SharedSettingChanges: Equatable {
             iconSizes[density] = Self.noted(iconSizes[density], before.iconSizes[density], after.iconSizes[density])
             compactListWidths[density] = Self.noted(
                 compactListWidths[density], before.compactListWidths[density], after.compactListWidths[density])
-            previewSizes[density] = Self.noted(
-                previewSizes[density], before.previewPointSizes[density], after.previewPointSizes[density])
+        }
+        for at in PreviewSizeAt.all {
+            previewSizes[at] = Self.noted(
+                previewSizes[at], at.of(before.previewPointSizes), at.of(after.previewPointSizes))
         }
         previewLook = Self.noted(previewLook, before.previewLook, after.previewLook)
         sidecars = Self.noted(sidecars, before.sidecars, after.sidecars)
@@ -100,8 +115,8 @@ struct SharedSettingChanges: Equatable {
         for (density, change) in compactListWidths where now.compactListWidths[density] == change.after {
             next.compactListWidths[density] = change.before
         }
-        for (density, change) in previewSizes where now.previewPointSizes[density] == change.after {
-            next.previewPointSizes[density] = change.before
+        for (at, change) in previewSizes where at.of(now.previewPointSizes) == change.after {
+            next.previewPointSizes[at.layout][at.density] = change.before
         }
         if let previewLook, now.previewLook == previewLook.after { next.previewLook = previewLook.before }
         if let sidecars, now.sidecars == sidecars.after { next.sidecars = sidecars.before }
@@ -116,7 +131,7 @@ struct SharedSettingChanges: Equatable {
         columnWidths = columnWidths.filter { now.detailColumnWidths[$0.key] == $0.value.after }
         iconSizes = iconSizes.filter { now.iconSizes[$0.key] == $0.value.after }
         compactListWidths = compactListWidths.filter { now.compactListWidths[$0.key] == $0.value.after }
-        previewSizes = previewSizes.filter { now.previewPointSizes[$0.key] == $0.value.after }
+        previewSizes = previewSizes.filter { $0.key.of(now.previewPointSizes) == $0.value.after }
         if let previewLook, now.previewLook != previewLook.after { self.previewLook = nil }
         if let sidecars, now.sidecars != sidecars.after { self.sidecars = nil }
     }
@@ -532,13 +547,19 @@ enum FolderViewText {
     }
 
     /// The three sizes a folder's size keeps, each named, at `density`, with the Previews view's layout and captions,
-    /// and its sidecar files where they are folded.
+    /// and its sidecar files where they are folded. The Previews view's names both its layouts' sizes, the one it shows
+    /// first and the other after it, "Grid 160 pt (Rows 240 pt)": both are kept, and a size changed in either is told.
     static func sizeParts(_ size: FolderViewSizes, density: Density) -> [(name: String, value: String)] {
         let sidecars = size.sidecars == .fold ? ", sidecars folded" : ""
+        let look = size.previewLook
+        let other: PreviewsLayout = look.layout == .grid ? .rows : .grid
+        let previews =
+            "\(look.layout.title) \(size.previewSizes[look.layout][density]) pt"
+            + " (\(other.title) \(size.previewSizes[other][density]) pt)"
         return [
             ("Icon size", "\(size.iconSizes[density]) pt"),
             ("Column width", "\(size.compactListWidths[density]) pt"),
-            ("Previews", "\(size.previewSizes[density]) pt, \(size.previewLook.summary)\(sidecars)"),
+            ("Previews", "\(previews), \(look.captionsSummary)\(sidecars)"),
         ]
     }
 

@@ -170,10 +170,12 @@ extension ExplorerWindowlessTests {
             #expect(pane.showsSearchResults)
             pane.content.onIconSizeChanged?(.standard, 48)
             pane.content.onCompactListWidthChanged?(.standard, 400)
-            pane.content.onPreviewSizeChanged?(.standard, 9)
+            pane.content.onPreviewSizeChanged?(.rows, .standard, 9)
             let own = pane.shownPreferences(tab.preferences)
             #expect(own.searchIconSizes.standard == 48 && own.iconSizes.standard == 96)
-            #expect(own.searchCompactListWidths.standard == 400 && own.searchPreviewSizes.standard == 9)
+            #expect(own.searchCompactListWidths.standard == 400 && own.searchPreviewSizes.rows.standard == 9)
+            // Each layout its own: Grid's results' size, and the folders' Rows, are as they were.
+            #expect(own.searchPreviewSizes.grid.standard == 160 && own.previewPointSizes.rows.standard == 160)
             await opened.harness.close()
         }
 

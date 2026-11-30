@@ -168,7 +168,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 - **Compact List** packs a folder into columns of names.
 - **Sizes**: a slider in the status bar, and View ▸ Make Bigger, Make Smaller and Default Size (⌘+, ⌘- and ⌘0), set the icon size, the Compact List's column width and the size of the previews.
   Each pane keeps its own.
-- **Previews (⌘4)** browses a folder's pictures at any size from 64 to 512 points, by the slider, the size keys or a pinch: in rows where every picture keeps its own shape, or in a grid of squares.
+- **Previews (⌘4)** browses a folder's pictures at any size from 64 to 512 points, by the slider, the size keys or a pinch: in rows where every picture keeps its own shape, or in a grid of squares, each with a size of its own.
   Captions show the name, or the name and the exposure (a document's size and pages), under the picture or over it; the format shows where a folder mixes formats, and tags as dots.
   Each place shows its picture's color at once and the picture fades in over it.
   Photos and camera RAWs are read straight from the files, a RAW from the JPEG its camera put in it, and kept in a cache on disk, so a folder you saw before, after a relaunch too, shows its pictures at once; documents, movies and files in iCloud only show Quick Look's previews.

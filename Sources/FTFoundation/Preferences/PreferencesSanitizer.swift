@@ -124,7 +124,7 @@ public enum PreferencesSanitizer {
         sizes.compactListWidths = densitySizes(record["compactListWidths"], .compactListDefaults) {
             AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
         }
-        sizes.previewSizes = previewSizes(record, "previewSizes", counts: "previewCounts", .previewSizeDefaults)
+        sizes.previewSizes = previewSizes(record, "previewSizes", counts: "previewCounts", .defaults)
         sizes.previewLook = previewLook(record["previewLook"], .defaults)
         sizes.detailColumns = detailColumns(record["detailColumns"], sizes.detailColumns)
         if record["detailColumnOrder"] != nil {
@@ -303,20 +303,21 @@ public enum PreferencesSanitizer {
         return result
     }
 
-    /// The Previews view's sizes under `key`, each checked; or, from a file an earlier build wrote, its counts of
-    /// previews at a time under `countsKey`, read as sizes once (the count goes at the next write). `defaults` where
-    /// the file has neither, and for a density it doesn't say.
+    /// The Previews view's sizes under `key`, Grid's and Rows', each checked (`PreviewSizes.sanitize`: one size saved
+    /// before each layout had its own is both layouts'); or, from a file an earlier build wrote, its counts of previews
+    /// at a time under `countsKey`, read as sizes of both layouts once (the count goes at the next write). `defaults`
+    /// where the file has neither, and for a density it doesn't say.
     static func previewSizes(
-        _ record: [String: JSONNode], _ key: String, counts countsKey: String, _ defaults: DensitySizes
-    ) -> DensitySizes {
-        if record[key] != nil {
-            return densitySizes(record[key], defaults) { AppPreferenceLimits.clampPreviewSize($0) }
-        }
+        _ record: [String: JSONNode], _ key: String, counts countsKey: String, _ defaults: PreviewSizes
+    ) -> PreviewSizes {
+        if record[key] != nil { return PreviewSizes.sanitize(record[key], defaults) }
         guard let counts = record[countsKey]?.object else { return defaults }
         var sizes = defaults
         for density in Density.allCases {
             if let count = counts[density.rawValue]?.number {
-                sizes[density] = AppPreferenceLimits.previewSize(fromCount: count)
+                for layout in PreviewsLayout.allCases {
+                    sizes[layout][density] = AppPreferenceLimits.previewSize(fromCount: count)
+                }
             }
         }
         return sizes

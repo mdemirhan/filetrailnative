@@ -47,6 +47,95 @@ struct PreviewOptionsTests {
         #expect(size?.bigger == 512 && size?.smaller == 496 && size?.defaultValue == 160)
     }
 
+    // MARK: Each layout's own size
+
+    private static let gridAndRows = PreviewSizes(
+        grid: DensitySizes(standard: 120, finder: 96), rows: DensitySizes(standard: 320, finder: 200))
+
+    // Each layout's size is reached by its layout; one size from before is both layouts'.
+    @Test func eachLayoutHasItsOwnSize() {
+        var sizes = Self.gridAndRows
+        #expect(sizes[.grid] == DensitySizes(standard: 120, finder: 96) && sizes[.rows].standard == 320)
+        sizes[.rows][.finder] = 240
+        #expect(sizes.rows.finder == 240 && sizes.grid.finder == 96)
+        #expect(PreviewSizes.defaults == PreviewSizes(both: DensitySizes(standard: 160, finder: 160)))
+        #expect(PreviewSizes(both: sizes.grid) == PreviewSizes(grid: sizes.grid, rows: sizes.grid))
+    }
+
+    // A new pane starts from the app's sizes of both layouts; a change of one layout's size in a pane goes to the
+    // app's for that layout and density alone, so another pane's change of the other layout meanwhile stays.
+    @Test func theAppsSizeOfEachLayoutIsTheOneSetLast() {
+        var app = AppPreferences.defaults()
+        app.previewPointSizes = Self.gridAndRows
+        app.searchPreviewSizes = PreviewSizes(both: DensitySizes(standard: 400, finder: 400))
+        let pane = PaneViewSizes(app)
+        #expect(pane.previewSizes == Self.gridAndRows && pane.searchPreviewSizes == app.searchPreviewSizes)
+        // Another pane set Grid's meanwhile.
+        var meanwhile = app
+        meanwhile.previewPointSizes.grid.standard = 480
+        var changed = pane
+        changed.previewSizes.rows.standard = 64
+        changed.searchPreviewSizes.grid.finder = 72
+        let next = changed.changes(from: pane, appliedTo: meanwhile)
+        #expect(next.previewPointSizes.rows == DensitySizes(standard: 64, finder: 200))
+        #expect(next.previewPointSizes.grid == DensitySizes(standard: 480, finder: 96))
+        #expect(next.searchPreviewSizes.grid == DensitySizes(standard: 400, finder: 72))
+        #expect(next.searchPreviewSizes.rows == DensitySizes(standard: 400, finder: 400))
+        // Laid over the app's, the pane's both show.
+        let shown = changed.applied(to: meanwhile)
+        #expect(
+            shown.previewPointSizes == changed.previewSizes && shown.searchPreviewSizes == changed.searchPreviewSizes)
+    }
+
+    // A tab view that keeps the Previews size keeps both layouts', applied in the pane's place; its results' own too.
+    @Test func aTabViewKeepsBothLayoutsSizes() throws {
+        var sizes = FolderViewSizes(
+            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: Self.gridAndRows,
+            previewLook: PreviewLook(layout: .rows, caption: .name, captionPlace: .under))
+        let keeps = ViewSizesKeeps(sizes, only: [.previews])
+        #expect(keeps.previewSizes == Self.gridAndRows && keeps.kept == [.previews])
+        #expect(ViewSizesKeeps(sizes, only: [.icons]).previewSizes == nil)
+        let pane = FolderViewSizes(
+            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .defaults)
+        #expect(keeps.applied(to: pane).previewSizes == Self.gridAndRows)
+        #expect(ViewSizesKeeps(iconSizes: .iconDefaults).applied(to: pane).previewSizes == .defaults)
+        let written = try JSONEncoder().encode(keeps)
+        #expect(try JSONDecoder().decode(ViewSizesKeeps.self, from: written) == keeps)
+        // One size from before is both layouts'.
+        let earlier = try JSONDecoder().decode(
+            ViewSizesKeeps.self, from: Data(#"{"previewSizes": {"standard": 240, "finder": 96}}"#.utf8))
+        #expect(earlier.previewSizes == PreviewSizes(both: DensitySizes(standard: 240, finder: 96)))
+        // A view's size by its kind is the Previews view's of the layout it shows.
+        #expect(sizes[.previews] == Self.gridAndRows.rows)
+        sizes[.previews][.standard] = 400
+        #expect(sizes.previewSizes.rows.standard == 400 && sizes.previewSizes.grid.standard == 120)
+
+        var app = AppPreferences.defaults()
+        app.searchPreviewSizes = Self.gridAndRows
+        let results = SearchResultsKeeps(app, view: .previews, groupBy: .none, groupReversed: false)
+        #expect(results.previewSizes == Self.gridAndRows)
+        let read = try JSONDecoder().decode(SearchResultsKeeps.self, from: JSONEncoder().encode(results))
+        #expect(read == results)
+        #expect(results.applied(to: PaneViewSizes(.defaults())).searchPreviewSizes == Self.gridAndRows)
+    }
+
+    // Tab View Options sets the Previews size of the layout its Previews row shows.
+    @Test func tabViewOptionsSetsTheSizeOfTheLayoutShown() {
+        let sizes = FolderViewSizes(
+            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: Self.gridAndRows,
+            previewLook: PreviewLook(layout: .grid, caption: .name, captionPlace: .under))
+        var draft = TabViewDraft.Pane(
+            state: PaneState(folder: "/a", settings: FolderViewKeeps(size: sizes)), keeps: nil)
+        draft.set(.previews, 200, at: .standard)
+        #expect(draft.values.size?.previewSizes.grid.standard == 200)
+        #expect(draft.values.size?.previewSizes.rows.standard == 320)
+        draft.set(previewLook: PreviewLook(layout: .rows, caption: .name, captionPlace: .under))
+        #expect(draft.values.size?[.previews].standard == 320)
+        draft.set(.previews, 480, at: .standard)
+        #expect(draft.keeps.sizes?.previewSizes?.rows.standard == 480)
+        #expect(draft.keeps.sizes?.previewSizes?.grid.standard == 200)
+    }
+
     // A caption's details: the exposure a picture has, else the size and a PDF's pages.
     @Test func aCaptionsDetailsAreTheExposureElseTheSizeAndPages() {
         #expect(PreviewCaptionText.exposure(seconds: 1.0 / 250, fNumber: 8, iso: 100) == "1/250 s · f/8 · ISO 100")

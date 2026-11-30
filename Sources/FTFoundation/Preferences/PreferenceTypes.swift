@@ -610,8 +610,8 @@ public struct NullEncoded<Value: Codable & Equatable & Sendable>: Codable, Equat
 }
 
 /// What a pane keeps of its own and the app keeps as set last: its sizes (the Icons view's icon size, the Compact
-/// List's column width and the Previews view's size, at each density, with the Previews view's layout and
-/// captions), a folder's List
+/// List's column width and the Previews view's sizes, Grid's and Rows', at each density, with the Previews view's
+/// layout and captions), a folder's List
 /// columns (which are shown, their order and widths), and its search results' own: their sizes, columns, order, and
 /// the options its searches start with, and how a viewer in it starts. Every pane has its own; the app's (in the
 /// preferences) are the ones set last
@@ -619,14 +619,14 @@ public struct NullEncoded<Value: Codable & Equatable & Sendable>: Codable, Equat
 public struct PaneViewSizes: Codable, Equatable, Sendable {
     public var iconSizes: DensitySizes
     public var compactListWidths: DensitySizes
-    public var previewSizes: DensitySizes
+    public var previewSizes: PreviewSizes
     public var previewLook: PreviewLook
     public var detailColumns: DetailColumnVisibility
     public var detailColumnOrder: [OptionalDetailColumnKey]
     public var detailColumnWidths: DetailColumnWidths
     public var searchIconSizes: DensitySizes
     public var searchCompactListWidths: DensitySizes
-    public var searchPreviewSizes: DensitySizes
+    public var searchPreviewSizes: PreviewSizes
     public var searchPreviewLook: PreviewLook
     public var searchColumns: SearchColumnVisibility
     public var searchColumnOrder: [OptionalSearchColumnKey]
@@ -677,7 +677,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
 
     /// `preferences` with what differs between `before` and these set to these: what a change from `before` writes
     /// to the app's, leaving the rest as it is there. Columns, their widths and the sizes go one by one (a column, a
-    /// density), so a column shown from another pane meanwhile stays shown.
+    /// density, a layout of the Previews view), so a column shown from another pane meanwhile stays shown.
     public func changes(from before: PaneViewSizes, appliedTo preferences: AppPreferences) -> AppPreferences {
         var next = preferences
         func take<Value: Equatable>(_ own: KeyPath<PaneViewSizes, Value>, _ app: WritableKeyPath<AppPreferences, Value>)
@@ -691,10 +691,12 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         }
         sizes(\.iconSizes, \.iconSizes)
         sizes(\.compactListWidths, \.compactListWidths)
-        sizes(\.previewSizes, \.previewPointSizes)
         sizes(\.searchIconSizes, \.searchIconSizes)
         sizes(\.searchCompactListWidths, \.searchCompactListWidths)
-        sizes(\.searchPreviewSizes, \.searchPreviewSizes)
+        for layout in PreviewsLayout.allCases {
+            sizes(\.previewSizes[layout], \.previewPointSizes[layout])
+            sizes(\.searchPreviewSizes[layout], \.searchPreviewSizes[layout])
+        }
         for key in OptionalDetailColumnKey.allCases where before.detailColumns[key] != detailColumns[key] {
             next.detailColumns[key] = detailColumns[key]
         }

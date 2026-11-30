@@ -538,11 +538,14 @@ final class FolderViewPopover {
         case .size:
             let mode = pane.shownMode
             guard let size = current.size, mode != .details else { return nil }
+            // The Previews view's is the size of the layout beside it: each layout has its own, and choosing the
+            // other layout shows that one's.
+            let layout = size.previewLook.layout
             let now =
                 switch mode {
                 case .icons: size.iconSizes[density]
                 case .list: size.compactListWidths[density]
-                default: size.previewSizes[density]
+                default: size.previewSizes[layout][density]
                 }
             let choices = Self.sizeChoices(mode, current: now)
             let popup = popUp(
@@ -554,7 +557,7 @@ final class FolderViewPopover {
                     switch mode {
                     case .icons: keeps.size?.iconSizes[density] = value
                     case .list: keeps.size?.compactListWidths[density] = value
-                    default: keeps.size?.previewSizes[density] = value
+                    default: keeps.size?.previewSizes[layout][density] = value
                     }
                 }
             }

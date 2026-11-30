@@ -1,4 +1,4 @@
-// The Previews view's own options (its size, layout and captions) and the background behind pictures
+// The Previews view's own options (its sizes, layout and captions) and the background behind pictures
 import Foundation
 
 /// How the Previews view lays its pictures out: in square places of one size (Grid), or every picture at the row's
@@ -99,11 +99,11 @@ public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
     }
 
     /// As a line names it: "Rows, name under", "Grid, no captions".
-    public var summary: String {
-        let captions =
-            caption == .none
-            ? "no captions" : "\(caption.title.lowercased()) \(captionPlace == .under ? "under" : "over")"
-        return "\(layout.title), \(captions)"
+    public var summary: String { "\(layout.title), \(captionsSummary)" }
+
+    /// The captions as a line names them: "name under", "no captions".
+    public var captionsSummary: String {
+        caption == .none ? "no captions" : "\(caption.title.lowercased()) \(captionPlace == .under ? "under" : "over")"
     }
 
     /// Read part by part: one the file doesn't have, or doesn't know, is as it first is.
@@ -152,6 +152,67 @@ public enum PictureBackground: String, Codable, CaseIterable, Sendable {
 
     /// Whether what is written over it (captions, group titles) is light.
     public var wantsLightText: Bool { self != .window }
+}
+
+/// The Previews view's sizes, each layout's its own at each density: Grid's is a place's side, Rows' a row's height. The
+/// same number shows pictures at very different sizes in the two, so switching layout brings back the one set last in
+/// it, and nothing is converted between them.
+public struct PreviewSizes: Codable, Equatable, Sendable {
+    public var grid: DensitySizes
+    public var rows: DensitySizes
+
+    public init(grid: DensitySizes, rows: DensitySizes) {
+        self.grid = grid
+        self.rows = rows
+    }
+
+    /// The same sizes in both layouts: what one size saved before each layout had its own starts both at.
+    public init(both sizes: DensitySizes) {
+        self.init(grid: sizes, rows: sizes)
+    }
+
+    /// 160 in each layout, at each density.
+    public static let defaults = PreviewSizes(both: .previewSizeDefaults)
+
+    public subscript(layout: PreviewsLayout) -> DensitySizes {
+        get {
+            switch layout {
+            case .grid: grid
+            case .rows: rows
+            }
+        }
+        set {
+            switch layout {
+            case .grid: grid = newValue
+            case .rows: rows = newValue
+            }
+        }
+    }
+
+    /// Read as `sanitize` reads them, `defaults` for what the file doesn't say.
+    public init(from decoder: any Decoder) throws {
+        self = Self.sanitize(try JSONNode(from: decoder), .defaults)
+    }
+
+    /// The sizes as a file has them, each held to the sizes there are. A layout's size at a density that the file
+    /// doesn't have, or has as something other than a number, is the other layout's there; then the one size of a file
+    /// saved before each layout had its own (`{"standard": 240, "finder": 160}`), which both layouts start at; then
+    /// `fallback`'s. Nil and what is no record at all give `fallback`.
+    public static func sanitize(_ value: JSONNode?, _ fallback: PreviewSizes) -> PreviewSizes {
+        guard let record = value?.object else { return fallback }
+        var sizes = fallback
+        for layout in PreviewsLayout.allCases {
+            let other: PreviewsLayout = layout == .grid ? .rows : .grid
+            for density in Density.allCases {
+                let saved =
+                    record[layout.rawValue]?.object?[density.rawValue]?.number
+                    ?? record[other.rawValue]?.object?[density.rawValue]?.number
+                    ?? record[density.rawValue]?.number
+                if let saved { sizes[layout][density] = AppPreferenceLimits.clampPreviewSize(saved) }
+            }
+        }
+        return sizes
+    }
 }
 
 extension AppPreferenceLimits {

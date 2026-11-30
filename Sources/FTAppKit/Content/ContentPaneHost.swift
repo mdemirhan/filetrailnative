@@ -12,8 +12,8 @@ struct ListColumnState: Equatable {
     var compactListWidths: DensitySizes = .compactListDefaults
     /// The Icons view's icon size at each density.
     var iconSizes: DensitySizes = .iconDefaults
-    /// The Previews view's size at each density, and its layout and captions.
-    var previewSizes: DensitySizes = .previewSizeDefaults
+    /// The Previews view's sizes, each layout's at each density, and its layout and captions.
+    var previewSizes = PreviewSizes.defaults
     var previewLook = PreviewLook.defaults
     /// How the pane shows a picture's sidecar files.
     var sidecars = SidecarMode.files

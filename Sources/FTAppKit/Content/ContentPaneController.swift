@@ -102,7 +102,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onColumnMoved: ((DetailColumn, DetailColumn?) -> Void)?
     var onCompactListWidthChanged: ((Density, Int) -> Void)?
     var onIconSizeChanged: ((Density, Int) -> Void)?
-    var onPreviewSizeChanged: ((Density, Int) -> Void)?
+    /// The Previews view's size was set, for the layout it shows at the density on screen.
+    var onPreviewSizeChanged: ((PreviewsLayout, Density, Int) -> Void)?
     var onPreviewLookChanged: ((PreviewLook) -> Void)?
     /// How sidecars show was chosen in the pane (View ▸ Sidecar Files, the status bar): the pane keeps it.
     var onSidecarModeChanged: ((SidecarMode) -> Void)?
@@ -1930,24 +1931,26 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
     }
 
-    /// The status bar's slider, or a pinch, set the Previews view's size, in steps of 8 points: the previews follow
-    /// it while it moves, and the size is saved once it is let go (or set by a click or a key).
+    /// The status bar's slider, or a pinch, set the Previews view's size, in steps of 8 points: the size of the layout
+    /// it shows, as each layout has its own. The previews follow it while it moves, and the size is saved once it is
+    /// let go (or set by a click or a key).
     func previewSizeChanged(_ size: Double, save: Bool) {
         let density = columnState.density
+        let layout = columnState.previewLook.layout
         let stepped = AppPreferenceLimits.clampPreviewSize(size)
         shell.pathBarRow.sizeValue = stepped
-        if stepped != columnState.previewSizes[density] {
-            columnState.previewSizes[density] = stepped
+        if stepped != columnState.previewSizes[layout][density] {
+            columnState.previewSizes[layout][density] = stepped
             pane?.columnsChanged()
         }
         if save {
             syncSizeSlider()
-            onPreviewSizeChanged?(density, stepped)
+            onPreviewSizeChanged?(layout, density, stepped)
         }
     }
 
-    /// The Previews view's size at the density on screen.
-    var previewSize: Int { columnState.previewSizes[columnState.density] }
+    /// The Previews view's size in the layout it shows, at the density on screen.
+    var previewSize: Int { columnState.previewSizes[columnState.previewLook.layout][columnState.density] }
 
     func previewSizePinched(to size: Double, done: Bool) {
         guard mode == .previews else { return }
@@ -1978,7 +1981,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var viewSize: ViewSize? {
         ViewSize.of(
             mode, density: columnState.density, iconSizes: columnState.iconSizes,
-            compactListWidths: columnState.compactListWidths, previewSizes: columnState.previewSizes)
+            compactListWidths: columnState.compactListWidths,
+            previewSizes: columnState.previewSizes[columnState.previewLook.layout])
     }
 
     /// View ▸ Make Bigger, Make Smaller or Default Size: the icons or the columns go a step bigger or smaller, or back
@@ -2046,8 +2050,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let range = AppPreferenceLimits.previewSizeRange
             slider.minValue = Double(range.lowerBound)
             slider.maxValue = Double(range.upperBound)
-            slider.doubleValue = Double(columnState.previewSizes[density])
-            bar.sizeValue = columnState.previewSizes[density]
+            slider.doubleValue = Double(previewSize)
+            bar.sizeValue = previewSize
             slider.toolTip = Tooltips.sizeSliderTooltip(.previews, shortcuts: sizeShortcuts)
             bar.showsSizeSlider = true
         case .details:

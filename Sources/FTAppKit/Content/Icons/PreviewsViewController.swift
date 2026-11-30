@@ -117,9 +117,11 @@ final class PreviewsViewController: IconViewController {
 
     override func metricsChanged() -> Bool {
         let density = host?.columnState.density ?? .standard
-        let size = host?.columnState.previewSizes[density] ?? AppPreferenceLimits.previewSizeDefault
+        let look = host?.columnState.previewLook ?? .defaults
+        // Each layout has its own size: another layout brings back the one set last in it.
+        let size = host?.columnState.previewSizes[look.layout][density] ?? AppPreferenceLimits.previewSizeDefault
         let next = PreviewPlaces.Metrics(
-            size: size, look: host?.columnState.previewLook ?? .defaults,
+            size: size, look: look,
             headerExtent: Double(GroupHeaderView.gridHeight))
         let densityChanged = density != self.density
         guard densityChanged || next != metrics else { return false }

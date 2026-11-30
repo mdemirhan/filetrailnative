@@ -80,17 +80,38 @@ struct SavedPanesTests {
         )
         let first = try #require(read[0].viewSizes)
         #expect(first.iconSizes == DensitySizes(standard: 96, finder: 128))
-        // An earlier build's count of previews at a time is read as a size: four as 256.
-        #expect(first.previewSizes == DensitySizes(standard: 256, finder: AppPreferenceLimits.previewSizeDefault))
+        // An earlier build's count of previews at a time is read as a size of both layouts: four as 256.
+        #expect(
+            first.previewSizes
+                == PreviewSizes(both: DensitySizes(standard: 256, finder: AppPreferenceLimits.previewSizeDefault)))
         #expect(first.compactListWidths == .compactListDefaults)
         let second = try #require(read[0].secondPane?.viewSizes)
         #expect(second.compactListWidths == DensitySizes(standard: 400, finder: 180))
         #expect(second.iconSizes == .iconDefaults)
-        #expect(second.previewSizes == DensitySizes(standard: 304, finder: 512))
+        // One size saved before each layout had its own is both layouts'.
+        #expect(second.previewSizes == PreviewSizes(both: DensitySizes(standard: 304, finder: 512)))
         #expect(read[1].viewSizes == nil)
         // Written and read again, they are what they were.
         let data = try JSONEncoder().encode(read)
         #expect(try JSONDecoder().decode([OpenTabPreference].self, from: data) == read)
+    }
+
+    // A pane keeps the Previews view's size of each layout, its folders' and its results', and gets both back at a
+    // relaunch; a layout's size it doesn't say is the other layout's.
+    @Test func readsEachPanesPreviewsSizePerLayout() throws {
+        let read = try tabs(
+            #"[{"path": "/a", "viewSizes": {"previewSizes": {"grid": {"standard": 120, "finder": 96}, "rows": {"standard": 320, "finder": 200}}, "searchPreviewSizes": {"grid": {"standard": 400}}}}]"#
+        )
+        let own = try #require(read[0].viewSizes)
+        #expect(own.previewSizes.grid == DensitySizes(standard: 120, finder: 96))
+        #expect(own.previewSizes.rows == DensitySizes(standard: 320, finder: 200))
+        // Results with no size of their own at a density take the folders' of that layout there.
+        #expect(own.searchPreviewSizes.grid == DensitySizes(standard: 400, finder: 96))
+        #expect(own.searchPreviewSizes.rows == DensitySizes(standard: 400, finder: 200))
+        let data = try JSONEncoder().encode(read)
+        #expect(try JSONDecoder().decode([OpenTabPreference].self, from: data) == read)
+        let again = try tabs(String(decoding: data, as: UTF8.self))
+        #expect(again == read)
     }
 
     // A new window starts from a tab's active pane alone: that pane's folder, view, order and sizes, and no second

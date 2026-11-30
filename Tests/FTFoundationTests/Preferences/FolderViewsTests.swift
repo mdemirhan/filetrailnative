@@ -261,7 +261,7 @@ struct FolderViewsTests {
         let other = try #require(views.own("/b"))
         #expect(other.subfolders && other.keeps.view == nil)
         #expect(other.keeps.size?.iconSizes == DensitySizes(standard: 96, finder: DensitySizes.iconDefaults.finder))
-        #expect(other.keeps.size?.previewSizes == .previewSizeDefaults)
+        #expect(other.keeps.size?.previewSizes == .defaults)
     }
 
     // No groups have no order: Reverse left on from an earlier grouping is no setting beside Group By ▸ None, so
@@ -281,9 +281,41 @@ struct FolderViewsTests {
             {"version":1,"views":[{"path":"/a","keeps":{"size":{"previewSizes":{"standard":1e30,"finder":-1e30}}}}]}
             """
         let sizes = try #require(try FolderViews.read(Data(saved.utf8)).own("/a")?.keeps.size)
-        #expect(sizes.previewSizes.standard == AppPreferenceLimits.previewSizeRange.upperBound)
-        #expect(sizes.previewSizes.finder == AppPreferenceLimits.previewSizeRange.lowerBound)
+        let range = AppPreferenceLimits.previewSizeRange
+        #expect(
+            sizes.previewSizes == PreviewSizes(both: DensitySizes(standard: range.upperBound, finder: range.lowerBound))
+        )
         #expect(sizes.previewLook == .defaults)
+        let perLayout = """
+            {"version":1,"views":[{"path":"/a","keeps":{"size":{"previewSizes":{"grid":{"standard":1e30},"rows":{"finder":-1e30}}}}}]}
+            """
+        let each = try #require(try FolderViews.read(Data(perLayout.utf8)).own("/a")?.keeps.size)
+        #expect(
+            each.previewSizes == PreviewSizes(both: DensitySizes(standard: range.upperBound, finder: range.lowerBound)))
+    }
+
+    // A folder's view saved with one Previews size starts both layouts at it; one saved with each layout's keeps each.
+    @Test func aFolderViewKeepsEachLayoutsPreviewsSize() throws {
+        let saved = """
+            {"version":1,"views":[{"path":"/a","keeps":{"size":{"previewSizes":{"standard":240,"finder":96}}}},
+            {"path":"/b","keeps":{"size":{"previewSizes":{"grid":{"standard":120,"finder":96},"rows":{"standard":320,"finder":200}},
+            "previewLook":{"layout":"rows"}}}}]}
+            """
+        let views = try FolderViews.read(Data(saved.utf8))
+        #expect(
+            views.own("/a")?.keeps.size?.previewSizes == PreviewSizes(both: DensitySizes(standard: 240, finder: 96)))
+        let both = try #require(views.own("/b")?.keeps.size)
+        #expect(both.previewSizes.grid == DensitySizes(standard: 120, finder: 96))
+        #expect(both.previewSizes.rows == DensitySizes(standard: 320, finder: 200))
+        // The Previews size of a folder's view is the one of the layout it shows.
+        #expect(both[.previews] == DensitySizes(standard: 320, finder: 200))
+        var grid = both
+        grid.previewLook.layout = .grid
+        #expect(grid[.previews] == DensitySizes(standard: 120, finder: 96))
+        // Written as each layout's, and read back the same.
+        let written = views.serialize()
+        #expect(written.contains("\"grid\"") && written.contains("\"rows\""))
+        #expect(try FolderViews.read(Data(written.utf8)) == views)
     }
 
     // A folder's view an earlier build wrote kept how many previews filled the pane: each count is read once as a
@@ -294,8 +326,10 @@ struct FolderViewsTests {
             {"path":"/b","keeps":{"size":{"previewCounts":{"standard":9,"finder":2}}}}]}
             """
         let views = try FolderViews.read(Data(saved.utf8))
-        #expect(views.own("/a")?.keeps.size?.previewSizes == DensitySizes(standard: 256, finder: 512))
-        #expect(views.own("/b")?.keeps.size?.previewSizes == DensitySizes(standard: 160, finder: 512))
+        #expect(
+            views.own("/a")?.keeps.size?.previewSizes == PreviewSizes(both: DensitySizes(standard: 256, finder: 512)))
+        #expect(
+            views.own("/b")?.keeps.size?.previewSizes == PreviewSizes(both: DensitySizes(standard: 160, finder: 512)))
         #expect(views.own("/a")?.keeps.size?.previewLook == .defaults)
         // Written again, the count is gone and the size stays.
         let written = views.serialize()
@@ -321,7 +355,8 @@ struct FolderViewsTests {
                 size: FolderViewSizes(
                     iconSizes: DensitySizes(standard: 96, finder: 48),
                     compactListWidths: DensitySizes(standard: 400, finder: 252),
-                    previewSizes: DensitySizes(standard: 320, finder: 64),
+                    previewSizes: PreviewSizes(
+                        grid: DensitySizes(standard: 320, finder: 64), rows: DensitySizes(standard: 200, finder: 96)),
                     previewLook: PreviewLook(layout: .grid, caption: .details, captionPlace: .over))))
         let views = FolderViews([view])
         let read = try FolderViews.read(Data(views.serialize().utf8))
@@ -398,9 +433,13 @@ struct FolderViewsTests {
                             standard: icons[number % icons.count], finder: icons[(number / icons.count) % icons.count]),
                         compactListWidths: DensitySizes(
                             standard: width, finder: range.upperBound - (width - range.lowerBound)),
-                        previewSizes: DensitySizes(
-                            standard: previews[number % previews.count],
-                            finder: previews[(number / previews.count) % previews.count]),
+                        previewSizes: PreviewSizes(
+                            grid: DensitySizes(
+                                standard: previews[number % previews.count],
+                                finder: previews[(number / previews.count) % previews.count]),
+                            rows: DensitySizes(
+                                standard: previews[(number + 1) % previews.count],
+                                finder: previews[(number / previews.count + 1) % previews.count])),
                         previewLook: looks[number % looks.count])))
         }
         // The sizes before any is set: the Compact List's are between two steps.
@@ -408,7 +447,7 @@ struct FolderViewsTests {
             FolderViewKeeps(
                 size: FolderViewSizes(
                     iconSizes: .iconDefaults, compactListWidths: .compactListDefaults,
-                    previewSizes: .previewSizeDefaults)))
+                    previewSizes: .defaults)))
         // Every view, in every order, folders first or not, covering the folders inside or not.
         for view in ExplorerViewMode.allCases {
             for field in SortByPreference.allCases {

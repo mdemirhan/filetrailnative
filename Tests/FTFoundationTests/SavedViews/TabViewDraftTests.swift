@@ -177,7 +177,7 @@ struct TabViewDraftTests {
                     "Two panes", "Left: Icons", "Left: viewer", "Left: viewer stays on its file", "Left: read",
                     "Folders from the tab",
                 ])
-        let sizes = ViewSizesKeeps(iconSizes: .iconDefaults, previewSizes: .previewSizeDefaults)
+        let sizes = ViewSizesKeeps(iconSizes: .iconDefaults, previewSizes: .defaults)
         #expect(
             SavedViewText.parts(TabViewKeeps(pane: PaneKeeps(sizes: sizes)))
                 == [

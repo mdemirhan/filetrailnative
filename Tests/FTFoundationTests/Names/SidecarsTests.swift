@@ -150,7 +150,7 @@ struct SidecarsTests {
     // folded, so a view saved before reads as showing them as files.
     @Test func aFoldersViewKeepsTheSidecarsWithThePreviewsSize() throws {
         var size = FolderViewSizes(
-            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .previewSizeDefaults)
+            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .defaults)
         #expect(size.sidecars == .files)
         let plain = try JSONEncoder().encode(size)
         #expect(!String(decoding: plain, as: UTF8.self).contains("sidecars"))
@@ -165,11 +165,11 @@ struct SidecarsTests {
     // A tab view keeps it with the Previews view's size, and only with it; applied, it takes the pane's place.
     @Test func aTabViewKeepsTheSidecarsWithThePreviewsSize() throws {
         var sizes = FolderViewSizes(
-            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .previewSizeDefaults)
+            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .defaults)
         sizes.sidecars = .fold
         #expect(ViewSizesKeeps(sizes, only: [.previews]).sidecars == .fold)
         #expect(ViewSizesKeeps(sizes, only: [.icons]).sidecars == nil)
-        var keeps = ViewSizesKeeps(previewSizes: .previewSizeDefaults)
+        var keeps = ViewSizesKeeps(previewSizes: .defaults)
         #expect(keeps.sidecars == .files)
         keeps.sidecars = .fold
         var shown = sizes

@@ -1554,15 +1554,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             }
             if let self { self.group?.tabChanged(self) }
         }
-        content.onPreviewSizeChanged = { [weak self, weak pane] density, size in
+        // Each of the Previews view's layouts has its own size.
+        content.onPreviewSizeChanged = { [weak self, weak pane] layout, density, size in
             guard let pane else { return }
             if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
-                pane.changeShownFolderView { $0.size?.previewSizes[density] = size }
+                pane.changeShownFolderView { $0.size?.previewSizes[layout][density] = size }
                 return
             }
             let results = pane.showsSearchResults
             pane.changeOwnSettings {
-                if results { $0.searchPreviewSizes[density] = size } else { $0.previewSizes[density] = size }
+                if results {
+                    $0.searchPreviewSizes[layout][density] = size
+                } else {
+                    $0.previewSizes[layout][density] = size
+                }
             }
             if let self { self.group?.tabChanged(self) }
         }
