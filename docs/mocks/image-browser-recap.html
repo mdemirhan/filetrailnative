@@ -63,35 +63,60 @@ tr:last-child td{border-bottom:none}
   <h1>File Trail as an image browser</h1>
   <p class="lede">Everything the image-browser work added, now on <code>main</code>: what it does, how fast, the decisions behind it, and a list to try it all. Nothing is pushed.</p>
   <div class="stats">
-    <div class="stat"><b>130</b><span>commits, landed on main</span></div>
-    <div class="stat"><b>6,322</b><span>tests, all passing</span></div>
-    <div class="stat"><b>3</b><span>review rounds, every finding fixed or answered</span></div>
+    <div class="stat"><b>135</b><span>commits, landed on main</span></div>
+    <div class="stat"><b>6,351</b><span>tests, all passing</span></div>
+    <div class="stat"><b>4</b><span>review rounds, every finding fixed or answered</span></div>
     <div class="stat"><b>2.1.1+dev.128</b><span>release build in Applications</span></div>
   </div>
 </header>
 
 <nav aria-label="Sections">
-  <a href="#latest">Latest round</a><a href="#filters">Filter bar and tag keys</a><a href="#info">Info panel</a><a href="#viewer">Picture viewer</a><a href="#previews">Previews view</a><a href="#sidecars">Sidecar files</a><a href="#dates">Date Taken</a><a href="#perf">Performance</a><a href="#fixes">Reliability</a><a href="#decisions">Decisions</a><a href="#try">Things to try</a>
+  <a href="#latest">Latest round</a><a href="#filters">Filter bar and tag keys</a><a href="#info">Info panel</a><a href="#viewer">Picture viewer</a><a href="#previews">Preview views</a><a href="#sidecars">Sidecar files</a><a href="#dates">Date Taken</a><a href="#perf">Performance</a><a href="#fixes">Reliability</a><a href="#decisions">Decisions</a><a href="#try">Things to try</a>
 </nav>
 
 <section id="latest">
 <h2>Latest round</h2>
-<h3>Since landing</h3>
+<h3>Preview Grid and Preview Rows</h3>
 <ul>
-  <li><b>The status bar's Previews options are one pull-down</b> left of the slider, showing the Grid or Rows symbol. Its menu has Layout, Captions (what, then where) and Sidecar Files under headings, the same groups as the toolbar's view menu. Sidecar Files is always listed and can always be chosen, as in the toolbar's view menu. In a narrow pane the options give way first, then the slider.</li>
+  <li><b>Previews is now two views</b>: <b>Preview Grid</b> (<span class="k">⌘4</span>) and <b>Preview Rows</b> (<span class="k">⌘5</span>), in the View menu, the toolbar's five-segment switch, the palette and Help. Each keeps its <b>own size, captions and sidecar folding</b>, per pane, with the tab, by tab views and by folder views.</li>
+  <li>Defaults: Grid with the name below, Rows with no captions, as Photos' rows are one surface of pictures.</li>
+  <li><b>View ▸ Switch Preview Grid and Rows</b> goes from one to the other in the same pane (no key until you give it one). The Layout submenu and the Layout section of the status bar's options are gone.</li>
+  <li>Settings → Files → Opening Files' second column is <b>Preview Grid and Rows</b>.</li>
+  <li>Folder View Options shows the size, Captions and Sidecar Files of the preview view on screen; Tab View Options has a group for each, under its own checkbox.</li>
+  <li>Earlier settings carry over: a saved Previews view becomes Grid or Rows by the layout it kept, its captions and sidecar choice go to both, and a key given to View as Previews goes to View as Preview Grid.</li>
+</ul>
+<h3>Selection in the preview views</h3>
+<ul>
+  <li><b>No tint over the picture</b>: a selected picture shows as it is.</li>
+  <li><b>Preview Grid selects as Icons does</b>: a soft backdrop behind the whole square place, and the name below in the accent pill.</li>
+  <li><b>Preview Rows keeps the 3 pt ring</b> with a gap, as rows have no room around a picture; a caption below gets the pill too.</li>
+</ul>
+<h3>Fixes</h3>
+<ul>
+  <li><b>A tag key adds its tag and never takes it off</b>: pressed again on items that have it, it does nothing. The palette lists set keys as "Add Tag: Green".</li>
+  <li>Closing a window while the Info panel watched it could crash; the panel's watchers now let go of a closed window.</li>
+</ul>
+<h3>Fourth review (Fable 5.2 Medium), fixed</h3>
+<ul>
+  <li>No blockers. Fixed: a tab view saved in Rows by an earlier build came back in Grid; the README's screenshot scene used a command that is gone; Rename's hint in Settings and the Icon previews note still said "Previews"; a cut name touched the ends of its pill; switching between the views when they fold sidecars differently starts at the top and brings the selection into view; stale comments and decision text.</li>
+  <li>Left as it is: a key given to an unreleased "Previews in a Grid" or "in Rows" command replaces the new view's default key, which Settings can change back.</li>
+</ul>
+<h3>Earlier this round</h3>
+<ul>
+  <li><b>The status bar's Previews options are one pull-down</b> left of the slider, showing the view's symbol. Its menu has Captions (what, then where) and Sidecar Files under headings, the same groups as the toolbar's view menu. Sidecar Files is always listed and can always be chosen, as in the toolbar's view menu. In a narrow pane the options give way first, then the slider.</li>
   <li><b>Write reports count every file</b>, sidecars included, whether by paste, drag or Move To: 12 pictures with 12 sidecars read "“IMG_0138.ARW” and 23 more". The status bar's "3 with sidecars" stays.</li>
   <li><b>Standard renders the RAWs of all three files ahead</b>, not only the next one; the one behind keeps its embedded JPEG. More: six ahead, all rendered, and two behind.</li>
   <li><b>The viewer's bar shows the file's tags</b> after its name: the dots of its coloured tags, then every tag's name ("Green, Keep"), in the secondary colour. It follows tag keys at once, and in Compare it's the candidate's.</li>
   <li><b>A viewer key of +</b> (which Settings records from ⇧=) now works when typed as ⇧=, as ⌘⇧= already ran ⌘+'s command.</li>
-  <li><b>Folder View Options in Previews</b>: the Previews row has the layout and that layout's size, with two lines under it, <b>Captions</b> (what, then where) and <b>Sidecar Files</b>. Folding sidecars was saved with no control before. In Previews the popover is two lines taller.</li>
-  <li><b>Tab View Options, View page</b>: Previews is a group under one checkbox, with Layout, Grid Size, Rows Size, Captions and Sidecar Files. The cut-off "Name Below" pop-up is gone, and the Rows size and sidecars, which it saved without showing, now have controls.</li>
+  <li><b>Folder View Options in the preview views</b>: the view's row has its size, with two lines under it, <b>Captions</b> (what, then where) and <b>Sidecar Files</b>. Folding sidecars was saved with no control before. There the popover is two lines taller.</li>
+  <li><b>Tab View Options, View page</b>: Preview Grid and Preview Rows are each a group under a checkbox, with the size, Captions and Sidecar Files. The cut-off "Name Below" pop-up is gone, and the Rows size and sidecars, which it saved without showing, now have controls.</li>
   <li><b>Tab View Options, Viewer page</b>: <b>Picture Tools</b>, with On or Off for each of Filmstrip, Histogram, Exposure Warnings, Info over Picture and Navigator. A tab view that keeps them gives them to its pane, and an open viewer shows them at once.</li>
   <li>The line names under a checkbox dim with it while it's unchecked, in both sheets. The sheet shows everything a tab view sets; app-wide settings and the moment's state (selection, scroll, zoom) stay out.</li>
   <li>The status bar's Sidecar Files is dimmed only over search results, as in the toolbar's view menu, and can be chosen in any folder.</li>
 </ul>
 <h3>Opening files</h3>
 <ul>
-  <li><b>Settings → Files → Opening Files</b> (app-wide) is a small grid with two columns, Icons/List/Compact List and Previews:
+  <li><b>Settings → Files → Opening Files</b> (app-wide) is a small grid with two columns, Icons/List/Compact List and Preview Grid and Rows:
     <ul>
       <li><b>Double-click a file:</b> Open with its app, or Show in Viewer. The defaults are the app in the file views and the viewer in Previews.</li>
       <li><b>Return:</b> Rename or Show in Viewer, defaulting to Rename in both. "Open" is no longer a Return choice; a saved one becomes Show in Viewer.</li>
@@ -129,12 +154,12 @@ tr:last-child td{border-bottom:none}
 </ul>
 <h3>Previews and the status bar</h3>
 <ul>
-  <li><b>Grid and Rows each keep their own size</b>, per pane and for the app. Switching brings each one's last size back.</li>
+  <li><b>Grid and Rows each keep their own size</b> (and now their own captions and sidecar folding), per pane and for the app. Switching brings each one's back.</li>
   <li><b>A click takes only what's drawn</b>: the picture or icon and the name's text. The empty room around them is empty space, for clicks and the selection rectangle alike.</li>
-  <li>The <b>toolbar's view menu</b> lists the current view's options: Previews' layout, captions, sidecars and size; the size in Icons and Compact List.</li>
+  <li>The <b>toolbar's view menu</b> lists the current view's options: a preview view's captions, sidecars and size; the size in Icons and Compact List.</li>
   <li><b>The status bar gives way in order</b>: the Previews options, the slider, then the count's details, then the count. The path keeps its room.</li>
-  <li><b>View ▸ Layout ▸ Switch Layout</b> toggles Grid and Rows, with no key until you give it one.</li>
-  <li>Sidecar folding applies <b>only in Previews</b>, and is kept by panes, tab views and folder views.</li>
+  <li><b>View ▸ Switch Preview Grid and Rows</b> goes from one to the other, with no key until you give it one.</li>
+  <li>Sidecar folding applies <b>only in the preview views</b>, each its own, and is kept by panes, tab views and folder views.</li>
   <li>The list keeps the keyboard: status bar controls never take it, and view-option commands give it back.</li>
 </ul>
 <h3>Third review (Fable 5.2 Medium), fixed</h3>
@@ -170,9 +195,9 @@ tr:last-child td{border-bottom:none}
 <h3>Tag keys</h3>
 <ul>
   <li>Settings → Shortcuts → Tags has five slots, Tag Key 1 to 5. Each slot is a tag (your own or one of the seven colours) plus a key, and all are empty at first. Each also has a row under Viewer for a plain-letter key that acts only in the viewer. A key needs <span class="k">⌥</span>, <span class="k">⌃</span> or <span class="k">⌘</span>, because plain letters start the filter.</li>
-  <li>A key toggles its tag by the colour row's rule: if every selected item has it, it comes off all of them; otherwise it goes on the ones without it. Each press is one Undo. It works in all four views and on the file the viewer shows. In Compare it tags the candidate.</li>
+  <li>A key adds its tag to the selected items that don't have it, and never takes it off (it used to toggle). Each press is one Undo. It works in every view and on the file the viewer shows. In Compare it tags the candidate.</li>
   <li>"Show Next File After a Tag Key" (viewer ⋯ menu) turns culling into one key per picture. A tag no item has any more shows "Not in use" in Settings and still works.</li>
-  <li><b>File ▸ Remove All Tags</b> removes every tag from the selection as one Undo. The palette lists set tag keys as "Toggle Tag: Green".</li>
+  <li><b>File ▸ Remove All Tags</b> removes every tag from the selection as one Undo. The palette lists set tag keys as "Add Tag: Green".</li>
 </ul>
 </section>
 
@@ -222,14 +247,14 @@ tr:last-child td{border-bottom:none}
 </section>
 
 <section id="previews">
-<h2>Previews view</h2>
+<h2>Preview Grid and Rows</h2>
 <ul>
-  <li>The fourth view (<span class="k">⌘4</span>) shows a pane's files as large previews, at any size from 64 to 512 pt (slider, <span class="k">⌘+</span><span class="k">⌘−</span>, pinch). It has two layouts: <b>Grid</b> (the new default, names below) and <b>Rows</b> (each picture in its own shape, rows filled to the pane's width, as Photos does).</li>
+  <li>Two views show a pane's files as large previews, at any size from 64 to 512 pt (slider, <span class="k">⌘+</span><span class="k">⌘−</span>, pinch): <b>Preview Grid</b> (<span class="k">⌘4</span>, names below) and <b>Preview Rows</b> (<span class="k">⌘5</span>, each picture in its own shape, rows filled to the pane's width, as Photos does, no captions at first).</li>
   <li><b>Rows zoom by pictures per row, as Photos does</b>: each <span class="k">⌘+</span>/<span class="k">⌘−</span> changes how many pictures a full row holds by about one. The steps come from the whole folder's shapes, so a scroll doesn't change them. The slider and a pinch move freely.</li>
   <li><b>Captions</b>: None, Name or Details (name plus exposure, or a document's size and pages), placed Below or On Top (white text on a fade). Below now puts every name in a row on one line, as Finder does: pictures and icons stand on the bottom of their space. The old placement is kept on the branch <code>claude/captions-under-each-picture</code>.</li>
-  <li>Badges: the format (RAW, JPG…) top left only where the folder mixes formats, tags as dots top right, and the selection as a 3 pt accent ring with a light tint. Names are cut in the middle, as Finder cuts them, with the extension kept.</li>
+  <li>Badges: the format (RAW, JPG…) top left only where the folder mixes formats, tags as dots top right, and the selection as Icons' backdrop and name pill in Grid, a 3 pt accent ring in Rows, with no tint over the picture. Names are cut in the middle, as Finder cuts them, with the extension kept.</li>
   <li><b>Background Behind Pictures</b>: Window, Neutral Grey (18%) or Black, one setting shared with the viewer.</li>
-  <li>Layout, captions and size are kept per pane, with the tab, by tab views and by folder views, as other view options are.</li>
+  <li>Each view's captions, size and sidecar choice are kept per pane, with the tab, by tab views and by folder views, as other view options are.</li>
   <li>Every picture ImageIO can read (JPEG, HEIC, PNG, TIFF, WebP, GIF, RAWs, DNG) is read by ImageIO, using the file's own thumbnail when it is big enough. Documents, PDFs and movies go through Quick Look.</li>
   <li><b>Disk cache</b> in <code>~/Library/Caches/com.filetrail.native/Previews</code>: 1 GB (Standard) or 2 GB (More), keyed by volume and file ID, and made again when a file changes. Nothing is kept for other encrypted volumes, so previews don't stay readable after you eject them.</li>
 </ul>
@@ -238,7 +263,7 @@ tr:last-child td{border-bottom:none}
 <section id="sidecars">
 <h2>Sidecar files</h2>
 <ul>
-  <li><b>View ▸ Sidecar Files</b>: Show as Files (the default) or Fold into Pictures, also in the status bar's options menu. Folding applies <b>only in the Previews view</b>: Icons, List and Compact List always show every file.</li>
+  <li><b>View ▸ Sidecar Files</b>: Show as Files (the default) or Fold into Pictures, also in the status bar's options menu. Folding applies <b>only in the preview views</b>, each with its own choice: Icons, List and Compact List always show every file.</li>
   <li>Folded, sidecars (<code>.xmp</code>, <code>.aae</code>, <code>.thm</code>, <code>.lrv</code>, <code>.dop</code>, <code>.pp3</code>, <code>.on1</code>, <code>.cos</code>, and <code>.srt</code> beside a video) leave the view, the viewer's steps and the filmstrip. Each picture with one shows a small "XMP" mark bottom right, and the status bar says "8 items · 3 with sidecars".</li>
   <li>Folded, writes carry sidecars: copy, move, drop, paste, duplicate, compress, Trash (one Undo) and rename (<code>IMG.xmp</code> → <code>Trip.xmp</code>, <code>IMG.ARW.xmp</code> → <code>Trip.ARW.xmp</code>). A sidecar shared by a RAW and its JPEG travels with either, and goes to the Trash only with the last of them.</li>
   <li>Matching uses names only, in one pass off the main thread, compared the way the disk compares names (case, accents). A sidecar with no picture of its name stays an item.</li>
@@ -325,7 +350,7 @@ tr:last-child td{border-bottom:none}
 (function(){
   var groups=[
     ["Since landing",[
-      "Previews: the status bar's one options button: Layout, Captions and Sidecar Files under headings",
+      "Previews: the status bar's one options button: Captions and Sidecar Files under headings",
       "In a folder with no sidecars: Sidecar Files is there and can be chosen, as in the toolbar's view menu",
       "Copy 5 pictures with their 5 folded sidecars and paste: the report says 10 files",
       "Standard: step through RAWs quickly; the next three land on the RAW rendered",
@@ -333,7 +358,7 @@ tr:last-child td{border-bottom:none}
       "Give a viewer tag key + in Settings (⇧=), then press ⇧= in the viewer: it tags",
       "Previews, ⌘J (Folder View Options): Captions and Sidecar Files lines under Previews; uncheck Previews and they dim",
       "Folder View Options: choose Fold into Pictures, Save, leave and come back: still folded",
-      "Layout ▸ Save Tab View…, View: the Previews group with Grid Size and Rows Size, nothing cut off",
+      "Layout ▸ Save Tab View…, View: a Preview Grid group and a Preview Rows group, nothing cut off",
       "Save Tab View…, Viewer: check Picture Tools, turn Histogram on, save; apply it in a pane with a picture shown: the histogram appears",
       "The summary line at the sheet's foot names the picture tools kept"
     ]],
@@ -364,9 +389,9 @@ tr:last-child td{border-bottom:none}
       "Grid at one size, Rows at another; switch back and forth: each keeps its own",
       "Grid: click above a wide picture in its square, and beside a short name: nothing is selected",
       "Drag a box over the empty room above a picture: it selects nothing",
-      "The toolbar's view button in Previews: Layout, Captions, Sidecar Files and the size under the views",
+      "The toolbar's view button in a preview view: Captions, Sidecar Files and the size under the five views",
       "Narrow the window: the options and then the slider give way; nothing overlaps the path",
-      "View ▸ Layout ▸ Switch Layout; give it a key in Settings → Shortcuts",
+      "View ▸ Switch Preview Grid and Rows; give it a key in Settings → Shortcuts",
       "Click the status bar's slider or buttons, then use the arrow keys: the list still has the keyboard",
       "⌘+ / ⌘− several times, then arrows: the list still has the keyboard",
       "Sidecars folded in Previews, then Icons or List: every .xmp shows; back in Previews: folded"
@@ -399,12 +424,12 @@ tr:last-child td{border-bottom:none}
     ["Tag keys",[
       "Settings → Shortcuts → Tags: set Tag Key 1 to a colour or your tag with ⌥1",
       "Try a plain letter as a tag key: refused, with the reason",
-      "Press the key on a selection: tag on; again: tag off; ⌘Z undoes each",
+      "Press the key on a selection: the tag goes on; again: nothing changes; ⌘Z undoes it",
       "Tags menu and Tags… show each tag's key",
       "In the viewer, turn on ⋯ ▸ Show Next File After a Tag Key and cull with one key a picture",
       "With a Tags filter chosen, tag items so they no longer match: they leave the list and the selection",
       "File ▸ Remove All Tags, then ⌘Z",
-      "⇧⌘P: \"Toggle Tag: …\" entries for set slots"
+      "⇧⌘P: \"Add Tag: …\" entries for set slots"
     ]],
     ["Info panel",[
       "Select a photo: the Image section after Dates, with Camera, Lens, Exposure, Taken and so on",
@@ -437,8 +462,10 @@ tr:last-child td{border-bottom:none}
       "Right-click text being viewed: its own items, then Copy File / Share File… below",
       "Right-click a PDF: selection items plus file items, no zoom items"
     ]],
-    ["Previews view",[
-      "⌘4: Grid with names below is the default in a fresh setup",
+    ["Preview Grid and Rows",[
+      "⌘4: Preview Grid with names below; ⌘5: Preview Rows with no captions, in a fresh setup",
+      "Grid: a selected picture has the backdrop behind its square and the name in a pill; Rows: a ring; no tint over either",
+      "Fold sidecars in Grid only: Rows still shows them as files, and each keeps its choice after a relaunch",
       "Captions below: every name in a row on one line, in Grid and Rows",
       "Rows: ⌘+ / ⌘− change pictures per row by about one each press, the same after a scroll",
       "Rows: the slider and a pinch move freely",
@@ -450,14 +477,14 @@ tr:last-child td{border-bottom:none}
       "Very long names: cut in the middle, extension kept"
     ]],
     ["Sidecar files",[
-      "A folder with .xmp files in Previews: the status bar toggle shows; Fold into Pictures",
+      "A folder with .xmp files in a preview view: the status bar's options, Fold into Pictures",
       "Folded: XMP mark on pictures; status bar \"N items · M with sidecars\"",
       "Switch to Icons or List: every .xmp shows again; back to Previews: folded",
       "Folded, step in the viewer from Previews: no .xmp between pictures",
       "Folded, rename a picture: its sidecar renames too; ⌘Z undoes both",
       "Folded, Move to Trash a picture: its sidecar goes too; ⌘Z brings both back",
       "Folded, copy a picture to another folder: the sidecar comes along",
-      "View ▸ Sidecar Files is dimmed outside Previews",
+      "View ▸ Sidecar Files is dimmed outside the preview views",
       "Quit and relaunch: the pane keeps its sidecar choice"
     ]],
     ["Date Taken",[
