@@ -103,6 +103,9 @@ public struct PreviewPlaces: Equatable, Sendable {
     private var rowOf: [Int32] = []
     /// Each item's shape (width over height) where known, held to `aspectRange` for Rows.
     private var aspects: [Double?]
+    /// The shapes of pictures that came after their row was shown, and which their place, laid out by another shape,
+    /// doesn't have (`settleLate`): each is drawn whole inside its place.
+    private var lateShapes: [Int: Double] = [:]
     /// Whether the items are in groups, each with its header.
     private let isGrouped: Bool
     public private(set) var contentHeight = 0.0
@@ -263,6 +266,7 @@ public struct PreviewPlaces: Equatable, Sendable {
         changed.reserveCapacity(changes.count)
         for (index, aspect) in changes where index >= 0 && index < count && aspects[index] != aspect {
             aspects[index] = aspect
+            lateShapes[index] = nil
             changed.append(index)
         }
         guard let lowest = changed.min(), let highest = changed.max() else { return 0..<0 }
@@ -343,9 +347,10 @@ public struct PreviewPlaces: Equatable, Sendable {
         return Int(rowOf[index])
     }
 
-    /// The shape an item is laid out by, width over height; nil where it isn't known.
+    /// The shape an item's picture is drawn by, width over height; nil where it isn't known.
     public func aspect(ofItem index: Int) -> Double? {
-        aspects.indices.contains(index) ? aspects[index] : nil
+        if let late = lateShapes[index] { return late }
+        return aspects.indices.contains(index) ? aspects[index] : nil
     }
 
     /// The whole of an item's place: its picture's room and the caption under it.
@@ -368,6 +373,7 @@ public struct PreviewPlaces: Equatable, Sendable {
     /// the captions of a row are on one line under them. A picture whose shape isn't known yet takes the whole room.
     public func picture(ofItem index: Int) -> GridRect? {
         guard let room = pictureRoom(ofItem: index) else { return nil }
+        if let late = lateShapes[index] { return Self.fitted(aspect: late, in: room, onFoot: true) }
         guard let aspect = aspects[index], aspect.isFinite, aspect > 0 else { return room }
         if metrics.layout == .rows, Self.aspectRange.contains(aspect) { return room }
         return Self.fitted(aspect: aspect, in: room, onFoot: true)
@@ -405,6 +411,52 @@ public struct PreviewPlaces: Equatable, Sendable {
 
     /// The fewest points across a picture is drawn.
     public static let thinnest = 2.0
+
+    // MARK: Rows settled
+
+    /// Where the rows shown end while the shapes of some pictures are still to come, the first of them `waiting`: the
+    /// first item of the first row not settled. A row in Rows is settled once the shapes of its pictures are known,
+    /// and that of the picture after it in its group, which it looked at to choose between growing without it and
+    /// shrinking to take it in; every row after one that isn't may move with it, so none is. `itemCount` where nothing
+    /// waits, and in Grid, where no shape moves a place.
+    public func settledEnd(firstWaiting waiting: Int?) -> Int {
+        guard metrics.layout == .rows, let waiting, let number = row(ofItem: waiting) else { return itemCount }
+        let row = rows[number]
+        // The row before looked at this picture, the first of its row.
+        if waiting == row.items.lowerBound, number > 0, rows[number - 1].group == row.group {
+            return rows[number - 1].items.lowerBound
+        }
+        return row.items.lowerBound
+    }
+
+    /// The shape of a picture that came after its row was shown, `aspect`: its row stays as it is but for it, so
+    /// nothing shown moves but in its own row. Narrower than its place in Rows, it takes its own width, and the
+    /// pictures after it in the row move left by what it gave up, the row ending short of the pane's edge; as wide or
+    /// wider, it keeps its place and is drawn whole inside it, standing on its foot. The rows and groups after it
+    /// don't move. Gives the items whose places or pictures changed.
+    @discardableResult
+    public mutating func settleLate(_ index: Int, aspect: Double) -> Range<Int> {
+        guard aspect.isFinite, aspect > 0, let number = row(ofItem: index) else { return 0..<0 }
+        guard metrics.layout == .rows else {
+            aspects[index] = aspect
+            return index..<(index + 1)
+        }
+        let row = rows[number]
+        let shape = min(Self.aspectRange.upperBound, max(Self.aspectRange.lowerBound, aspect))
+        // Against the shape its place was laid out by, its row's widths scaled to fill the pane as they are.
+        let laid = rowAspect(index)
+        let width = max(1, (widths[index] * shape / laid).rounded())
+        let given = widths[index] - width
+        guard given >= 1 else {
+            lateShapes[index] = abs(shape - laid) < 0.01 ? nil : aspect
+            return index..<(index + 1)
+        }
+        widths[index] = width
+        for item in (index + 1)..<row.items.upperBound { lefts[item] -= given }
+        aspects[index] = aspect
+        lateShapes[index] = nil
+        return index..<row.items.upperBound
+    }
 
     // MARK: Finding
 

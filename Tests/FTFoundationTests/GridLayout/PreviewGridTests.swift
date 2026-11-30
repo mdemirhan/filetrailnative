@@ -193,6 +193,125 @@ struct PreviewGridTests {
         }
     }
 
+    // MARK: Rows settled
+
+    // A row shows once its pictures' shapes are known and the next picture's, which it looked at: waiting at a row's
+    // middle, it and every row after wait; at a row's first picture, the row before waits too, but not across a
+    // group, whose last row looks at no picture after it. Nothing waits in Grid, or where no shape is to come.
+    @Test func aRowIsSettledOnceItsShapesAndTheNextPicturesAreKnown() {
+        let rows = PreviewPlaces(metrics: metrics(.rows), width: 1000, aspects: Array(repeating: 1.5, count: 10))
+        #expect(rows.rows.map(\.items) == [0..<4, 4..<8, 8..<10])
+        #expect(rows.settledEnd(firstWaiting: nil) == 10)
+        #expect(rows.settledEnd(firstWaiting: 6) == 4)
+        #expect(rows.settledEnd(firstWaiting: 9) == 8)
+        #expect(rows.settledEnd(firstWaiting: 4) == 0)
+        #expect(rows.settledEnd(firstWaiting: 8) == 4)
+        #expect(rows.settledEnd(firstWaiting: 0) == 0)
+        let grouped = PreviewPlaces(
+            metrics: metrics(.rows), width: 1000, aspects: Array(repeating: 1.5, count: 10), groupCounts: [4, 6])
+        #expect(grouped.rows.map(\.items) == [0..<4, 4..<8, 8..<10])
+        #expect(grouped.settledEnd(firstWaiting: 4) == 4)
+        let grid = PreviewPlaces(metrics: metrics(.grid), width: 1000, aspects: Array(repeating: nil, count: 10))
+        #expect(grid.settledEnd(firstWaiting: 3) == 10)
+    }
+
+    // What makes a row safe to show: the rows before the settled end come out the same, place for place, whatever
+    // shapes the pictures still to come turn out to have, grouped or not.
+    @Test func theRowsBeforeTheSettledEndNeverMoveWhateverShapesCome() throws {
+        var random = SeededGenerator(seed: 20_261_130)
+        for _ in 0..<300 {
+            let count = Int.random(in: 1...80, using: &random)
+            let real: [Double?] = (0..<count).map { _ in
+                Int.random(in: 0..<8, using: &random) == 0 ? nil : Double.random(in: 0.3...4, using: &random)
+            }
+            let waiting = Int.random(in: 0..<count, using: &random)
+            let width = Double(Int.random(in: 300...2400, using: &random))
+            let size = Double(Int.random(in: 8...48, using: &random) * 8)
+            let groups: [Int]? =
+                Bool.random(using: &random)
+                ? nil
+                : {
+                    var left = count
+                    var counts: [Int] = []
+                    while left > 0 {
+                        let next = min(left, Int.random(in: 1...20, using: &random))
+                        counts.append(next)
+                        left -= next
+                    }
+                    return counts
+                }()
+            // Before: the waiting picture and some after it not known yet.
+            let before = real.enumerated().map { index, aspect in
+                index == waiting || (index > waiting && Bool.random(using: &random)) ? nil : aspect
+            }
+            let shown = PreviewPlaces(
+                metrics: metrics(.rows, size: size), width: width, aspects: before, groupCounts: groups)
+            let end = shown.settledEnd(firstWaiting: waiting)
+            #expect(end <= waiting)
+            let after = PreviewPlaces(
+                metrics: metrics(.rows, size: size), width: width, aspects: real, groupCounts: groups)
+            for index in 0..<end {
+                #expect(shown.place(ofItem: index) == after.place(ofItem: index), "item \(index) of \(count)")
+                #expect(shown.picture(ofItem: index) == after.picture(ofItem: index))
+            }
+        }
+    }
+
+    // A picture whose shape came after its row was shown changes its own row alone. Narrower than its place, it takes
+    // its width and the pictures after it in the row move left, the row ending short; the row keeps its height and
+    // the other rows don't move.
+    @Test func aLateNarrowerPictureTakesItsWidthAndTheRestOfItsRowMovesLeft() throws {
+        var places = PreviewPlaces(
+            metrics: metrics(.rows, caption: .none), width: 1000, aspects: [1, 1, 1, 1, 1, 1.5, 1.5, 1.5, 1.5])
+        let before = places
+        let row = try #require(places.row(ofItem: 1))
+        let items = places.rows[row].items
+        let width = try #require(places.place(ofItem: 1)?.width)
+        let height = places.rows[row].pictureHeight
+        let moved = places.settleLate(1, aspect: 0.5)
+        #expect(moved == 1..<items.upperBound)
+        let narrowed = try #require(places.place(ofItem: 1))
+        // Half its square's width, as its row's widths were scaled to fill the pane.
+        #expect(narrowed.width == (width * 0.5).rounded())
+        let given = width - narrowed.width
+        for item in items where item > 1 {
+            #expect(places.place(ofItem: item)?.x == before.place(ofItem: item).map { $0.x - given })
+            #expect(places.place(ofItem: item)?.width == before.place(ofItem: item)?.width)
+        }
+        #expect(places.place(ofItem: 0) == before.place(ofItem: 0))
+        #expect(places.rows[row].pictureHeight == height)
+        for item in items.upperBound..<9 { #expect(places.place(ofItem: item) == before.place(ofItem: item)) }
+        #expect(places.contentHeight == before.contentHeight)
+        #expect(places.aspect(ofItem: 1) == 0.5 && places.picture(ofItem: 1) == places.pictureRoom(ofItem: 1))
+    }
+
+    // As wide or wider than its place, a late picture keeps its place and is drawn whole inside it, standing on its
+    // foot in the middle across; nothing else changes. A shape taken in later as a new layout would take it is laid
+    // out by it again. In Grid, whose squares no shape moves, a late shape is only drawn by.
+    @Test func aLateWiderPictureIsDrawnWholeInsideItsPlace() throws {
+        var places = PreviewPlaces(metrics: metrics(.rows), width: 1000, aspects: Array(repeating: 1, count: 9))
+        let before = places
+        let room = try #require(places.pictureRoom(ofItem: 2))
+        #expect(places.settleLate(2, aspect: 2) == 2..<3)
+        #expect(places.place(ofItem: 2) == before.place(ofItem: 2))
+        let picture = try #require(places.picture(ofItem: 2))
+        #expect(picture.width == room.width && picture.height == (room.width / 2).rounded())
+        #expect(picture.maxY == room.maxY && picture.x == room.x)
+        #expect(places.aspect(ofItem: 2) == 2)
+        for item in 0..<9 where item != 2 { #expect(places.place(ofItem: item) == before.place(ofItem: item)) }
+        // The shape it was laid out by after all: drawn as it was.
+        #expect(places.settleLate(2, aspect: 1) == 2..<3)
+        #expect(places.picture(ofItem: 2) == room && places.aspect(ofItem: 2) == 1)
+        places.settleLate(2, aspect: 2)
+        places.reshape([(index: 2, aspect: 2)])
+        #expect(places.picture(ofItem: 2) == places.pictureRoom(ofItem: 2))
+
+        var grid = PreviewPlaces(metrics: metrics(.grid), width: 1000, aspects: [nil, nil])
+        let square = grid.place(ofItem: 0)
+        #expect(grid.settleLate(0, aspect: 2) == 0..<1)
+        #expect(grid.place(ofItem: 0) == square && grid.picture(ofItem: 0)?.height == 80)
+    }
+
     // MARK: New shapes
 
     // Shapes taken in a few at a time lay the places out exactly as a new layout of all the shapes would, in both
