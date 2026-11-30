@@ -37,6 +37,10 @@ They hold for anyone, person or agent, who works here.
   The keys that differ from Finder's are listed in one table ("The keys that differ from Finder's" in [decisions/windows-and-panes.md](decisions/windows-and-panes.md)), each with why;
   a new one is added there.
   What the app keeps of its own (font sizes, row heights, its own clipboard for files) is in [decisions.md](decisions.md), each with why.
+- **Every new setting is asked about: the pane's, or the app's** (the owner, 2026-11-30).
+  Before a setting is built, or an existing one moved, the owner is asked whether it belongs to each pane (kept with the pane, its tab, at quit, taken by a pane opened from it, and by tab views and folder views where they keep such things) or to the app (one value everywhere), with a recommendation and why.
+  What a view shows and how (sizes, layouts, captions, hidden or folded files, the viewer's tools) is usually the pane's; how the app behaves and looks everywhere (themes, backgrounds, keys, what a step after a tag key does) usually the app's.
+  The answer is written in the decision that brings the setting.
 - **The ordinary case is the one to build for.**
   What most people do most of the time is to be fast, plain and without questions.
   A rare case gets what it needs to be safe, and no more.
