@@ -276,16 +276,8 @@ public struct PaneFilters: Codable, Equatable, Sendable {
         for (matcher, excludes) in matchers where matcher.matches(facts.name, cache: cache) == excludes {
             return false
         }
-        let kinds = chosenIDs(.kind)
-        if facts.isFolder {
-            // Kind's own count of Folders is what choosing it would leave: the folders Tags and Date keep.
-            if except == .kind { return [FilterGroup.tags, .date].allSatisfy { holds(facts, $0) } }
-            // Folders show whatever Tags, Date and Extension say, unless Kind is chosen.
-            if kinds.isEmpty { return true }
-            guard kinds.contains(FilterValue.folders.id) else { return false }
-            for group in [FilterGroup.tags, .date] where group != except && !holds(facts, group) { return false }
-            return true
-        }
+        // A folder is filtered as every item is: by its tags, its kind (Folders), its date; it has no extension, so a
+        // value chosen in Extension hides it.
         for group in FilterGroup.allCases where group != except && !holds(facts, group) { return false }
         return true
     }
@@ -306,20 +298,17 @@ public struct PaneFilters: Codable, Equatable, Sendable {
     /// A menu's rows for the items here: every value they have, in its order, with how many items choosing it would
     /// leave (the other menus and the names applied), then the values chosen that none of them has. The values come
     /// from every item, so the menu stays the same while a name is typed; `counted` leaves out of the counts the items
-    /// the name typed hides (nil: every item is counted). A folder is counted only where Kind would show it: in
-    /// Kind's own menu, or with Folders chosen in Kind.
+    /// the name typed hides (nil: every item is counted). Folders are counted as every item is.
     public func menu(
         _ group: FilterGroup, items: [FilterFacts], counted: [Bool]? = nil, titles chosenTitles: [String: String] = [:],
         cache: FoldedNameCache? = nil
     ) -> [FilterMenuRow] {
         let matchers = nameMatchers()
-        let countsFolders = group == .kind || isChosen(FilterValue.folders.id, in: .kind)
         var counts: [String: Int] = [:]
         var values: [String: FilterValue] = [:]
         for (index, facts) in items.enumerated() {
             let itemValues = facts.values(group)
             for value in itemValues where values[value.id] == nil { values[value.id] = value }
-            if facts.isFolder && !countsFolders { continue }
             if let counted, index < counted.count, !counted[index] { continue }
             guard keeps(facts, except: group, matchers: matchers, cache: cache) else { continue }
             for value in itemValues { counts[value.id, default: 0] += 1 }

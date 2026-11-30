@@ -203,7 +203,8 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleFilterBar)
             #expect(rows(tab, .kind) == ["Folders": 1, "Pictures": 2, "Text": 1])
             #expect(tab.content.filterMenuRows(.fileExtension).map(\.value.title) == ["md", "png"])
-            #expect(rows(tab, .date) == ["Today": 3])
+            // The folder is counted as every item is.
+            #expect(rows(tab, .date) == ["Today": 4])
 
             // A name typed changes the counts, not which values are listed.
             type("scr", tab.content)
@@ -214,7 +215,8 @@ extension ExplorerWindowlessTests {
             tab.content.toggleFilterValue(FilterValue.fileExtension("pdf").id, in: .fileExtension)
             let missing = tab.content.filterMenuRows(.fileExtension).last
             #expect(missing?.isMissing == true && missing?.isChosen == true && missing?.count == 0)
-            #expect(names(tab) == ["Projects"])
+            // A folder has no extension: it goes too.
+            #expect(names(tab).isEmpty)
         }
 
         @Test func theFolderIsReadWithItsTagsWhileTheBarShows() async throws {
@@ -229,10 +231,10 @@ extension ExplorerWindowlessTests {
 
             tab.perform(.toggleFilterBar)
             #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
-            #expect(rows(tab, .tags) == ["Work": 1, "Red": 1, "No Tags": 1])
+            #expect(rows(tab, .tags) == ["Work": 1, "Red": 1, "No Tags": 2])
             tab.content.toggleFilterValue(FilterValue.tag("Red").id, in: .tags)
-            // Projects shows: only a name and Kind hide folders.
-            #expect(names(tab) == ["Projects", "notes.md"])
+            // Projects, untagged, goes as a file without Red does.
+            #expect(names(tab) == ["notes.md"])
         }
 
         @Test func duplicateTabKeepsTheBarAndANewTabStartsWithout() async throws {

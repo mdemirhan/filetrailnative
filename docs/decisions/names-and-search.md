@@ -61,7 +61,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **Clear is always there**, a link, dimmed with nothing to clear, so nothing moves when the first value is chosen; it never becomes an icon (the owner, 2026-11-29: an icon for it read as a close button).
     A separate ✕ hides the bar.
   - **It is one line, and gives way a step at a time**: the titles of the menus with nothing chosen, the count of items, values as counts, then the names and menus one at a time from the right end into a » menu, as the toolbar's items go, and how a name matches last (the owner, 2026-11-29: folding all of them at once was all or nothing).
-  - **Only a name, or Kind without Folders, hides folders** (the owner, 2026-11-29): Tags, Date and Extension leave them showing so the pane can still be walked; Kind ▸ Folders filters folders by Tags and Date too.
+  - **Folders are filtered as every item is** (the owner, 2026-11-30): by their tags, Kind (Folders), their date and the names; a folder has no extension, so a value chosen in Extension hides it. The menus' counts include them, so a count is what choosing the value leaves on screen.
+    Replaced: only a name, or Kind without Folders, hid folders, so the pane could still be walked while culling (2026-11-29); its counts then left folders out, and Orange said 0 in a folder of orange folders.
   - The folder is read with its items' tags only while the bar shows.
   Replaced a bar across the foot of the list for the typed filter alone, with Fuzzy and Contains, a pin and a ✕ (2026-11-15), which had replaced a glass pill over the foot of the list.
   Dropped: a find bar with a field and Done, the path bar turning into the filter, the filter as a token in the path bar, the filters in the sidebar (a sidebar is the window's, a filter the pane's), tokens typed in the filter (`tag:red` filtered by "t", "a", "g" on its way).

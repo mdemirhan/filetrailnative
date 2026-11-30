@@ -57,13 +57,14 @@ struct PaneFiltersTests {
             $0.toggle(FilterValue.tag("Red").id, in: .tags)
             $0.toggle(FilterValue.fileExtension("cr3").id, in: .fileExtension)
         }
-        // The folders stay, as only a name or Kind hides them.
-        #expect(kept(filters) == ["Exports", "Receipts", "IMG_1.CR3", "IMG_2.CR3"])
+        // Folders are filtered as files are: a folder has no extension, so CR3 hides them.
+        #expect(kept(filters) == ["IMG_1.CR3", "IMG_2.CR3"])
     }
 
     @Test func noTagsIsAValue() {
         let filters = shown { $0.toggle(FilterValue.noTags.id, in: .tags) }
-        #expect(kept(filters) == ["Exports", "Receipts", "notes.md"])
+        // The green folder goes with the tagged files; the untagged one stays.
+        #expect(kept(filters) == ["Receipts", "notes.md"])
     }
 
     @Test func aTagIsItsNameCaseAside() {
@@ -128,11 +129,12 @@ struct PaneFiltersTests {
         #expect(rows.map(\.value.title) == ["Print", "Red", "Orange", "Green", "No Tags"])
     }
 
-    @Test func countsLeaveFoldersOutUnlessKindShowsThem() {
+    @Test func countsIncludeFolders() {
         let rows = PaneFilters(isShown: true).menu(.tags, items: items)
         let green = rows.first { $0.value.title == "Green" }
-        // Two green files; the green folder shows whatever is chosen, so it isn't counted.
-        #expect(green?.count == 2)
+        // Two green files and the green folder: what choosing Green leaves on screen.
+        #expect(green?.count == 3)
+        #expect(shown { $0.toggle(FilterValue.tag("Green").id, in: .tags) }.filter(items, facts: { $0 }).count == 3)
         let withFolders = shown { $0.toggle(FilterValue.folders.id, in: .kind) }
         #expect(withFolders.menu(.tags, items: items).first { $0.value.title == "Green" }?.count == 1)
     }
