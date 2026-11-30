@@ -19,6 +19,10 @@ by a scratch scenario:
 - Write a throwaway scenario on a scratch folder and run the app's binary with `--automation <scenario> --out <folder>
   --elements tools/capture/elements.json --user-data-dir <folder>`, with `CFFIXED_USER_HOME` set to a scratch home, as
   `scripts/readme-screenshots.sh` does. `report.json` in the out folder says how each step went.
+- The app's path flags (`--user-data-dir`, `--automation`, `--out`, `--elements`, `--snapshot`) take a relative path from
+  the folder the app was started in. `open` starts it in `/`, so given through `open` (`open "build/check-app/File
+  Trail.app" --args …`) each path is a full one, such as `--user-data-dir "$PWD/build/try-data"`: a relative one stops
+  the app at launch, saying which.
 - `menu` steps fail when a title is missing or dimmed, so they check titles; `choose` picks a pop-up button's item by its
   title (`{"step": "choose", "element": "tab view view", "item": "Viewer"}`), as its menu would, and fails on a
   dimmed pop-up; `key` steps with modifiers go through the menu

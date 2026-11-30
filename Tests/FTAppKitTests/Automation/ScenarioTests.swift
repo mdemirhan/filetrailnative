@@ -79,6 +79,14 @@
             #expect(options == .init(scenario: URL(fileURLWithPath: "/s/a.json"), out: URL(fileURLWithPath: "/o")))
             #expect(AutomationRunner.options(from: ["--snapshot", "/x.png"]) == nil)
             #expect(AutomationRunner.options(from: ["--automation"]) == nil)
+            // Relative paths are taken from the folder the app started in, which is where the report goes by default.
+            let relative = AutomationRunner.options(
+                from: ["--automation", "s/a.json", "--elements", "e.json"], currentDirectory: "/repo")
+            #expect(
+                relative
+                    == .init(
+                        scenario: URL(fileURLWithPath: "/repo/s/a.json"), out: URL(fileURLWithPath: "/repo"),
+                        elements: URL(fileURLWithPath: "/repo/e.json")))
         }
 
         @Test func mapsKeysAndModifiers() {

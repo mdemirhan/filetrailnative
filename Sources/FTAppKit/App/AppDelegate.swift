@@ -85,7 +85,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         followWindowVisibility()
         buildMenus()
         let flagValues = Set(
-            ["--snapshot", "--automation", "--out", "--elements", "--user-data-dir"].compactMap {
+            Self.pathFlags.compactMap {
                 Self.value(after: $0, in: arguments)
             })
         let launchArguments = arguments.filter { !flagValues.contains($0) }
@@ -135,7 +135,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         #endif
 
-        if let snapshot = Self.value(after: "--snapshot", in: arguments) {
+        if let given = Self.value(after: "--snapshot", in: arguments),
+            let snapshot = LaunchContext.launchFlagPath(
+                given, currentDirectory: FileManager.default.currentDirectoryPath)
+        {
             Task { await WindowSnapshot.write(controller, to: DiskPath(snapshot).url(isDirectory: false)) }
         }
     }
@@ -176,37 +179,84 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         arguments.contains { drivenRunFlags.contains($0) }
     }
 
-    /// The folder `--user-data-dir` names, made if it isn't there: `~` expanded, and a relative path taken from the
-    /// folder the app was started in, but for `/`, where `open` starts every app and a relative path means nothing.
-    /// Nil for a folder that can't be used, which the app says before it stops: a folder that can't be written made
-    /// every copy of a folder fail later with "couldn't save its recovery information", and lost the settings.
-    static func userDataFolder(_ given: String, currentDirectory: String) -> String? {
-        let expanded = (given as NSString).expandingTildeInPath
-        let path: String
-        if expanded.hasPrefix("/") {
-            path = expanded
-        } else {
-            guard currentDirectory != "/" else { return nil }
-            path = (currentDirectory as NSString).appendingPathComponent(expanded)
+    /// The launch flags that name a file or folder.
+    static let pathFlags = ["--user-data-dir", "--automation", "--out", "--elements", "--snapshot"]
+
+    /// What the app says before it stops at launch: a path it was given that it can't use, and what to give instead.
+    struct LaunchPathProblem: Equatable {
+        var title: String
+        var detail: String
+    }
+
+    /// The first path flag whose path names nothing from where the app was started (`LaunchContext.launchFlagPath`),
+    /// or a scripted run with no `--out` started in `/`, where its report can't be written. Nil when every path can
+    /// be followed.
+    static func launchPathProblem(_ arguments: [String], currentDirectory: String) -> LaunchPathProblem? {
+        for flag in pathFlags {
+            guard let given = value(after: flag, in: arguments),
+                LaunchContext.launchFlagPath(given, currentDirectory: currentDirectory) == nil
+            else { continue }
+            return LaunchPathProblem(
+                title: "File Trail can\u{2019}t use \u{201C}\(given)\u{201D} for \(flag)",
+                detail:
+                    "A relative path is taken from the folder File Trail was started in, and open starts it in /. "
+                    + "Give a full path, such as \"$PWD/\(given)\".")
         }
+        if value(after: "--automation", in: arguments) != nil, value(after: "--out", in: arguments) == nil,
+            currentDirectory == "/"
+        {
+            return LaunchPathProblem(
+                title: "File Trail can\u{2019}t write the report of --automation in /",
+                detail: "Give --out a full path: open starts File Trail in /, where the report would go without it.")
+        }
+        return nil
+    }
+
+    /// The folder `--user-data-dir` names (`LaunchContext.launchFlagPath`), made if it isn't there. Nil for a folder
+    /// that can't be used, which the app says before it stops: a folder that can't be written made every copy of a
+    /// folder fail later with "couldn't save its recovery information", and lost the settings.
+    static func userDataFolder(_ given: String, currentDirectory: String) -> String? {
+        guard let path = LaunchContext.launchFlagPath(given, currentDirectory: currentDirectory) else { return nil }
         try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
-        return FileManager.default.isWritableFile(atPath: path) ? path : nil
+        return LaunchContext.isDirectoryOnDisk(path) && FileManager.default.isWritableFile(atPath: path) ? path : nil
+    }
+
+    /// Whether the app shows why it stops at launch in an alert: not in a run driven by a script, which nobody
+    /// watches and which must never wait on a window, nor in a test process. The reason is written to standard error
+    /// in every case.
+    static func showsLaunchAlert(driven: Bool, testProcess: Bool = FormatLocale.isTestProcess) -> Bool {
+        !driven && !testProcess
+    }
+
+    /// Says why the app can't start, then ends it.
+    private static func stopAtLaunch(_ problem: LaunchPathProblem, driven: Bool) -> Never {
+        FileHandle.standardError.write(Data("\(problem.title). \(problem.detail)\n".utf8))
+        if showsLaunchAlert(driven: driven) {
+            NSApp.activate()
+            let alert = NSAlert()
+            alert.messageText = problem.title
+            alert.informativeText = problem.detail
+            alert.runModal()
+        }
+        exit(2)
     }
 
     private func startLogger(_ arguments: [String]) {
         let driven = Self.isDrivenRun(arguments)
         let scratch = Self.drivenUserDataDirectory()
+        let currentDirectory = FileManager.default.currentDirectoryPath
+        if let problem = Self.launchPathProblem(arguments, currentDirectory: currentDirectory) {
+            Self.stopAtLaunch(problem, driven: driven)
+        }
         var given: URL?
         if let named = Self.value(after: "--user-data-dir", in: arguments) {
-            guard let folder = Self.userDataFolder(named, currentDirectory: FileManager.default.currentDirectoryPath)
-            else {
-                let alert = NSAlert()
-                alert.messageText = "File Trail can\u{2019}t use the data folder \u{201C}\(named)\u{201D}"
-                alert.informativeText =
-                    "Give --user-data-dir a full path to a folder that can be written: open starts File Trail in /, "
-                    + "where a relative path names nothing."
-                alert.runModal()
-                exit(2)
+            guard let folder = Self.userDataFolder(named, currentDirectory: currentDirectory) else {
+                Self.stopAtLaunch(
+                    LaunchPathProblem(
+                        title: "File Trail can\u{2019}t use the data folder \u{201C}\(named)\u{201D}",
+                        detail: "It can\u{2019}t be made or written. Give --user-data-dir a folder that can be written."
+                    ),
+                    driven: driven)
             }
             given = DiskPath(folder).url(isDirectory: true)
         }

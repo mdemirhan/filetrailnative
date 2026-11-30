@@ -14,8 +14,12 @@
             var elements: URL?
         }
 
-        /// The `--automation`, `--out` and `--elements` values, or nil when automation wasn't asked for.
-        nonisolated static func options(from arguments: [String]) -> Options? {
+        /// The `--automation`, `--out` and `--elements` values, or nil when automation wasn't asked for. A relative path
+        /// is taken from `currentDirectory`, the folder the report goes in when `--out` isn't given; the app has
+        /// already stopped where that is `/` (`AppDelegate.launchPathProblem`).
+        nonisolated static func options(
+            from arguments: [String], currentDirectory: String = FileManager.default.currentDirectoryPath
+        ) -> Options? {
             func value(after flag: String) -> String? {
                 guard let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else {
                     return nil
@@ -23,8 +27,13 @@
                 return arguments[index + 1]
             }
             guard let scenario = value(after: "--automation") else { return nil }
-            let out = value(after: "--out") ?? FileManager.default.currentDirectoryPath
-            func url(_ path: String) -> URL { DiskPath((path as NSString).expandingTildeInPath).fileURL() }
+            let out = value(after: "--out") ?? currentDirectory
+            func url(_ path: String) -> URL {
+                let whole =
+                    LaunchContext.launchFlagPath(path, currentDirectory: currentDirectory)
+                    ?? (path as NSString).expandingTildeInPath
+                return DiskPath(whole).fileURL()
+            }
             return Options(scenario: url(scenario), out: url(out), elements: value(after: "--elements").map(url))
         }
 

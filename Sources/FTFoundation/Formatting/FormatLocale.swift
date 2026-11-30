@@ -13,7 +13,7 @@ public enum FormatLocale {
     public static let current: Locale = isTestProcess ? Locale(identifier: "en_US") : .current
 
     /// `swift test` runs the tests in a bundle whose path ends in `.xctest`; Xcode sets the configuration path.
-    static var isTestProcess: Bool {
+    public static var isTestProcess: Bool {
         ProcessInfo.processInfo.arguments.contains { $0.contains(".xctest") }
             || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }

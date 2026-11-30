@@ -1,4 +1,5 @@
 import FTFileSystem
+import Foundation
 import Testing
 
 @testable import FTAppKit
@@ -51,6 +52,26 @@ import Testing
         #expect(resolve(["../other"], cwd: "/Users/demo/project") == "/Users/demo/other")
         #expect(LaunchContext.resolveWorkingDirectory(envPWD: "/Users/demo", cwd: "") == "/Users/demo")
         #expect(LaunchContext.resolveWorkingDirectory(envPWD: "/Users/demo", cwd: "/tmp") == "/tmp")
+    }
+
+    // From /, where `open` starts every app, a relative folder was meant from elsewhere: it is none. A full path and ~
+    // still are.
+    @Test func takesNoRelativeFolderFromSlash() {
+        #expect(resolve(["Applications"], cwd: "/") == nil)
+        #expect(resolve(["--folder", "src"], cwd: "/") == nil)
+        #expect(resolve(["/Users/demo/src"], cwd: "/") == "/Users/demo/src")
+        #expect(resolve(["~/src"], cwd: "/") == "/Users/demo/src")
+    }
+
+    // A launch flag's path: whole, from the folder the app started in, but never from /.
+    @Test func makesALaunchFlagPathWhole() {
+        #expect(LaunchContext.launchFlagPath("/a//b/../c", currentDirectory: "/") == "/a/c")
+        #expect(LaunchContext.launchFlagPath("build/x", currentDirectory: "/repo") == "/repo/build/x")
+        #expect(LaunchContext.launchFlagPath("../x", currentDirectory: "/repo/sub") == "/repo/x")
+        #expect(LaunchContext.launchFlagPath("build/x", currentDirectory: "/") == nil)
+        #expect(LaunchContext.launchFlagPath("", currentDirectory: "/repo") == nil)
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        #expect(LaunchContext.launchFlagPath("~/x", currentDirectory: "/") == home + "/x")
     }
 
     // A real folder passes the check and a file does not.

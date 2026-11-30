@@ -14,6 +14,8 @@ public enum LaunchContext {
             let rawPath = folderOption(argv)
                 ?? positionalFolderArgument(argv, cwd: cwd, homePath: homePath, appPath: appPath)
         else { return nil }
+        // A relative path from `/`, where `open` starts every app, was meant from elsewhere (`launchFlagPath`).
+        if cwd == "/", !rawPath.hasPrefix("/"), !rawPath.hasPrefix("~") { return nil }
         let candidate = resolveLaunchPath(rawPath, cwd: cwd, homePath: homePath)
         return isDirectory(candidate) ? candidate : nil
     }
@@ -32,6 +34,17 @@ public enum LaunchContext {
     public static func isDirectoryIfThere(_ path: String) -> Bool? {
         var isDirectory: ObjCBool = false
         return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) ? isDirectory.boolValue : nil
+    }
+
+    /// A path a launch flag names (`--user-data-dir`, `--automation`, `--out`, `--elements`, `--snapshot`), whole: `~`
+    /// expanded, and a relative path taken from the folder the app was started in. Nil for a relative path when that
+    /// folder is `/`: `open` starts every app there, so the path was meant from the folder the command was typed in,
+    /// which the app can't know, and taken from `/` it names a folder that can't be written.
+    public static func launchFlagPath(_ given: String, currentDirectory: String) -> String? {
+        let expanded = (given as NSString).expandingTildeInPath
+        if expanded.hasPrefix("/") { return NodePath.resolve(expanded) }
+        guard !expanded.isEmpty, currentDirectory.hasPrefix("/"), currentDirectory != "/" else { return nil }
+        return NodePath.resolve(NodePath.join(currentDirectory, expanded))
     }
 
     public static func resolveWorkingDirectory(envPWD: String?, cwd: String) -> String {

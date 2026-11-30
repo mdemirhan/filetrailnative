@@ -62,6 +62,23 @@ struct FileWriteJournalTests {
         }
     }
 
+    // The data folder deleted while the app runs: the next write makes it again, or every folder copy would fail.
+    @Test func makesItsFolderAgainWhenItIsGone() throws {
+        try withTemporaryDirectory { directory in
+            let filePath = directory.path + "/data/replace-journal.json"
+            let journal = FileWriteJournal.open(filePath)
+            try journal.add(entry(directory, "a"))
+            try FileManager.default.removeItem(atPath: directory.path + "/data")
+
+            try journal.add(entry(directory, "b"))
+            try journal.addFlushed(entry(directory, "c"))
+
+            #expect(
+                FileWriteJournal.open(filePath).entries()
+                    == [entry(directory, "a"), entry(directory, "b"), entry(directory, "c")])
+        }
+    }
+
     @Test func takesOutARemovedEntryOnDiskToo() throws {
         try withTemporaryDirectory { directory in
             let filePath = directory.path + "/replace-journal.json"

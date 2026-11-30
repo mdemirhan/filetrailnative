@@ -143,9 +143,16 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
     /// never half of one. Unless `flush` says so it isn't flushed to the drive, which on macOS costs milliseconds
     /// each time and a paste writes many times, so a power cut may lose the latest changes. Flushed, the file and
     /// then its folder are on the drive itself before this returns.
+    ///
+    /// A folder that is gone (the data folder deleted while the app runs) is made again: the journal is written before
+    /// every folder copy, and each would otherwise fail. It costs nothing while the folder is there.
     static func writeWhole(_ filePath: String, _ contents: String, flush: Bool) throws {
         let temporaryPath = "\(filePath).tmp"
-        let descriptor = Darwin.open(temporaryPath, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o666)
+        var descriptor = Darwin.open(temporaryPath, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o666)
+        if descriptor < 0, errno == ENOENT {
+            try? FileManager.default.createDirectory(atPath: dirnameOf(filePath), withIntermediateDirectories: true)
+            descriptor = Darwin.open(temporaryPath, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o666)
+        }
         guard descriptor >= 0 else {
             throw NativeError.errno(errno, syscall: "open", path: temporaryPath)
         }
