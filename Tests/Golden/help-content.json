@@ -478,6 +478,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -512,6 +513,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -710,7 +712,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -948,6 +954,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -1928,6 +1935,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -1961,6 +1969,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -2164,7 +2173,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -2397,6 +2410,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -2996,6 +3010,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -3030,6 +3045,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -3228,7 +3244,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -3466,6 +3486,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -4103,6 +4124,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -4137,6 +4159,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -4346,7 +4369,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -4571,6 +4598,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -5182,6 +5210,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -5216,6 +5245,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -5414,7 +5444,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -5652,6 +5686,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -6489,6 +6524,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -6521,6 +6557,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -6661,7 +6698,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -6802,6 +6843,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -7352,6 +7394,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -7385,6 +7428,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -7579,7 +7623,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -7808,6 +7856,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -8432,6 +8481,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -8465,6 +8515,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -8663,7 +8714,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -8901,6 +8956,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -9579,6 +9635,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -9612,6 +9669,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -9806,7 +9864,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -10044,6 +10106,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -10629,6 +10692,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -10663,6 +10727,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -10866,7 +10931,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -11104,6 +11173,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -11762,6 +11832,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -11796,6 +11867,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -11994,7 +12066,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -12232,6 +12308,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -12895,6 +12972,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -12929,6 +13007,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -13121,7 +13200,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -13349,6 +13432,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -13977,6 +14061,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -14011,6 +14096,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -14221,7 +14307,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -14459,6 +14549,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -15119,6 +15210,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -15153,6 +15245,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -15344,7 +15437,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -15565,6 +15662,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
@@ -16510,6 +16608,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -16555,6 +16654,7 @@
               ],
               "topic": "files",
               "rows": [
+                ["Opening", "Open in Viewer"],
                 ["Copying and moving", "Image or text as a file"],
                 ["Copying and moving", "Sharing"],
                 ["Copying and moving", "Converting images"],
@@ -16764,7 +16864,11 @@
                 ["Windows", "Next launch"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Archives", "Extract To"]]},
+            {
+              "shortcuts": [],
+              "topic": "files",
+              "rows": [["Opening", "Pictures in the viewer"], ["Archives", "Extract To"]]
+            },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Defaults"]]},
             {
               "shortcuts": [],
@@ -16996,6 +17100,7 @@
               "rows": [
                 ["Opening", "Double-click a file"],
                 ["Opening", "Open in Viewer"],
+                ["Opening", "Pictures in the viewer"],
                 ["Opening", "Open in Terminal"],
                 ["Copying and moving", "Copy, cut, paste"],
                 ["Copying and moving", "Gathering from several folders"],
