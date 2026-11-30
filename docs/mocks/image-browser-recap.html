@@ -63,16 +63,82 @@ tr:last-child td{border-bottom:none}
   <h1>File Trail as an image browser</h1>
   <p class="lede">Everything on the branch <code>claude/image-browser-features-a2ab6c</code>: what it does, how fast, the decisions behind it, and a list to try it all. Nothing is landed or pushed.</p>
   <div class="stats">
-    <div class="stat"><b>102</b><span>commits on the branch</span></div>
-    <div class="stat"><b>6,254</b><span>tests, all passing</span></div>
-    <div class="stat"><b>299</b><span>files changed</span></div>
-    <div class="stat"><b>2</b><span>review rounds, every finding fixed or answered</span></div>
+    <div class="stat"><b>121</b><span>commits on the branch</span></div>
+    <div class="stat"><b>6,313</b><span>tests, all passing</span></div>
+    <div class="stat"><b>3</b><span>review rounds, every finding fixed or answered</span></div>
+    <div class="stat"><b>2.1.1+dev.120</b><span>release build in Applications</span></div>
   </div>
 </header>
 
 <nav aria-label="Sections">
-  <a href="#filters">Filter bar and tag keys</a><a href="#info">Info panel</a><a href="#viewer">Picture viewer</a><a href="#previews">Previews view</a><a href="#sidecars">Sidecar files</a><a href="#dates">Date Taken</a><a href="#perf">Performance</a><a href="#fixes">Reliability</a><a href="#decisions">Decisions</a><a href="#try">Things to try</a>
+  <a href="#latest">Latest round</a><a href="#filters">Filter bar and tag keys</a><a href="#info">Info panel</a><a href="#viewer">Picture viewer</a><a href="#previews">Previews view</a><a href="#sidecars">Sidecar files</a><a href="#dates">Date Taken</a><a href="#perf">Performance</a><a href="#fixes">Reliability</a><a href="#decisions">Decisions</a><a href="#try">Things to try</a>
 </nav>
+
+<section id="latest">
+<h2>Latest round</h2>
+<h3>Opening files</h3>
+<ul>
+  <li><b>Settings → Files → Opening Files</b> (app-wide) is a small grid with two columns, Icons/List/Compact List and Previews:
+    <ul>
+      <li><b>Double-click a file:</b> Open with its app, or Show in Viewer. The defaults are the app in the file views and the viewer in Previews.</li>
+      <li><b>Return:</b> Rename or Show in Viewer, defaulting to Rename in both. "Open" is no longer a Return choice; a saved one becomes Show in Viewer.</li>
+    </ul>
+  </li>
+  <li><b>Apps, folders, installers, disk images and scripts always open</b>: only what the viewer can show goes to it. <b>⌥-double-click</b> does the other choice once.</li>
+  <li><b>Several items selected:</b> Space, ⇧⌘E, Return or double-click (when set to the viewer) open the viewer on the selection only.
+    <ul>
+      <li>It says "3 of 12 selected", and the filmstrip shows just those.</li>
+      <li>← → step within them and stop at the ends.</li>
+      <li>The list's selection stays as it was, and Esc returns with the same items selected.</li>
+      <li>Tag keys and "Show Next File After a Tag Key" work within the set.</li>
+    </ul>
+  </li>
+  <li>Double-clicking one of several selected items with "Open with its app" now opens them all, as in Finder.</li>
+</ul>
+<h3>The viewer</h3>
+<ul>
+  <li><b>Every file is a stop</b>; folders are passed over and don't count.</li>
+  <li>A file the viewer can't show gets a <b>card</b>: its icon, name, kind, size and date, plus one button for its kind.
+    <ul>
+      <li>An app: <b>Open</b>, with its version.</li>
+      <li>An archive: <b>Extract</b>.</li>
+      <li>A disk image: <b>Mount</b>.</li>
+      <li>An installer: <b>Open with Installer</b>.</li>
+      <li>An alias or symlink: <b>Show Original</b>, with where it points.</li>
+      <li>A web link: <b>Open in ‹browser›</b>, with the address.</li>
+      <li>Anything else: <b>Open with ‹App›</b>.</li>
+    </ul>
+    The right-click menu starts with Open.</li>
+  <li><b>Next and Previous stop at the first and last file</b>, beep there, and are dimmed. Move to Trash on the last file shows the one before it.</li>
+  <li><b>Follow with two panes</b> is offered on a file opened in place while the other pane shows a folder. It's hidden when both panes show a file.</li>
+  <li>The picture tools (Filmstrip, Histogram, Warnings, Info, Navigator) are <b>each pane's</b>, and saved with the tab.</li>
+  <li><b>Tag keys:</b> five slots. Each has a row under Viewer for a key of its own; a plain letter like X or P acts only in the viewer. There's also Remove All Tags in Viewer.</li>
+</ul>
+<h3>Previews and the status bar</h3>
+<ul>
+  <li><b>Grid and Rows each keep their own size</b>, per pane and for the app. Switching brings each one's last size back.</li>
+  <li><b>A click takes only what's drawn</b>: the picture or icon and the name's text. The empty room around them is empty space, for clicks and the selection rectangle alike.</li>
+  <li>The <b>toolbar's view menu</b> lists the current view's options: Previews' layout, captions, sidecars and size; the size in Icons and Compact List.</li>
+  <li><b>The status bar gives way in order</b>: sidecars, captions, layout, slider, then the count's details, then the count. The path keeps its room. Layout and sidecars are <b>one button each</b>.</li>
+  <li><b>View ▸ Layout ▸ Switch Layout</b> toggles Grid and Rows, with no key until you give it one.</li>
+  <li>Sidecar folding applies <b>only in Previews</b>, and is kept by panes, tab views and folder views.</li>
+  <li>The list keeps the keyboard: status bar controls never take it, and view-option commands give it back.</li>
+</ul>
+<h3>Third review (Fable 5.2 Medium), fixed</h3>
+<ul>
+  <li><b>Blocker:</b> every copy, cut, Trash or drag grouped its items by folder in a way that took seconds for thousands of folders, even with sidecars never folded. It's now skipped unless a pane folds, and done in one pass.</li>
+  <li>The Rename sheet renames a sidecar a RAW and its JPEG share when both are renamed to one name.</li>
+  <li>While a pane shows a file, ⌘O, Cut and Copy act on that file, never on the list's selection hidden under it. With no file to open, ⌘O does nothing.</li>
+  <li>The filmstrip's menu has no Move to Trash for the select in Compare; a program with no extension shows a card; the status bar counts sidecars among the items shown; the mark's tooltip reads "Sidecar: XMP."</li>
+  <li>Left as they are: a write from search results carries sidecars when a background tab folds that folder; a paste's report doesn't count sidecars; ⌘+ stays enabled at the top of the Rows steps.</li>
+</ul>
+<h3>Panes, launch and tooling</h3>
+<ul>
+  <li><b>View ▸ Close Other Pane</b> closes the pane you aren't in. It has no default key.</li>
+  <li>A data folder the app can't use (for example a relative <code>--user-data-dir</code> through <code>open</code>) stops the app at launch, saying why. The write journal remakes its folder if it's deleted.</li>
+  <li><code>scripts/lint.sh</code> checks the changed files' format in seconds and runs before every CI run. Test waits count their own turns, and CPU-time checks run on a performance core.</li>
+</ul>
+</section>
 
 <section id="filters">
 <h2>Filter bar and tag keys</h2>
@@ -90,7 +156,7 @@ tr:last-child td{border-bottom:none}
 </ul>
 <h3>Tag keys</h3>
 <ul>
-  <li>Settings → Shortcuts → Tags has nine slots, Tag Key 1 to 9. Each slot is a tag (your own or one of the seven colours) plus a key, and all are empty at first. A key needs <span class="k">⌥</span>, <span class="k">⌃</span> or <span class="k">⌘</span>, because plain letters start the filter.</li>
+  <li>Settings → Shortcuts → Tags has five slots, Tag Key 1 to 5. Each slot is a tag (your own or one of the seven colours) plus a key, and all are empty at first. Each also has a row under Viewer for a plain-letter key that acts only in the viewer. A key needs <span class="k">⌥</span>, <span class="k">⌃</span> or <span class="k">⌘</span>, because plain letters start the filter.</li>
   <li>A key toggles its tag by the colour row's rule: if every selected item has it, it comes off all of them; otherwise it goes on the ones without it. Each press is one Undo. It works in all four views and on the file the viewer shows. In Compare it tags the candidate.</li>
   <li>"Show Next File After a Tag Key" (viewer ⋯ menu) turns culling into one key per picture. A tag no item has any more shows "Not in use" in Settings and still works.</li>
   <li><b>File ▸ Remove All Tags</b> removes every tag from the selection as one Undo. The palette lists set tag keys as "Toggle Tag: Green".</li>
@@ -244,6 +310,52 @@ tr:last-child td{border-bottom:none}
 <script>
 (function(){
   var groups=[
+    ["Latest: opening files",[
+      "Settings → Files → Opening Files: the grid with Double-click and Return for the file views and Previews",
+      "Icons view: double-click a picture opens it in its app; Previews: double-click shows it in the viewer",
+      "Set Return to Show in Viewer, then Return on a picture, a folder (goes in) and an app (launches)",
+      "⌥-double-click a picture: the other choice, once",
+      "Double-click an app in Previews: it launches, it never goes to the viewer",
+      "Select 3 pictures and a folder, press Space: \"1 of 3 selected\", the filmstrip shows only them",
+      "In that set: → stops at the third; tag keys tag the one shown; Esc returns with all 4 still selected",
+      "Select several files, double-click one with Open with its app: all open, as in Finder"
+    ]],
+    ["Latest: the viewer",[
+      "Step through a folder with a zip, a .dmg, an app, a .webloc and an alias: each is a card, none skipped",
+      "Zip card: Extract puts its contents beside it",
+      "App card: version line and Open; .dmg card: Mount; .webloc: the address and Open in your browser",
+      "Alias card: Show Original selects the original in the list",
+      "Right-click any file in the viewer: Open is at the top",
+      "At the last file, → beeps and Next is dimmed; at the first, ← likewise",
+      "Two panes: open a file in place in one; turn Follow on; select files in the other pane",
+      "Turn Histogram on in one pane only: the other pane keeps its own tools; quit and relaunch",
+      "Settings → Shortcuts → Viewer: give Tag Key 1 (Green) in Viewer the key P, then press P in the viewer",
+      "Try giving a viewer tag key Z: refused, Z is Zoom",
+      "Settings → Shortcuts → Tags: five slots"
+    ]],
+    ["Latest: Previews and the status bar",[
+      "Grid at one size, Rows at another; switch back and forth: each keeps its own",
+      "Grid: click above a wide picture in its square, and beside a short name: nothing is selected",
+      "Drag a box over the empty room above a picture: it selects nothing",
+      "The toolbar's view button in Previews: Layout, Captions, Sidecar Files and the size under the views",
+      "Narrow the window: sidecars, captions, layout and the slider give way in order; nothing overlaps the path",
+      "The layout button is one button; the sidecar button looks pressed while folded",
+      "View ▸ Layout ▸ Switch Layout; give it a key in Settings → Shortcuts",
+      "Click the status bar's slider or buttons, then use the arrow keys: the list still has the keyboard",
+      "⌘+ / ⌘− several times, then arrows: the list still has the keyboard",
+      "Sidecars folded in Previews, then Icons or List: every .xmp shows; back in Previews: folded"
+    ]],
+    ["Latest: panes and launch",[
+      "Two panes: View ▸ Close Other Pane closes the one you aren't in",
+      "Copy an app or a folder to another folder: no recovery-information error"
+    ]],
+    ["Latest: review fixes",[
+      "Select a few hundred search results across many folders, ⌘C or ⌘⌫: no pause",
+      "Previews folded, RAW+JPEG pair sharing an .xmp: Rename sheet both to Trip_…: the .xmp is renamed too",
+      "Select 12 pictures, Space, step to the 5th, ⌘C, paste elsewhere: only the 5th is copied",
+      "Two panes, the viewer following an empty selection (Nothing selected): ⌘O does nothing",
+      "A filter in Previews with sidecars folded: the status bar counts the sidecars among those shown"
+    ]],
     ["Filter bar",[
       "⇧⌘F shows the bar; the toolbar funnel looks pressed while it shows",
       "Choose a value in Tags, Kind, Date or Ext: the funnel turns accent and the status bar says \"N of M shown · filtered\"",
