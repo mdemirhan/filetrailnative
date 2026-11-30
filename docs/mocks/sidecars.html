@@ -1,0 +1,246 @@
+<title>File Trail Sidecar Files</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column, as the other File Trail mocks; a live Previews window whose variant switch changes the grid, the viewer's filmstrip and the operations table under it, then the questions. */
+:root{
+  --bg:#f4f5f7; --surface:#ffffff; --fg:#1b1d21; --muted:#5b616c; --line:#dcdfe5; --soft:#eceef2;
+  --accent:#0a63d6; --accent-soft:rgba(10,99,214,.13); --good:#278a3d; --bad:#cf3038; --warn:#a86400;
+  --win:#ffffff; --win-bar:#f2f3f5; --win-line:#d3d6dc; --win-fg:#1d1d1f; --win-muted:#6e6e73; --chip:rgba(60,60,67,.1);
+  --page:#ffffff; --page-line:#d9dbe0; --stack:#c9ccd3;
+  --shadow:0 18px 50px rgba(20,25,35,.16),0 2px 6px rgba(20,25,35,.08);
+  --sans:"IBM Plex Sans",-apple-system,"Helvetica Neue",Arial,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --mac:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.22); --good:#46b35c; --bad:#ef5a61; --warn:#e0a040;
+  --win:#1e1e20; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e; --chip:rgba(235,235,245,.14);
+  --page:#2c2c30; --page-line:#45454b; --stack:#4a4a50;
+  --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.22); --good:#46b35c; --bad:#ef5a61; --warn:#e0a040;
+  --win:#1e1e20; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e; --chip:rgba(235,235,245,.14);
+  --page:#2c2c30; --page-line:#45454b; --stack:#4a4a50;
+  --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--sans);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 80px;margin:0}
+.wrap{max-width:1060px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
+.col{max-width:760px}
+h1{font-size:34px;line-height:1.15;margin:0 0 10px;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:22px;line-height:1.25;margin:0 0 10px;font-weight:600;text-wrap:balance}
+h3{font-size:16px;margin:14px 0 6px;font-weight:600}
+p{margin:0 0 12px}
+.lede{font-size:17px;color:var(--muted)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+.kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--surface)}
+
+/* Variant switch */
+.switch{display:flex;flex-wrap:wrap;gap:8px}
+.switch button{font:500 14px/1.2 var(--sans);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;text-align:left;min-width:0;flex:1 1 200px}
+.switch button small{display:block;color:var(--muted);font-weight:400;font-size:12.5px;margin-top:2px}
+.switch button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.switch button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tag{display:inline-block;font:600 11px/1 var(--mono);letter-spacing:.04em;padding:3px 6px;border-radius:5px;background:var(--soft);color:var(--muted);margin-right:6px;vertical-align:1px}
+.tag.rec{background:var(--accent-soft);color:var(--accent)}
+
+/* The window */
+.stage{overflow-x:auto;padding:6px 4px 18px}
+.win{width:980px;background:var(--win);border:1px solid var(--win-line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;font:13px/1.35 var(--mac);color:var(--win-fg)}
+.tb{height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--win-bar);border-bottom:1px solid var(--win-line)}
+.lights{display:flex;gap:7px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.tb b{font-weight:600;margin-left:8px}
+.tb .sp{flex:1}
+.tb .pill{font-size:12px;color:var(--win-muted);border:1px solid var(--win-line);border-radius:7px;padding:3px 8px;background:var(--win)}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:18px 12px;padding:16px 16px 10px;min-height:300px;align-content:start}
+.cell{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.thumb{height:104px;width:100%;display:flex;align-items:flex-end;justify-content:center;position:relative}
+.ph{border-radius:3px;position:relative;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.ph.l{width:148px;height:99px}.ph.p{width:70px;height:104px}
+.ph.s1{background:linear-gradient(180deg,#9fb0c2 0%,#c9d3dd 42%,#3d4a3a 43%,#5d6b52 60%,#eef1f4 61%,#dfe4ea 100%)}
+.ph.s2{background:linear-gradient(180deg,#b7c3cf 0%,#d7dee6 38%,#2f3b33 39%,#2a3a52 58%,#c33 59%,#7a5a3c 70%,#e9edf1 71%,#dde3e9 100%)}
+.ph.s3{background:linear-gradient(180deg,#8f9faf 0%,#c5cfd9 30%,#55633f 31%,#33402e 55%,#f1f3f6 56%,#e3e7ec 100%)}
+.ph.s4{background:linear-gradient(180deg,#6e5b48 0%,#a8907a 35%,#e8e2da 36%,#2b3d6b 60%,#9b2b2b 75%,#d8c9b8 76%,#c9b8a4 100%)}
+.ph.stacked::before,.ph.stacked::after{content:"";position:absolute;inset:0;border-radius:3px;background:var(--stack);z-index:-1}
+.ph.stacked::before{transform:translate(4px,-4px)}
+.ph.stacked::after{transform:translate(8px,-8px);opacity:.6}
+.ph .fmt{position:absolute;left:5px;top:5px;font:700 9px/1 var(--mac);color:#fff;background:rgba(0,0,0,.55);padding:3px 4px;border-radius:4px;letter-spacing:.03em}
+.ph .side{position:absolute;right:5px;bottom:5px;font:700 9px/1 var(--mac);color:#fff;background:rgba(0,0,0,.55);padding:3px 4px;border-radius:4px;letter-spacing:.03em;display:flex;align-items:center;gap:3px}
+.page{width:66px;height:84px;background:var(--page);border:1px solid var(--page-line);border-radius:3px 12px 3px 3px;display:flex;align-items:center;justify-content:center;font:700 11px/1 var(--mac);color:var(--win-muted);letter-spacing:.04em}
+.folder{width:96px;height:72px;border-radius:6px;background:linear-gradient(180deg,#6cc4f5,#3ea9ec);position:relative}
+.folder::before{content:"";position:absolute;left:4px;top:-8px;width:38px;height:12px;border-radius:5px 5px 0 0;background:#58b6f0}
+.name{font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.det{font-size:11px;color:var(--win-muted);white-space:nowrap}
+.mark{display:inline-block;font:600 9.5px/1 var(--mac);color:var(--win-muted);background:var(--chip);border-radius:4px;padding:2px 4px;margin-left:4px;vertical-align:1px;letter-spacing:.03em}
+.cell.sel .ph{outline:3px solid var(--accent);outline-offset:2px}
+.cell.sel .name{background:var(--accent);color:#fff;border-radius:4px;padding:0 5px}
+.cell.open .page{outline:2px dashed var(--accent);outline-offset:3px}
+.status{display:flex;align-items:center;gap:12px;height:30px;padding:0 14px;border-top:1px solid var(--win-line);font-size:11.5px;color:var(--win-muted)}
+.status .sp{flex:1}
+.film{display:flex;gap:6px;align-items:center;padding:10px 14px;border-top:1px solid var(--win-line);background:var(--win-bar);overflow:hidden}
+.film .lbl{font-size:11px;color:var(--win-muted);width:118px;flex:none}
+.film .f{height:42px;flex:none;border-radius:2px}
+.film .f.l{width:63px}.film .f.p{width:30px}
+.film .f.pg{width:32px;background:var(--page);border:1px solid var(--page-line);display:flex;align-items:center;justify-content:center;font:700 7px/1 var(--mac);color:var(--win-muted)}
+.film .f.cur{outline:2px solid var(--accent);outline-offset:1px}
+
+/* Notes and tables */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12.5px;letter-spacing:.02em;background:var(--soft)}
+tr:last-child td{border-bottom:none}
+td.now{background:var(--accent-soft)}
+.y{color:var(--good);font-weight:600}.n{color:var(--muted)}
+ul.tight{margin:0;padding-left:20px}ul.tight li{margin:3px 0}
+ol.qs{margin:0;padding-left:22px}ol.qs li{margin:0 0 10px}
+.small{font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion: no-preference){.cell{transition:opacity .15s}}
+</style>
+
+<div class="wrap">
+  <header class="col">
+    <h1>Sidecar files</h1>
+    <p class="lede">A folder of RAWs edited in Capture One, Lightroom or darktable holds a small <code>.xmp</code> beside each picture. Today each one is an item of its own: a blank square between two photos in Previews, and a text file between two photos in the viewer. Four ways to treat them, to choose from.</p>
+  </header>
+
+  <section>
+    <div class="switch" role="group" aria-label="Variant">
+      <button id="v-a" data-v="a" aria-pressed="false"><span class="tag">A</span>Show as files<small>Today: every sidecar is an item</small></button>
+      <button id="v-b" data-v="b" aria-pressed="false"><span class="tag">B</span>Hide sidecars<small>A view option, as Hidden Files is</small></button>
+      <button id="v-c" data-v="c" aria-pressed="true"><span class="tag rec">C</span>Fold into the picture<small>Hidden, marked on the picture they belong to</small></button>
+      <button id="v-d" data-v="d" aria-pressed="false"><span class="tag">D</span>Stacks<small>Each picture a stack that opens to its files</small></button>
+    </div>
+  </section>
+
+  <section class="stage" aria-label="Previews window">
+    <div class="win">
+      <div class="tb"><span class="lights"><i></i><i></i><i></i></span><b>2026-01-01 Snow</b><span class="sp"></span><span class="pill" id="optpill">View ▸ Sidecar Files ▸ Fold into Pictures</span></div>
+      <div class="grid" id="grid"></div>
+      <div class="film" id="film"></div>
+      <div class="status"><span id="count"></span><span class="sp"></span><span>Grid · Name below</span></div>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2 id="vt"></h2>
+    <div id="vbody"></div>
+  </section>
+
+  <section>
+    <h2>What each one does to the files</h2>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>Action on IMG_0138.ARW</th><th>A · Files</th><th>B · Hidden</th><th>C · Folded</th><th>D · Stacks</th></tr></thead>
+        <tbody>
+          <tr><td>Previews, Icons, Compact List</td><td>Every sidecar shows</td><td>Sidecars left out</td><td>Left out, the picture marked XMP</td><td>One stack; opens to show its files</td></tr>
+          <tr><td>List view</td><td>Every sidecar shows</td><td>Left out</td><td>Shown, indented under its picture</td><td>Shown, indented under its picture</td></tr>
+          <tr><td>Viewer: → and the filmstrip</td><td>Steps onto each .xmp</td><td>Pictures only</td><td>Pictures only</td><td>Pictures only</td></tr>
+          <tr><td>Copy, Move, Drag to another folder</td><td class="n">The picture alone</td><td class="y">With its sidecar</td><td class="y">With its sidecar</td><td class="y">With its sidecar</td></tr>
+          <tr><td>Rename to Trip_0138.ARW</td><td class="n">The picture alone; the edits are left behind</td><td class="y">Sidecar renamed too</td><td class="y">Sidecar renamed too</td><td class="y">Sidecar renamed too</td></tr>
+          <tr><td>Move to Trash, Undo</td><td class="n">The picture alone</td><td class="y">Both, one Undo</td><td class="y">Both, one Undo</td><td class="y">Both, one Undo</td></tr>
+          <tr><td>Tags, Get Info, Quick Look</td><td>Each file its own</td><td>The picture</td><td>The picture; Info lists the sidecar</td><td>The picture; Info lists the sidecar</td></tr>
+          <tr><td>Count in the status bar</td><td>13 items</td><td>7 items · 6 sidecars hidden</td><td>7 items · 6 with sidecars</td><td>7 stacks · 13 files</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small" style="margin-top:10px">A sidecar selected on its own (in the List, or a stack opened) is acted on alone, as any file. Only a picture carries its sidecar along. Every write says what it carried: "Moved 12 pictures and their 12 sidecars".</p>
+  </section>
+
+  <section class="cols">
+    <div class="card">
+      <h3>What counts as a sidecar</h3>
+      <ul class="tight">
+        <li><code>.xmp</code>: Lightroom, Capture One, Bridge, Photo Mechanic (<code>IMG_0138.xmp</code>), darktable (<code>IMG_0138.ARW.xmp</code>)</li>
+        <li><code>.aae</code>: Photos' edits from an iPhone</li>
+        <li><code>.thm</code>: Canon and GoPro thumbnails; <code>.lrv</code> GoPro low-res video</li>
+        <li><code>.dop</code> DxO, <code>.pp3</code> RawTherapee, <code>.on1</code> ON1, <code>.cos</code> Capture One sessions</li>
+        <li><code>.srt</code> beside a DJI video (flight data)</li>
+      </ul>
+      <p class="small" style="margin-top:8px">Only beside a file of the same name: an <code>.xmp</code> with no picture of its name stays an item, so nothing goes unseen.</p>
+    </div>
+    <div class="card">
+      <h3>Which picture it belongs to</h3>
+      <ul class="tight">
+        <li><code>IMG_0138.ARW.xmp</code> belongs to <code>IMG_0138.ARW</code> only.</li>
+        <li><code>IMG_0138.xmp</code> belongs to every file of that name: shot RAW+JPEG, both carry it, and it moves with whichever moves first; it is trashed only with the last of them.</li>
+        <li>Names compared as the disk compares them (case and accents).</li>
+      </ul>
+      <p class="small" style="margin-top:8px">RAW+JPEG pairs themselves stay two pictures here; pairing them is a question of its own.</p>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2>Recommended: C, with B's switch</h2>
+    <p>Fold sidecars into their pictures by default in Previews and the Icons view, carry them through every write, and keep one view option, <b>View ▸ Sidecar Files</b> (Show as Files · Fold into Pictures), kept with the pane's view as Hidden Files is. The mark tells a picture that has edits from one that has none without a second look, which matters when culling RAWs edited elsewhere. B hides the same files but gives no sign they exist, and a Trash that takes more than what is seen needs that sign. D is the most faithful (Lightroom's stacks) but adds a disclosure to every picture, a second selection model, and keys to open and close stacks, for files the owner never wants to look at.</p>
+    <h3>To decide</h3>
+    <ol class="qs">
+      <li>Fold by default in every view, or only in Previews and Icons (the List keeping its exact listing)?</li>
+      <li>Should writes carry sidecars in Show as Files too (a picture never loses its edits), or only while folded?</li>
+      <li>The mark: on the picture's corner (as drawn above, beside the format), after the name in the caption, or both?</li>
+      <li>Search results: fold the same way?</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+(function(){
+  var items=[
+    {k:"folder",n:"CaptureOne"},
+    {k:"pic",n:"2026_01_01_000138.ARW",s:"l s1",d:"1/400 s · f/4 · ISO 100"},
+    {k:"x",n:"2026_01_01_000138.xmp"},
+    {k:"pic",n:"2026_01_01_000152.ARW",s:"p s3",d:"1/1250 s · f/4 · ISO 100",sel:true},
+    {k:"x",n:"2026_01_01_000152.xmp"},
+    {k:"pic",n:"2026_01_01_000233.ARW",s:"p s2",d:"1/640 s · f/4 · ISO 100"},
+    {k:"x",n:"2026_01_01_000233.xmp"},
+    {k:"pic",n:"2026_01_01_000241.ARW",s:"p s2",d:"1/1250 s · f/2.5 · ISO 100"},
+    {k:"x",n:"2026_01_01_000241.xmp"},
+    {k:"pic",n:"2026_01_01_000352.ARW",s:"l s3",d:"1/1250 s · f/2.5 · ISO 100"},
+    {k:"x",n:"2026_01_01_000352.xmp"},
+    {k:"pic",n:"2026_03_19_235839.ARW",s:"l s4",d:"1/160 s · f/4 · ISO 2500"},
+    {k:"x",n:"2026_03_19_235839.xmp"}
+  ];
+  var text={
+    a:["A · Show as files (today)","<p>Every sidecar is an item: in Previews a blank page between two photos, in the viewer a step onto a text file between two pictures, and a picture moved or renamed here leaves its edits behind. Fine for a folder with a few sidecars; poor for a shoot edited elsewhere.</p>"],
+    b:["B · Hide sidecars","<p>A view option, <b>View ▸ Show Sidecar Files</b> (off), kept with the pane's view as Hidden Files is. Sidecars leave the views and the viewer's steps; the status bar says how many are hidden. Writes on a picture carry its sidecar, so nothing is lost out of sight. The cost: no sign on a picture that it has edits.</p>"],
+    c:["C · Fold into the picture","<p>Sidecars leave the views as in B, and each picture that has one shows a small <b>XMP</b> mark on its bottom-right corner, where no other badge sits (the format is top left, tags top right). The List view shows them indented under their picture, so the exact listing is one view away. Writes carry them; Get Info lists them under the picture.</p>"],
+    d:["D · Stacks","<p>Each picture with sidecars is a stack: a picture with edges behind it. Opening a stack (a click on its edge, or <span class=\"kbd\">⌘→</span>) shows its files beside it, each selectable alone; closing it folds them back. Faithful to Lightroom, but every view gains a disclosure and the selection a second level.</p>"]
+  };
+  var grid=document.getElementById("grid"),film=document.getElementById("film"),count=document.getElementById("count");
+  var pill=document.getElementById("optpill"),vt=document.getElementById("vt"),vb=document.getElementById("vbody");
+  function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+  function render(v){
+    var html="",strip='<span class="lbl">Viewer’s filmstrip</span>',shown=0,stackOpen=(v==="d");
+    items.forEach(function(it,i){
+      var hasSide=items[i+1]&&items[i+1].k==="x";
+      if(it.k==="x"&&v!=="a"&&!(v==="d"&&stackOpen&&i===4))return;
+      shown++;
+      var cls="cell"+(it.sel?" sel":""),thumb="",cap='<div class="name">'+esc(it.n)+'</div>';
+      if(it.k==="folder"){thumb='<div class="folder"></div>'}
+      else if(it.k==="x"){thumb='<div class="page">XMP</div>';cap+='<div class="det">1.2 KB'+(v==="d"?" · in the stack":"")+'</div>';if(v==="d")cls+=" open"}
+      else{
+        var stacked=(v==="d"&&hasSide)?" stacked":"",mark=(v==="c"&&hasSide)?'<span class="side">XMP</span>':"";
+        thumb='<div class="ph '+it.s+stacked+'"><span class="fmt">RAW</span>'+mark+'</div>';
+        cap+='<div class="det">'+it.d+'</div>';
+      }
+      html+='<div class="'+cls+'"><div class="thumb">'+thumb+'</div>'+cap+'</div>';
+      if(it.k==="pic"){strip+='<span class="f '+it.s.split(" ")[0]+" "+'ph '+it.s.split(" ")[1]+(it.sel?" cur":"")+'"></span>'}
+      else if(it.k==="x"&&v==="a"){strip+='<span class="f pg">XMP</span>'}
+    });
+    grid.innerHTML=html;film.innerHTML=strip;
+    count.textContent={a:"13 items",b:"7 items · 6 sidecars hidden",c:"7 items · 6 with sidecars",d:"7 stacks · 13 files · 1 stack open"}[v];
+    pill.textContent={a:"View ▸ Sidecar Files ▸ Show as Files",b:"View ▸ Show Sidecar Files: off",c:"View ▸ Sidecar Files ▸ Fold into Pictures",d:"View ▸ Sidecar Files ▸ Stack with Pictures"}[v];
+    vt.textContent=text[v][0];vb.innerHTML=text[v][1];
+    document.querySelectorAll(".switch button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.v===v?"true":"false")});
+    try{localStorage.setItem("sidecar-variant",v)}catch(e){}
+  }
+  document.querySelectorAll(".switch button").forEach(function(b){b.addEventListener("click",function(){render(b.dataset.v)})});
+  var start="c";try{start=localStorage.getItem("sidecar-variant")||"c"}catch(e){}
+  render(start);
+})();
+</script>
