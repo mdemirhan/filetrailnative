@@ -89,8 +89,10 @@ public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
     /// Grid, with the name under each picture.
     public static let defaults = PreviewLook(layout: .grid, caption: .name, captionPlace: .under)
 
-    /// What View ▸ Layout's or Captions' `command` makes of `look`; any other command leaves it as it is.
+    /// What View ▸ Layout's or Captions' `command` makes of `look` (Switch Layout: the other layout); any other
+    /// command leaves it as it is.
     public static func apply(_ command: AppCommand, to look: inout PreviewLook) {
+        if command == .togglePreviewLayout { look.layout = look.layout == .grid ? .rows : .grid }
         if let layout = PreviewsLayout.allCases.first(where: { $0.command == command }) { look.layout = layout }
         if let caption = PreviewCaption.allCases.first(where: { $0.command == command }) { look.caption = caption }
         if let place = PreviewCaptionPlace.allCases.first(where: { $0.command == command }) {

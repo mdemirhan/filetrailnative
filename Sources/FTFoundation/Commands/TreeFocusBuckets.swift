@@ -24,6 +24,7 @@ extension ShortcutPolicy {
             .showInFinder,
             .showLastSearchResults, .advancedSearch, .clearSearchConditions, .viewAsIcons,
             .viewAsList, .viewAsDetails, .viewAsPreviews, .previewLayoutGrid, .previewLayoutRows,
+            .togglePreviewLayout,
             .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
             .previewCaptionsOver, .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack,
             .increaseSize, .decreaseSize, .resetSize, .zoomToFit, .goToPage, .groupByNone, .groupByName,

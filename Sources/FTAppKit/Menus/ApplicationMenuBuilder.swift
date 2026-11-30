@@ -197,6 +197,9 @@ enum ApplicationMenuBuilder {
             let layout = NSMenuItem(title: "Layout", action: nil, keyEquivalent: "")
             let layoutMenu = NSMenu(title: "Layout")
             for choice in PreviewsLayout.allCases { layoutMenu.addItem(context.command(choice.command, choice.title)) }
+            // The status bar's one button: the other layout.
+            layoutMenu.addItem(.separator())
+            layoutMenu.addItem(context.command(.togglePreviewLayout, "Switch Layout"))
             layout.submenu = layoutMenu
             menu.addItem(layout)
             let captions = NSMenuItem(title: "Captions", action: nil, keyEquivalent: "")

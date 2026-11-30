@@ -132,6 +132,7 @@
           "viewAsPreviews": ["Cmd+4"],
           "previewLayoutGrid": [],
           "previewLayoutRows": [],
+          "togglePreviewLayout": [],
           "previewCaptionNone": [],
           "previewCaptionName": [],
           "previewCaptionDetails": [],

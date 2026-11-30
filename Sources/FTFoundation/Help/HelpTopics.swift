@@ -1124,6 +1124,8 @@ extension HelpContent {
         HelpShortcutItem(group: .views, .command(.previewLayoutGrid), "Lay out previews in square places of one size"),
         HelpShortcutItem(
             group: .views, .command(.previewLayoutRows), "Lay out previews in rows, each picture in its own shape"),
+        HelpShortcutItem(
+            group: .views, .command(.togglePreviewLayout), "Switch the previews between a grid and rows"),
         HelpShortcutItem(group: .views, .command(.previewCaptionNone), "Show the previews without captions"),
         HelpShortcutItem(group: .views, .command(.previewCaptionName), "Show each preview’s name as its caption"),
         HelpShortcutItem(

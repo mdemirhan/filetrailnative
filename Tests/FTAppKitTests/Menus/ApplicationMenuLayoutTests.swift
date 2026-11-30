@@ -409,7 +409,10 @@ import Testing
         let (built, _) = build()
         let view = submenu(built.menu, "View")
         let submenus: [(String, [(String, AppCommand)])] = [
-            ("Layout", [("Grid", .previewLayoutGrid), ("Rows", .previewLayoutRows)]),
+            (
+                "Layout",
+                [("Grid", .previewLayoutGrid), ("Rows", .previewLayoutRows), ("Switch Layout", .togglePreviewLayout)]
+            ),
             (
                 "Captions",
                 [

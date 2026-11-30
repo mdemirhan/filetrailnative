@@ -150,6 +150,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewAsPreviews
     case previewLayoutGrid
     case previewLayoutRows
+    case togglePreviewLayout
     case previewCaptionNone
     case previewCaptionName
     case previewCaptionDetails
@@ -573,6 +574,9 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .previewLayoutRows, label: "Previews in Rows", group: .view, defaults: [],
             menuPath: "View > Layout > Rows"),
+        ShortcutCommandDefinition(
+            id: .togglePreviewLayout, label: "Switch Previews Layout", group: .view, defaults: [],
+            menuPath: "View > Layout > Switch Layout"),
         ShortcutCommandDefinition(
             id: .previewCaptionNone, label: "Captions: None", group: .view, defaults: [],
             menuPath: "View > Captions > None"),

@@ -13,6 +13,11 @@ struct PreviewOptionsTests {
         PreviewLook.apply(.previewCaptionDetails, to: &look)
         PreviewLook.apply(.previewCaptionsOver, to: &look)
         #expect(look == PreviewLook(layout: .grid, caption: .details, captionPlace: .over))
+        // Switch Layout gives the other layout, and back; captions stay.
+        PreviewLook.apply(.togglePreviewLayout, to: &look)
+        #expect(look.layout == .rows && look.caption == .details)
+        PreviewLook.apply(.togglePreviewLayout, to: &look)
+        #expect(look.layout == .grid)
         PreviewLook.apply(.viewAsIcons, to: &look)
         #expect(look == PreviewLook(layout: .grid, caption: .details, captionPlace: .over))
         #expect(look.summary == "Grid, details over")

@@ -395,6 +395,7 @@ public enum CommandAvailability {
         if ShortcutPolicy.treeFocusBucket(of: command) == .contentOnly { return true }
         switch command {
         case .viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviews, .previewLayoutGrid, .previewLayoutRows,
+            .togglePreviewLayout,
             .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
             .previewCaptionsOver, .groupByNone, .groupByName, .groupByModified,
             .groupByCreated, .groupByLastOpened, .groupByAdded, .groupByDateTaken, .groupBySize, .groupByKind,
@@ -675,7 +676,8 @@ public enum CommandAvailability {
             guard let change = ViewSize.Change(command) else { return true }
             return context.viewSizeSteps?.allows(change) ?? true
         // The Previews view's own: dimmed in the other views, and the captions' place while they show nothing.
-        case .previewLayoutGrid, .previewLayoutRows, .previewCaptionNone, .previewCaptionName, .previewCaptionDetails:
+        case .previewLayoutGrid, .previewLayoutRows, .togglePreviewLayout, .previewCaptionNone, .previewCaptionName,
+            .previewCaptionDetails:
             return context.previewsShown ?? true
         case .previewCaptionsUnder, .previewCaptionsOver:
             return (context.previewsShown ?? true) && (context.previewCaptionsShown ?? true)

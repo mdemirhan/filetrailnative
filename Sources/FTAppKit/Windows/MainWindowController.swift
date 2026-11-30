@@ -2212,7 +2212,8 @@ extension MainWindowController: ExplorerWindowHandle {
         case .viewAsDetails: setMode(.details)
         case .viewAsList: setMode(.list)
         case .viewAsPreviews: setMode(.previews)
-        case .previewLayoutGrid, .previewLayoutRows, .previewCaptionNone, .previewCaptionName, .previewCaptionDetails,
+        case .previewLayoutGrid, .previewLayoutRows, .togglePreviewLayout, .previewCaptionNone, .previewCaptionName,
+            .previewCaptionDetails,
             .previewCaptionsUnder, .previewCaptionsOver:
             var look = content.previewLook
             PreviewLook.apply(command, to: &look)
