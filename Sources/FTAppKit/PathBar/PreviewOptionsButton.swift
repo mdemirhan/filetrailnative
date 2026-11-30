@@ -3,8 +3,9 @@ import AppKit
 import FTFoundation
 
 /// The status bar's options of the Previews view, left of its size slider: one small pull-down with the symbol of the
-/// layout shown, whose menu has the layout, the captions (what and where) and, in a folder that has sidecars, how they
-/// show, each under its heading and checked, as the toolbar's view menu lists them (`PreviewOptionGroup`). The owner,
+/// layout shown, whose menu has the layout, the captions (what and where) and how sidecars show, each under its heading
+/// and checked, as the toolbar's view menu lists them (`PreviewOptionGroup`); Sidecar Files is dimmed in a folder with
+/// none, the pane's choice still checked, so the menu is the same in every folder. The owner,
 /// 2026-11-30: one button where three took room the path needs, as what each chose shows already (the pictures'
 /// layout and captions, and the status text's "with sidecars" while they fold).
 final class PreviewOptionsButton: NSView {
@@ -17,9 +18,13 @@ final class PreviewOptionsButton: NSView {
     var look = PreviewLook.defaults {
         didSet { if look != oldValue { show() } }
     }
-    /// How sidecars show, in a folder that has some; nil where there are none, and the menu doesn't offer it.
-    var sidecarMode: SidecarMode? {
+    /// How the pane shows sidecars.
+    var sidecarMode = SidecarMode.files {
         didSet { if sidecarMode != oldValue { show() } }
+    }
+    /// Whether the folder has sidecars to fold: without, Sidecar Files is dimmed.
+    var sidecarsOffered = false {
+        didSet { if sidecarsOffered != oldValue { show() } }
     }
 
     static let layoutSymbols: [PreviewsLayout: String] = [.grid: "square.grid.2x2", .rows: "rectangle.grid.1x2"]
@@ -64,7 +69,7 @@ final class PreviewOptionsButton: NSView {
         title.image = NSImage(
             systemSymbolName: Self.layoutSymbols[look.layout] ?? "", accessibilityDescription: "View Options")
         menu.addItem(title)
-        for (index, group) in PreviewOptionGroup.all(sidecars: sidecarMode != nil).enumerated() {
+        for (index, group) in PreviewOptionGroup.all.enumerated() {
             if index > 0 { menu.addItem(.separator()) }
             if let heading = group.heading { menu.addItem(.sectionHeader(title: heading)) }
             for choice in group.choices {
@@ -72,9 +77,7 @@ final class PreviewOptionsButton: NSView {
                 item.target = self
                 item.representedObject = choice.command.rawValue
                 item.state = isChosen(choice.command) ? .on : .off
-                // Where nothing shows, there is no place to choose.
-                item.isEnabled =
-                    look.caption != .none || !PreviewCaptionPlace.allCases.contains { $0.command == choice.command }
+                item.isEnabled = isEnabled(choice.command)
                 menu.addItem(item)
             }
         }
@@ -83,9 +86,16 @@ final class PreviewOptionsButton: NSView {
         needsLayout = true
     }
 
+    /// Where nothing shows, there is no place to choose; in a folder with no sidecars, nothing to fold.
+    private func isEnabled(_ command: AppCommand) -> Bool {
+        if PreviewCaptionPlace.allCases.contains(where: { $0.command == command }) { return look.caption != .none }
+        if SidecarMode.allCases.contains(where: { $0.command == command }) { return sidecarsOffered }
+        return true
+    }
+
     /// `command`, one of the menu's: the look or the sidecars' mode it gives, if that changes anything.
     func choose(_ command: AppCommand) {
-        guard !isChosen(command) else { return }
+        guard isEnabled(command), !isChosen(command) else { return }
         if let mode = SidecarMode.allCases.first(where: { $0.command == command }) {
             onSidecarMode(mode)
             return

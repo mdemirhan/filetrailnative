@@ -73,7 +73,7 @@ extension ExplorerWindowlessTests {
             #expect(Set(names(tab)).isSuperset(of: Self.sidecars))
             #expect(checked(tab, .sidecarsAsFiles) == true && checked(tab, .sidecarsFolded) == false)
             let bar = tab.content.contentShell.pathBarRow
-            #expect(bar.sidecarMode == .files && bar.previewOptions.headings.last == "Sidecar Files")
+            #expect(bar.sidecarsOffered && bar.previewOptions.headings.last == "Sidecar Files")
             #expect(bar.previewOptions.checkedTitles.last == "Show as Files")
             #expect(bar.status.stringValue == "10 items")
             #expect(
@@ -81,7 +81,7 @@ extension ExplorerWindowlessTests {
             )
             // The other views have no toggle.
             await show(tab, .viewAsDetails, .details)
-            #expect(bar.sidecarMode == nil && bar.previewOptions.isHidden)
+            #expect(!bar.sidecarsOffered && bar.previewOptions.isHidden)
             await window.close()
         }
 
@@ -112,7 +112,7 @@ extension ExplorerWindowlessTests {
                 await show(tab, view, mode)
                 #expect(names(tab).count == 10 && Set(names(tab)).isSuperset(of: Self.sidecars), "\(view)")
                 #expect(tab.content.columnState.sidecars == .fold, "\(view)")
-                #expect(bar.sidecarMode == nil && bar.previewOptions.isHidden, "\(view)")
+                #expect(!bar.sidecarsOffered && bar.previewOptions.isHidden, "\(view)")
                 #expect(bar.status.stringValue == "10 items", "\(view)")
                 #expect(mark("IMG_0001.JPG") == nil, "\(view)")
                 // View ▸ Sidecar Files is dimmed, as View ▸ Layout is, and still checks the pane's choice.
@@ -124,7 +124,7 @@ extension ExplorerWindowlessTests {
             }
             await show(tab, .viewAsPreviews, .previews)
             #expect(names(tab) == Self.folded)
-            #expect(bar.sidecarMode == .fold && !bar.previewOptions.isHidden)
+            #expect(bar.sidecarMode == .fold && bar.sidecarsOffered && !bar.previewOptions.isHidden)
             #expect(bar.status.stringValue == "7 items · 4 with sidecars")
             #expect(sameListing(tab.content.listedWhole, read))
             // Back to files from the status bar's menu: they come back.

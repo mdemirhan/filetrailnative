@@ -62,13 +62,13 @@ final class PathBarRowView: NSView {
     }
     /// A layout or captions chosen in the bar.
     var onPreviewLook: (PreviewLook) -> Void = { _ in }
-    /// How the folder's sidecar files show, in the Previews view of a folder that has some, which the options offer;
-    /// nil elsewhere.
-    var sidecarMode: SidecarMode? {
-        didSet {
-            guard sidecarMode != oldValue else { return }
-            previewOptions.sidecarMode = sidecarMode
-        }
+    /// How the pane shows sidecar files, which the options check.
+    var sidecarMode = SidecarMode.files {
+        didSet { previewOptions.sidecarMode = sidecarMode }
+    }
+    /// Whether the options offer the choice: in the Previews view of a folder that has sidecars; dimmed elsewhere.
+    var sidecarsOffered = false {
+        didSet { previewOptions.sidecarsOffered = sidecarsOffered }
     }
     /// A way of showing sidecars chosen in the bar.
     var onSidecarMode: (SidecarMode) -> Void = { _ in }

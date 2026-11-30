@@ -179,7 +179,7 @@ extension ExplorerToolbar {
         }
         var rows: [AppMenuItem] = []
         if mode == .previews {
-            for group in PreviewOptionGroup.all(sidecars: true) {
+            for group in PreviewOptionGroup.all {
                 rows += [.separator] + (group.heading.map { [.heading($0)] } ?? [])
                 rows += group.choices.map { row($0.title, $0.command) }
             }

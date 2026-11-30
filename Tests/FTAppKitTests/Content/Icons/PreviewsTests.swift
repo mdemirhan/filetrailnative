@@ -100,7 +100,7 @@ extension ExplorerWindowlessTests {
             let bar = tab.content.contentShell.pathBarRow
             #expect(bar.previewLook == look && !bar.previewOptions.isHidden)
             // Its menu checks the same.
-            #expect(bar.previewOptions.checkedTitles == ["Grid", "Details", "On Top"])
+            #expect(bar.previewOptions.checkedTitles == ["Grid", "Details", "On Top", "Show as Files"])
 
             tab.perform(.previewCaptionNone)
             #expect(tab.menuState.disabledCommands.contains(.previewCaptionsUnder))
@@ -135,8 +135,9 @@ extension ExplorerWindowlessTests {
             try options.choose("None")
             #expect(previews.metrics.caption == .none)
             #expect(onTop()?.isEnabled == false)
-            // No sidecars in this folder: nothing offered for them.
-            #expect(options.headings == ["Layout", "Captions"])
+            // No sidecars in this folder: Sidecar Files is listed, dimmed.
+            #expect(options.headings == ["Layout", "Captions", "Sidecar Files"])
+            #expect(options.button.menu?.items.first { $0.title == "Fold into Pictures" }?.isEnabled == false)
             #expect(tab.preferences.previewLook.layout == .grid && tab.preferences.previewLook.caption == .none)
             await harness.close()
         }
