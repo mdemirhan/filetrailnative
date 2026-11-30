@@ -67,7 +67,10 @@ import Testing
         let all = names(600)
         reading.read(wanted(all + ["0001.jpg"]))
         #expect(reading.isReading)
-        #expect(await waitUntil { !reading.isReading })
+        // Where the reading and the lanes were, if it doesn't end: it once stopped after 571 files with no thread
+        // reading (2026-11-30).
+        let ended = await waitUntil { !reading.isReading }
+        #expect(ended, "\(reading.state); \(BlockingWork.counts)")
         #expect(told.all == all)
         #expect(told.batches.count > 1 && told.batches.allSatisfy { !$0.isEmpty })
         let entry = ContentModelTests.entry("0599.jpg")

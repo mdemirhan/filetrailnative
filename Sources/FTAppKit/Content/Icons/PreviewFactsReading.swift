@@ -190,6 +190,17 @@ final class PreviewFactsReading {
 
     /// Whether it is reading now, for a test.
     var isReading: Bool { task != nil }
+    /// Where the reading is, and how many batches it told: for a test that waited too long to say where it stopped.
+    private(set) var stage = "not started"
+    private var batchesTold = 0
+    /// The reading as it is now, for a test that waited too long.
+    var state: String {
+        let left = queue.state.withLock { state in
+            "generation \(state.generation), \(state.next) of \(state.list.count) taken, "
+                + "\(state.nextFirst) of \(state.first.count) first, paused \(state.paused)"
+        }
+        return "\(stage) after \(batchesTold) batches; \(left); task \(task == nil ? "none" : "running")"
+    }
 
     /// Reads `wanted`, in their order, in the place of what was left to read: those read before for this list are
     /// passed over. Held (`pause`), it waits for `resume`: a new list doesn't start a pane out of sight reading.
@@ -259,10 +270,13 @@ final class PreviewFactsReading {
         let read = self.read
         task = Task { [weak self] in
             while true {
+                self?.stage = "waiting for a batch"
                 let batch = await BlockingWork.run(qos: .utility) {
                     Self.readBatch(queue: queue, generation: generation, read: read)
                 }
                 guard let self, queue.generation == generation else { return }
+                self.stage = "keeping a batch"
+                self.batchesTold += 1
                 self.keep(batch)
                 guard queue.hasMore(generation) else {
                     self.task = nil

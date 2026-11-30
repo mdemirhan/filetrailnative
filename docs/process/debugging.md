@@ -15,6 +15,9 @@ Look once and find the cause:
 - A test process that ends with no "Test run with" summary fails the run, and `scripts/ci.sh` names it: if it exited, the calls that ended it are in `bundles/<bundle>.exit.txt` (written as it exits by `tools/silent-alerts`, which every test process loads; `FILETRAIL_EXIT_LOG=<file>` by hand).
   One exited at 0 six seconds in on 2026-11-29, in the middle of the app bundle's tests, with its main thread just past an AppKit `sendAction:`: `NSApp.terminate` with no delegate exits so.
   The cause wasn't found from the logs alone, which is why the exit's calls are now kept.
+- Open now: `PreviewFactsReadingTests.aListIsReadInOrderAndToldInBatches` waited 30 s once in a full run (2026-11-30): 571 of 600 files read and told, then nothing, and its wait sample had 32 threads, all idle, none reading, so the next batch was neither running nor stuck in a read.
+  It didn't come back in 30 runs of its suite alone with every core kept busy, so it needs the rest of the app bundle's tests beside it.
+  Its wait now says where the reading stood (`PreviewFactsReading.state`: the stage, the batches told, the list's place) and how many pieces of work ran and waited in each of `BlockingWork`'s lanes (`BlockingWork.counts`): the next failure says whether the batch waited for a lane or for the main actor.
 - A full run of more than about a minute, with nothing else running, means something is wrong.
 - Only one test run goes on at a time on one Mac;
   several at once stall each other.

@@ -31,6 +31,14 @@ public enum BlockingWork {
     /// How many pieces of work of the priority run at once.
     public static func limit(for qos: DispatchQoS.QoSClass) -> Int { lane(for: qos).limit }
 
+    /// How many run and how many wait in each lane now: for a test that waited too long to say where its work was.
+    public static var counts: String {
+        let (nowRunning, nowWaiting) = now.counts
+        let (laterRunning, laterWaiting) = later.counts
+        return "now \(nowRunning) running, \(nowWaiting) waiting; "
+            + "later \(laterRunning) running, \(laterWaiting) waiting"
+    }
+
     /// Those asked for now run at once up to the cores and a few more, or 32; those that may wait, 16.
     private static let now = Lane(limit: max(32, ProcessInfo.processInfo.activeProcessorCount + 8))
     private static let later = Lane(limit: 16)
@@ -55,6 +63,10 @@ public enum BlockingWork {
 
         init(limit: Int) {
             self.limit = limit
+        }
+
+        var counts: (running: Int, waiting: Int) {
+            state.withLock { ($0.running, $0.waiting.count - $0.next) }
         }
 
         func run(qos: DispatchQoS.QoSClass, _ work: @escaping @Sendable () -> Void) {
