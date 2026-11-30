@@ -781,7 +781,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         } else if let tag, tagsInUseKnown, !TagKeyChoices.isInUse(tag, inUse: tagsInUse) {
             hint = ShortcutSettingsText.tagNotInUse
         } else {
-            hint = ShortcutSettingsText.hint(id, returnKeyAction: returnKeyAction)
+            hint = ShortcutSettingsText.hint(id, returnRenamesIn: returnRenamesIn)
         }
         row.setHint(hint)
     }

@@ -173,8 +173,7 @@ struct TagKeysTests {
         #expect(ShortcutSettingsText.viewerNoTag(.tagKey3) == "No tag: choose one for Tag Key 3 under Tags.")
         for command in TagKeys.viewerCommands + [.viewerRemoveAllTags] {
             #expect(
-                ShortcutSettingsText.hint(command, returnKeyAction: .rename)
-                    == ShortcutSettingsText.hint(.viewerZoom, returnKeyAction: .rename))
+                ShortcutSettingsText.hint(command) == ShortcutSettingsText.hint(.viewerZoom))
         }
     }
 

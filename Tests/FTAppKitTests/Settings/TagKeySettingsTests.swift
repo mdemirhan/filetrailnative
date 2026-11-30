@@ -134,7 +134,7 @@ import Testing
         let first = try #require(view.row(.viewerTagKey1))
         #expect(first.labelText.stringValue == "Tag Key 1 (\(green.name)) in Viewer")
         #expect(!first.labelDimmed)
-        #expect(first.hintText?.stringValue == ShortcutSettingsText.hint(.viewerZoom, returnKeyAction: .rename))
+        #expect(first.hintText?.stringValue == ShortcutSettingsText.hint(.viewerZoom))
         let second = try #require(view.row(.viewerTagKey2))
         #expect(second.labelText.stringValue == "Tag Key 2 in Viewer")
         #expect(second.labelDimmed)
