@@ -75,8 +75,8 @@ struct StatusBarGiveWayTests {
         options.onLook = { looks.append($0) }
         options.onSidecarMode = { modes.append($0) }
         #expect(options.button.pullsDown && options.button.menu?.items.first?.image != nil)
-        #expect(options.headings == ["Captions", "Sidecar Files"])
-        #expect(options.checkedTitles == ["Name", "Below", "Fold into Pictures"])
+        #expect(options.headings == ["Captions", "Background", "Sidecar Files"])
+        #expect(options.checkedTitles == ["Name", "Below", "Window", "Fold into Pictures"])
         try options.choose("Name")
         try options.choose("Fold into Pictures")
         #expect(looks.isEmpty && modes.isEmpty)
@@ -86,7 +86,7 @@ struct StatusBarGiveWayTests {
         // Over search results, Sidecar Files is still listed, dimmed, the pane's choice checked, and does nothing.
         bar.sidecarMode = .files
         bar.sidecarsOffered = false
-        #expect(options.headings == ["Captions", "Sidecar Files"])
+        #expect(options.headings == ["Captions", "Background", "Sidecar Files"])
         #expect(options.checkedTitles.last == "Show as Files")
         let fold = try #require(options.button.menu?.items.first { $0.title == "Fold into Pictures" })
         #expect(!fold.isEnabled)

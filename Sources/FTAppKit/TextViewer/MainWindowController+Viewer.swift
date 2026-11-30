@@ -736,9 +736,11 @@ extension MainWindowController {
             // The viewer's own letters and arrows too, which are no other command's.
             return self.windowShortcuts.shortcuts.viewerCommand(pressed: pressed)
         }
-        viewer.pictureBackground = preferences.pictureBackground
-        viewer.onBackgroundChange = { [weak self] background in
-            self?.updatePreferences { $0.pictureBackground = background }
+        // The background of the pane's preview view (Preview Grid's from the other views), which follows it.
+        viewer.pictureBackground = pane.content.pictureBackground
+        pane.content.onPictureBackgroundChanged = { [weak pane] in
+            guard let pane else { return }
+            pane.viewer?.pictureBackground = pane.content.pictureBackground
         }
         viewer.showsNextAfterTagKey = preferences.selectNextAfterTagKey
         viewer.onShowsNextAfterTagKeyChange = { [weak self] on in
@@ -966,7 +968,6 @@ extension MainWindowController {
     func viewerSettingsChanged() {
         for pane in panes {
             pane.viewer?.settings = pane.viewerSettings(preferences)
-            pane.viewer?.pictureBackground = preferences.pictureBackground
             pane.viewer?.showsNextAfterTagKey = preferences.selectNextAfterTagKey
             // Its ⋯ menu writes the keys Settings → Shortcuts has now.
             pane.viewer?.refreshChrome()

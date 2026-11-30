@@ -56,11 +56,8 @@ extension PreferenceKey {
             .searchCompactListWidths, .searchIconSizes, .searchPreviewSizes:
             .columns
         case .previewLooks, .searchPreviewLooks, .previewSidecars:
-            // The menus check each preview view's captions, and how it shows sidecars.
+            // The menus check each preview view's captions and background, and how it shows sidecars.
             [.columns, .commands]
-        case .pictureBackground:
-            // What the Previews view draws behind its pictures, and the menus' check.
-            [.previews, .commands]
         case .shortcutOverrides:
             // The size slider names the keys of the size commands.
             [.columns, .commands]

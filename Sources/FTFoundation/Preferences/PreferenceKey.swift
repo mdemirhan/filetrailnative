@@ -5,7 +5,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     case theme, accent, viewMode, searchViewMode, sortBy, sortDirection, foldersFirst, density, detailColumns
     case detailColumnOrder, detailColumnWidths, searchColumns, searchColumnOrder, searchColumnWidths
     case compactListWidths, iconSizes, previewPointSizes, previewLooks, searchCompactListWidths, searchIconSizes,
-        searchPreviewSizes, searchPreviewLooks, pictureBackground, previewSidecars
+        searchPreviewSizes, searchPreviewLooks, previewSidecars
     case notificationsEnabled, markClipboardItems, iconPreviewKindsOff, autoCalculateFolderSizes, folderTreeOpen,
         propertiesOpen
     case detailRowOpen, infoPanelPoppedOut, infoPanelPopOutShown, infoFoldedSections, topToolbarItems, terminalApp,
@@ -28,7 +28,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     /// `previewLook`, `searchPreviewLook` and `sidecars` were the one Previews view's: read once as both preview views'.
     public static let retired: Set<String> = [
         "workspaces", "fileActivationAction", "previewSizes", "previewCounts", "searchPreviewCounts", "previewLook",
-        "searchPreviewLook", "sidecars",
+        "searchPreviewLook", "sidecars", "pictureBackground",
     ]
 
     /// The field of `AppPreferences` this key names. Every key has one: the switch is the one place that pairs them.
@@ -56,7 +56,6 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .searchIconSizes: .of(\.searchIconSizes)
         case .searchPreviewSizes: .of(\.searchPreviewSizes)
         case .searchPreviewLooks: .of(\.searchPreviewLooks)
-        case .pictureBackground: .of(\.pictureBackground)
         case .previewSidecars: .of(\.previewSidecars)
         case .notificationsEnabled: .of(\.notificationsEnabled)
         case .markClipboardItems: .of(\.markClipboardItems)

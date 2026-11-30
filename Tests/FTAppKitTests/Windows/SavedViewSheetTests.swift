@@ -449,6 +449,29 @@ extension ExplorerWindowlessTests {
             #expect(tall == sheet.panelSize(in: NSSize(width: 1000, height: 3000)))
         }
 
+        // Each preview view's group has a Background line: chosen for Preview Rows, it is what that view's group
+        // keeps, with its captions, and Preview Grid, not kept, keeps nothing.
+        @Test func eachPreviewViewKeepsItsOwnBackground() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            tab.perform(.saveTabView)
+            let sheet = try SheetInput.tabSheet(tab)
+            let rows = try #require(
+                SheetInput.control("tabViewOptions.previewBackground.rows", in: sheet, as: NSPopUpButton.self))
+            #expect(rows.itemTitles == ["Window", "Neutral Grey", "Black"] && !rows.isEnabled)
+            try SheetInput.click("tabViewOptions.keep.Preview Rows", in: sheet)
+            try SheetInput.choose("Black", in: "tabViewOptions.previewBackground.rows", of: sheet)
+            SheetInput.focus(sheet.nameBox, in: tab.window)
+            try SheetInput.type("Dark rows", in: tab.window)
+            try SheetInput.press(["Return"], in: tab.window)
+            #expect(await waitUntil { !tab.preferences.tabViews.isEmpty })
+            let sizes = tab.preferences.tabViews.first?.keeps.pane?.sizes
+            #expect(sizes?.previewRows?.look.background == .black)
+            #expect(sizes?.previewRows?.look.caption == PreviewLooks.defaults.rows.caption)
+            #expect(sizes?.previewGrid == nil)
+        }
+
         // Maximized and Full Screen are size choices; one chosen hides the fields and is what Save keeps.
         @Test func maximizedAndFullScreenAreChosenAndKept() async throws {
             let harness = try ExplorerHarness.windowless()

@@ -119,7 +119,10 @@ struct ViewerHeaderLayoutTests {
         #expect(item("Histogram")?.keyEquivalent == "h" && item("Histogram")?.keyEquivalentModifierMask == [])
         menu.delegate?.menuDidClose?(menu)
         #expect(item("Histogram")?.keyEquivalent == "")
-        #expect(item("Pictures")?.submenu?.items.map(\.title).contains("Embedded JPEG, Then RAW") == true)
+        // What a RAW shows is in the menu itself, under its heading, the choice checked; no Pictures submenu.
+        #expect(item("Pictures") == nil)
+        #expect(item("RAW Files Show") != nil && item("Embedded JPEG, Then RAW")?.state == .on)
+        #expect(item("RAW Only")?.state == .off && item("RAW Only")?.submenu == nil)
 
         header.setFrameSize(NSSize(width: 420, height: ViewerHeaderView.height))
         header.layoutSubtreeIfNeeded()

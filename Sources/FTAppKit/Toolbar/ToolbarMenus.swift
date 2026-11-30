@@ -161,8 +161,8 @@ extension ExplorerToolbar {
 
     /// Under the five views, the options of the view on screen, as the View menu has them (checked, dimmed and named
     /// alike): the status bar's controls, which give way to the path and the count in a narrow pane, are all here too.
-    /// The preview views: Captions and Sidecar Files; Icons, Compact List and the preview views: the size. The List has
-    /// none.
+    /// The preview views: Captions, Background and Sidecar Files, each the view's own; Icons, Compact List and the
+    /// preview views: the size. The List has none.
     func viewOptionRows(for mode: ExplorerViewMode) -> [AppMenuItem] {
         guard let tab = context as? MainWindowController else { return [] }
         let states = Dictionary(
@@ -230,8 +230,6 @@ extension ExplorerToolbar {
             // View ▸ Folder View, as the list's right-click menu has it.
             AppMenuItem(title: "Folder View", submenu: folderViewRows()),
             .separator,
-            AppMenuItem(title: "Background Behind Pictures", submenu: pictureBackgroundRows()),
-            .separator,
             toggle("Info Panel", .toggleInfoPanel, context.infoPanelShown, .toggleInfoPanel),
             toggle("Info Row", .toggleInfoRow, panels.detailRowOpen, .toggleInfoRow),
             .separator,
@@ -240,19 +238,6 @@ extension ExplorerToolbar {
                 action: { [weak self] in self?.context?.perform(.customizeToolbar) }),
         ]
         present(AppMenu(items: items, identifier: "toolbarMenu", rowIdentifier: "toolbarMenu.item"), from: anchor)
-    }
-
-    /// View ▸ Background Behind Pictures' items, the one in use checked.
-    func pictureBackgroundRows() -> [AppMenuItem] {
-        guard let context else { return [] }
-        let shown = context.preferences.pictureBackground
-        return PictureBackground.allCases.map { choice in
-            AppMenuItem(
-                title: choice.title,
-                key: ShortcutCommandID(rawValue: choice.command.rawValue).flatMap { shortcuts.written($0) }
-                    .flatMap(MenuKeyEquivalent.parse),
-                checked: choice == shown, action: { [weak self] in self?.context?.perform(choice.command) })
-        }
     }
 
     /// View ▸ Folder View's items, as the menu bar has them now.

@@ -1,6 +1,6 @@
 import AppKit
-import FTFoundation
 import FTFileSystem
+import FTFoundation
 import Foundation
 import PDFKit
 import Testing

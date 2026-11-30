@@ -1462,7 +1462,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         content.tagKeyLabels = { [weak self] in self.map { TagKeyLabel.labels($0.preferences) } ?? [:] }
         content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
-        content.pictureBackground = preferences.pictureBackground
         content.memoryForSpeed = preferences.memoryForSpeed
         // The list that has the keyboard is the one acted on: after a right-click in the other pane, which gives it
         // the keyboard without making it the active one, Return opens or renames what is selected there.
@@ -1817,7 +1816,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let panels = group?.session.panels
         return ApplicationMenuState.build(
             viewMode: shownViewMode, previewLook: content.previewLook,
-            pictureBackground: preferences.pictureBackground, sortBy: activePane.shownSortBy,
+            pictureBackground: content.pictureBackground, sortBy: activePane.shownSortBy,
             resultsSortBy: activePane.resultsSortBy, groupBy: activePane.activeGroupBy,
             groupReversed: activePane.activeGroupReversed,
             foldersFirst: activePane.shownFoldersFirst,
@@ -2122,7 +2121,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             PreviewThumbnails.apply(preferences.memoryForSpeed)
             for pane in panes {
                 pane.content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
-                pane.content.pictureBackground = preferences.pictureBackground
                 pane.content.memoryForSpeed = preferences.memoryForSpeed
             }
         }
@@ -2231,8 +2229,11 @@ extension MainWindowController: ExplorerWindowHandle {
             PreviewLook.apply(command, to: &look)
             content.previewLookChanged(look)
         case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
-            guard let background = PictureBackground.allCases.first(where: { $0.command == command }) else { return }
-            updatePreferences { $0.pictureBackground = background }
+            // The preview view's own, kept with its captions: on screen, or Preview Grid's under a file shown from
+            // another view, whose background the viewer borrows.
+            var look = content.previewLook
+            PreviewLook.apply(command, to: &look)
+            content.previewLookChanged(look)
         case .sidecarsAsFiles, .sidecarsFolded:
             // A folder's own: search results show sidecars as files.
             guard !activePane.showsSearchResults,

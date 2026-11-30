@@ -411,6 +411,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func setMode(_ newMode: ExplorerViewMode) {
         guard newMode != mode || pane == nil else { return }
         let foldedBefore = foldsSidecars
+        let backgroundBefore = pictureBackground
+        // The other preview view may have another background: the viewer takes it whichever way the pane goes.
+        defer { backgroundMayHaveChanged(from: backgroundBefore) }
         // Preview Grid and Preview Rows are one pane laid out two ways: the other lays it out again with its own size
         // and captions, keeping its place and its selection, as a size changed does.
         let staysPreviews = mode.isPreviews && newMode.isPreviews && pane is PreviewsViewController
@@ -2046,7 +2049,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func previewLookChanged(_ look: PreviewLook) {
         let layout = shownLayout
         guard look != columnState.previewLooks[layout] else { return }
+        let backgroundBefore = pictureBackground
         columnState.previewLooks[layout] = look
+        backgroundMayHaveChanged(from: backgroundBefore)
         pane?.columnsChanged()
         syncSizeSlider()
         onPreviewLookChanged?(layout, look)
@@ -2154,9 +2159,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         didSet { if previewKindsOff != oldValue { pane?.previewKindsChanged() } }
     }
 
-    /// What is behind the Previews view's pictures, from the preferences.
-    var pictureBackground = PictureBackground.window {
-        didSet { if pictureBackground != oldValue { pane?.pictureBackgroundChanged() } }
+    /// What is behind the pictures of the preview view on screen, or Preview Grid's in the other views: the pane keeps
+    /// it with the view's captions, and the viewer shows its pictures on it too.
+    var pictureBackground: PictureBackground { previewLook.background }
+
+    /// The background behind the pictures changed (another look, another view): the viewer takes it.
+    var onPictureBackgroundChanged: (() -> Void)?
+
+    private func backgroundMayHaveChanged(from before: PictureBackground) {
+        guard pictureBackground != before else { return }
+        pane?.pictureBackgroundChanged()
+        onPictureBackgroundChanged?()
     }
 
     /// Settings → General ▸ Use more memory, disk and processor for speed, from the preferences: how far ahead the
@@ -2169,7 +2182,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func setColumns(_ state: ListColumnState) {
         guard state != columnState else { return }
         let foldedBefore = foldsSidecars
+        let backgroundBefore = pictureBackground
         columnState = state
+        backgroundMayHaveChanged(from: backgroundBefore)
         pane?.columnsChanged()
         syncSizeSlider()
         if foldsSidecars != foldedBefore { refold() }

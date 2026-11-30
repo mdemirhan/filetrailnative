@@ -306,7 +306,7 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
         self.previewRows = previewRows
     }
 
-    /// The sizes in `only` as `sizes` has them, each preview view's with its captions and sidecars.
+    /// The sizes in `only` as `sizes` has them, each preview view's with its captions, background and sidecars.
     public init(_ sizes: FolderViewSizes, only: Set<ViewSizeKind> = Set(ViewSizeKind.allCases)) {
         self.init()
         if only.contains(.icons) { iconSizes = sizes.iconSizes }

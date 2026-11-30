@@ -183,7 +183,7 @@ struct TabViewDraftTests {
         #expect(
             SavedViewText.parts(TabViewKeeps(pane: PaneKeeps(sizes: sizes)))
                 == [
-                    "Active pane: icon size", "Active pane: Preview Rows' size, captions and sidecars",
+                    "Active pane: icon size", "Active pane: Preview Rows' size, captions, background and sidecars",
                     "Folders from the tab",
                 ])
     }
@@ -227,7 +227,7 @@ extension TabViewDraftTests {
         #expect(draft.keeps.pane?.sizes?.previewGrid == nil)
         draft[.onePane].set(sidecars: .fold, of: .rows)
         #expect(draft.keeps.pane?.sizes?.previewRows?.sidecars == .fold)
-        #expect(SavedViewText.parts(draft.keeps).contains("Preview Rows' size, captions and sidecars"))
+        #expect(SavedViewText.parts(draft.keeps).contains("Preview Rows' size, captions, background and sidecars"))
         draft[.onePane].keep(.previewRows, false)
         #expect(draft.keeps.pane?.sizes == nil)
     }

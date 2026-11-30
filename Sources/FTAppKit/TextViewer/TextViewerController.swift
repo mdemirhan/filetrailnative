@@ -120,8 +120,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var commandForKey: (NSEvent) -> ShortcutCommandID? = { _ in nil }
     /// A command's key as Settings → Shortcuts has it, written as the menus write it ("⌘S"), for the ⋯ menu.
     var keyLabel: (ShortcutCommandID) -> String? = { ShortcutDisplay.defaults.label($0) }
-    /// Background Behind Pictures chosen in the ⋯ menu: the app's, shared with the Previews view.
-    var onBackgroundChange: (PictureBackground) -> Void = { _ in }
     /// Compare asked for: the window finds the candidate, the file after the one shown, and begins it
     /// (`beginCompare`). Compare ended: the window selects the select again.
     var onCompare: (_ begins: Bool) -> Void = { _ in }
@@ -1191,7 +1189,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             settings = next
             onSettingsChange(next)
         case .tool(let command): if !runPictureCommand(command) { NSSound.beep() }
-        case .background(let background): onBackgroundChange(background)
         case .nextAfterTagKey(let on):
             showsNextAfterTagKey = on
             onShowsNextAfterTagKeyChange(on)
@@ -1827,7 +1824,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 filmstrip: mode == .inPlace
                     ? ViewerHeaderView.Tool(enabled: filmstripApplies, on: settings.pictureTools.filmstrip) : nil,
                 showsNextAfterTagKey: showsNextAfterTagKey, opensInEditor: opensInEditor,
-                rawFiles: settings.rawFiles, background: pictureBackground, zoomPercent: zoomPercent,
+                rawFiles: settings.rawFiles, zoomPercent: zoomPercent,
                 canFollow: shownCanFollow, tags: tags.colors, tagNames: tags.names))
         refreshFooter()
         onStateChange()

@@ -40,7 +40,6 @@ final class ViewerHeaderView: NSView {
         /// Edit in Text Editor applies: text, and a document a text editor edits (RTF).
         var opensInEditor = false
         var rawFiles = RawFilesShow.embeddedThenRaw
-        var background = PictureBackground.window
         /// The zoom of a picture, a PDF or a document, as the bottom bar says it; nil for a file that doesn't zoom.
         var zoomPercent: Int?
         /// Follow applies: the window has two panes and the other shows a folder, not a file.
@@ -103,7 +102,6 @@ final class ViewerHeaderView: NSView {
         case settings((inout TextViewerSettings) -> Void)
         /// A picture tool's command, from its button or its item.
         case tool(ShortcutCommandID)
-        case background(PictureBackground)
         /// Show Next File After a Tag Key turned on or off.
         case nextAfterTagKey(Bool)
     }
@@ -425,7 +423,12 @@ final class ViewerHeaderView: NSView {
                     ShortcutCommands.definition(command).label, .tool(command), key: state.keys.tools[command],
                     enabled: tool.enabled, on: tool.on)
             }
-            menu.addItem(pictureItem(state))
+            // What a RAW shows, in the menu itself rather than a submenu, to be found.
+            separate()
+            menu.addItem(.sectionHeader(title: "RAW Files Show"))
+            for shown in RawFilesShow.allCases {
+                add(shown.label, .settings { $0.rawFiles = shown }, on: state.rawFiles == shown)
+            }
         }
         // What every file has.
         separate()
@@ -456,30 +459,6 @@ final class ViewerHeaderView: NSView {
         if state.opensInEditor { add("Edit in Text Editor", .openInEditor) }
         add("Close Viewer", .close, key: "⎋")
         return menu
-    }
-
-    /// Pictures: the background behind them, shared with the Previews view, and what a RAW shows.
-    private func pictureItem(_ state: State) -> NSMenuItem {
-        let item = NSMenuItem(title: "Pictures", action: nil, keyEquivalent: "")
-        let menu = NSMenu()
-        menu.addItem(.sectionHeader(title: "Background Behind Pictures"))
-        for background in PictureBackground.allCases {
-            let entry = ClosureMenuItem(title: background.title) { [weak self] in
-                self?.onAction(.background(background))
-            }
-            entry.state = state.background == background ? .on : .off
-            menu.addItem(entry)
-        }
-        menu.addItem(.sectionHeader(title: "RAW Files Show"))
-        for shown in RawFilesShow.allCases {
-            let entry = ClosureMenuItem(title: shown.label) { [weak self] in
-                self?.onAction(.settings { $0.rawFiles = shown })
-            }
-            entry.state = state.rawFiles == shown ? .on : .off
-            menu.addItem(entry)
-        }
-        item.submenu = menu
-        return item
     }
 
     private func appearanceItem(_ settings: TextViewerSettings) -> NSMenuItem {

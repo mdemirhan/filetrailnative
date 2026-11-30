@@ -328,8 +328,8 @@ public enum SavedViewText {
         switch size {
         case .icons: "icon size"
         case .compactList: "column width"
-        case .previewGrid: "Preview Grid's size, captions and sidecars"
-        case .previewRows: "Preview Rows' size, captions and sidecars"
+        case .previewGrid: "Preview Grid's size, captions, background and sidecars"
+        case .previewRows: "Preview Rows' size, captions, background and sidecars"
         }
     }
 

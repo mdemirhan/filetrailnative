@@ -3,7 +3,7 @@ import AppKit
 import FTFoundation
 
 /// The status bar's options of a preview view, left of its size slider: one small pull-down, whose menu has the view's
-/// captions (what and where) and how it shows sidecars, each under its heading and checked, as the toolbar's view menu
+/// captions (what and where), its background and how it shows sidecars, each under its heading and checked, as the toolbar's view menu
 /// lists them (`PreviewOptionGroup`), and dimmed where it dims them: Sidecar Files over search results alone. Each preview
 /// view has its own (the owner, 2026-11-30), and the button shows those of the view on screen. One button where three
 /// took room the path needs (the owner, 2026-11-30), as what each chose shows already (the captions on the pictures,

@@ -57,14 +57,19 @@ import Testing
         #expect(!RawFilesShow.rawOnly.showsEmbedded && RawFilesShow.rawOnly.rendersRaw)
     }
 
+    // Each preview view's background is the window's at first; one an earlier file saved for the app is both views';
+    // a background the app doesn't know is the window's. Its commands set the look's background and nothing else.
     @Test func theBackgroundBehindPicturesIsTheWindowsAtFirst() throws {
-        #expect(AppPreferences.defaults().pictureBackground == .window)
+        #expect(AppPreferences.defaults().previewLooks.grid.background == .window)
         #expect(PictureBackground.allCases == [.window, .neutralGrey, .black])
         let defaults = AppPreferences.defaults()
         let saved = PreferencesSanitizer.sanitize(.object(["pictureBackground": .string("black")]), defaults: defaults)
-        #expect(saved.pictureBackground == .black)
+        #expect(saved.previewLooks.grid.background == .black && saved.previewLooks.rows.background == .black)
         let odd = PreferencesSanitizer.sanitize(.object(["pictureBackground": .string("pink")]), defaults: defaults)
-        #expect(odd.pictureBackground == .window)
+        #expect(odd.previewLooks.grid.background == .window)
+        var look = PreviewLooks.defaults.grid
+        PreviewLook.apply(.pictureBackgroundNeutralGrey, to: &look)
+        #expect(look == PreviewLook(caption: .name, captionPlace: .under, background: .neutralGrey))
     }
 
     // The viewer's tools have plain letters and ← → as keys, which no other command can have: the list types them.

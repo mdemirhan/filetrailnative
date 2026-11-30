@@ -232,12 +232,13 @@ final class TabViewOptionsSheet: SavedViewSheet {
         })
 
     /// A preview view's options, kept together under its checkbox as a folder's view keeps them: its size on the
-    /// checkbox's row, then lines for the captions (what, then where) and how it shows sidecars, in the order the
-    /// toolbar's view menu and the status bar list them. Each preview view has its own.
+    /// checkbox's row, then lines for the captions (what, then where), the background behind the pictures and how it
+    /// shows sidecars, in the order the toolbar's view menu and the status bar list them. Each preview view has its own.
     private struct PreviewGroup {
         let size: ClosurePopUp
         let caption: ClosurePopUp
         let place: ClosurePopUp
+        let background: ClosurePopUp
         let sidecars: ClosurePopUp
         let row: KeepRow
         let lines: [NSView]
@@ -271,6 +272,14 @@ final class TabViewOptionsSheet: SavedViewSheet {
             look.captionPlace = PreviewCaptionPlace.allCases[index]
             changePane { $0.set(previewLook: look, of: layout) }
         }
+        let background = popUp(
+            PictureBackground.allCases.map(\.title), label: "\(layout.title) Background", id: "previewBackground.\(key)"
+        ) { [weak self] index in
+            guard let self else { return }
+            var look = shownPreviewLooks[layout]
+            look.background = PictureBackground.allCases[index]
+            changePane { $0.set(previewLook: look, of: layout) }
+        }
         let sidecars = popUp(
             SidecarMode.allCases.map(\.title), label: "\(layout.title) Sidecar Files", id: "previewSidecars.\(key)"
         ) { [weak self] index in
@@ -279,9 +288,10 @@ final class TabViewOptionsSheet: SavedViewSheet {
         let kind = ViewSizeKind.previews(layout)
         let row = keepRow(layout.title, size) { [weak self] on in self?.changePane { $0.keep(kind, on) } }
         return PreviewGroup(
-            size: size, caption: caption, place: place, sidecars: sidecars, row: row,
+            size: size, caption: caption, place: place, background: background, sidecars: sidecars, row: row,
             lines: [
                 plainRow("Captions", pair(caption, place), indented: true),
+                plainRow("Background", background, indented: true),
                 plainRow("Sidecar Files", sidecars, indented: true),
             ])
     }
@@ -709,7 +719,8 @@ final class TabViewOptionsSheet: SavedViewSheet {
         columnsNames.textColor = kept ? .labelColor : .secondaryLabelColor
     }
 
-    /// Each preview view's group: its size, captions and sidecars, dimmed with its lines while it isn't kept.
+    /// Each preview view's group: its size, captions, background and sidecars, dimmed with its lines while it isn't
+    /// kept.
     private func refreshPreviews(_ pane: TabViewDraft.Pane) {
         let looks = pane.values.size?.previewLooks ?? .defaults
         shownPreviewLooks = looks
@@ -723,6 +734,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
             let look = looks[layout]
             group.caption.selectItem(at: PreviewCaption.allCases.firstIndex(of: look.caption) ?? 0)
             group.place.selectItem(at: PreviewCaptionPlace.allCases.firstIndex(of: look.captionPlace) ?? 0)
+            group.background.selectItem(at: PictureBackground.allCases.firstIndex(of: look.background) ?? 0)
             let sidecars = pane.values.size?.previewSidecars[layout] ?? .files
             group.sidecars.selectItem(at: SidecarMode.allCases.firstIndex(of: sidecars) ?? 0)
             let kept = pane.sizesKept.contains(kind)

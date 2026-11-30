@@ -134,17 +134,26 @@ public enum PreviewCaptionPlace: String, Codable, CaseIterable, Sendable, Hashab
 public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
     public var caption: PreviewCaption
     public var captionPlace: PreviewCaptionPlace
+    /// What is behind the view's pictures, and behind the viewer's while the pane is in this view (or, in the other
+    /// views, Preview Grid's).
+    public var background: PictureBackground
 
-    public init(caption: PreviewCaption, captionPlace: PreviewCaptionPlace = .under) {
+    public init(
+        caption: PreviewCaption, captionPlace: PreviewCaptionPlace = .under, background: PictureBackground = .window
+    ) {
         self.caption = caption
         self.captionPlace = captionPlace
+        self.background = background
     }
 
-    /// What Captions' `command` makes of `look`; any other command leaves it as it is.
+    /// What a Captions or Background `command` makes of `look`; any other command leaves it as it is.
     public static func apply(_ command: AppCommand, to look: inout PreviewLook) {
         if let caption = PreviewCaption.allCases.first(where: { $0.command == command }) { look.caption = caption }
         if let place = PreviewCaptionPlace.allCases.first(where: { $0.command == command }) {
             look.captionPlace = place
+        }
+        if let background = PictureBackground.allCases.first(where: { $0.command == command }) {
+            look.background = background
         }
     }
 
@@ -153,7 +162,7 @@ public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
         caption == .none ? "no captions" : "\(caption.title.lowercased()) \(captionPlace == .under ? "under" : "over")"
     }
 
-    private enum CodingKeys: String, CodingKey { case caption, captionPlace }
+    private enum CodingKeys: String, CodingKey { case caption, captionPlace, background }
 
     /// Read part by part: one the file doesn't have, or doesn't know, is as Preview Grid's first is. An earlier
     /// file's `layout` is passed over: it names a view now (`ExplorerViewMode.init(saved:layout:)`).
@@ -164,13 +173,33 @@ public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
             (try? container.decode(String.self, forKey: key)).flatMap(Choice.init(rawValue:)) ?? fallback
         }
         let first = PreviewLooks.defaults.grid
-        self.init(caption: read(.caption, first.caption), captionPlace: read(.captionPlace, first.captionPlace))
+        self.init(
+            caption: read(.caption, first.caption), captionPlace: read(.captionPlace, first.captionPlace),
+            background: read(.background, first.background))
     }
 }
 
-/// A preview view's options as its menus list them, group by group: Captions (what they show, then where), then Sidecar
-/// Files, each the view's own. The toolbar's view menu and the status bar's options button both list these, so the two
+/// A preview view's options as its menus list them, group by group: Captions (what they show, then where), Background,
+/// then Sidecar Files, each the view's own. The toolbar's view menu and the status bar's options button both list these, so the two
 /// list the same.
+extension PreviewLooks {
+    /// Both views' looks with `background` behind their pictures.
+    public func withBackground(_ background: PictureBackground) -> PreviewLooks {
+        var looks = self
+        looks.grid.background = background
+        looks.rows.background = background
+        return looks
+    }
+
+    /// These looks with each view's background as `other` has it.
+    public func withBackgrounds(of other: PreviewLooks) -> PreviewLooks {
+        var looks = self
+        looks.grid.background = other.grid.background
+        looks.rows.background = other.rows.background
+        return looks
+    }
+}
+
 public struct PreviewOptionGroup {
     public let heading: String?
     public let choices: [(title: String, command: AppCommand)]
@@ -179,13 +208,15 @@ public struct PreviewOptionGroup {
         [
             PreviewOptionGroup(heading: "Captions", choices: PreviewCaption.allCases.map { ($0.title, $0.command) }),
             PreviewOptionGroup(heading: nil, choices: PreviewCaptionPlace.allCases.map { ($0.title, $0.command) }),
+            PreviewOptionGroup(
+                heading: "Background", choices: PictureBackground.allCases.map { ($0.title, $0.command) }),
             PreviewOptionGroup(heading: "Sidecar Files", choices: SidecarMode.allCases.map { ($0.title, $0.command) }),
         ]
     }
 }
 
-/// What is behind the pictures in the Previews view and the viewer: the window's own background, or a fixed grey or
-/// black to judge a picture against. One setting for the app.
+/// What is behind the pictures in a preview view and the viewer: the window's own background, or a fixed grey or black
+/// to judge a picture against. Each preview view's own, kept with its captions (`PreviewLook`).
 public enum PictureBackground: String, Codable, CaseIterable, Sendable {
     case window, neutralGrey, black
 

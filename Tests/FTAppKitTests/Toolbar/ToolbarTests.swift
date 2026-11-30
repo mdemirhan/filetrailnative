@@ -544,7 +544,8 @@ extension ExplorerWindowlessTests {
             #expect(menu?.items.prefix(5).filter { $0.checked == true }.map(\.title) == ["Preview Rows"])
             let titles = menu?.items.map(\.title) ?? []
             #expect(
-                ["Captions", "Name", "Below", "Sidecar Files", "Fold into Pictures"].allSatisfy(titles.contains),
+                ["Captions", "Name", "Below", "Background", "Neutral Grey", "Sidecar Files", "Fold into Pictures"]
+                    .allSatisfy(titles.contains),
                 "\(titles)")
             #expect(!titles.contains("Layout"))
             // Pressed again, the button closes its menu.
@@ -736,8 +737,8 @@ extension ExplorerWindowlessTests {
             _ = button(tab, .viewOptions)?.accessibilityPerformPress()
             #expect(
                 titles(menu) == [
-                    "Folders First", "Hidden Files", "Folder View", "-", "Background Behind Pictures", "-",
-                    "Info Panel", "Info Row", "-", "Customize Toolbar…",
+                    "Folders First", "Hidden Files", "Folder View", "-", "Info Panel", "Info Row", "-",
+                    "Customize Toolbar…",
                 ])
             #expect(
                 menu?.items.first?.key

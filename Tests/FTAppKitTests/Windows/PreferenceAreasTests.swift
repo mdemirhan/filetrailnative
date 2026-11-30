@@ -35,7 +35,7 @@ import Testing
         #expect(keys(of: .columns) == columns)
         #expect(keys(of: .notifications) == [.notificationsEnabled])
         #expect(keys(of: .clipboardMarks) == [.markClipboardItems])
-        #expect(keys(of: .previews) == [.iconPreviewKindsOff, .pictureBackground, .memoryForSpeed])
+        #expect(keys(of: .previews) == [.iconPreviewKindsOff, .memoryForSpeed])
         #expect(keys(of: .commands) == Set(PreferenceKey.allCases).subtracting(listsOnly))
     }
 

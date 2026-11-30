@@ -659,7 +659,9 @@ extension ExplorerWindowlessTests {
                     ?? []
             }
             let pictureItems = titles()
-            for title in ["Histogram", "Compare", "Rotate Right", "Pictures", "Filmstrip", "Close Viewer"] {
+            for title in [
+                "Histogram", "Compare", "Rotate Right", "RAW Files Show", "RAW Only", "Filmstrip", "Close Viewer",
+            ] {
                 #expect(pictureItems.contains(title), "\(title) in \(pictureItems)")
             }
             for title in ["Save", "Wrap Lines", "Bigger Text", "Appearance", "Edit in Text Editor", "Language"] {
@@ -738,7 +740,9 @@ extension ExplorerWindowlessTests {
             #expect(!strip.isHidden)
         }
 
-        // Background Behind Pictures, shared with the Previews view: the viewer draws it behind the picture.
+        // The viewer draws the background of the pane's preview view behind the picture: from the other views,
+        // Preview Grid's, which View ▸ Background Behind Pictures sets while the file shows. The ⋯ menu has no
+        // background, and lists what a RAW shows in the menu itself.
         @Test func theBackgroundBehindPicturesIsDrawnBehindThePicture() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -749,11 +753,16 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             let stage = viewer.pictures.stage
             #expect(stage.layer?.backgroundColor == nil)
-            tab.updatePreferences { $0.pictureBackground = .black }
+            #expect(tab.canPerform(.pictureBackgroundBlack))
+            tab.perform(.pictureBackgroundBlack)
             #expect(await waitUntil { stage.layer?.backgroundColor == PictureBackground.black.color?.cgColor })
-            tab.updatePreferences { $0.pictureBackground = .neutralGrey }
+            #expect(tab.activePane.content.columnState.previewLooks.grid.background == .black)
+            tab.perform(.pictureBackgroundNeutralGrey)
             #expect(await waitUntil { (stage.layer?.backgroundColor?.components?.first ?? 0) > 0.45 })
-            #expect(menuItem("Pictures", in: viewer)?.submenu?.items.first { $0.title == "Neutral Grey" }?.state == .on)
+            #expect(menuItem("Pictures", in: viewer) == nil && menuItem("Neutral Grey", in: viewer) == nil)
+            for shown in RawFilesShow.allCases {
+                #expect(menuItem(shown.label, in: viewer)?.state == (shown == .embeddedThenRaw ? .on : .off))
+            }
         }
 
         // The navigator shows while the picture is zoomed past the pane, from the picture drawn already, its mark

@@ -1061,16 +1061,16 @@ extension ExplorerWindowlessTests {
                 #expect(FolderViewPopover.settings(for: mode).count == 5)
                 #expect(FolderViewPopover.settings(for: mode).prefix(3) == [.view, .groupBy, .sort])
             }
-            // The same height in every view but the two preview views, whose captions and sidecars have two lines of
-            // their own under the size.
+            // The same height in every view but the two preview views, whose captions, background and sidecars have
+            // lines of their own under the size.
             #expect(heights.count == 1)
             #expect(previews > (heights.first ?? 0))
             await harness.close()
         }
 
-        // In Previews, the size's row has the layout and that layout's size, and lines under it the captions (what,
-        // then where) and how sidecars show: chosen there, they are the folder's view's, unsaved until Save, and
-        // dimmed with the row while the size isn't kept.
+        // In a preview view, the size's row has that view's size, and lines under it the captions (what, then where),
+        // the background and how sidecars show: chosen there, they are the folder's view's, that view's alone, unsaved
+        // until Save, and dimmed with the row while the size isn't kept.
         @Test func previewsHasItsCaptionsAndSidecarsOnLinesOfTheirOwn() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
@@ -1087,6 +1087,12 @@ extension ExplorerWindowlessTests {
             #expect(try popUp("previewCaptionPlace").titleOfSelectedItem == "Below")
             #expect(try popUp("previewSidecars").titleOfSelectedItem == "Show as Files")
             #expect(try popUp("previewSidecars").isEnabled)
+            #expect(try popUp("previewBackground").titleOfSelectedItem == "Window")
+            try SheetInput.choose("Black", in: "folderViewPopover.previewBackground", of: popover.contentView)
+            #expect(pane.shownKeeps.size?.previewLooks.grid.background == .black)
+            #expect(pane.shownKeeps.size?.previewLooks.rows.background == .window)
+            #expect(tab.content.pictureBackground == .black)
+            popover.refresh()
             try SheetInput.choose(
                 "Fold into Pictures", in: "folderViewPopover.previewSidecars", of: popover.contentView)
             #expect(pane.shownKeeps.size?.previewSidecars == PreviewSidecars(grid: .fold, rows: .files))
@@ -1101,7 +1107,9 @@ extension ExplorerWindowlessTests {
             // Not kept: the lines are dimmed with the row.
             pane.setFolderViewKeeps(.size, false)
             popover.refresh()
-            #expect(try !popUp("previewSidecars").isEnabled && !popUp("previewCaptions").isEnabled)
+            #expect(
+                try !popUp("previewSidecars").isEnabled && !popUp("previewCaptions").isEnabled
+                    && !popUp("previewBackground").isEnabled)
             await harness.close()
         }
 

@@ -36,8 +36,6 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var searchIconSizes: DensitySizes
     public var searchPreviewSizes: PreviewSizes
     public var searchPreviewLooks: PreviewLooks
-    /// What is behind the pictures in the Previews view and the viewer.
-    public var pictureBackground: PictureBackground
     /// How each preview view shows a picture's sidecar files, as set last in any pane: as files at first.
     public var previewSidecars: PreviewSidecars
     public var notificationsEnabled: Bool
@@ -135,7 +133,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             previewPointSizes: .defaults, previewLooks: .defaults,
             searchCompactListWidths: .compactListDefaults,
             searchIconSizes: .iconDefaults, searchPreviewSizes: .defaults, searchPreviewLooks: .defaults,
-            pictureBackground: .window, previewSidecars: .defaults,
+            previewSidecars: .defaults,
             notificationsEnabled: true,
             markClipboardItems: true, iconPreviewKindsOff: [],
             autoCalculateFolderSizes: true, folderTreeOpen: true, propertiesOpen: false, detailRowOpen: false,

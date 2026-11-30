@@ -104,7 +104,7 @@ extension ExplorerWindowlessTests {
             let bar = tab.content.contentShell.pathBarRow
             #expect(bar.previewLook == look && !bar.previewOptions.isHidden)
             // Its menu checks the same.
-            #expect(bar.previewOptions.checkedTitles == ["Details", "On Top", "Show as Files"])
+            #expect(bar.previewOptions.checkedTitles == ["Details", "On Top", "Window", "Show as Files"])
 
             tab.perform(.previewCaptionNone)
             #expect(tab.menuState.disabledCommands.contains(.previewCaptionsUnder))
@@ -135,7 +135,7 @@ extension ExplorerWindowlessTests {
             #expect(previews.metrics.caption == .none)
             #expect(onTop()?.isEnabled == false)
             // No sidecars in this folder: Sidecar Files is listed, and can be chosen, as in the toolbar's view menu.
-            #expect(options.headings == ["Captions", "Sidecar Files"])
+            #expect(options.headings == ["Captions", "Background", "Sidecar Files"])
             #expect(options.button.menu?.items.first { $0.title == "Fold into Pictures" }?.isEnabled == true)
             try options.choose("Fold into Pictures")
             #expect(tab.content.columnState.previewSidecars == PreviewSidecars(grid: .fold, rows: .files))
@@ -345,16 +345,18 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // View ▸ Background Behind Pictures: one setting for the app; the pane draws it behind the pictures, and
-        // writes the captions and the group titles light over grey and black.
-        @Test func theBackgroundBehindPicturesIsTheAppsAndLightensTheCaptions() async throws {
+        // View ▸ Background Behind Pictures: each preview view's own, kept by the pane with its captions; the pane
+        // draws it behind the pictures, and writes the captions and the group titles light over grey and black.
+        @Test func theBackgroundBehindPicturesIsEachViewsAndLightensTheCaptions() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviewGrid, files: 6)
             let previews = try #require(probe.pane as? PreviewsViewController)
             #expect(previews.root.layer?.backgroundColor == nil)
             tab.perform(.pictureBackgroundNeutralGrey)
             probe.layout()
-            #expect(tab.preferences.pictureBackground == .neutralGrey)
+            #expect(tab.content.previewLook.background == .neutralGrey)
+            #expect(tab.preferences.previewLooks.grid.background == .neutralGrey)
+            #expect(tab.preferences.previewLooks.rows.background == .window)
             let grey = try #require(previews.root.layer?.backgroundColor.flatMap(NSColor.init(cgColor:)))
             let srgb = try #require(grey.usingColorSpace(.sRGB))
             #expect(abs(srgb.redComponent - 118.0 / 255) < 0.01 && srgb.redComponent == srgb.blueComponent)
@@ -362,6 +364,14 @@ extension ExplorerWindowlessTests {
             #expect(item.caption.textColor?.usingColorSpace(.sRGB)?.whiteComponentLevel ?? 0 > 0.9)
             #expect(previews.groupHeaderLightText && previews.groupHeaderBackground != nil)
             tab.perform(.pictureBackgroundBlack)
+            #expect(
+                previews.root.layer?.backgroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB)?
+                    .redComponent == 0)
+            // Preview Rows has its own, the window's; back in Grid, black again.
+            tab.perform(.viewAsPreviewRows)
+            #expect(previews.root.layer?.backgroundColor == nil && !previews.groupHeaderLightText)
+            #expect(tab.content.previewLook.background == .window && tab.menuState.pictureBackground == .window)
+            tab.perform(.viewAsPreviewGrid)
             #expect(
                 previews.root.layer?.backgroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB)?
                     .redComponent == 0)

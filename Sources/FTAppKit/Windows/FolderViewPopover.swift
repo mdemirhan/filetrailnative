@@ -297,7 +297,7 @@ final class FolderViewPopover {
                         ? FolderViewText.saved(setting, of: view, mode: pane.shownMode, density: density) : nil
                 }
             let row = keepRow(setting, control, pane: pane, kept: keeps, changed: note)
-            // A preview view's captions and sidecars, kept with its size, on lines of their own under it.
+            // A preview view's captions, background and sidecars, kept with its size, on lines of their own under it.
             if setting == .size, let layout = pane.shownMode.previewsLayout, let sizes = current.size {
                 let group = NSStackView(
                     views: [row] + previewLines(sizes, layout, pane: pane, kept: keeps.keeps(.size)))
@@ -373,7 +373,7 @@ final class FolderViewPopover {
     }
 
     /// The settings a view has rows for: always five, so the popover keeps its height as the view changes but for
-    /// the Previews view's two lines under its size (its captions and sidecars). Group By comes before Sort By, as in
+    /// the preview views' three lines under the size (captions, background and sidecars). Group By comes before Sort By, as in
     /// Finder's View Options. The fifth is the List's columns in the List, and the size in the others.
     static func settings(for mode: ExplorerViewMode) -> [FolderViewSetting] {
         [.view, .groupBy, .sort, .foldersFirst, mode == .details ? .columns : .size]
@@ -586,8 +586,8 @@ final class FolderViewPopover {
     static let previewCaptionWidth = 110.0
     static let previewPlaceWidth = 100.0
 
-    /// The lines under a preview view's size, kept with it: its captions (what, then where) and how it shows sidecars,
-    /// their names lined up with the row's title, dimmed while it isn't kept. In the order the toolbar's view menu and
+    /// The lines under a preview view's size, kept with it: its captions (what, then where), the background behind its
+    /// pictures and how it shows sidecars, their names lined up with the row's title, dimmed while it isn't kept. In the order the toolbar's view menu and
     /// the status bar list them.
     private func previewLines(_ sizes: FolderViewSizes, _ layout: PreviewsLayout, pane: BrowserPane, kept: Bool)
         -> [NSView]
@@ -608,6 +608,14 @@ final class FolderViewPopover {
             pane?.setFolderViewValue(.size) { $0.size?.previewLooks[layout].captionPlace = places[index] }
         }
         place.setAccessibilityIdentifier("folderViewPopover.previewCaptionPlace")
+        let backgrounds = PictureBackground.allCases
+        let background = popUp(
+            backgrounds.map(\.title), selected: backgrounds.firstIndex(of: look.background) ?? 0,
+            width: Self.popUpWidth
+        ) { [weak pane] index in
+            pane?.setFolderViewValue(.size) { $0.size?.previewLooks[layout].background = backgrounds[index] }
+        }
+        background.setAccessibilityIdentifier("folderViewPopover.previewBackground")
         let modes = SidecarMode.allCases
         let sidecars = popUp(
             modes.map(\.title), selected: modes.firstIndex(of: sizes.previewSidecars[layout]) ?? 0,
@@ -622,8 +630,12 @@ final class FolderViewPopover {
         caption.isEnabled = kept
         // Where nothing shows, there is no place to choose.
         place.isEnabled = kept && look.caption != .none
+        background.isEnabled = kept
         sidecars.isEnabled = kept
-        return [lineRow("Captions", pair, kept: kept), lineRow("Sidecar Files", sidecars, kept: kept)]
+        return [
+            lineRow("Captions", pair, kept: kept), lineRow("Background", background, kept: kept),
+            lineRow("Sidecar Files", sidecars, kept: kept),
+        ]
     }
 
     /// A line under a setting's row: its name lined up with the checkbox's title, dimmed with it while the setting

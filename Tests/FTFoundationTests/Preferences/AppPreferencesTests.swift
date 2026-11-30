@@ -163,7 +163,7 @@ struct AppPreferencesTests {
         // Every preference key is listed.
         let preferenceKeys = (try? JSONNode.of(AppPreferences.defaults()))?.object ?? [:]
         #expect(Set(preferenceKeys.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 79)
+        #expect(PreferenceKey.allCases.count == 78)
     }
 
     // Every kind shows its previews at first, as in Finder; the kinds turned off are read back known ones only, each
@@ -285,20 +285,27 @@ struct AppPreferencesTests {
     }
 
     // Each preview view's captions are read part by part, one the file doesn't know as it first is; the one Previews
-    // view's of an earlier file are both views', and its layout says which view it was in. The background is the
-    // app's, Window at first.
+    // view's of an earlier file are both views', and its layout says which view it was in. Each view's background is
+    // its own, Window at first; the app's one background of an earlier file becomes both views'.
     @Test func thePreviewsLookAndTheBackgroundAreReadPartByPart() throws {
         let defaults = AppPreferences.defaults()
         #expect(defaults.previewLooks == PreviewLooks.defaults)
         #expect(defaults.previewLooks.rows.caption == PreviewCaption.none)
-        #expect(defaults.pictureBackground == .window)
+        #expect(defaults.previewLooks.grid.background == .window && defaults.previewLooks.rows.background == .window)
         let read = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
                 Data(
                     #"{"previewLook": {"layout": "grid", "caption": "nope", "captionPlace": "over"}, "pictureBackground": "neutralGrey", "searchPreviewLook": 3}"#
                         .utf8)), defaults: .defaults())
-        #expect(read.previewLooks == PreviewLooks(both: PreviewLook(caption: .name, captionPlace: .over)))
-        #expect(read.pictureBackground == .neutralGrey)
+        #expect(
+            read.previewLooks
+                == PreviewLooks(both: PreviewLook(caption: .name, captionPlace: .over, background: .neutralGrey)))
+        let own = PreferencesSanitizer.sanitize(
+            try JSONNode.parse(
+                Data(
+                    #"{"pictureBackground": "black", "previewLooks": {"grid": {"background": "neutralGrey"}, "rows": {"background": "pink"}}}"#
+                        .utf8)), defaults: .defaults())
+        #expect(own.previewLooks.grid.background == .neutralGrey && own.previewLooks.rows.background == .black)
         let rows = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
                 Data(
@@ -308,7 +315,8 @@ struct AppPreferencesTests {
         #expect(rows.previewLooks.rows.caption == .details && rows.previewLooks.grid == PreviewLooks.defaults.grid)
         #expect(rows.previewSidecars == PreviewSidecars(grid: .fold, rows: .files))
         #expect(read.searchPreviewLooks == .defaults)
-        #expect(!PreferenceKey.pictureBackground.isWindowSessionKey && !PreferenceKey.previewLooks.isWindowSessionKey)
+        #expect(!PreferenceKey.previewLooks.isWindowSessionKey)
+        #expect(PreferenceKey.retired.contains("pictureBackground"))
     }
 
     @Test func filesRoundTripWithTheSameJSONKeys() throws {

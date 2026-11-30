@@ -135,7 +135,9 @@ public enum PreferencesSanitizer {
             AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
         }
         sizes.previewSizes = previewSizes(record, "previewSizes", counts: "previewCounts", .defaults)
-        sizes.previewLooks = previewLooks(record, "previewLooks", earlier: "previewLook", .defaults)
+        // A background the file doesn't say is the window's, as before each view had its own.
+        sizes.previewLooks = previewLooks(
+            record, "previewLooks", earlier: "previewLook", PreviewLooks.defaults.withBackgrounds(of: own.previewLooks))
         sizes.detailColumns = detailColumns(record["detailColumns"], sizes.detailColumns)
         if record["detailColumnOrder"] != nil {
             sizes.detailColumnOrder = AppPreferenceLimits.normalizeDetailColumnOrder(record["detailColumnOrder"])
@@ -340,7 +342,8 @@ public enum PreferencesSanitizer {
         guard let record = value?.object else { return fallback }
         return PreviewLook(
             caption: choice(record, "caption", fallback.caption),
-            captionPlace: choice(record, "captionPlace", fallback.captionPlace))
+            captionPlace: choice(record, "captionPlace", fallback.captionPlace),
+            background: choice(record, "background", fallback.background))
     }
 
     /// Each preview view's captions under `key` (`grid`, `rows`), or the one Previews view's of an earlier file under
@@ -405,7 +408,10 @@ public enum PreferencesSanitizer {
             iconSizes: densitySizes(record["iconSizes"], defaults.iconSizes) { AppPreferenceLimits.clampIconSize($0) },
             previewPointSizes: previewSizes(
                 record, "previewPointSizes", counts: "previewCounts", defaults.previewPointSizes),
-            previewLooks: previewLooks(record, "previewLooks", earlier: "previewLook", defaults.previewLooks),
+            // The app's one background of an earlier file becomes both preview views'.
+            previewLooks: previewLooks(
+                record, "previewLooks", earlier: "previewLook",
+                defaults.previewLooks.withBackground(choice(record, "pictureBackground", PictureBackground.window))),
             searchCompactListWidths: densitySizes(record["searchCompactListWidths"], defaults.searchCompactListWidths) {
                 AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
             },
@@ -416,7 +422,6 @@ public enum PreferencesSanitizer {
                 record, "searchPreviewSizes", counts: "searchPreviewCounts", defaults.searchPreviewSizes),
             searchPreviewLooks: previewLooks(
                 record, "searchPreviewLooks", earlier: "searchPreviewLook", defaults.searchPreviewLooks),
-            pictureBackground: choice(record, "pictureBackground", defaults.pictureBackground),
             previewSidecars: previewSidecars(record, defaults.previewSidecars),
             notificationsEnabled: bool(record, "notificationsEnabled", defaults.notificationsEnabled),
             markClipboardItems: bool(record, "markClipboardItems", defaults.markClipboardItems),
