@@ -160,7 +160,7 @@ protocol ContentPaneHost: AnyObject {
     /// What the clipboard holds of an item, for its mark (the Icons view's badge); nil while the clipboard does not
     /// hold it or marks are off.
     func clipboardMark(for path: String) -> ContentClipboardMark?
-    /// The mark of a picture whose sidecars are folded into it ("XMP"); nil for any other item.
+    /// The mark of a picture whose sidecars are folded into it ("XMP"), in the Previews view; nil for any other item.
     func sidecarMark(for key: DiskPath) -> String?
     /// What a drop on the row of `path` would do, while a drag is over it.
     func dropState(for path: String) -> DropTargetState?

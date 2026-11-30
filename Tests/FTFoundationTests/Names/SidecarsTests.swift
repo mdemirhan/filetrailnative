@@ -143,4 +143,57 @@ struct SidecarsTests {
         #expect(summary(2, sidecars: 1) == "\u{201C}IMG_1.ARW\u{201D} with its sidecar")
         #expect(summary(3, sidecars: 0) == "\u{201C}IMG_1.ARW\u{201D} and 2 more")
     }
+
+    // MARK: Kept with the Previews view's size
+
+    // A folder's view keeps how sidecars show with the Previews view's size, layout and captions; written only when
+    // folded, so a view saved before reads as showing them as files.
+    @Test func aFoldersViewKeepsTheSidecarsWithThePreviewsSize() throws {
+        var size = FolderViewSizes(
+            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .previewSizeDefaults)
+        #expect(size.sidecars == .files)
+        let plain = try JSONEncoder().encode(size)
+        #expect(!String(decoding: plain, as: UTF8.self).contains("sidecars"))
+        size.sidecars = .fold
+        let folded = try JSONEncoder().encode(size)
+        #expect(String(decoding: folded, as: UTF8.self).contains(#""sidecars":"fold""#))
+        #expect(try JSONDecoder().decode(FolderViewSizes.self, from: folded) == size)
+        let unknown = Data(#"{"sidecars":"stacked"}"#.utf8)
+        #expect(try JSONDecoder().decode(FolderViewSizes.self, from: unknown).sidecars == .files)
+    }
+
+    // A tab view keeps it with the Previews view's size, and only with it; applied, it takes the pane's place.
+    @Test func aTabViewKeepsTheSidecarsWithThePreviewsSize() throws {
+        var sizes = FolderViewSizes(
+            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .previewSizeDefaults)
+        sizes.sidecars = .fold
+        #expect(ViewSizesKeeps(sizes, only: [.previews]).sidecars == .fold)
+        #expect(ViewSizesKeeps(sizes, only: [.icons]).sidecars == nil)
+        var keeps = ViewSizesKeeps(previewSizes: .previewSizeDefaults)
+        #expect(keeps.sidecars == .files)
+        keeps.sidecars = .fold
+        var shown = sizes
+        shown.sidecars = .files
+        #expect(keeps.applied(to: shown).sidecars == .fold)
+        #expect(ViewSizesKeeps(iconSizes: .iconDefaults).applied(to: shown).sidecars == .files)
+        let written = try JSONEncoder().encode(keeps)
+        #expect(try JSONDecoder().decode(ViewSizesKeeps.self, from: written) == keeps)
+        let iconsOnly = try JSONEncoder().encode(ViewSizesKeeps(sizes, only: [.icons]))
+        #expect(!String(decoding: iconsOnly, as: UTF8.self).contains("sidecars"))
+        keeps.previewSizes = nil
+        #expect(keeps.sidecars == nil)
+    }
+
+    // View > Sidecar Files is the Previews view's: dimmed in the other views, as its layout and captions are, and over
+    // search results.
+    @Test func theMenusChoiceIsThePreviewsViewsOwn() {
+        var context = CommandAvailabilityContext()
+        context.previewsShown = false
+        #expect(!CommandAvailability.canRun(.sidecarsFolded, context))
+        #expect(!CommandAvailability.canRun(.sidecarsAsFiles, context))
+        context.previewsShown = true
+        #expect(CommandAvailability.canRun(.sidecarsFolded, context))
+        #expect(CommandAvailability.canRun(.sidecarsAsFiles, context))
+        #expect(!CommandAvailability.canRun(.sidecarsFolded, CommandAvailabilityContext(isSearchMode: true)))
+    }
 }

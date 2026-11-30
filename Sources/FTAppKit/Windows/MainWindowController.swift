@@ -1566,9 +1566,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             }
             if let self { self.group?.tabChanged(self) }
         }
-        // How sidecars show is the pane's, and the app's as set last, as its sizes are.
+        // How sidecars show is a Previews option, kept with its layout and captions: the pane's, and the app's as set
+        // last, or a folder's view's that keeps the size.
         content.onSidecarModeChanged = { [weak self, weak pane] mode in
-            pane?.changeOwnSettings { $0.sidecars = mode }
+            guard let pane else { return }
+            if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
+                pane.changeShownFolderView { $0.size?.sidecars = mode }
+            } else {
+                pane.changeOwnSettings { $0.sidecars = mode }
+            }
             if let self {
                 self.group?.tabChanged(self)
                 self.commandsChanged()

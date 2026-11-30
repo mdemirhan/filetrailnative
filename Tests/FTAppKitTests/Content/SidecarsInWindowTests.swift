@@ -1,5 +1,6 @@
-// Sidecar files shown as files or folded into their pictures: the views, the viewer's steps, the mark, the status bar's
-// toggle and View ▸ Sidecar Files, kept as the pane's, and every write carrying a picture's sidecars while folded
+// Sidecar files shown as files or folded into their pictures in the Previews view: the views, the viewer's steps, the
+// mark, the status bar's toggle and View ▸ Sidecar Files, kept as the pane's, a folder's view's and a tab view's, and
+// every write carrying a picture's sidecars while the Previews view folds them
 import AppKit
 import FTFileSystem
 import FTFoundation
@@ -32,66 +33,101 @@ extension ExplorerWindowlessTests {
 
         private static let sidecars: Set<String> = ["IMG_0001.xmp", "IMG_0002.JPG.xmp", "IMG_0003.xmp"]
 
+        private static let folded = [
+            "IMG_0001.JPG", "IMG_0002.JPG", "IMG_0003.ARW", "IMG_0003.JPG", "IMG_0004.JPG", "notes.txt", "orphan.xmp",
+        ]
+
         private func checked(_ tab: MainWindowController, _ command: AppCommand) -> Bool? {
             ApplicationMenu.itemStates(tab.menuState, window: .init(explorerFocused: true))
                 .first { $0.id == command.rawValue }?.checked
         }
 
+        private func show(_ tab: MainWindowController, _ view: AppCommand, _ mode: ExplorerViewMode) async {
+            tab.perform(view)
+            #expect(await waitUntil { tab.content.mode == mode })
+        }
+
+        /// The Previews view, its sidecars folded.
         private func fold(_ window: WritingWindow) async {
+            await show(window.tab, .viewAsPreviews, .previews)
             window.tab.perform(.sidecarsFolded)
             #expect(await waitUntil { window.tab.content.entries.count == 7 })
         }
 
-        // Show as Files at first: every sidecar is an item, the status bar offers the choice, and the menu checks it.
+        /// The same listing, not read again: the same array the folder's read gave.
+        private func sameListing(_ left: [DirectoryEntry], _ right: [DirectoryEntry]) -> Bool {
+            left.count == right.count
+                && left.withUnsafeBufferPointer { kept in
+                    right.withUnsafeBufferPointer { kept.baseAddress == $0.baseAddress }
+                }
+        }
+
+        // Show as Files at first: every sidecar is an item, the status bar offers the choice in Previews only, and the
+        // menu checks it.
         @Test func sidecarsShowAsFilesAtFirst() async throws {
             let window = try await open()
             let tab = window.tab
             #expect(tab.preferences.sidecars == .files)
+            await show(tab, .viewAsPreviews, .previews)
             #expect(Set(names(tab)).isSuperset(of: Self.sidecars))
             #expect(checked(tab, .sidecarsAsFiles) == true && checked(tab, .sidecarsFolded) == false)
             let bar = tab.content.contentShell.pathBarRow
             #expect(bar.sidecarMode == .files && !bar.sidecarControl.isHidden)
             #expect(bar.sidecarControl.segments.selectedSegment == 0)
-            #expect(tab.content.contentShell.pathBarRow.status.stringValue == "10 items")
+            #expect(bar.status.stringValue == "10 items")
             #expect(
                 tab.content.sidecarMark(for: DiskPath(window.folder.appendingPathComponent("IMG_0001.JPG").path)) == nil
             )
+            // The other views have no toggle.
+            await show(tab, .viewAsDetails, .details)
+            #expect(bar.sidecarMode == nil && bar.sidecarControl.isHidden)
             await window.close()
         }
 
-        // Folded, the sidecars leave every view and the viewer's steps; the orphan stays; the pictures carry the mark,
-        // and the status bar counts them.
-        @Test func foldedSidecarsLeaveEveryViewAndTheViewersSteps() async throws {
+        // Folded in Previews, the sidecars leave it and the viewer's steps; the orphan stays; the pictures carry the
+        // mark, and the status bar counts them. The other views show every sidecar as a file, the pane's choice kept,
+        // without reading the folder again; back in Previews they fold again.
+        @Test func onlyThePreviewsViewFoldsAndTheOthersShowSidecarsAsFiles() async throws {
             let window = try await open()
             let tab = window.tab
             await fold(window)
-            let expected = [
-                "IMG_0001.JPG", "IMG_0002.JPG", "IMG_0003.ARW", "IMG_0003.JPG", "IMG_0004.JPG", "notes.txt",
-                "orphan.xmp",
-            ]
-            let views: [(AppCommand, ExplorerViewMode)] = [
-                (.viewAsIcons, .icons), (.viewAsList, .list), (.viewAsPreviews, .previews), (.viewAsDetails, .details),
-            ]
-            for (view, mode) in views {
-                tab.perform(view)
-                #expect(await waitUntil { tab.content.mode == mode })
-                #expect(names(tab) == expected, "\(view)")
-            }
-            #expect(tab.content.contentShell.pathBarRow.status.stringValue == "7 items · 4 with sidecars")
+            let bar = tab.content.contentShell.pathBarRow
+            #expect(names(tab) == Self.folded)
+            #expect(bar.status.stringValue == "7 items · 4 with sidecars")
             #expect(checked(tab, .sidecarsFolded) == true && checked(tab, .sidecarsAsFiles) == false)
-            #expect(tab.content.contentShell.pathBarRow.sidecarControl.segments.selectedSegment == 1)
-            // The viewer steps through the files shown.
-            let steps = tab.viewableFiles(of: tab.activePane).map { NodePath.basename($0) }.sorted()
-            #expect(steps == expected)
-            // The mark: the first sidecar's extension; the shared one marks both of its pictures.
+            #expect(bar.sidecarControl.segments.selectedSegment == 1 && !bar.sidecarControl.isHidden)
+            #expect(!tab.menuState.disabledCommands.contains(.sidecarsFolded))
+            let read = tab.content.listedWhole
             func mark(_ name: String) -> String? {
                 tab.content.sidecarMark(for: DiskPath(window.folder.appendingPathComponent(name).path))
             }
             #expect(mark("IMG_0001.JPG") == "XMP" && mark("IMG_0002.JPG") == "XMP")
             #expect(mark("IMG_0003.ARW") == "XMP" && mark("IMG_0003.JPG") == "XMP")
             #expect(mark("IMG_0004.JPG") == nil && mark("notes.txt") == nil && mark("orphan.xmp") == nil)
+            let views: [(AppCommand, ExplorerViewMode)] = [
+                (.viewAsIcons, .icons), (.viewAsList, .list), (.viewAsDetails, .details),
+            ]
+            for (view, mode) in views {
+                await show(tab, view, mode)
+                #expect(names(tab).count == 10 && Set(names(tab)).isSuperset(of: Self.sidecars), "\(view)")
+                #expect(tab.content.columnState.sidecars == .fold, "\(view)")
+                #expect(bar.sidecarMode == nil && bar.sidecarControl.isHidden, "\(view)")
+                #expect(bar.status.stringValue == "10 items", "\(view)")
+                #expect(mark("IMG_0001.JPG") == nil, "\(view)")
+                // View ▸ Sidecar Files is dimmed, as View ▸ Layout is, and still checks the pane's choice.
+                #expect(
+                    Set(tab.menuState.disabledCommands).isSuperset(of: [.sidecarsFolded, .sidecarsAsFiles]), "\(view)")
+                #expect(tab.menuState.disabledCommands.contains(.previewLayoutRows), "\(view)")
+                #expect(checked(tab, .sidecarsFolded) == true, "\(view)")
+                #expect(sameListing(tab.content.listedWhole, read), "\(view)")
+            }
+            await show(tab, .viewAsPreviews, .previews)
+            #expect(names(tab) == Self.folded)
+            #expect(bar.sidecarMode == .fold && !bar.sidecarControl.isHidden)
+            #expect(bar.status.stringValue == "7 items · 4 with sidecars")
+            #expect(sameListing(tab.content.listedWhole, read))
             // Back to files from the status bar: they come back.
-            let control = tab.content.contentShell.pathBarRow.sidecarControl.segments
+            let control = bar.sidecarControl.segments
             control.selectedSegment = 0
             control.sendAction(control.action, to: control.target)
             #expect(await waitUntil { tab.content.entries.count == 10 })
@@ -100,12 +136,40 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
-        // The mark is drawn on the picture in Previews and in the Icons view, at its bottom right.
-        @Test func theMarkIsDrawnOnThePicture() async throws {
+        // A sidecar selected in the List leaves the selection as Previews folds it away; its picture stays selected.
+        @Test func aSidecarSelectedElsewhereLeavesTheSelectionInPreviews() async throws {
             let window = try await open()
             let tab = window.tab
             await fold(window)
-            tab.perform(.viewAsPreviews)
+            await show(tab, .viewAsDetails, .details)
+            window.select(["IMG_0001.JPG", "IMG_0001.xmp"])
+            #expect(tab.content.selection.paths.count == 2)
+            await show(tab, .viewAsPreviews, .previews)
+            #expect(tab.content.selection.paths.map { NodePath.basename($0) } == ["IMG_0001.JPG"])
+            await window.close()
+        }
+
+        // The viewer steps through the files the pane shows: without the sidecars from Previews folded, with them from
+        // the List, whatever the pane's choice.
+        @Test func theViewerStepsOverSidecarsOnlyFromPreviewsFolded() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            func steps() -> [String] { tab.viewableFiles(of: tab.activePane).map { NodePath.basename($0) }.sorted() }
+            #expect(steps() == Self.folded)
+            await show(tab, .viewAsDetails, .details)
+            #expect(steps().count == 10 && Set(steps()).isSuperset(of: Self.sidecars))
+            await show(tab, .viewAsPreviews, .previews)
+            #expect(steps() == Self.folded)
+            await window.close()
+        }
+
+        // The mark is drawn on the picture in Previews, at its bottom right; the Icons view shows the sidecars as items
+        // and marks nothing.
+        @Test func theMarkIsDrawnOnThePictureInPreviews() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
             let probe = GridProbe(tab: tab)
             #expect(await waitUntil { probe.pane is PreviewsViewController })
             window.harness.layout(tab)
@@ -113,13 +177,14 @@ extension ExplorerWindowlessTests {
             let item = try #require(probe.previewItems["IMG_0001.JPG"])
             #expect(!item.sidecarMark.isHidden && item.sidecarMark.stringValue == "XMP")
             #expect(probe.previewItems["IMG_0004.JPG"]?.sidecarMark.isHidden == true)
-            tab.perform(.viewAsIcons)
+            await show(tab, .viewAsIcons, .icons)
             #expect(await waitUntil { probe.pane is IconViewController && !(probe.pane is PreviewsViewController) })
             window.harness.layout(tab)
             probe.layout()
-            let icon = try #require(probe.iconItems["IMG_0001.JPG"])
-            #expect(icon.sidecarMark.superview != nil && icon.sidecarMark.stringValue == "XMP")
-            #expect(probe.iconItems["IMG_0004.JPG"]?.sidecarMark.superview == nil)
+            #expect(probe.iconItems["IMG_0001.xmp"] != nil)
+            #expect(
+                tab.content.sidecarMark(for: DiskPath(window.folder.appendingPathComponent("IMG_0001.JPG").path)) == nil
+            )
             await window.close()
         }
 
@@ -136,7 +201,8 @@ extension ExplorerWindowlessTests {
             tab.activePane.content.sidecarModeChanged(.files)
             #expect(tab.activePane.viewSizes?.sidecars == .files)
             #expect(other.content.columnState.sidecars == .fold)
-            #expect(other.content.entries.count == 7)
+            other.setMode(.previews)
+            #expect(await waitUntil { other.content.entries.count == 7 })
             await window.close()
         }
 
@@ -150,9 +216,78 @@ extension ExplorerWindowlessTests {
             let restored = try await again.openWhatWasKept()
             #expect(await waitUntil { restored.content.loadState == .loaded && !restored.content.listedWhole.isEmpty })
             #expect(restored.content.columnState.sidecars == .fold)
+            #expect(restored.content.mode == .previews)
             #expect(await waitUntil { restored.content.entries.count == 7 })
             for each in again.windows.allTabs { each.window?.close() }
             await settle()
+            await window.close()
+        }
+
+        // A folder's view that keeps the size keeps the choice with the Previews view's layout and captions: changed on
+        // screen until Update, saved with it, and shown again in that folder alone.
+        @Test func aFoldersViewKeepsTheChoiceWithTheSize() async throws {
+            let window = try await open()
+            let tab = window.tab
+            let pane = tab.activePane
+            await show(tab, .viewAsPreviews, .previews)
+            tab.perform(.rememberFolderView)
+            let shoot = pane.folderPath
+            #expect(pane.folderViews.views.own(shoot)?.keeps.size?.sidecars == .files)
+            tab.perform(.sidecarsFolded)
+            #expect(await waitUntil { tab.content.entries.count == 7 })
+            #expect(pane.shownFolderView?.unsaved == [.size])
+            // The pane and the app carry nothing of it.
+            #expect(pane.viewSizes?.sidecars != .fold && tab.preferences.sidecars == .files)
+            tab.perform(.updateFolderView)
+            #expect(pane.folderViews.views.own(shoot)?.keeps.size?.sidecars == .fold)
+            #expect(pane.shownFolderView?.hasUnsavedChanges == false)
+            // Elsewhere the pane's own choice shows; back in the folder, its view's.
+            await tab.navigate(to: NodePath.dirname(shoot))
+            #expect(await waitUntil { !tab.isNavigating })
+            #expect(tab.content.columnState.sidecars == .files)
+            await tab.navigate(to: shoot)
+            #expect(await waitUntil { !tab.isNavigating && tab.content.entries.count == 7 })
+            #expect(tab.content.columnState.sidecars == .fold && tab.content.mode == .previews)
+            await window.close()
+        }
+
+        // Folded before the folder keeps its own view: the view takes the choice, and the pane and the app go back to
+        // what they had as the pane came in.
+        @Test func aViewRememberedWhileFoldedTakesTheChoice() async throws {
+            let window = try await open()
+            let tab = window.tab
+            let pane = tab.activePane
+            await fold(window)
+            #expect(tab.preferences.sidecars == .fold)
+            tab.perform(.rememberFolderView)
+            #expect(pane.folderViews.views.own(pane.folderPath)?.keeps.size?.sidecars == .fold)
+            #expect(tab.preferences.sidecars == .files)
+            #expect(tab.content.columnState.sidecars == .fold && tab.content.entries.count == 7)
+            await window.close()
+        }
+
+        // A tab view keeps the choice with the Previews view's size: Tab View Options starts from what the pane shows,
+        // and applied, the tab view's choice is the pane's.
+        @Test func aTabViewKeepsTheChoiceWithThePreviewsSize() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            let draft = TabViewDraft(tab: tab.tabViewState, columnWidth: tab.workspace.paneColumnWidth)
+            #expect(draft.active.values.size?.sidecars == .fold)
+            var pane = draft.active
+            pane.keep(.previews, true)
+            #expect(pane.keeps.sizes?.sidecars == .fold)
+            var icons = draft.active
+            icons.keep(.icons, true)
+            #expect(icons.keeps.sizes?.sidecars == nil)
+            tab.content.sidecarModeChanged(.files)
+            #expect(await waitUntil { tab.content.entries.count == 10 })
+            tab.updatePreferences {
+                $0.tabViews = [TabView(id: "s", name: "Shoot", keeps: TabViewKeeps(pane: pane.keeps))]
+            }
+            tab.applyTabView(id: "s")
+            #expect(await waitUntil { tab.content.columnState.sidecars == .fold && tab.content.entries.count == 7 })
+            #expect(tab.activePane.viewSizes?.sidecars == .fold)
             await window.close()
         }
 
@@ -206,6 +341,8 @@ extension ExplorerWindowlessTests {
             let window = try await open()
             let tab = window.tab
             await fold(window)
+            // The rename field goes where the caption is drawn: the Previews view is laid out first.
+            window.harness.layout(tab)
             let picture = path(window, "IMG_0002.JPG")
             tab.content.select(paths: [picture])
             tab.content.beginRename(path: picture)
@@ -273,6 +410,27 @@ extension ExplorerWindowlessTests {
             tab.perform(.trashSelection)
             #expect(await waitUntil { !window.exists("IMG_0002.JPG.xmp") })
             #expect(window.exists("IMG_0002.JPG"))
+            await window.close()
+        }
+
+        // The pane's choice is to fold, but it shows the List: a write from it carries nothing, as the files it acts on
+        // are those it shows.
+        @Test func aWriteFromAnotherViewCarriesNothing() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            await show(tab, .viewAsDetails, .details)
+            let alpha = window.harness.folder.appending("Alpha").path
+            let actions = try #require(tab.writeActions)
+            _ = await actions.copyTo([path(window, "IMG_0001.JPG")], destination: alpha)
+            #expect(await waitUntil { FileManager.default.fileExists(atPath: alpha + "/IMG_0001.JPG") })
+            #expect(await waitUntil { !tab.isWriteLocked })
+            #expect(!FileManager.default.fileExists(atPath: alpha + "/IMG_0001.xmp"))
+            window.select(["IMG_0003.ARW", "IMG_0003.JPG"])
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { !window.exists("IMG_0003.ARW") && !window.exists("IMG_0003.JPG") })
+            #expect(await waitUntil { !tab.isWriteLocked })
+            #expect(window.exists("IMG_0003.xmp"))
             await window.close()
         }
     }

@@ -401,10 +401,27 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     func setMode(_ newMode: ExplorerViewMode) {
         guard newMode != mode || pane == nil else { return }
+        let foldedBefore = foldsSidecars
         mode = newMode
+        // Only the Previews view folds sidecars: the folder's items are taken again from the listing as it was read,
+        // with or without them, before the new view draws them.
+        let refolds = foldsSidecars != foldedBefore && canRefold
+        let previousPaths = entryPaths
+        if refolds {
+            listed = foldedListing
+            rowsCache = nil
+            reorder()
+        }
         installPane()
         // The new view starts at the top and then brings the selection's lead into view.
         reloadPane(scrollToTop: true)
+        if refolds {
+            // A sidecar selected in another view leaves the selection as Previews folds it away.
+            resanitizeSelection(previousPaths: previousPaths)
+            closeRenameIfItemLeft()
+            refreshState()
+            updateStatus()
+        }
         pane?.syncSelection()
         if let focus = pane?.focusView, view.window?.firstResponder == nil || hadKeyboard {
             view.window?.makeFirstResponder(focus)
@@ -2008,7 +2025,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let slider = bar.sizeSlider
         let density = columnState.density
         bar.previewLook = mode == .previews ? columnState.previewLook : nil
-        bar.sidecarMode = hasSidecars ? columnState.sidecars : nil
+        bar.sidecarMode = offersSidecarChoice ? columnState.sidecars : nil
         switch mode {
         case .icons:
             let range = AppPreferenceLimits.iconSizeRange
@@ -2066,11 +2083,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The columns and the density, from the preferences.
     func setColumns(_ state: ListColumnState) {
         guard state != columnState else { return }
-        let refolds = state.sidecars != columnState.sidecars
+        let foldedBefore = foldsSidecars
         columnState = state
         pane?.columnsChanged()
         syncSizeSlider()
-        if refolds { refold() }
+        if foldsSidecars != foldedBefore { refold() }
     }
 
     // MARK: Details of the rows on screen
@@ -2377,8 +2394,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 selectedCount: selection.paths.count,
                 size: size, withSidecars: foldsSidecars ? sidecars.pictureCount : 0)
         }
-        // The status bar offers the choice of how sidecars show only in a folder that has some.
-        shell.pathBarRow.sidecarMode = hasSidecars ? columnState.sidecars : nil
+        // The status bar offers the choice of how sidecars show only in the Previews view of a folder that has some.
+        shell.pathBarRow.sidecarMode = offersSidecarChoice ? columnState.sidecars : nil
         shell.pathBarRow.needsLayout = true
         onDetailsChanged?()
     }
@@ -2387,17 +2404,30 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 // MARK: Sidecars
 
 extension ContentPaneController {
-    /// Whether the pane folds sidecars into their pictures now: View ▸ Sidecar Files says so, and a folder shows.
-    var foldsSidecars: Bool { columnState.sidecars == .fold && searchDisplay == nil }
+    /// Whether the pane folds sidecars into their pictures now: View ▸ Sidecar Files says so, the pane shows the
+    /// Previews view, and of a folder. The other views are about files, and show every sidecar as one, whatever the
+    /// pane's choice, which is kept for Previews.
+    var foldsSidecars: Bool { foldsInView && searchDisplay == nil }
+
+    /// The pane's choice is to fold, and its view is Previews, the only one that folds.
+    private var foldsInView: Bool { columnState.sidecars == .fold && mode == .previews }
 
     /// The folder's items as the pane shows them: without their sidecars while it folds them.
     fileprivate var foldedListing: [DirectoryEntry] {
-        columnState.sidecars == .fold && !sidecars.isEmpty ? sidecars.folded : listedWhole
+        foldsInView && !sidecars.isEmpty ? sidecars.folded : listedWhole
     }
 
-    /// Whether the folder on screen has any picture with a sidecar, as files or folded: the status bar offers the
-    /// choice only there.
+    /// Whether the folder on screen has any picture with a sidecar, as files or folded.
     var hasSidecars: Bool { searchDisplay == nil && !sidecars.isEmpty }
+
+    /// The status bar offers the choice of how sidecars show in the Previews view of a folder that has some, beside
+    /// its layout and captions, and nowhere else.
+    var offersSidecarChoice: Bool { hasSidecars && mode == .previews }
+
+    /// A folder's listing, read, with sidecars in it: what shows can be taken again from it with or without them.
+    private var canRefold: Bool {
+        searchDisplay == nil && !folderPath.isEmpty && !sidecars.isEmpty && loadState == .loaded
+    }
 
     /// The mark on a picture whose sidecars are folded into it: the first one's extension in capitals ("XMP"); nil for
     /// any other item, and while sidecars show as files.
@@ -2413,19 +2443,21 @@ extension ContentPaneController {
         return sidecars.carried(with: paths, onlyWhenAllGo: onlyWhenAllGo)
     }
 
-    /// View ▸ Sidecar Files or the status bar's toggle chose how the pane shows sidecars: the folder's items are shown
-    /// again with or without them, the selection and the scroll kept, and the pane keeps the choice.
+    /// View ▸ Sidecar Files or the status bar's toggle chose how the pane shows sidecars: in the Previews view the
+    /// folder's items are shown again with or without them, the selection and the scroll kept, and the pane keeps the
+    /// choice.
     func sidecarModeChanged(_ mode: SidecarMode) {
         guard mode != columnState.sidecars else { return }
+        let foldedBefore = foldsSidecars
         columnState.sidecars = mode
-        refold()
+        if foldsSidecars != foldedBefore { refold() }
         syncSizeSlider()
         onSidecarModeChanged?(mode)
     }
 
     /// The items shown again from the folder's whole listing, with or without its sidecars as the pane shows them now.
-    func refold() {
-        guard searchDisplay == nil, !folderPath.isEmpty, !sidecars.isEmpty, loadState == .loaded else { return }
+    private func refold() {
+        guard canRefold else { return }
         show(
             folder: folderPath, entries: listedWhole, sidecars: sidecars, selecting: nil, keepingScroll: true,
             changedPaths: [])

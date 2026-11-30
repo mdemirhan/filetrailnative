@@ -714,7 +714,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -1011,6 +1015,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -2157,7 +2162,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -2454,6 +2463,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -3211,7 +3221,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -3508,6 +3522,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -4319,7 +4334,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -4603,6 +4622,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -5377,7 +5397,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -5674,6 +5698,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -6614,7 +6639,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [{"shortcuts": [], "topic": "files", "rows": [["Copying and moving", "Drag"]]}],
@@ -6807,6 +6836,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -7522,7 +7552,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -7810,6 +7844,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -8596,7 +8631,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -8893,6 +8932,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -9729,7 +9769,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -10025,6 +10069,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -10779,7 +10824,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -11076,6 +11125,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -11897,7 +11947,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -12193,6 +12247,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -13014,7 +13069,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -13301,6 +13360,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -14104,7 +14164,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -14401,6 +14465,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -15217,7 +15282,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -15496,6 +15565,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],
@@ -16627,7 +16697,11 @@
             {
               "shortcuts": [],
               "topic": "views",
-              "rows": [["The list", "Icon size and column width"], ["The list", "Hidden files"]]
+              "rows": [
+                ["The list", "Icon size and column width"],
+                ["The list", "Hidden files"],
+                ["The list", "Sidecar files"]
+              ]
             }
           ],
           [
@@ -16918,6 +16992,7 @@
                 ["The list", "Folder views"],
                 ["The list", "Sort"],
                 ["The list", "Groups"],
+                ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Info row"],

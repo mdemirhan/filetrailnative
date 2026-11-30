@@ -261,9 +261,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
     let iconView = IconPictureView()
     let thumbnail = IconThumbnailView()
     let badge = ClipboardBadgeView()
-    /// The sidecars folded into the picture, at the bottom right of what is drawn: "XMP", drawn as the Previews view
-    /// draws a picture's format. In the item only while it shows.
-    let sidecarMark = PreviewBadgeLabel()
     let label = IconNameLabel()
     let pill = GridMarkerView(id: "icons.item.pill")
     /// Marks the item a drag would drop into, for automation.
@@ -291,8 +288,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         label.setAccessibilityIdentifier("icons.item.name")
         badge.setAccessibilityIdentifier("icons.item.badge")
         badge.isHidden = true
-        sidecarMark.setAccessibilityIdentifier("icons.item.sidecars")
-        sidecarMark.isHidden = true
         thumbnail.isHidden = true
         pill.source = label
         dropMarker.source = label
@@ -506,16 +501,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
             badge.isHidden = true
             badge.removeFromSuperview()
         }
-        if let mark = host.sidecarMark(for: key) {
-            sidecarMark.stringValue = mark
-            sidecarMark.toolTip = "Has a \(mark) sidecar, which goes with it when it is copied, moved or renamed"
-            sidecarMark.isHidden = false
-            if sidecarMark.superview == nil { root.addSubview(sidecarMark, positioned: .above, relativeTo: tile) }
-            placeSidecarMark()
-        } else if sidecarMark.superview != nil {
-            sidecarMark.isHidden = true
-            sidecarMark.removeFromSuperview()
-        }
         let tagColors = host.tagColors(for: entry)
         label.tagDots.toolTip = ListCellText.tags(host.tags(for: entry)).tooltip
         if label.tagDots.colors != tagColors {
@@ -569,23 +554,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         // The badge sits on the tile's top right corner, reaching past it by the offset.
         badge.frame = NSRect(
             x: tileFrame.maxX - offset - badgeSize, y: tileFrame.y + offset, width: badgeSize, height: badgeSize)
-        placeSidecarMark()
-    }
-
-    /// The sidecars' mark at the bottom right of the preview, or of the icon where there is none; left off an icon too
-    /// small to carry it.
-    private func placeSidecarMark() {
-        guard sidecarMark.superview != nil else { return }
-        let picture = hasThumbnail && !thumbnail.isHidden ? thumbnail.frame : iconView.frame
-        let drawn = picture.offsetBy(dx: tile.frame.minX + iconBox.frame.minX, dy: tile.frame.minY + iconBox.frame.minY)
-        let size = sidecarMark.badgeSize
-        let inset: CGFloat = drawn.width < 80 ? 3 : 5
-        sidecarMark.isHidden = drawn.width < size.width + inset * 4
-        sidecarMark.frame = PictureLabel.onWholePixels(
-            NSRect(
-                x: drawn.maxX - inset - size.width, y: drawn.maxY - inset - size.height, width: size.width,
-                height: size.height),
-            scale: root.placedScale)
     }
 
     override func viewDidLayout() {

@@ -325,9 +325,11 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
 ## Sidecars
 
 - **Sidecars go with their pictures while folded** (the owner, 2026-11-30, with "Sidecar files show as files, or fold into their pictures" in [views.md](views.md)).
-  While the pane folds sidecars, a picture copied, moved (Move To, a paste, a drag within the app, Copy and Move to Other Pane, New Folder with Selection), duplicated, compressed, put on the clipboard, moved to the Trash or deleted takes its sidecars with it, in the same operation, so one Undo puts them all back.
+  While the pane shows the Previews view with its sidecars folded, a picture copied, moved (Move To, a paste, a drag within the app, Copy and Move to Other Pane, New Folder with Selection), duplicated, compressed, put on the clipboard, moved to the Trash or deleted takes its sidecars with it, in the same operation, so one Undo puts them all back.
   The paths of every write go through one place (`WindowWriteActions.withSidecars`), where the pane that shows their folder says which sidecars go: the active pane first, then the other, then other windows' (a drag from one).
   A sidecar given on its own is acted on alone, and while sidecars show as files nothing is carried, as before.
+  **Only from Previews folded** (the owner, 2026-11-30, as only the Previews view folds them): a pane that shows the folder in the Icons view, the List or the Compact List shows the sidecars as files and carries none, whatever its choice, so a drop from the Icons view takes what was dragged and no more.
+  Replaced: carrying them from any view of a pane that folds them (2026-11-30, the same day).
   - A sidecar shared by a RAW and its JPEG goes with either when copied or moved, and to the Trash or a rename only with the last of its pictures, so the one left keeps it.
   - **A rename takes the sidecars to the picture's new name, in their own form**: `IMG_0138.xmp` to `Trip.xmp`, `IMG_0138.ARW.xmp` to `Trip.ARW.xmp`, the sidecar's extension as it was spelled; picture and sidecars are one rename of several items, one step of Undo.
     A name a sidecar would take that another item has refuses the whole rename, as a rename of one item is refused ("An item named “Trip.xmp” already exists."), and nothing is renamed.

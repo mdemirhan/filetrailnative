@@ -174,7 +174,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
   Photos and camera RAWs are read straight from the files, a RAW from the JPEG its camera put in it, and kept in a cache on disk, so a folder you saw before, after a relaunch too, shows its pictures at once; documents, movies and files in iCloud only show Quick Look's previews.
   Settings → General → Use more memory, disk and processor for speed reads further ahead, keeps more previews in memory and the last folders you left for Back, and up to 2 GB of previews on disk instead of 1 GB.
 - **Background Behind Pictures** (View menu): the window's own, a neutral 18% grey or black, behind the Previews view's pictures and the viewer's.
-- **Sidecar Files** (View menu, and two buttons in the status bar where a folder has some): show a photo editor's XMP, AAE and other sidecar files as files, or fold them into their pictures, which then carry them when copied, moved, renamed or moved to the Trash, and show an XMP mark.
+- **Sidecar Files** (View menu, and two buttons in the status bar of the Previews view where a folder has some): in the Previews view, show a photo editor's XMP, AAE and other sidecar files as files, or fold them into their pictures, which then carry them when copied, moved, renamed or moved to the Trash, and show an XMP mark; kept with the Previews view's layout and captions.
 - **Quick Look** on ⌘Y, in every view.
   Space opens the selected file in the viewer, as ⇧⌘E does;
   Settings → Shortcuts can give Space to Quick Look instead.

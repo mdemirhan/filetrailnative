@@ -102,6 +102,7 @@ extension BrowserPane {
                 if let widths = sizes.compactListWidths { $0.compactListWidths = widths }
                 if let previews = sizes.previewSizes { $0.previewSizes = previews }
                 if let look = sizes.previewLook { $0.previewLook = look }
+                if let sidecars = sizes.sidecars { $0.sidecars = sidecars }
             }
         }
     }

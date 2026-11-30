@@ -62,7 +62,7 @@ final class PathBarRowView: NSView {
     }
     /// A layout or captions chosen in the bar.
     var onPreviewLook: (PreviewLook) -> Void = { _ in }
-    /// How the folder's sidecar files show, left of the Previews view's controls (or of the slider) in every view of a
+    /// How the folder's sidecar files show, left of the Previews view's layout and captions, in the Previews view of a
     /// folder that has some; nil elsewhere.
     let sidecarControl = SidecarModeControl()
     var sidecarMode: SidecarMode? {

@@ -768,7 +768,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Sidecar files",
                             description:
-                                "A photo editor keeps a small file beside each picture it edits: an XMP, an AAE from an iPhone, a THM. View > Sidecar Files > Fold into Pictures leaves them out of the pane and marks each picture that has one at its corner; a picture copied, moved, given a new name, duplicated, compressed or thrown away takes them with it, and one Command-Z puts them all where they were. One named after both a RAW and its JPEG is thrown away only with the last of them. Show as Files, as at first, lists them as items. The status bar's two buttons choose the same where a picture has one. Search results list them as items."
+                                "A photo editor keeps a small file beside each picture it edits: an XMP, an AAE from an iPhone, a THM. In the Previews view, View > Sidecar Files > Fold into Pictures leaves them out and marks each picture that has one at its corner; a picture copied, moved, given a new name, duplicated, compressed or thrown away there takes them with it, and one Command-Z puts them all where they were. One named after both a RAW and its JPEG is thrown away only with the last of them. Show as Files, as at first, lists them as items. The status bar's two buttons in the Previews view choose the same where a picture has one. The choice is kept with the Previews view's layout and captions, by a folder's view and a tab view too. The Icons view, the lists and search results always list sidecars as items."
                         ),
                         HelpRow(
                             label: "Filters",
@@ -1109,7 +1109,7 @@ extension HelpContent {
             group: .views, .command(.sidecarsAsFiles), "Show a picture’s sidecar files, such as its XMP, as items"),
         HelpShortcutItem(
             group: .views, .command(.sidecarsFolded),
-            "Fold sidecar files into their pictures, which carry them when copied"),
+            "In Previews, fold sidecar files into their pictures, which carry them along"),
         HelpShortcutItem(
             group: .views, .command(.toggleFilterBar),
             "Show or hide the filter bar over the list: names, tags, kind, date, extension"),
