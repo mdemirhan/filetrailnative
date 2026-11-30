@@ -451,7 +451,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             updateStatus()
         }
         pane?.syncSelection()
-        if let focus = pane?.focusView, view.window?.firstResponder == nil || hadKeyboard {
+        // Nothing had the keyboard, or the window itself, which takes it when the view holding it goes: the new view
+        // takes it, so it isn't left with no view.
+        if let focus = pane?.focusView,
+            hadKeyboard || view.window?.firstResponder == nil || view.window?.firstResponder === view.window
+        {
             view.window?.makeFirstResponder(focus)
         }
     }

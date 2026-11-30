@@ -150,8 +150,6 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
     /// The suggestion list has the "focus" (Tab from the field): ↑↓ move through it.
     private var listFocused = false
     private var editing = false
-    /// The keyboard leaves the field with the row that had it: the editor stays.
-    private var keyboardLeavesWithRow = false
 
     var onSubmit: (String) -> Void = { _ in }
     var onClose: () -> Void = {}
@@ -176,7 +174,7 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
         layer?.addSublayer(focusRing)
         setAccessibilityIdentifier("pathBar.editor")
         suggestionsView.onHover = { [weak self] index in self?.previewFromList(index) }
-        suggestionsView.onChoose = { [weak self] index in self?.acceptRow(index, fromKeyboard: false) }
+        suggestionsView.onChoose = { [weak self] index in self?.acceptRow(index) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -293,18 +291,13 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
         field.stringValue = state.displayed
     }
 
-    /// A click never took the keyboard from the field. Return was on the row, which has the focus and goes with the
-    /// list: the field isn't given it back, so the editor stays open with no keyboard until the field is clicked.
-    private func acceptRow(_ index: Int, fromKeyboard: Bool) {
+    /// The row's path fills the field, which keeps the keyboard, by a click or by Return alike: the next keys go on
+    /// typing there, and Return goes to it.
+    private func acceptRow(_ index: Int) {
         guard state.suggestions.indices.contains(index) else { return }
         let row = state.suggestions[index]
         state.accept(row)
         hideSuggestions()
-        if fromKeyboard {
-            keyboardLeavesWithRow = true
-            window?.makeFirstResponder(nil)
-            keyboardLeavesWithRow = false
-        }
         field.stringValue = state.draft
         putCaretAtEnd(of: state.draft)
         listFocused = false
@@ -324,7 +317,7 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
     }
 
     func controlTextDidEndEditing(_ notification: Notification) {
-        guard editing, !keyboardLeavesWithRow else { return }
+        guard editing else { return }
         // The editor goes with the field's focus (a click on a suggestion does not take it).
         let movement = (notification.userInfo?["NSTextMovement"] as? Int) ?? 0
         if movement == NSTextMovement.return.rawValue { return }
@@ -377,7 +370,7 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
             return true
         case #selector(NSResponder.insertNewline(_:)):
             if listFocused, state.suggestions.indices.contains(state.highlighted) {
-                acceptRow(state.highlighted, fromKeyboard: true)
+                acceptRow(state.highlighted)
                 return true
             }
             submit()

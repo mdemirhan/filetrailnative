@@ -169,7 +169,15 @@ final class TitleActivityView: NSView, ToolbarListAnchor {
             self.hovering = false
             self.updateLayers()
             self.onWidthChange?()
-            if self.window?.firstResponder === self { self.window?.makeFirstResponder(nil) }
+            // Gone while it had the keyboard (Tab into the toolbar): the pane that last had it takes it back, as
+            // from a toolbar button.
+            if let window = self.window, window.firstResponder === self {
+                if let browser = window.windowController as? MainWindowController {
+                    browser.keyboardBackToPane()
+                } else {
+                    window.makeFirstResponder(nil)
+                }
+            }
         }
     }
 

@@ -158,17 +158,19 @@ final class DialogScrim: NSView {
     }
 
     /// To the field that was being typed in, with what was selected in it; else to what had the keyboard. When neither
-    /// is there any more (the opening took the field away) a pane takes it, unless a dialog is still up.
+    /// is there any more (the opening took the field away) a pane takes it, unless a dialog is still up. A browser
+    /// window that had lost the keyboard to itself gets it back in a pane, rather than lost again.
     private func restoreKeyboard(in window: NSWindow) {
+        let browser = window.windowController as? MainWindowController
         if let (field, selected) = previousField, field.window === window, !field.isHiddenOrHasHiddenAncestor {
             window.makeFirstResponder(field)
             (field as? NSControl)?.currentEditor()?.selectedRange = selected
         } else if previousField == nil, let previous = previousResponder,
-            (previous as? NSView)?.window === window || previous === window
+            (previous as? NSView)?.window === window || (previous === window && browser == nil)
         {
             window.makeFirstResponder(previous)
         } else if DialogScrim.front(in: window) == nil {
-            (window.windowController as? MainWindowController)?.keyboardBackToPane()
+            browser?.keyboardBackToPane()
         }
     }
 

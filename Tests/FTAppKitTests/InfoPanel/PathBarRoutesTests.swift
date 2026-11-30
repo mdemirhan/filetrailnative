@@ -67,8 +67,8 @@ struct PathEditorSuggestionTests {
     private let enter = #selector(NSResponder.insertNewline(_:))
 
     // Tab marks the first suggestion (Shift+Tab the last), Return fills that row in and keeps the editor,
-    // which goes nowhere. The row had the keyboard and is gone: the field doesn't get it back, so the next keys
-    // don't reach it.
+    // which goes nowhere. The field keeps the keyboard, the caret at the end, as after a click on a suggestion: the
+    // window is never left with no view holding it.
     @Test func tabMarksASuggestionAndReturnFillsItIn() async throws {
         let editing = await editing()
         let bar = editing.bar
@@ -81,11 +81,12 @@ struct PathEditorSuggestionTests {
         #expect(bar.editor.field.stringValue == bar.editor.state.draft)
         #expect(!bar.editor.suggestionsAreShown)
         #expect(editing.went.isEmpty)
-        #expect(bar.editor.field.currentEditor() == nil)
+        let editor = try #require(bar.editor.field.currentEditor())
+        #expect(editor.selectedRange == NSRange(location: "/typed/one/".utf16.count, length: 0))
+        #expect(editing.window.firstResponder === editor)
         await editing.suggestionsCome()
         #expect(bar.isEditing)
         #expect(bar.editor.field.stringValue == "/typed/one/")
-        #expect(bar.editor.field.currentEditor() == nil)
     }
 
     // A click on a suggestion never took the keyboard from the field, which goes on being edited.

@@ -299,7 +299,9 @@ final class PathBarRowView: NSView {
         }
         editor.onSubmit = { [weak self] target in
             guard let self else { return }
-            self.endEditing(restoreFocus: false)
+            // The field holding the keyboard goes: the list takes it, as on Esc, and keeps it if the path leads
+            // nowhere.
+            self.endEditing(restoreFocus: true)
             (self.onTyped ?? self.onNavigate)(target)
         }
         editor.onClose = { [weak self] in self?.endEditing(restoreFocus: true) }

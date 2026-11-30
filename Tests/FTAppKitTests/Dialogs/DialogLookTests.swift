@@ -181,6 +181,27 @@ extension ExplorerWindowlessTests {
             await close(harness)
         }
 
+        // A window that had lost the keyboard to itself when a dialog opened gets it back in the pane when the dialog
+        // goes, not lost again; and a view of another kind put in while the window holds it takes it.
+        @Test func aWindowThatLostTheKeyboardGetsItBackInThePane() async throws {
+            let (harness, tab) = try await open()
+            let window = try #require(tab.window)
+            tab.perform(.viewAsDetails)
+            window.makeFirstResponder(window)
+            #expect(window.firstResponder === window)
+            let scrim = InWindowAlerts.present(
+                AlertContent(
+                    title: "T", message: nil, buttons: [AlertButton(title: "OK", variant: .plain) {}], stacked: nil,
+                    accessory: nil, onEscape: {}), in: window)
+            scrim.dismiss()
+            #expect(window.firstResponder === tab.content.focusView)
+
+            window.makeFirstResponder(window)
+            tab.perform(.viewAsIcons)
+            #expect(window.firstResponder === tab.content.focusView)
+            await close(harness)
+        }
+
         private static func first<T: NSView>(_ type: T.Type, in root: NSView) -> T? {
             if let found = root as? T { return found }
             for child in root.subviews { if let found = first(type, in: child) { return found } }
