@@ -1709,6 +1709,25 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.imageView.pixelSize.width == 40 })
             tab.perform(.addToCopied)
             #expect(Set(clipboard.contents.sourcePaths) == [shown, real(harness, "q.png")])
+
+            // Over text, with the keyboard in it, they act on the file shown too; under a dialog they wait.
+            let text = real(harness, "a.swift")
+            _ = await tab.closeViewer(in: pane)
+            #expect(pane.viewer == nil)
+            select(text, in: tab)
+            tab.perform(.viewFile)
+            let textViewer = try #require(pane.viewer)
+            #expect(await waitUntil { textViewer.isText && textViewer.textHasKeyboard })
+            #expect(tab.canPerform(.addToCut))
+            tab.perform(.addToCut)
+            #expect(clipboard.contents.sourcePaths.contains(text))
+            #expect(tab.canPerform(.removeFromClipboard))
+            let scrim = InWindowAlerts.present(
+                AlertContent(
+                    title: "T", message: nil, buttons: [AlertButton(title: "OK", variant: .plain) {}], stacked: nil,
+                    accessory: nil, onEscape: {}), in: try #require(tab.window))
+            #expect(!tab.canPerform(.removeFromClipboard))
+            scrim.dismiss()
         }
 
         /// A picture opens fitted and never enlarged; it zooms, shows at its actual size (its pixels as points) and

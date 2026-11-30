@@ -179,9 +179,6 @@ public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
     }
 }
 
-/// A preview view's options as its menus list them, group by group: Captions (what they show, then where), Background,
-/// then Sidecar Files, each the view's own. The toolbar's view menu and the status bar's options button both list these, so the two
-/// list the same.
 extension PreviewLooks {
     /// Both views' looks with `background` behind their pictures.
     public func withBackground(_ background: PictureBackground) -> PreviewLooks {
@@ -200,6 +197,9 @@ extension PreviewLooks {
     }
 }
 
+/// A preview view's options as its menus list them, group by group: Captions (what they show, then where), Background,
+/// then Sidecar Files, each the view's own. The toolbar's view menu and the status bar's options button both list
+/// these, so the two list the same.
 public struct PreviewOptionGroup {
     public let heading: String?
     public let choices: [(title: String, command: AppCommand)]

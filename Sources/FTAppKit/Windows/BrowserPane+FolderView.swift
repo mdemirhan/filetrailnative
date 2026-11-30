@@ -548,14 +548,16 @@ enum FolderViewText {
         }
     }
 
-    /// The sizes a folder's size keeps, each named, at `density`, each preview view's with its captions and its
-    /// sidecar files where they are folded.
+    /// The sizes a folder's size keeps, each named, at `density`, each preview view's with its captions, its
+    /// background where it isn't the window's, and its sidecar files where they are folded.
     static func sizeParts(_ size: FolderViewSizes, density: Density) -> [(name: String, value: String)] {
         func previews(_ layout: PreviewsLayout) -> (name: String, value: String) {
+            let look = size.previewLooks[layout]
+            let background = look.background == .window ? "" : ", on \(look.background.title.lowercased())"
             let sidecars = size.previewSidecars[layout] == .fold ? ", sidecars folded" : ""
             return (
                 layout.title,
-                "\(size.previewSizes[layout][density]) pt, \(size.previewLooks[layout].captionsSummary)\(sidecars)"
+                "\(size.previewSizes[layout][density]) pt, \(look.captionsSummary)\(background)\(sidecars)"
             )
         }
         return [

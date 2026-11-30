@@ -52,8 +52,13 @@ extension MainWindowController {
     /// Carries out a write command; false for any other command.
     func performWriteCommand(_ command: AppCommand) -> Bool {
         guard Self.writeCommands.contains(command) else { return false }
-        // A command the focused pane doesn't take does nothing (Move To with the tree focused, Cut on a favorite).
-        guard Self.canRunWriteCommand(command, writeCommandContext), let actions = writeActions else { return true }
+        // A command the focused pane doesn't take does nothing (Move To with the tree focused, Cut on a favorite). The
+        // clipboard's own act on a file shown from its viewer too, its text with the keyboard among them.
+        let fromViewer =
+            [.addToCopied, .addToCut, .removeFromClipboard].contains(command) && activePane.viewer?.hasKeyboard == true
+        guard fromViewer || Self.canRunWriteCommand(command, writeCommandContext), let actions = writeActions else {
+            return true
+        }
         switch command {
         case .copySelection, .editCopy:
             actions.putOnClipboard(.copy, paths: clipboardSourcePaths, entries: clipboardSourceEntries)

@@ -116,8 +116,8 @@ extension ExplorerWindowlessTests {
             for command in [AppCommand.togglePreviewLayout, .previewCaptionName, .previewCaptionsUnder] {
                 #expect(tab.menuState.disabledCommands.contains(command))
             }
-            // What is behind pictures is for the viewer too: it stays.
-            #expect(!tab.menuState.disabledCommands.contains(.pictureBackgroundBlack))
+            // The background is a preview view's: dimmed too, until a file shown borrows Preview Grid's.
+            #expect(tab.menuState.disabledCommands.contains(.pictureBackgroundBlack))
             await harness.close()
         }
 

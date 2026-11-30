@@ -135,7 +135,7 @@ public enum PreferencesSanitizer {
             AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
         }
         sizes.previewSizes = previewSizes(record, "previewSizes", counts: "previewCounts", .defaults)
-        // A background the file doesn't say is the window's, as before each view had its own.
+        // A background the file doesn't say is the app's, which an earlier file's one background became.
         sizes.previewLooks = previewLooks(
             record, "previewLooks", earlier: "previewLook", PreviewLooks.defaults.withBackgrounds(of: own.previewLooks))
         sizes.detailColumns = detailColumns(record["detailColumns"], sizes.detailColumns)
@@ -421,7 +421,9 @@ public enum PreferencesSanitizer {
             searchPreviewSizes: previewSizes(
                 record, "searchPreviewSizes", counts: "searchPreviewCounts", defaults.searchPreviewSizes),
             searchPreviewLooks: previewLooks(
-                record, "searchPreviewLooks", earlier: "searchPreviewLook", defaults.searchPreviewLooks),
+                record, "searchPreviewLooks", earlier: "searchPreviewLook",
+                defaults.searchPreviewLooks.withBackground(
+                    choice(record, "pictureBackground", PictureBackground.window))),
             previewSidecars: previewSidecars(record, defaults.previewSidecars),
             notificationsEnabled: bool(record, "notificationsEnabled", defaults.notificationsEnabled),
             markClipboardItems: bool(record, "markClipboardItems", defaults.markClipboardItems),

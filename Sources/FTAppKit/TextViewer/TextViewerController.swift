@@ -70,7 +70,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         didSet { if showsNextAfterTagKey != oldValue { refreshChrome() } }
     }
     var onShowsNextAfterTagKeyChange: (Bool) -> Void = { _ in }
-    /// What is drawn behind pictures, the app's.
+    /// What is drawn behind pictures: the pane's preview view's, Preview Grid's from the other views.
     var pictureBackground = PictureBackground.window {
         didSet { if pictureBackground != oldValue { applyLook() } }
     }

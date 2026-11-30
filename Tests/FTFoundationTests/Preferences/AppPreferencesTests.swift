@@ -306,6 +306,7 @@ struct AppPreferencesTests {
                     #"{"pictureBackground": "black", "previewLooks": {"grid": {"background": "neutralGrey"}, "rows": {"background": "pink"}}}"#
                         .utf8)), defaults: .defaults())
         #expect(own.previewLooks.grid.background == .neutralGrey && own.previewLooks.rows.background == .black)
+        #expect(own.searchPreviewLooks.grid.background == .black && own.searchPreviewLooks.rows.background == .black)
         let rows = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
                 Data(
@@ -314,7 +315,7 @@ struct AppPreferencesTests {
         #expect(rows.viewMode == .previewRows)
         #expect(rows.previewLooks.rows.caption == .details && rows.previewLooks.grid == PreviewLooks.defaults.grid)
         #expect(rows.previewSidecars == PreviewSidecars(grid: .fold, rows: .files))
-        #expect(read.searchPreviewLooks == .defaults)
+        #expect(read.searchPreviewLooks == PreviewLooks.defaults.withBackground(.neutralGrey))
         #expect(!PreferenceKey.previewLooks.isWindowSessionKey)
         #expect(PreferenceKey.retired.contains("pictureBackground"))
     }

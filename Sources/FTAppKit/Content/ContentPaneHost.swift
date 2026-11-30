@@ -76,7 +76,7 @@ protocol ContentPaneHost: AnyObject {
     var iconStore: FileIconStore? { get }
     /// The kinds of file whose previews the Icons view doesn't show (Settings → Previews).
     var previewKindsOff: Set<PreviewKind> { get }
-    /// What is behind the Previews view's pictures (View ▸ Background Behind Pictures).
+    /// What is behind the pictures of the preview view on screen (View ▸ Background Behind Pictures), each view's own.
     var pictureBackground: PictureBackground { get }
     /// A pinch set the Previews view's size: followed as it goes, kept once it is `done`.
     func previewSizePinched(to size: Double, done: Bool)

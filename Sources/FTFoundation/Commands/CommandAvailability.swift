@@ -128,6 +128,9 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     /// The pane shows a file that is there to open: Open acts on it, never on the list under it ("Nothing selected"
     /// beside an empty selection, or a file that went, leaves Open with nothing to act on).
     public var fileShownCanOpen = false
+    /// The viewer of the file shown has the keyboard, in its text, its pages or itself: what acts on the file shown
+    /// acts from there as from the list.
+    public var fileShownHasKeyboard = false
     /// Which of Make Bigger, Make Smaller, Default Size and Zoom to Fit would zoom the file the pane shows, a PDF or a
     /// document Quick Look draws: they act on it in place of the folder's view while it shows.
     public var fileZoom: Set<AppCommand> = []
@@ -437,6 +440,11 @@ public enum CommandAvailability {
         if context.paneShowsFile, context.shortcutContext.focusedPane != .tree,
             command == .addToCopied || command == .addToCut || command == .removeFromClipboard
         {
+            let shortcuts = context.shortcutContext
+            // From the viewer or the list under it, and not under a dialog, which waits for nothing else.
+            guard shortcuts.focusedPane == .content || context.fileShownHasKeyboard,
+                !shortcuts.actionNoticeOpen, !shortcuts.locationSheetOpen, !shortcuts.copyPasteModalOpen
+            else { return false }
             return context.fileShownCanOpen && (command != .removeFromClipboard || context.selectionOnClipboard)
         }
         // The clipboard's own: each runs where the command it is a kind of runs, as the window takes it for that one.
@@ -708,6 +716,9 @@ public enum CommandAvailability {
             return context.previewsShown ?? true
         case .previewCaptionsUnder, .previewCaptionsOver:
             return (context.previewsShown ?? true) && (context.previewCaptionsShown ?? true)
+        // A preview view's background: of the view on screen, or of the one a file shown borrows it from.
+        case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
+            return (context.previewsShown ?? true) || context.paneShowsFile
         default:
             return true
         }

@@ -1128,6 +1128,15 @@ extension ExplorerWindowlessTests {
                 FolderViewText.value(.size, of: view.shown, mode: .previewRows, density: .standard)
                     == "Icon size 64 pt, Column width 292 pt, Preview Grid 160 pt, name under, "
                     + "Preview Rows 320 pt, no captions")
+            // Only the background changed: the note names it, the view's own.
+            view.shown.size = saved
+            view.shown.size?.previewLooks.grid.background = .black
+            #expect(
+                FolderViewText.saved(.size, of: view, mode: .previewGrid, density: .standard)
+                    == "Saved: Preview Grid 160 pt, name under")
+            #expect(
+                FolderViewText.value(.size, of: view.shown, mode: .previewGrid, density: .standard)
+                    .contains("Preview Grid 160 pt, name under, on black, Preview Rows"))
         }
 
         @Test func theSizeIsChosenFromEveryStepAndPreviewsFromEveryFourthStep() {

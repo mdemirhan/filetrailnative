@@ -2592,6 +2592,7 @@ extension MainWindowController: ExplorerWindowContext {
         context.paneShowsFile = activePane.viewer != nil
         context.fileShownCanGoToTrash = fileInPlaceToTrash != nil
         context.fileShownCanOpen = fileInPlaceToOpen != nil
+        context.fileShownHasKeyboard = activePane.viewer?.hasKeyboard == true
         context.fileZoom = Set(
             (commandViewer?.zoomSteps ?? []).compactMap { AppCommand(rawValue: $0.command.rawValue) })
         context.filePageCount = commandViewer?.pageCount ?? 0
