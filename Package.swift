@@ -20,6 +20,8 @@ let package = Package(
         .executableTarget(name: "FileTrail", dependencies: ["FTAppKit"], path: "Sources/FileTrail"),
         // Golden files, tree snapshots and temp folders for the tests (see CLAUDE.md).
         .target(name: "FTTestSupport", path: "Tests/FTTestSupport"),
+        // The app bundle's tests run with the main run loop held from the start (`hold.c`).
+        .target(name: "FTTestMainLoop", path: "Tests/FTTestMainLoop"),
         .testTarget(
             name: "FTFoundationTests", dependencies: ["FTFoundation", "FTTestSupport"], path: "Tests/FTFoundationTests"),
         .testTarget(
@@ -29,7 +31,7 @@ let package = Package(
             name: "FTOperationsTests", dependencies: ["FTOperations", "FTFoundation", "FTTestSupport"],
             path: "Tests/FTOperationsTests"),
         .testTarget(
-            name: "FTAppKitTests", dependencies: ["FTAppKit", "FTFoundation", "FTTestSupport"],
+            name: "FTAppKitTests", dependencies: ["FTAppKit", "FTFoundation", "FTTestSupport", "FTTestMainLoop"],
             path: "Tests/FTAppKitTests"),
     ]
 )

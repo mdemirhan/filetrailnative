@@ -1,4 +1,5 @@
 import AppKit
+import FTTestMainLoop
 import Testing
 
 /// Keeps a test process alive through a stop of the main run loop. The entry point `swift test` builds ends in the
@@ -6,6 +7,9 @@ import Testing
 /// _postAtStart:]`, which a system menu does as it closes): the process would end there with status 0, no test failed
 /// and no summary, and the rest of the run never happens. So the tests run in a loop of ours inside that one, which a
 /// stop only sends round again. The process still ends as it should: the entry point calls `exit` when the tests finish.
+/// The loop is started as the test process loads (`FTTestMainLoop`'s `hold.c`), before any test runs: a test that
+/// posted an event before one that asked for the hold had begun ended the process (2026-11-29, 2026-11-30); `begin`
+/// starts one of its own only where that one isn't running.
 @MainActor
 enum MainLoopHold {
     private static var started: Task<Void, Never>?
@@ -13,6 +17,7 @@ enum MainLoopHold {
     /// Returns once the loop runs. The run loop runs the blocks it has at one time in order, and this one never ends: a
     /// block asked for before it had started would wait behind it for good.
     static func begin() async {
+        if ft_main_loop_held() != 0 { return }
         let start =
             started
             ?? Task {
@@ -61,7 +66,30 @@ struct MainLoopHoldTests {
         #expect(await waitUntil { ran })
     }
 
+    // Held from the start of the process, whatever a test asks.
+    @Test func theProcessIsHeldFromItsStart() {
+        #expect(ft_main_loop_held() != 0)
+    }
+
     @Test func aPostedEventLeavesTheProcessRunning() async throws {
+        _ = NSApplication.shared
+        let event = try #require(
+            NSEvent.otherEvent(
+                with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                context: nil, subtype: 0, data1: 0, data2: 0))
+        NSApp.postEvent(event, atStart: true)
+        try await Task.sleep(for: .milliseconds(100))
+        NSApp.discardEvents(matching: .applicationDefined, before: nil)
+    }
+}
+
+/// A test that doesn't ask for the hold: a posted event leaves the process running all the same, as the hold began
+/// with the process. Without it, the process would end here with status 0, and `scripts/ci.sh` say it stopped before
+/// its summary.
+@MainActor
+@Suite struct MainLoopHeldForEveryTestTests {
+    @Test func aPostedEventWithoutTheTraitLeavesTheProcessRunning() async throws {
+        #expect(ft_main_loop_held() != 0)
         _ = NSApplication.shared
         let event = try #require(
             NSEvent.otherEvent(
