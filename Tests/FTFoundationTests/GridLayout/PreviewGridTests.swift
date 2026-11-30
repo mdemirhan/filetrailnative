@@ -37,26 +37,34 @@ struct PreviewGridTests {
         #expect(places.contentHeight == PreviewPlaces.paddingTop + 3 * extent + 2 * gap + PreviewPlaces.paddingBottom)
     }
 
-    // A picture sits whole inside its square, and the picture and its caption together in the middle of the place, so
-    // the caption is right under the picture whatever its shape: under means under in Grid too.
-    @Test func gridPicturesAreWholeAndCentredWithTheirCaptionRightUnderThem() throws {
+    // A picture sits whole inside its square, standing on its foot in the middle across, as Finder sets icons on a
+    // line, and every caption of a row is on one line under the squares, whatever the pictures' shapes.
+    @Test func gridPicturesStandOnTheirSquaresFootWithTheRowsCaptionsOnOneLine() throws {
         let places = PreviewPlaces(metrics: metrics(.grid), width: 1000, aspects: [2, 0.5, nil])
         let place = try #require(places.place(ofItem: 0))
         let wide = try #require(places.picture(ofItem: 0))
         #expect(wide.width == 160 && wide.height == 80)
-        #expect(wide.x == place.x)
-        let caption = try #require(places.caption(ofItem: 0))
-        #expect(caption.y == wide.maxY + PreviewPlaces.captionGap)
-        #expect(caption.x == place.x && caption.width == place.width)
-        // The two together are in the middle of the place.
-        let together = wide.height + PreviewPlaces.captionGap + PreviewPlaces.nameLineHeight
-        #expect(wide.y == (place.y + (place.height - together) / 2).rounded())
+        #expect(wide.x == place.x && wide.maxY == place.y + 160)
         let tall = try #require(places.picture(ofItem: 1))
         #expect(tall.width == 80 && tall.height == 160 && tall.x == (places.place(ofItem: 1)?.x ?? 0) + 40)
-        #expect(try #require(places.caption(ofItem: 1)).y == tall.maxY + PreviewPlaces.captionGap)
         // A shape not known yet is the whole square.
         let unknown = try #require(places.picture(ofItem: 2))
         #expect(unknown.width == 160 && unknown.height == 160)
+        let captions = try (0..<3).map { try #require(places.caption(ofItem: $0)) }
+        #expect(Set(captions.map(\.y)).count == 1)
+        #expect(captions[0].y == wide.maxY + PreviewPlaces.captionGap)
+        #expect(captions[0].x == place.x && captions[0].width == place.width)
+    }
+
+    // In Rows a picture beyond the shapes laid out stands on its place's foot too, its caption on the row's line.
+    @Test func rowsPicturesBeyondTheShapesStandOnTheirFoot() throws {
+        let places = PreviewPlaces(metrics: metrics(.rows), width: 2400, aspects: [1.5, 20, 1.5])
+        let panorama = try #require(places.picture(ofItem: 1))
+        let room = try #require(places.pictureRoom(ofItem: 1))
+        #expect(panorama.maxY == room.maxY && panorama.height < room.height)
+        #expect(places.rows.count == 1)
+        let captions = try (0..<3).map { try #require(places.caption(ofItem: $0)) }
+        #expect(Set(captions.map(\.y)).count == 1)
     }
 
     // A caption over the picture takes no room of its own: it is over the picture's foot, as wide as the picture.

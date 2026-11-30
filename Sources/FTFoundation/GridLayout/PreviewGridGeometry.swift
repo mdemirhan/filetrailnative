@@ -355,35 +355,36 @@ public struct PreviewPlaces: Equatable, Sendable {
         return GridRect(x: lefts[index], y: row.top, width: widths[index], height: extent(row.pictureHeight))
     }
 
-    /// Where an item's picture is drawn: its place's picture room in Rows (the picture filling it, or whole inside it
-    /// when its shape is beyond `aspectRange`); in Grid, the picture whole inside its square, in the middle of it with
-    /// the caption under it. A picture whose shape isn't known yet takes the whole room.
-    public func picture(ofItem index: Int) -> GridRect? {
+    /// The room an item's picture is drawn in: the place but for the caption under it.
+    public func pictureRoom(ofItem index: Int) -> GridRect? {
         guard let number = row(ofItem: index) else { return nil }
         let row = rows[number]
-        let room = GridRect(x: lefts[index], y: row.top, width: widths[index], height: row.pictureHeight)
-        guard let aspect = aspects[index], aspect.isFinite, aspect > 0 else { return room }
-        if metrics.layout == .rows, Self.aspectRange.contains(aspect) { return room }
-        let fitted = Self.fitted(aspect: aspect, in: room)
-        guard metrics.layout == .grid else { return fitted }
-        // The picture and the caption under it together in the middle of the place, so the caption is right under
-        // the picture whatever its shape.
-        let together = fitted.height + metrics.captionExtent
-        var picture = fitted
-        picture.y = (row.top + (row.pictureHeight + metrics.captionExtent - together) / 2).rounded()
-        return picture
+        return GridRect(x: lefts[index], y: row.top, width: widths[index], height: row.pictureHeight)
     }
 
-    /// Where an item's caption is: under its picture, as wide as the place, or over the picture's foot, as wide as
-    /// the picture. Nil with no captions.
+    /// Where an item's picture is drawn: its place's picture room in Rows (the picture filling it, or whole inside it
+    /// when its shape is beyond `aspectRange`); in Grid, the picture whole inside its square. Either way a picture
+    /// that doesn't fill its room stands on the room's foot, in the middle across, as Finder sets icons on a line, so
+    /// the captions of a row are on one line under them. A picture whose shape isn't known yet takes the whole room.
+    public func picture(ofItem index: Int) -> GridRect? {
+        guard let room = pictureRoom(ofItem: index) else { return nil }
+        guard let aspect = aspects[index], aspect.isFinite, aspect > 0 else { return room }
+        if metrics.layout == .rows, Self.aspectRange.contains(aspect) { return room }
+        return Self.fitted(aspect: aspect, in: room, onFoot: true)
+    }
+
+    /// Where an item's caption is: under its picture's room, on one line with the rest of its row, as wide as the
+    /// place; or over the picture's foot, as wide as the picture. Nil with no captions.
     public func caption(ofItem index: Int) -> GridRect? {
-        guard metrics.caption != .none, let place = place(ofItem: index), let picture = picture(ofItem: index) else {
+        guard metrics.caption != .none, let place = place(ofItem: index), let picture = picture(ofItem: index),
+            let room = pictureRoom(ofItem: index)
+        else {
             return nil
         }
         let height = Self.captionHeight(metrics.caption)
         switch metrics.captionPlace {
         case .under:
-            return GridRect(x: place.x, y: picture.maxY + Self.captionGap, width: place.width, height: height)
+            return GridRect(x: place.x, y: room.maxY + Self.captionGap, width: place.width, height: height)
         case .over:
             let inset = Self.overInset
             return GridRect(
@@ -392,14 +393,14 @@ public struct PreviewPlaces: Equatable, Sendable {
         }
     }
 
-    /// `room` with a picture of `aspect` whole inside it, in its middle. A picture thinner than the room can show (a
-    /// strip 1 by 500) is still `thinnest` points across, where the room has them, rather than none.
-    public static func fitted(aspect: Double, in room: GridRect) -> GridRect {
+    /// `room` with a picture of `aspect` whole inside it, in its middle, or standing on its foot (`onFoot`). A picture
+    /// thinner than the room can show (a strip 1 by 500) is still `thinnest` points across, where the room has them,
+    /// rather than none.
+    public static func fitted(aspect: Double, in room: GridRect, onFoot: Bool = false) -> GridRect {
         let width = max(min(thinnest, room.width), min(room.width, room.height * aspect).rounded())
         let height = max(min(thinnest, room.height), min(room.height, room.width / aspect).rounded())
-        return GridRect(
-            x: (room.x + (room.width - width) / 2).rounded(), y: (room.y + (room.height - height) / 2).rounded(),
-            width: width, height: height)
+        let y = onFoot ? room.y + room.height - height : (room.y + (room.height - height) / 2).rounded()
+        return GridRect(x: (room.x + (room.width - width) / 2).rounded(), y: y, width: width, height: height)
     }
 
     /// The fewest points across a picture is drawn.

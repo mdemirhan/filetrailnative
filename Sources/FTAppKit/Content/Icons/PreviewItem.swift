@@ -591,22 +591,22 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         if belowInside { pictureRoom.size.height = max(0, room.height - gap - captionHeight) }
         // A picture whose shape is known sits whole in its room unless it fills it.
         var shown = pictureRoom
+        // It stands on its room's foot, as the places put pictures, so the captions of a row are on one line.
         if picturePath != nil, pictureSize.width > 0, pictureSize.height > 0, !look.fills || belowInside {
             let fitted = PreviewPlaces.fitted(
-                aspect: Double(pictureSize.width / pictureSize.height), in: GridRect(pictureRoom))
+                aspect: Double(pictureSize.width / pictureSize.height), in: GridRect(pictureRoom), onFoot: true)
             shown = NSRect(fitted)
         }
         picture.frame = shown
         placeholder.frame = shown
-        // An icon is two thirds of its room's shorter side, and it and its caption below it are together in the
-        // middle of the place, the caption right under the icon.
+        // An icon is two thirds of its room's shorter side, standing on the room's foot in its middle, as Finder sets
+        // icons on a line: its caption is on the line of its row's.
         var icon: NSRect
-        if let frame = look.captionFrame, !onTop {
-            let area = belowInside ? room : room.union(frame)
+        if look.captionFrame != nil, !onTop {
             let side = min(room.width, room.height) * 2 / 3
-            let fit = min(side, max(0, area.height - gap - captionHeight))
-            let top = (area.minY + (area.height - fit - gap - captionHeight) / 2).rounded()
-            icon = NSRect(x: (room.midX - fit / 2).rounded(), y: top, width: fit, height: fit)
+            let fit = min(side, pictureRoom.height)
+            icon = NSRect(
+                x: (room.midX - fit / 2).rounded(), y: (pictureRoom.maxY - fit).rounded(), width: fit, height: fit)
         } else {
             let side = min(room.width, room.height) * 2 / 3
             icon = NSRect(x: room.midX - side / 2, y: room.midY - side / 2, width: side, height: side)
@@ -664,10 +664,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
                         ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
                 }
             } else {
-                // Right under what is drawn, as wide as the place, the name in its middle.
-                let below = iconView.isHidden ? shown : icon
-                frame = NSRect(
-                    x: room.minX, y: below.maxY + gap, width: room.width, height: frame.height)
+                // Under the room, on the line of its row's captions, as wide as the place, the name in its middle.
+                frame = NSRect(x: room.minX, y: pictureRoom.maxY + gap, width: room.width, height: frame.height)
             }
             caption.frame = PictureLabel.onWholePixels(frame, scale: scale)
         }
