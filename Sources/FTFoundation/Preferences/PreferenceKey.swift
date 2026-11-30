@@ -5,7 +5,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     case theme, accent, viewMode, searchViewMode, sortBy, sortDirection, foldersFirst, density, detailColumns
     case detailColumnOrder, detailColumnWidths, searchColumns, searchColumnOrder, searchColumnWidths
     case compactListWidths, iconSizes, previewPointSizes, previewLook, searchCompactListWidths, searchIconSizes,
-        searchPreviewSizes, searchPreviewLook, pictureBackground
+        searchPreviewSizes, searchPreviewLook, pictureBackground, sidecars
     case notificationsEnabled, markClipboardItems, iconPreviewKindsOff, autoCalculateFolderSizes, folderTreeOpen,
         propertiesOpen
     case detailRowOpen, infoPanelPoppedOut, infoPanelPopOutShown, infoFoldedSections, topToolbarItems, terminalApp,
@@ -54,6 +54,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .searchPreviewSizes: .of(\.searchPreviewSizes)
         case .searchPreviewLook: .of(\.searchPreviewLook)
         case .pictureBackground: .of(\.pictureBackground)
+        case .sidecars: .of(\.sidecars)
         case .notificationsEnabled: .of(\.notificationsEnabled)
         case .markClipboardItems: .of(\.markClipboardItems)
         case .iconPreviewKindsOff: .of(\.iconPreviewKindsOff)

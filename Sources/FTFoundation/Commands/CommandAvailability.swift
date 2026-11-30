@@ -400,8 +400,9 @@ public enum CommandAvailability {
             .groupByCreated, .groupByLastOpened, .groupByAdded, .groupByDateTaken, .groupBySize, .groupByKind,
             .groupByTags, .groupByFolder, .reverseGroupOrder, .sortByName, .sortByFolder, .sortByModified,
             .sortByCreated, .sortByAdded, .sortByLastOpened, .sortByDateTaken, .sortBySize, .sortByKind, .sortByTags,
-            .toggleFoldersFirst, .toggleHiddenFiles, .showModifiedColumn, .showSizeColumn, .showKindColumn,
-            .showCreatedColumn, .showAddedColumn, .showLastOpenedColumn, .showDateTakenColumn, .showPermissionsColumn,
+            .toggleFoldersFirst, .toggleHiddenFiles, .sidecarsAsFiles, .sidecarsFolded, .showModifiedColumn,
+            .showSizeColumn, .showKindColumn, .showCreatedColumn, .showAddedColumn, .showLastOpenedColumn,
+            .showDateTakenColumn, .showPermissionsColumn,
             .showTagsColumn, .showFolderColumn,
             .rememberFolderView, .updateFolderView,
             .revertFolderView,
@@ -616,6 +617,9 @@ public enum CommandAvailability {
         case .sortByFolder:
             return context.isSearchMode
         case .toggleFoldersFirst:
+            return !context.isSearchMode
+        // Sidecars fold into a folder's pictures; search results show them as files.
+        case .sidecarsAsFiles, .sidecarsFolded:
             return !context.isSearchMode
         case .togglePinFilter:
             return context.filterPinnable != false

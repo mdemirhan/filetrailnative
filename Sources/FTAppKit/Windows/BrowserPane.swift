@@ -661,8 +661,8 @@ final class BrowserPane {
             isTakingInOutsideChange = true
             defer { isTakingInOutsideChange = false }
             content.show(
-                folder: path, entries: snapshot.entries, selecting: nil, keepingScroll: true,
-                changedPaths: changedPaths)
+                folder: path, entries: snapshot.entries, sidecars: sidecars(of: snapshot.entries), selecting: nil,
+                keepingScroll: true, changedPaths: changedPaths)
             writeEndShown(in: path)
             tab.paneChanged(.folder, in: self)
         case .failure(let error):
@@ -812,11 +812,36 @@ final class BrowserPane {
         let groupRead = order.groupBy.listingRead
         // Every item's tags, only while the filter bar needs them for its Tags menu and filter.
         let tagNames = content.wantsTagNames
-        return await Result {
+        let read = await Result {
             try await service.snapshot(
                 path: path, includeHidden: hidden, sortBy: key, sortDirection: direction, foldersFirst: first,
                 groupRead: groupRead, tagNames: tagNames)
         }
+        // Which items are sidecars of which pictures, worked out with the listing and away from the main thread.
+        if case .success(let snapshot) = read {
+            let found = await ListingSidecars.make(snapshot.entries, folder: snapshot.path)
+            readSidecars.append((snapshot.entries, found))
+            if readSidecars.count > 4 { readSidecars.removeFirst() }
+        }
+        return read
+    }
+
+    /// The sidecars of the listings read last (`readFolder`), each with the listing it was worked out from.
+    private var readSidecars: [(entries: [DirectoryEntry], sidecars: ListingSidecars)] = []
+
+    /// The sidecars of `entries`, a listing `readFolder` gave: the same array, not merely an equal one, which takes no
+    /// longer to tell for thousands of items than for one. Those of it and of the listings read before it are let go.
+    private func sidecars(of entries: [DirectoryEntry]) -> ListingSidecars {
+        func same(_ left: [DirectoryEntry], _ right: [DirectoryEntry]) -> Bool {
+            left.count == right.count
+                && left.withUnsafeBufferPointer { kept in
+                    right.withUnsafeBufferPointer { kept.baseAddress == $0.baseAddress }
+                }
+        }
+        guard let found = readSidecars.lastIndex(where: { same($0.entries, entries) }) else { return .none }
+        let sidecars = readSidecars[found].sidecars
+        readSidecars.removeFirst(found + 1)
+        return sidecars
     }
 
     /// The order `path` is read in with `view` laid over the pane.
@@ -1105,7 +1130,8 @@ final class BrowserPane {
             // The rows of a folder read again keep the details they have, and not only when it is read in place:
             // nothing is said to have changed (hidden files shown, a new sort).
             content.show(
-                folder: shownPath, entries: entries, selecting: keepingSelection ? nil : [],
+                folder: shownPath, entries: entries, sidecars: sidecars(of: entries),
+                selecting: keepingSelection ? nil : [],
                 keepingScroll: keepingSelection, changedPaths: [], restoring: memory)
             // Before the window draws, so the folder underneath does not flash by. The folder is what they lie over: the
             // tree and the path bar show it.

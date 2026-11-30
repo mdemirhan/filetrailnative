@@ -163,6 +163,8 @@
           "sortByTags": [],
           "toggleFoldersFirst": [],
           "toggleHiddenFiles": ["Cmd+Shift+."],
+          "sidecarsAsFiles": [],
+          "sidecarsFolded": [],
           "showFolderColumn": [],
           "showModifiedColumn": [],
           "showSizeColumn": [],

@@ -18,6 +18,8 @@ public struct ApplicationMenuState: Equatable, Sendable {
     public var groupReversed = false
     public var foldersFirst: Bool
     public var hiddenFilesShown: Bool
+    /// How the active pane shows sidecar files, which View ▸ Sidecar Files checks.
+    public var sidecarMode = SidecarMode.files
     public var folderTreeOpen: Bool
     public var infoPanelOpen: Bool
     public var infoRowOpen: Bool
@@ -103,7 +105,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
         folderViewRemembered: Bool = false, shownColumns: Set<OptionalDetailColumnKey> = [],
         shownSearchColumns: Set<OptionalSearchColumnKey>? = nil,
         clipboardCutCount: Int = 0, clipboardCopiedCount: Int = 0, fileShown: Bool = false,
-        fileShowsText: Bool = false, canRun: (AppCommand) -> Bool
+        fileShowsText: Bool = false, sidecarMode: SidecarMode = .files, canRun: (AppCommand) -> Bool
     ) -> ApplicationMenuState {
         // A text field's Undo and Redo are always there, even in a dialog or while a file operation runs: they only
         // change its text.
@@ -126,6 +128,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
         state.groupReversed = groupReversed
         state.fileShown = fileShown
         state.fileShowsText = fileShowsText
+        state.sidecarMode = sidecarMode
         return state
     }
 }
@@ -292,6 +295,8 @@ public enum ApplicationMenu {
             case .sortByTags: state.sortBy == .tags
             case .toggleFoldersFirst: state.foldersFirst
             case .toggleHiddenFiles: state.hiddenFilesShown
+            case .sidecarsAsFiles: state.sidecarMode == .files
+            case .sidecarsFolded: state.sidecarMode == .fold
             case .toggleInfoPanel: state.infoPanelOpen
             case .toggleInfoRow: state.infoRowOpen
             case .toggleTwoPanes: state.twoPanesShown

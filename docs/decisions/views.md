@@ -311,6 +311,22 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   View ▸ Background Behind Pictures, and the toolbar's View Options, choose it for the app: one setting for the Previews view and the viewer.
   Window is the pane's own background, at first; Neutral Grey is 18% grey, a photographer's grey card, 118 of 255 in sRGB, the same in light and dark, so a picture is judged against the same grey; Black is black.
   Over grey and black the captions and the group titles are light.
+- **Sidecar files show as files, or fold into their pictures** (the owner, 2026-11-30, from the page "File Trail Sidecar Files": "we should do C for the folded case, and show as regular files as the other option… A should be the default").
+  A sidecar is a file a photo editor keeps beside a picture: a name that is a picture's (or a movie's) with `.xmp`, `.aae`, `.thm`, `.lrv`, `.dop`, `.pp3`, `.on1`, `.cos`, or `.srt` beside a movie, in the same folder; both `IMG_0138.xmp` and darktable's `IMG_0138.ARW.xmp`.
+  `IMG_0138.ARW.xmp` belongs to `IMG_0138.ARW` alone, `IMG_0138.xmp` to every picture named `IMG_0138` (a RAW and its JPEG); a file of those extensions with no picture of its name is an item as any other, so nothing goes unseen.
+  Names are compared as the folder's disk compares them: any case on a disk that ignores it, an accent encoded either way.
+  Which items are sidecars of which pictures is worked out from the listing's names alone, in one pass, off the main thread as the folder is read (`SidecarIndex`, `ListingSidecars`); a folder with no file of those extensions costs a look at each extension, and choosing the other way of showing them reads nothing again.
+  - **View ▸ Sidecar Files ▸ Show as Files, at first, or Fold into Pictures**, beside Hidden Files, checked; no keys.
+    The choice is the pane's, and the app's as set last, kept as its sizes are: with its tab, in a pane opened from it, and at quit (`PaneViewSizes.sidecars`).
+    Tab views and folder views don't keep it, as they don't keep Hidden Files.
+  - **The status bar has the same as two segments**, the size of the Previews view's Grid and Rows and beside them (files side by side, `doc.on.doc`; a picture with what it carries stacked behind it, `photo.stack`), with their names as tooltips, in every view of a folder that has a picture with a sidecar, and nowhere else: folding works in every view, and a folder without sidecars has nothing for it to do.
+  - **Folded, the sidecars leave the pane**: the Icons view, the Compact List, Previews and the List, the viewer's steps and filmstrip, and the filter bar's counts.
+    The List has no rows under a file, so it leaves them out as the other views do, rather than indenting them under their picture as the page drew.
+    A picture that has some shows the first one's extension in capitals, "XMP", at the bottom right of what is drawn in Previews and the Icons view, in the format's box (white on a dark rounded box; over a caption on top of the picture, above it).
+    The status bar's count says how many: "7 items · 6 with sidecars".
+    Search results show sidecars as files, and View ▸ Sidecar Files is dimmed over them: results come from many folders and arrive as they are found, and folding them would need its own pass over each folder they come from.
+  - Writes carry the sidecars of a folded picture: "Sidecars go with their pictures while folded" in [file-operations.md](file-operations.md).
+  - Dropped: hiding sidecars with no mark (B), which gives no sign that a Move to Trash takes more than is seen, and stacks that open to their files (D), a second selection model and keys for files never looked at.
 
 ## The viewer
 

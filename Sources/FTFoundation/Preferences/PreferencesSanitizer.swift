@@ -154,6 +154,7 @@ public enum PreferencesSanitizer {
         sizes.searchSkipGitFolders = bool(record, "searchSkipGitFolders", sizes.searchSkipGitFolders)
         sizes.viewerEditing = bool(record, "viewerEditing", sizes.viewerEditing)
         sizes.viewerFollows = bool(record, "viewerFollows", sizes.viewerFollows)
+        sizes.sidecars = choice(record, "sidecars", sizes.sidecars)
         return sizes
     }
 
@@ -373,6 +374,7 @@ public enum PreferencesSanitizer {
                 record, "searchPreviewSizes", counts: "searchPreviewCounts", defaults.searchPreviewSizes),
             searchPreviewLook: previewLook(record["searchPreviewLook"], defaults.searchPreviewLook),
             pictureBackground: choice(record, "pictureBackground", defaults.pictureBackground),
+            sidecars: choice(record, "sidecars", defaults.sidecars),
             notificationsEnabled: bool(record, "notificationsEnabled", defaults.notificationsEnabled),
             markClipboardItems: bool(record, "markClipboardItems", defaults.markClipboardItems),
             iconPreviewKindsOff: choices(record["iconPreviewKindsOff"], defaults.iconPreviewKindsOff),

@@ -123,6 +123,9 @@ final class ExplorerWriteSession: WriteOperationWindow {
     var pendingTreeSelectionPath: String?
     /// What the Undo or Redo running does, in the words of its menu item with a long name whole.
     var runningUndoLabel: String?
+    /// The sidecars the write started last took with its pictures (`WindowWriteActions.withSidecars`), which its
+    /// report counts.
+    var carriedSidecars: Set<DiskPath> = []
     /// A folder made in the folder on screen, to be renamed in its row once it is listed
     /// (and selected). Leaving the folder forgets it.
     var pendingInlineRenamePath: String?

@@ -236,6 +236,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     let fade = PreviewLayerView.fade()
     let caption = PreviewCaptionLabel()
     let badge = PreviewBadgeLabel()
+    /// The sidecars folded into the picture, at its bottom right: "XMP", drawn as the format is.
+    let sidecarMark = PreviewBadgeLabel()
     let tagDots = TagDotsView()
     /// The dots' backdrop, so they read over any picture.
     let tagBackdrop = PreviewLayerView()
@@ -281,6 +283,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         root.setAccessibilityRole(.cell)
         caption.setAccessibilityIdentifier("previews.item.caption")
         badge.setAccessibilityIdentifier("previews.item.format")
+        sidecarMark.setAccessibilityIdentifier("previews.item.sidecars")
         tagDots.setAccessibilityIdentifier("previews.item.tags")
         clipboardBadge.setAccessibilityIdentifier("previews.item.badge")
         placeholder.layer?.cornerRadius = Self.radius
@@ -291,12 +294,13 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         dropMarker.source = caption
         // What comes as a folder scrolls (the picture, the caption, the tags) is in every item, hidden while there is
         // none; what shows only when someone acts (the ring, the markers, the clipboard's badge) only while it shows.
-        for part in [placeholder, picture, iconView, fade, caption, badge, tagBackdrop] as [NSView] {
+        for part in [placeholder, picture, iconView, fade, caption, badge, sidecarMark, tagBackdrop] as [NSView] {
             root.addSubview(part)
         }
         tagBackdrop.addSubview(tagDots)
         fade.isHidden = true
         badge.isHidden = true
+        sidecarMark.isHidden = true
         tagBackdrop.isHidden = true
         iconView.isHidden = true
         ring.isHidden = true
@@ -527,6 +531,12 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         caption.isHidden = captionOff || captionCrowded
         badge.stringValue = look.badge ?? ""
         badge.isHidden = look.badge == nil
+        let sidecars = host.sidecarMark(for: key)
+        sidecarMark.stringValue = sidecars ?? ""
+        sidecarMark.isHidden = sidecars == nil
+        sidecarMark.toolTip = sidecars.map {
+            "Has a \($0) sidecar, which goes with it when it is copied, moved or renamed"
+        }
         let tags = host.tagColors(for: entry)
         tagDots.colors = tags
         tagDots.toolTip = ListCellText.tags(host.tags(for: entry)).tooltip
@@ -642,6 +652,18 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         captionCrowded = onTop && !Self.carriesCaptionOnTop(width: shown.width)
         caption.isHidden = captionOff || captionCrowded
         fade.isHidden = !onTop || captionCrowded
+        if !sidecarMark.isHidden {
+            // At the bottom right of what is drawn, or over a caption on top of the picture's foot.
+            let size = sidecarMark.badgeSize
+            var bottom = drawn.maxY - inset
+            if onTop, !caption.isHidden, let frame = look.captionFrame {
+                bottom = shown.maxY - CGFloat(PreviewPlaces.overInset) - frame.height - 2
+            }
+            sidecarMark.frame = PictureLabel.onWholePixels(
+                NSRect(
+                    x: drawn.maxX - inset - size.width, y: bottom - size.height, width: size.width, height: size.height),
+                scale: scale)
+        }
         if var frame = look.captionFrame {
             if onTop {
                 // On top of the picture's foot, on a fade that reaches up from it over the caption's lines and a little

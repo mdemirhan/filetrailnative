@@ -97,7 +97,7 @@ final class WindowWriteUI {
         // An end is never one of these.
         case .queued, .running, .awaitingResolution: return
         }
-        let summary = WriteEndSummary(
+        var summary = WriteEndSummary(
             action: event.action, status: status, targetPath: result.targetPath,
             topLevelItemCount: result.summary.topLevelItemCount, completedItemCount: result.summary.completedItemCount,
             failedItemCount: result.summary.failedItemCount, skippedItemCount: result.summary.skippedItemCount,
@@ -111,6 +111,14 @@ final class WindowWriteUI {
             currentDestinationPath: event.currentDestinationPath,
             movedItemCount: result.items.contains { $0.mode != nil }
                 ? result.items.filter { $0.mode == .cut && $0.status == .completed }.count : nil)
+        // The sidecars the pictures carried, among what the write did, are counted apart.
+        if let carried = session?.carriedSidecars, !carried.isEmpty {
+            summary.sidecarCount =
+                result.items.filter { item in
+                    item.status == .completed && item.sourcePath.map { carried.contains(DiskPath($0)) } == true
+                }.count
+            session?.carriedSidecars = []
+        }
         if WriteEndNotices.needsResultSheet(summary) {
             Self.resultPresenter.present(event, in: tab)
             // A drop from another app is still in flight until its result is read: the sheet brings the window

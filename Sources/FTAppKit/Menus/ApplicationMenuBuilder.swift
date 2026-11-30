@@ -257,6 +257,14 @@ enum ApplicationMenuBuilder {
             menu.addItem(sortBy)
             menu.addItem(context.command(.toggleFoldersFirst, "Folders First"))
             menu.addItem(context.command(.toggleHiddenFiles, "Hidden Files"))
+            // Beside Hidden Files, as it too chooses which files show: a picture's sidecars as items, or folded into it.
+            let sidecars = NSMenuItem(title: "Sidecar Files", action: nil, keyEquivalent: "")
+            let sidecarsMenu = NSMenu(title: "Sidecar Files")
+            for mode in SidecarMode.allCases {
+                sidecarsMenu.addItem(context.command(mode.command, mode.title))
+            }
+            sidecars.submenu = sidecarsMenu
+            menu.addItem(sidecars)
             // The List's columns, as the header's right-click menu lists them; Name is always there.
             let columns = NSMenuItem(title: "Columns", action: nil, keyEquivalent: "")
             let columnsMenu = NSMenu(title: "Columns")

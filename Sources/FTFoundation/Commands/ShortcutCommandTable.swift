@@ -185,6 +185,8 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case sortByTags
     case toggleFoldersFirst
     case toggleHiddenFiles
+    case sidecarsAsFiles
+    case sidecarsFolded
     case showFolderColumn
     case showModifiedColumn
     case showSizeColumn
@@ -670,6 +672,13 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .toggleHiddenFiles, label: "Hidden Files", group: .view, defaults: ["Cmd+Shift+."],
             menuPath: "View > Hidden Files"),
+        // How a pane shows a picture's sidecar files: no keys until they are chosen.
+        ShortcutCommandDefinition(
+            id: .sidecarsAsFiles, label: "Sidecar Files: Show as Files", group: .view, defaults: [],
+            menuPath: "View > Sidecar Files > Show as Files"),
+        ShortcutCommandDefinition(
+            id: .sidecarsFolded, label: "Sidecar Files: Fold into Pictures", group: .view, defaults: [],
+            menuPath: "View > Sidecar Files > Fold into Pictures"),
         ShortcutCommandDefinition(
             id: .showFolderColumn, label: "Folder Column", group: .view, defaults: [],
             menuPath: "View > Columns > Folder"),

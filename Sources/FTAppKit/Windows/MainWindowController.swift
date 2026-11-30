@@ -1566,6 +1566,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             }
             if let self { self.group?.tabChanged(self) }
         }
+        // How sidecars show is the pane's, and the app's as set last, as its sizes are.
+        content.onSidecarModeChanged = { [weak self, weak pane] mode in
+            pane?.changeOwnSettings { $0.sidecars = mode }
+            if let self {
+                self.group?.tabChanged(self)
+                self.commandsChanged()
+            }
+        }
         // The Previews view's layout and captions go with its size: a folder's view that keeps the size keeps them.
         content.onPreviewLookChanged = { [weak self, weak pane] look in
             guard let pane else { return }
@@ -1823,7 +1831,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             shownColumns: shownColumns, shownSearchColumns: shownSearchColumns,
             clipboardCutCount: services.clipboard.contents.cutPaths.count,
             clipboardCopiedCount: services.clipboard.contents.copiedPaths.count,
-            fileShown: context.paneShowsFile, fileShowsText: activePane.viewer?.isText == true
+            fileShown: context.paneShowsFile, fileShowsText: activePane.viewer?.isText == true,
+            sidecarMode: content.columnState.sidecars
         ) { CommandAvailability.canRun($0, context) }
     }
 
@@ -2177,6 +2186,12 @@ extension MainWindowController: ExplorerWindowHandle {
         case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
             guard let background = PictureBackground.allCases.first(where: { $0.command == command }) else { return }
             updatePreferences { $0.pictureBackground = background }
+        case .sidecarsAsFiles, .sidecarsFolded:
+            // A folder's own: search results show sidecars as files.
+            guard !activePane.showsSearchResults,
+                let mode = SidecarMode.allCases.first(where: { $0.command == command })
+            else { return }
+            content.sidecarModeChanged(mode)
         case .increaseSize, .decreaseSize, .resetSize, .zoomToFit:
             // A file the pane shows zooms; the folder's view isn't on screen.
             if activePane.viewer != nil {

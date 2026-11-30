@@ -138,6 +138,8 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case sortByTags
     case toggleFoldersFirst
     case toggleHiddenFiles
+    case sidecarsAsFiles
+    case sidecarsFolded
     case showFolderColumn
     case showModifiedColumn
     case showSizeColumn

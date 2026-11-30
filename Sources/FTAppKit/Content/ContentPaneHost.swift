@@ -15,6 +15,8 @@ struct ListColumnState: Equatable {
     /// The Previews view's size at each density, and its layout and captions.
     var previewSizes: DensitySizes = .previewSizeDefaults
     var previewLook = PreviewLook.defaults
+    /// How the pane shows a picture's sidecar files.
+    var sidecars = SidecarMode.files
 
     /// A folder's columns, from Settings, at the widths and sizes in `preferences` (a pane puts its own there).
     init(preferences: AppPreferences) {
@@ -26,6 +28,7 @@ struct ListColumnState: Equatable {
         iconSizes = preferences.iconSizes
         previewSizes = preferences.previewPointSizes
         previewLook = preferences.previewLook
+        sidecars = preferences.sidecars
     }
 
     init(columns: [DetailColumn], widths: [DetailColumn: Double], density: Density) {
@@ -157,6 +160,8 @@ protocol ContentPaneHost: AnyObject {
     /// What the clipboard holds of an item, for its mark (the Icons view's badge); nil while the clipboard does not
     /// hold it or marks are off.
     func clipboardMark(for path: String) -> ContentClipboardMark?
+    /// The mark of a picture whose sidecars are folded into it ("XMP"); nil for any other item.
+    func sidecarMark(for key: DiskPath) -> String?
     /// What a drop on the row of `path` would do, while a drag is over it.
     func dropState(for path: String) -> DropTargetState?
     /// While search results show: the Folder column, the marks in names and the results' order; nil for a

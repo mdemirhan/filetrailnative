@@ -42,13 +42,17 @@ public enum StatusSummary {
     /// The path bar's right-hand summary replaces Finder's separate status bar: item or selection
     /// count, and the size of the selection, or of the folder on screen with nothing selected, when
     /// it is known. `shownCount` is how many of the items the list shows, when typing has narrowed it.
-    public static func content(itemCount: Int, shownCount: Int? = nil, selectedCount: Int, size: StatusSize?) -> String
-    {
+    /// `withSidecars`: how many of the items are pictures with their sidecars folded into them, said after the count
+    /// while nothing is selected ("7 items · 6 with sidecars").
+    public static func content(
+        itemCount: Int, shownCount: Int? = nil, selectedCount: Int, size: StatusSize?, withSidecars: Int = 0
+    ) -> String {
         var parts = [
             selectedCount == 0
                 ? ListFilter.formatItemCount(shown: shownCount ?? itemCount, total: itemCount)
                 : "\(FormatLocale.count(selectedCount)) of \(FormatLocale.count(itemCount)) selected"
         ]
+        if selectedCount == 0, withSidecars > 0 { parts.append(SidecarNames.statusCount(withSidecars)) }
         if let text = sizeText(size) {
             parts.append(text)
         }

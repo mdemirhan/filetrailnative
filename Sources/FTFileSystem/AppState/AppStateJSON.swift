@@ -42,7 +42,7 @@ enum AppStateJSON {
             "searchPreviewLook",
             "searchColumns", "searchColumnOrder", "searchColumnWidths", "searchResultsSortBy",
             "searchResultsSortDirection", "searchPatternMode", "searchMatchScope", "searchRecursive",
-            "searchSkipGitFolders", "viewerEditing", "viewerFollows",
+            "searchSkipGitFolders", "viewerEditing", "viewerFollows", "sidecars",
         ],
         "detailColumns": columnKeys,
         "searchColumns": ["folder"] + columnKeys,

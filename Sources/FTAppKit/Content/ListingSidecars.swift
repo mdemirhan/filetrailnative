@@ -1,0 +1,99 @@
+// A folder's sidecar files as its listing has them
+import FTFileSystem
+import FTFoundation
+import FTOperations
+import Foundation
+
+/// The sidecars of a folder's listing and the pictures they belong to (`SidecarIndex`), worked out from its names off
+/// the main thread as the folder is read, so the views fold them away, and a View ▸ Sidecar Files chosen shows them
+/// again, without a pass over the listing on the main thread.
+struct ListingSidecars: Sendable {
+    /// The listing without its sidecars, in its order.
+    let folded: [DirectoryEntry]
+    /// Each picture's sidecars, in the listing's order, by the picture's path.
+    let byPicture: [DiskPath: [DirectoryEntry]]
+    /// The pictures each sidecar belongs to, by the sidecar's path.
+    let picturesOf: [DiskPath: [DiskPath]]
+    /// The disk the folder is on tells names apart by case.
+    let caseSensitive: Bool
+
+    static let none = ListingSidecars(folded: [], byPicture: [:], picturesOf: [:], caseSensitive: false)
+
+    var isEmpty: Bool { byPicture.isEmpty }
+
+    /// How many pictures have sidecars.
+    var pictureCount: Int { byPicture.count }
+
+    private init(
+        folded: [DirectoryEntry], byPicture: [DiskPath: [DirectoryEntry]], picturesOf: [DiskPath: [DiskPath]],
+        caseSensitive: Bool
+    ) {
+        self.folded = folded
+        self.byPicture = byPicture
+        self.picturesOf = picturesOf
+        self.caseSensitive = caseSensitive
+    }
+
+    /// The sidecars of `entries`, the listing of a folder on a disk that tells case apart or not.
+    init(_ entries: [DirectoryEntry], caseSensitive: Bool) {
+        let index = SidecarIndex(
+            names: entries.map(\.name), isFolder: entries.map { $0.kind.isDirectoryKind || $0.kind == .bundle },
+            caseSensitive: caseSensitive)
+        self.caseSensitive = caseSensitive
+        guard !index.isEmpty else {
+            folded = []
+            byPicture = [:]
+            picturesOf = [:]
+            return
+        }
+        var byPicture: [DiskPath: [DirectoryEntry]] = [:]
+        byPicture.reserveCapacity(index.sidecarsOf.count)
+        for (picture, sidecars) in index.sidecarsOf {
+            byPicture[DiskPath(entries[picture].path)] = sidecars.map { entries[$0] }
+        }
+        var picturesOf: [DiskPath: [DiskPath]] = [:]
+        picturesOf.reserveCapacity(index.picturesOf.count)
+        for (sidecar, pictures) in index.picturesOf {
+            picturesOf[DiskPath(entries[sidecar].path)] = pictures.map { DiskPath(entries[$0].path) }
+        }
+        var folded: [DirectoryEntry] = []
+        folded.reserveCapacity(entries.count - index.picturesOf.count)
+        for (position, entry) in entries.enumerated() where index.picturesOf[position] == nil { folded.append(entry) }
+        self.folded = folded
+        self.byPicture = byPicture
+        self.picturesOf = picturesOf
+    }
+
+    /// The sidecars of the listing of `folder`, worked out away from the main thread: whether its disk tells case
+    /// apart is asked of the system once (`pathconf`), nothing else is read.
+    static func make(_ entries: [DirectoryEntry], folder: String) async -> ListingSidecars {
+        await Task.detached(priority: .userInitiated) {
+            // Most folders have no file with a sidecar's extension: nothing is asked of the disk for them.
+            guard entries.contains(where: { SidecarIndex.extensions.contains($0.fileExtension) }) else {
+                return ListingSidecars.none
+            }
+            let caseSensitive = ((try? NativeFS.isCaseSensitive(folder)) ?? nil) ?? false
+            return ListingSidecars(entries, caseSensitive: caseSensitive)
+        }.value
+    }
+
+    /// What a write on `paths` takes with them: the sidecars of each picture among them that has some, each once and
+    /// none already among `paths`. A sidecar several pictures share (a RAW's and its JPEG's `IMG_0138.xmp`) goes with
+    /// any of them, but when `onlyWhenAllGo` (Move to Trash, a rename) only once every picture it belongs to goes,
+    /// so the picture left keeps it.
+    func carried(with paths: [String], onlyWhenAllGo: Bool) -> [DirectoryEntry] {
+        guard !isEmpty else { return [] }
+        let going = Set(paths.lazy.map(DiskPath.init))
+        var seen = Set<DiskPath>()
+        var carried: [DirectoryEntry] = []
+        for path in paths {
+            for sidecar in byPicture[DiskPath(path)] ?? [] {
+                let key = DiskPath(sidecar.path)
+                guard !going.contains(key), seen.insert(key).inserted else { continue }
+                if onlyWhenAllGo, let pictures = picturesOf[key], !pictures.allSatisfy(going.contains) { continue }
+                carried.append(sidecar)
+            }
+        }
+        return carried
+    }
+}

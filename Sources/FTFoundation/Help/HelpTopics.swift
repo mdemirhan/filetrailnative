@@ -766,6 +766,11 @@ extension HelpContent {
                                 "Files whose names start with a dot, and items macOS marks as hidden, are hidden as in Finder. {toggleHiddenFiles} shows them in the tab on screen, with their icons faded; search follows this setting too."
                         ),
                         HelpRow(
+                            label: "Sidecar files",
+                            description:
+                                "A photo editor keeps a small file beside each picture it edits: an XMP, an AAE from an iPhone, a THM. View > Sidecar Files > Fold into Pictures leaves them out of the pane and marks each picture that has one at its corner; a picture copied, moved, given a new name, duplicated, compressed or thrown away takes them with it, and one Command-Z puts them all where they were. One named after both a RAW and its JPEG is thrown away only with the last of them. Show as Files, as at first, lists them as items. The status bar's two buttons choose the same where a picture has one. Search results list them as items."
+                        ),
+                        HelpRow(
                             label: "Filters",
                             description:
                                 "{toggleFilterBar} shows the filter bar over the list, and hides it. Tags, Kind, Date and Ext list what the folder has, each with how many items choosing it would leave: choose as many as you like, and the list narrows to items with any of a menu's choices and all of the menus'. While the bar shows, its filters stay as the pane goes to other folders; hidden, nothing is filtered and they wait for it to show again. {togglePinFilter}, the + beside a name you typed, keeps that name as a filter in every folder; click it in the bar to match it otherwise or to keep the names it doesn't match. Clear takes every filter off. Folders are filtered as files are: by their tags, Kind's Folders and their date; a folder has no extension, so a choice in Ext hides folders."
@@ -1098,6 +1103,11 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.toggleHiddenFiles),
             "Show or hide files whose names start with a dot, and other hidden items"),
+        HelpShortcutItem(
+            group: .views, .command(.sidecarsAsFiles), "Show a picture’s sidecar files, such as its XMP, as items"),
+        HelpShortcutItem(
+            group: .views, .command(.sidecarsFolded),
+            "Fold sidecar files into their pictures, which carry them when copied"),
         HelpShortcutItem(
             group: .views, .command(.toggleFilterBar),
             "Show or hide the filter bar over the list: names, tags, kind, date, extension"),

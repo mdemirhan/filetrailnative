@@ -54,8 +54,8 @@ import Testing
                 "as Icons", "as List", "as Compact List", "as Previews", "Layout", "Captions",
                 "Background Behind Pictures", "-", "Make Bigger",
                 "Make Smaller",
-                "Default Size", "Zoom to Fit", "-", "Group By", "Sort By", "Folders First", "Hidden Files", "Columns",
-                "-",
+                "Default Size", "Zoom to Fit", "-", "Group By", "Sort By", "Folders First", "Hidden Files",
+                "Sidecar Files", "Columns", "-",
                 "Show Filters", "Add Name to Filters", "Clear Filters", "Refresh",
                 "-", "Hide Folder Tree", "Info Panel", "Info Row", "-", "Two Panes", "Duplicate Pane", "Swap Panes",
                 "Make Panes Equal Width", "-", "Customize Toolbar…", "Command Palette…",
@@ -424,6 +424,7 @@ import Testing
                     ("Black", .pictureBackgroundBlack),
                 ]
             ),
+            ("Sidecar Files", [("Show as Files", .sidecarsAsFiles), ("Fold into Pictures", .sidecarsFolded)]),
         ]
         for (name, expected) in submenus {
             guard let menu = item(view, name).submenu else {

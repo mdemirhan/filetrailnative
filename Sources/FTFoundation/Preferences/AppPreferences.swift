@@ -38,6 +38,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var searchPreviewLook: PreviewLook
     /// What is behind the pictures in the Previews view and the viewer.
     public var pictureBackground: PictureBackground
+    /// How a pane shows a picture's sidecar files, as set last in any pane: as files at first.
+    public var sidecars: SidecarMode
     public var notificationsEnabled: Bool
     /// Items that were copied or cut flash and keep a mark, in the folder tree and the file list.
     public var markClipboardItems: Bool
@@ -128,7 +130,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             previewPointSizes: .previewSizeDefaults, previewLook: .defaults,
             searchCompactListWidths: .compactListDefaults,
             searchIconSizes: .iconDefaults, searchPreviewSizes: .previewSizeDefaults, searchPreviewLook: .defaults,
-            pictureBackground: .window,
+            pictureBackground: .window, sidecars: .files,
             notificationsEnabled: true,
             markClipboardItems: true, iconPreviewKindsOff: [],
             autoCalculateFolderSizes: true, folderTreeOpen: true, propertiesOpen: false, detailRowOpen: false,

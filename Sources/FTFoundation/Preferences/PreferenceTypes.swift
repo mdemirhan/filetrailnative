@@ -640,6 +640,8 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     /// pane's alone; on until turned off).
     public var viewerEditing: Bool
     public var viewerFollows: Bool
+    /// How the pane shows a picture's sidecar files: as items, or folded into the picture (View ▸ Sidecar Files).
+    public var sidecars: SidecarMode
 
     /// The app's own: those set last.
     public init(_ preferences: AppPreferences) {
@@ -665,6 +667,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         searchSkipGitFolders = preferences.searchSkipGitFolders
         viewerEditing = preferences.textViewerSettings.opensForEditing
         viewerFollows = true
+        sidecars = preferences.sidecars
     }
 
     /// `preferences` with what differs between `before` and these set to these: what a change from `before` writes
@@ -709,6 +712,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         take(\.searchMatchScope, \.searchMatchScope)
         take(\.searchRecursive, \.searchRecursive)
         take(\.searchSkipGitFolders, \.searchSkipGitFolders)
+        take(\.sidecars, \.sidecars)
         // Follow is the pane's alone: the app has none.
         if before.viewerEditing != viewerEditing { next.textViewerSettings.opensForEditing = viewerEditing }
         return next
@@ -737,6 +741,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         shown.searchMatchScope = searchMatchScope
         shown.searchRecursive = searchRecursive
         shown.searchSkipGitFolders = searchSkipGitFolders
+        shown.sidecars = sidecars
         return shown
     }
 }
