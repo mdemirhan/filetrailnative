@@ -191,17 +191,11 @@ enum ApplicationMenuBuilder {
             menu.addItem(context.command(.viewAsIcons, "as Icons"))
             menu.addItem(context.command(.viewAsDetails, "as List"))
             menu.addItem(context.command(.viewAsList, "as Compact List"))
-            menu.addItem(context.command(.viewAsPreviews, "as Previews"))
-            // The Previews view's own options under it, dimmed in the other views, as the status bar has them; then
-            // what is behind pictures there and in the viewer.
-            let layout = NSMenuItem(title: "Layout", action: nil, keyEquivalent: "")
-            let layoutMenu = NSMenu(title: "Layout")
-            for choice in PreviewsLayout.allCases { layoutMenu.addItem(context.command(choice.command, choice.title)) }
-            // The status bar's one button: the other layout.
-            layoutMenu.addItem(.separator())
-            layoutMenu.addItem(context.command(.togglePreviewLayout, "Switch Layout"))
-            layout.submenu = layoutMenu
-            menu.addItem(layout)
+            menu.addItem(context.command(.viewAsPreviewGrid, "as Preview Grid"))
+            menu.addItem(context.command(.viewAsPreviewRows, "as Preview Rows"))
+            menu.addItem(context.command(.togglePreviewLayout, "Switch Preview Grid and Rows"))
+            // The preview views' own options under them, each view's own, dimmed in the other views, as the status bar
+            // has them; then what is behind pictures there and in the viewer.
             let captions = NSMenuItem(title: "Captions", action: nil, keyEquivalent: "")
             let captionsMenu = NSMenu(title: "Captions")
             for choice in PreviewCaption.allCases {

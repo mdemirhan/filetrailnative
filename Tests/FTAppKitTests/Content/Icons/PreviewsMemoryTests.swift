@@ -73,7 +73,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(pictures.path)
             defer { standard(tab) }
             standard(tab)
-            tab.perform(.viewAsPreviews)
+            tab.perform(.viewAsPreviewGrid)
             let (_, pane) = try await previews(harness, tab, count: 240)
             let physical = ProcessInfo.processInfo.physicalMemory
             #expect(PreviewThumbnails.memoryLimit == ThumbnailStore.previewMemoryLimit(physicalMemory: physical))
@@ -111,7 +111,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(first.path)
             defer { standard(tab) }
             tab.updatePreferences { $0.memoryForSpeed = .more }
-            tab.perform(.viewAsPreviews)
+            tab.perform(.viewAsPreviewGrid)
             _ = try await previews(harness, tab, count: 6)
             let paths = tab.content.entries.map { DiskPath($0.path) }
             await tab.navigate(to: second.path)
@@ -136,7 +136,7 @@ extension ExplorerWindowlessTests {
             let pictures = try folder(harness, "Changed", count: 1)
             let file = pictures.appendingPathComponent("000.jpg")
             let tab = try await harness.open(pictures.path)
-            tab.perform(.viewAsPreviews)
+            tab.perform(.viewAsPreviewGrid)
             let (probe, pane) = try await previews(harness, tab, count: 1)
             let bucket = try #require(PreviewDiskCache.bucket(for: pane.thumbnailPixelSize))
             let cache = PreviewThumbnails.diskCache

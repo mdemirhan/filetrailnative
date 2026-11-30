@@ -73,10 +73,10 @@ struct TabViewDraftTests {
         #expect(sizes?.kept == [.icons])
         #expect(sizes?.iconSizes?.standard == 96)
         #expect(draft.keeps.pane?.view.size == nil)
-        draft[.onePane].keep(.previews, true)
-        #expect(draft.keeps.pane?.sizes?.kept == [.icons, .previews])
+        draft[.onePane].keep(.previewRows, true)
+        #expect(draft.keeps.pane?.sizes?.kept == [.icons, .previewRows])
         draft[.onePane].keep(.icons, false)
-        #expect(draft.keeps.pane?.sizes?.kept == [.previews])
+        #expect(draft.keeps.pane?.sizes?.kept == [.previewRows])
         // Edited, each size kept shows checked, with its value; the others as the pane has them.
         let saved = TabView(
             id: "s", name: "S",
@@ -161,7 +161,7 @@ struct TabViewDraftTests {
                 "Right: folders mixed in",
             ])
         #expect(
-            SavedViewText.parts(TabViewKeeps(pane: PaneKeeps(view: FolderViewKeeps(view: .previews))))
+            SavedViewText.parts(TabViewKeeps(pane: PaneKeeps(view: FolderViewKeeps(view: .previewGrid))))
                 == ["Active pane: Previews", "Folders from the tab"])
         #expect(
             SavedViewText.parts(TabViewKeeps(panes: 2, right: PaneKeeps(opensViewer: true, viewerEditing: true)))
@@ -177,11 +177,13 @@ struct TabViewDraftTests {
                     "Two panes", "Left: Icons", "Left: viewer", "Left: viewer stays on its file", "Left: read",
                     "Folders from the tab",
                 ])
-        let sizes = ViewSizesKeeps(iconSizes: .iconDefaults, previewSizes: .defaults)
+        let sizes = ViewSizesKeeps(
+            iconSizes: .iconDefaults,
+            previewRows: PreviewViewKeeps(sizes: .previewSizeDefaults, look: PreviewLooks.defaults.rows))
         #expect(
             SavedViewText.parts(TabViewKeeps(pane: PaneKeeps(sizes: sizes)))
                 == [
-                    "Active pane: icon size", "Active pane: previews layout, sizes, captions and sidecars",
+                    "Active pane: icon size", "Active pane: Preview Rows' size, captions and sidecars",
                     "Folders from the tab",
                 ])
     }
@@ -216,18 +218,17 @@ extension TabViewDraftTests {
         #expect(edited.keeps == saved.keeps)
     }
 
-    // The Previews view's group: each layout's size, whichever layout shows, and how sidecars show, each kept with the
-    // rest of the group, as a folder's view keeps them.
-    @Test func previewsKeepsEachLayoutsSizeAndTheSidecars() {
+    // Each preview view's group: its size, captions and sidecars, kept together, and apart from the other view's.
+    @Test func eachPreviewViewKeepsItsSizeCaptionsAndSidecars() {
         var draft = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009)
         draft[.onePane].set(previewSize: 288, of: .rows, at: .standard)
-        #expect(draft.keeps.pane?.sizes?.kept == [.previews])
-        #expect(draft.keeps.pane?.sizes?.previewSizes?.rows.standard == 288)
-        #expect(draft.keeps.pane?.sizes?.previewSizes?.grid == draft[.onePane].values.size?.previewSizes.grid)
-        draft[.onePane].set(sidecars: .fold)
-        #expect(draft.keeps.pane?.sizes?.sidecars == .fold)
-        #expect(SavedViewText.parts(draft.keeps).contains("previews layout, sizes, captions and sidecars"))
-        draft[.onePane].keep(.previews, false)
+        #expect(draft.keeps.pane?.sizes?.kept == [.previewRows])
+        #expect(draft.keeps.pane?.sizes?.previewRows?.sizes.standard == 288)
+        #expect(draft.keeps.pane?.sizes?.previewGrid == nil)
+        draft[.onePane].set(sidecars: .fold, of: .rows)
+        #expect(draft.keeps.pane?.sizes?.previewRows?.sidecars == .fold)
+        #expect(SavedViewText.parts(draft.keeps).contains("Preview Rows' size, captions and sidecars"))
+        draft[.onePane].keep(.previewRows, false)
         #expect(draft.keeps.pane?.sizes == nil)
     }
 
@@ -260,7 +261,7 @@ extension TabViewDraftTests {
         var tools = PictureToolsShown()
         tools.info = true
         tools.navigator = false
-        let keeps = PaneKeeps(view: FolderViewKeeps(view: .previews), pictureTools: tools)
+        let keeps = PaneKeeps(view: FolderViewKeeps(view: .previewGrid), pictureTools: tools)
         let data = try JSONEncoder().encode(keeps)
         #expect(try JSONDecoder().decode(PaneKeeps.self, from: data) == keeps)
         let partial = Data(#"{"view":{"view":"previews"},"pictureTools":{"histogram":true}}"#.utf8)

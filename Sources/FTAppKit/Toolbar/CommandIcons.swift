@@ -14,7 +14,8 @@ extension CommandIcon {
         case .icons, .viewAs: "square.grid.2x2"
         case .details: "list.bullet"
         case .list: "rectangle.split.3x1"
-        case .previews: "photo.on.rectangle"
+        case .previewGrid: "photo.on.rectangle"
+        case .previewRows: "rectangle.grid.1x2"
         case .sortBy: "arrow.up.arrow.down"
         // Finder's Group button.
         case .groupBy: "square.grid.3x1.below.line.grid.1x2"

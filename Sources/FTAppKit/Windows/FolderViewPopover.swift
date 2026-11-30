@@ -297,10 +297,10 @@ final class FolderViewPopover {
                         ? FolderViewText.saved(setting, of: view, mode: pane.shownMode, density: density) : nil
                 }
             let row = keepRow(setting, control, pane: pane, kept: keeps, changed: note)
-            // The Previews view's captions and sidecars, kept with its size, on lines of their own under it.
-            if setting == .size, pane.shownMode == .previews, let sizes = current.size {
+            // A preview view's captions and sidecars, kept with its size, on lines of their own under it.
+            if setting == .size, let layout = pane.shownMode.previewsLayout, let sizes = current.size {
                 let group = NSStackView(
-                    views: [row] + previewLines(sizes, pane: pane, kept: keeps.keeps(.size)))
+                    views: [row] + previewLines(sizes, layout, pane: pane, kept: keeps.keeps(.size)))
                 group.orientation = .vertical
                 group.alignment = .leading
                 group.spacing = 0
@@ -415,7 +415,8 @@ final class FolderViewPopover {
             switch mode {
             case .icons: "Icon Size"
             case .list: "Column Width"
-            case .previews: "Previews"
+            case .previewGrid: "Preview Grid"
+            case .previewRows: "Preview Rows"
             case .details: "Size"
             }
         }
@@ -434,7 +435,8 @@ final class FolderViewPopover {
         case .icons: .icons
         case .details: .details
         case .list: .list
-        case .previews: .previews
+        case .previewGrid: .previewGrid
+        case .previewRows: .previewRows
         }
     }
 
@@ -455,7 +457,7 @@ final class FolderViewPopover {
                     through: AppPreferenceLimits.compactListWidthRange.upperBound,
                     by: AppPreferenceLimits.compactListWidthStep))
             return Set(steps + [current]).sorted().map { ($0, "\($0) pt") }
-        case .previews:
+        case .previewGrid, .previewRows:
             // Every fourth step of the slider, so the list stays short, and the size on screen where it is between.
             let steps = Array(
                 stride(
@@ -553,9 +555,8 @@ final class FolderViewPopover {
         case .size:
             let mode = pane.shownMode
             guard let size = current.size, mode != .details else { return nil }
-            // The Previews view's is the size of the layout beside it: each layout has its own, and choosing the
-            // other layout shows that one's.
-            let layout = size.previewLook.layout
+            // A preview view's own: each has its own.
+            let layout = mode.previewsLayout ?? .grid
             let now =
                 switch mode {
                 case .icons: size.iconSizes[density]
@@ -565,7 +566,7 @@ final class FolderViewPopover {
             let choices = Self.sizeChoices(mode, current: now)
             let popup = popUp(
                 choices.map(\.title), selected: choices.firstIndex { $0.value == now } ?? 0,
-                width: mode == .previews ? Self.previewSizeWidth : Self.popUpWidth
+                width: Self.popUpWidth
             ) { [weak pane] index in
                 let value = choices[index].value
                 pane?.setFolderViewValue(.size) { keeps in
@@ -577,58 +578,42 @@ final class FolderViewPopover {
                 }
             }
             popup.setAccessibilityIdentifier("folderViewPopover.size")
-            guard mode == .previews else { return popup }
-            return previewLookControls(size: popup, look: size.previewLook, pane: pane)
+            return popup
         }
     }
 
-    /// The Previews view's layout, then the size of that layout: each layout has its own, and choosing the other
-    /// shows that one's.
-    static let previewSizeWidth = 80.0
-    static let previewLayoutWidth = 72.0
     /// The captions' two pop-ups, what they show and where, side by side.
     static let previewCaptionWidth = 110.0
     static let previewPlaceWidth = 100.0
 
-    private func previewLookControls(size: NSView, look: PreviewLook, pane: BrowserPane) -> NSView {
-        let layouts = PreviewsLayout.allCases
-        let layout = popUp(
-            layouts.map(\.title), selected: layouts.firstIndex(of: look.layout) ?? 0, width: Self.previewLayoutWidth
-        ) { [weak pane] index in
-            pane?.setFolderViewValue(.size) { $0.size?.previewLook.layout = layouts[index] }
-        }
-        layout.setAccessibilityIdentifier("folderViewPopover.previewLayout")
-        let row = NSStackView(views: [layout, size])
-        row.orientation = .horizontal
-        row.spacing = 8
-        return row
-    }
-
-    /// The lines under the Previews row, kept with it: the captions (what, then where) and how sidecars show, their
-    /// names lined up with the row's title, dimmed while it isn't kept. In the order the toolbar's view menu and the
-    /// status bar list them.
-    private func previewLines(_ sizes: FolderViewSizes, pane: BrowserPane, kept: Bool) -> [NSView] {
-        let look = sizes.previewLook
+    /// The lines under a preview view's size, kept with it: its captions (what, then where) and how it shows sidecars,
+    /// their names lined up with the row's title, dimmed while it isn't kept. In the order the toolbar's view menu and
+    /// the status bar list them.
+    private func previewLines(_ sizes: FolderViewSizes, _ layout: PreviewsLayout, pane: BrowserPane, kept: Bool)
+        -> [NSView]
+    {
+        let look = sizes.previewLooks[layout]
         let captions = PreviewCaption.allCases
         let caption = popUp(
             captions.map(\.title), selected: captions.firstIndex(of: look.caption) ?? 0,
             width: Self.previewCaptionWidth
         ) { [weak pane] index in
-            pane?.setFolderViewValue(.size) { $0.size?.previewLook.caption = captions[index] }
+            pane?.setFolderViewValue(.size) { $0.size?.previewLooks[layout].caption = captions[index] }
         }
         caption.setAccessibilityIdentifier("folderViewPopover.previewCaptions")
         let places = PreviewCaptionPlace.allCases
         let place = popUp(
             places.map(\.title), selected: places.firstIndex(of: look.captionPlace) ?? 0, width: Self.previewPlaceWidth
         ) { [weak pane] index in
-            pane?.setFolderViewValue(.size) { $0.size?.previewLook.captionPlace = places[index] }
+            pane?.setFolderViewValue(.size) { $0.size?.previewLooks[layout].captionPlace = places[index] }
         }
         place.setAccessibilityIdentifier("folderViewPopover.previewCaptionPlace")
         let modes = SidecarMode.allCases
         let sidecars = popUp(
-            modes.map(\.title), selected: modes.firstIndex(of: sizes.sidecars) ?? 0, width: Self.popUpWidth
+            modes.map(\.title), selected: modes.firstIndex(of: sizes.previewSidecars[layout]) ?? 0,
+            width: Self.popUpWidth
         ) { [weak pane] index in
-            pane?.setFolderViewValue(.size) { $0.size?.sidecars = modes[index] }
+            pane?.setFolderViewValue(.size) { $0.size?.previewSidecars[layout] = modes[index] }
         }
         sidecars.setAccessibilityIdentifier("folderViewPopover.previewSidecars")
         let pair = NSStackView(views: [caption, place])

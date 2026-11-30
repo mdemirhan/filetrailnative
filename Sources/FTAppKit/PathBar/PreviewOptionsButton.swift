@@ -2,20 +2,20 @@
 import AppKit
 import FTFoundation
 
-/// The status bar's options of the Previews view, left of its size slider: one small pull-down with the symbol of the
-/// layout shown, whose menu has the layout, the captions (what and where) and how sidecars show, each under its heading
-/// and checked, as the toolbar's view menu lists them (`PreviewOptionGroup`), and dimmed where it dims them: Sidecar
-/// Files over search results alone, whether or not the folder has sidecars (the owner, 2026-11-30). The owner,
-/// 2026-11-30: one button where three took room the path needs, as what each chose shows already (the pictures'
-/// layout and captions, and the status text's "with sidecars" while they fold).
+/// The status bar's options of a preview view, left of its size slider: one small pull-down, whose menu has the view's
+/// captions (what and where) and how it shows sidecars, each under its heading and checked, as the toolbar's view menu
+/// lists them (`PreviewOptionGroup`), and dimmed where it dims them: Sidecar Files over search results alone. Each preview
+/// view has its own (the owner, 2026-11-30), and the button shows those of the view on screen. One button where three
+/// took room the path needs (the owner, 2026-11-30), as what each chose shows already (the captions on the pictures,
+/// and the status text's "with sidecars" while they fold).
 final class PreviewOptionsButton: NSView {
     let button = NSPopUpButton(frame: .zero, pullsDown: true)
-    /// A layout or captions chosen.
+    /// Captions chosen.
     var onLook: (PreviewLook) -> Void = { _ in }
     /// A way of showing sidecars chosen.
     var onSidecarMode: (SidecarMode) -> Void = { _ in }
 
-    var look = PreviewLook.defaults {
+    var look = PreviewLooks.defaults.grid {
         didSet { if look != oldValue { show() } }
     }
     /// How the pane shows sidecars.
@@ -27,7 +27,7 @@ final class PreviewOptionsButton: NSView {
         didSet { if sidecarsOffered != oldValue { show() } }
     }
 
-    static let layoutSymbols: [PreviewsLayout: String] = [.grid: "square.grid.2x2", .rows: "rectangle.grid.1x2"]
+    static let symbol = "text.below.photo"
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -64,10 +64,10 @@ final class PreviewOptionsButton: NSView {
     private func show() {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        // A pull-down shows its first item as its title: the symbol of the layout shown.
+        // A pull-down shows its first item as its title: the captions' symbol.
         let title = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         title.image = NSImage(
-            systemSymbolName: Self.layoutSymbols[look.layout] ?? "", accessibilityDescription: "View Options")
+            systemSymbolName: Self.symbol, accessibilityDescription: "View Options")
         menu.addItem(title)
         for (index, group) in PreviewOptionGroup.all.enumerated() {
             if index > 0 { menu.addItem(.separator()) }
@@ -82,7 +82,7 @@ final class PreviewOptionsButton: NSView {
             }
         }
         button.menu = menu
-        button.setAccessibilityValue(look.summary)
+        button.setAccessibilityValue(look.captionsSummary)
         needsLayout = true
     }
 

@@ -134,7 +134,7 @@ public enum AppStateReader {
         guard var record = preferences?.object else { return preferences }
         let sizes: [(results: String, folders: String)] = [
             ("searchIconSizes", "iconSizes"), ("searchCompactListWidths", "compactListWidths"),
-            ("searchPreviewLook", "previewLook"),
+            ("searchPreviewLooks", "previewLooks"),
         ]
         for size in sizes where record[size.results] == nil {
             record[size.results] = record[size.folders]

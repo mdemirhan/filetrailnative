@@ -55,7 +55,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
 
     public init(
         disabledCommands: [AppCommand] = [], viewMode: ExplorerViewMode = .list,
-        previewLook: PreviewLook = .defaults, pictureBackground: PictureBackground = .window,
+        previewLook: PreviewLook = PreviewLooks.defaults.grid, pictureBackground: PictureBackground = .window,
         sortBy: SortByPreference = .name, foldersFirst: Bool = true, hiddenFilesShown: Bool = false,
         folderTreeOpen: Bool = true,
         infoPanelOpen: Bool = false, infoRowOpen: Bool = false, twoPanesShown: Bool = false,
@@ -94,7 +94,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
     /// What the application menu is told about the window: every command that can not
     /// run now, and what its checkmarks show.
     public static func build(
-        viewMode: ExplorerViewMode, previewLook: PreviewLook = .defaults,
+        viewMode: ExplorerViewMode, previewLook: PreviewLook = PreviewLooks.defaults.grid,
         pictureBackground: PictureBackground = .window, sortBy: SortByPreference,
         resultsSortBy: SearchResultsSortByPreference? = nil, groupBy: GroupByPreference = .none,
         groupReversed: Bool = false, foldersFirst: Bool, hiddenFilesShown: Bool,
@@ -267,10 +267,9 @@ public enum ApplicationMenu {
             case .viewAsIcons: state.viewMode == .icons
             case .viewAsList: state.viewMode == .list
             case .viewAsDetails: state.viewMode == .details
-            case .viewAsPreviews: state.viewMode == .previews
+            case .viewAsPreviewGrid: state.viewMode == .previewGrid
+            case .viewAsPreviewRows: state.viewMode == .previewRows
             // The pane's own, which shows while it is in Previews; the items are dimmed in the other views.
-            case .previewLayoutGrid: state.previewLook.layout == .grid
-            case .previewLayoutRows: state.previewLook.layout == .rows
             case .previewCaptionNone: state.previewLook.caption == .none
             case .previewCaptionName: state.previewLook.caption == .name
             case .previewCaptionDetails: state.previewLook.caption == .details
@@ -437,9 +436,9 @@ public enum ApplicationMenu {
         case (.increaseSize, .list): "Make Columns Wider"
         case (.decreaseSize, .list): "Make Columns Narrower"
         case (.resetSize, .list): "Default Column Width"
-        case (.increaseSize, .previews): "Make Previews Bigger"
-        case (.decreaseSize, .previews): "Make Previews Smaller"
-        case (.resetSize, .previews): "Default Preview Size"
+        case (.increaseSize, .previewGrid), (.increaseSize, .previewRows): "Make Previews Bigger"
+        case (.decreaseSize, .previewGrid), (.decreaseSize, .previewRows): "Make Previews Smaller"
+        case (.resetSize, .previewGrid), (.resetSize, .previewRows): "Default Preview Size"
         case (.increaseSize, .details): "Make Bigger"
         case (.decreaseSize, .details): "Make Smaller"
         case (.resetSize, .details): "Default Size"

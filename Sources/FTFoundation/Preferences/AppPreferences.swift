@@ -29,17 +29,17 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// previewPointSizes: 2.1.1 retired previewSizes, an earlier meaning, and would drop the new sizes at its next
     /// write.
     public var previewPointSizes: PreviewSizes
-    /// The Previews view's layout and captions.
-    public var previewLook: PreviewLook
+    /// Each preview view's captions.
+    public var previewLooks: PreviewLooks
     /// The same for search results, which have sizes of their own.
     public var searchCompactListWidths: DensitySizes
     public var searchIconSizes: DensitySizes
     public var searchPreviewSizes: PreviewSizes
-    public var searchPreviewLook: PreviewLook
+    public var searchPreviewLooks: PreviewLooks
     /// What is behind the pictures in the Previews view and the viewer.
     public var pictureBackground: PictureBackground
-    /// How a pane shows a picture's sidecar files, as set last in any pane: as files at first.
-    public var sidecars: SidecarMode
+    /// How each preview view shows a picture's sidecar files, as set last in any pane: as files at first.
+    public var previewSidecars: PreviewSidecars
     public var notificationsEnabled: Bool
     /// Items that were copied or cut flash and keep a mark, in the folder tree and the file list.
     public var markClipboardItems: Bool
@@ -132,10 +132,10 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             detailColumnOrder: AppPreferenceLimits.defaultDetailColumnOrder, detailColumnWidths: .defaults,
             searchColumns: .defaults, searchColumnOrder: AppPreferenceLimits.defaultSearchColumnOrder,
             searchColumnWidths: .defaults, compactListWidths: .compactListDefaults, iconSizes: .iconDefaults,
-            previewPointSizes: .defaults, previewLook: .defaults,
+            previewPointSizes: .defaults, previewLooks: .defaults,
             searchCompactListWidths: .compactListDefaults,
-            searchIconSizes: .iconDefaults, searchPreviewSizes: .defaults, searchPreviewLook: .defaults,
-            pictureBackground: .window, sidecars: .files,
+            searchIconSizes: .iconDefaults, searchPreviewSizes: .defaults, searchPreviewLooks: .defaults,
+            pictureBackground: .window, previewSidecars: .defaults,
             notificationsEnabled: true,
             markClipboardItems: true, iconPreviewKindsOff: [],
             autoCalculateFolderSizes: true, folderTreeOpen: true, propertiesOpen: false, detailRowOpen: false,

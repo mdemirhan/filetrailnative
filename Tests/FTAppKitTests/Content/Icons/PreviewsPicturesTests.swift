@@ -42,8 +42,7 @@ extension ExplorerWindowlessTests {
             let folder = try harness.makeFolder(named: "Pictures", files: 0)
             for name in names { try writePicture(folder.appendingPathComponent(name), width: width, height: height) }
             let tab = try await harness.open(folder.path)
-            tab.perform(.viewAsPreviews)
-            tab.perform(layout.command)
+            tab.perform(layout == .rows ? .viewAsPreviewRows : .viewAsPreviewGrid)
             let probe = GridProbe(tab: tab)
             #expect(await waitUntil { tab.content.entries.count == names.count && probe.pane != nil })
             harness.layout(tab)
@@ -74,8 +73,8 @@ extension ExplorerWindowlessTests {
             try writePicture(folder.appendingPathComponent("a wide.png"), width: 1500, height: 500)
             try writePicture(folder.appendingPathComponent("b tall.png"), width: 400, height: 600)
             let tab = try await harness.open(folder.path)
-            tab.perform(.viewAsPreviews)
-            tab.perform(.previewLayoutRows)
+            tab.perform(.viewAsPreviewGrid)
+            tab.perform(.viewAsPreviewRows)
             let probe = GridProbe(tab: tab)
             #expect(await waitUntil { tab.content.entries.count == 2 && probe.pane != nil })
             harness.layout(tab)
@@ -100,7 +99,7 @@ extension ExplorerWindowlessTests {
         @Test func aDragToSelectGoesByWhereEachPictureIs() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, previews) = try await openPictures(harness, ["a.png", "b.png"], width: 900, height: 300)
-            tab.perform(.previewLayoutGrid)
+            tab.perform(.viewAsPreviewGrid)
             probe.layout()
             let item = try #require(probe.previewItems["a.png"])
             item.view.layoutSubtreeIfNeeded()
@@ -141,7 +140,7 @@ extension ExplorerWindowlessTests {
         // Make Bigger and another layout keep the item at the top left where it is on screen.
         @Test func anotherSizeOrLayoutKeepsTheItemAtTheTop() async throws {
             let harness = try ExplorerHarness.windowless()
-            let (tab, probe) = try await harness.openGrid(.viewAsPreviews, files: 80)
+            let (tab, probe) = try await harness.openGrid(.viewAsPreviewGrid, files: 80)
             let previews = try #require(probe.pane as? PreviewsViewController)
             let clip = previews.scroll.contentView
             let target = try #require(previews.places.rows.dropFirst(6).first)
@@ -155,7 +154,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.increaseSize)
             probe.layout()
             #expect(abs(offset()) < 1)
-            tab.perform(.previewLayoutGrid)
+            tab.perform(.viewAsPreviewGrid)
             probe.layout()
             #expect(abs(offset()) < 1)
             await harness.close()
@@ -168,7 +167,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsDetails)
             let chosen = tab.content.entries[70]
             tab.content.select(paths: [chosen.path])
-            tab.perform(.viewAsPreviews)
+            tab.perform(.viewAsPreviewGrid)
             harness.layout(tab)
             probe.layout()
             let previews = try #require(probe.pane as? PreviewsViewController)
@@ -225,7 +224,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsIcons)
             #expect(await waitUntil { panes.shown == before })
             #expect(panes.isWaiting == (before == 0))
-            tab.perform(.viewAsPreviews)
+            tab.perform(.viewAsPreviewGrid)
             #expect(await waitUntil { panes.shown == before + 1 })
             #expect(!panes.isWaiting)
             #expect(PreviewThumbnails.store.loadedPicture(forPath: picture) != nil)
@@ -312,7 +311,7 @@ extension ExplorerWindowlessTests {
             try writePicture(
                 folder.appendingPathComponent("a.png"), width: 300, height: 200, red: 0.8, green: 0.1, blue: 0.1)
             let tab = try await harness.open(folder.path)
-            tab.perform(.viewAsPreviews)
+            tab.perform(.viewAsPreviewGrid)
             let probe = GridProbe(tab: tab)
             #expect(await waitUntil { tab.content.entries.count == 1 && probe.pane != nil })
             harness.layout(tab)
@@ -421,8 +420,8 @@ extension ExplorerWindowlessTests {
             try Data((0..<64).map { UInt8($0) }).write(to: folder.appendingPathComponent("a.bin"))
             try writePicture(folder.appendingPathComponent("b.png"), width: 600, height: 200)
             let tab = try await harness.open(folder.path)
-            tab.perform(.viewAsPreviews)
-            tab.perform(.previewLayoutRows)
+            tab.perform(.viewAsPreviewGrid)
+            tab.perform(.viewAsPreviewRows)
             let probe = GridProbe(tab: tab)
             #expect(await waitUntil { tab.content.entries.count == 2 && probe.pane != nil })
             harness.layout(tab)
@@ -464,8 +463,8 @@ extension ExplorerWindowlessTests {
                     folder.appendingPathComponent(name), width: wide ? 600 : 200, height: wide ? 200 : 400)
             }
             let tab = try await harness.open(folder.path)
-            tab.perform(.viewAsPreviews)
-            tab.perform(.previewLayoutRows)
+            tab.perform(.viewAsPreviewGrid)
+            tab.perform(.viewAsPreviewRows)
             let probe = GridProbe(tab: tab)
             #expect(await waitUntil { tab.content.entries.count == names.count && probe.pane != nil })
             harness.layout(tab)
@@ -639,21 +638,44 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // The selection is a ring in the accent on the picture's edge, a gap of the background inside it, and a tint.
-        @Test func theSelectionIsARingAroundThePicture() async throws {
+        // The selection never tints the picture. In Preview Rows it is a ring in the accent on the picture's edge, a gap
+        // of the background inside it; in Preview Grid the Icons view's backdrop behind the whole square place. A
+        // caption below is on the Icons view's pill, in its text color.
+        @Test func theSelectionIsARingInRowsAndABackdropInGrid() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, _) = try await openPictures(harness, ["a.png", "b.png"], width: 300, height: 200)
+            tab.perform(.previewCaptionName)
             tab.content.select(paths: [try path(tab, "a.png")])
             probe.layout()
-            let selected = try #require(probe.previewItems["a.png"])
-            let other = try #require(probe.previewItems["b.png"])
+            var selected = try #require(probe.previewItems["a.png"])
+            var other = try #require(probe.previewItems["b.png"])
             #expect(!selected.ring.isHidden && selected.ring.superview != nil && other.ring.superview == nil)
             #expect(selected.ring.layer?.borderWidth == PreviewItem.ringWidth)
-            // On the picture's edge, the gap inside it, and a tint over it: all within the place.
+            // On the picture's edge, the gap inside it: all within the place, nothing over the picture.
             #expect(selected.ring.frame == selected.pictureFrame)
             #expect(selected.ringGapView?.frame == selected.pictureFrame.insetBy(dx: 3, dy: 3))
-            #expect(selected.tint?.isHidden == false && other.tint?.isHidden != false)
+            #expect(selected.selectedBackdrop?.isHidden != false)
             #expect(selected.view.bounds.contains(selected.ring.frame))
+            #expect(selected.caption.pillColor != nil && other.caption.pillColor == nil)
+
+            tab.perform(.viewAsPreviewGrid)
+            #expect(
+                await waitUntil {
+                    probe.layout()
+                    return probe.previewItems["a.png"]?.selectedBackdrop?.isHidden == false
+                })
+            selected = try #require(probe.previewItems["a.png"])
+            other = try #require(probe.previewItems["b.png"])
+            #expect(selected.ring.isHidden && selected.ringGapView?.isHidden != false)
+            let backdrop = try #require(selected.selectedBackdrop)
+            // Behind the whole square place, a little past it, and behind the picture.
+            #expect(backdrop.frame.width == backdrop.frame.height || backdrop.frame.width > selected.pictureFrame.width)
+            #expect(backdrop.frame.contains(selected.pictureFrame))
+            #expect(
+                selected.view.subviews.firstIndex(of: backdrop)! < selected.view.subviews.firstIndex(
+                    of: selected.picture)!)
+            #expect(other.selectedBackdrop?.isHidden != false)
+            #expect(selected.caption.pillColor != nil)
             await harness.close()
         }
 
@@ -675,7 +697,7 @@ extension ExplorerWindowlessTests {
                     return probe.previewItems["Album"]?.iconView.isHidden == false
                 })
             tab.content.tagsChanged([folder.appendingPathComponent("Album").path])
-            for layout in [AppCommand.previewLayoutGrid, .previewLayoutRows] {
+            for layout in [AppCommand.viewAsPreviewGrid, .viewAsPreviewRows] {
                 tab.perform(layout)
                 tab.perform(.previewCaptionsUnder)
                 probe.layout()

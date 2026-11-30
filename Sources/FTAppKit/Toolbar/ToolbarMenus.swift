@@ -178,13 +178,13 @@ extension ExplorerToolbar {
                 action: { [weak self] in self?.context?.perform(command) })
         }
         var rows: [AppMenuItem] = []
-        if mode == .previews {
+        if mode.isPreviews {
             for group in PreviewOptionGroup.all {
                 rows += [.separator] + (group.heading.map { [.heading($0)] } ?? [])
                 rows += group.choices.map { row($0.title, $0.command) }
             }
         }
-        if [.icons, .list, .previews].contains(mode) {
+        if mode == .icons || mode == .list || mode.isPreviews {
             rows += [.separator, row("Make Bigger", .increaseSize), row("Make Smaller", .decreaseSize)]
             rows.append(row("Default Size", .resetSize))
         }

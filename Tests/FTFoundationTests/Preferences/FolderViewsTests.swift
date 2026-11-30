@@ -5,12 +5,12 @@ import Testing
 
 struct FolderViewsTests {
     private static let previews = FolderViewKeeps(
-        view: .previews, sort: FolderViewSort(by: .modified, direction: .desc), foldersFirst: true)
+        view: .previewGrid, sort: FolderViewSort(by: .modified, direction: .desc), foldersFirst: true)
 
     private func views() -> FolderViews {
         FolderViews([
             FolderView(path: "/Users/me/Pictures", subfolders: true, keeps: Self.previews),
-            FolderView(path: "/Users/me/Pictures/Scans", keeps: FolderViewKeeps(view: .previews)),
+            FolderView(path: "/Users/me/Pictures/Scans", keeps: FolderViewKeeps(view: .previewGrid)),
             FolderView(path: "/Users/me/Pictures/Work", subfolders: true),
         ])
     }
@@ -21,7 +21,7 @@ struct FolderViewsTests {
         let trip = views.use(for: "/Users/me/Pictures/Iceland 2026/Day 1")
         #expect(trip?.own == false)
         #expect(trip?.view.path == "/Users/me/Pictures")
-        #expect(views.use(for: "/Users/me/Pictures/Scans")?.view.keeps == FolderViewKeeps(view: .previews))
+        #expect(views.use(for: "/Users/me/Pictures/Scans")?.view.keeps == FolderViewKeeps(view: .previewGrid))
         // Scans' view doesn't cover its folders, so Receipts uses Pictures'.
         #expect(views.use(for: "/Users/me/Pictures/Scans/Receipts")?.view.path == "/Users/me/Pictures")
         // Work's view keeps nothing and covers its folders: its branch stops using Pictures'.
@@ -84,7 +84,7 @@ struct FolderViewsTests {
     @Test func foldersThatSwapNamesSwapTheirViewsAndTheViewsInsideThem() {
         var views = FolderViews([
             FolderView(path: "/d/A1", subfolders: true, keeps: FolderViewKeeps(view: .icons)),
-            FolderView(path: "/d/A1/Inner", keeps: FolderViewKeeps(view: .previews)),
+            FolderView(path: "/d/A1/Inner", keeps: FolderViewKeeps(view: .previewGrid)),
             FolderView(path: "/d/A2", keeps: FolderViewKeeps(view: .details)),
             FolderView(path: "/d/A2/Inner", keeps: FolderViewKeeps(view: .list)),
             FolderView(path: "/d/A2/Other", keeps: FolderViewKeeps(foldersFirst: false)),
@@ -97,7 +97,7 @@ struct FolderViewsTests {
         #expect(views.own("/d/A1/Inner")?.keeps.view == .list)
         #expect(views.own("/d/A1/Other")?.keeps.foldersFirst == false)
         #expect(views.own("/d/A2")?.keeps.view == .icons && views.own("/d/A2")?.subfolders == true)
-        #expect(views.own("/d/A2/Inner")?.keeps.view == .previews)
+        #expect(views.own("/d/A2/Inner")?.keeps.view == .previewGrid)
         // A folder whose name only starts the same is no part of it.
         #expect(views.own("/d/A20")?.keeps.view == .list)
     }
@@ -147,13 +147,13 @@ struct FolderViewsTests {
     @Test func aDraftIsAViewNotSavedThatKeepsItsChangesOnlyOnScreen() {
         var draft = FolderViewOnScreen.draft(FolderView(path: "/Users/me/New", keeps: FolderViewKeeps()))
         #expect(draft.isDraft && !draft.isOwnSaved && !draft.hasUnsavedChanges)
-        draft.shown.view = .previews
+        draft.shown.view = .previewGrid
         draft.shownSubfolders = true
         #expect(draft.unsaved == [.view] && draft.subfoldersUnsaved && draft.hasUnsavedChanges)
         // Saved in another window: what is changed here stays on screen, the rest is what is saved.
         let saved = FolderView(path: "/Users/me/New", keeps: FolderViewKeeps(view: .icons, foldersFirst: false))
         let next = draft.taking(FolderViewUse(view: saved, own: true))
-        #expect(!next.isDraft && next.shown.view == .previews && next.shown.foldersFirst == false)
+        #expect(!next.isDraft && next.shown.view == .previewGrid && next.shown.foldersFirst == false)
         #expect(next.shownSubfolders)
     }
 
@@ -185,7 +185,7 @@ struct FolderViewsTests {
             views.own("/Users/me/Pictures")
                 == FolderView(
                     path: "/Users/me/Pictures", subfolders: true,
-                    keeps: FolderViewKeeps(view: .previews, sort: FolderViewSort(by: .modified, direction: .desc))))
+                    keeps: FolderViewKeeps(view: .previewGrid, sort: FolderViewSort(by: .modified, direction: .desc))))
         #expect(views.own("/Volumes/Photos/Scans")?.keeps == FolderViewKeeps(foldersFirst: false))
         // Written again, neither is there any more.
         #expect(!views.serialize().contains("volume") && !views.serialize().contains("fileID"))
@@ -288,7 +288,7 @@ struct FolderViewsTests {
         #expect(
             sizes.previewSizes == PreviewSizes(both: DensitySizes(standard: range.upperBound, finder: range.lowerBound))
         )
-        #expect(sizes.previewLook == .defaults)
+        #expect(sizes.previewLooks == .defaults)
         let perLayout = """
             {"version":1,"views":[{"path":"/a","keeps":{"size":{"previewSizes":{"grid":{"standard":1e30},"rows":{"finder":-1e30}}}}}]}
             """
@@ -310,11 +310,9 @@ struct FolderViewsTests {
         let both = try #require(views.own("/b")?.keeps.size)
         #expect(both.previewSizes.grid == DensitySizes(standard: 120, finder: 96))
         #expect(both.previewSizes.rows == DensitySizes(standard: 320, finder: 200))
-        // The Previews size of a folder's view is the one of the layout it shows.
-        #expect(both[.previews] == DensitySizes(standard: 320, finder: 200))
-        var grid = both
-        grid.previewLook.layout = .grid
-        #expect(grid[.previews] == DensitySizes(standard: 120, finder: 96))
+        // Each preview view's size by its kind.
+        #expect(both[.previewRows] == DensitySizes(standard: 320, finder: 200))
+        #expect(both[.previewGrid] == DensitySizes(standard: 120, finder: 96))
         // Written as each layout's, and read back the same.
         let written = views.serialize()
         #expect(written.contains("\"grid\"") && written.contains("\"rows\""))
@@ -333,7 +331,7 @@ struct FolderViewsTests {
             views.own("/a")?.keeps.size?.previewSizes == PreviewSizes(both: DensitySizes(standard: 256, finder: 512)))
         #expect(
             views.own("/b")?.keeps.size?.previewSizes == PreviewSizes(both: DensitySizes(standard: 160, finder: 512)))
-        #expect(views.own("/a")?.keeps.size?.previewLook == .defaults)
+        #expect(views.own("/a")?.keeps.size?.previewLooks == .defaults)
         // Written again, the count is gone and the size stays.
         let written = views.serialize()
         #expect(!written.contains("previewCounts") && written.contains("previewSizes"))
@@ -363,7 +361,9 @@ struct FolderViewsTests {
                     compactListWidths: DensitySizes(standard: 400, finder: 252),
                     previewSizes: PreviewSizes(
                         grid: DensitySizes(standard: 320, finder: 64), rows: DensitySizes(standard: 200, finder: 96)),
-                    previewLook: PreviewLook(layout: .grid, caption: .details, captionPlace: .over))))
+                    previewLooks: PreviewLooks(
+                        grid: PreviewLook(caption: .details, captionPlace: .over), rows: PreviewLook(caption: .name)),
+                    previewSidecars: PreviewSidecars(grid: .files, rows: .fold))))
         let views = FolderViews([view])
         let read = try FolderViews.read(Data(views.serialize().utf8))
         #expect(read.own("/Users/me/Downloads") == view)
@@ -426,11 +426,10 @@ struct FolderViewsTests {
             stride(
                 from: AppPreferenceLimits.previewSizeRange.lowerBound,
                 through: AppPreferenceLimits.previewSizeRange.upperBound, by: AppPreferenceLimits.previewSizeStep))
-        let looks = PreviewsLayout.allCases.flatMap { layout in
-            PreviewCaption.allCases.flatMap { caption in
-                PreviewCaptionPlace.allCases.map { PreviewLook(layout: layout, caption: caption, captionPlace: $0) }
-            }
+        let one = PreviewCaption.allCases.flatMap { caption in
+            PreviewCaptionPlace.allCases.map { PreviewLook(caption: caption, captionPlace: $0) }
         }
+        let looks = one.flatMap { grid in one.map { PreviewLooks(grid: grid, rows: $0) } }
         for (number, width) in range.enumerated() {
             add(
                 FolderViewKeeps(
@@ -446,7 +445,7 @@ struct FolderViewsTests {
                             rows: DensitySizes(
                                 standard: previews[(number + 1) % previews.count],
                                 finder: previews[(number / previews.count + 1) % previews.count])),
-                        previewLook: looks[number % looks.count])))
+                        previewLooks: looks[number % looks.count])))
         }
         // The sizes before any is set: the Compact List's are between two steps.
         add(
@@ -595,6 +594,6 @@ struct FolderViewsTests {
         saved.keeps.foldersFirst = false
         #expect(onScreen.taking(FolderViewUse(view: saved, own: true)).shown.view == .icons)
         saved.path = Self.decomposed
-        #expect(onScreen.taking(FolderViewUse(view: saved, own: true)).shown.view == .previews)
+        #expect(onScreen.taking(FolderViewUse(view: saved, own: true)).shown.view == .previewGrid)
     }
 }

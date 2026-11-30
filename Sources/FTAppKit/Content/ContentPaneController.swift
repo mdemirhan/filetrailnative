@@ -111,9 +111,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onIconSizeChanged: ((Density, Int) -> Void)?
     /// The Previews view's size was set, for the layout it shows at the density on screen.
     var onPreviewSizeChanged: ((PreviewsLayout, Density, Int) -> Void)?
-    var onPreviewLookChanged: ((PreviewLook) -> Void)?
+    var onPreviewLookChanged: ((PreviewsLayout, PreviewLook) -> Void)?
     /// How sidecars show was chosen in the pane (View ▸ Sidecar Files, the status bar): the pane keeps it.
-    var onSidecarModeChanged: ((SidecarMode) -> Void)?
+    var onSidecarModeChanged: ((PreviewsLayout, SidecarMode) -> Void)?
     /// The keys the size slider's tooltip names, as chosen in Settings.
     var sizeShortcuts = ShortcutDisplay.defaults {
         didSet { if sizeShortcuts != oldValue { syncSizeSlider() } }
@@ -1989,7 +1989,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// let go (or set by a click or a key).
     func previewSizeChanged(_ size: Double, save: Bool) {
         let density = columnState.density
-        let layout = columnState.previewLook.layout
+        let layout = shownLayout
         let stepped = AppPreferenceLimits.clampPreviewSize(size)
         shell.pathBarRow.sizeValue = stepped
         if stepped != columnState.previewSizes[layout][density] {
@@ -2003,25 +2003,30 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// The Previews view's size in the layout it shows, at the density on screen.
-    var previewSize: Int { columnState.previewSizes[columnState.previewLook.layout][columnState.density] }
+    var previewSize: Int { columnState.previewSizes[shownLayout][columnState.density] }
 
     func previewSizePinched(to size: Double, done: Bool) {
-        guard mode == .previews else { return }
+        guard mode.isPreviews else { return }
         previewSizeChanged(size, save: done)
         shell.pathBarRow.flashSizeValue()
     }
 
-    /// The Previews view's layout and captions, as the pane keeps them.
-    var previewLook: PreviewLook { columnState.previewLook }
+    /// The preview view on screen, or the one the pane would show: its options are the ones the size, the captions
+    /// and the sidecars act on. Preview Grid's in the other views.
+    var shownLayout: PreviewsLayout { mode.previewsLayout ?? .grid }
 
-    /// View ▸ Layout or Captions, or the status bar's controls, gave the Previews view another layout or captions: it
-    /// lays its items out again, keeping its place, and the pane keeps them as it keeps its size.
+    /// The captions of the preview view on screen, as the pane keeps them.
+    var previewLook: PreviewLook { columnState.previewLooks[shownLayout] }
+
+    /// View ▸ Captions, or the status bar's options, gave the preview view on screen other captions: it lays its items
+    /// out again, keeping its place, and the pane keeps them as it keeps its size, for that view alone.
     func previewLookChanged(_ look: PreviewLook) {
-        guard look != columnState.previewLook else { return }
-        columnState.previewLook = look
+        let layout = shownLayout
+        guard look != columnState.previewLooks[layout] else { return }
+        columnState.previewLooks[layout] = look
         pane?.columnsChanged()
         syncSizeSlider()
-        onPreviewLookChanged?(look)
+        onPreviewLookChanged?(layout, look)
     }
 
     /// The size shows over the status text for a moment, as it does after Make Bigger.
@@ -2035,7 +2040,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         ViewSize.of(
             mode, density: columnState.density, iconSizes: columnState.iconSizes,
             compactListWidths: columnState.compactListWidths,
-            previewSizes: columnState.previewSizes[columnState.previewLook.layout])
+            previewSizes: columnState.previewSizes[shownLayout])
     }
 
     /// View ▸ Make Bigger, Make Smaller or Default Size: the icons or the columns go a step bigger or smaller, or back
@@ -2049,7 +2054,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         switch mode {
         case .icons: iconSizeChanged(next, save: true)
         case .list: compactListWidthChanged(next, save: true)
-        case .previews: previewSizeChanged(next, save: true)
+        case .previewGrid, .previewRows: previewSizeChanged(next, save: true)
         case .details: return
         }
         syncSizeSlider()
@@ -2064,7 +2069,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         case .list:
             compactListWidthChanged(Double(AppPreferenceLimits.stepCompactListWidth(value)), save: save)
             if save { syncSizeSlider() }
-        case .previews:
+        case .previewGrid, .previewRows:
             // Any size, in Rows as in Grid: Make Bigger and Make Smaller step by the pictures a row holds.
             previewSizeChanged(value, save: save)
         case .details: break
@@ -2080,8 +2085,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let bar = shell.pathBarRow
         let slider = bar.sizeSlider
         let density = columnState.density
-        bar.previewLook = mode == .previews ? columnState.previewLook : nil
-        bar.sidecarMode = columnState.sidecars
+        bar.previewLook = mode.isPreviews ? previewLook : nil
+        bar.sidecarMode = columnState.previewSidecars[shownLayout]
         bar.sidecarsOffered = searchDisplay == nil
         switch mode {
         case .icons:
@@ -2100,13 +2105,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             bar.sizeValue = columnState.compactListWidths[density]
             slider.toolTip = Tooltips.sizeSliderTooltip(.list, shortcuts: sizeShortcuts)
             bar.showsSizeSlider = true
-        case .previews:
+        case .previewGrid, .previewRows:
             let range = AppPreferenceLimits.previewSizeRange
             slider.minValue = Double(range.lowerBound)
             slider.maxValue = Double(range.upperBound)
             slider.doubleValue = Double(previewSize)
             bar.sizeValue = previewSize
-            slider.toolTip = Tooltips.sizeSliderTooltip(.previews, shortcuts: sizeShortcuts)
+            slider.toolTip = Tooltips.sizeSliderTooltip(mode, shortcuts: sizeShortcuts)
             bar.showsSizeSlider = true
         case .details:
             bar.showsSizeSlider = false
@@ -2465,7 +2470,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         // The status bar's options offer the choice of how sidecars show, sidecars or not, but over search results, as
         // the toolbar's view menu does.
-        shell.pathBarRow.sidecarMode = columnState.sidecars
+        shell.pathBarRow.sidecarMode = columnState.previewSidecars[shownLayout]
         shell.pathBarRow.sidecarsOffered = searchDisplay == nil
         shell.pathBarRow.needsLayout = true
         onDetailsChanged?()
@@ -2480,8 +2485,8 @@ extension ContentPaneController {
     /// pane's choice, which is kept for Previews.
     var foldsSidecars: Bool { foldsInView && searchDisplay == nil }
 
-    /// The pane's choice is to fold, and its view is Previews, the only one that folds.
-    private var foldsInView: Bool { columnState.sidecars == .fold && mode == .previews }
+    /// The view on screen is a preview view, the only ones that fold, and its own choice is to fold.
+    private var foldsInView: Bool { mode.previewsLayout.map { columnState.previewSidecars[$0] == .fold } ?? false }
 
     /// The folder's items as the pane shows them: without their sidecars while it folds them.
     fileprivate var foldedListing: [DirectoryEntry] {
@@ -2493,7 +2498,7 @@ extension ContentPaneController {
 
     /// The status bar offers the choice of how sidecars show in the Previews view of a folder that has some, beside
     /// its layout and captions, and nowhere else.
-    var offersSidecarChoice: Bool { hasSidecars && mode == .previews }
+    var offersSidecarChoice: Bool { hasSidecars && mode.isPreviews }
 
     /// A folder's listing, read, with sidecars in it: what shows can be taken again from it with or without them.
     private var canRefold: Bool {
@@ -2526,12 +2531,13 @@ extension ContentPaneController {
     /// folder's items are shown again with or without them, the selection and the scroll kept, and the pane keeps the
     /// choice.
     func sidecarModeChanged(_ mode: SidecarMode) {
-        guard mode != columnState.sidecars else { return }
+        let layout = shownLayout
+        guard mode != columnState.previewSidecars[layout] else { return }
         let foldedBefore = foldsSidecars
-        columnState.sidecars = mode
+        columnState.previewSidecars[layout] = mode
         if foldsSidecars != foldedBefore { refold() }
         syncSizeSlider()
-        onSidecarModeChanged?(mode)
+        onSidecarModeChanged?(layout, mode)
     }
 
     /// The items shown again from the folder's whole listing, with or without its sidecars as the pane shows them now.

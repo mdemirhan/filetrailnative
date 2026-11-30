@@ -75,7 +75,7 @@ struct SearchResultsKeepsTests {
         #expect(read.previewSizes.rows.standard == AppPreferenceLimits.previewSizeRange.lowerBound)
         #expect(read.previewSizes.grid.finder == defaults.previewSizes.grid.finder)
         #expect(read.previewSizes.rows.finder == defaults.previewSizes.rows.finder)
-        #expect(read.previewLook == PreviewLook(layout: .grid, caption: .name, captionPlace: .under))
+        #expect(read.previewLooks == PreviewLooks(both: PreviewLook(caption: .name, captionPlace: .under)))
         // What is no record at all is not kept.
         let none = try JSONDecoder().decode(PaneKeeps.self, from: Data(#"{"searchResults": 3}"#.utf8))
         #expect(none.searchResults == nil)

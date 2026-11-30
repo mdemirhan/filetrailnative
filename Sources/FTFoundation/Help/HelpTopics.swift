@@ -212,7 +212,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Double-click a file",
                             description:
-                                "Opens it in its app, or shows it in the viewer: Settings → Files → Opening Files chooses, for Icons, List and Compact List and for Previews, where it shows in the viewer at first. Apps, folders, installers, disk images and scripts always open: a disk image is mounted and an archive is extracted, here in File Trail. Option-double-click does the other once. Double-click one of several selected items to open them all, or to step through them in the viewer. To open a text file in your text editor, use {editSelection}, also in the file’s right-click menu."
+                                "Opens it in its app, or shows it in the viewer: Settings → Files → Opening Files chooses, for Icons, List and Compact List and for Preview Grid and Rows, where it shows in the viewer at first. Apps, folders, installers, disk images and scripts always open: a disk image is mounted and an archive is extracted, here in File Trail. Option-double-click does the other once. Double-click one of several selected items to open them all, or to step through them in the viewer. To open a text file in your text editor, use {editSelection}, also in the file’s right-click menu."
                         ),
                         HelpRow(
                             label: "Open With",
@@ -731,9 +731,9 @@ extension HelpContent {
                     title: "The list",
                     rows: [
                         HelpRow(
-                            label: "Icons, List, Compact List and Previews",
+                            label: "Icons, List, Compact List, Preview Grid and Preview Rows",
                             description:
-                                "The four buttons in the toolbar, the View menu, or {viewAsIcons}, {viewAsDetails}, {viewAsList} and {viewAsPreviews} switch between large icons with previews of photos, PDFs and other files, a list with columns for date, size and kind, a compact list of names, and large previews of the files. A right-click on a column heading chooses the columns, and Settings → Browsing → Sizes → Match Finder uses Finder’s text and icon sizes in every view and the folder tree."
+                                "The five buttons in the toolbar, the View menu, or {viewAsIcons}, {viewAsDetails}, {viewAsList}, {viewAsPreviewGrid} and {viewAsPreviewRows} switch between large icons with previews of photos, PDFs and other files, a list with columns for date, size and kind, a compact list of names, large previews in square places of one size, and large previews in rows, each picture in its own shape. Each view keeps its own size and captions. A right-click on a column heading chooses the columns, and Settings → Browsing → Sizes → Match Finder uses Finder’s text and icon sizes in every view and the folder tree."
                         ),
                         HelpRow(
                             label: "Icon size and column width",
@@ -741,9 +741,9 @@ extension HelpContent {
                                 "The slider at the right of the status bar sets the size of the icons in the Icons view and the width of the columns in the Compact List, and shows the size while it moves. The View menu, {increaseSize} and {decreaseSize} change them a step at a time, and {resetSize} brings back the default size. Each pane keeps its own sizes, search results’ apart from its folders’, and a tab view can bring them back; a pane opened from another starts with that pane’s. With Settings → Browsing → Sizes set to Match Finder, these sizes are kept apart from File Trail’s own."
                         ),
                         HelpRow(
-                            label: "Previews",
+                            label: "Preview Grid and Preview Rows",
                             description:
-                                "Shows the files as large previews, from 64 to 512 points: the slider in the status bar, {increaseSize} and {decreaseSize}, or a pinch on the trackpad choose the size. In Rows every picture is the row’s height and keeps its own shape, each row filling the pane, and each step of the size takes a picture out of a row or puts one in; in Grid each picture sits whole in a square place. The captions show nothing, the name, or the name and the exposure (a document’s size and pages), below each item or on top of a picture’s foot; a folder, a document or an icon keeps its caption below. The status bar and View → Layout and View → Captions choose them, and the pane keeps them as it keeps its size. A picture’s format shows at its top left where the folder has more than one, and its tags as dots at its top right. View → Background Behind Pictures puts the pictures, here and in the viewer, on the window’s background, a neutral grey or black. Everything else works as in the Icons view."
+                                "Preview Grid and Preview Rows show the files as large previews, from 64 to 512 points: the slider in the status bar, {increaseSize} and {decreaseSize}, or a pinch on the trackpad choose the size. In Preview Grid each picture sits whole in a square place; in Preview Rows every picture is the row’s height and keeps its own shape, each row filling the pane, and each step of the size takes a picture out of a row or puts one in. The captions show nothing, the name, or the name and the exposure (a document’s size and pages), below each item or on top of a picture’s foot; a folder, a document or an icon keeps its caption below. The status bar and View → Captions choose them. Each of the two views keeps its own size, captions and sidecar files, and the pane keeps them as it keeps its sizes. A picture’s format shows at its top left where the folder has more than one, and its tags as dots at its top right. View → Background Behind Pictures puts the pictures, here and in the viewer, on the window’s background, a neutral grey or black. Everything else works as in the Icons view."
                         ),
                         HelpRow(
                             label: "Columns in List view",
@@ -773,7 +773,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Sidecar files",
                             description:
-                                "A photo editor keeps a small file beside each picture it edits: an XMP, an AAE from an iPhone, a THM. In the Previews view, View > Sidecar Files > Fold into Pictures leaves them out and marks each picture that has one at its corner; a picture copied, moved, given a new name, duplicated, compressed or thrown away there takes them with it, and one Command-Z puts them all where they were. One named after both a RAW and its JPEG is thrown away only with the last of them. Show as Files, as at first, lists them as items. The status bar's two buttons in the Previews view choose the same where a picture has one. The choice is kept with the Previews view's layout and captions, by a folder's view and a tab view too. The Icons view, the lists and search results always list sidecars as items."
+                                "A photo editor keeps a small file beside each picture it edits: an XMP, an AAE from an iPhone, a THM. In Preview Grid or Preview Rows, View > Sidecar Files > Fold into Pictures leaves them out and marks each picture that has one at its corner; a picture copied, moved, given a new name, duplicated, compressed or thrown away there takes them with it, and one Command-Z puts them all where they were. One named after both a RAW and its JPEG is thrown away only with the last of them. Show as Files, as at first, lists them as items. The status bar's options button chooses the same. Each of the two views keeps its own choice. The choice is kept with the view's size and captions, by a folder's view and a tab view too. The Icons view, the lists and search results always list sidecars as items."
                         ),
                         HelpRow(
                             label: "Filters",
@@ -1124,7 +1124,7 @@ extension HelpContent {
             group: .views, .command(.sidecarsAsFiles), "Show a picture’s sidecar files, such as its XMP, as items"),
         HelpShortcutItem(
             group: .views, .command(.sidecarsFolded),
-            "In Previews, fold sidecar files into their pictures, which carry them along"),
+            "In Preview Grid or Rows, fold sidecar files into their pictures, which carry them along"),
         HelpShortcutItem(
             group: .views, .command(.toggleFilterBar),
             "Show or hide the filter bar: names, tags, category, date, extension"),
@@ -1135,12 +1135,13 @@ extension HelpContent {
             group: .views, .command(.viewAsIcons), "View as large icons, with previews of photos and documents"),
         HelpShortcutItem(group: .views, .command(.viewAsDetails), "View as a list, with columns"),
         HelpShortcutItem(group: .views, .command(.viewAsList), "View as a compact list of names"),
-        HelpShortcutItem(group: .views, .command(.viewAsPreviews), "View as large previews of the files"),
-        HelpShortcutItem(group: .views, .command(.previewLayoutGrid), "Lay out previews in square places of one size"),
         HelpShortcutItem(
-            group: .views, .command(.previewLayoutRows), "Lay out previews in rows, each picture in its own shape"),
+            group: .views, .command(.viewAsPreviewGrid), "View as large previews in square places of one size"),
         HelpShortcutItem(
-            group: .views, .command(.togglePreviewLayout), "Switch the previews between a grid and rows"),
+            group: .views, .command(.viewAsPreviewRows), "View as large previews in rows, each picture in its own shape"
+        ),
+        HelpShortcutItem(
+            group: .views, .command(.togglePreviewLayout), "Switch between Preview Grid and Preview Rows"),
         HelpShortcutItem(group: .views, .command(.previewCaptionNone), "Show the previews without captions"),
         HelpShortcutItem(group: .views, .command(.previewCaptionName), "Show each preview’s name as its caption"),
         HelpShortcutItem(

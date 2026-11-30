@@ -49,8 +49,8 @@ final class PathBarRowView: NSView {
         }
     }
     static let sizeSliderWidth = 96.0
-    /// The Previews view's options (its layout, captions and how sidecars show), left of the slider while it shows;
-    /// nil in the other views.
+    /// The preview view's options (its captions and how it shows sidecars), left of the slider while it shows; nil in
+    /// the other views.
     let previewOptions = PreviewOptionsButton()
     var previewLook: PreviewLook? {
         didSet {
@@ -60,7 +60,7 @@ final class PathBarRowView: NSView {
             needsLayout = true
         }
     }
-    /// A layout or captions chosen in the bar.
+    /// Captions chosen in the bar.
     var onPreviewLook: (PreviewLook) -> Void = { _ in }
     /// How the pane shows sidecar files, which the options check.
     var sidecarMode = SidecarMode.files {

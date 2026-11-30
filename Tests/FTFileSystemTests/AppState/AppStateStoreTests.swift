@@ -285,7 +285,7 @@ struct AppStateStoreTests {
             let store = Kit.store(path, timer: timer)
             let view = FolderView(
                 path: "/Users/demo/Pictures", subfolders: true,
-                keeps: FolderViewKeeps(view: .previews, sort: FolderViewSort(by: .modified, direction: .desc)))
+                keeps: FolderViewKeeps(view: .previewGrid, sort: FolderViewSort(by: .modified, direction: .desc)))
             store.updateFolderViews { $0.set(view) }
             // Saved on purpose: written soon.
             #expect(timer.pendingDelays == [1000])
@@ -307,7 +307,7 @@ struct AppStateStoreTests {
     // A file that can't be read gives no views, and the next view saved would be written over it: it is set aside
     // first, as it is, to be mended by hand.
     @Test func aFolderViewsFileThatCantBeReadIsSetAsideBeforeItIsWrittenOver() throws {
-        let view = FolderView(path: "/Users/demo/Pictures", keeps: FolderViewKeeps(view: .previews))
+        let view = FolderView(path: "/Users/demo/Pictures", keeps: FolderViewKeeps(view: .previewGrid))
         for unreadable in ["{ \"version\": 1, \"views\": [", "{\"views\": []}\n"] {
             try Kit.withFolder { folder in
                 let path = Kit.statePath(folder)
@@ -338,7 +338,7 @@ struct AppStateStoreTests {
         try Kit.withFolder { folder in
             let path = Kit.statePath(folder)
             let aside = folder + "/folder-views.json.unreadable"
-            let view = FolderView(path: "/Users/demo/Pictures", keeps: FolderViewKeeps(view: .previews))
+            let view = FolderView(path: "/Users/demo/Pictures", keeps: FolderViewKeeps(view: .previewGrid))
             // No file yet.
             let timer = ManualTimer()
             let store = Kit.store(path, timer: timer)
@@ -367,7 +367,7 @@ struct AppStateStoreTests {
             let store = Kit.store(
                 path, fileSystem: RefusingRename(to: viewsPath + ".unreadable"), timer: timer,
                 onPersistError: { failures.add($0) })
-            let view = FolderView(path: "/Users/demo/Pictures", keeps: FolderViewKeeps(view: .previews))
+            let view = FolderView(path: "/Users/demo/Pictures", keeps: FolderViewKeeps(view: .previewGrid))
             store.updateFolderViews { $0.set(view) }
             timer.run()
             #expect(failures.all.count == 1)

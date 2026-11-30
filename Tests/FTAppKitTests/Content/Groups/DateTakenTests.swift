@@ -52,7 +52,7 @@ extension ExplorerWindowlessTests {
         // photo's date goes by the day it was made. In the Previews view each day has its title over its rows.
         @Test func eachDayIsAGroupWithItsCount() async throws {
             let harness = try ExplorerHarness.windowless()
-            let tab = try await open(harness, .viewAsPreviews)
+            let tab = try await open(harness, .viewAsPreviewGrid)
             await tab.group(by: .groupByDateTaken, expecting: [today, "Fri, May 10, 2024", "Sat, Mar 2, 2024"])
             let groups = tab.content.groups
             #expect(groups.map(\.group.countText) == ["2 items", "1 item", "2 items"])

@@ -236,7 +236,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         state.iconSizes = preferences.searchIconSizes
         state.compactListWidths = preferences.searchCompactListWidths
         state.previewSizes = preferences.searchPreviewSizes
-        state.previewLook = preferences.searchPreviewLook
+        state.previewLooks = preferences.searchPreviewLooks
         return state
     }
 

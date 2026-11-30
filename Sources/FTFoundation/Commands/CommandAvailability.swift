@@ -401,8 +401,7 @@ public enum CommandAvailability {
     public static func waitsWhileAFileShows(_ command: AppCommand) -> Bool {
         if ShortcutPolicy.treeFocusBucket(of: command) == .contentOnly { return true }
         switch command {
-        case .viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviews, .previewLayoutGrid, .previewLayoutRows,
-            .togglePreviewLayout,
+        case .viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviewGrid, .viewAsPreviewRows, .togglePreviewLayout,
             .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
             .previewCaptionsOver, .groupByNone, .groupByName, .groupByModified,
             .groupByCreated, .groupByLastOpened, .groupByAdded, .groupByDateTaken, .groupBySize, .groupByKind,
@@ -696,9 +695,9 @@ public enum CommandAvailability {
             // The Icons view's icon size and the Compact List's column width, short of their ends; the List has none.
             guard let change = ViewSize.Change(command) else { return true }
             return context.viewSizeSteps?.allows(change) ?? true
-        // The Previews view's own: dimmed in the other views, and the captions' place while they show nothing.
-        case .previewLayoutGrid, .previewLayoutRows, .togglePreviewLayout, .previewCaptionNone, .previewCaptionName,
-            .previewCaptionDetails:
+        // The preview views' own: dimmed in the other views, and the captions' place while they show nothing. Switch
+        // Preview Grid and Rows goes from one to the other.
+        case .togglePreviewLayout, .previewCaptionNone, .previewCaptionName, .previewCaptionDetails:
             return context.previewsShown ?? true
         case .previewCaptionsUnder, .previewCaptionsOver:
             return (context.previewsShown ?? true) && (context.previewCaptionsShown ?? true)

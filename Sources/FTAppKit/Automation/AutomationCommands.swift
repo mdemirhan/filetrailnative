@@ -24,7 +24,7 @@
             "removeAllTags",
             "showInFinder",
             "showLastSearchResults", "advancedSearch", "clearSearchConditions",
-            "viewAsIcons", "viewAsList", "viewAsDetails", "viewAsPreviews", "previewLayoutGrid", "previewLayoutRows",
+            "viewAsIcons", "viewAsList", "viewAsDetails", "viewAsPreviewGrid", "viewAsPreviewRows",
             "togglePreviewLayout",
             "previewCaptionNone", "previewCaptionName", "previewCaptionDetails", "previewCaptionsUnder",
             "previewCaptionsOver", "pictureBackgroundWindow", "pictureBackgroundNeutralGrey", "pictureBackgroundBlack",

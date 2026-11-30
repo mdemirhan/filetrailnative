@@ -58,8 +58,8 @@ struct SharedSettingChanges: Equatable {
     var compactListWidths: [Density: Change<Int>] = [:]
     /// The Previews view's sizes, each layout's at each density.
     var previewSizes: [PreviewSizeAt: Change<Int>] = [:]
-    var previewLook: Change<PreviewLook>?
-    var sidecars: Change<SidecarMode>?
+    var previewLooks: Change<PreviewLooks>?
+    var previewSidecars: Change<PreviewSidecars>?
 
     /// The value before the first change stays; one changed back to it is no change.
     private static func noted<Value: Equatable>(_ change: Change<Value>?, _ before: Value, _ after: Value)
@@ -89,8 +89,8 @@ struct SharedSettingChanges: Equatable {
             previewSizes[at] = Self.noted(
                 previewSizes[at], at.of(before.previewPointSizes), at.of(after.previewPointSizes))
         }
-        previewLook = Self.noted(previewLook, before.previewLook, after.previewLook)
-        sidecars = Self.noted(sidecars, before.sidecars, after.sidecars)
+        previewLooks = Self.noted(previewLooks, before.previewLooks, after.previewLooks)
+        previewSidecars = Self.noted(previewSidecars, before.previewSidecars, after.previewSidecars)
     }
 
     /// `now` with the columns the pane changed as they were before, where they are still as it left them.
@@ -118,8 +118,10 @@ struct SharedSettingChanges: Equatable {
         for (at, change) in previewSizes where at.of(now.previewPointSizes) == change.after {
             next.previewPointSizes[at.layout][at.density] = change.before
         }
-        if let previewLook, now.previewLook == previewLook.after { next.previewLook = previewLook.before }
-        if let sidecars, now.sidecars == sidecars.after { next.sidecars = sidecars.before }
+        if let previewLooks, now.previewLooks == previewLooks.after { next.previewLooks = previewLooks.before }
+        if let previewSidecars, now.previewSidecars == previewSidecars.after {
+            next.previewSidecars = previewSidecars.before
+        }
         return next
     }
 
@@ -132,8 +134,8 @@ struct SharedSettingChanges: Equatable {
         iconSizes = iconSizes.filter { now.iconSizes[$0.key] == $0.value.after }
         compactListWidths = compactListWidths.filter { now.compactListWidths[$0.key] == $0.value.after }
         previewSizes = previewSizes.filter { $0.key.of(now.previewPointSizes) == $0.value.after }
-        if let previewLook, now.previewLook != previewLook.after { self.previewLook = nil }
-        if let sidecars, now.sidecars != sidecars.after { self.sidecars = nil }
+        if let previewLooks, now.previewLooks != previewLooks.after { self.previewLooks = nil }
+        if let previewSidecars, now.previewSidecars != previewSidecars.after { self.previewSidecars = nil }
     }
 
     mutating func forgetColumns() {
@@ -146,8 +148,8 @@ struct SharedSettingChanges: Equatable {
         iconSizes = [:]
         compactListWidths = [:]
         previewSizes = [:]
-        previewLook = nil
-        sidecars = nil
+        previewLooks = nil
+        previewSidecars = nil
     }
 }
 
@@ -236,8 +238,8 @@ extension BrowserPane {
             shown.iconSizes = sizes.iconSizes
             shown.compactListWidths = sizes.compactListWidths
             shown.previewPointSizes = sizes.previewSizes
-            shown.previewLook = sizes.previewLook
-            shown.sidecars = sizes.sidecars
+            shown.previewLooks = sizes.previewLooks
+            shown.previewSidecars = sizes.previewSidecars
         }
         return shown
     }
@@ -254,8 +256,8 @@ extension BrowserPane {
                 widths: preferences.detailColumnWidths),
             size: FolderViewSizes(
                 iconSizes: preferences.iconSizes, compactListWidths: preferences.compactListWidths,
-                previewSizes: preferences.previewPointSizes, previewLook: preferences.previewLook,
-                sidecars: preferences.sidecars))
+                previewSizes: preferences.previewPointSizes, previewLooks: preferences.previewLooks,
+                previewSidecars: preferences.previewSidecars))
     }
 
     /// Whether the folder's view keeps `setting`, so a change of it is a change of the view, unsaved until Update.
@@ -369,8 +371,8 @@ extension BrowserPane {
                         $0.iconSizes = sizes.iconSizes
                         $0.compactListWidths = sizes.compactListWidths
                         $0.previewSizes = sizes.previewSizes
-                        $0.previewLook = sizes.previewLook
-                        $0.sidecars = sizes.sidecars
+                        $0.previewLooks = sizes.previewLooks
+                        $0.previewSidecars = sizes.previewSidecars
                     }
                 }
                 let now = tab.preferences
@@ -384,8 +386,8 @@ extension BrowserPane {
                         if back.previewPointSizes != now.previewPointSizes {
                             $0.previewPointSizes = back.previewPointSizes
                         }
-                        if back.previewLook != now.previewLook { $0.previewLook = back.previewLook }
-                        if back.sidecars != now.sidecars { $0.sidecars = back.sidecars }
+                        if back.previewLooks != now.previewLooks { $0.previewLooks = back.previewLooks }
+                        if back.previewSidecars != now.previewSidecars { $0.previewSidecars = back.previewSidecars }
                     }
                 }
                 settingsOnArrival?.shared.forgetSizes()
@@ -546,20 +548,20 @@ enum FolderViewText {
         }
     }
 
-    /// The three sizes a folder's size keeps, each named, at `density`, with the Previews view's layout and captions,
-    /// and its sidecar files where they are folded. The Previews view's names both its layouts' sizes, the one it shows
-    /// first and the other after it, "Grid 160 pt (Rows 240 pt)": both are kept, and a size changed in either is told.
+    /// The sizes a folder's size keeps, each named, at `density`, each preview view's with its captions and its
+    /// sidecar files where they are folded.
     static func sizeParts(_ size: FolderViewSizes, density: Density) -> [(name: String, value: String)] {
-        let sidecars = size.sidecars == .fold ? ", sidecars folded" : ""
-        let look = size.previewLook
-        let other: PreviewsLayout = look.layout == .grid ? .rows : .grid
-        let previews =
-            "\(look.layout.title) \(size.previewSizes[look.layout][density]) pt"
-            + " (\(other.title) \(size.previewSizes[other][density]) pt)"
+        func previews(_ layout: PreviewsLayout) -> (name: String, value: String) {
+            let sidecars = size.previewSidecars[layout] == .fold ? ", sidecars folded" : ""
+            return (
+                layout.title,
+                "\(size.previewSizes[layout][density]) pt, \(size.previewLooks[layout].captionsSummary)\(sidecars)"
+            )
+        }
         return [
             ("Icon size", "\(size.iconSizes[density]) pt"),
             ("Column width", "\(size.compactListWidths[density]) pt"),
-            ("Previews", "\(previews), \(look.captionsSummary)\(sidecars)"),
+            previews(.grid), previews(.rows),
         ]
     }
 

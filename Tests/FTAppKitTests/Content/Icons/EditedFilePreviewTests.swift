@@ -35,7 +35,7 @@ extension ExplorerWindowlessTests {
             return color.blueComponent > 0.5 && color.redComponent < 0.5
         }
 
-        @Test(arguments: [AppCommand.viewAsIcons, .viewAsPreviews])
+        @Test(arguments: [AppCommand.viewAsIcons, .viewAsPreviewGrid])
         func anEditedPictureShowsItsNewContent(_ view: AppCommand) async throws {
             let harness = try ExplorerHarness.windowless()
             let folder = try harness.makeFolder(named: "Pictures", files: 0)
@@ -48,7 +48,7 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             probe.layout()
             func picture() -> NSImage? {
-                view == .viewAsPreviews
+                view == .viewAsPreviewGrid
                     ? probe.previewItems["picture.png"]?.picture.image : probe.iconItems["picture.png"]?.thumbnail.image
             }
             #expect(await waitUntil { picture() != nil })

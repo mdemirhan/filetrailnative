@@ -139,10 +139,10 @@ extension ExplorerWindowlessTests {
                 TabViewKeeps(
                     panes: 2, divider: .share(0.3),
                     left: PaneKeeps(folder: real(harness, "Alpha"), view: FolderViewKeeps(view: .details)),
-                    right: PaneKeeps(folder: real(harness, "Beta"), view: FolderViewKeeps(view: .previews))),
+                    right: PaneKeeps(folder: real(harness, "Beta"), view: FolderViewKeeps(view: .previewGrid))),
                 to: tab)
             #expect(tab.panes.map(\.folderPath) == [real(harness, "Alpha"), real(harness, "Beta")])
-            #expect(tab.panes.map(\.viewMode) == [.details, .previews])
+            #expect(tab.panes.map(\.viewMode) == [.details, .previewGrid])
             #expect(abs(tab.workspace.paneSplit - 0.3) < 0.0001)
         }
 
@@ -189,13 +189,13 @@ extension ExplorerWindowlessTests {
         @Test func aFoldersViewShowsOverTheTabViewsSettings() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
-            await remember("Alpha", .previews, in: tab, harness)
+            await remember("Alpha", .previewGrid, in: tab, harness)
             await go(tab, harness, "Beta")
             await apply(
                 TabViewKeeps(pane: PaneKeeps(folder: real(harness, "Alpha"), view: FolderViewKeeps(view: .details))),
                 to: tab)
             let pane = tab.activePane
-            #expect(pane.content.mode == .previews)
+            #expect(pane.content.mode == .previewGrid)
             await go(tab, harness, "Gamma")
             #expect(pane.content.mode == .details)
         }
@@ -206,26 +206,26 @@ extension ExplorerWindowlessTests {
             await go(tab, harness, "Alpha")
             let pane = tab.activePane
             let carried = (pane.viewMode, pane.sortBy, pane.groupBy)
-            #expect(carried.0 != .previews && carried.1 != .size && carried.2 != .kind)
-            tab.setMode(.previews)
+            #expect(carried.0 != .previewGrid && carried.1 != .size && carried.2 != .kind)
+            tab.setMode(.previewGrid)
             tab.setSort(.size, .desc)
             tab.perform(.groupByKind)
             tab.perform(.rememberFolderView)
             // The pane carries what it came in with again; the folder's view is what is on screen.
             #expect(pane.viewMode == carried.0 && pane.sortBy == carried.1 && pane.groupBy == carried.2)
-            #expect(pane.shownMode == .previews && pane.shownSortBy == .size && pane.shownGroupBy == .kind)
+            #expect(pane.shownMode == .previewGrid && pane.shownSortBy == .size && pane.shownGroupBy == .kind)
 
             let draft = TabViewDraft(tab: tab.tabViewState, columnWidth: tab.workspace.paneColumnWidth)
             // Unchecked rows show what is on screen, so checking one keeps it.
             #expect(draft.active.kept == [.view])
-            #expect(draft.active.values.view == .previews)
+            #expect(draft.active.values.view == .previewGrid)
             #expect(draft.active.values.sort == FolderViewSort(by: .size, direction: .desc))
             #expect(draft.active.values.groupBy == .kind)
             var checked = draft.active
             checked.keep(.sort, true)
             #expect(
                 checked.keeps.view
-                    == FolderViewKeeps(view: .previews, sort: FolderViewSort(by: .size, direction: .desc)))
+                    == FolderViewKeeps(view: .previewGrid, sort: FolderViewSort(by: .size, direction: .desc)))
         }
 
         // MARK: New tabs

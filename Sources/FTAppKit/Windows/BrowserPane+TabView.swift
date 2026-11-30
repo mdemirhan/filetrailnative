@@ -105,9 +105,12 @@ extension BrowserPane {
             changeOwnSettings {
                 if let icons = sizes.iconSizes { $0.iconSizes = icons }
                 if let widths = sizes.compactListWidths { $0.compactListWidths = widths }
-                if let previews = sizes.previewSizes { $0.previewSizes = previews }
-                if let look = sizes.previewLook { $0.previewLook = look }
-                if let sidecars = sizes.sidecars { $0.sidecars = sidecars }
+                for layout in PreviewsLayout.allCases {
+                    guard let kept = sizes[layout] else { continue }
+                    $0.previewSizes[layout] = kept.sizes
+                    $0.previewLooks[layout] = kept.look
+                    $0.previewSidecars[layout] = kept.sidecars
+                }
             }
         }
     }

@@ -105,22 +105,22 @@ public struct TabViewDraft: Equatable, Sendable {
             sizesKept.insert(size)
         }
 
-        /// The Previews view's layout or captions chosen: kept from then on, with its size.
-        public mutating func set(previewLook look: PreviewLook) {
-            values.size?.previewLook = look
-            sizesKept.insert(.previews)
+        /// A preview view's captions chosen: kept from then on, with its size.
+        public mutating func set(previewLook look: PreviewLook, of layout: PreviewsLayout) {
+            values.size?.previewLooks[layout] = look
+            sizesKept.insert(.previews(layout))
         }
 
-        /// The size of one of the Previews view's layouts at `density`, whichever layout shows: kept from then on.
+        /// A preview view's size at `density`: kept from then on.
         public mutating func set(previewSize value: Int, of layout: PreviewsLayout, at density: Density) {
             values.size?.previewSizes[layout][density] = value
-            sizesKept.insert(.previews)
+            sizesKept.insert(.previews(layout))
         }
 
-        /// How the Previews view shows sidecars: kept from then on, with its sizes.
-        public mutating func set(sidecars mode: SidecarMode) {
-            values.size?.sidecars = mode
-            sizesKept.insert(.previews)
+        /// How a preview view shows sidecars: kept from then on, with its size.
+        public mutating func set(sidecars mode: SidecarMode, of layout: PreviewsLayout) {
+            values.size?.previewSidecars[layout] = mode
+            sizesKept.insert(.previews(layout))
         }
     }
 
@@ -328,7 +328,8 @@ public enum SavedViewText {
         switch size {
         case .icons: "icon size"
         case .compactList: "column width"
-        case .previews: "previews layout, sizes, captions and sidecars"
+        case .previewGrid: "Preview Grid's size, captions and sidecars"
+        case .previewRows: "Preview Rows' size, captions and sidecars"
         }
     }
 

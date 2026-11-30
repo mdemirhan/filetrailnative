@@ -12,7 +12,8 @@ struct TabViewsTests {
     }
 
     static func tab(_ folders: [String], active: Int = 0, closed: String? = nil) -> TabState {
-        TabState(panes: folders.map { pane($0) }, active: active, closedPane: closed.map { pane($0, view: .previews) })
+        TabState(
+            panes: folders.map { pane($0) }, active: active, closedPane: closed.map { pane($0, view: .previewGrid) })
     }
 
     static func apply(_ keeps: TabViewKeeps, _ tab: TabState, width: Double = 1009) -> TabViewApplied {
@@ -100,7 +101,7 @@ struct TabViewsTests {
             #"{"pane": {"view": {"view": "icons", "size": {"iconSizes": {"standard": 96, "finder": 80}}}}}"#.utf8)
         let pane = try #require(try JSONDecoder().decode(TabViewKeeps.self, from: sizes).pane)
         #expect(pane.view == FolderViewKeeps(view: .icons))
-        #expect(pane.sizes?.kept == [.icons, .compactList, .previews])
+        #expect(pane.sizes?.kept == [.icons, .compactList, .previewGrid, .previewRows])
         #expect(pane.sizes?.iconSizes == DensitySizes(standard: 96, finder: 80))
         #expect(pane.sizes?.compactListWidths == .compactListDefaults)
     }
@@ -242,7 +243,7 @@ struct TabViewsTests {
     @Test func aReopenedPaneComesBackAsItWasClosed() {
         let applied = Self.apply(TabViewKeeps(panes: 2), Self.tab(["/a"], closed: "/c"))
         // Closed in Previews, it comes back in Previews: the tab view keeps nothing of the right pane.
-        #expect(applied.tab.panes[1].settings.view == .previews)
+        #expect(applied.tab.panes[1].settings.view == .previewGrid)
         #expect(applied.panesGiven.isEmpty)
     }
 
@@ -339,10 +340,10 @@ struct TabViewsTests {
     }
 
     @Test func withPanesNotKeptOnlyTheActivePaneChanges() {
-        let keeps = TabViewKeeps(pane: PaneKeeps(folder: "/x", view: FolderViewKeeps(view: .previews)))
+        let keeps = TabViewKeeps(pane: PaneKeeps(folder: "/x", view: FolderViewKeeps(view: .previewGrid)))
         let applied = Self.apply(keeps, Self.tab(["/a", "/b"], active: 1))
         #expect(applied.tab.panes.map(\.folder) == ["/a", "/x"])
-        #expect(applied.tab.panes.map(\.settings.view) == [.icons, .previews])
+        #expect(applied.tab.panes.map(\.settings.view) == [.icons, .previewGrid])
         #expect(applied.panesGiven == [1])
         #expect(applied.panesMoved == [1])
         #expect(applied.tab.active == 1)

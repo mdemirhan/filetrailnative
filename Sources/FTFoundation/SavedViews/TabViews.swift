@@ -36,7 +36,7 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
     public var compactListWidths: DensitySizes
     /// The Previews view's sizes, Grid's and Rows'.
     public var previewSizes: PreviewSizes
-    public var previewLook: PreviewLook
+    public var previewLooks: PreviewLooks
 
     /// As a pane with `preferences` (its own laid over the app's) and these view and groups shows results.
     public init(
@@ -53,7 +53,7 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
         iconSizes = preferences.searchIconSizes
         compactListWidths = preferences.searchCompactListWidths
         previewSizes = preferences.searchPreviewSizes
-        previewLook = preferences.searchPreviewLook
+        previewLooks = preferences.searchPreviewLooks
     }
 
     /// Read part by part and checked, as a pane's own settings are (`PreferencesSanitizer.searchResultsKeeps`): a
@@ -85,7 +85,7 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
         next.searchIconSizes = iconSizes
         next.searchCompactListWidths = compactListWidths
         next.searchPreviewSizes = previewSizes
-        next.searchPreviewLook = previewLook
+        next.searchPreviewLooks = previewLooks
         return next
     }
 

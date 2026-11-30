@@ -1,34 +1,50 @@
-// The Previews view's options, its caption's text and format badge, and Date Taken's days
+// The preview views' options, their caption's text and format badge, and Date Taken's days
 import Foundation
 import Testing
 
 @testable import FTFoundation
 
 struct PreviewOptionsTests {
-    // View ▸ Layout and Captions each change one part of the look; any other command none.
-    @Test func eachCommandChangesItsPartOfTheLook() {
-        var look = PreviewLook.defaults
-        #expect(look == PreviewLook(layout: .grid, caption: .name, captionPlace: .under))
-        PreviewLook.apply(.previewLayoutGrid, to: &look)
+    // View ▸ Captions changes one part of a preview view's captions; any other command none. Preview Grid starts with
+    // the name below, Preview Rows with none.
+    @Test func eachCommandChangesItsPartOfTheCaptions() {
+        #expect(PreviewLooks.defaults.grid == PreviewLook(caption: .name, captionPlace: .under))
+        #expect(PreviewLooks.defaults.rows == PreviewLook(caption: .none, captionPlace: .under))
+        var look = PreviewLooks.defaults.grid
         PreviewLook.apply(.previewCaptionDetails, to: &look)
         PreviewLook.apply(.previewCaptionsOver, to: &look)
-        #expect(look == PreviewLook(layout: .grid, caption: .details, captionPlace: .over))
-        // Switch Layout gives the other layout, and back; captions stay.
-        PreviewLook.apply(.togglePreviewLayout, to: &look)
-        #expect(look.layout == .rows && look.caption == .details)
-        PreviewLook.apply(.togglePreviewLayout, to: &look)
-        #expect(look.layout == .grid)
+        #expect(look == PreviewLook(caption: .details, captionPlace: .over))
         PreviewLook.apply(.viewAsIcons, to: &look)
-        #expect(look == PreviewLook(layout: .grid, caption: .details, captionPlace: .over))
-        #expect(look.summary == "Grid, details over")
+        PreviewLook.apply(.togglePreviewLayout, to: &look)
+        #expect(look == PreviewLook(caption: .details, captionPlace: .over))
+        #expect(look.captionsSummary == "details over")
         PreviewLook.apply(.previewCaptionNone, to: &look)
-        #expect(look.summary == "Grid, no captions")
-        // Every command names its choice back.
-        for layout in PreviewsLayout.allCases {
-            #expect(PreviewsLayout.allCases.first { $0.command == layout.command } == layout)
-        }
+        #expect(look.captionsSummary == "no captions")
         #expect(Set(PreviewCaption.allCases.map(\.command)).count == 3)
         #expect(PreviewCaption.allCases.map(\.lineCount) == [0, 1, 2])
+        // Each layout is a view of its own, by its name.
+        #expect(PreviewsLayout.allCases.map(\.view) == [.previewGrid, .previewRows])
+        #expect(PreviewsLayout.allCases.map(\.title) == ["Preview Grid", "Preview Rows"])
+        #expect(ExplorerViewMode.allCases.filter(\.isPreviews) == [.previewGrid, .previewRows])
+    }
+
+    // A file from before the one Previews view was two: its view is Preview Grid or Preview Rows by the layout it
+    // kept, and its captions are both views'.
+    @Test func anEarlierPreviewsViewIsReadAsGridOrRows() throws {
+        #expect(ExplorerViewMode(saved: "previews", layout: "rows") == .previewRows)
+        #expect(ExplorerViewMode(saved: "previews", layout: "grid") == .previewGrid)
+        #expect(ExplorerViewMode(saved: "previews") == .previewGrid)
+        #expect(ExplorerViewMode(saved: "previewRows") == .previewRows)
+        #expect(ExplorerViewMode(saved: "gallery") == nil)
+        let looks = try JSONDecoder().decode(
+            PreviewLooks.self, from: Data(#"{"layout": "rows", "caption": "details", "captionPlace": "over"}"#.utf8))
+        #expect(looks == PreviewLooks(both: PreviewLook(caption: .details, captionPlace: .over)))
+        let each = PreviewLooks(grid: PreviewLook(caption: .name), rows: PreviewLook(caption: .none))
+        #expect(try JSONDecoder().decode(PreviewLooks.self, from: JSONEncoder().encode(each)) == each)
+        let folder = try JSONDecoder().decode(
+            FolderViewKeeps.self,
+            from: Data(#"{"view": "previews", "size": {"previewLook": {"layout": "rows"}}}"#.utf8))
+        #expect(folder.view == .previewRows)
     }
 
     // The background: the window's, an 18% grey card's 118 of 255 alike in light and dark, or black; light text over
@@ -47,12 +63,12 @@ struct PreviewOptionsTests {
         #expect(AppPreferenceLimits.clampPreviewSize(10) == 64)
         #expect(AppPreferenceLimits.clampPreviewSize(.infinity) == 512)
         let size = ViewSize.of(
-            .previews, density: .standard, iconSizes: .iconDefaults, compactListWidths: .compactListDefaults,
+            .previewGrid, density: .standard, iconSizes: .iconDefaults, compactListWidths: .compactListDefaults,
             previewSizes: DensitySizes(standard: 504, finder: 160))
         #expect(size?.bigger == 512 && size?.smaller == 496 && size?.defaultValue == 160)
     }
 
-    // MARK: Each layout's own size
+    // MARK: Each preview view's own size
 
     private static let gridAndRows = PreviewSizes(
         grid: DensitySizes(standard: 120, finder: 96), rows: DensitySizes(standard: 320, finder: 200))
@@ -92,53 +108,58 @@ struct PreviewOptionsTests {
             shown.previewPointSizes == changed.previewSizes && shown.searchPreviewSizes == changed.searchPreviewSizes)
     }
 
-    // A tab view that keeps the Previews size keeps both layouts', applied in the pane's place; its results' own too.
-    @Test func aTabViewKeepsBothLayoutsSizes() throws {
+    // A tab view keeps each preview view's size apart, applied in the pane's place; its results' own too. An earlier
+    // file's one Previews size is both views'.
+    @Test func aTabViewKeepsEachPreviewViewsSizeApart() throws {
         var sizes = FolderViewSizes(
-            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: Self.gridAndRows,
-            previewLook: PreviewLook(layout: .rows, caption: .name, captionPlace: .under))
-        let keeps = ViewSizesKeeps(sizes, only: [.previews])
-        #expect(keeps.previewSizes == Self.gridAndRows && keeps.kept == [.previews])
-        #expect(ViewSizesKeeps(sizes, only: [.icons]).previewSizes == nil)
+            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: Self.gridAndRows)
+        let keeps = ViewSizesKeeps(sizes, only: [.previewRows])
+        #expect(keeps.previewRows?.sizes == Self.gridAndRows.rows && keeps.previewGrid == nil)
+        #expect(keeps.kept == [.previewRows])
+        #expect(ViewSizesKeeps(sizes, only: [.icons]).previewRows == nil)
         let pane = FolderViewSizes(
             iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .defaults)
-        #expect(keeps.applied(to: pane).previewSizes == Self.gridAndRows)
+        #expect(
+            keeps.applied(to: pane).previewSizes
+                == PreviewSizes(grid: PreviewSizes.defaults.grid, rows: Self.gridAndRows.rows))
         #expect(ViewSizesKeeps(iconSizes: .iconDefaults).applied(to: pane).previewSizes == .defaults)
         let written = try JSONEncoder().encode(keeps)
         #expect(try JSONDecoder().decode(ViewSizesKeeps.self, from: written) == keeps)
-        // One size from before is both layouts'.
         let earlier = try JSONDecoder().decode(
             ViewSizesKeeps.self, from: Data(#"{"previewSizes": {"standard": 240, "finder": 96}}"#.utf8))
-        #expect(earlier.previewSizes == PreviewSizes(both: DensitySizes(standard: 240, finder: 96)))
-        // A view's size by its kind is the Previews view's of the layout it shows.
-        #expect(sizes[.previews] == Self.gridAndRows.rows)
-        sizes[.previews][.standard] = 400
+        #expect(earlier.previewGrid?.sizes == DensitySizes(standard: 240, finder: 96))
+        #expect(earlier.previewRows?.sizes == DensitySizes(standard: 240, finder: 96))
+        // A view's size by its kind.
+        #expect(sizes[.previewRows] == Self.gridAndRows.rows)
+        sizes[.previewRows][.standard] = 400
         #expect(sizes.previewSizes.rows.standard == 400 && sizes.previewSizes.grid.standard == 120)
 
         var app = AppPreferences.defaults()
         app.searchPreviewSizes = Self.gridAndRows
-        let results = SearchResultsKeeps(app, view: .previews, groupBy: .none, groupReversed: false)
+        let results = SearchResultsKeeps(app, view: .previewGrid, groupBy: .none, groupReversed: false)
         #expect(results.previewSizes == Self.gridAndRows)
         let read = try JSONDecoder().decode(SearchResultsKeeps.self, from: JSONEncoder().encode(results))
         #expect(read == results)
         #expect(results.applied(to: PaneViewSizes(.defaults())).searchPreviewSizes == Self.gridAndRows)
     }
 
-    // Tab View Options sets the Previews size of the layout its Previews row shows.
-    @Test func tabViewOptionsSetsTheSizeOfTheLayoutShown() {
+    // Tab View Options sets each preview view's size, captions and sidecars apart, each kept with its view.
+    @Test func tabViewOptionsSetsEachPreviewViewApart() {
         let sizes = FolderViewSizes(
-            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: Self.gridAndRows,
-            previewLook: PreviewLook(layout: .grid, caption: .name, captionPlace: .under))
+            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: Self.gridAndRows)
         var draft = TabViewDraft.Pane(
             state: PaneState(folder: "/a", settings: FolderViewKeeps(size: sizes)), keeps: nil)
-        draft.set(.previews, 200, at: .standard)
+        draft.set(.previewGrid, 200, at: .standard)
         #expect(draft.values.size?.previewSizes.grid.standard == 200)
         #expect(draft.values.size?.previewSizes.rows.standard == 320)
-        draft.set(previewLook: PreviewLook(layout: .rows, caption: .name, captionPlace: .under))
-        #expect(draft.values.size?[.previews].standard == 320)
-        draft.set(.previews, 480, at: .standard)
-        #expect(draft.keeps.sizes?.previewSizes?.rows.standard == 480)
-        #expect(draft.keeps.sizes?.previewSizes?.grid.standard == 200)
+        #expect(draft.sizesKept == [.previewGrid])
+        draft.set(previewLook: PreviewLook(caption: .details), of: .rows)
+        draft.set(sidecars: .fold, of: .rows)
+        #expect(draft.sizesKept == [.previewGrid, .previewRows])
+        #expect(draft.keeps.sizes?.previewRows?.look.caption == .details)
+        #expect(draft.keeps.sizes?.previewRows?.sidecars == .fold)
+        #expect(draft.keeps.sizes?.previewGrid?.sidecars == .files)
+        #expect(draft.keeps.sizes?.previewGrid?.sizes.standard == 200)
     }
 
     // A caption's details: the exposure a picture has, else the size and a PDF's pages.

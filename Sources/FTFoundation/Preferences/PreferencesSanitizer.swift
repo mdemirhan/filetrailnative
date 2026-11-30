@@ -31,8 +31,12 @@ public enum PreferencesSanitizer {
         return compact.allSatisfy { record[$0]?.bool == true } ? .finder : .standard
     }
 
-    private static func viewMode(_ value: JSONNode?, _ fallback: ExplorerViewMode = .icons) -> ExplorerViewMode {
-        value?.string.flatMap { ExplorerViewMode(rawValue: $0) } ?? fallback
+    /// A view as saved; the one Previews view of before is Preview Grid or Preview Rows by the layout `look` kept
+    /// (the earlier `previewLook`'s `layout`).
+    private static func viewMode(_ value: JSONNode?, _ fallback: ExplorerViewMode = .icons, look: JSONNode? = nil)
+        -> ExplorerViewMode
+    {
+        value?.string.flatMap { ExplorerViewMode(saved: $0, layout: look?.object?["layout"]?.string) } ?? fallback
     }
 
     private static func nonEmptyString(_ value: JSONNode?) -> String? {
@@ -63,8 +67,11 @@ public enum PreferencesSanitizer {
             // A second pane takes what it doesn't say from the tab's first.
             var secondPane = record["secondPane"]?.object.map { pane in
                 OpenPanePreference(
-                    path: nonEmptyString(pane["path"]), viewMode: viewMode(pane["viewMode"]),
-                    searchViewMode: viewMode(pane["searchViewMode"], .details), sortBy: Self.sortBy(pane),
+                    path: nonEmptyString(pane["path"]),
+                    viewMode: viewMode(pane["viewMode"], look: pane["viewSizes"]?.object?["previewLook"]),
+                    searchViewMode: viewMode(
+                        pane["searchViewMode"], .details, look: pane["viewSizes"]?.object?["searchPreviewLook"]),
+                    sortBy: Self.sortBy(pane),
                     sortDirection: pane["sortDirection"]?.string == "desc" ? .desc : .asc,
                     includeHidden: bool(pane, "includeHidden", firstHidden),
                     foldersFirst: bool(pane, "foldersFirst", showsFoldersFirst),
@@ -82,8 +89,11 @@ public enum PreferencesSanitizer {
             tabs.append(
                 OpenTabPreference(
                     path: nonEmptyString(record["path"]), treeRootPath: nonEmptyString(record["treeRootPath"]),
-                    favoritePath: nonEmptyString(record["favoritePath"]), viewMode: viewMode(record["viewMode"]),
-                    searchViewMode: viewMode(record["searchViewMode"], .details), sortBy: sortBy,
+                    favoritePath: nonEmptyString(record["favoritePath"]),
+                    viewMode: viewMode(record["viewMode"], look: record["viewSizes"]?.object?["previewLook"]),
+                    searchViewMode: viewMode(
+                        record["searchViewMode"], .details, look: record["viewSizes"]?.object?["searchPreviewLook"]),
+                    sortBy: sortBy,
                     sortDirection: record["sortDirection"]?.string == "desc" ? .desc : .asc,
                     includeHidden: includesHidden, foldersFirst: showsFoldersFirst,
                     favoritesExpanded: bool(record, "favoritesExpanded", favoritesExpanded),
@@ -125,7 +135,7 @@ public enum PreferencesSanitizer {
             AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
         }
         sizes.previewSizes = previewSizes(record, "previewSizes", counts: "previewCounts", .defaults)
-        sizes.previewLook = previewLook(record["previewLook"], .defaults)
+        sizes.previewLooks = previewLooks(record, "previewLooks", earlier: "previewLook", .defaults)
         sizes.detailColumns = detailColumns(record["detailColumns"], sizes.detailColumns)
         if record["detailColumnOrder"] != nil {
             sizes.detailColumnOrder = AppPreferenceLimits.normalizeDetailColumnOrder(record["detailColumnOrder"])
@@ -139,7 +149,8 @@ public enum PreferencesSanitizer {
         }
         sizes.searchPreviewSizes = previewSizes(
             record, "searchPreviewSizes", counts: "searchPreviewCounts", sizes.previewSizes)
-        sizes.searchPreviewLook = previewLook(record["searchPreviewLook"], sizes.previewLook)
+        sizes.searchPreviewLooks = previewLooks(
+            record, "searchPreviewLooks", earlier: "searchPreviewLook", sizes.previewLooks)
         sizes.searchColumns = searchColumns(record["searchColumns"], sizes.searchColumns)
         if record["searchColumnOrder"] != nil {
             sizes.searchColumnOrder = AppPreferenceLimits.normalizeSearchColumnOrder(record["searchColumnOrder"])
@@ -157,7 +168,7 @@ public enum PreferencesSanitizer {
         if let tools = record["pictureTools"] {
             sizes.pictureTools = PictureToolsShown.sanitize(tools, defaults: sizes.pictureTools)
         }
-        sizes.sidecars = choice(record, "sidecars", sizes.sidecars)
+        sizes.previewSidecars = previewSidecars(record, sizes.previewSidecars)
         return sizes
     }
 
@@ -167,7 +178,7 @@ public enum PreferencesSanitizer {
     static func searchResultsKeeps(_ value: JSONNode?) -> SearchResultsKeeps? {
         guard let record = value?.object else { return nil }
         var keeps = SearchResultsKeeps.defaults
-        keeps.view = viewMode(record["view"], keeps.view)
+        keeps.view = viewMode(record["view"], keeps.view, look: record["previewLook"])
         keeps.sortBy = choice(record, "sortBy", keeps.sortBy)
         keeps.sortDirection = choice(record, "sortDirection", keeps.sortDirection)
         keeps.groupBy = groupBy(record["groupBy"]).flatMap { $0.isForSearch ? $0 : nil } ?? .none
@@ -182,7 +193,7 @@ public enum PreferencesSanitizer {
             AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
         }
         keeps.previewSizes = previewSizes(record, "previewSizes", counts: "previewCounts", keeps.previewSizes)
-        keeps.previewLook = previewLook(record["previewLook"], keeps.previewLook)
+        keeps.previewLooks = previewLooks(record, "previewLooks", earlier: "previewLook", keeps.previewLooks)
         return keeps
     }
 
@@ -324,12 +335,35 @@ public enum PreferencesSanitizer {
         return sizes
     }
 
-    /// The Previews view's layout and captions, part by part: one the file doesn't have or know is `fallback`'s.
+    /// A preview view's captions, part by part: one the file doesn't have or know is `fallback`'s.
     static func previewLook(_ value: JSONNode?, _ fallback: PreviewLook) -> PreviewLook {
         guard let record = value?.object else { return fallback }
         return PreviewLook(
-            layout: choice(record, "layout", fallback.layout), caption: choice(record, "caption", fallback.caption),
+            caption: choice(record, "caption", fallback.caption),
             captionPlace: choice(record, "captionPlace", fallback.captionPlace))
+    }
+
+    /// Each preview view's captions under `key` (`grid`, `rows`), or the one Previews view's of an earlier file under
+    /// `earlier`, which become both views'; `fallback`'s where the file has neither.
+    static func previewLooks(_ record: [String: JSONNode], _ key: String, earlier: String, _ fallback: PreviewLooks)
+        -> PreviewLooks
+    {
+        if let looks = record[key]?.object {
+            return PreviewLooks(
+                grid: previewLook(looks["grid"], fallback.grid), rows: previewLook(looks["rows"], fallback.rows))
+        }
+        guard let one = record[earlier] else { return fallback }
+        return PreviewLooks(grid: previewLook(one, fallback.grid), rows: previewLook(one, fallback.grid))
+    }
+
+    /// How each preview view shows sidecars (`previewSidecars`: `grid`, `rows`), or the one Previews view's choice of
+    /// an earlier file (`sidecars`), which becomes both views'.
+    static func previewSidecars(_ record: [String: JSONNode], _ fallback: PreviewSidecars) -> PreviewSidecars {
+        if let each = record["previewSidecars"]?.object {
+            return PreviewSidecars(grid: choice(each, "grid", fallback.grid), rows: choice(each, "rows", fallback.rows))
+        }
+        guard record["sidecars"] != nil else { return fallback }
+        return PreviewSidecars(both: choice(record, "sidecars", fallback.grid))
     }
 
     // MARK: Preferences
@@ -347,8 +381,9 @@ public enum PreferencesSanitizer {
             theme: choice(record, "theme", defaults.theme),
             accent: record["accent"]?.string.map { AppPreferenceLimits.normalizeAccent($0) ?? defaults.accent }
                 ?? defaults.accent,
-            viewMode: viewMode(record["viewMode"]),
-            searchViewMode: viewMode(record["searchViewMode"], global.searchViewMode),
+            viewMode: viewMode(record["viewMode"], look: record["previewLook"]),
+            searchViewMode: viewMode(
+                record["searchViewMode"], global.searchViewMode, look: record["searchPreviewLook"]),
             sortBy: choice(record, "sortBy", defaults.sortBy),
             sortDirection: choice(record, "sortDirection", defaults.sortDirection),
             foldersFirst: bool(record, "foldersFirst", defaults.foldersFirst),
@@ -370,7 +405,7 @@ public enum PreferencesSanitizer {
             iconSizes: densitySizes(record["iconSizes"], defaults.iconSizes) { AppPreferenceLimits.clampIconSize($0) },
             previewPointSizes: previewSizes(
                 record, "previewPointSizes", counts: "previewCounts", defaults.previewPointSizes),
-            previewLook: previewLook(record["previewLook"], defaults.previewLook),
+            previewLooks: previewLooks(record, "previewLooks", earlier: "previewLook", defaults.previewLooks),
             searchCompactListWidths: densitySizes(record["searchCompactListWidths"], defaults.searchCompactListWidths) {
                 AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
             },
@@ -379,9 +414,10 @@ public enum PreferencesSanitizer {
             },
             searchPreviewSizes: previewSizes(
                 record, "searchPreviewSizes", counts: "searchPreviewCounts", defaults.searchPreviewSizes),
-            searchPreviewLook: previewLook(record["searchPreviewLook"], defaults.searchPreviewLook),
+            searchPreviewLooks: previewLooks(
+                record, "searchPreviewLooks", earlier: "searchPreviewLook", defaults.searchPreviewLooks),
             pictureBackground: choice(record, "pictureBackground", defaults.pictureBackground),
-            sidecars: choice(record, "sidecars", defaults.sidecars),
+            previewSidecars: previewSidecars(record, defaults.previewSidecars),
             notificationsEnabled: bool(record, "notificationsEnabled", defaults.notificationsEnabled),
             markClipboardItems: bool(record, "markClipboardItems", defaults.markClipboardItems),
             iconPreviewKindsOff: choices(record["iconPreviewKindsOff"], defaults.iconPreviewKindsOff),

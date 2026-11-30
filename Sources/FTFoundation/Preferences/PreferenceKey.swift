@@ -4,8 +4,8 @@ import Foundation
 public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     case theme, accent, viewMode, searchViewMode, sortBy, sortDirection, foldersFirst, density, detailColumns
     case detailColumnOrder, detailColumnWidths, searchColumns, searchColumnOrder, searchColumnWidths
-    case compactListWidths, iconSizes, previewPointSizes, previewLook, searchCompactListWidths, searchIconSizes,
-        searchPreviewSizes, searchPreviewLook, pictureBackground, sidecars
+    case compactListWidths, iconSizes, previewPointSizes, previewLooks, searchCompactListWidths, searchIconSizes,
+        searchPreviewSizes, searchPreviewLooks, pictureBackground, previewSidecars
     case notificationsEnabled, markClipboardItems, iconPreviewKindsOff, autoCalculateFolderSizes, folderTreeOpen,
         propertiesOpen
     case detailRowOpen, infoPanelPoppedOut, infoPanelPopOutShown, infoFoldedSections, topToolbarItems, terminalApp,
@@ -25,8 +25,10 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     /// Preferences this app had and took away: a file's are dropped at the next write, not kept as a newer version's
     /// settings would be (`AppState.unknownPreferences`).
     /// `previewCounts` and `searchPreviewCounts` were how many previews filled the pane: read once as sizes.
+    /// `previewLook`, `searchPreviewLook` and `sidecars` were the one Previews view's: read once as both preview views'.
     public static let retired: Set<String> = [
-        "workspaces", "fileActivationAction", "previewSizes", "previewCounts", "searchPreviewCounts",
+        "workspaces", "fileActivationAction", "previewSizes", "previewCounts", "searchPreviewCounts", "previewLook",
+        "searchPreviewLook", "sidecars",
     ]
 
     /// The field of `AppPreferences` this key names. Every key has one: the switch is the one place that pairs them.
@@ -49,13 +51,13 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .compactListWidths: .of(\.compactListWidths)
         case .iconSizes: .of(\.iconSizes)
         case .previewPointSizes: .of(\.previewPointSizes)
-        case .previewLook: .of(\.previewLook)
+        case .previewLooks: .of(\.previewLooks)
         case .searchCompactListWidths: .of(\.searchCompactListWidths)
         case .searchIconSizes: .of(\.searchIconSizes)
         case .searchPreviewSizes: .of(\.searchPreviewSizes)
-        case .searchPreviewLook: .of(\.searchPreviewLook)
+        case .searchPreviewLooks: .of(\.searchPreviewLooks)
         case .pictureBackground: .of(\.pictureBackground)
-        case .sidecars: .of(\.sidecars)
+        case .previewSidecars: .of(\.previewSidecars)
         case .notificationsEnabled: .of(\.notificationsEnabled)
         case .markClipboardItems: .of(\.markClipboardItems)
         case .iconPreviewKindsOff: .of(\.iconPreviewKindsOff)

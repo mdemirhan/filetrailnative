@@ -7,12 +7,12 @@ import Testing
 
 @MainActor
 struct StatusBarGiveWayTests {
-    /// A status bar of the Previews view in a folder with sidecars, at `width`, laid out.
+    /// A status bar of Preview Grid in a folder with sidecars, at `width`, laid out.
     private func bar(width: Double) -> PathBarRowView {
         let bar = PathBarRowView(frame: NSRect(x: 0, y: 0, width: width, height: 28))
         bar.path = "/Users/someone/Pictures/2026 Shoot"
         bar.showsSizeSlider = true
-        bar.previewLook = .defaults
+        bar.previewLook = PreviewLooks.defaults.grid
         bar.sidecarMode = .fold
         bar.sidecarsOffered = true
         bar.statusText = "3 of 120 selected · 24.6 MB"
@@ -65,9 +65,8 @@ struct StatusBarGiveWayTests {
         #expect(bar.status.stringValue == "120 items")
     }
 
-    // One menu, the layout's symbol on it: the layout, the captions and, in a folder with sidecars, how they show,
-    // under headings as the toolbar's view menu has them, what the pane shows checked. Choosing what is already
-    // chosen does nothing.
+    // One menu: the view's captions and how it shows sidecars, under headings as the toolbar's view menu has them,
+    // what the pane shows checked. Choosing what is already chosen does nothing.
     @Test func theOptionsAreOneMenu() throws {
         let bar = bar(width: 1400)
         let options = bar.previewOptions
@@ -76,18 +75,18 @@ struct StatusBarGiveWayTests {
         options.onLook = { looks.append($0) }
         options.onSidecarMode = { modes.append($0) }
         #expect(options.button.pullsDown && options.button.menu?.items.first?.image != nil)
-        #expect(options.headings == ["Layout", "Captions", "Sidecar Files"])
-        #expect(options.checkedTitles == ["Grid", "Name", "Below", "Fold into Pictures"])
-        try options.choose("Grid")
+        #expect(options.headings == ["Captions", "Sidecar Files"])
+        #expect(options.checkedTitles == ["Name", "Below", "Fold into Pictures"])
+        try options.choose("Name")
         try options.choose("Fold into Pictures")
         #expect(looks.isEmpty && modes.isEmpty)
-        try options.choose("Rows")
+        try options.choose("Details")
         try options.choose("Show as Files")
-        #expect(looks.map(\.layout) == [.rows] && modes == [.files])
+        #expect(looks.map(\.caption) == [.details] && modes == [.files])
         // Over search results, Sidecar Files is still listed, dimmed, the pane's choice checked, and does nothing.
         bar.sidecarMode = .files
         bar.sidecarsOffered = false
-        #expect(options.headings == ["Layout", "Captions", "Sidecar Files"])
+        #expect(options.headings == ["Captions", "Sidecar Files"])
         #expect(options.checkedTitles.last == "Show as Files")
         let fold = try #require(options.button.menu?.items.first { $0.title == "Fold into Pictures" })
         #expect(!fold.isEnabled)

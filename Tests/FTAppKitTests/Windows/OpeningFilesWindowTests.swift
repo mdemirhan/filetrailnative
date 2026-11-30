@@ -73,9 +73,9 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, box) = try await opened(harness)
-            for mode in [AppCommand.viewAsIcons, .viewAsPreviews] {
+            for mode in [AppCommand.viewAsIcons, .viewAsPreviewGrid] {
                 tab.perform(mode)
-                let previews = mode == .viewAsPreviews
+                let previews = mode == .viewAsPreviewGrid
                 #expect(tab.openingViews == (previews ? .previews : .files))
                 box.opened = []
                 try doubleClick("a.jpg", harness, tab)
@@ -139,7 +139,7 @@ extension ExplorerWindowlessTests {
             await reset(harness, tab)
             try doubleClick("Tool.app", harness, tab, option: true)
             #expect(await waitUntil { box.opened == [real(harness, "Tool.app")] })
-            tab.perform(.viewAsPreviews)
+            tab.perform(.viewAsPreviewGrid)
             try doubleClick("a.jpg", harness, tab, option: true)
             #expect(await waitUntil { box.opened.last == real(harness, "a.jpg") })
             #expect(tab.activePane.viewer == nil)
@@ -165,7 +165,7 @@ extension ExplorerWindowlessTests {
             #expect(content.selection.paths == paths && content.selection.leadPath == b.path)
             #expect(await waitUntil { Set(box.opened) == Set(paths) })
 
-            tab.perform(.viewAsPreviews)
+            tab.perform(.viewAsPreviewGrid)
             content.select(paths: paths)
             content.clickBegan()
             content.narrowSelection(to: b)

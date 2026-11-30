@@ -1551,7 +1551,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             }
             if let self { self.group?.tabChanged(self) }
         }
-        // Each of the Previews view's layouts has its own size.
+        // Each preview view has its own size.
         content.onPreviewSizeChanged = { [weak self, weak pane] layout, density, size in
             guard let pane else { return }
             if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
@@ -1568,30 +1568,30 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             }
             if let self { self.group?.tabChanged(self) }
         }
-        // How sidecars show is a Previews option, kept with its layout and captions: the pane's, and the app's as set
-        // last, or a folder's view's that keeps the size.
-        content.onSidecarModeChanged = { [weak self, weak pane] mode in
+        // How sidecars show is each preview view's own option, kept with its size and captions: the pane's, and the
+        // app's as set last, or a folder's view's that keeps the size.
+        content.onSidecarModeChanged = { [weak self, weak pane] layout, mode in
             guard let pane else { return }
             if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
-                pane.changeShownFolderView { $0.size?.sidecars = mode }
+                pane.changeShownFolderView { $0.size?.previewSidecars[layout] = mode }
             } else {
-                pane.changeOwnSettings { $0.sidecars = mode }
+                pane.changeOwnSettings { $0.previewSidecars[layout] = mode }
             }
             if let self {
                 self.group?.tabChanged(self)
                 self.commandsChanged()
             }
         }
-        // The Previews view's layout and captions go with its size: a folder's view that keeps the size keeps them.
-        content.onPreviewLookChanged = { [weak self, weak pane] look in
+        // A preview view's captions go with its size: a folder's view that keeps the size keeps them.
+        content.onPreviewLookChanged = { [weak self, weak pane] layout, look in
             guard let pane else { return }
             if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
-                pane.changeShownFolderView { $0.size?.previewLook = look }
+                pane.changeShownFolderView { $0.size?.previewLooks[layout] = look }
                 return
             }
             let results = pane.showsSearchResults
             pane.changeOwnSettings {
-                if results { $0.searchPreviewLook = look } else { $0.previewLook = look }
+                if results { $0.searchPreviewLooks[layout] = look } else { $0.previewLooks[layout] = look }
             }
             if let self { self.group?.tabChanged(self) }
         }
@@ -1840,7 +1840,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             clipboardCutCount: services.clipboard.contents.cutPaths.count,
             clipboardCopiedCount: services.clipboard.contents.copiedPaths.count,
             fileShown: context.paneShowsFile, fileShowsText: activePane.viewer?.isText == true,
-            sidecarMode: content.columnState.sidecars
+            sidecarMode: content.columnState.previewSidecars[content.shownLayout]
         ) { CommandAvailability.canRun($0, context) }
     }
 
@@ -2218,10 +2218,14 @@ extension MainWindowController: ExplorerWindowHandle {
         case .viewAsIcons: setMode(.icons)
         case .viewAsDetails: setMode(.details)
         case .viewAsList: setMode(.list)
-        case .viewAsPreviews: setMode(.previews)
-        case .previewLayoutGrid, .previewLayoutRows, .togglePreviewLayout, .previewCaptionNone, .previewCaptionName,
-            .previewCaptionDetails,
-            .previewCaptionsUnder, .previewCaptionsOver:
+        case .viewAsPreviewGrid: setMode(.previewGrid)
+        case .viewAsPreviewRows: setMode(.previewRows)
+        case .togglePreviewLayout:
+            // From one preview view to the other.
+            guard let layout = shownViewMode.previewsLayout else { return NSSound.beep() }
+            setMode(layout.other.view)
+        case .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
+            .previewCaptionsOver:
             var look = content.previewLook
             PreviewLook.apply(command, to: &look)
             content.previewLookChanged(look)
@@ -2581,7 +2585,7 @@ extension MainWindowController: ExplorerWindowContext {
                 own: activePane.shownFolderView?.isOwnSaved == true,
                 unsaved: activePane.shownFolderView?.hasUnsavedChanges == true))
         context.listIsGrouped = activePane.activeGroupBy != .none
-        context.previewsShown = shownViewMode == .previews
+        context.previewsShown = shownViewMode.isPreviews
         context.previewCaptionsShown = content.previewLook.caption != .none
         context.paneShowsFile = activePane.viewer != nil
         context.fileShownCanGoToTrash = fileInPlaceToTrash != nil

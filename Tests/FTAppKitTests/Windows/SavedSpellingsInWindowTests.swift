@@ -69,7 +69,7 @@ extension ExplorerWindowlessTests {
         }
 
         private static let previews = FolderViewKeeps(
-            view: .previews, sort: FolderViewSort(by: .modified, direction: .desc))
+            view: .previewGrid, sort: FolderViewSort(by: .modified, direction: .desc))
 
         /// A harness with "café" in its folder, kept with its "é" as one scalar.
         private func made() throws -> Made {
@@ -169,7 +169,7 @@ extension ExplorerWindowlessTests {
             // Its view is found, and is the one shown.
             #expect(pane.folderView?.use.own == true)
             #expect(bytes([pane.folderView?.use.view.path]) == bytes([made.composed]))
-            #expect(pane.shownMode == .previews)
+            #expect(pane.shownMode == .previewGrid)
             #expect(pane.shownSortBy == .modified && pane.shownSortDirection == .desc)
             #expect(views.views.own(made.decomposed) == nil)
             #expect(views.views.own(made.composed)?.keeps == Self.previews)
@@ -208,7 +208,7 @@ extension ExplorerWindowlessTests {
             await go(tab, to: made.parent)
             await go(tab, to: made.composed)
             store.flush()
-            #expect(pane.shownMode == .previews)
+            #expect(pane.shownMode == .previewGrid)
             #expect(store.preferences().favorites == favorites)
             #expect(store.preferences().tabViews == tabViews)
             #expect(views.views == kept)
@@ -231,7 +231,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             #expect(pane.folderView?.use.own == false)
             #expect(bytes([pane.folderView?.use.view.path]) == bytes([made.composed]))
-            #expect(pane.shownMode == .previews)
+            #expect(pane.shownMode == .previewGrid)
             #expect(views.views.own(made.decomposed) == nil)
             await close(made.harness)
         }
@@ -307,7 +307,7 @@ extension ExplorerWindowlessTests {
 
             await go(tab, to: decomposed)
             #expect(bytes([pane.folderView?.use.view.path]) == bytes([decomposed]))
-            #expect(pane.shownMode == .previews)
+            #expect(pane.shownMode == .previewGrid)
 
             // One taken out leaves the other: the favorite, and the view.
             tab.sidebarController.toggleFavorite(composed)

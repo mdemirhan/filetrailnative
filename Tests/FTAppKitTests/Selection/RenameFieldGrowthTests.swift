@@ -11,7 +11,7 @@ extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct RenameFieldGrowthTests {
         static let long = "Dự báo thời tiết widget cho màn hình chính của điện thoại.jsx"
-        nonisolated static let views: [AppCommand] = [.viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviews]
+        nonisolated static let views: [AppCommand] = [.viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviewGrid]
 
         private func open(_ view: AppCommand) async throws -> (ExplorerHarness, MainWindowController) {
             let harness = try ExplorerHarness.windowless()

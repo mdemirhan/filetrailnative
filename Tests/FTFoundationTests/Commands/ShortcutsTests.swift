@@ -41,6 +41,27 @@ struct ShortcutsTests {
         #expect(own.command(pressed: "Cmd+Plus") == .increaseSize)
     }
 
+    // The one Previews view became two: ⌘4 is Preview Grid, ⌘5 Preview Rows, and a key saved for View as Previews or
+    // Previews in a Grid is Preview Grid's, one for Previews in Rows Preview Rows', where those have none of their own.
+    @Test func keysOfTheOnePreviewsViewGoToThePreviewViews() {
+        let defaults = ShortcutCommands.resolve(ShortcutOverrides())
+        #expect(defaults.command(pressed: "Cmd+4") == .viewAsPreviewGrid)
+        #expect(defaults.command(pressed: "Cmd+5") == .viewAsPreviewRows)
+        let earlier = ShortcutCommands.resolve(
+            JSONNode.object([
+                "viewAsPreviews": .array([.string("Cmd+Shift+4")]), "previewLayoutRows": .array([.string("Ctrl+R")]),
+            ]))
+        #expect(earlier.command(pressed: "Cmd+Shift+4") == .viewAsPreviewGrid)
+        #expect(earlier.command(pressed: "Ctrl+R") == .viewAsPreviewRows)
+        let own = ShortcutCommands.resolve(
+            JSONNode.object([
+                "viewAsPreviews": .array([.string("Cmd+Shift+4")]),
+                "viewAsPreviewGrid": .array([.string("Cmd+Shift+G")]),
+            ]))
+        #expect(own.command(pressed: "Cmd+Shift+G") == .viewAsPreviewGrid)
+        #expect(own.command(pressed: "Cmd+Shift+4") == nil)
+    }
+
     @Test func namesEveryCommandOnceAndGivesNoKeyToTwoCommands() {
         let ids = ShortcutCommands.all.map(\.id)
         #expect(Set(ids).count == ids.count)
@@ -465,7 +486,7 @@ struct ShortcutsTests {
             (.focusFileSearch, ["Cmd+F"]), (.showLastSearchResults, []),
             (.advancedSearch, ["Cmd+Option+F"]), (.clearSearchConditions, []), (.revealInFolder, []),
             (.viewAsIcons, ["Cmd+1"]), (.viewAsDetails, ["Cmd+2"]), (.viewAsList, ["Cmd+3"]),
-            (.viewAsPreviews, ["Cmd+4"]), (.previewLayoutGrid, []), (.previewLayoutRows, []),
+            (.viewAsPreviewGrid, ["Cmd+4"]), (.viewAsPreviewGrid, []), (.viewAsPreviewRows, []),
             (.togglePreviewLayout, []),
             (.previewCaptionNone, []), (.previewCaptionName, []), (.previewCaptionDetails, []),
             (.previewCaptionsUnder, []), (.previewCaptionsOver, []), (.pictureBackgroundWindow, []),

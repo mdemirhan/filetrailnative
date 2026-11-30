@@ -284,21 +284,31 @@ struct AppPreferencesTests {
         #expect(PreviewSizes.sanitize(node, .defaults) == preferences.previewPointSizes)
     }
 
-    // The layout and captions are read part by part, one the file doesn't know as it first is; the background is
-    // the app's, Window at first.
+    // Each preview view's captions are read part by part, one the file doesn't know as it first is; the one Previews
+    // view's of an earlier file are both views', and its layout says which view it was in. The background is the
+    // app's, Window at first.
     @Test func thePreviewsLookAndTheBackgroundAreReadPartByPart() throws {
         let defaults = AppPreferences.defaults()
-        #expect(defaults.previewLook == PreviewLook(layout: .grid, caption: .name, captionPlace: .under))
+        #expect(defaults.previewLooks == PreviewLooks.defaults)
+        #expect(defaults.previewLooks.rows.caption == PreviewCaption.none)
         #expect(defaults.pictureBackground == .window)
         let read = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
                 Data(
                     #"{"previewLook": {"layout": "grid", "caption": "nope", "captionPlace": "over"}, "pictureBackground": "neutralGrey", "searchPreviewLook": 3}"#
                         .utf8)), defaults: .defaults())
-        #expect(read.previewLook == PreviewLook(layout: .grid, caption: .name, captionPlace: .over))
+        #expect(read.previewLooks == PreviewLooks(both: PreviewLook(caption: .name, captionPlace: .over)))
         #expect(read.pictureBackground == .neutralGrey)
-        #expect(read.searchPreviewLook == .defaults)
-        #expect(!PreferenceKey.pictureBackground.isWindowSessionKey && !PreferenceKey.previewLook.isWindowSessionKey)
+        let rows = PreferencesSanitizer.sanitize(
+            try JSONNode.parse(
+                Data(
+                    #"{"viewMode": "previews", "previewLook": {"layout": "rows"}, "sidecars": "fold", "previewLooks": {"rows": {"caption": "details"}}, "previewSidecars": {"grid": "fold"}}"#
+                        .utf8)), defaults: .defaults())
+        #expect(rows.viewMode == .previewRows)
+        #expect(rows.previewLooks.rows.caption == .details && rows.previewLooks.grid == PreviewLooks.defaults.grid)
+        #expect(rows.previewSidecars == PreviewSidecars(grid: .fold, rows: .files))
+        #expect(read.searchPreviewLooks == .defaults)
+        #expect(!PreferenceKey.pictureBackground.isWindowSessionKey && !PreferenceKey.previewLooks.isWindowSessionKey)
     }
 
     @Test func filesRoundTripWithTheSameJSONKeys() throws {

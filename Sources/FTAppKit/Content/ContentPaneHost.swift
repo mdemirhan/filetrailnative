@@ -12,11 +12,11 @@ struct ListColumnState: Equatable {
     var compactListWidths: DensitySizes = .compactListDefaults
     /// The Icons view's icon size at each density.
     var iconSizes: DensitySizes = .iconDefaults
-    /// The Previews view's sizes, each layout's at each density, and its layout and captions.
+    /// Each preview view's sizes at each density, and its captions.
     var previewSizes = PreviewSizes.defaults
-    var previewLook = PreviewLook.defaults
-    /// How the pane shows a picture's sidecar files.
-    var sidecars = SidecarMode.files
+    var previewLooks = PreviewLooks.defaults
+    /// How each preview view shows a picture's sidecar files.
+    var previewSidecars = PreviewSidecars.defaults
 
     /// A folder's columns, from Settings, at the widths and sizes in `preferences` (a pane puts its own there).
     init(preferences: AppPreferences) {
@@ -27,8 +27,8 @@ struct ListColumnState: Equatable {
         compactListWidths = preferences.compactListWidths
         iconSizes = preferences.iconSizes
         previewSizes = preferences.previewPointSizes
-        previewLook = preferences.previewLook
-        sidecars = preferences.sidecars
+        previewLooks = preferences.previewLooks
+        previewSidecars = preferences.previewSidecars
     }
 
     init(columns: [DetailColumn], widths: [DetailColumn: Double], density: Density) {
@@ -70,6 +70,8 @@ protocol ContentPaneHost: AnyObject {
     func position(of path: String?) -> Int?
     var sortBy: SortByPreference { get }
     var sortDirection: SortDirectionPreference { get }
+    /// The preview view on screen, whose size and captions the Previews pane lays out with.
+    var shownLayout: PreviewsLayout { get }
     var columnState: ListColumnState { get }
     var iconStore: FileIconStore? { get }
     /// The kinds of file whose previews the Icons view doesn't show (Settings → Previews).
@@ -284,7 +286,8 @@ enum ContentViewRegistry {
         .details: { ListViewController() },
         .icons: { IconViewController() },
         .list: { CompactListViewController() },
-        .previews: { PreviewsViewController() },
+        .previewGrid: { PreviewsViewController() },
+        .previewRows: { PreviewsViewController() },
     ]
 
     /// A view for the mode; a mode with none registered shows the List.

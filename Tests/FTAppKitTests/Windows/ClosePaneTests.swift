@@ -168,12 +168,12 @@ extension ExplorerWindowlessTests {
             let (tab, left, right) = try await twoPanes(harness)
             let before = (right.content.previewSize, right.content.previewLook)
             tab.focusPane(left)
-            tab.perform(.viewAsPreviews)
+            tab.perform(.viewAsPreviewGrid)
             tab.perform(.increaseSize)
-            tab.perform(.previewLayoutGrid)
-            #expect(left.viewMode == .previews && left.content.previewSize == before.0 + 8)
-            #expect(left.content.previewLook.layout == .grid)
-            #expect(right.viewMode != .previews && right.content.previewSize == before.0)
+            tab.perform(.viewAsPreviewGrid)
+            #expect(left.viewMode == .previewGrid && left.content.previewSize == before.0 + 8)
+            #expect(left.content.mode == .previewGrid)
+            #expect(!right.viewMode.isPreviews && right.content.previewSize == before.0)
             #expect(right.content.previewLook == before.1)
         }
 

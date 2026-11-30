@@ -48,7 +48,7 @@ extension ExplorerWindowlessTests {
             let earlier = try #require(DiskPath(names.folder).asAURLSpells()).string
             #expect(!samePath(earlier, names.folder), "a URL spells this folder otherwise than the disk")
             let earlierSub = try #require(DiskPath(names.sub).asAURLSpells()).string
-            let previews = FolderViewKeeps(view: .previews, sort: FolderViewSort(by: .modified, direction: .desc))
+            let previews = FolderViewKeeps(view: .previewGrid, sort: FolderViewSort(by: .modified, direction: .desc))
 
             let store = harness.store
             MainWindowController.visitStore = { store }
@@ -87,7 +87,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { samePath(tab.shownFolderPath, names.folder) && !tab.isNavigating })
             #expect(pane.shownFolderView?.use.own == true)
             #expect(bytes([pane.shownFolderView?.use.view.path]) == bytes([names.folder]))
-            #expect(pane.shownMode == .previews)
+            #expect(pane.shownMode == .previewGrid)
             #expect(pane.shownSortBy == .modified)
             #expect(bytes(store.preferences().favorites.map(\.path)) == bytes([names.folder]))
             #expect(tab.sidebarController.isFavorite(names.folder))

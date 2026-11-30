@@ -89,7 +89,7 @@
         "folder": "/u/a"
       },
       "output": {
-        "view": "previews · folderView",
+        "view": "previewGrid · folderView",
         "groupBy": "none · pane",
         "sort": "name asc · pane",
         "foldersFirst": "true · pane",

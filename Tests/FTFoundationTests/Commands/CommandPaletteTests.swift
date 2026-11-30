@@ -199,7 +199,7 @@ struct CommandPaletteTests {
     @Test func breaksTiesByWhatWasRunLast() {
         let plain = Self.titles("view as")
         #expect(plain.prefix(4) == ["View as Icons", "View as List", "View as Compact List", "View as Previews"])
-        let recent = Self.titles("view as", recent: ["viewAsPreviews"])
+        let recent = Self.titles("view as", recent: ["viewAsPreviewGrid"])
         #expect(recent.first == "View as Previews")
     }
 
@@ -243,11 +243,17 @@ struct CommandPaletteTests {
         for id in ["showPreviews9", "showPreviews4", "showPreviews2", "showPreviews1"] {
             #expect(Self.entry(id) == nil, "\(id)")
         }
-        for id in ["previewLayoutGrid", "previewCaptionDetails", "previewCaptionsOver", "pictureBackgroundNeutralGrey"]
-        {
+        for id in [
+            "viewAsPreviewRows", "togglePreviewLayout", "previewCaptionDetails", "previewCaptionsOver",
+            "pictureBackgroundNeutralGrey",
+        ] {
             #expect(Self.entry(id) != nil, "\(id)")
         }
-        #expect(Self.entry("viewAsPreviews")?.icon == .previews)
+        for id in ["viewAsPreviews", "previewLayoutGrid", "previewLayoutRows"] {
+            #expect(Self.entry(id) == nil, "\(id)")
+        }
+        #expect(Self.entry("viewAsPreviewGrid")?.icon == .previewGrid)
+        #expect(Self.entry("viewAsPreviewRows")?.icon == .previewRows)
     }
 
     // Folder View Options has the symbol its toolbar button has.

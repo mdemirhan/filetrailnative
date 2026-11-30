@@ -1,26 +1,81 @@
-// The Previews view's own options (its sizes, layout and captions) and the background behind pictures
+// The preview views' own options (their sizes and captions) and the background behind pictures
 import Foundation
 
-/// How the Previews view lays its pictures out: in square places of one size (Grid), or every picture at the row's
-/// height with its width by its own shape, each row filled to the pane's width (Rows).
+/// The two preview views, as their options are kept: Preview Grid, its items in square places of one size, and
+/// Preview Rows, every picture at the row's height with its width by its own shape, each row filled to the pane's width.
 public enum PreviewsLayout: String, Codable, CaseIterable, Sendable, Hashable {
     case grid, rows
 
-    /// What View ▸ Layout and the status bar call it.
-    public var title: String {
+    /// The view it is.
+    public var view: ExplorerViewMode {
         switch self {
-        case .grid: "Grid"
-        case .rows: "Rows"
+        case .grid: .previewGrid
+        case .rows: .previewRows
         }
     }
 
-    /// The command that chooses it.
-    public var command: AppCommand {
-        switch self {
-        case .grid: .previewLayoutGrid
-        case .rows: .previewLayoutRows
-        }
+    /// The view's name.
+    public var title: String { view.menuName }
+
+    /// The other preview view's.
+    public var other: PreviewsLayout { self == .grid ? .rows : .grid }
+}
+
+/// A value for each preview view, Preview Grid's and Preview Rows', as each keeps its own options. Read from a file
+/// that kept one value for both (before the views were two), that one is both views'.
+public struct PerPreviewView<Value: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
+    public var grid: Value
+    public var rows: Value
+
+    public init(grid: Value, rows: Value) {
+        self.grid = grid
+        self.rows = rows
     }
+
+    /// The same value for both.
+    public init(both value: Value) { self.init(grid: value, rows: value) }
+
+    public subscript(layout: PreviewsLayout) -> Value {
+        get { layout == .grid ? grid : rows }
+        set { if layout == .grid { grid = newValue } else { rows = newValue } }
+    }
+
+    private enum CodingKeys: String, CodingKey { case grid, rows }
+
+    /// Each view's on its own, one the file doesn't have or can't be read as the other's; one value of the earlier
+    /// form both views'.
+    public init(from decoder: any Decoder) throws {
+        if let keyed = try? decoder.container(keyedBy: CodingKeys.self),
+            keyed.contains(.grid) || keyed.contains(.rows)
+        {
+            let grid = try? keyed.decode(Value.self, forKey: .grid)
+            let rows = try? keyed.decode(Value.self, forKey: .rows)
+            guard let either = grid ?? rows else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "no value"))
+            }
+            self.init(grid: grid ?? either, rows: rows ?? either)
+            return
+        }
+        self.init(both: try decoder.singleValueContainer().decode(Value.self))
+    }
+}
+
+/// Each preview view's captions.
+public typealias PreviewLooks = PerPreviewView<PreviewLook>
+/// How each preview view shows sidecar files.
+public typealias PreviewSidecars = PerPreviewView<SidecarMode>
+
+extension PerPreviewView where Value == PreviewLook {
+    /// Preview Grid with the name under each picture, as Finder lines names up; Preview Rows with none, as Photos'
+    /// rows are one surface of pictures.
+    public static var defaults: PreviewLooks {
+        PreviewLooks(grid: PreviewLook(caption: .name, captionPlace: .under), rows: PreviewLook(caption: .none))
+    }
+}
+
+extension PerPreviewView where Value == SidecarMode {
+    /// Both as files.
+    public static var defaults: PreviewSidecars { PreviewSidecars(both: .files) }
 }
 
 /// What a picture's caption shows: nothing, its name, or its name and a line of details (the exposure of a picture
@@ -74,63 +129,54 @@ public enum PreviewCaptionPlace: String, Codable, CaseIterable, Sendable, Hashab
     }
 }
 
-/// The Previews view's layout and captions, which a pane keeps with its size, as the rest of a view's options.
+/// A preview view's captions, which a pane keeps with its size, as the rest of a view's options: what they show, and
+/// where.
 public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
-    public var layout: PreviewsLayout
     public var caption: PreviewCaption
     public var captionPlace: PreviewCaptionPlace
 
-    public init(layout: PreviewsLayout, caption: PreviewCaption, captionPlace: PreviewCaptionPlace) {
-        self.layout = layout
+    public init(caption: PreviewCaption, captionPlace: PreviewCaptionPlace = .under) {
         self.caption = caption
         self.captionPlace = captionPlace
     }
 
-    /// Grid, with the name under each picture.
-    public static let defaults = PreviewLook(layout: .grid, caption: .name, captionPlace: .under)
-
-    /// What View ▸ Layout's or Captions' `command` makes of `look` (Switch Layout: the other layout); any other
-    /// command leaves it as it is.
+    /// What Captions' `command` makes of `look`; any other command leaves it as it is.
     public static func apply(_ command: AppCommand, to look: inout PreviewLook) {
-        if command == .togglePreviewLayout { look.layout = look.layout == .grid ? .rows : .grid }
-        if let layout = PreviewsLayout.allCases.first(where: { $0.command == command }) { look.layout = layout }
         if let caption = PreviewCaption.allCases.first(where: { $0.command == command }) { look.caption = caption }
         if let place = PreviewCaptionPlace.allCases.first(where: { $0.command == command }) {
             look.captionPlace = place
         }
     }
 
-    /// As a line names it: "Rows, name under", "Grid, no captions".
-    public var summary: String { "\(layout.title), \(captionsSummary)" }
-
     /// The captions as a line names them: "name under", "no captions".
     public var captionsSummary: String {
         caption == .none ? "no captions" : "\(caption.title.lowercased()) \(captionPlace == .under ? "under" : "over")"
     }
 
-    /// Read part by part: one the file doesn't have, or doesn't know, is as it first is.
+    private enum CodingKeys: String, CodingKey { case caption, captionPlace }
+
+    /// Read part by part: one the file doesn't have, or doesn't know, is as Preview Grid's first is. An earlier
+    /// file's `layout` is passed over: it names a view now (`ExplorerViewMode.previews(_:)`).
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         func read<Choice: RawRepresentable>(_ key: CodingKeys, _ fallback: Choice) -> Choice
         where Choice.RawValue == String {
             (try? container.decode(String.self, forKey: key)).flatMap(Choice.init(rawValue:)) ?? fallback
         }
-        self.init(
-            layout: read(.layout, Self.defaults.layout), caption: read(.caption, Self.defaults.caption),
-            captionPlace: read(.captionPlace, Self.defaults.captionPlace))
+        let first = PreviewLooks.defaults.grid
+        self.init(caption: read(.caption, first.caption), captionPlace: read(.captionPlace, first.captionPlace))
     }
 }
 
-/// The Previews view's options as its menus list them, group by group: Layout, Captions (what they show, then where),
-/// then Sidecar Files. The toolbar's view menu and the status bar's options button both list these, so the two list the
-/// same.
+/// A preview view's options as its menus list them, group by group: Captions (what they show, then where), then Sidecar
+/// Files, each the view's own. The toolbar's view menu and the status bar's options button both list these, so the two
+/// list the same.
 public struct PreviewOptionGroup {
     public let heading: String?
     public let choices: [(title: String, command: AppCommand)]
 
     public static var all: [PreviewOptionGroup] {
         [
-            PreviewOptionGroup(heading: "Layout", choices: PreviewsLayout.allCases.map { ($0.title, $0.command) }),
             PreviewOptionGroup(heading: "Captions", choices: PreviewCaption.allCases.map { ($0.title, $0.command) }),
             PreviewOptionGroup(heading: nil, choices: PreviewCaptionPlace.allCases.map { ($0.title, $0.command) }),
             PreviewOptionGroup(heading: "Sidecar Files", choices: SidecarMode.allCases.map { ($0.title, $0.command) }),

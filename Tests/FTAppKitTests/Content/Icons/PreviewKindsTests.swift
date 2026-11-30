@@ -76,7 +76,7 @@ extension ExplorerWindowlessTests {
         @Test func thePreviewsViewShowsEveryKindsPreviews() async throws {
             let harness = try ExplorerHarness.windowless()
             harness.channel.update(from: nil) { $0.iconPreviewKindsOff = PreviewKind.allCases }
-            let (tab, probe) = try await open(harness, .viewAsPreviews)
+            let (tab, probe) = try await open(harness, .viewAsPreviewGrid)
             #expect(await waitUntil { showsPicture(probe, "picture.png") })
             let entry = try #require(tab.content.entries.first { $0.name == "picture.png" })
             #expect(probe.icons?.showsPreview(of: entry) == true)

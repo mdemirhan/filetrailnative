@@ -35,9 +35,9 @@ public struct PreviewPlaces: Equatable, Sendable {
             self.headerExtent = headerExtent
         }
 
-        public init(size: Int, look: PreviewLook, headerExtent: Double = 0) {
+        public init(size: Int, layout: PreviewsLayout, look: PreviewLook, headerExtent: Double = 0) {
             self.init(
-                size: Double(size), layout: look.layout, caption: look.caption, captionPlace: look.captionPlace,
+                size: Double(size), layout: layout, caption: look.caption, captionPlace: look.captionPlace,
                 headerExtent: headerExtent)
         }
 

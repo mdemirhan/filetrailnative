@@ -19,8 +19,8 @@ import Testing
         let columns: Set<PreferenceKey> = [
             .detailColumns, .detailColumnOrder, .detailColumnWidths, .searchColumns, .searchColumnOrder,
             .searchColumnWidths, .compactListWidths, .iconSizes, .previewPointSizes, .density, .shortcutOverrides,
-            .searchCompactListWidths, .searchIconSizes, .searchPreviewSizes, .previewLook, .searchPreviewLook,
-            .sidecars,
+            .searchCompactListWidths, .searchIconSizes, .searchPreviewSizes, .previewLooks, .searchPreviewLooks,
+            .previewSidecars,
         ]
         // Only the lists read the widths, the sizes and the kinds whose previews show: the toolbar, the Info panel and
         // the menus read every other key.

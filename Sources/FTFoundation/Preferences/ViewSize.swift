@@ -16,14 +16,14 @@ public struct ViewSize: Equatable, Sendable {
         self.defaultValue = defaultValue
     }
 
-    /// The size of a view at a density; nil for the List. `previewSizes` are those of the Previews view's layout on
-    /// screen, each layout having its own.
+    /// The size of a view at a density; nil for the List. `previewSizes` are those of the preview view on screen,
+    /// each having its own.
     public static func of(
         _ mode: ExplorerViewMode, density: Density, iconSizes: DensitySizes, compactListWidths: DensitySizes,
         previewSizes: DensitySizes = .previewSizeDefaults
     ) -> ViewSize? {
         switch mode {
-        case .previews:
+        case .previewGrid, .previewRows:
             ViewSize(
                 value: previewSizes[density], range: AppPreferenceLimits.previewSizeRange,
                 step: AppPreferenceLimits.previewSizeStep, defaultValue: DensitySizes.previewSizeDefaults[density])

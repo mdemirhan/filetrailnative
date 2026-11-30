@@ -13,10 +13,10 @@ public enum ThemePreference: String, Codable, CaseIterable, Sendable, Hashable {
 /// The file list's views. "details" is the one called List, the table; "list" is Compact List, names in columns;
 /// "previews" is a grid of large previews of the files' content.
 public enum ExplorerViewMode: String, Codable, CaseIterable, Sendable, Hashable {
-    case icons, list, details, previews
+    case icons, list, details, previewGrid, previewRows
 
     /// The views in the order every menu lists them.
-    public static let menuOrder: [ExplorerViewMode] = [.icons, .details, .list, .previews]
+    public static let menuOrder: [ExplorerViewMode] = [.icons, .details, .list, .previewGrid, .previewRows]
 
     /// The names the menus give the views.
     public var menuName: String {
@@ -24,8 +24,41 @@ public enum ExplorerViewMode: String, Codable, CaseIterable, Sendable, Hashable 
         case .icons: "Icons"
         case .details: "List"
         case .list: "Compact List"
-        case .previews: "Previews"
+        case .previewGrid: "Preview Grid"
+        case .previewRows: "Preview Rows"
         }
+    }
+
+    /// One of the two preview views, Preview Grid and Preview Rows, which show the files as large previews.
+    public var isPreviews: Bool { previewsLayout != nil }
+
+    /// Which preview view it is; nil for the others.
+    public var previewsLayout: PreviewsLayout? {
+        switch self {
+        case .previewGrid: .grid
+        case .previewRows: .rows
+        default: nil
+        }
+    }
+
+    /// The view a file names: one of today's, or the one Previews view of before, with the layout it kept (`grid` or
+    /// `rows`; Preview Grid when it kept none).
+    public init?(saved raw: String, layout: String? = nil) {
+        if raw == "previews" {
+            self = layout == PreviewsLayout.rows.rawValue ? .previewRows : .previewGrid
+        } else if let mode = ExplorerViewMode(rawValue: raw) {
+            self = mode
+        } else {
+            return nil
+        }
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        guard let mode = ExplorerViewMode(saved: raw) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "no view \(raw)"))
+        }
+        self = mode
     }
 }
 
@@ -278,20 +311,20 @@ public enum DoubleClickAction: String, Codable, CaseIterable, Sendable, Hashable
     public var other: DoubleClickAction { self == .open ? .viewer : .open }
 }
 
-/// The views Opening Files sets apart: the file views (Icons, List, Compact List), and Previews, where a double-click
-/// shows a picture in the viewer at first.
+/// The views Opening Files sets apart: the file views (Icons, List, Compact List), and the preview views (Preview Grid
+/// and Preview Rows), where a double-click shows a picture in the viewer at first.
 public enum OpeningViews: String, CaseIterable, Sendable, Hashable {
     case files, previews
 
     public init(_ mode: ExplorerViewMode) {
-        self = mode == .previews ? .previews : .files
+        self = mode.isPreviews ? .previews : .files
     }
 
     /// The column's title in Settings.
     public var title: String {
         switch self {
         case .files: "Icons, List, Compact List"
-        case .previews: "Previews"
+        case .previews: "Preview Grid and Rows"
         }
     }
 }
@@ -687,14 +720,14 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     public var iconSizes: DensitySizes
     public var compactListWidths: DensitySizes
     public var previewSizes: PreviewSizes
-    public var previewLook: PreviewLook
+    public var previewLooks: PreviewLooks
     public var detailColumns: DetailColumnVisibility
     public var detailColumnOrder: [OptionalDetailColumnKey]
     public var detailColumnWidths: DetailColumnWidths
     public var searchIconSizes: DensitySizes
     public var searchCompactListWidths: DensitySizes
     public var searchPreviewSizes: PreviewSizes
-    public var searchPreviewLook: PreviewLook
+    public var searchPreviewLooks: PreviewLooks
     public var searchColumns: SearchColumnVisibility
     public var searchColumnOrder: [OptionalSearchColumnKey]
     public var searchColumnWidths: SearchColumnWidths
@@ -711,22 +744,23 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     /// The viewer's picture tools shown in the pane: the filmstrip, the histogram, the exposure warnings, the info
     /// over the picture and the navigator (the app's are the ones chosen last in any pane).
     public var pictureTools: PictureToolsShown
-    /// How the pane shows a picture's sidecar files: as items, or folded into the picture (View ▸ Sidecar Files).
-    public var sidecars: SidecarMode
+    /// How each of the pane's preview views shows a picture's sidecar files: as items, or folded into the picture
+    /// (View ▸ Sidecar Files).
+    public var previewSidecars: PreviewSidecars
 
     /// The app's own: those set last.
     public init(_ preferences: AppPreferences) {
         iconSizes = preferences.iconSizes
         compactListWidths = preferences.compactListWidths
         previewSizes = preferences.previewPointSizes
-        previewLook = preferences.previewLook
+        previewLooks = preferences.previewLooks
         detailColumns = preferences.detailColumns
         detailColumnOrder = preferences.detailColumnOrder
         detailColumnWidths = preferences.detailColumnWidths
         searchIconSizes = preferences.searchIconSizes
         searchCompactListWidths = preferences.searchCompactListWidths
         searchPreviewSizes = preferences.searchPreviewSizes
-        searchPreviewLook = preferences.searchPreviewLook
+        searchPreviewLooks = preferences.searchPreviewLooks
         searchColumns = preferences.searchColumns
         searchColumnOrder = preferences.searchColumnOrder
         searchColumnWidths = preferences.searchColumnWidths
@@ -739,7 +773,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         viewerEditing = preferences.textViewerSettings.opensForEditing
         viewerFollows = true
         pictureTools = preferences.textViewerSettings.pictureTools
-        sidecars = preferences.sidecars
+        previewSidecars = preferences.previewSidecars
     }
 
     /// `preferences` with what differs between `before` and these set to these: what a change from `before` writes
@@ -763,6 +797,10 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         for layout in PreviewsLayout.allCases {
             sizes(\.previewSizes[layout], \.previewPointSizes[layout])
             sizes(\.searchPreviewSizes[layout], \.searchPreviewSizes[layout])
+            // Each preview view's own, so one changed in another pane meanwhile stays.
+            take(\.previewLooks[layout], \.previewLooks[layout])
+            take(\.searchPreviewLooks[layout], \.searchPreviewLooks[layout])
+            take(\.previewSidecars[layout], \.previewSidecars[layout])
         }
         for key in OptionalDetailColumnKey.allCases where before.detailColumns[key] != detailColumns[key] {
             next.detailColumns[key] = detailColumns[key]
@@ -776,8 +814,6 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         for key in SearchColumnKey.allCases where before.searchColumnWidths[key] != searchColumnWidths[key] {
             next.searchColumnWidths[key] = searchColumnWidths[key]
         }
-        take(\.previewLook, \.previewLook)
-        take(\.searchPreviewLook, \.searchPreviewLook)
         take(\.detailColumnOrder, \.detailColumnOrder)
         take(\.searchColumnOrder, \.searchColumnOrder)
         take(\.searchResultsSortBy, \.searchResultsSortBy)
@@ -786,7 +822,6 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         take(\.searchMatchScope, \.searchMatchScope)
         take(\.searchRecursive, \.searchRecursive)
         take(\.searchSkipGitFolders, \.searchSkipGitFolders)
-        take(\.sidecars, \.sidecars)
         // Follow is the pane's alone: the app has none.
         if before.viewerEditing != viewerEditing { next.textViewerSettings.opensForEditing = viewerEditing }
         next.textViewerSettings.pictureTools = pictureTools.changes(
@@ -800,14 +835,14 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         shown.iconSizes = iconSizes
         shown.compactListWidths = compactListWidths
         shown.previewPointSizes = previewSizes
-        shown.previewLook = previewLook
+        shown.previewLooks = previewLooks
         shown.detailColumns = detailColumns
         shown.detailColumnOrder = detailColumnOrder
         shown.detailColumnWidths = detailColumnWidths
         shown.searchIconSizes = searchIconSizes
         shown.searchCompactListWidths = searchCompactListWidths
         shown.searchPreviewSizes = searchPreviewSizes
-        shown.searchPreviewLook = searchPreviewLook
+        shown.searchPreviewLooks = searchPreviewLooks
         shown.searchColumns = searchColumns
         shown.searchColumnOrder = searchColumnOrder
         shown.searchColumnWidths = searchColumnWidths
@@ -817,7 +852,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         shown.searchMatchScope = searchMatchScope
         shown.searchRecursive = searchRecursive
         shown.searchSkipGitFolders = searchSkipGitFolders
-        shown.sidecars = sidecars
+        shown.previewSidecars = previewSidecars
         return shown
     }
 }

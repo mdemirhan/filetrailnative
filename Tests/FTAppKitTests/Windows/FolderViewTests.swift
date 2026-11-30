@@ -73,7 +73,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             tab.setMode(.icons)
             await go(tab, harness, "Alpha")
-            tab.setMode(.previews)
+            tab.setMode(.previewGrid)
             tab.perform(.rememberFolderView)
             #expect(pane.shownFolderView?.use.own == true)
             #expect(pane.content.contentShell.pathBarRow.folderViewMark?.whose == .own)
@@ -88,8 +88,8 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.contentShell.pathBarRow.folderViewMark?.whose == .noView)
             tab.setMode(.details)
             await go(tab, harness, "Alpha")
-            #expect(pane.shownMode == .previews)
-            #expect(pane.content.mode == .previews)
+            #expect(pane.shownMode == .previewGrid)
+            #expect(pane.content.mode == .previewGrid)
             await go(tab, harness, "Gamma")
             #expect(pane.content.mode == .details)
         }
@@ -133,7 +133,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             tab.setMode(.icons)
             await go(tab, harness, "Alpha")
-            tab.setMode(.previews)
+            tab.setMode(.previewGrid)
             tab.perform(.rememberFolderView)
             pane.setFolderViewSubfolders(true)
             #expect(pane.shownFolderView?.subfoldersUnsaved == true)
@@ -141,7 +141,7 @@ extension ExplorerWindowlessTests {
 
             await go(tab, harness, "Alpha/Inner")
             #expect(pane.shownFolderView?.use.own == false)
-            #expect(pane.shownMode == .previews)
+            #expect(pane.shownMode == .previewGrid)
             #expect(pane.content.contentShell.pathBarRow.folderViewMark?.whose == .above)
             // Reset does nothing in a folder with no view of its own.
             #expect(!tab.canPerform(.resetFolderView))
@@ -158,13 +158,13 @@ extension ExplorerWindowlessTests {
             #expect(inner.keeps.view == .details)
             #expect(!inner.subfolders)
             // Alpha's own is as it was.
-            #expect(pane.folderViews.views.own(real(harness, "Alpha"))?.keeps.view == .previews)
+            #expect(pane.folderViews.views.own(real(harness, "Alpha"))?.keeps.view == .previewGrid)
             #expect(pane.shownFolderView?.use.own == true)
 
             // Reset: Inner uses Alpha's again.
             tab.perform(.resetFolderView)
             #expect(pane.shownFolderView?.use.own == false)
-            #expect(pane.shownMode == .previews)
+            #expect(pane.shownMode == .previewGrid)
         }
 
         @Test func aKeptOrderIsTheOrderTheFolderIsReadIn() async throws {
@@ -254,10 +254,10 @@ extension ExplorerWindowlessTests {
                 first?.folderViewsChanged()
                 second?.folderViewsChanged()
             }
-            first.setMode(.previews)
+            first.setMode(.previewGrid)
             first.perform(.rememberFolderView)
             #expect(second.activePane.shownFolderView?.use.own == true)
-            #expect(second.activePane.shownMode == .previews)
+            #expect(second.activePane.shownMode == .previewGrid)
         }
 
         /// Search results over the pane's folder, as typing in the search field and Return bring them.
@@ -405,7 +405,8 @@ extension ExplorerWindowlessTests {
                     FolderView(
                         path: link, subfolders: true,
                         keeps: FolderViewKeeps(
-                            view: .previews, sort: FolderViewSort(by: .name, direction: .desc), foldersFirst: false)))
+                            view: .previewGrid, sort: FolderViewSort(by: .name, direction: .desc), foldersFirst: false))
+                )
             }
             for path in [link, beta] {
                 #expect(await tab.navigate(to: path))
@@ -428,7 +429,7 @@ extension ExplorerWindowlessTests {
             shared.update(from: nil) {
                 $0.set(
                     FolderView(
-                        path: "/Users/me/Pictures", subfolders: true, keeps: FolderViewKeeps(view: .previews)))
+                        path: "/Users/me/Pictures", subfolders: true, keeps: FolderViewKeeps(view: .previewGrid)))
                 $0.set(FolderView(path: "/Users/me/Pictures/Scans", keeps: FolderViewKeeps(view: .details)))
             }
             shared.followMoves([PathMove(from: "/Users/me/Pictures", to: "/Volumes/Photos/Pictures")])
@@ -681,8 +682,8 @@ extension ExplorerWindowlessTests {
             // View ▸ Columns is the results' own here.
             #expect(tab.canPerform(.showPermissionsColumn) && tab.canPerform(.showFolderColumn))
             // The view chosen over the results is theirs: Alpha's view isn't changed by it.
-            tab.setMode(.previews)
-            #expect(pane.searchViewMode == .previews && pane.folderView?.hasUnsavedChanges == false)
+            tab.setMode(.previewGrid)
+            #expect(pane.searchViewMode == .previewGrid && pane.folderView?.hasUnsavedChanges == false)
 
             tab.search.session.hideResults()
             #expect(await waitUntil { !tab.search.showsResults })
@@ -769,7 +770,8 @@ extension ExplorerWindowlessTests {
                 $0.set(
                     FolderView(
                         path: home, subfolders: true,
-                        keeps: FolderViewKeeps(view: .previews, sort: FolderViewSort(by: .modified, direction: .desc))))
+                        keeps: FolderViewKeeps(
+                            view: .previewGrid, sort: FolderViewSort(by: .modified, direction: .desc))))
                 $0.set(FolderView(path: "/nowhere/Old Scans", keeps: FolderViewKeeps(foldersFirst: false)))
                 $0.set(FolderView(path: app + "/Sources", keeps: FolderViewKeeps(view: .details)))
                 $0.set(FolderView(path: app, keeps: FolderViewKeeps(view: .list)))
@@ -870,8 +872,8 @@ extension ExplorerWindowlessTests {
             let alpha = real(harness, "Alpha")
             // A folder with no view: a Keep box makes one on screen, not saved.
             pane.setFolderViewKeeps(.view, true)
-            pane.setFolderViewValue(.view) { $0.view = .previews }
-            #expect(pane.shownMode == .previews)
+            pane.setFolderViewValue(.view) { $0.view = .previewGrid }
+            #expect(pane.shownMode == .previewGrid)
             #expect(pane.shownFolderView?.isDraft == true)
             #expect(pane.content.contentShell.pathBarRow.folderViewMark?.changed == true)
             #expect(pane.folderViews.views.own(alpha) == nil)
@@ -882,17 +884,17 @@ extension ExplorerWindowlessTests {
             #expect(pane.shownMode == .icons)
 
             // Leaving drops it too.
-            pane.setFolderViewValue(.view) { $0.view = .previews }
+            pane.setFolderViewValue(.view) { $0.view = .previewGrid }
             await go(tab, harness, "Beta")
             await go(tab, harness, "Alpha")
             #expect(pane.shownFolderView == nil && pane.shownMode == .icons)
 
             // Save saves it, Apply to Subfolders with it.
-            pane.setFolderViewValue(.view) { $0.view = .previews }
+            pane.setFolderViewValue(.view) { $0.view = .previewGrid }
             pane.setFolderViewSubfolders(true)
             tab.perform(.updateFolderView)
             let saved = try #require(pane.folderViews.views.own(alpha))
-            #expect(saved.keeps.view == .previews && saved.subfolders)
+            #expect(saved.keeps.view == .previewGrid && saved.subfolders)
             #expect(pane.shownFolderView?.isOwnSaved == true && pane.shownFolderView?.hasUnsavedChanges == false)
 
             // Unchecking every box and Apply to Subfolders, then Save, removes it.
@@ -922,7 +924,7 @@ extension ExplorerWindowlessTests {
             #expect(!tab.canPerform(.updateFolderView))
 
             // With a setting kept it can; unchecking the last setting takes it off again, and nothing is left to save.
-            pane.setFolderViewValue(.view) { $0.view = .previews }
+            pane.setFolderViewValue(.view) { $0.view = .previewGrid }
             #expect(pane.canApplyToSubfolders)
             pane.setFolderViewSubfolders(true)
             #expect(pane.shownFolderView?.shownSubfolders == true)
@@ -931,7 +933,7 @@ extension ExplorerWindowlessTests {
 
             // Alpha keeps Previews for the folders inside: in Inner, keeping nothing and covering its own folders is
             // a change, as they would stop using Alpha's view.
-            pane.setFolderViewValue(.view) { $0.view = .previews }
+            pane.setFolderViewValue(.view) { $0.view = .previewGrid }
             pane.setFolderViewSubfolders(true)
             tab.perform(.updateFolderView)
             #expect(pane.folderViews.views.own(alpha)?.subfolders == true)
@@ -982,14 +984,14 @@ extension ExplorerWindowlessTests {
             #expect(control("folderViewPopover.update", as: NSButton.self)?.isEnabled == true)
             // A value chosen there is shown, and Save saves it.
             let views = try #require(control("folderViewPopover.view", as: NSPopUpButton.self))
-            views.selectItem(withTitle: ExplorerViewMode.previews.menuName)
+            views.selectItem(withTitle: ExplorerViewMode.previewGrid.menuName)
             _ = views.target?.perform(views.action, with: views)
-            #expect(pane.shownMode == .previews)
+            #expect(pane.shownMode == .previewGrid)
             #expect(
                 control("folderViewPopover.view", as: NSPopUpButton.self)?.titleOfSelectedItem
-                    == ExplorerViewMode.previews.menuName)
+                    == ExplorerViewMode.previewGrid.menuName)
             try #require(control("folderViewPopover.update", as: NSButton.self)).performClick(nil)
-            #expect(pane.folderViews.views.own(real(harness, "Alpha"))?.keeps.view == .previews)
+            #expect(pane.folderViews.views.own(real(harness, "Alpha"))?.keeps.view == .previewGrid)
             #expect(control("folderViewPopover.update", as: NSButton.self)?.isEnabled == false)
         }
 
@@ -999,7 +1001,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             tab.setMode(.icons)
             await go(tab, harness, "Alpha")
-            tab.setMode(.previews)
+            tab.setMode(.previewGrid)
             tab.perform(.rememberFolderView)
             let alpha = real(harness, "Alpha")
             pane.clearFolderViewOnScreen()
@@ -1008,7 +1010,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.folderViews.views.own(alpha) != nil)
             #expect(pane.shownFolderView?.hasUnsavedChanges == true)
             tab.perform(.revertFolderView)
-            #expect(pane.shownMode == .previews)
+            #expect(pane.shownMode == .previewGrid)
             pane.clearFolderViewOnScreen()
             tab.perform(.updateFolderView)
             #expect(pane.folderViews.views.own(alpha) == nil)
@@ -1051,7 +1053,7 @@ extension ExplorerWindowlessTests {
             for mode in ExplorerViewMode.menuOrder {
                 pane.setFolderViewValue(.view) { $0.view = mode }
                 popover.refresh()
-                if mode == .previews {
+                if mode == .previewGrid {
                     previews = popover.contentView.frame.height
                 } else {
                     heights.insert(popover.contentView.frame.height)
@@ -1074,26 +1076,26 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let pane = tab.activePane
             await go(tab, harness, "Alpha")
-            tab.perform(.viewAsPreviews)
+            tab.perform(.viewAsPreviewGrid)
             tab.perform(.rememberFolderView)
             let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
             func popUp(_ id: String) throws -> NSPopUpButton {
                 try #require(
                     SheetInput.control("folderViewPopover.\(id)", in: popover.contentView) as? NSPopUpButton, "\(id)")
             }
-            #expect(try popUp("previewLayout").titleOfSelectedItem == "Grid")
             #expect(try popUp("previewCaptions").titleOfSelectedItem == "Name")
             #expect(try popUp("previewCaptionPlace").titleOfSelectedItem == "Below")
             #expect(try popUp("previewSidecars").titleOfSelectedItem == "Show as Files")
             #expect(try popUp("previewSidecars").isEnabled)
             try SheetInput.choose(
                 "Fold into Pictures", in: "folderViewPopover.previewSidecars", of: popover.contentView)
-            #expect(pane.shownKeeps.size?.sidecars == .fold)
+            #expect(pane.shownKeeps.size?.previewSidecars == PreviewSidecars(grid: .fold, rows: .files))
             #expect(pane.shownFolderView?.unsaved.contains(.size) == true)
             popover.refresh()
             try SheetInput.choose("None", in: "folderViewPopover.previewCaptions", of: popover.contentView)
             popover.refresh()
-            #expect(pane.shownKeeps.size?.previewLook.caption == PreviewCaption.none)
+            #expect(pane.shownKeeps.size?.previewLooks.grid.caption == PreviewCaption.none)
+            #expect(pane.shownKeeps.size?.previewLooks.rows == PreviewLooks.defaults.rows)
             // Where nothing shows, there is no place to choose.
             #expect(try !popUp("previewCaptionPlace").isEnabled)
             // Not kept: the lines are dimmed with the row.
@@ -1108,23 +1110,23 @@ extension ExplorerWindowlessTests {
                 iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .defaults)
             var shown = saved
             shown.previewSizes.rows.standard = 320
-            shown.previewLook.layout = .rows
             var view = FolderViewOnScreen(
                 FolderViewUse(view: FolderView(path: "/a", keeps: FolderViewKeeps(size: saved)), own: true))
             view.shown.size = shown
-            // In Icons, the icon size is the same: the Previews view's size and look are what changed.
+            // In Icons, the icon size is the same: Preview Rows' size is what changed.
             let text = FolderViewText.saved(.size, of: view, mode: .icons, density: .standard)
-            #expect(text == "Saved: Previews Grid 160 pt (Rows 160 pt), name under")
+            #expect(text == "Saved: Preview Rows 160 pt, no captions")
             #expect(
-                FolderViewText.value(.size, of: view.shown, mode: .previews, density: .standard)
-                    == "Icon size 64 pt, Column width 292 pt, Previews Rows 320 pt (Grid 160 pt), name under")
+                FolderViewText.value(.size, of: view.shown, mode: .previewRows, density: .standard)
+                    == "Icon size 64 pt, Column width 292 pt, Preview Grid 160 pt, name under, "
+                    + "Preview Rows 320 pt, no captions")
         }
 
         @Test func theSizeIsChosenFromEveryStepAndPreviewsFromEveryFourthStep() {
             // The Previews view's, every fourth step, and the size on screen between them.
-            let previews = FolderViewPopover.sizeChoices(.previews, current: 168).map(\.value)
+            let previews = FolderViewPopover.sizeChoices(.previewGrid, current: 168).map(\.value)
             #expect(previews == [64, 96, 128, 160, 168, 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512])
-            #expect(FolderViewPopover.sizeChoices(.previews, current: 160).first?.title == "64 pt")
+            #expect(FolderViewPopover.sizeChoices(.previewRows, current: 160).first?.title == "64 pt")
             let icons = FolderViewPopover.sizeChoices(.icons, current: 64)
             #expect(icons.first?.value == 32 && icons.last?.value == 128 && icons.count == 13)
             // A width between two steps (the Compact List's default) is among them.
@@ -1280,12 +1282,12 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let pane = tab.activePane
             await go(tab, harness, "Alpha")
-            tab.setMode(.previews)
+            tab.setMode(.previewGrid)
             tab.perform(.rememberFolderView)
             await go(tab, harness, "Beta")
             tab.setMode(.details)
             await go(tab, harness, "Alpha")
-            #expect(pane.shownMode == .previews)
+            #expect(pane.shownMode == .previewGrid)
 
             let alpha = real(harness, "Alpha")
             let renamed = real(harness, "") + "/Alpha2"
@@ -1299,12 +1301,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !pane.stale && !tab.isNavigating && pane.shownFolderPath == renamed })
             #expect(pane.shownFolderView?.use.own == true)
             #expect(pane.shownFolderView?.use.view.path == renamed)
-            #expect(pane.shownMode == .previews && pane.content.mode == .previews)
+            #expect(pane.shownMode == .previewGrid && pane.content.mode == .previewGrid)
             #expect(pane.content.contentShell.pathBarRow.folderViewMark?.whose == .own)
             // Save from there adds to the folder's view, and doesn't put a new one in its place.
             pane.setFolderViewKeeps(.foldersFirst, true)
             tab.perform(.updateFolderView)
-            #expect(pane.folderViews.views.own(renamed)?.keeps.view == .previews)
+            #expect(pane.folderViews.views.own(renamed)?.keeps.view == .previewGrid)
             #expect(pane.folderViews.views.own(renamed)?.keeps.foldersFirst != nil)
             await harness.close()
         }
@@ -1317,9 +1319,9 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             tab.setMode(.details)
             await go(tab, harness, "Alpha")
-            tab.setMode(.previews)
+            tab.setMode(.previewGrid)
             tab.perform(.rememberFolderView)
-            #expect(pane.shownMode == .previews && pane.viewMode == .details)
+            #expect(pane.shownMode == .previewGrid && pane.viewMode == .details)
 
             let alpha = real(harness, "Alpha")
             let beta = real(harness, "Beta")
@@ -1403,7 +1405,7 @@ extension ExplorerWindowlessTests {
                 return $0 == "/b/Pictures" ? "/real/Pictures" : $0
             })
             shared.update(from: nil) {
-                $0.set(FolderView(path: "/a/Pictures", subfolders: true, keeps: FolderViewKeeps(view: .previews)))
+                $0.set(FolderView(path: "/a/Pictures", subfolders: true, keeps: FolderViewKeeps(view: .previewGrid)))
                 $0.set(FolderView(path: "/a/Pictures/Scans", keeps: FolderViewKeeps(view: .details)))
             }
             shared.followMoves([PathMove(from: "/a/Music", to: "/b/Music"), PathMove(from: "/a/Movies", to: "/b/M")])

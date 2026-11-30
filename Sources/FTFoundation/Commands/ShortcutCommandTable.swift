@@ -143,9 +143,8 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewAsIcons
     case viewAsDetails
     case viewAsList
-    case viewAsPreviews
-    case previewLayoutGrid
-    case previewLayoutRows
+    case viewAsPreviewGrid
+    case viewAsPreviewRows
     case togglePreviewLayout
     case previewCaptionNone
     case previewCaptionName
@@ -565,19 +564,16 @@ extension ShortcutCommands {
             id: .viewAsList, label: "View as Compact List", group: .view, defaults: ["Cmd+3"],
             menuPath: "View > as Compact List"),
         ShortcutCommandDefinition(
-            id: .viewAsPreviews, label: "View as Previews", group: .view, defaults: ["Cmd+4"],
-            menuPath: "View > as Previews"),
-        // The Previews view's layout and captions, and what is behind its pictures and the viewer's: no keys until
-        // they are chosen.
+            id: .viewAsPreviewGrid, label: "View as Preview Grid", group: .view, defaults: ["Cmd+4"],
+            menuPath: "View > as Preview Grid"),
         ShortcutCommandDefinition(
-            id: .previewLayoutGrid, label: "Previews in a Grid", group: .view, defaults: [],
-            menuPath: "View > Layout > Grid"),
+            id: .viewAsPreviewRows, label: "View as Preview Rows", group: .view, defaults: ["Cmd+5"],
+            menuPath: "View > as Preview Rows"),
+        // The preview views' captions, the one to the other, and what is behind their pictures and the viewer's: no
+        // keys until they are chosen.
         ShortcutCommandDefinition(
-            id: .previewLayoutRows, label: "Previews in Rows", group: .view, defaults: [],
-            menuPath: "View > Layout > Rows"),
-        ShortcutCommandDefinition(
-            id: .togglePreviewLayout, label: "Switch Previews Layout", group: .view, defaults: [],
-            menuPath: "View > Layout > Switch Layout"),
+            id: .togglePreviewLayout, label: "Switch Preview Grid and Rows", group: .view, defaults: [],
+            menuPath: "View > Switch Preview Grid and Rows"),
         ShortcutCommandDefinition(
             id: .previewCaptionNone, label: "Captions: None", group: .view, defaults: [],
             menuPath: "View > Captions > None"),

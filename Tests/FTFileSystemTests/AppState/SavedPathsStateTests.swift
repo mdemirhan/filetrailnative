@@ -49,7 +49,7 @@ struct SavedPathsStateTests {
         store.addExplorerWindow(id: "window-1", bounds: Kit.bounds, session: session)
         store.updateFolderViews {
             for viewed in ["/Users/demo/Pictures", path, "/Users/demo/apple", "/Users/demo/Zebra", path + "/2019"] {
-                $0.set(FolderView(path: viewed, subfolders: true, keeps: FolderViewKeeps(view: .previews)))
+                $0.set(FolderView(path: viewed, subfolders: true, keeps: FolderViewKeeps(view: .previewGrid)))
             }
         }
         store.recordFolderVisit("/Users/demo/Documents", kind: .stay, now: 1_000)

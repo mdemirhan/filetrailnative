@@ -106,22 +106,23 @@ final class PreviewPanes {
 /// fades in over it. The caption, the picture's format and its tags are drawn on or under it. Everything else is the
 /// Icons view's: selection, keys, drags, rename, every command.
 final class PreviewsViewController: IconViewController {
-    override var navigationViewMode: ExplorerViewMode { .previews }
+    override var navigationViewMode: ExplorerViewMode { host?.shownLayout.view ?? .previewGrid }
     override var gridIdentifier: String { "previews.grid" }
     override var itemIdentifier: NSUserInterfaceItemIdentifier { PreviewItem.identifier }
 
     /// The size, the layout and the captions, as the pane has them.
     private(set) var metrics = PreviewPlaces.Metrics(
-        size: AppPreferenceLimits.previewSizeDefault, look: .defaults,
+        size: AppPreferenceLimits.previewSizeDefault, layout: .grid, look: PreviewLooks.defaults.grid,
         headerExtent: Double(GroupHeaderView.gridHeight))
 
     override func metricsChanged() -> Bool {
         let density = host?.columnState.density ?? .standard
-        let look = host?.columnState.previewLook ?? .defaults
-        // Each layout has its own size: another layout brings back the one set last in it.
-        let size = host?.columnState.previewSizes[look.layout][density] ?? AppPreferenceLimits.previewSizeDefault
+        // Each preview view has its own size and captions: the other view brings back those set last in it.
+        let layout = host?.shownLayout ?? .grid
+        let look = host?.columnState.previewLooks[layout] ?? PreviewLooks.defaults[layout]
+        let size = host?.columnState.previewSizes[layout][density] ?? AppPreferenceLimits.previewSizeDefault
         let next = PreviewPlaces.Metrics(
-            size: size, look: look,
+            size: size, layout: layout, look: look,
             headerExtent: Double(GroupHeaderView.gridHeight))
         let densityChanged = density != self.density
         guard densityChanged || next != metrics else { return false }

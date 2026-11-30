@@ -50,7 +50,7 @@ extension ExplorerWindowlessTests {
 
         /// The Previews view, its sidecars folded.
         private func fold(_ window: WritingWindow) async {
-            await show(window.tab, .viewAsPreviews, .previews)
+            await show(window.tab, .viewAsPreviewGrid, .previewGrid)
             window.tab.perform(.sidecarsFolded)
             #expect(await waitUntil { window.tab.content.entries.count == 7 })
         }
@@ -68,8 +68,8 @@ extension ExplorerWindowlessTests {
         @Test func sidecarsShowAsFilesAtFirst() async throws {
             let window = try await open()
             let tab = window.tab
-            #expect(tab.preferences.sidecars == .files)
-            await show(tab, .viewAsPreviews, .previews)
+            #expect(tab.preferences.previewSidecars.grid == .files)
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
             #expect(Set(names(tab)).isSuperset(of: Self.sidecars))
             #expect(checked(tab, .sidecarsAsFiles) == true && checked(tab, .sidecarsFolded) == false)
             let bar = tab.content.contentShell.pathBarRow
@@ -88,6 +88,25 @@ extension ExplorerWindowlessTests {
         // Folded in Previews, the sidecars leave it and the viewer's steps; the orphan stays; the pictures carry the
         // mark, and the status bar counts them. The other views show every sidecar as a file, the pane's choice kept,
         // without reading the folder again; back in Previews they fold again.
+        // Each preview view has its own choice: folded in Preview Grid, they show as files in Preview Rows, and fold
+        // again back in Grid; Switch Preview Grid and Rows goes between the two, and does nothing in another view.
+        @Test func eachPreviewViewFoldsSidecarsOnItsOwn() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            #expect(names(tab) == Self.folded)
+            tab.perform(.togglePreviewLayout)
+            #expect(await waitUntil { tab.content.mode == .previewRows && tab.content.entries.count == 10 })
+            #expect(tab.content.columnState.previewSidecars == PreviewSidecars(grid: .fold, rows: .files))
+            #expect(checked(tab, .sidecarsAsFiles) == true)
+            tab.perform(.togglePreviewLayout)
+            #expect(await waitUntil { tab.content.mode == .previewGrid && tab.content.entries.count == 7 })
+            await show(tab, .viewAsIcons, .icons)
+            tab.perform(.togglePreviewLayout)
+            #expect(tab.content.mode == .icons)
+            await window.close()
+        }
+
         @Test func onlyThePreviewsViewFoldsAndTheOthersShowSidecarsAsFiles() async throws {
             let window = try await open()
             let tab = window.tab
@@ -111,18 +130,18 @@ extension ExplorerWindowlessTests {
             for (view, mode) in views {
                 await show(tab, view, mode)
                 #expect(names(tab).count == 10 && Set(names(tab)).isSuperset(of: Self.sidecars), "\(view)")
-                #expect(tab.content.columnState.sidecars == .fold, "\(view)")
+                #expect(tab.content.columnState.previewSidecars.grid == .fold, "\(view)")
                 #expect(bar.previewOptions.isHidden, "\(view)")
                 #expect(bar.status.stringValue == "10 items", "\(view)")
                 #expect(mark("IMG_0001.JPG") == nil, "\(view)")
                 // View ▸ Sidecar Files is dimmed, as View ▸ Layout is, and still checks the pane's choice.
                 #expect(
                     Set(tab.menuState.disabledCommands).isSuperset(of: [.sidecarsFolded, .sidecarsAsFiles]), "\(view)")
-                #expect(tab.menuState.disabledCommands.contains(.previewLayoutRows), "\(view)")
+                #expect(tab.menuState.disabledCommands.contains(.viewAsPreviewRows), "\(view)")
                 #expect(checked(tab, .sidecarsFolded) == true, "\(view)")
                 #expect(sameListing(tab.content.listedWhole, read), "\(view)")
             }
-            await show(tab, .viewAsPreviews, .previews)
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
             #expect(names(tab) == Self.folded)
             #expect(bar.sidecarMode == .fold && bar.sidecarsOffered && !bar.previewOptions.isHidden)
             #expect(bar.status.stringValue == "7 items · 4 with sidecars")
@@ -130,7 +149,7 @@ extension ExplorerWindowlessTests {
             // Back to files from the status bar's menu: they come back.
             try bar.previewOptions.choose("Show as Files")
             #expect(await waitUntil { tab.content.entries.count == 10 })
-            #expect(tab.preferences.sidecars == .files)
+            #expect(tab.preferences.previewSidecars.grid == .files)
             #expect(mark("IMG_0001.JPG") == nil)
             await window.close()
         }
@@ -143,7 +162,7 @@ extension ExplorerWindowlessTests {
             await show(tab, .viewAsDetails, .details)
             window.select(["IMG_0001.JPG", "IMG_0001.xmp"])
             #expect(tab.content.selection.paths.count == 2)
-            await show(tab, .viewAsPreviews, .previews)
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
             #expect(tab.content.selection.paths.map { NodePath.basename($0) } == ["IMG_0001.JPG"])
             await window.close()
         }
@@ -158,7 +177,7 @@ extension ExplorerWindowlessTests {
             #expect(steps() == Self.folded)
             await show(tab, .viewAsDetails, .details)
             #expect(steps().count == 10 && Set(steps()).isSuperset(of: Self.sidecars))
-            await show(tab, .viewAsPreviews, .previews)
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
             #expect(steps() == Self.folded)
             await window.close()
         }
@@ -192,15 +211,15 @@ extension ExplorerWindowlessTests {
             let window = try await open()
             let tab = window.tab
             await fold(window)
-            #expect(tab.activePane.viewSizes?.sidecars == .fold)
+            #expect(tab.activePane.viewSizes?.previewSidecars.grid == .fold)
             let other = tab.openSecondPane(at: window.folder.path)
             #expect(await waitUntil { other.content.loadState == .loaded && !other.content.listedWhole.isEmpty })
             // A pane opened from another takes its settings.
-            #expect(other.content.columnState.sidecars == .fold)
+            #expect(other.content.columnState.previewSidecars.grid == .fold)
             tab.activePane.content.sidecarModeChanged(.files)
-            #expect(tab.activePane.viewSizes?.sidecars == .files)
-            #expect(other.content.columnState.sidecars == .fold)
-            other.setMode(.previews)
+            #expect(tab.activePane.viewSizes?.previewSidecars.grid == .files)
+            #expect(other.content.columnState.previewSidecars.grid == .fold)
+            other.setMode(.previewGrid)
             #expect(await waitUntil { other.content.entries.count == 7 })
             await window.close()
         }
@@ -214,8 +233,8 @@ extension ExplorerWindowlessTests {
             again.windows.home = window.harness.windows.home
             let restored = try await again.openWhatWasKept()
             #expect(await waitUntil { restored.content.loadState == .loaded && !restored.content.listedWhole.isEmpty })
-            #expect(restored.content.columnState.sidecars == .fold)
-            #expect(restored.content.mode == .previews)
+            #expect(restored.content.columnState.previewSidecars.grid == .fold)
+            #expect(restored.content.mode == .previewGrid)
             #expect(await waitUntil { restored.content.entries.count == 7 })
             for each in again.windows.allTabs { each.window?.close() }
             await settle()
@@ -228,25 +247,25 @@ extension ExplorerWindowlessTests {
             let window = try await open()
             let tab = window.tab
             let pane = tab.activePane
-            await show(tab, .viewAsPreviews, .previews)
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
             tab.perform(.rememberFolderView)
             let shoot = pane.folderPath
-            #expect(pane.folderViews.views.own(shoot)?.keeps.size?.sidecars == .files)
+            #expect(pane.folderViews.views.own(shoot)?.keeps.size?.previewSidecars.grid == .files)
             tab.perform(.sidecarsFolded)
             #expect(await waitUntil { tab.content.entries.count == 7 })
             #expect(pane.shownFolderView?.unsaved == [.size])
             // The pane and the app carry nothing of it.
-            #expect(pane.viewSizes?.sidecars != .fold && tab.preferences.sidecars == .files)
+            #expect(pane.viewSizes?.previewSidecars.grid != .fold && tab.preferences.previewSidecars.grid == .files)
             tab.perform(.updateFolderView)
-            #expect(pane.folderViews.views.own(shoot)?.keeps.size?.sidecars == .fold)
+            #expect(pane.folderViews.views.own(shoot)?.keeps.size?.previewSidecars.grid == .fold)
             #expect(pane.shownFolderView?.hasUnsavedChanges == false)
             // Elsewhere the pane's own choice shows; back in the folder, its view's.
             await tab.navigate(to: NodePath.dirname(shoot))
             #expect(await waitUntil { !tab.isNavigating })
-            #expect(tab.content.columnState.sidecars == .files)
+            #expect(tab.content.columnState.previewSidecars.grid == .files)
             await tab.navigate(to: shoot)
             #expect(await waitUntil { !tab.isNavigating && tab.content.entries.count == 7 })
-            #expect(tab.content.columnState.sidecars == .fold && tab.content.mode == .previews)
+            #expect(tab.content.columnState.previewSidecars.grid == .fold && tab.content.mode == .previewGrid)
             await window.close()
         }
 
@@ -257,11 +276,11 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let pane = tab.activePane
             await fold(window)
-            #expect(tab.preferences.sidecars == .fold)
+            #expect(tab.preferences.previewSidecars.grid == .fold)
             tab.perform(.rememberFolderView)
-            #expect(pane.folderViews.views.own(pane.folderPath)?.keeps.size?.sidecars == .fold)
-            #expect(tab.preferences.sidecars == .files)
-            #expect(tab.content.columnState.sidecars == .fold && tab.content.entries.count == 7)
+            #expect(pane.folderViews.views.own(pane.folderPath)?.keeps.size?.previewSidecars.grid == .fold)
+            #expect(tab.preferences.previewSidecars.grid == .files)
+            #expect(tab.content.columnState.previewSidecars.grid == .fold && tab.content.entries.count == 7)
             await window.close()
         }
 
@@ -272,21 +291,24 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             await fold(window)
             let draft = TabViewDraft(tab: tab.tabViewState, columnWidth: tab.workspace.paneColumnWidth)
-            #expect(draft.active.values.size?.sidecars == .fold)
+            #expect(draft.active.values.size?.previewSidecars.grid == .fold)
             var pane = draft.active
-            pane.keep(.previews, true)
-            #expect(pane.keeps.sizes?.sidecars == .fold)
+            pane.keep(.previewGrid, true)
+            #expect(pane.keeps.sizes?.previewGrid?.sidecars == .fold)
             var icons = draft.active
             icons.keep(.icons, true)
-            #expect(icons.keeps.sizes?.sidecars == nil)
+            #expect(icons.keeps.sizes?.previewGrid == nil)
             tab.content.sidecarModeChanged(.files)
             #expect(await waitUntil { tab.content.entries.count == 10 })
             tab.updatePreferences {
                 $0.tabViews = [TabView(id: "s", name: "Shoot", keeps: TabViewKeeps(pane: pane.keeps))]
             }
             tab.applyTabView(id: "s")
-            #expect(await waitUntil { tab.content.columnState.sidecars == .fold && tab.content.entries.count == 7 })
-            #expect(tab.activePane.viewSizes?.sidecars == .fold)
+            #expect(
+                await waitUntil {
+                    tab.content.columnState.previewSidecars.grid == .fold && tab.content.entries.count == 7
+                })
+            #expect(tab.activePane.viewSizes?.previewSidecars.grid == .fold)
             await window.close()
         }
 

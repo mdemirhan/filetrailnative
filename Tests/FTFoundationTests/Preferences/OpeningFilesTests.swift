@@ -23,12 +23,12 @@ import Testing
         #expect(defaults.returnKeyActionForHelp == .rename)
     }
 
-    // The views are told apart by the one Previews alone has.
-    @Test func previewsAloneIsTheOtherColumn() {
-        #expect(OpeningViews(.previews) == .previews)
+    // The views are told apart by the one the preview views have.
+    @Test func thePreviewViewsAreTheOtherColumn() {
+        #expect(OpeningViews(.previewGrid) == .previews && OpeningViews(.previewRows) == .previews)
         for mode in [ExplorerViewMode.icons, .list, .details] { #expect(OpeningViews(mode) == .files) }
         #expect(OpeningViews.files.title == "Icons, List, Compact List")
-        #expect(OpeningViews.previews.title == "Previews")
+        #expect(OpeningViews.previews.title == "Preview Grid and Rows")
         #expect(DoubleClickAction.open.other == .viewer && DoubleClickAction.viewer.other == .open)
     }
 

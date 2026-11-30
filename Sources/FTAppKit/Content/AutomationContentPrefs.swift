@@ -36,7 +36,9 @@
                 case "icons": controller.perform(.viewAsIcons)
                 case "details": controller.perform(.viewAsDetails)
                 case "list": controller.perform(.viewAsList)
-                case "previews": controller.perform(.viewAsPreviews)
+                // "previews", a scenario's word from before the view was two, is Preview Grid.
+                case "previews", "previewGrid": controller.perform(.viewAsPreviewGrid)
+                case "previewRows": controller.perform(.viewAsPreviewRows)
                 default: return .failed("viewMode \(value)")
                 }
                 return .applied

@@ -296,7 +296,7 @@ extension ExplorerWindowlessTests {
         // group's last row goes into the next.
         @Test func previewsPutEachGroupUnderItsTitleOnARowOfItsOwn() async throws {
             let harness = try ExplorerHarness.windowless()
-            let tab = try await opened(harness, view: .viewAsPreviews)
+            let tab = try await opened(harness, view: .viewAsPreviewGrid)
             let probe = GridProbe(tab: tab)
             probe.layout()
             let previews = try #require(probe.pane as? PreviewsViewController)
@@ -336,7 +336,7 @@ extension ExplorerWindowlessTests {
                 #expect(titleColors().count == 3 && titleColors().allSatisfy { $0 == .secondaryLabelColor })
             }
             // Previews' titles are the same over the window's background, and light over grey or black.
-            tab.perform(.viewAsPreviews)
+            tab.perform(.viewAsPreviewGrid)
             let probe = GridProbe(tab: tab)
             probe.layout()
             #expect(titleColors().count == 3 && titleColors().allSatisfy { $0 == .secondaryLabelColor })

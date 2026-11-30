@@ -231,65 +231,66 @@ final class TabViewOptionsSheet: SavedViewSheet {
             return (size, row)
         })
 
-    // The Previews view's options, kept together under one checkbox as a folder's view keeps them: its layout, each
-    // layout's size, the captions (what, then where) and how sidecars show, in the order the toolbar's view menu and
-    // the status bar list them.
-    private lazy var previewLayoutPopUp = popUp(
-        PreviewsLayout.allCases.map(\.title), label: "Previews Layout", id: "previewLayout"
-    ) { [weak self] index in
-        guard let self else { return }
-        var look = shownPreviewLook
-        look.layout = PreviewsLayout.allCases[index]
-        changePane { $0.set(previewLook: look) }
+    /// A preview view's options, kept together under its checkbox as a folder's view keeps them: its size on the
+    /// checkbox's row, then lines for the captions (what, then where) and how it shows sidecars, in the order the
+    /// toolbar's view menu and the status bar list them. Each preview view has its own.
+    private struct PreviewGroup {
+        let size: ClosurePopUp
+        let caption: ClosurePopUp
+        let place: ClosurePopUp
+        let sidecars: ClosurePopUp
+        let row: KeepRow
+        let lines: [NSView]
     }
-    private lazy var previewsRow = keepRow("Previews", previewLayoutPopUp) { [weak self] on in
-        self?.changePane { $0.keep(.previews, on) }
+
+    private lazy var previewGroups: [PreviewsLayout: PreviewGroup] = Dictionary(
+        uniqueKeysWithValues: PreviewsLayout.allCases.map { ($0, previewGroup($0)) })
+
+    private func previewGroup(_ layout: PreviewsLayout) -> PreviewGroup {
+        let key = layout.rawValue
+        let size = popUp(label: "\(layout.title) Size", id: "previewSize.\(key)") { [weak self] index in
+            guard let self, let value = previewSizeValues[layout]?[index] else { return }
+            let density = density
+            changePane { $0.set(previewSize: value, of: layout, at: density) }
+        }
+        let caption = popUp(
+            PreviewCaption.allCases.map(\.title), label: "\(layout.title) Captions", width: Self.halfWidth,
+            id: "previewCaptions.\(key)"
+        ) { [weak self] index in
+            guard let self else { return }
+            var look = shownPreviewLooks[layout]
+            look.caption = PreviewCaption.allCases[index]
+            changePane { $0.set(previewLook: look, of: layout) }
+        }
+        let place = popUp(
+            PreviewCaptionPlace.allCases.map(\.title), label: "\(layout.title) Captions Place", width: Self.halfWidth,
+            id: "previewCaptionPlace.\(key)"
+        ) { [weak self] index in
+            guard let self else { return }
+            var look = shownPreviewLooks[layout]
+            look.captionPlace = PreviewCaptionPlace.allCases[index]
+            changePane { $0.set(previewLook: look, of: layout) }
+        }
+        let sidecars = popUp(
+            SidecarMode.allCases.map(\.title), label: "\(layout.title) Sidecar Files", id: "previewSidecars.\(key)"
+        ) { [weak self] index in
+            self?.changePane { $0.set(sidecars: SidecarMode.allCases[index], of: layout) }
+        }
+        let kind = ViewSizeKind.previews(layout)
+        let row = keepRow(layout.title, size) { [weak self] on in self?.changePane { $0.keep(kind, on) } }
+        return PreviewGroup(
+            size: size, caption: caption, place: place, sidecars: sidecars, row: row,
+            lines: [
+                plainRow("Captions", pair(caption, place), indented: true),
+                plainRow("Sidecar Files", sidecars, indented: true),
+            ])
     }
-    /// Each layout's size.
-    private lazy var previewSizePopUps: [PreviewsLayout: ClosurePopUp] = Dictionary(
-        uniqueKeysWithValues: PreviewsLayout.allCases.map { layout in
-            let popup = popUp(label: "\(layout.title) Size", id: "previewSize.\(layout.rawValue)") {
-                [weak self] index in
-                guard let self, let value = previewSizeValues[layout]?[index] else { return }
-                let density = density
-                changePane { $0.set(previewSize: value, of: layout, at: density) }
-            }
-            return (layout, popup)
-        })
+
     private var previewSizeValues: [PreviewsLayout: [Int]] = [:]
-    private lazy var previewCaptionPopUp = popUp(
-        PreviewCaption.allCases.map(\.title), label: "Captions", width: Self.halfWidth, id: "previewCaptions"
-    ) { [weak self] index in
-        guard let self else { return }
-        var look = shownPreviewLook
-        look.caption = PreviewCaption.allCases[index]
-        changePane { $0.set(previewLook: look) }
-    }
-    private lazy var previewPlacePopUp = popUp(
-        PreviewCaptionPlace.allCases.map(\.title), label: "Captions Place", width: Self.halfWidth,
-        id: "previewCaptionPlace"
-    ) { [weak self] index in
-        guard let self else { return }
-        var look = shownPreviewLook
-        look.captionPlace = PreviewCaptionPlace.allCases[index]
-        changePane { $0.set(previewLook: look) }
-    }
-    private lazy var sidecarsPopUp = popUp(
-        SidecarMode.allCases.map(\.title), label: "Sidecar Files", id: "previewSidecars"
-    ) { [weak self] index in
-        self?.changePane { $0.set(sidecars: SidecarMode.allCases[index]) }
-    }
-    /// The group's lines under its checkbox, their names lined up with its title.
-    private lazy var previewLines: [NSView] = [
-        plainRow("Grid Size", previewSizePopUps[.grid]!, indented: true),
-        plainRow("Rows Size", previewSizePopUps[.rows]!, indented: true),
-        plainRow("Captions", pair(previewCaptionPopUp, previewPlacePopUp), indented: true),
-        plainRow("Sidecar Files", sidecarsPopUp, indented: true),
-    ]
     /// Two pop-ups side by side in the room of one and a half.
     private static let halfWidth = 116.0
-    /// The Previews view's layout and captions as the pane's page shows them.
-    private var shownPreviewLook = PreviewLook.defaults
+    /// Each preview view's captions as the pane's page shows them.
+    private var shownPreviewLooks = PreviewLooks.defaults
 
     /// The List's columns: which show, in order, as the pane has them now or as saved, under the checkbox's title.
     private lazy var columnsNames: NSTextField = {
@@ -349,7 +350,8 @@ final class TabViewOptionsSheet: SavedViewSheet {
             (
                 card([
                     sizeRows[.icons]!.view, columnsRow.view, sizeRows[.compactList]!.view,
-                    lines([previewsRow.view] + previewLines),
+                    lines([previewGroups[.grid]!.row.view] + previewGroups[.grid]!.lines),
+                    lines([previewGroups[.rows]!.row.view] + previewGroups[.rows]!.lines),
                 ]), 12
             ),
         ])
@@ -707,28 +709,28 @@ final class TabViewOptionsSheet: SavedViewSheet {
         columnsNames.textColor = kept ? .labelColor : .secondaryLabelColor
     }
 
-    /// The Previews view's group: its layout, each layout's size, the captions and the sidecars, dimmed with its
-    /// lines while it isn't kept.
+    /// Each preview view's group: its size, captions and sidecars, dimmed with its lines while it isn't kept.
     private func refreshPreviews(_ pane: TabViewDraft.Pane) {
-        let look = pane.values.size?.previewLook ?? .defaults
-        shownPreviewLook = look
-        previewLayoutPopUp.selectItem(at: PreviewsLayout.allCases.firstIndex(of: look.layout) ?? 0)
+        let looks = pane.values.size?.previewLooks ?? .defaults
+        shownPreviewLooks = looks
         for layout in PreviewsLayout.allCases {
-            guard let popup = previewSizePopUps[layout] else { continue }
-            let now = pane.values.size?.previewSizes[layout][density] ?? ViewSizeKind.previews.defaults[density]
-            let choices = FolderViewPopover.sizeChoices(.previews, current: now)
+            guard let group = previewGroups[layout] else { continue }
+            let kind = ViewSizeKind.previews(layout)
+            let now = pane.values.size?.previewSizes[layout][density] ?? kind.defaults[density]
+            let choices = FolderViewPopover.sizeChoices(layout.view, current: now)
             previewSizeValues[layout] = choices.map(\.value)
-            Self.show(popup, titles: choices.map(\.title), selected: choices.firstIndex { $0.value == now } ?? 0)
+            Self.show(group.size, titles: choices.map(\.title), selected: choices.firstIndex { $0.value == now } ?? 0)
+            let look = looks[layout]
+            group.caption.selectItem(at: PreviewCaption.allCases.firstIndex(of: look.caption) ?? 0)
+            group.place.selectItem(at: PreviewCaptionPlace.allCases.firstIndex(of: look.captionPlace) ?? 0)
+            let sidecars = pane.values.size?.previewSidecars[layout] ?? .files
+            group.sidecars.selectItem(at: SidecarMode.allCases.firstIndex(of: sidecars) ?? 0)
+            let kept = pane.sizesKept.contains(kind)
+            group.row.show(kept: kept)
+            for line in group.lines { Self.enable(line: line, kept) }
+            // Where nothing shows, there is no place to choose.
+            if kept, look.caption == .none { group.place.isEnabled = false }
         }
-        previewCaptionPopUp.selectItem(at: PreviewCaption.allCases.firstIndex(of: look.caption) ?? 0)
-        previewPlacePopUp.selectItem(at: PreviewCaptionPlace.allCases.firstIndex(of: look.captionPlace) ?? 0)
-        sidecarsPopUp.selectItem(
-            at: SidecarMode.allCases.firstIndex(of: pane.values.size?.sidecars ?? .files) ?? 0)
-        let kept = pane.sizesKept.contains(.previews)
-        previewsRow.show(kept: kept)
-        for line in previewLines { Self.enable(line: line, kept) }
-        // Where nothing shows, there is no place to choose.
-        if kept, look.caption == .none { previewPlacePopUp.isEnabled = false }
     }
 
     /// Opens the Viewer (in one of two panes only), Read or Edit and Follow.
@@ -801,7 +803,8 @@ final class TabViewOptionsSheet: SavedViewSheet {
         switch size {
         case .icons: "Icon Size"
         case .compactList: "Column Width"
-        case .previews: "Previews"
+        case .previewGrid: "Preview Grid"
+        case .previewRows: "Preview Rows"
         }
     }
 
@@ -810,7 +813,8 @@ final class TabViewOptionsSheet: SavedViewSheet {
         case .icons: CommandIcon.icons.symbolName
         case .details: CommandIcon.details.symbolName
         case .list: CommandIcon.list.symbolName
-        case .previews: CommandIcon.previews.symbolName
+        case .previewGrid: CommandIcon.previewGrid.symbolName
+        case .previewRows: CommandIcon.previewRows.symbolName
         }
     }
 

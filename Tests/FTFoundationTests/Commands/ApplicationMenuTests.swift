@@ -98,7 +98,7 @@ struct ApplicationMenuTests {
                 "toggleFoldersFirst": false,
                 "toggleHiddenFiles": true, "sidecarsAsFiles": true, "sidecarsFolded": false, "toggleInfoPanel": true,
                 "toggleInfoRow": false, "toggleTwoPanes": false,
-                "viewAsPreviews": false, "previewLayoutGrid": true, "previewLayoutRows": false,
+                "viewAsPreviewGrid": false, "viewAsPreviewRows": false,
                 "previewCaptionNone": false, "previewCaptionName": true, "previewCaptionDetails": false,
                 "previewCaptionsUnder": true, "previewCaptionsOver": false, "pictureBackgroundWindow": true,
                 "pictureBackgroundNeutralGrey": false, "pictureBackgroundBlack": false, "rememberFolderView": false,
@@ -110,27 +110,28 @@ struct ApplicationMenuTests {
             ])
     }
 
-    @Test func checksThePreviewsLayoutCaptionsAndTheBackgroundBehindPictures() {
-        func checked(_ look: PreviewLook, _ background: PictureBackground) -> [String] {
+    @Test func checksThePreviewViewItsCaptionsAndTheBackgroundBehindPictures() {
+        func checked(_ mode: ExplorerViewMode, _ look: PreviewLook, _ background: PictureBackground) -> [String] {
             var state = Self.initial
-            state.viewMode = .previews
+            state.viewMode = mode
             state.previewLook = look
             state.pictureBackground = background
             return ApplicationMenu.itemStates(state, window: Self.explorerWindow)
-                .filter { ($0.id.hasPrefix("preview") || $0.id.hasPrefix("picture")) && $0.checked == true }
+                .filter {
+                    ($0.id.hasPrefix("viewAsPreview") || $0.id.hasPrefix("preview") || $0.id.hasPrefix("picture"))
+                        && $0.checked == true
+                }
                 .map(\.id)
         }
         #expect(
-            checked(.defaults, .window) == [
-                "previewLayoutGrid", "previewCaptionName", "previewCaptionsUnder", "pictureBackgroundWindow",
+            checked(.previewGrid, PreviewLooks.defaults.grid, .window) == [
+                "viewAsPreviewGrid", "previewCaptionName", "previewCaptionsUnder", "pictureBackgroundWindow",
             ])
         #expect(
-            checked(PreviewLook(layout: .grid, caption: .details, captionPlace: .over), .neutralGrey) == [
-                "previewLayoutGrid", "previewCaptionDetails", "previewCaptionsOver", "pictureBackgroundNeutralGrey",
+            checked(.previewRows, PreviewLook(caption: .details, captionPlace: .over), .neutralGrey) == [
+                "viewAsPreviewRows", "previewCaptionDetails", "previewCaptionsOver", "pictureBackgroundNeutralGrey",
             ])
-        #expect(
-            checked(PreviewLook(layout: .grid, caption: .none, captionPlace: .under), .black).contains(
-                "previewCaptionNone"))
+        #expect(checked(.previewGrid, PreviewLook(caption: .none), .black).contains("previewCaptionNone"))
     }
 
     @Test func offersToAddTheFolderToTheFavoritesOrToRemoveItOnceItIsOne() {

@@ -21,12 +21,12 @@ extension ExplorerWindowlessTests {
         // with nothing, or in the status bar, gives it back.
         @Test func viewOptionCommandsLeaveTheKeyboardInTheList() async throws {
             let harness = try ExplorerHarness.windowless()
-            let (tab, _) = try await harness.openGrid(.viewAsPreviews, files: 12)
+            let (tab, _) = try await harness.openGrid(.viewAsPreviewGrid, files: 12)
             let pane = tab.activePane
             pane.content.focusList()
             #expect(tab.paneWithListKeyboard === pane)
             for command in [
-                AppCommand.increaseSize, .decreaseSize, .previewLayoutRows, .previewCaptionDetails, .resetSize,
+                AppCommand.increaseSize, .decreaseSize, .viewAsPreviewRows, .previewCaptionDetails, .resetSize,
             ] {
                 tab.perform(command)
                 #expect(tab.paneWithListKeyboard === pane, "\(command)")
@@ -47,7 +47,7 @@ extension ExplorerWindowlessTests {
         // bar does.
         @Test func usingTheStatusBarGivesTheKeyboardToItsList() async throws {
             let harness = try ExplorerHarness.windowless()
-            let (tab, _) = try await harness.openGrid(.viewAsPreviews, files: 6)
+            let (tab, _) = try await harness.openGrid(.viewAsPreviewGrid, files: 6)
             let pane = tab.activePane
             tab.perform(.focusTreePane)
             #expect(tab.paneWithListKeyboard == nil)
