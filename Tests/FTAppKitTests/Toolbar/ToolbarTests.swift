@@ -441,17 +441,23 @@ extension ExplorerWindowlessTests {
             #expect(hidden.isOn && hidden.isHighlighted && hidden.iconName == .hidden)
             #expect(hidden.tooltip.hasPrefix("Hide Hidden Files"))
 
-            // The funnel is in the default toolbar, says Show or Hide Filters, and is lit while the bar's filters
-            // narrow the list: shown with nothing chosen, it isn't.
+            // The funnel is in the default toolbar, says Show or Hide Filters, is on while the bar shows, and is in
+            // the accent while the bar's filters narrow the list.
             let filters = try #require(button(tab, .filters))
-            #expect(filters.tooltip.hasPrefix("Show Filters") && !filters.isOn)
+            #expect(filters.tooltip.hasPrefix("Show Filters") && !filters.isOn && filters.contentTintColor == nil)
             _ = filters.accessibilityPerformPress()
             #expect(await waitUntil { tab.content.filterBarShows })
             tab.explorerToolbar.refreshStates()
-            #expect(filters.tooltip.hasPrefix("Hide Filters") && !filters.isOn)
+            #expect(filters.tooltip.hasPrefix("Hide Filters") && filters.isOn && filters.isHighlighted)
+            #expect(filters.contentTintColor == nil)
             tab.content.toggleFilterValue(FilterValue.folders.id, in: .kind)
             tab.explorerToolbar.refreshStates()
-            #expect(filters.isOn && filters.isHighlighted)
+            #expect(filters.isOn && filters.contentTintColor == .controlAccentColor)
+            // Hidden, its choices kept and filtering nothing, it is off.
+            tab.perform(.toggleFilterBar)
+            tab.explorerToolbar.refreshStates()
+            #expect(!filters.isOn && filters.contentTintColor == nil)
+            tab.perform(.toggleFilterBar)
             tab.perform(.clearFilters)
             tab.perform(.toggleFilterBar)
 

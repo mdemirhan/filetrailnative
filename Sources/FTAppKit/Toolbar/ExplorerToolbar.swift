@@ -368,8 +368,11 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
                 button.isEnabled = canPerform(.toggleFoldersFirst)
             case .hidden: button.isOn = view.includeHidden
             case .filters:
-                // On while the bar's filters narrow the list; the bar shown with nothing chosen leaves it off.
-                button.isOn = (context as? MainWindowController)?.content.paneFilters.isFiltering == true
+                // On while the bar shows, as every toggle is while what it shows is on screen; its funnel in the
+                // accent while the bar's filters narrow the list.
+                let content = (context as? MainWindowController)?.content
+                button.isOn = content?.filterBarShows == true
+                button.contentTintColor = content?.paneFilters.isFiltering == true ? .controlAccentColor : nil
                 button.isEnabled = canPerform(.toggleFilterBar)
             case .folderTree: button.isOn = panels.folderTreeOpen
             case .infoPanel: button.isOn = context.infoPanelShown
