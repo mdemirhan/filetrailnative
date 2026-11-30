@@ -66,7 +66,7 @@ tr:last-child td{border-bottom:none}
     <div class="stat"><b>135</b><span>commits, landed on main</span></div>
     <div class="stat"><b>6,351</b><span>tests, all passing</span></div>
     <div class="stat"><b>4</b><span>review rounds, every finding fixed or answered</span></div>
-    <div class="stat"><b>2.1.1+dev.128</b><span>release build in Applications</span></div>
+    <div class="stat"><b>2.1.1+dev.136</b><span>release build in Applications</span></div>
   </div>
 </header>
 
@@ -100,6 +100,13 @@ tr:last-child td{border-bottom:none}
 <ul>
   <li>No blockers. Fixed: a tab view saved in Rows by an earlier build came back in Grid; the README's screenshot scene used a command that is gone; Rename's hint in Settings and the Icon previews note still said "Previews"; a cut name touched the ends of its pill; switching between the views when they fold sidecars differently starts at the top and brings the selection into view; stale comments and decision text.</li>
   <li>Left as it is: a key given to an unreleased "Previews in a Grid" or "in Rows" command replaces the new view's default key, which Settings can change back.</li>
+</ul>
+<h3>Checked by hand</h3>
+<ul>
+  <li>The checklist below was run in the debug app on copies of <code>~/z-test-tmp/pictures</code>, a folder of mixed files and sidecars, with scripted keys and commands (no clicks), and each screen looked at. It all works as listed, but for the items below.</li>
+  <li><b>Fixed:</b> the filmstrip drew an app, or a file with an icon of its own, with the icon its kind shares (every app the same); it now draws what the Icons view draws.</li>
+  <li>As designed: a picture with nothing readable in it (the test DNGs are blank bytes) goes to Quick Look, which shows its icon, rather than a card; sidecars with no icon of their own show macOS's blank one.</li>
+  <li>Not checked by hand, as they need a click or a real menu (each has a windowless test): double-click and ⌥-double-click, clicks on empty room and the selection rectangle, the right-click and ⋯ menus, the filter menus' keys, the card buttons (Extract, Mount, Open), Settings pages past General, the palette. Real RAW rendering wasn't seen: no camera RAW is among the test pictures.</li>
 </ul>
 <h3>Earlier this round</h3>
 <ul>
@@ -182,11 +189,11 @@ tr:last-child td{border-bottom:none}
 <h2>Filter bar and tag keys</h2>
 <h3>The filter bar</h3>
 <ul>
-  <li>One bar across the top of each pane replaces the old filter bar at the foot of the list and Pin Filter. It holds the typed name, its match mode (Fuzzy or Contains), Add to Filters, and Tags, Kind, Date and Ext menus. <b>View ▸ Show Filters</b> (<span class="k">⇧⌘F</span>) and the toolbar funnel show and hide it.</li>
+  <li>One bar across the top of each pane replaces the old filter bar at the foot of the list and Pin Filter. It holds the typed name, its match mode (Fuzzy or Contains), Add to Filters, and Tags, Category, Date and Ext menus. <b>View ▸ Show Filters</b> (<span class="k">⇧⌘F</span>) and the toolbar funnel show and hide it.</li>
   <li>The menus list what the whole folder has, each value with how many items choosing it would leave. Values in one menu are OR; menus, name filters and the typed name are AND. A value chosen in another folder stays listed under "Not in This Folder", with a dashed button so you can see it and take it off.</li>
   <li>The menus work from the keyboard as Tags… does: <span class="k">↑</span><span class="k">↓</span> move a highlight, <span class="k">↩</span> applies it, typing narrows the list, <span class="k">esc</span> clears and then closes. Short lists without a field take the same keys. They look like Tags…, and the counts sit on the names' baseline.</li>
   <li>Add to Filters turns the typed name into a name chip that can match or "doesn't match" (to hide names with "copy", for example). Several chips collapse into one Names menu, which ends with <b>Remove All Names</b>.</li>
-  <li><b>Folders are filtered as every item is</b>: by tags, Kind (Folders), date and name. A folder has no extension, so any Ext choice hides it. Counts include folders, so Orange counts your orange folders.</li>
+  <li><b>Folders are filtered as every item is</b>: by tags, Category (Folders), date and name. A folder has no extension, so any Ext choice hides it. Counts include folders, so Orange counts your orange folders.</li>
   <li>Shown, the filters apply in every folder the pane goes to; hidden, nothing filters and the choices are kept. Each pane has its own bar, saved with the pane at quit, carried by Duplicate Tab and copied panes, and kept by tab views.</li>
   <li>The toolbar funnel looks pressed while the bar shows and turns accent-coloured while filters narrow the list. A toolbar you never customized gets the funnel after the update.</li>
   <li>In a narrow pane the bar gives way a step at a time: titles go first, then counts, then menus move into a » menu.</li>
@@ -409,7 +416,7 @@ tr:last-child td{border-bottom:none}
     ]],
     ["Filter bar",[
       "⇧⌘F shows the bar; the toolbar funnel looks pressed while it shows",
-      "Choose a value in Tags, Kind, Date or Ext: the funnel turns accent and the status bar says \"N of M shown · filtered\"",
+      "Choose a value in Tags, Category, Date or Ext: the funnel turns accent and the status bar says \"N of M shown · filtered\"",
       "In a filter menu: ↓ ↑ move the highlight, ↩ applies, typing narrows (9+ values), esc clears then closes",
       "Short filter menu (no field): arrows and ↩ still work",
       "Orange counts your orange folders; choosing it hides untagged folders",
