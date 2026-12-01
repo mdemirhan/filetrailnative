@@ -207,7 +207,6 @@ final class SidebarItemCell: NSTableCellView {
         chevron.iconSize = layout.chevronIcon
         chevron.strokeWidth = layout.chevronStroke
         chevron.expanded = item.expanded
-        chevron.folded = item.folded
         chevron.isEnabled = canExpand && !item.loading
         chevron.isVisibleGlyph = canExpand || item.loading
         chevron.color = selectedFocused ? onSelection : ChromeColors.color(palette.textSecondary)
@@ -278,7 +277,7 @@ final class SidebarItemCell: NSTableCellView {
         paneMark.isHidden = state.paneMark == nil
         paneMark.color = selectedFocused ? onSelection : ChromeColors.color(accent.solidButton)
 
-        // Tidying: a long folder's "N more", a folded row's trail and double chevron.
+        // Tidying: a long folder's "N more", a folded row's trail in its pill.
         let isMore = item.kind == .more
         label.isHidden = isMore
         more.isHidden = !isMore

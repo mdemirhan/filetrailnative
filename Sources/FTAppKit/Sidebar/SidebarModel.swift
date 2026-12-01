@@ -184,8 +184,7 @@ final class SidebarModel {
             let nodes = nodes
             input.shape = tidy.shape(
                 folds: options.foldsLeftFolders, shortens: options.shortensLongFolders, onScreen: shapedOnScreen,
-                otherPane: otherPanePath, home: homePath, isOpen: { nodes[$0]?.expanded == true },
-                hasOpenInside: { Self.hasOpenFolder(inside: $0, nodes) })
+                otherPane: otherPanePath, home: homePath, isOpen: { nodes[$0]?.expanded == true })
         }
         return Favorites.presentation(input)
     }
@@ -201,17 +200,10 @@ final class SidebarModel {
     /// The folder the tree is folded and shortened for: the one being opened from the sidebar, or the one on screen.
     private var shapedOnScreen: String { opening ?? currentPath }
 
-    /// Whether the open folder at `path` is drawn folded with `onScreen` the folder on screen: only one that keeps a
-    /// way back in folds, as one that keeps none would look like a closed row.
+    /// Whether the open folder at `path` is drawn folded with `onScreen` the folder on screen.
     private func isFolded(_ path: String, onScreen: String) -> Bool {
         options.foldsLeftFolders && nodes[path]?.expanded == true && !TreePaths.same(path, rootPath)
-            && tidy.keepsAWay(path, hasOpenInside: Self.hasOpenFolder(inside: path, nodes))
             && tidy.isFolded(path, onScreen: onScreen, otherPane: otherPanePath)
-    }
-
-    /// Whether one of a folder's subfolders is open.
-    private static func hasOpenFolder(inside path: String, _ nodes: TreeNodes) -> Bool {
-        nodes[path]?.childPaths.contains { nodes[$0]?.expanded == true } == true
     }
 
     /// The separate layout's Favorites and Locations: the integrated layout's rows of them, in a list of their own.
@@ -743,7 +735,8 @@ final class SidebarModel {
     }
 
     private func open(_ path: String, _ request: SidebarOpen) {
-        opening = path
+        // The folder on screen opened again (read again, or its row clicked) is no folder to wait for.
+        opening = TreePaths.same(path, currentPath) ? nil : path
         openFolder(path, request)
     }
 

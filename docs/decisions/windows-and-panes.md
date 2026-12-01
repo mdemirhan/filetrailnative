@@ -208,9 +208,11 @@ The plan they were built from, with the reasons for each and what was dropped, i
 - **A root change keeps the tree's open folders**, so Home comes back as it was left after a trip to the disk; a branch kept while the tree was elsewhere is read again when it comes back.
   Go ▸ Home with the tree already at Home keeps them too: it no longer closes every folder.
 - **A branch folds after two moves away**, a move being any folder opened in the pane, so going back and forth doesn't fold and unfold.
-  Never folded: a folder above the one on screen, the other pane's way, and one that would keep no way back in, with neither a trail nor a folder open inside it, as it would look like a closed row (the owner, 2026-12-02).
+  Never folded: a folder above the one on screen and the other pane's way.
+  A folder opened only to look in, never gone into, folds too, drawn as a closed row: with nothing inside to lose it is one, and keeping it out of folding left folders open for good (the owner, 2026-12-02).
   Opening a folder never opens or closes its own row: a folded or closed row stays so until a hand opens it, so nothing opens by itself; a folded row whose folder is opened keeps its trail.
-  A folded row keeps the folders open inside it and a trail to the last one used, which a click opens; ← closes it and what it kept. Its chevron is doubled, so it doesn't read as a closed row.
+  A folded row keeps the folders open inside it and a trail to the last one used, which a click opens; ← closes it and what it kept.
+  The trail is always in its faint pill, which is what sets a folded row apart from a closed one; the chevron is a closed row's (the owner, 2026-12-02, after a doubled chevron read as "skip ahead").
 - **A long folder is one of more than 9 subfolders; on the path it shows one unbroken run of two on each side**, stretched for the folders open in it (folded ones too), those shown by hand and the other pane's way, with one "N more" above and one below; one folder left out is shown rather than counted.
   A click on "N more" shows its own folders only, until the folder is closed.
   The top of the tree, the home folder (the owner, 2026-12-02), the folder on screen and a folder never been in list everything.

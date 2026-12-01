@@ -243,6 +243,23 @@ struct SidebarTreeOptionsTests {
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
     }
 
+    /// A folder whose row was opened to look in, and never gone into, folds like any other after two moves: drawn
+    /// closed, with no trail. It doesn't stay open for ever.
+    @Test @MainActor func aFolderOpenedOnlyToLookInFoldsAfterTwoMoves() async {
+        let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
+        await rig.go(TreeRig.path("src"))
+        rig.model.toggleByHand(TreeRig.path("src"))
+        await rig.settle()
+        #expect(rig.item(TreeRig.path("src"))?.expanded == true)
+        await rig.go(TreeRig.path("Desktop"))
+        await rig.go(TreeRig.path("Documents"))
+        let src = rig.item(TreeRig.path("src"))
+        #expect(src?.folded == true)
+        #expect(src?.expanded == false)
+        #expect(src?.trail == nil)
+        #expect(!rig.rows.contains("fs:\(TreeRig.path("src/app"))"))
+    }
+
     @Test @MainActor func closingAFoldedRowClosesWhatItKept() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
         await rig.go(TreeRig.path("src/app"))

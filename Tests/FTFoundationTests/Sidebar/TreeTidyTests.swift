@@ -236,12 +236,9 @@ struct TreeTidyTests {
 
     // MARK: The shape the options give
 
-    private static func shape(
-        _ tidy: TreeTidy, folds: Bool, shortens: Bool, onScreen: String, hasOpenInside: Bool = true
-    ) -> TreeShape {
+    private static func shape(_ tidy: TreeTidy, folds: Bool, shortens: Bool, onScreen: String) -> TreeShape {
         tidy.shape(
-            folds: folds, shortens: shortens, onScreen: onScreen, otherPane: nil, home: home, isOpen: { _ in false },
-            hasOpenInside: { _ in hasOpenInside })
+            folds: folds, shortens: shortens, onScreen: onScreen, otherPane: nil, home: home, isOpen: { _ in false })
     }
 
     @Test func theShapeFoldsAndShortensOnlyWhileTheirOptionsAreOn() {
@@ -255,16 +252,13 @@ struct TreeTidyTests {
         #expect(on.rows(Self.path("big"), Self.children) != Self.children.map { .folder($0) })
     }
 
-    /// A folder that keeps no way back in (no trail, no folder open inside) never folds: folded, it would look like a
-    /// closed folder. One with a trail folds with nothing open inside it.
-    @Test func aFolderThatKeepsNoWayBackInNeverFolds() {
+    /// A folder with no trail and nothing open inside folds too, drawn as a closed row with no trail: it doesn't stay
+    /// open for ever.
+    @Test func aFolderWithNoTrailFoldsToo() {
         let tidy = Self.moved(["big/f10", "a", "b"])
-        let onScreen = Self.path("b")
-        let shape = Self.shape(tidy, folds: true, shortens: false, onScreen: onScreen, hasOpenInside: false)
-        #expect(shape.isFolded(Self.path("big")))
-        #expect(!shape.isFolded(Self.path("big/f10")))
-        let open = Self.shape(tidy, folds: true, shortens: false, onScreen: onScreen, hasOpenInside: true)
-        #expect(open.isFolded(Self.path("big/f10")))
+        let shape = Self.shape(tidy, folds: true, shortens: false, onScreen: Self.path("b"))
+        #expect(shape.isFolded(Self.path("big/f10")))
+        #expect(shape.trail(Self.path("big/f10")) == nil)
     }
 
     // MARK: The presentation

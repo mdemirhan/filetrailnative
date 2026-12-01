@@ -219,10 +219,7 @@ final class SidebarChevronView: SidebarPlainView {
     var isVisibleGlyph = true {
         didSet { needsDisplay = true }
     }
-    /// A folded row's: two chevrons, one behind the other, so it doesn't read as a closed folder's.
-    var folded = false {
-        didSet { if folded != oldValue { needsDisplay = true } }
-    }
+
     var isEnabled = true
     var onClick: (() -> Void)?
 
@@ -231,17 +228,7 @@ final class SidebarChevronView: SidebarPlainView {
         // The 16 pt icon sits centered in its box and overflows it.
         let rect = NSRect(
             x: (bounds.width - iconSize) / 2, y: (bounds.height - iconSize) / 2, width: iconSize, height: iconSize)
-        guard folded, rotation == 0 else {
-            SidebarIcons.drawChevron(in: rect, color: color, stroke: strokeWidth, rotation: rotation)
-            return
-        }
-        let size = iconSize * 0.85
-        let shift = iconSize * 0.17
-        for dx in [-shift, shift] {
-            SidebarIcons.drawChevron(
-                in: NSRect(x: rect.midX - size / 2 + dx, y: rect.midY - size / 2, width: size, height: size),
-                color: color, stroke: strokeWidth * 0.9, rotation: 0)
-        }
+        SidebarIcons.drawChevron(in: rect, color: color, stroke: strokeWidth, rotation: rotation)
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

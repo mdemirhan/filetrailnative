@@ -81,17 +81,13 @@ public struct TreeTidy: Equatable, Sendable {
     /// pane's, if the tab shows two. Never a folder above the one on screen, nor one the other pane's folder is in.
     /// The folder on screen folds by the same rule as the others: it is used as it is opened, unless its row was drawn
     /// folded, which then stays. A folder open before the tab's first move (a tab restored, or started from another)
-    /// counts as used when the tab began. The caller asks only of a folder that keeps something folded (`keepsAWay`):
-    /// one that doesn't would fold into a row that looks closed.
+    /// counts as used when the tab began. One with no trail and nothing open inside folds too, into a row drawn as a
+    /// closed one: there is nothing in it to lose.
     public func isFolded(_ path: String, onScreen: String, otherPane: String?) -> Bool {
         if TreePaths.isWithinRoot(onScreen, path), !TreePaths.same(path, onScreen) { return false }
         if let otherPane, !otherPane.isEmpty, TreePaths.isWithinRoot(otherPane, path) { return false }
         return moves - (lastUsed[DiskPath(path)] ?? 0) >= Self.foldAfterMoves
     }
-
-    /// Whether folding `path` keeps a way back into it: a trail to where it was last used, or (`hasOpenInside`) a
-    /// folder open inside it. One that keeps neither never folds, as it would be drawn as a plain closed row.
-    public func keepsAWay(_ path: String, hasOpenInside: Bool) -> Bool { hasOpenInside || trail(of: path) != nil }
 
     /// The folder last opened inside `path`, as the names from `path` down to it: what a folded row's trail shows.
     public func trail(of path: String) -> [String]? {
@@ -190,19 +186,15 @@ public struct TreeShape {
 
 extension TreeTidy {
     /// The shape the options give the tree: folding and shortening each only while turned on. `isOpen` says which
-    /// folders are open (folded ones too) and `hasOpenInside` which hold a folder open: a folder folds only when it
-    /// keeps a way back in (`keepsAWay`). A folded row keeps its trail while it is the folder on screen too, so a
+    /// folders are open (folded ones too). A folded row keeps its trail while it is the folder on screen too, so a
     /// click on its name doesn't lose the way back in.
     public func shape(
         folds: Bool, shortens: Bool, onScreen: String, otherPane: String?, home: String,
-        isOpen: @escaping (String) -> Bool, hasOpenInside: @escaping (String) -> Bool
+        isOpen: @escaping (String) -> Bool
     ) -> TreeShape {
         let tidy = self
         return TreeShape(
-            isFolded: {
-                folds && tidy.keepsAWay($0, hasOpenInside: hasOpenInside($0))
-                    && tidy.isFolded($0, onScreen: onScreen, otherPane: otherPane)
-            },
+            isFolded: { folds && tidy.isFolded($0, onScreen: onScreen, otherPane: otherPane) },
             trail: { tidy.trail(of: $0) },
             rows: { parent, children in
                 guard shortens else { return children.map { .folder($0) } }
