@@ -52,6 +52,8 @@ public enum SidebarKeyAction: Equatable, Sendable {
     /// Closes a folded row drawn as a closed one (no trail, nothing open inside) and goes to its parent, as ← does on a
     /// closed row: the row it looks like.
     case closeAndSelectParent(path: String, parent: TreeItemID)
+    /// Shows the folders a long folder's "N more" stands for, and goes to the first of them.
+    case showMore(TreeItemID)
 }
 
 public enum SidebarKeyboard {
@@ -64,9 +66,9 @@ public enum SidebarKeyboard {
         if context.favoritesListActive {
             return decideInFavorites(key, context)
         }
-        // The arrow keys go past the Favorites and Locations headings, as in Finder's sidebar, and a long folder's
-        // "N more".
-        let visible = context.presentation.visibleItemIDs.filter { !$0.isHeading && !$0.isMore }
+        // The arrow keys go past the Favorites and Locations headings, as in Finder's sidebar. A long folder's "N more"
+        // is a row like the others: they stop on it, and → or Return shows what it stands for.
+        let visible = context.presentation.visibleItemIDs.filter { !$0.isHeading }
         if visible.isEmpty {
             if context.separate, context.subview == .tree, key == .up, let last = context.favoriteList.last {
                 return .select(last.id, subview: .favorites)
@@ -93,6 +95,7 @@ public enum SidebarKeyboard {
             let next = key == .up ? max(0, base - 1) : min(visible.count - 1, base + 1)
             return .select(visible[next], subview: nil)
         case .right:
+            if safeCurrent.isMore { return .showMore(safeCurrent) }
             if safeCurrent.favoritePath != nil || safeCurrent.locationPath != nil { return .none }
             guard let path = safeCurrent.filesystemPath, let node = context.nodes[path], !node.isSymlink else {
                 return .none
@@ -110,6 +113,8 @@ public enum SidebarKeyboard {
             }
             return .none
         case .left:
+            // "N more" goes to its folder.
+            if case .more(let parent, _) = safeCurrent { return .select(.filesystem(parent), subview: nil) }
             // A favorite or a location has nothing above it to go to.
             if safeCurrent.favoritePath != nil || safeCurrent.locationPath != nil { return .none }
             guard let path = safeCurrent.filesystemPath, let node = context.nodes[path] else { return .none }
@@ -157,6 +162,7 @@ public enum SidebarKeyboard {
             return current.shortcutPath != nil ? .select(current, subview: nil) : .none
         }
         if current.isHeading { return .none }
+        if current.isMore { return .showMore(current) }
         if current.shortcutPath != nil { return .select(current, subview: nil) }
         guard let path = current.filesystemPath, let node = context.nodes[path] else { return .none }
         // A link to a folder opens its folder without expanding or reading it.
@@ -168,6 +174,7 @@ public enum SidebarKeyboard {
     /// Cmd+Up: the parent folder's row of the selected folder.
     public static func decideParent(_ context: SidebarKeyContext) -> SidebarKeyAction {
         if context.favoritesListActive { return .none }
+        if case .more(let parent, _) = context.selected { return .select(.filesystem(parent), subview: nil) }
         guard let current = context.selected, current.favoritePath == nil, current.locationPath == nil,
             let path = current.filesystemPath, !isVolumeRoot(path),
             let parent = TreePaths.parent(of: path), !JSString.equals(parent, path)
@@ -214,7 +221,8 @@ public enum SidebarKeyboard {
         return max(1, size == .full ? visible - 1 : visible / 2)
     }
 
-    /// The row a page move lands on (over the rows the arrow keys reach), or nil when it would not move (the key is
+    /// The row a page move lands on (over the rows the arrow keys reach, "N more" among them), or nil when it would not
+    /// move (the key is
     /// then not taken).
     public static func pageTarget(
         forward: Bool, lines: Int, _ context: SidebarKeyContext
@@ -222,7 +230,7 @@ public enum SidebarKeyboard {
         let ids =
             context.favoritesListActive
             ? context.favoriteList.map(\.id)
-            : context.presentation.visibleItemIDs.filter { !$0.isHeading && !$0.isMore }
+            : context.presentation.visibleItemIDs.filter { !$0.isHeading }
         if ids.isEmpty { return nil }
         let currentIndex = context.selected.flatMap { selected in ids.firstIndex(of: selected) } ?? -1
         let from = max(0, currentIndex)

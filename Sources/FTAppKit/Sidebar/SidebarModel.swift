@@ -568,6 +568,8 @@ final class SidebarModel {
     /// The folder the window just showed. `request` says how it was reached, which decides how the tree follows and
     /// which row is selected.
     func folderOpened(_ path: String, _ request: SidebarOpen) async {
+        // The long folders on the way keep their rows as drawn, before the folder on screen changes.
+        let held = holdRuns(toward: path, onScreen: shapedOnScreen)
         let previous = currentPath
         opening = nil
         currentPath = path
@@ -582,7 +584,7 @@ final class SidebarModel {
         // shows. It is the Trash's row that is selected there.
         let inTrash = Paths.isInsideTrash(path, homePath: homePath)
         let syncsTree = request.origin != .alias && (!inTrash || request.rerootTree)
-        noteMove(to: path, from: previous)
+        noteMove(to: path, from: previous, held: held)
         if request.rerootTree { initializeTree(path) }
         var reveal = path
         if isLocation, !inTrash {
@@ -734,6 +736,9 @@ final class SidebarModel {
             select(id, subview: .tree)
             let alias = nodes[path]?.isSymlink == true
             open(path, SidebarOpen(origin: alias ? .alias : .folder, replacesFolderOnScreen: replacingFolderOnScreen))
+        } else if id.isMore {
+            // "N more" is a row the keyboard stops on: it opens nothing.
+            select(id, subview: .tree)
         }
         onChange()
     }
@@ -748,6 +753,7 @@ final class SidebarModel {
     }
 
     private func open(_ path: String, _ request: SidebarOpen) {
+        for (folder, span) in holdRuns(toward: path, onScreen: shapedOnScreen) { tidy.hold(folder, span) }
         keepsItsListing(path, onScreen: shapedOnScreen)
         // The folder on screen opened again (read again, or its row clicked) is no folder to wait for.
         opening = TreePaths.same(path, currentPath) ? nil : path
@@ -865,19 +871,71 @@ final class SidebarModel {
 
     /// A folder was opened in the pane: a move, unless it is the folder already on screen. The folder's own row stays
     /// as it was drawn: one drawn open counts as used, one closed or folded stays so.
-    private func noteMove(to path: String, from previous: String) {
+    private func noteMove(to path: String, from previous: String, held: [(String, TreeTidy.Span?)] = []) {
         guard !path.isEmpty else { return }
         let moves = !TreePaths.same(path, previous)
         // The matches of one typed name are one move: each starts again from the tree as it was before the first, so
         // what an earlier letter's match opened is taken back.
         if moves, let typeaheadStart { tidy = typeaheadStart }
+        for (folder, span) in held { tidy.hold(folder, span) }
+        // A step of the arrow keys through the tree isn't a move: looking around folds nothing. The walk counts as one
+        // move when a folder is next opened another way.
+        let walks = moves && walkingTo.map { TreePaths.same($0, path) } == true
+        walkingTo = nil
+        if moves, !walks, walked {
+            tidy.countMove()
+            walked = false
+        }
         // However it was opened, the folder's subfolders stay listed as they were drawn.
         if moves { keepsItsListing(path, onScreen: previous) }
         let drawnOpen =
             nodes[path]?.expanded == true
             && !isFolded(path, onScreen: previous)
         // The folder on screen shown again, or a tab's first: its way counts as used, with no move.
-        if moves { tidy.moved(to: path, ownRowOpen: drawnOpen) } else { tidy.stayed(at: path, ownRowOpen: drawnOpen) }
+        if walks {
+            walked = true
+            tidy.stayed(at: path, ownRowOpen: drawnOpen)
+        } else if moves {
+            tidy.moved(to: path, ownRowOpen: drawnOpen)
+        } else {
+            tidy.stayed(at: path, ownRowOpen: drawnOpen)
+        }
+    }
+
+    /// The folder an arrow key just opened, until the window shows it: that move is a step of a walk.
+    private var walkingTo: String?
+    /// Steps of a walk were taken that no move has counted yet.
+    private var walked = false
+
+    /// Each long folder on the way to `path`, as drawn now (with `onScreen` the folder the tree is shaped for): its
+    /// rows as drawn when they show the folder the way goes through, so they stay; none when they don't, so they are
+    /// drawn again around it.
+    private func holdRuns(toward path: String, onScreen: String) -> [(String, TreeTidy.Span?)] {
+        guard options.shortensLongFolders, !path.isEmpty, !rootPath.isEmpty, TreePaths.isWithinTreeRoot(path, rootPath)
+        else { return [] }
+        let nodes = nodes
+        var held: [(String, TreeTidy.Span?)] = []
+        for folder in TreePaths.ancestorChain(from: rootPath, to: path).dropFirst().dropLast() {
+            guard let node = nodes[folder], node.expanded, node.loaded,
+                node.childPaths.count > TreeTidy.longFolderLimit, !isFolded(folder, onScreen: onScreen)
+            else { continue }
+            let drawn = tidy.rows(
+                of: folder, children: node.childPaths, onScreen: onScreen, otherPane: otherPanePath, home: homePath,
+                isOpen: { nodes[$0]?.expanded == true })
+            let shown = drawn.compactMap { row -> String? in
+                if case .folder(let child) = row { return child }
+                return nil
+            }
+            let way = node.childPaths.first { TreePaths.isWithinRoot(path, $0) }
+            if let way, shown.contains(where: { TreePaths.same($0, way) }), let first = shown.first,
+                let last = shown.last
+            {
+                held.append((folder, TreeTidy.Span(first: first, last: last)))
+            } else {
+                held.append((folder, nil))
+            }
+        }
+        return held
     }
 
     /// A folder about to be the one on screen keeps its subfolders listed as they are drawn now, short or whole:
@@ -957,12 +1015,14 @@ final class SidebarModel {
     // MARK: Keyboard
 
     /// Carries out what a key decides. True when the key was taken.
+    /// `walking`: the action is an arrow key's, whose steps through the tree aren't moves.
     @discardableResult
-    func perform(_ action: SidebarKeyAction) -> Bool {
+    func perform(_ action: SidebarKeyAction, walking: Bool = false) -> Bool {
         switch action {
         case .none:
             return false
         case .select(let id, let newSubview):
+            if walking { walkingTo = id.filesystemPath ?? id.shortcutPath }
             selectItem(id, subview: newSubview)
         case .load(let path):
             // A folder never read opened by a key counts as used, as by its chevron.
@@ -975,17 +1035,29 @@ final class SidebarModel {
             close(path)
         case .closeAndSelectParent(let path, let parent):
             close(path)
+            if walking { walkingTo = parent.filesystemPath }
             selectItem(parent)
+        case .showMore(let id):
+            // The folders it stands for show, and the keyboard goes on to the first of them.
+            guard case .more(let parent, let first) = id, let children = nodes[parent]?.childPaths,
+                children.indices.contains(first)
+            else { return false }
+            showMore(id)
+            if walking { walkingTo = children[first] }
+            selectItem(.filesystem(children[first]))
         }
         return true
     }
 
     func handle(_ key: SidebarKeyboard.Key) -> Bool {
-        perform(SidebarKeyboard.decide(key, keyContext))
+        perform(SidebarKeyboard.decide(key, keyContext), walking: true)
     }
 
     func openSelected() -> Bool {
-        perform(SidebarKeyboard.decideOpen(keyContext))
+        let action = SidebarKeyboard.decideOpen(keyContext)
+        // Return on "N more" goes on to the first folder it showed, as → does: a step of the walk.
+        if case .showMore = action { return perform(action, walking: true) }
+        return perform(action)
     }
 
     /// The Open command with the tree focused: a folder's row opens the folder and
@@ -1002,7 +1074,7 @@ final class SidebarModel {
 
     func page(forward: Bool, lines: Int) -> Bool {
         guard let target = SidebarKeyboard.pageTarget(forward: forward, lines: lines, keyContext) else { return false }
-        selectItem(target)
+        perform(.select(target, subview: nil), walking: true)
         return true
     }
 

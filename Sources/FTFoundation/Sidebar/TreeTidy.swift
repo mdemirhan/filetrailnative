@@ -26,6 +26,21 @@ public struct TreeTidy: Equatable, Sendable {
     /// Long folders opened while drawn short: opening a folder doesn't change how its subfolders are listed, so they
     /// stay short while on screen, until closed. Otherwise the folder on screen lists everything.
     private var keptShort: Set<DiskPath> = []
+    /// The rows a long folder showed, its first and last folder, as drawn when the way through it last went to a
+    /// folder among them: they stay as drawn while the way stays among them, by a click or a key, so nothing slides
+    /// under the pointer or the selection. The way to a folder they don't show draws them again around it.
+    private var spans: [DiskPath: Span] = [:]
+
+    /// The first and last folder of a long folder's rows as drawn.
+    public struct Span: Equatable, Sendable {
+        public var first: String
+        public var last: String
+
+        public init(first: String, last: String) {
+            self.first = first
+            self.last = last
+        }
+    }
 
     public init() {}
 
@@ -36,6 +51,16 @@ public struct TreeTidy: Equatable, Sendable {
     public mutating func moved(to path: String, ownRowOpen: Bool) {
         moves += 1
         stayed(at: path, ownRowOpen: ownRowOpen)
+    }
+
+    /// One move with no folder of its own: a walk through the tree with the arrow keys, counted once it ends.
+    public mutating func countMove() {
+        moves += 1
+    }
+
+    /// A long folder keeps its rows as drawn (`span`), or, with none, is drawn again around the way through it.
+    public mutating func hold(_ parent: String, _ span: Span?) {
+        spans[DiskPath(parent)] = span
     }
 
     /// The folder on screen was shown again, or first, without a move (a tab's first folder, a folder read again): its
@@ -65,6 +90,7 @@ public struct TreeTidy: Equatable, Sendable {
             TreePaths.parent(of: folder.string).map { !TreePaths.same($0, path) } ?? true
         }
         keptShort.remove(DiskPath(path))
+        spans[DiskPath(path)] = nil
     }
 
     /// `path` is being opened while its subfolders, `children`, are drawn short (`rows` with `onScreen` the folder on
@@ -94,6 +120,11 @@ public struct TreeTidy: Equatable, Sendable {
         lastInside = moved(lastInside).mapValues(place)
         revealed = Set(revealed.map { DiskPath(place($0.string)) })
         keptShort = Set(keptShort.map { DiskPath(place($0.string)) })
+        spans = Dictionary(
+            spans.map {
+                (DiskPath(place($0.key.string)), Span(first: place($0.value.first), last: place($0.value.last)))
+            },
+            uniquingKeysWith: { _, last in last })
     }
 
     // MARK: Folding
@@ -138,8 +169,9 @@ public struct TreeTidy: Equatable, Sendable {
     /// The subfolders `children` of `parent` as the tree lists them. A long folder the path to the folder on screen
     /// goes through shows one unbroken run of its folders: two on each side of the path, stretched to take in the other
     /// pane's way, the folders open in it (folded ones too: `isOpen`) and those shown by hand. The rest are one
-    /// "N more" above the run and one below; a single folder left out is shown rather than counted. A long folder the
-    /// path has left shows the run around where it was last, until it folds. The folder on screen lists everything,
+    /// "N more" above the run and one below; a single folder left out is shown rather than counted. A long folder whose
+    /// rows were kept as drawn (`hold`) shows those, stretched as above. A long folder the path has left shows the run
+    /// around where it was last, until it folds. The folder on screen lists everything,
     /// unless it was drawn short as it was opened (`opening`): it then keeps its run, as opening a folder doesn't change
     /// how its subfolders are listed. The home folder (`home`) and a folder never been in list everything.
     public func rows(
@@ -153,11 +185,22 @@ public struct TreeTidy: Equatable, Sendable {
         else { return all }
         let through =
             TreePaths.isWithinRoot(onScreen, parent) && !isOnScreen ? onScreen : lastInside[DiskPath(parent)]
-        guard let through, let center = children.firstIndex(where: { TreePaths.isWithinRoot(through, $0) }) else {
+        let center = through.flatMap { through in children.firstIndex(where: { TreePaths.isWithinRoot(through, $0) }) }
+        var low: Int
+        var high: Int
+        if let span = spans[DiskPath(parent)],
+            let first = children.firstIndex(where: { TreePaths.same($0, span.first) }),
+            let last = children.firstIndex(where: { TreePaths.same($0, span.last) }), first <= last
+        {
+            // As drawn, taking in the way through it if it has moved past them.
+            low = min(first, center ?? first)
+            high = max(last, center ?? last)
+        } else if let center {
+            low = max(0, center - Self.neighbours)
+            high = min(children.count - 1, center + Self.neighbours)
+        } else {
             return all
         }
-        var low = max(0, center - Self.neighbours)
-        var high = min(children.count - 1, center + Self.neighbours)
         for (index, child) in children.enumerated()
         where isOpen(child) || revealed.contains(DiskPath(child))
             || otherPane.map({ !$0.isEmpty && TreePaths.isWithinRoot($0, child) }) == true

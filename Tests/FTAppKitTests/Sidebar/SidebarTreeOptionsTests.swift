@@ -390,9 +390,91 @@ struct SidebarTreeOptionsTests {
         let whole = rig.rows
         #expect(!whole.contains { $0.hasPrefix("more:") })
         rig.model.selectItem(.filesystem(TreeRig.path("big/f10")))
-        #expect(rig.rows.contains { $0.hasPrefix("more:") })
         rig.model.openFailed()
         #expect(rig.rows == whole)
+    }
+
+    /// Presses a key in the tree, and lets the window open what it selected.
+    @MainActor private func press(_ rig: TreeRig, _ key: SidebarKeyboard.Key) async {
+        let opened = rig.opened.count
+        _ = rig.model.handle(key)
+        if rig.opened.count > opened, let last = rig.opened.last {
+            await rig.go(last.0, last.1)
+        } else {
+            await rig.settle()
+        }
+    }
+
+    /// The arrows walk a long folder's rows as drawn, "N more" among them: each key moves the selection one row, and
+    /// no row changes under it.
+    @Test @MainActor func theArrowsWalkALongFolderWithoutMovingItsRows() async {
+        let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
+        await rig.go(TreeRig.path("big/f10/deep"))
+        await rig.go(TreeRig.path("Desktop"))
+        await rig.select(.filesystem(TreeRig.path("big")))
+        let rows = rig.rows
+        var index = rows.firstIndex(of: "fs:\(TreeRig.path("big"))")
+        #expect(index != nil)
+        for _ in 0..<8 {
+            await press(rig, .down)
+            index = index.map { $0 + 1 }
+            #expect(rig.rows == rows)
+            #expect(rig.model.selected?.rawValue == index.map { rows[$0] })
+        }
+        // Up again, through "N more" too, to the folder.
+        for _ in 0..<8 { await press(rig, .up) }
+        #expect(rig.rows == rows)
+        #expect(rig.model.selected == .filesystem(TreeRig.path("big")))
+    }
+
+    /// → (or Return) on "N more" shows its folders and goes on to the first of them.
+    @Test @MainActor func rightOnAMoreRowShowsItsFoldersAndGoesToTheFirst() async {
+        let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
+        await rig.go(TreeRig.path("big/f10/deep"))
+        await rig.go(TreeRig.path("Desktop"))
+        await rig.select(.filesystem(TreeRig.path("big")))
+        await press(rig, .down)
+        #expect(rig.model.selected == .more(parent: TreeRig.path("big"), first: 0))
+        await press(rig, .right)
+        #expect(rig.model.selected == .filesystem(TreeRig.path("big/f01")))
+        #expect(!rig.rows.contains("more:0:\(TreeRig.path("big"))"))
+        #expect(rig.rows.contains("fs:\(TreeRig.path("big/f02"))"))
+        // ← from "N more" goes to its folder.
+        await rig.select(.filesystem(TreeRig.path("big/f12")))
+        await press(rig, .down)
+        #expect(rig.model.selected?.isMore == true)
+        await press(rig, .left)
+        #expect(rig.model.selected == .filesystem(TreeRig.path("big")))
+    }
+
+    /// A long folder listed whole stays whole as the arrows go into it.
+    @Test @MainActor func aWholeListStaysWholeAsTheArrowsGoIntoIt() async {
+        let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
+        await rig.go(TreeRig.path("big"))
+        rig.model.toggleByHand(TreeRig.path("big"))
+        await rig.settle()
+        let whole = rig.rows
+        #expect(!whole.contains { $0.hasPrefix("more:") })
+        await press(rig, .down)
+        #expect(rig.model.selected == .filesystem(TreeRig.path("big/f01")))
+        #expect(rig.rows == whole)
+        await press(rig, .down)
+        #expect(rig.rows == whole)
+    }
+
+    /// Steps of the arrow keys through the tree aren't moves: nothing folds while walking; the walk counts as one move
+    /// when a folder is next opened another way.
+    @Test @MainActor func anArrowWalkFoldsNothingAndCountsAsOneMove() async {
+        let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
+        await rig.go(TreeRig.path("src/app"))
+        await rig.select(.filesystem(TreeRig.path("Desktop")))
+        let moves = rig.model.tidy.moves
+        for _ in 0..<2 { await press(rig, .down) }
+        #expect(rig.model.tidy.moves == moves)
+        #expect(rig.item(TreeRig.path("src"))?.folded == false)
+        await rig.go(TreeRig.path("big/f10"))
+        #expect(rig.model.tidy.moves == moves + 2)
+        #expect(rig.item(TreeRig.path("src"))?.folded == true)
     }
 
     @Test @MainActor func moreShowsOnlyItsRunUntilTheFolderIsClosed() async {

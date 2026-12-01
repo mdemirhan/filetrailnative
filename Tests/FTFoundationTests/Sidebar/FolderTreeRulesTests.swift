@@ -129,14 +129,20 @@ struct FolderTreeRulesTests {
                 == .closeAndSelectParent(path: "\(Self.home)/src", parent: .filesystem(Self.home)))
     }
 
-    @Test func theArrowsPassAMoreRowBy() {
+    @Test func theArrowsStopOnAMoreRow() {
         let tree = Self.folderTree()
         let src = TreeItemID.filesystem("\(Self.home)/src")
+        let more = TreeItemID.more(parent: Self.home, first: 2)
         let context = Self.context(tree.ids, items: tree.items, nodes: tree.nodes, selected: src)
-        #expect(SidebarKeyboard.decide(.down, context) == .select(.filesystem("\(Self.home)/docs"), subview: nil))
-        let docs = Self.context(
-            tree.ids, items: tree.items, nodes: tree.nodes, selected: .filesystem("\(Self.home)/docs"))
-        #expect(SidebarKeyboard.decide(.up, docs) == .select(src, subview: nil))
+        #expect(SidebarKeyboard.decide(.down, context) == .select(more, subview: nil))
+        let onMore = Self.context(tree.ids, items: tree.items, nodes: tree.nodes, selected: more)
+        #expect(SidebarKeyboard.decide(.down, onMore) == .select(.filesystem("\(Self.home)/docs"), subview: nil))
+        #expect(SidebarKeyboard.decide(.up, onMore) == .select(src, subview: nil))
+        // → and Return show what it stands for; ← and ⌘↑ go to its folder.
+        #expect(SidebarKeyboard.decide(.right, onMore) == .showMore(more))
+        #expect(SidebarKeyboard.decideOpen(onMore) == .showMore(more))
+        #expect(SidebarKeyboard.decide(.left, onMore) == .select(.filesystem(Self.home), subview: nil))
+        #expect(SidebarKeyboard.decideParent(onMore) == .select(.filesystem(Self.home), subview: nil))
     }
 
     @Test func rightGoesIntoTheFirstRowAsDrawn() {

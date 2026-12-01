@@ -203,6 +203,24 @@ struct TreeTidyTests {
         #expect(!rows.contains(.folder(Self.children[0])))
     }
 
+    /// Rows kept as drawn stay while the way through the folder is among them, and stretch to take it in past them.
+    @Test func rowsKeptAsDrawnStay() {
+        var tidy = TreeTidy()
+        tidy.hold(Self.path("big"), .init(first: Self.children[3], last: Self.children[7]))
+        let rows = Self.rows(tidy, onScreen: Self.path("big/f05"))
+        #expect(
+            rows == [.more(count: 3, first: 0)] + (3...7).map { .folder(Self.children[$0]) } + [
+                .more(count: 12, first: 8)
+            ])
+        let past = Self.rows(tidy, onScreen: Self.path("big/f10"))
+        #expect(
+            past == [.more(count: 3, first: 0)] + (3...9).map { .folder(Self.children[$0]) } + [
+                .more(count: 10, first: 10)
+            ])
+        tidy.closed(Self.path("big"))
+        #expect(Self.rows(tidy, onScreen: Self.path("big/f05")).contains(.folder(Self.children[2])))
+    }
+
     @Test func aLongFolderNeverBeenInShowsInFull() {
         #expect(Self.rows(TreeTidy(), onScreen: Self.path("other")) == Self.children.map { .folder($0) })
     }

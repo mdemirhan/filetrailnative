@@ -51,12 +51,12 @@ extension HelpContent {
                         HelpRow(
                             label: "Fold Folders You’ve Left",
                             description:
-                                "An open folder you haven’t been in for two moves (two folders opened elsewhere) folds into one row. Folded isn’t closed: open the row and every folder that was open inside it comes back. The grey trail after its name, such as › infra › k8s, is where you last were inside it; click it to go straight there. Opening a folder never opens or closes its own row: only its arrow, a double-click or → does, and a folded row keeps its trail when you open its folder. Folders above the one you are in, and the other pane’s, never fold."
+                                "An open folder you haven’t been in for two moves (two folders opened elsewhere) folds into one row. Walking the tree with the arrow keys counts as one move, so nothing folds while you go up and down it. Folded isn’t closed: open the row and every folder that was open inside it comes back. The grey trail after its name, such as › infra › k8s, is where you last were inside it; click it to go straight there. Opening a folder never opens or closes its own row: only its arrow, a double-click or → does, and a folded row keeps its trail when you open its folder. Folders above the one you are in, and the other pane’s, never fold."
                         ),
                         HelpRow(
                             label: "Shorten Long Folders",
                             description:
-                                "In a folder with more than nine subfolders that you are passing through, the tree shows the two on each side of your way; the rest wait behind a “14 more” row above them and one below. Click one to show what it stands for, until you close that folder. Folders open inside it always show. The top of the tree and your home folder always show all of their subfolders, and so does the folder you are in, unless it was shortened when you opened it. Typing a name in the tree also finds folders hidden this way, or inside folded rows."
+                                "In a folder with more than nine subfolders that you are passing through, the tree shows the two on each side of your way; the rest wait behind a “14 more” row above them and one below. Click one, or reach it with the arrow keys and press → or Return, to show what it stands for, until you close that folder. The rows shown stay put while you click or walk among them; they move only to show a folder that wasn’t among them. Folders open inside it always show. The top of the tree and your home folder always show all of their subfolders, and so does the folder you are in, unless it was shortened when you opened it. Typing a name in the tree also finds folders hidden this way, or inside folded rows."
                         ),
                         HelpRow(
                             label: "Show where you are",
