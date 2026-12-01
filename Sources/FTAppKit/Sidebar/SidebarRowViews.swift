@@ -35,6 +35,23 @@ class SidebarPlainView: NSView {
     override var isOpaque: Bool { false }
     // A click in a window that is not in front still reaches the row.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    /// Follows a press on a small button until the button comes up: `pressed` says, as it changes, whether the pointer
+    /// is over the view. True when it came up over it.
+    func trackPress(_ pressed: (Bool) -> Void) -> Bool {
+        pressed(true)
+        var inside = true
+        while let next = window?.nextEvent(matching: [.leftMouseUp, .leftMouseDragged]) {
+            let now = bounds.contains(convert(next.locationInWindow, from: nil))
+            if now != inside {
+                inside = now
+                pressed(inside)
+            }
+            if next.type == .leftMouseUp { break }
+        }
+        if inside { pressed(false) }
+        return inside
+    }
 }
 
 /// A symbol that only draws: the press stays the row's.

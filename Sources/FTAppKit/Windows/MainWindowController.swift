@@ -566,6 +566,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         sidebar.restoreView(
             nodes: ExplorerTabs.settleTreeNodes(source.sidebar.model.nodes), selectedItem: sidebar.selectedTreeItemID,
             subview: sidebar.leftPaneSubview)
+        // How the tree was used goes with it, so its folded rows come up folded, as its scroll position expects.
+        sidebar.restoreTreeState(fixed: sidebar.treeRootFixed, pins: [], tidy: source.sidebar.treeTidy)
         sidebar.startScrolled(
             tree: source.sidebar.tree.scrollTop, sections: source.sidebar.sections.scrollTop, revealsSelection: true)
     }

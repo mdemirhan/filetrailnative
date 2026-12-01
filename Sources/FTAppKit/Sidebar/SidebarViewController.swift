@@ -93,6 +93,9 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     private var slack = (top: 0.0, bottom: 0.0)
     var hasSlack: Bool { slack.top > 0 || slack.bottom > 0 }
     func clearSlack() { slack = (0, 0) }
+    /// Where the tree was scrolled when it was last drawn, or its row clicked: scrolled since by anything else (its
+    /// scroll bar, a mark, the button back), the clicked row is let go.
+    var drawnScrollTop: Double?
     private var loadingShown: Set<SidebarModel.ExactKeyBox> = []
 
     // MARK: Favorites being put in order
@@ -364,6 +367,10 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         let leavesSelection = model.isApplyingBranches && !selectionIsInView
         // Made once: it walks every open folder of the tree.
         let presentation = model.treePresentation
+        if clickedRow != nil, let drawn = drawnScrollTop, abs(tree.scrollTop - drawn) > 0.5 {
+            clickedRow = nil
+            clearSlack()
+        }
         let fit = tree.apply(treeRows(presentation), keepingRowsInPlace: model.isApplyingBranches, pinned: clickedRow)
         // The tree can't scroll far enough to keep the clicked row where it was: room is left above or below the rows
         // for it, until the pointer leaves the tree.
@@ -390,6 +397,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         if let clicked = clickedRow, let offset = tree.offsetInView(ofItem: clicked.id) {
             clickedRow = (clicked.id, offset)
         }
+        drawnScrollTop = tree.scrollTop
         wayFinder.update()
         selectionChanged()
     }
@@ -614,13 +622,17 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             item(model.startupDiskName(), symbol: "internaldrive", on: TreePaths.same(root, "/")) {
                 [weak self] in self?.model.lookAround(from: "/")
             })
-        menu.addItem(.separator())
+        // The folder on screen as the top: none in the Trash, which the tree doesn't show, or with no folder on screen.
         let current = model.currentPath
-        let useHere = item(
-            "Use \u{201C}\(rootName(current))\u{201D} as Tree Root", symbol: nil, on: false
-        ) { [weak self] in self?.rootTree(at: current, fixes: true) }
-        useHere.isEnabled = !current.isEmpty && !(TreePaths.same(current, root) && model.rootFixed)
-        menu.addItem(useHere)
+        let offersCurrent = !current.isEmpty && !Paths.isInsideTrash(current, homePath: home)
+        if offersCurrent || model.treeRootHeld { menu.addItem(.separator()) }
+        if offersCurrent {
+            let useHere = item(
+                "Use \u{201C}\(rootName(current))\u{201D} as Tree Root", symbol: nil, on: false
+            ) { [weak self] in self?.rootTree(at: current, fixes: true) }
+            useHere.isEnabled = !(TreePaths.same(current, root) && model.rootFixed)
+            menu.addItem(useHere)
+        }
         if model.treeRootHeld {
             menu.addItem(
                 item("Let the Tree Return to Home", symbol: nil, on: false) { [weak self] in

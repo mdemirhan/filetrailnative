@@ -363,6 +363,7 @@ public enum ExplorerTabs {
         if rootGone || (secondIsActive ? secondGone : firstGone) {
             let active = secondIsActive ? left.secondPane?.pane.path ?? "" : left.currentPath
             left.treeRootPath = homePath
+            left.treeRootFixed = false
             left.selectedTreeItemID = active.isEmpty ? nil : "fs:\(active)"
             left.leftPaneSubview = .tree
         }
@@ -399,7 +400,8 @@ public enum ExplorerTabs {
     }
 
     /// `followMovedItems`: a background tab on a folder that was renamed or moved follows it, as a Finder window does,
-    /// in each of its panes, and its tree's pins and folds go with the folders. Its listing is read again, at the new place, when it is shown.
+    /// in each of its panes, and its tree's pins and folds go with the folders. Its listing is read again, at the new
+    /// place, when it is shown.
     public static func followMovedItems(_ snapshot: TabSnapshot, _ moves: [PathMove]) -> TabSnapshot {
         let currentPath = followMovedPath(snapshot.currentPath, moves)
         let historyPaths = snapshot.historyPaths.map { followMovedPath($0, moves) }

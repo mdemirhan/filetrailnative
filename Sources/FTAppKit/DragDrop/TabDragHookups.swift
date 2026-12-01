@@ -43,19 +43,13 @@ extension SidebarViewController {
         for list in [sections, tree] {
             list.fileDropOperation = { [weak self] list, info, point in
                 guard let drops = self?.fileDrops else { return [] }
-                return drops.over(Self.rowState(list, at: point), info)
+                return drops.over(list.dropRow(at: point), info)
             }
             list.fileDrop = { [weak self] list, info, point in
-                guard let drops = self?.fileDrops, let row = Self.rowState(list, at: point) else { return false }
+                guard let drops = self?.fileDrops, let row = list.dropRow(at: point) else { return false }
                 return drops.drop(row, info)
             }
         }
-    }
-
-    private static func rowState(_ list: SidebarListView, at point: NSPoint) -> SidebarRowState? {
-        let index = list.outline.row(at: point)
-        guard index >= 0, case .item(let state)? = list.row(at: index) else { return nil }
-        return state
     }
 
     /// The clipboard changed: the rows mark it again, and the marked ones flash for a new Copy or Cut.

@@ -23,8 +23,12 @@ extension SidebarViewController {
     /// A folder's row pressed in the tree stays under the pointer as the tree changes around it.
     private func keepUnderPointer(_ state: SidebarRowState, in list: SidebarListView) {
         guard list === tree, state.item.kind == .filesystem, let offset = tree.offsetInView(ofItem: state.item.id)
-        else { return }
+        else {
+            letGoOfClickedRow()
+            return
+        }
         clickedRow = (state.item.id, offset)
+        drawnScrollTop = tree.scrollTop
     }
 
     func sidebarList(_ list: SidebarListView, pointerInside: Bool) {

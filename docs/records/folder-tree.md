@@ -111,7 +111,8 @@ Nothing in the tree changes; each is drawn over it.
 - **Pin Parent Folders While Scrolling**: while scrolled, the folders holding the rows at the top stay pinned at the top, up to five, each at its own depth; a click opens that folder.
   An overlay of its own: AppKit's floating group rows float one level only.
 - **Button Back to Your Folder**: when the folder on screen's row is out of sight (above the pinned parents, or below the bottom), a small button with an arrow toward it and its name floats at that edge; a click scrolls it to the middle. It hides when the row is in sight.
-- **Mark Your Folder on the Scroll Bar**: a slim scroll bar of the tree's own, with a filled mark for the folder on screen and an outlined one for the other pane's; a click on a mark scrolls there, a click elsewhere on the bar scrolls as a scroll bar does.
+- **Mark Your Folder on the Scroll Bar**: a filled mark for the folder on screen and an outlined one for the other pane's, beside the scroll bar; a click on a mark scrolls there.
+  As built: the marks are drawn in the system scroll bar's gutter rather than on a scroll bar of the tree's own, which would have left the system's look.
 
 ### Clicking a Folder
 

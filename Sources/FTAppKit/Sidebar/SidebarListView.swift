@@ -300,7 +300,7 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
         addTrackingArea(
             NSTrackingArea(
-                rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+                rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
 
     override func mouseEntered(with event: NSEvent) { delegate?.sidebarList(self, pointerInside: true) }
@@ -747,6 +747,22 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             return true
         }
         return fileDrop?(self, info, point) ?? false
+    }
+
+    /// What is drawn over the rows somewhere (the pinned parents, the button back), and the row it stands for.
+    struct Cover {
+        var row: SidebarRowState?
+    }
+
+    /// What lies over the rows at a point in the list, if anything.
+    var cover: ((NSPoint) -> Cover?)?
+
+    /// The row files dropped at `point`, in the outline, go into: the one drawn over the rows there, else the row there.
+    func dropRow(at point: NSPoint) -> SidebarRowState? {
+        if let cover = cover?(convert(point, from: outline)) { return cover.row }
+        let index = outline.row(at: point)
+        guard index >= 0, case .item(let state)? = row(at: index) else { return nil }
+        return state
     }
 
     /// Files dragged over a row.

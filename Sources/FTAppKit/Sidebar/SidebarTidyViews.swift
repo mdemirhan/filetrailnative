@@ -99,19 +99,10 @@ final class SidebarTrailView: SidebarPlainView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        isPressed = true
-        needsDisplay = true
-        var inside = true
-        while let next = window?.nextEvent(matching: [.leftMouseUp, .leftMouseDragged]) {
-            inside = bounds.contains(convert(next.locationInWindow, from: nil))
-            if isPressed != inside {
-                isPressed = inside
-                needsDisplay = true
-            }
-            if next.type == .leftMouseUp { break }
+        let inside = trackPress { pressed in
+            isPressed = pressed
+            needsDisplay = true
         }
-        isPressed = false
-        needsDisplay = true
         if inside { onClick?() }
     }
 }
@@ -202,19 +193,10 @@ final class SidebarPinView: SidebarPlainView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        isPressed = true
-        needsDisplay = true
-        var inside = true
-        while let next = window?.nextEvent(matching: [.leftMouseUp, .leftMouseDragged]) {
-            inside = bounds.contains(convert(next.locationInWindow, from: nil))
-            if isPressed != inside {
-                isPressed = inside
-                needsDisplay = true
-            }
-            if next.type == .leftMouseUp { break }
+        let inside = trackPress { pressed in
+            isPressed = pressed
+            needsDisplay = true
         }
-        isPressed = false
-        needsDisplay = true
         if inside { onClick?() }
     }
 }

@@ -176,18 +176,17 @@ final class SidebarModel {
     private var separate: Bool { placement == .separate }
 
     /// The rows of the folder tree: with Favorites and Locations ahead of it when they are integrated.
-    var treePresentation: TreePresentation {
-        presentation(tidy: tidy, rootPath: rootPath, onScreen: currentPath)
-    }
+    var treePresentation: TreePresentation { presentation(shaped: true) }
 
-    private func presentation(tidy: TreeTidy, rootPath: String, onScreen: String) -> TreePresentation {
+    /// The rows, folded and shortened as the options say, or (`shaped` false) with every open folder's subfolders.
+    private func presentation(shaped: Bool) -> TreePresentation {
         var input = Favorites.PresentationInput(
             favorites: favorites, favoritesExpanded: favoritesExpanded, homePath: homePath, rootPath: rootPath,
             nodes: nodes, includeFavorites: !separate, locations: locations,
             locationsExpanded: locationsExpanded, startupDiskName: startupDiskName())
-        if options.foldsLeftFolders || options.shortensLongFolders {
+        if shaped, options.foldsLeftFolders || options.shortensLongFolders {
             input.shape = tidy.shape(
-                folds: options.foldsLeftFolders, shortens: options.shortensLongFolders, onScreen: onScreen,
+                folds: options.foldsLeftFolders, shortens: options.shortensLongFolders, onScreen: currentPath,
                 otherPane: otherPanePath)
         }
         return Favorites.presentation(input)
@@ -477,7 +476,10 @@ final class SidebarModel {
         await loadChildren(
             nextRoot, includeHiddenOverride: includeHidden, expandOnSuccess: false, activePath: path,
             forceReload: forceReload)
-        if TreePaths.same(path, nextRoot) || !isCurrent() { return }
+        if TreePaths.same(path, nextRoot) || !isCurrent() {
+            if isCurrent() { await readKeptBranchesAgain() }
+            return
+        }
         for ancestor in TreePaths.ancestorChain(from: nextRoot, to: path).dropFirst().dropLast() {
             ensureNode(ancestor, expanded: true)
             await loadChildren(
@@ -581,7 +583,8 @@ final class SidebarModel {
             if !TreePaths.same(top, rootPath) { initializeTree(top) }
             rootFixed = false
             if !includeHidden, TreePaths.hasHiddenSegment(path, withinRoot: top) { reveal = top }
-        } else if !request.rerootTree, !inTrash, options.returnsHome, !rootFixed,
+        } else if !request.rerootTree, !inTrash, request.origin != .alias, !TreePaths.same(path, previous),
+            options.returnsHome, !rootFixed,
             TreePaths.returnsHome(opening: path, rootPath: rootPath, homePath: homePath)
         {
             initializeTree(homePath)
@@ -979,6 +982,9 @@ final class SidebarModel {
         case .select(let id, let newSubview):
             selectItem(id, subview: newSubview)
         case .load(let path):
+            // A folder never read opened by a key counts as used, as by its chevron.
+            clearTypeahead()
+            tidy.used(path)
             Task { await loadChildren(path, expandOnSuccess: true) }
         case .toggle(let path):
             toggle(path)
@@ -1041,11 +1047,7 @@ final class SidebarModel {
         guard !context.favoritesListActive, options.foldsLeftFolders || options.shortensLongFolders else { return nil }
         let shown = Set(context.presentation.visibleItemIDs)
         var everything = context
-        everything.presentation = Favorites.presentation(
-            .init(
-                favorites: favorites, favoritesExpanded: favoritesExpanded, homePath: homePath, rootPath: rootPath,
-                nodes: nodes, includeFavorites: !separate, locations: locations,
-                locationsExpanded: locationsExpanded, startupDiskName: startupDiskName()))
+        everything.presentation = presentation(shaped: false)
         everything.presentation.visibleItemIDs.removeAll { shown.contains($0) }
         return SidebarKeyboard.typeaheadMatch(typeaheadQuery, everything)
     }

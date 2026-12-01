@@ -28,6 +28,7 @@ final class SidebarWayFinder {
         parents.onOpen = { [weak self] state in self?.onOpen(state) }
         back.onClick = { [weak self] in self?.bringBack() }
         marks.onClick = { [weak self] id in self?.scrollToMiddle(id) }
+        list.cover = { [weak self] point in self?.cover(at: point) }
         list.scroll.contentView.postsBoundsChangedNotifications = true
         scrolled = NotificationCenter.default.addObserver(
             forName: NSView.boundsDidChangeNotification, object: list.scroll.contentView, queue: .main
@@ -46,6 +47,14 @@ final class SidebarWayFinder {
         let parentsHeight = updateParents(list)
         updateBack(list, below: parentsHeight)
         updateMarks(list)
+    }
+
+    /// What lies over the rows at `point`, in the list: a pinned parent's row stands for that folder, the button back
+    /// for none.
+    private func cover(at point: NSPoint) -> SidebarListView.Cover? {
+        if !back.isHidden, back.frame.contains(point) { return .init(row: nil) }
+        guard !parents.isHidden, parents.frame.contains(point) else { return nil }
+        return .init(row: parents.row(atY: point.y - parents.frame.minY))
     }
 
     // MARK: Pinned parents
@@ -178,6 +187,12 @@ final class SidebarPinnedParentsView: NSView {
 
     func show(_ states: [SidebarRowState], rowHeight: Double) {
         self.rowHeight = rowHeight
+        // A press on a pinned row opens its folder, so it offers no pin to press.
+        let states = states.map { state in
+            var state = state
+            state.canPin = false
+            return state
+        }
         let changed = states != self.states
         self.states = states
         while cells.count < states.count {
@@ -213,13 +228,20 @@ final class SidebarPinnedParentsView: NSView {
         isHidden || !frame.contains(point) ? nil : self
     }
 
+    /// A wheel over it scrolls the tree under it.
+    override func scrollWheel(with event: NSEvent) { (superview as? SidebarListView)?.scroll.scrollWheel(with: event) }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+    /// The pinned row at `y` from the top.
+    func row(atY y: Double) -> SidebarRowState? {
+        let index = Int(y / rowHeight)
+        return states.indices.contains(index) ? states[index] : nil
+    }
+
     override func mouseDown(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
-        let index = Int(point.y / rowHeight)
-        guard states.indices.contains(index) else { return }
-        onOpen(states[index])
+        guard let row = row(atY: convert(event.locationInWindow, from: nil).y) else { return }
+        onOpen(row)
     }
 }
 
@@ -302,6 +324,9 @@ final class SidebarBackButton: SidebarPlainView {
     override func hitTest(_ point: NSPoint) -> NSView? {
         isHidden || !frame.contains(point) ? nil : self
     }
+
+    /// A wheel over it scrolls the tree under it.
+    override func scrollWheel(with event: NSEvent) { (superview as? SidebarListView)?.scroll.scrollWheel(with: event) }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -386,6 +411,9 @@ final class SidebarScrollMarksView: SidebarPlainView {
         guard !isHidden, mark(at: point) != nil else { return nil }
         return self
     }
+
+    /// A wheel over a mark scrolls the tree under it.
+    override func scrollWheel(with event: NSEvent) { (superview as? SidebarListView)?.scroll.scrollWheel(with: event) }
 
     override func mouseDown(with event: NSEvent) {
         guard let superview, let mark = mark(at: superview.convert(event.locationInWindow, from: nil)) else { return }

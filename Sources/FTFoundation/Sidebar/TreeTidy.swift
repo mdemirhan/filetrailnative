@@ -198,15 +198,17 @@ public struct TreeShape {
 }
 
 extension TreeTidy {
-    /// The shape the options give the tree: folding and shortening each only while turned on; the pins show while
+    /// The shape the options give the tree: folding and shortening each only while turned on; the pins count while
     /// folding is on, as they only keep folders from folding. The folder on screen, folded, is drawn as a closed row:
     /// a trail to inside it would say where it already is.
     public func shape(folds: Bool, shortens: Bool, onScreen: String, otherPane: String?) -> TreeShape {
-        let tidy = self
+        var tidy = self
+        // Pins are folding's: while it is off they neither show nor stretch a long folder's run.
+        if !folds { tidy.pins = [:] }
         return TreeShape(
             isFolded: { folds && tidy.isFolded($0, onScreen: onScreen, otherPane: otherPane) },
             trail: { TreePaths.same($0, onScreen) ? nil : tidy.trail(of: $0) },
-            isPinned: { folds && tidy.isPinned($0) },
+            isPinned: tidy.isPinned,
             rows: { parent, children in
                 guard shortens else { return children.map { .folder($0) } }
                 return tidy.rows(of: parent, children: children, onScreen: onScreen, otherPane: otherPane)

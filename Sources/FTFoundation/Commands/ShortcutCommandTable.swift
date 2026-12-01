@@ -420,8 +420,8 @@ extension ShortcutCommands {
             id: .showFolderInOtherPane, label: "Show This Folder in Other Pane", group: .tabs, defaults: [],
             menuPath: "Go > Show This Folder in Other Pane"),
         ShortcutCommandDefinition(
-            id: .goToOtherPaneFolder, label: "Go to Other Pane’s Folder", group: .tabs, defaults: [],
-            menuPath: "Go > Go to Other Pane’s Folder"),
+            id: .goToOtherPaneFolder, label: "Go to Other Pane\u{2019}s Folder", group: .tabs, defaults: [],
+            menuPath: "Go > Go to Other Pane\u{2019}s Folder"),
         ShortcutCommandDefinition(
             id: .equalizePanes, label: "Make Panes Equal Width", group: .tabs, defaults: [],
             menuPath: "View > Make Panes Equal Width"),

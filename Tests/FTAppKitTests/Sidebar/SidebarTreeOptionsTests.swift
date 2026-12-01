@@ -66,7 +66,7 @@ private final class TreeRig {
 struct SidebarTreeOptionsTests {
     // MARK: Return to Home Automatically
 
-    @Test @MainActor func offATripOutsideHomeLeavesTheTreeAtTheDiskAsToday() async {
+    @Test @MainActor func offATripOutsideHomeLeavesTheTreeAtTheDisk() async {
         let rig = TreeRig()
         await rig.go(TreeRig.path("src"))
         #expect(rig.model.rootPath == TreeRig.home)
@@ -174,6 +174,43 @@ struct SidebarTreeOptionsTests {
         #expect(rig.model.tidy.pinnedPaths == [TreeRig.path("code/app")])
     }
 
+    @Test @MainActor func aLookAroundOutlastsTheFolderReadAgain() async {
+        let rig = TreeRig(options: FolderTreeOptions(returnsHome: true))
+        await rig.go(TreeRig.path("src"))
+        rig.model.rootOneHigher()
+        await rig.settle()
+        #expect(rig.model.rootPath == "/Users")
+        // Refresh, a sort change, the end of a write, the tab shown again: no move.
+        await rig.go(TreeRig.path("src"), rig.model.openReadingAgain(TreeRig.path("src")))
+        #expect(rig.model.rootPath == "/Users")
+    }
+
+    @Test @MainActor func homeInLocationsReadsItsKeptBranchesAgain() async {
+        let rig = TreeRig()
+        await rig.go(TreeRig.path("src/app"))
+        await rig.go("/Applications")
+        rig.folder(TreeRig.home, ["Desktop", "Documents", "big", "new", "src"])
+        rig.folder(TreeRig.path("src"), ["app", "lib", "added"])
+        await rig.go(TreeRig.home, SidebarOpen(origin: .location(.location(TreeRig.home))))
+        await rig.settle()
+        #expect(rig.model.rootPath == TreeRig.home)
+        #expect(rig.rows.contains("fs:\(TreeRig.path("new"))"))
+        #expect(rig.rows.contains("fs:\(TreeRig.path("src/added"))"))
+    }
+
+    @Test @MainActor func aDiskAtAnEjectedDisksPlaceShowsItsOwnFolders() async {
+        let rig = TreeRig()
+        rig.folder("/Volumes/Stick", ["old1", "old2"])
+        await rig.go(TreeRig.path("src"))
+        await rig.go("/Volumes/Stick", SidebarOpen(origin: .location(.location("/Volumes/Stick"))))
+        await rig.go(TreeRig.home, SidebarOpen(origin: .location(.location(TreeRig.home))))
+        rig.folder("/Volumes/Stick", ["fresh"])
+        await rig.go("/Volumes/Stick", SidebarOpen(origin: .location(.location("/Volumes/Stick"))))
+        await rig.settle()
+        #expect(rig.rows.contains("fs:/Volumes/Stick/fresh"))
+        #expect(!rig.rows.contains("fs:/Volumes/Stick/old1"))
+    }
+
     // MARK: Fold Folders You've Left
 
     @Test @MainActor func aBranchLeftFoldsAfterTwoMovesAndUnfoldsWithWhatItKept() async {
@@ -241,6 +278,22 @@ struct SidebarTreeOptionsTests {
         #expect(rig.item(TreeRig.path("src/app"))?.expanded == false)
     }
 
+    @Test @MainActor func rightOrReturnOnAFolderNeverReadOpensItWithFoldingOn() async {
+        // → and Return.
+        let presses: [@MainActor (SidebarModel) -> Bool] = [{ $0.handle(.right) }, { $0.openSelected() }]
+        for press in presses {
+            let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
+            await rig.go(TreeRig.path("src"))
+            await rig.go(TreeRig.path("Desktop"))
+            await rig.go(TreeRig.path("Documents"))
+            #expect(rig.model.nodes[TreeRig.path("Documents")]?.loaded == false)
+            #expect(press(rig.model))
+            await rig.settle()
+            #expect(rig.item(TreeRig.path("Documents"))?.expanded == true)
+            #expect(rig.item(TreeRig.path("Documents"))?.folded == false)
+        }
+    }
+
     @Test @MainActor func turningFoldingOffShowsEverythingAsBeforeAndOnAgainFoldsAtOnce() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
         await rig.go(TreeRig.path("src/app"))
@@ -272,6 +325,13 @@ struct SidebarTreeOptionsTests {
         #expect(more == ["more:0:\(TreeRig.path("big"))", "more:12:\(TreeRig.path("big"))"])
         let shown = rig.rows.filter { $0.hasPrefix("fs:\(TreeRig.path("big"))/") && !$0.contains("deep") }
         #expect(shown == (8...12).map { "fs:\(TreeRig.path("big/\(TreeRig.long[$0 - 1])"))" })
+    }
+
+    @Test @MainActor func aPinDoesNotStretchARunWhileFoldingIsOff() async {
+        let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
+        rig.model.restoreTreeState(fixed: false, pins: [TreeRig.path("big/f01")])
+        await rig.go(TreeRig.path("big/f10/deep"))
+        #expect(!rig.rows.contains("fs:\(TreeRig.path("big/f01"))"))
     }
 
     @Test @MainActor func moreShowsOnlyItsRunUntilTheFolderIsClosed() async {
