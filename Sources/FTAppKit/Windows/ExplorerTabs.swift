@@ -397,8 +397,8 @@ public enum ExplorerTabs {
     }
 
     /// `followMovedItems`: a background tab on a folder that was renamed or moved follows it, as a Finder window does,
-    /// in each of its panes, and what its tree knows of how folders were used goes with them. Its listing is read again, at the new
-    /// place, when it is shown.
+    /// in each of its panes. Its listing is read again, at the new place, when it is shown. Its tree's fold state is
+    /// its sidebar's, which follows the moves itself (`MainWindowController.followTreeMoves`).
     public static func followMovedItems(_ snapshot: TabSnapshot, _ moves: [PathMove]) -> TabSnapshot {
         let currentPath = followMovedPath(snapshot.currentPath, moves)
         let historyPaths = snapshot.historyPaths.map { followMovedPath($0, moves) }
@@ -413,12 +413,9 @@ public enum ExplorerTabs {
             secondPane?.historyPaths = second.historyPaths.map { followMovedPath($0, moves) }
             if secondPane?.pane.path != second.pane.path { secondPane?.view = nil }
         }
-        var treeTidy = snapshot.treeTidy
-        treeTidy?.follow { followMovedPath($0, moves) }
         let moved =
             currentPath != snapshot.currentPath || treeRootPath != snapshot.treeRootPath
             || historyPaths != snapshot.historyPaths || secondPane != snapshot.secondPane
-            || treeTidy != snapshot.treeTidy
         if !moved, selected == snapshot.selectedTreeItemID { return snapshot }
         var followed = snapshot
         followed.currentPath = currentPath
@@ -426,7 +423,6 @@ public enum ExplorerTabs {
         followed.treeRootPath = treeRootPath
         followed.selectedTreeItemID = selected
         followed.secondPane = secondPane
-        followed.treeTidy = treeTidy
         if currentPath != snapshot.currentPath { followed.view = nil }
         return followed
     }

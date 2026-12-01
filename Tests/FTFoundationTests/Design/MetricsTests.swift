@@ -126,7 +126,7 @@ import Testing
         #expect(metrics.columnWidths(.name, search: true).defaultWidth == 300)
     }
 
-    /// Row, indent, chevron, icon, symbol, label gap, label font, list padding top and bottom, section header.
+    /// Row, indent, chevron, icon, symbol, label gap, label font, list padding top and bottom.
     static func sidebar(_ density: SidebarDensity) -> [Double] {
         switch density {
         case .standard: [26, 14, 14, 16, 16, 6, 14, 6, 16]

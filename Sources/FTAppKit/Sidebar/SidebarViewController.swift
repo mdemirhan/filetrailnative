@@ -61,7 +61,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     /// Whether the "Folders" label is out (the integrated layout has none).
     var foldersHeaderHiddenForTests: Bool { foldersHeader.isHidden }
     let tree = SidebarListView(subview: .tree)
-    /// The strip at the foot of the tree: its top, ↑, and its options.
+    /// The strip at the foot of the tree: its top, Fold and Shorten, and its options.
     let optionsBar = SidebarOptionsBar()
     let optionsPanel = FolderTreeOptionsPanel()
     private lazy var optionsPopover = AnchoredPopover(
@@ -116,6 +116,12 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     /// paths are theirs byte for byte, so a folder known by another spelling of an accent is another folder here too.
     var paneFolders: [String] = [] {
         didSet { if !paneFolders.elementsEqual(oldValue, by: samePath) { refresh() } }
+    }
+    /// The folder the tab's other pane shows, while it shows two, as the window knows it: its branch never folds. Not
+    /// worked out from `paneFolders` and the folder on screen, as the tree hears of a folder opened a moment after
+    /// the panes' folders change.
+    var otherPaneFolder: String? {
+        didSet { model.otherPanePath = otherPaneFolder }
     }
 
     // MARK: Loading
@@ -342,9 +348,6 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         guard isViewLoaded else { return }
         trackLoading()
         let showsSections = separate
-        // The other pane's folder: its branch never folds.
-        model.otherPanePath =
-            paneFolders.count == 2 ? paneFolders.first { !samePath($0, model.currentPath) } : nil
         // The selected row isn't brought back from where it was scrolled to, and doesn't get pushed out of view either.
         let leavesSelection = model.isApplyingBranches && !selectionIsInView
         // Made once: it walks every open folder of the tree.

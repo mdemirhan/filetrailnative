@@ -172,6 +172,10 @@ final class SidebarPinnedParentsView: NSView {
 
     override var isFlipped: Bool { true }
 
+    // Copies of rows the tree has: assistive apps reach the real ones, whose buttons work, not these.
+    override func isAccessibilityElement() -> Bool { false }
+    override func accessibilityChildren() -> [Any]? { [] }
+
     override init(frame: NSRect) {
         super.init(frame: frame)
         setAccessibilityIdentifier("sidebar.pinnedParents")

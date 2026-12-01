@@ -835,8 +835,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The folder on screen, or one it is inside, was renamed or moved: it is read at its new place, in place in the
     /// history.
     func followOnScreen(_ moves: [PathMove]) {
-        sidebar.followMoves(moves)
+        followTreeMoves(moves)
         for pane in panes { pane.followOnScreen(moves) }
+    }
+
+    /// Folders were renamed or moved: what the tab's tree knows of how they were used, and where each pane had it
+    /// start, go with them, in the tab on screen and in one behind it alike.
+    func followTreeMoves(_ moves: [PathMove]) {
+        sidebar.followMoves(moves)
+        for pane in panes {
+            pane.treeRootPath = pane.treeRootPath.map { ExplorerTabs.followMovedPath($0, moves) }
+        }
     }
 
     /// Reads the folder on screen again, quietly: something changed in it (`BrowserPane.reload`).
@@ -2082,6 +2091,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // The tree marks the folders of both panes while there are two.
         let folderChanged = change == .folder || change == .otherPane(.folder)
         if folderChanged || change == .panels {
+            sidebar.otherPaneFolder = otherPane?.shownFolderPath
             sidebar.paneFolders = showsTwoPanes ? panes.map(\.shownFolderPath) : []
         }
         // Each pane shows the Trash's bar on its own folder, not on its search results.

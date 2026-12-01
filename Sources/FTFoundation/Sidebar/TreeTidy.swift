@@ -99,14 +99,17 @@ public struct TreeTidy: Equatable, Sendable {
     // MARK: Folding
 
     /// Whether the open folder at `path` is folded, with `onScreen` the folder the pane shows and `otherPane` the other
-    /// pane's, if the tab shows two. Never a folder above the one on screen, nor one the other pane's folder is in.
-    /// The folder on screen folds by the same rule as the others: it is used as it is opened, unless its row was drawn
+    /// pane's, if the tab shows two. Never a folder above the one on screen, nor one above the other pane's folder.
+    /// The folder on screen, and the other pane's, fold by the same rule as the others: it is used as it is opened, unless its row was drawn
     /// folded, which then stays. A folder open before the tab's first move (a tab restored, or started from another)
     /// counts as used when the tab began. One with no trail and nothing open inside folds too, into a row drawn as a
     /// closed one: there is nothing in it to lose.
     public func isFolded(_ path: String, onScreen: String, otherPane: String?) -> Bool {
         if TreePaths.isWithinRoot(onScreen, path), !TreePaths.same(path, onScreen) { return false }
-        if let otherPane, !otherPane.isEmpty, TreePaths.isWithinRoot(otherPane, path) { return false }
+        if let otherPane, !otherPane.isEmpty, TreePaths.isWithinRoot(otherPane, path), !TreePaths.same(path, otherPane)
+        {
+            return false
+        }
         return moves - (lastUsed[DiskPath(path)] ?? 0) >= Self.foldAfterMoves
     }
 

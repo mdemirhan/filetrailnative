@@ -381,6 +381,20 @@ struct SidebarTreeOptionsTests {
         #expect(rig.rows.contains { $0.hasPrefix("more:") })
     }
 
+    /// A folder that doesn't open (unreadable, or gone) leaves the tree shaped for the folder still on screen.
+    @Test @MainActor func aFolderThatDoesntOpenLeavesTheTreeAsItWas() async {
+        let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
+        await rig.go(TreeRig.path("big"))
+        rig.model.toggleByHand(TreeRig.path("big"))
+        await rig.settle()
+        let whole = rig.rows
+        #expect(!whole.contains { $0.hasPrefix("more:") })
+        rig.model.selectItem(.filesystem(TreeRig.path("big/f10")))
+        #expect(rig.rows.contains { $0.hasPrefix("more:") })
+        rig.model.openFailed()
+        #expect(rig.rows == whole)
+    }
+
     @Test @MainActor func moreShowsOnlyItsRunUntilTheFolderIsClosed() async {
         let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
         await rig.go(TreeRig.path("big/f10/deep"))

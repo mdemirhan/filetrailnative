@@ -56,7 +56,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Shorten Long Folders",
                             description:
-                                "In a folder with more than nine subfolders that you are passing through, the tree shows the two on each side of your way; the rest wait behind a “14 more” row above them and one below. Click one to show what it stands for, until you close that folder. Folders open inside it always show. The top of the tree, your home folder and the folder you are in always show all of their subfolders. Typing a name in the tree also finds folders hidden this way, or inside folded rows."
+                                "In a folder with more than nine subfolders that you are passing through, the tree shows the two on each side of your way; the rest wait behind a “14 more” row above them and one below. Click one to show what it stands for, until you close that folder. Folders open inside it always show. The top of the tree and your home folder always show all of their subfolders, and so does the folder you are in, unless it was shortened when you opened it. Typing a name in the tree also finds folders hidden this way, or inside folded rows."
                         ),
                         HelpRow(
                             label: "Show where you are",

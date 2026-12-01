@@ -28,6 +28,46 @@ extension ExplorerWindowlessTests {
             #expect(sidebar.optionsBar.rootButton.title == name)
         }
 
+        /// The tree takes the other pane's folder from the window, not from the panes' folders and the one on screen:
+        /// a folder opened in the active pane reaches the panes' folders a moment before the tree hears of it, and it
+        /// isn't the other pane's for that moment.
+        @Test func theOtherPanesFolderIsTheWindowsNotWorkedOut() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let right = tab.openSecondPane(at: real(harness, "Alpha"))
+            await arrived(right)
+            let sidebar = tab.sidebarController
+            #expect(await waitUntil { sidebar.model.otherPanePath == real(harness, "Alpha") })
+            // The left pane's new folder, before the tree has heard of it.
+            sidebar.paneFolders = [real(harness, "Beta"), real(harness, "Alpha")]
+            #expect(sidebar.model.otherPanePath == real(harness, "Alpha"))
+        }
+
+        /// A folder renamed while its tab is behind another: what that tab's tree knows of how the folder was used,
+        /// and the top a pane kept, go with it.
+        @Test func aRenameReachesATabBehindAnother() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let root = tab.sidebarController.treeRootPath
+            await tab.activePane.navigate(to: real(harness, "Alpha"), cause: .command)
+            await arrived(tab.activePane)
+            await tab.activePane.navigate(to: root, cause: .command)
+            await arrived(tab.activePane)
+            #expect(tab.sidebarController.model.tidy.lastInside(root) == real(harness, "Alpha"))
+            tab.activePane.treeRootPath = real(harness, "Alpha")
+            let group = try #require(tab.group)
+            let count = group.tabs.count
+            group.openNewTab(from: tab)
+            #expect(await waitUntil { group.tabs.count == count + 1 })
+            #expect(group.selected !== tab)
+            let moves = [PathMove(from: real(harness, "Alpha"), to: real(harness, "Alpha2"))]
+            group.followMovedItems(moves)
+            #expect(tab.sidebarController.model.tidy.lastInside(root) == real(harness, "Alpha2"))
+            #expect(tab.activePane.treeRootPath == real(harness, "Alpha2"))
+        }
+
         @Test func eachPaneHasTheTreeStartWhereItHadIt() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

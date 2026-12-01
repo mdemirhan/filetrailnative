@@ -702,7 +702,10 @@ final class SidebarModel {
 
     /// The window could not open the folder asked for: the pressed row is no longer shown selected.
     func openFailed() {
-        guard optimistic != nil else { return }
+        // The folder asked for didn't open: the tree is shaped for the one on screen again.
+        let wasOpening = opening != nil
+        opening = nil
+        guard optimistic != nil || wasOpening else { return }
         optimistic = nil
         onChange()
     }
@@ -970,6 +973,9 @@ final class SidebarModel {
             toggle(path)
         case .close(let path):
             close(path)
+        case .closeAndSelectParent(let path, let parent):
+            close(path)
+            selectItem(parent)
         }
         return true
     }

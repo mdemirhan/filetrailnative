@@ -209,11 +209,11 @@ The plan they were built from, with the reasons for each and what was dropped, i
 - **A root change keeps the tree's open folders**, so Home comes back as it was left after a trip to the disk; a branch kept while the tree was elsewhere is read again when it comes back.
   Go ▸ Home with the tree already at Home keeps them too: it no longer closes every folder.
 - **A branch folds after two moves away**, a move being any folder opened in the pane, so going back and forth doesn't fold and unfold.
-  Never folded: a folder above the one on screen and the other pane's way.
+  Never folded: a folder above the one on screen and above the other pane's folder; that folder itself folds by the same rule as the one on screen, so a folded row opened in the other pane (⌥-click) stays folded (the owner, 2026-12-02).
   A folder opened only to look in, never gone into, folds too, drawn as a closed row: with nothing inside to lose it is one, and keeping it out of folding left folders open for good (the owner, 2026-12-02).
   Opening a folder never opens or closes its own row: a folded or closed row stays so until a hand opens it, so nothing opens by itself; a folded row whose folder is opened keeps its trail.
-  A folded row keeps the folders open inside it and a trail to the last one used, which a click opens; ← closes it and what it kept.
-  The trail is plain grey text, in a pill only under the pointer, and the chevron is a closed row's: a closed row never has a trail, so the trail is the mark (the owner, 2026-12-02, after a doubled chevron read as "skip ahead" and a pill at rest looked uneven).
+  A folded row keeps the folders open inside it and a trail to the last one used, which a click opens; ← closes it and what it kept, and on a folded row drawn as a closed one (no trail, nothing open inside) also goes to its parent, as on a closed row (the owner, 2026-12-02).
+  The trail is plain grey text, in a pill only under the pointer, and the chevron is a closed row's, in its color too: a closed row never has a trail, so the trail is the mark (the owner, 2026-12-02, after a doubled chevron read as "skip ahead" and a pill at rest looked uneven).
 - **A long folder is one of more than 9 subfolders; on the path it shows one unbroken run of two on each side**, stretched for the folders open in it (folded ones too), those shown by hand and the other pane's way, with one "N more" above and one below; one folder left out is shown rather than counted.
   A click on "N more" shows its own folders only, until the folder is closed.
   The top of the tree, the home folder (the owner, 2026-12-02) and a folder never been in list everything; so does the folder on screen, unless it was drawn short as it was opened: opening a folder doesn't change how its subfolders are listed, as it doesn't open or close its row (the owner, 2026-12-02, after the first click of a double-click that closed a long folder listed it whole first).

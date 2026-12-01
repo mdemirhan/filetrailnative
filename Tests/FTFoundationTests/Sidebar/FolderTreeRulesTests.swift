@@ -112,6 +112,23 @@ struct FolderTreeRulesTests {
         #expect(SidebarKeyboard.decide(.left, context) == .close(path: "\(Self.home)/src"))
     }
 
+    /// ← on a folded row drawn as a closed one (no trail, nothing open inside) closes it and goes to its parent in
+    /// one press, as on a closed row; one with a trail only closes.
+    @Test func leftOnAFoldedRowThatLooksClosedGoesToItsParent() {
+        var tree = Self.folderTree()
+        let src = TreeItemID.filesystem("\(Self.home)/src")
+        tree.items = tree.items.map { item in
+            guard item.id == src else { return item }
+            var plain = item
+            plain.trail = nil
+            return plain
+        }
+        let context = Self.context(tree.ids, items: tree.items, nodes: tree.nodes, selected: src)
+        #expect(
+            SidebarKeyboard.decide(.left, context)
+                == .closeAndSelectParent(path: "\(Self.home)/src", parent: .filesystem(Self.home)))
+    }
+
     @Test func theArrowsPassAMoreRowBy() {
         let tree = Self.folderTree()
         let src = TreeItemID.filesystem("\(Self.home)/src")

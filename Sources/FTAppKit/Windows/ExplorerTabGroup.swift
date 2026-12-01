@@ -489,6 +489,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
                 tab.followOnScreen(moves)
                 continue
             }
+            tab.followTreeMoves(moves)
             let snapshot = tab.snapshot
             let followed = ExplorerTabs.followMovedItems(snapshot, moves)
             if followed != snapshot { tab.takePlace(followed) }

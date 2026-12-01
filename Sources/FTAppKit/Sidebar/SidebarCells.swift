@@ -297,7 +297,6 @@ final class SidebarItemCell: NSTableCellView {
         trail.color = selectedFocused ? onSelection.withAlphaComponent(0.8) : ChromeColors.color(palette.textSecondary)
         trail.hoverColor = selectedFocused ? onSelection : ChromeColors.color(accent.solid)
         if item.folded {
-            if !selectedFocused { chevron.color = ChromeColors.color(palette.textPrimary) }
             chevron.toolTip = "Unfold: bring back the folders that were open here"
             chevron.setAccessibilityLabel("Unfold Folder")
             box.toolTip = "\(item.path ?? item.label)\nFolded: unfold it to bring back the folders that were open in it"

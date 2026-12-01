@@ -181,7 +181,6 @@
     "sidebar row alias badge": {"swift": "sidebar.row.badge"},
     "sidebar row eject button": {"swift": "sidebar.row.eject"},
     "sidebar row trail": {"swift": "sidebar.row.trail"},
-    "sidebar row pin": {"swift": "sidebar.row.pin"},
     "sidebar row more": {"swift": "sidebar.row.more"},
     "sidebar options bar": {"swift": "sidebar.optionsBar"},
     "tree root button": {"swift": "sidebar.optionsBar.root"},

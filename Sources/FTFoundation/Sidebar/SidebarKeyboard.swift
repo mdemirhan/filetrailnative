@@ -49,6 +49,9 @@ public enum SidebarKeyAction: Equatable, Sendable {
     case toggle(path: String)
     /// Closes a folded row: it no longer keeps its open folders.
     case close(path: String)
+    /// Closes a folded row drawn as a closed one (no trail, nothing open inside) and goes to its parent, as ← does on a
+    /// closed row: the row it looks like.
+    case closeAndSelectParent(path: String, parent: TreeItemID)
 }
 
 public enum SidebarKeyboard {
@@ -110,7 +113,15 @@ public enum SidebarKeyboard {
             // A favorite or a location has nothing above it to go to.
             if safeCurrent.favoritePath != nil || safeCurrent.locationPath != nil { return .none }
             guard let path = safeCurrent.filesystemPath, let node = context.nodes[path] else { return .none }
-            if context.presentation.items[safeCurrent]?.folded == true { return .close(path: path) }
+            if let item = context.presentation.items[safeCurrent], item.folded {
+                let keepsOpen = node.childPaths.contains { context.nodes[$0]?.expanded == true }
+                if item.trail == nil, !keepsOpen, let parent = TreePaths.parent(of: path),
+                    !JSString.equals(path, context.rootPath)
+                {
+                    return .closeAndSelectParent(path: path, parent: .filesystem(parent))
+                }
+                return .close(path: path)
+            }
             if node.expanded, !node.childPaths.isEmpty { return .toggle(path: path) }
             // The top of the tree, or of a disk: there is nothing above it to go to.
             if JSString.equals(path, context.rootPath) || isVolumeRoot(path) { return .none }

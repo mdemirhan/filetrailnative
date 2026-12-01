@@ -55,6 +55,9 @@ struct TreeTidyTests {
         let tidy = Self.moved(["photos/2024", "a", "b"])
         let onScreen = Self.path("b")
         #expect(!tidy.isFolded(Self.path("photos"), onScreen: onScreen, otherPane: Self.path("photos/2024")))
+        // The other pane's own folder folds by the same rule as the folder on screen: opening a folded row in the
+        // other pane (⌥-click) leaves it folded.
+        #expect(tidy.isFolded(Self.path("photos"), onScreen: onScreen, otherPane: Self.path("photos")))
         #expect(tidy.isFolded(Self.path("photos"), onScreen: onScreen, otherPane: nil))
         #expect(tidy.isFolded(Self.path("photos"), onScreen: onScreen, otherPane: ""))
     }
