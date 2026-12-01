@@ -382,7 +382,11 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **Folded, the sidecars leave the Previews view**, the viewer's steps and filmstrip opened from it or following it, and the filter bar's counts, which follow what is shown.
     A picture that has some shows the first one's extension in capitals, "XMP", at the bottom right of what is drawn, in the format's box (white on a dark rounded box; over a caption on top of the picture, above it).
     The status bar's count says how many: "7 items · 6 with sidecars".
-    Search results show sidecars as files, and View ▸ Sidecar Files is dimmed over them: results come from many folders and arrive as they are found, and folding them would need its own pass over each folder they come from.
+  - **Search results show sidecars as files, and View ▸ Sidecar Files is dimmed over them** (the owner, 2026-12-01, asked again and kept: "it is good that we dont fold in that case"), for two reasons:
+    - **Results have no listing to fold from.** A folder's sidecars are worked out from its listing once, as it is read; results come from many folders and arrive as they are found, so folding them would need its own pass over each folder they come from, read again as more come in.
+    - **A search finds pictures without their sidecars.** What a search matches is not what a folder holds: `kind:image` finds the pictures and none of their XMPs, so there would be nothing to fold, and a picture would fold in one search and not in another by what each matched. A write from the results would then either leave the sidecars behind, unlike the same picture from its folder, or read each picture's folder to find them, which nothing on screen would show.
+    - Considered and not taken (the owner, 2026-12-01): folding only a picture and a sidecar both among the results, which reads nothing more but answers by what the search matched; and reading every folder the results come from, the cost above.
+    - So writes from search results carry no sidecars ("Sidecars go with their pictures while folded" in [file-operations.md](file-operations.md)).
   - Writes carry the sidecars of a folded picture: "Sidecars go with their pictures while folded" in [file-operations.md](file-operations.md).
   - Dropped: hiding sidecars with no mark (B), which gives no sign that a Move to Trash takes more than is seen, and stacks that open to their files (D), a second selection model and keys for files never looked at.
 
