@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a tab's folder tree knows of how it was used, for Fold Folders You've Left and Shorten Long Folders: when each
-/// open folder was last used, where in it, which folders are pinned, and which hidden folders were shown. Paths are told
+/// open folder was last used, where in it, and which folders a long folder hid were shown. Paths are told
 /// apart byte for byte, as the tree tells its folders apart.
 ///
 /// A move is opening a folder in the pane, however it was opened. A folder is used when the folder opened is inside it,
@@ -21,14 +21,10 @@ public struct TreeTidy: Equatable, Sendable {
     private var lastUsed: [DiskPath: Int] = [:]
     /// The folder last opened inside each folder.
     private var lastInside: [DiskPath: String] = [:]
-    /// Folders kept open by hand: they never fold.
-    public private(set) var pins: [DiskPath: String] = [:]
     /// Folders of long folders shown by hand ("N more"), until their folder is closed.
     private var revealed: Set<DiskPath> = []
 
-    public init(pins: [String] = []) {
-        for pin in pins { self.pins[DiskPath(pin)] = pin }
-    }
+    public init() {}
 
     // MARK: Moves
 
@@ -67,17 +63,6 @@ public struct TreeTidy: Equatable, Sendable {
         }
     }
 
-    // MARK: Pins
-
-    public func isPinned(_ path: String) -> Bool { pins[DiskPath(path)] != nil }
-
-    public mutating func setPinned(_ path: String, _ pinned: Bool) {
-        pins[DiskPath(path)] = pinned ? path : nil
-    }
-
-    /// The pinned folders, as a tab saves them: in the order of their paths.
-    public var pinnedPaths: [String] { pins.values.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) } }
-
     // MARK: Folders moved
 
     /// Folders were renamed or moved: what is known of each goes with it to `place(path)`, its new path.
@@ -87,24 +72,26 @@ public struct TreeTidy: Equatable, Sendable {
         }
         lastUsed = moved(lastUsed)
         lastInside = moved(lastInside).mapValues(place)
-        pins = Dictionary(
-            pins.values.map { (DiskPath(place($0)), place($0)) }, uniquingKeysWith: { _, last in last })
         revealed = Set(revealed.map { DiskPath(place($0.string)) })
     }
 
     // MARK: Folding
 
     /// Whether the open folder at `path` is folded, with `onScreen` the folder the pane shows and `otherPane` the other
-    /// pane's, if the tab shows two. Never a folder above the one on screen, nor one the other pane's folder is in, nor
-    /// a pinned one. The folder on screen folds by the same rule as the others: it is used as it is opened, unless its
-    /// row was drawn folded, which then stays. A folder open before the tab's first move (a tab restored, or started
-    /// from another) counts as used when the tab began.
+    /// pane's, if the tab shows two. Never a folder above the one on screen, nor one the other pane's folder is in.
+    /// The folder on screen folds by the same rule as the others: it is used as it is opened, unless its row was drawn
+    /// folded, which then stays. A folder open before the tab's first move (a tab restored, or started from another)
+    /// counts as used when the tab began. The caller asks only of a folder that keeps something folded (`keepsAWay`):
+    /// one that doesn't would fold into a row that looks closed.
     public func isFolded(_ path: String, onScreen: String, otherPane: String?) -> Bool {
         if TreePaths.isWithinRoot(onScreen, path), !TreePaths.same(path, onScreen) { return false }
         if let otherPane, !otherPane.isEmpty, TreePaths.isWithinRoot(otherPane, path) { return false }
-        if isPinned(path) { return false }
         return moves - (lastUsed[DiskPath(path)] ?? 0) >= Self.foldAfterMoves
     }
+
+    /// Whether folding `path` keeps a way back into it: a trail to where it was last used, or (`hasOpenInside`) a
+    /// folder open inside it. One that keeps neither never folds, as it would be drawn as a plain closed row.
+    public func keepsAWay(_ path: String, hasOpenInside: Bool) -> Bool { hasOpenInside || trail(of: path) != nil }
 
     /// The folder last opened inside `path`, as the names from `path` down to it: what a folded row's trail shows.
     public func trail(of path: String) -> [String]? {
@@ -130,12 +117,18 @@ public struct TreeTidy: Equatable, Sendable {
 
     /// The subfolders `children` of `parent` as the tree lists them. A long folder the path to the folder on screen
     /// goes through shows one unbroken run of its folders: two on each side of the path, stretched to take in the other
-    /// pane's way, pinned folders and those shown by hand. The rest are one "N more" above the run and one below; a
-    /// single folder left out is shown rather than counted. A long folder the path has left shows the run around where
-    /// it was last, until it folds. The folder on screen, and one never been in, list everything.
-    public func rows(of parent: String, children: [String], onScreen: String, otherPane: String?) -> [Row] {
+    /// pane's way, the folders open in it (folded ones too: `isOpen`) and those shown by hand. The rest are one
+    /// "N more" above the run and one below; a single folder left out is shown rather than counted. A long folder the
+    /// path has left shows the run around where it was last, until it folds. The folder on screen, the home folder
+    /// (`home`) and a folder never been in list everything.
+    public func rows(
+        of parent: String, children: [String], onScreen: String, otherPane: String?, home: String = "",
+        isOpen: (String) -> Bool = { _ in false }
+    ) -> [Row] {
         let all = children.map { Row.folder($0) }
-        guard children.count > Self.longFolderLimit, !TreePaths.same(parent, onScreen) else { return all }
+        guard children.count > Self.longFolderLimit, !TreePaths.same(parent, onScreen),
+            home.isEmpty || !TreePaths.same(parent, home)
+        else { return all }
         let through = TreePaths.isWithinRoot(onScreen, parent) ? onScreen : lastInside[DiskPath(parent)]
         guard let through, let center = children.firstIndex(where: { TreePaths.isWithinRoot(through, $0) }) else {
             return all
@@ -143,7 +136,7 @@ public struct TreeTidy: Equatable, Sendable {
         var low = max(0, center - Self.neighbours)
         var high = min(children.count - 1, center + Self.neighbours)
         for (index, child) in children.enumerated()
-        where isPinned(child) || revealed.contains(DiskPath(child))
+        where isOpen(child) || revealed.contains(DiskPath(child))
             || otherPane.map({ !$0.isEmpty && TreePaths.isWithinRoot($0, child) }) == true
         {
             low = min(low, index)
@@ -178,40 +171,44 @@ public struct TreeTidy: Equatable, Sendable {
     }
 }
 
-/// How tidying shapes the tree as it is drawn: which open folders are folded and what their trails say, which are
-/// pinned, and how each open folder lists its subfolders.
+/// How tidying shapes the tree as it is drawn: which open folders are folded and what their trails say, and how each
+/// open folder lists its subfolders.
 public struct TreeShape {
     public var isFolded: (String) -> Bool
     public var trail: (String) -> [String]?
-    public var isPinned: (String) -> Bool
     public var rows: (_ parent: String, _ children: [String]) -> [TreeTidy.Row]
 
     public init(
         isFolded: @escaping (String) -> Bool, trail: @escaping (String) -> [String]?,
-        isPinned: @escaping (String) -> Bool, rows: @escaping (String, [String]) -> [TreeTidy.Row]
+        rows: @escaping (String, [String]) -> [TreeTidy.Row]
     ) {
         self.isFolded = isFolded
         self.trail = trail
-        self.isPinned = isPinned
         self.rows = rows
     }
 }
 
 extension TreeTidy {
-    /// The shape the options give the tree: folding and shortening each only while turned on; the pins count while
-    /// folding is on, as they only keep folders from folding. The folder on screen, folded, is drawn as a closed row:
-    /// a trail to inside it would say where it already is.
-    public func shape(folds: Bool, shortens: Bool, onScreen: String, otherPane: String?) -> TreeShape {
-        var tidy = self
-        // Pins are folding's: while it is off they neither show nor stretch a long folder's run.
-        if !folds { tidy.pins = [:] }
+    /// The shape the options give the tree: folding and shortening each only while turned on. `isOpen` says which
+    /// folders are open (folded ones too) and `hasOpenInside` which hold a folder open: a folder folds only when it
+    /// keeps a way back in (`keepsAWay`). A folded row keeps its trail while it is the folder on screen too, so a
+    /// click on its name doesn't lose the way back in.
+    public func shape(
+        folds: Bool, shortens: Bool, onScreen: String, otherPane: String?, home: String,
+        isOpen: @escaping (String) -> Bool, hasOpenInside: @escaping (String) -> Bool
+    ) -> TreeShape {
+        let tidy = self
         return TreeShape(
-            isFolded: { folds && tidy.isFolded($0, onScreen: onScreen, otherPane: otherPane) },
-            trail: { TreePaths.same($0, onScreen) ? nil : tidy.trail(of: $0) },
-            isPinned: tidy.isPinned,
+            isFolded: {
+                folds && tidy.keepsAWay($0, hasOpenInside: hasOpenInside($0))
+                    && tidy.isFolded($0, onScreen: onScreen, otherPane: otherPane)
+            },
+            trail: { tidy.trail(of: $0) },
             rows: { parent, children in
                 guard shortens else { return children.map { .folder($0) } }
-                return tidy.rows(of: parent, children: children, onScreen: onScreen, otherPane: otherPane)
+                return tidy.rows(
+                    of: parent, children: children, onScreen: onScreen, otherPane: otherPane, home: home,
+                    isOpen: isOpen)
             })
     }
 }

@@ -103,23 +103,16 @@ final class SidebarItemCell: NSTableCellView {
     private let paneMark = SidebarPaneMarkView()
     /// A folded row's trail, after its name.
     let trail = SidebarTrailView()
-    /// The pin of an open folder's row (Fold Folders You've Left).
-    private let pin = SidebarPinView()
     /// A long folder's "N more".
     private let more = SidebarMoreView()
     private let loading = SidebarLabelField()
     private let error = SidebarLabelField()
     private(set) var state: SidebarRowState?
     private var noteHeight = 0.0
-    /// The pointer is over the row: an open folder's pin shows.
-    private var isHovered = false {
-        didSet { if isHovered != oldValue { updatePin() } }
-    }
 
     var onToggle: (() -> Void)?
     var onEject: (() -> Void)?
     var onMenu: ((NSEvent) -> Void)?
-    var onPin: (() -> Void)?
     var onTrail: (() -> Void)?
     var onMore: (() -> Void)?
 
@@ -139,7 +132,7 @@ final class SidebarItemCell: NSTableCellView {
             view.setAccessibilityIdentifier(name)
         }
         for view in [
-            chevron, icon, label, badge, eject, markGlyph, paneMark, trail, pin, more,
+            chevron, icon, label, badge, eject, markGlyph, paneMark, trail, more,
         ] as [NSView] {
             box.addSubview(view)
         }
@@ -154,7 +147,6 @@ final class SidebarItemCell: NSTableCellView {
         error.setAccessibilityIdentifier("sidebar.row.error")
         chevron.onClick = { [weak self] in self?.onToggle?() }
         eject.onClick = { [weak self] in self?.onEject?() }
-        pin.onClick = { [weak self] in self?.onPin?() }
         trail.onClick = { [weak self] in self?.onTrail?() }
         eject.onRightClick = { [weak self] event in self?.onMenu?(event) }
     }
@@ -215,6 +207,7 @@ final class SidebarItemCell: NSTableCellView {
         chevron.iconSize = layout.chevronIcon
         chevron.strokeWidth = layout.chevronStroke
         chevron.expanded = item.expanded
+        chevron.folded = item.folded
         chevron.isEnabled = canExpand && !item.loading
         chevron.isVisibleGlyph = canExpand || item.loading
         chevron.color = selectedFocused ? onSelection : ChromeColors.color(palette.textSecondary)
@@ -285,7 +278,7 @@ final class SidebarItemCell: NSTableCellView {
         paneMark.isHidden = state.paneMark == nil
         paneMark.color = selectedFocused ? onSelection : ChromeColors.color(accent.solidButton)
 
-        // Tidying: a long folder's "N more", a folded row's trail and closed-looking chevron, an open folder's pin.
+        // Tidying: a long folder's "N more", a folded row's trail and double chevron.
         let isMore = item.kind == .more
         label.isHidden = isMore
         more.isHidden = !isMore
@@ -310,22 +303,9 @@ final class SidebarItemCell: NSTableCellView {
             chevron.setAccessibilityLabel("Unfold Folder")
             box.toolTip = "\(item.path ?? item.label)\nFolded: unfold it to bring back the folders that were open in it"
         }
-        pin.isOn = item.pinned
-        pin.color = selectedFocused ? onSelection.withAlphaComponent(0.8) : ChromeColors.color(palette.textSecondary)
-        pin.onColor = selectedFocused ? onSelection : ChromeColors.color(accent.solid)
-        pin.hoverColor = selectedFocused ? onSelection : ChromeColors.color(palette.textPrimary)
-        isHovered = isPointerInside
-        updatePin()
-        // What the pointer finds on the row, for assistive apps: the pin shows only under the pointer.
-        var actions: [NSAccessibilityCustomAction] = []
-        if isMore {
-            actions.append(.init(name: "Show Them") { [weak self] in self?.onMore?() != nil })
-        }
-        if state.canPin {
-            actions.append(
-                .init(name: item.pinned ? "Let It Fold" : "Keep Open") { [weak self] in self?.onPin?() != nil })
-        }
-        box.setAccessibilityCustomActions(actions)
+        // What a click on a "N more" does, for assistive apps.
+        box.setAccessibilityCustomActions(
+            isMore ? [.init(name: "Show Them") { [weak self] in self?.onMore?() != nil }] : [])
 
         // The Symlink badge, after a symbolic link's name
         badge.isHidden = !item.isSymlink
@@ -416,12 +396,6 @@ final class SidebarItemCell: NSTableCellView {
                 x: ejectX, y: (rowHeight - layout.ejectBox) / 2, width: layout.ejectBox, height: layout.ejectBox)
             limit = ejectX - layout.rowGap
         }
-        if !pin.isHidden {
-            let size = layout.ejectBox
-            let pinX = limit - size
-            pin.frame = NSRect(x: pinX, y: (rowHeight - size) / 2, width: size, height: size)
-            limit = pinX - layout.rowGap / 2
-        }
         if !paneMark.isHidden {
             let size = SidebarPaneMarkView.size
             let markX = limit - size.width
@@ -464,8 +438,10 @@ final class SidebarItemCell: NSTableCellView {
         if !trail.isHidden {
             let trailX = (markGlyph.isHidden ? label.frame.maxX : markGlyph.frame.maxX) + layout.labelGap / 2
             let height = SidebarText.lineHeight(trail.font) + 4
+            // Centered on the name's capitals, so the trail's text sits on the name's line and its pill around both.
+            let nameMiddle = Double(label.frame.minY + font.ascender - font.capHeight / 2)
             trail.frame = NSRect(
-                x: trailX, y: (rowHeight - height) / 2, width: max(0, min(trailWanted, textLimit - trailX)),
+                x: trailX, y: (nameMiddle - height / 2).rounded(), width: max(0, min(trailWanted, textLimit - trailX)),
                 height: height)
         }
         if !more.isHidden {
@@ -500,33 +476,6 @@ final class SidebarItemCell: NSTableCellView {
 
     // MARK: Mouse
 
-    /// The pin shows under the pointer on an open folder's row, and stays while the folder is pinned.
-    private func updatePin() {
-        guard let state else { return }
-        let shows = state.canPin && (state.item.pinned || isHovered)
-        if pin.isHidden == shows {
-            pin.isHidden = !shows
-            needsLayout = true
-        }
-    }
-
-    private var isPointerInside: Bool {
-        guard let window else { return false }
-        return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
-        addTrackingArea(
-            NSTrackingArea(
-                rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
-    }
-
-    override func mouseEntered(with event: NSEvent) { isHovered = true }
-
-    override func mouseExited(with event: NSEvent) { isHovered = false }
-
     override func menu(for event: NSEvent) -> NSMenu? {
         // The outline view above asks its owner.
         nil
@@ -536,154 +485,6 @@ final class SidebarItemCell: NSTableCellView {
 extension SidebarRowState {
     /// Shown selected: the selection, or the row just pressed.
     var isCurrentRow: Bool { selection != .none }
-}
-
-/// A section header of the separate layout: the title, and a chevron that shows on hover and stays while the section
-/// is closed.
-final class SidebarHeaderCell: NSTableCellView {
-
-    static let identifier = NSUserInterfaceItemIdentifier("SidebarHeaderCell")
-
-    private let button = SidebarHeaderButton()
-    private(set) var state: SidebarHeaderState?
-    var onToggle: (() -> Void)?
-    var onPress: (() -> Void)?
-
-    override var isFlipped: Bool { true }
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        identifier = Self.identifier
-        addSubview(button)
-        button.onClick = { [weak self] in self?.onToggle?() }
-        button.onPress = { [weak self] in self?.onPress?() }
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    func configure(_ state: SidebarHeaderState) {
-        self.state = state
-        button.configure(state)
-        needsLayout = true
-    }
-
-    override func layout() {
-        super.layout()
-        guard let state else { return }
-        let layout = SidebarLayout(density: state.density)
-        let top = state.first ? layout.sectionHeaderFirstMarginTop : layout.sectionHeaderMarginTop
-        button.frame = NSRect(
-            x: layout.sectionHeaderMarginX, y: top, width: bounds.width - 2 * layout.sectionHeaderMarginX,
-            height: layout.sectionHeaderHeight)
-    }
-}
-
-/// The button of a section header: a title and a chevron.
-final class SidebarHeaderButton: SidebarPlainView, TextStyleSource {
-    private let title = SidebarLabelField()
-    private var state: SidebarHeaderState?
-    private var isHovered = false
-    var onClick: (() -> Void)?
-    /// The button went down: counted as a press on empty space before the click toggles the section.
-    var onPress: (() -> Void)?
-    var styleTextField: NSTextField? { title }
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func isAccessibilityElement() -> Bool { true }
-    override func accessibilityRole() -> NSAccessibility.Role? { .button }
-    override func accessibilityPerformPress() -> Bool {
-        onClick?()
-        return true
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        window?.makeFirstResponder(enclosingOutline)
-        onPress?()
-        var inside = true
-        while let next = window?.nextEvent(matching: [.leftMouseUp, .leftMouseDragged]) {
-            inside = bounds.contains(convert(next.locationInWindow, from: nil))
-            if next.type == .leftMouseUp { break }
-        }
-        if inside { onClick?() }
-    }
-
-    private var enclosingOutline: NSView? {
-        var view: NSView? = superview
-        while let candidate = view, !(candidate is NSOutlineView) { view = candidate.superview }
-        return view
-    }
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        setAccessibilityIdentifier("sidebar.sectionHeader")
-        title.setAccessibilityIdentifier("sidebar.sectionHeader.title")
-        addSubview(title)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    func configure(_ state: SidebarHeaderState) {
-        self.state = state
-        let theme = SidebarColors.theme(for: self)
-        let layout = SidebarLayout(density: state.density)
-        title.font = ChromeColors.font(size: layout.headingFontSizeSmall, weight: 600)
-        title.textColor = ChromeColors.color(theme.palette.textSecondary)
-        title.stringValue = state.title
-        toolTip = state.expanded ? "Hide \(state.title)" : "Show \(state.title)"
-        setAccessibilityLabel(toolTip)
-        needsLayout = true
-        needsDisplay = true
-    }
-
-    override func layout() {
-        super.layout()
-        guard let state else { return }
-        let layout = SidebarLayout(density: state.density)
-        let font = title.font ?? ChromeColors.font(size: layout.headingFontSizeSmall, weight: 600)
-        let height = SidebarText.lineHeight(font)
-        title.frame = NSRect(
-            x: layout.sectionHeaderPaddingLeft, y: (bounds.height - height) / 2,
-            width: min(
-                SidebarText.width(title.stringValue, font: font),
-                max(
-                    0,
-                    bounds.width - layout.sectionHeaderPaddingLeft - layout.sectionHeaderPaddingRight
-                        - layout.sectionChevron)),
-            height: height)
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
-        addTrackingArea(
-            NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInKeyWindow], owner: self))
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        isHovered = true
-        needsDisplay = true
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        isHovered = false
-        needsDisplay = true
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard let state else { return }
-        // The chevron shows under the pointer, and stays while the section is closed; turned 90° when open.
-        guard isHovered || !state.expanded else { return }
-        let layout = SidebarLayout(density: state.density)
-        let theme = SidebarColors.theme(for: self)
-        let size = layout.sectionChevron
-        let rect = NSRect(
-            x: bounds.width - layout.sectionHeaderPaddingRight - size, y: (bounds.height - size) / 2, width: size,
-            height: size)
-        SidebarIcons.drawChevron(
-            in: rect, color: ChromeColors.color(theme.palette.textSecondary), stroke: layout.sectionChevronStroke,
-            rotation: state.expanded ? .pi / 2 : 0)
-    }
 }
 
 /// A tree row's mark while the tab shows two panes: a small frame with the half filled for the pane that shows the folder,

@@ -240,7 +240,7 @@ extension ExplorerToolbar {
         present(AppMenu(items: items, identifier: "toolbarMenu", rowIdentifier: "toolbarMenu.item"), from: anchor)
     }
 
-    /// View ▸ Folder Tree's items: the tree's options, by group, and Let the Tree Return to Home.
+    /// View ▸ Folder Tree's items: the tree's options, by group.
     func folderTreeOptionsMenu(anchor: ToolbarButton) {
         present(
             AppMenu(items: folderTreeOptionRows(), identifier: "toolbarMenu", rowIdentifier: "toolbarMenu.item"),
@@ -251,7 +251,6 @@ extension ExplorerToolbar {
     func folderTreeOptionRows() -> [AppMenuItem] {
         guard let context else { return [] }
         let preferences = context.preferences
-        let canRun = context.commandAvailability()
         var items: [AppMenuItem] = []
         for (index, group) in FolderTreeOption.groups.enumerated() {
             if index > 0 { items.append(.separator) }
@@ -264,11 +263,6 @@ extension ExplorerToolbar {
                         action: { [weak self] in self?.context?.perform(option.command) }))
             }
         }
-        items.append(.separator)
-        items.append(
-            AppMenuItem(
-                title: "Let the Tree Return to Home", enabled: canRun(.letTreeReturnHome),
-                action: { [weak self] in self?.context?.perform(.letTreeReturnHome) }))
         return items
     }
 
@@ -392,7 +386,6 @@ extension ExplorerToolbar {
                         enabled: can(.reverseGroupOrder), run: run(.reverseGroupOrder)),
                 ])
         case .folderTreeOptions:
-            let can = canPerform ?? context.commandAvailability()
             let preferences = context.preferences
             var items: [NSMenuItem] = []
             for (index, group) in FolderTreeOption.groups.enumerated() {
@@ -403,10 +396,6 @@ extension ExplorerToolbar {
                     items.append(overflowItem(option.title, checked: on, run: run(option.command)))
                 }
             }
-            items.append(.separator())
-            items.append(
-                overflowItem(
-                    "Let the Tree Return to Home", enabled: can(.letTreeReturnHome), run: run(.letTreeReturnHome)))
             return submenu(ToolbarItems.definition(id).label, items)
         case .viewOptions:
             let can = canPerform ?? context.commandAvailability()

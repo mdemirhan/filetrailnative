@@ -449,7 +449,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             rootPath: tab.rootPath, folder: tab.path, favoritePath: tab.favoritePath,
             favoritesExpanded: tab.favoritesExpanded, locationsExpanded: tab.locationsExpanded,
             includeHidden: tab.includeHidden)
-        sidebar.restoreTreeState(fixed: tab.treeRootFixed, pins: tab.treePins)
         workspace.sidebarCell.content = sidebar.view
         workspace.mainCell.content = activePane.content.view
         workspace.inspectorCell.content = infoPanel
@@ -538,7 +537,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             groupReversed: snapshot.groupReversed, searchGroupReversed: snapshot.searchGroupReversed,
             viewer: snapshot.viewer)
         self.init(tab: startup, history: (snapshot.historyPaths, snapshot.historyIndex), frame: frame)
-        sidebar.restoreTreeState(fixed: snapshot.treeRootFixed, pins: [], tidy: snapshot.treeTidy)
+        if let tidy = snapshot.treeTidy { sidebar.restoreTreeState(tidy: tidy) }
         startingPane = snapshot.focusedPane
         if let view = snapshot.view { carry(view, of: snapshot) }
         if let second = snapshot.secondPane {
@@ -567,7 +566,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             nodes: ExplorerTabs.settleTreeNodes(source.sidebar.model.nodes), selectedItem: sidebar.selectedTreeItemID,
             subview: sidebar.leftPaneSubview)
         // How the tree was used goes with it, so its folded rows come up folded, as its scroll position expects.
-        sidebar.restoreTreeState(fixed: sidebar.treeRootFixed, pins: [], tidy: source.sidebar.treeTidy)
+        sidebar.restoreTreeState(tidy: source.sidebar.treeTidy)
         sidebar.startScrolled(
             tree: source.sidebar.tree.scrollTop, sections: source.sidebar.sections.scrollTop, revealsSelection: true)
     }
@@ -608,8 +607,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             locationsExpanded: locationsExpanded, viewSizes: savedViewSizes(pane),
             filterMode: pane.content.folderFilterMode, groupBy: pane.groupBy, searchGroupBy: pane.searchGroupBy,
             groupReversed: pane.groupReversed, searchGroupReversed: pane.searchGroupReversed,
-            viewer: savedViewer(of: pane).flatMap { $0.mode == .inPlace ? $0 : nil }, filters: pane.content.keptFilters,
-            treeRootFixed: sidebar.treeRootFixed, treePins: sidebar.treePins)
+            viewer: savedViewer(of: pane).flatMap { $0.mode == .inPlace ? $0 : nil }, filters: pane.content.keptFilters)
     }
 
     /// The sizes a pane is saved with: its own, or for one not shown yet the app's as they are now, so a workspace
@@ -638,8 +636,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             includeHidden: includeHidden, foldersFirst: foldersFirst, favoritesExpanded: favoritesExpanded,
             locationsExpanded: locationsExpanded, viewSizes: activePane.viewSizes, groupBy: activePane.groupBy,
             searchGroupBy: activePane.searchGroupBy, groupReversed: activePane.groupReversed,
-            searchGroupReversed: activePane.searchGroupReversed, treeRootFixed: sidebar.treeRootFixed,
-            treePins: sidebar.treePins)
+            searchGroupReversed: activePane.searchGroupReversed)
     }
 
     /// The view on screen: search results have one of their own (`shownViewMode`).
@@ -717,7 +714,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         snapshot.groupReversed = first.groupReversed
         snapshot.searchGroupReversed = first.searchGroupReversed
         snapshot.viewer = savedViewer(of: first).flatMap { $0.mode == .inPlace ? $0 : nil }
-        snapshot.treeRootFixed = sidebar.treeRootFixed
         snapshot.treeTidy = sidebar.treeTidy
         if panes.count > 1 {
             let second = panes[1]
@@ -2353,7 +2349,7 @@ extension MainWindowController: ExplorerWindowHandle {
                 focusedPane: focusedPane, lastFocusedPane: lastFocusedPane,
                 selectedContentFolder: selectedContentFolder, currentPath: shownFolderPath)
             {
-                sidebar.rootTree(at: target, fixes: true)
+                sidebar.rootTree(at: target)
             }
         case .toggleFavorite:
             if let target = favoriteTargetPath { sidebar.toggleFavorite(target) }
@@ -2403,10 +2399,9 @@ extension MainWindowController: ExplorerWindowHandle {
         case .toggleFolderTree: updatePanels { $0.folderTreeOpen.toggle() }
         case .toggleInfoPanel: toggleInfoPanel()
         case .toggleInfoRow: updatePanels { $0.detailRowOpen.toggle() }
-        case .toggleTreeReturnsHome, .toggleTreeFolding, .toggleTreeShortening, .toggleTreePinnedParents,
+        case .toggleTreeFolding, .toggleTreeShortening, .toggleTreePinnedParents,
             .toggleTreeBackButton, .toggleTreeScrollMarks, .toggleTreeSingleClickExpand:
             if let option = FolderTreeOption(command: command) { sidebar.toggleOption(option) }
-        case .letTreeReturnHome: sidebar.letTreeReturnHome()
         case .focusContentPane: content.focusList()
         case .renameSelection: renameSelected()
         case .editSelection:
@@ -2604,7 +2599,6 @@ extension MainWindowController: ExplorerWindowContext {
         context.previewsShown = shownViewMode.isPreviews
         context.previewCaptionsShown = content.previewLook.caption != .none
         context.paneShowsFile = activePane.viewer != nil
-        context.treeRootHeld = sidebar.treeRootHeld
         context.fileShownCanGoToTrash = fileInPlaceToTrash != nil
         context.fileShownCanOpen = fileInPlaceToOpen != nil
         context.fileShownHasKeyboard = activePane.viewer?.hasKeyboard == true

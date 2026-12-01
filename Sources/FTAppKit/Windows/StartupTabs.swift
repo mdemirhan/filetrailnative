@@ -32,10 +32,6 @@ public struct StartupTab: Equatable, Sendable {
     public var viewer: ViewerPreference? = nil
     /// Its first pane's filter bar and what is chosen in it.
     public var filters: PaneFilters? = nil
-    /// Its tree's top was set by Use as Tree Root.
-    public var treeRootFixed = false
-    /// The folders pinned in its tree.
-    public var treePins: [String] = []
 
     /// The tab as it is saved between launches.
     public var openTab: OpenTabPreference {
@@ -46,8 +42,7 @@ public struct StartupTab: Equatable, Sendable {
             favoritesExpanded: favoritesExpanded, locationsExpanded: locationsExpanded, secondPane: secondPane,
             activePane: activePane, paneSplit: paneSplit, viewSizes: viewSizes, filterMode: filterMode,
             groupBy: groupBy, searchGroupBy: searchGroupBy, groupReversed: groupReversed,
-            searchGroupReversed: searchGroupReversed, viewer: viewer, filters: filters, treeRootFixed: treeRootFixed,
-            treePins: treePins)
+            searchGroupReversed: searchGroupReversed, viewer: viewer, filters: filters)
     }
 }
 
@@ -87,10 +82,6 @@ public enum StartupTabs {
         start.searchGroupReversed = tab.searchGroupReversed == true
         start.viewer = tab.viewer
         start.filters = tab.filters
-        start.treePins = tab.treePins ?? []
-        // A top fixed by hand stays fixed where the tab starts in it.
-        start.treeRootFixed =
-            tab.treeRootFixed == true && tab.treeRootPath.map { DiskPath($0) == DiskPath(start.rootPath) } == true
         return start
     }
 

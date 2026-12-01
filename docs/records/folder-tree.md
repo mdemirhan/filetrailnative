@@ -4,6 +4,17 @@ Built (2026-12-01), and kept for the record: the decisions are in [decisions/win
 The mocks it was decided with were removed once it was built.
 Where the building changed the design after the owner tried it, this plan says so where it does ("As built", "As first planned").
 
+**Changed after the owner used it (2026-12-02).** What follows is the plan as first built; these changes replace the parts of it they name, and the decision has them:
+
+- **Return to Home Automatically is gone**, with everything that was only for it: the look-around and fixed roots, the pin beside a fixed root's name, Let the Tree Return to Home, ↑ in the bar, and a tab's saved fixed root. It moved the whole tree by itself, often under the click that opened a folder. The root moves as before the options; Use as Tree Root lasts until a folder outside it opens.
+- **The pin that kept a folder from folding is gone**, and a tab's saved pins with it: more clutter than it was worth.
+- **The bar** is the status bar's height, its line one with the status bar's; its root pop-up lists the places in Locations and opens each as Locations does, then Use "…" as Tree Root; Fold Folders You've Left and Shorten Long Folders have buttons in it.
+- **Home kept as a favorite roots the tree at Home**, as Home in Locations does; other favorites don't move the root.
+- **Folding**: a folder that would keep no way back in (no trail, nothing open inside) doesn't fold; a folded row keeps its trail when its folder is opened; its chevron is doubled.
+- **Shortening**: the home folder lists everything; folders open in a long folder stretch its run, as pins did.
+- **The button back** sits at the tree's right edge; **the room kept under a clicked row** is two rows at most; **the scroll bar's marks** are larger; **type to select** looks from the selected row down.
+- **Favorites and Locations in their own section** are drawn as in the tree.
+
 ## The problem
 
 Opening a folder outside Home, Applications most often, roots the tree at the startup disk, and opening folders in Home afterwards keeps it there:

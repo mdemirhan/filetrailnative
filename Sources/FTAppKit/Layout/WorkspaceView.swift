@@ -154,6 +154,7 @@ final class WorkspaceView: NSView {
             }
         }
         treeResizer.isSidebarEdge = true
+        treeResizer.footLineHeight = PathBarRowView.height
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }

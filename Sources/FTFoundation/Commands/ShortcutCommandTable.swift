@@ -209,14 +209,12 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case toggleFolderTree
     case toggleInfoPanel
     case toggleInfoRow
-    case toggleTreeReturnsHome
     case toggleTreeFolding
     case toggleTreeShortening
     case toggleTreePinnedParents
     case toggleTreeBackButton
     case toggleTreeScrollMarks
     case toggleTreeSingleClickExpand
-    case letTreeReturnHome
     case customizeToolbar
     case showCommandPalette
     case openHelp
@@ -766,9 +764,6 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .toggleInfoRow, label: "Info Row", group: .view, defaults: ["Cmd+Shift+I"], menuPath: "View > Info Row"),
         ShortcutCommandDefinition(
-            id: .toggleTreeReturnsHome, label: "Return to Home Automatically", group: .view, defaults: [],
-            menuPath: "View > Folder Tree > Return to Home Automatically"),
-        ShortcutCommandDefinition(
             id: .toggleTreeFolding, label: "Fold Folders You’ve Left", group: .view, defaults: [],
             menuPath: "View > Folder Tree > Fold Folders You’ve Left"),
         ShortcutCommandDefinition(
@@ -786,9 +781,6 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .toggleTreeSingleClickExpand, label: "Expand Folders with a Single Click", group: .view, defaults: [],
             menuPath: "View > Folder Tree > Expand Folders with a Single Click"),
-        ShortcutCommandDefinition(
-            id: .letTreeReturnHome, label: "Let the Tree Return to Home", group: .view, defaults: [],
-            menuPath: "View > Folder Tree > Let the Tree Return to Home"),
         ShortcutCommandDefinition(
             id: .customizeToolbar, label: "Customize Toolbar…", group: .view, defaults: [],
             menuPath: "View > Customize Toolbar…"),

@@ -313,7 +313,7 @@
                 guard let sidebar = currentController?.sidebarController else {
                     return Outcome(.failed, "no folder tree")
                 }
-                sidebar.rootTree(at: path, fixes: true)
+                sidebar.rootTree(at: path)
                 try? await Task.sleep(for: .milliseconds(300))
                 return Outcome(.ok)
             case .windowShot(let name):
@@ -385,7 +385,7 @@
                 }
                 let model = sidebar.model
                 let presentation = model.treePresentation
-                var lines = ["root \(model.rootPath)\(model.rootFixed ? " (fixed)" : "")"]
+                var lines = ["root \(model.rootPath)"]
                 for id in presentation.visibleItemIDs {
                     guard let item = presentation.items[id], item.kind == .filesystem || item.kind == .more else {
                         continue
@@ -396,7 +396,7 @@
                         ? "…" : item.folded ? "⊟" : item.expanded ? "▾" : (item.canExpand ? "▸" : " ")
                     let trail = item.trail.map { " › " + $0.joined(separator: " › ") } ?? ""
                     let selected = model.currentItemID == id ? " *" : ""
-                    lines.append("\(indent)\(mark) \(item.label)\(trail)\(item.pinned ? " 📌" : "")\(selected)")
+                    lines.append("\(indent)\(mark) \(item.label)\(trail)\(selected)")
                 }
                 return Outcome(.ok, lines.joined(separator: "\n"))
             case .pointerOffTree:

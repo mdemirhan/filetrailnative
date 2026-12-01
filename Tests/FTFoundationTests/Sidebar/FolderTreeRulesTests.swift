@@ -1,4 +1,4 @@
-// The folder tree's options: where its top goes back to, how the options are read, and the keys on its new rows
+// The folder tree's options: how they are read, and the keys on its new rows
 import FTFoundation
 import Foundation
 import Testing
@@ -6,36 +6,10 @@ import Testing
 struct FolderTreeRulesTests {
     private static let home = "/Users/demo"
 
-    // MARK: Return to Home Automatically
-
-    @Test func aTreeAboveHomeGoesBackForAFolderInHome() {
-        #expect(TreePaths.returnsHome(opening: "/Users/demo/Documents", rootPath: "/", homePath: Self.home))
-        #expect(TreePaths.returnsHome(opening: "/Users/demo", rootPath: "/Users", homePath: Self.home))
-    }
-
-    @Test func nothingMovesForAFolderOutsideHomeOrATreeAtOrBelowHome() {
-        // Outside Home: the tree stays where it is.
-        #expect(!TreePaths.returnsHome(opening: "/Applications", rootPath: "/", homePath: Self.home))
-        #expect(!TreePaths.returnsHome(opening: "/Users/other", rootPath: "/Users", homePath: Self.home))
-        // Already at Home, or below it (a root set by hand inside Home).
-        #expect(!TreePaths.returnsHome(opening: "/Users/demo/src", rootPath: Self.home, homePath: Self.home))
-        #expect(!TreePaths.returnsHome(opening: "/Users/demo/src/a", rootPath: "/Users/demo/src", homePath: Self.home))
-        // A tree on another disk holds no Home.
-        #expect(!TreePaths.returnsHome(opening: "/Users/demo/a", rootPath: "/Volumes/Backup", homePath: Self.home))
-        // No home, or no tree yet.
-        #expect(!TreePaths.returnsHome(opening: "/Users/demo/a", rootPath: "/", homePath: ""))
-        #expect(!TreePaths.returnsHome(opening: "/Users/demo/a", rootPath: "", homePath: Self.home))
-    }
-
-    @Test func aFolderWhoseNameOnlyStartsLikeHomeIsNotInHome() {
-        #expect(!TreePaths.returnsHome(opening: "/Users/demo2/a", rootPath: "/", homePath: Self.home))
-    }
-
     // MARK: The options as saved
 
     @Test func theDefaultsAreThoseDecided() {
         let options = FolderTreeOptions.defaults
-        #expect(!options.returnsHome)
         #expect(!options.foldsLeftFolders)
         #expect(!options.shortensLongFolders)
         #expect(options.pinsParents)
@@ -46,9 +20,10 @@ struct FolderTreeRulesTests {
     }
 
     @Test func aSavedRecordKeepsWhatItHasAndTheRestIsTheDefault() throws {
-        let node = try JSONNode.parse(Data(#"{"returnsHome": true, "pinsParents": false, "marksScrollBar": 3}"#.utf8))
+        let node = try JSONNode.parse(
+            Data(#"{"foldsLeftFolders": true, "pinsParents": false, "marksScrollBar": 3}"#.utf8))
         let options = FolderTreeOptions.sanitize(node)
-        #expect(options.returnsHome)
+        #expect(options.foldsLeftFolders)
         #expect(!options.pinsParents)
         // A value of another type is the default.
         #expect(!options.marksScrollBar)
@@ -154,42 +129,23 @@ struct FolderTreeRulesTests {
         #expect(SidebarKeyboard.decide(.right, context) == .select(.filesystem("\(Self.home)/src"), subview: nil))
     }
 
+    /// Typing looks from the selected row down, then round from the top: the nearest match first. A first letter goes
+    /// on past the selected row; a longer name stays on it while it matches.
+    @Test func typingLooksFromTheSelectedRowDown() {
+        let tree = Self.folderTree()
+        let docs = TreeItemID.filesystem("\(Self.home)/docs")
+        let fromSrc = Self.context(
+            tree.ids, items: tree.items, nodes: tree.nodes, selected: .filesystem("\(Self.home)/src"))
+        #expect(SidebarKeyboard.typeaheadMatch("d", fromSrc) == docs)
+        let fromDocs = Self.context(tree.ids, items: tree.items, nodes: tree.nodes, selected: docs)
+        #expect(SidebarKeyboard.typeaheadMatch("d", fromDocs) == .filesystem(Self.home))
+        #expect(SidebarKeyboard.typeaheadMatch("do", fromDocs) == docs)
+    }
+
     @Test func typingNeverLandsOnAMoreRow() {
         let tree = Self.folderTree()
         let context = Self.context(tree.ids, items: tree.items, nodes: tree.nodes, selected: .filesystem(Self.home))
         #expect(SidebarKeyboard.typeaheadMatch("1", context) == nil)
         #expect(SidebarKeyboard.typeaheadMatch("do", context) == .filesystem("\(Self.home)/docs"))
-    }
-
-    // MARK: A tab's tree as saved
-
-    @Test func aSavedTabKeepsItsFixedTopAndPins() throws {
-        let tab = OpenTabPreference(
-            path: "/Users/demo/src", treeRootPath: "/Users/demo/src", favoritePath: nil, viewMode: .list,
-            searchViewMode: .details, sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true,
-            favoritesExpanded: true, locationsExpanded: true, treeRootFixed: true,
-            treePins: ["/Users/demo/src/app"])
-        let encoded = try JSONEncoder().encode(tab)
-        let object = try #require(try JSONNode.parse(encoded).object)
-        #expect(object["treeRootFixed"]?.bool == true)
-        #expect(object["treePins"]?.array?.compactMap(\.string) == ["/Users/demo/src/app"])
-        // A tab that fixed nothing and pinned nothing writes neither.
-        let plain = OpenTabPreference(
-            path: "/a", treeRootPath: "/a", favoritePath: nil, viewMode: .list, searchViewMode: .details, sortBy: .name,
-            sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: true,
-            locationsExpanded: true)
-        let plainObject = try #require(try JSONNode.parse(try JSONEncoder().encode(plain)).object)
-        #expect(plainObject["treeRootFixed"] == nil || plainObject["treeRootFixed"] == .null)
-        #expect(plainObject["treePins"] == nil || plainObject["treePins"] == .null)
-    }
-
-    @Test func aPinnedFolderIsRespelledWithTheTab() {
-        let tab = OpenTabPreference(
-            path: "/Users/demo/caf\u{E9}", treeRootPath: "/Users/demo", favoritePath: nil, viewMode: .list,
-            searchViewMode: .details, sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true,
-            favoritesExpanded: true, locationsExpanded: true, treePins: ["/Users/demo/caf\u{E9}"])
-        let respelled = SavedSpellings.tab(
-            tab, from: DiskPath("/Users/demo/caf\u{E9}"), to: DiskPath("/Users/demo/cafe\u{301}"))
-        #expect(respelled?.treePins.map { $0.map(DiskPath.init) } == [DiskPath("/Users/demo/cafe\u{301}")])
     }
 }

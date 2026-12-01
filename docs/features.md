@@ -19,7 +19,7 @@ How to do each thing is in the app's own Help, which also lists every shortcut, 
 ## Getting around
 
 - **A folder tree** beside the files: open a folder's arrow to look inside without leaving, or make one folder the top of the tree while you work inside it. ⇧⌘H goes back to Home.
-- **The folder tree's options**, in a bar at its foot, View ▸ Folder Tree and the toolbar, each on or off on its own: the tree can go back to Home by itself after a trip outside it, fold the folders you've left into one row with a shortcut to where you were, shorten folders of many subfolders to the ones near your path, keep the parent folders at the top as you scroll, point back to your folder when it's out of sight, mark it on the scroll bar, and expand a folder with a single click.
+- **The folder tree's options**, in a bar at its foot, View ▸ Folder Tree and the toolbar, each on or off on its own: the tree can fold the folders you've left into one row with a shortcut to where you were, shorten folders of many subfolders to the ones near your path, keep the parent folders at the top as you scroll, point back to your folder when it's out of sight, mark it on the scroll bar, and expand a folder with a single click.
   The folder you click stays under the pointer.
 - **Favorites** above the tree, with an icon of your choice for each, in the order you drag them to.
 - **Locations**: Home, Macintosh HD, other disks and disk images with an Eject button, servers, and the Trash.

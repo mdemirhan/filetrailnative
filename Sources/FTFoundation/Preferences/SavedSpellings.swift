@@ -96,7 +96,6 @@ public enum SavedSpellings {
         next.treeRootPath = respelled(tab.treeRootPath)
         next.favoritePath = respelled(tab.favoritePath)
         if tab.secondPane != nil { next.secondPane?.path = respelled(tab.secondPane?.path) }
-        if let pins = tab.treePins { next.treePins = pins.map { respelled($0) ?? $0 } }
         return changed ? next : nil
     }
 

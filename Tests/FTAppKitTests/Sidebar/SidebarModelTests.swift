@@ -476,10 +476,11 @@ struct SidebarModelTests {
     @Test @MainActor func typingBuildsAPrefixForASecondAndSelectsTheFirstMatch() async {
         let rig = Rig()
         await rig.model.folderOpened("/Users/demo", .other)
+        // From the selected row down: Home's own Documents before the favorites above it.
         rig.model.type("d")
-        #expect(rig.model.selected == .favorite("/Users/demo/Desktop"))
+        #expect(rig.model.selected == .filesystem("/Users/demo/Documents"))
         rig.model.type("o")
-        #expect(rig.model.selected == .favorite("/Users/demo/Documents"))
+        #expect(rig.model.selected == .filesystem("/Users/demo/Documents"))
         #expect(rig.model.typeaheadQuery == "do")
         // The prefix is forgotten 1000 ms after the last key.
         rig.advance(999)

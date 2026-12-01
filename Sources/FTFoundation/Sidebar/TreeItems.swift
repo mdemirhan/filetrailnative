@@ -229,8 +229,6 @@ public struct TreePresentationItem: Equatable, Sendable {
     public var folded = false
     /// A folded row's trail: the names from the folder down to the one last opened inside it.
     public var trail: [String]?
-    /// A pinned folder: it never folds.
-    public var pinned = false
     /// A "N more" row: how many folders it stands for.
     public var moreCount = 0
 

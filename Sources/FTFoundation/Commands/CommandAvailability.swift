@@ -122,9 +122,6 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     /// The active pane shows a file in place of its folder (Open in Viewer): what acts on the folder or its items
     /// waits, as neither is on screen.
     public var paneShowsFile = false
-    /// The folder tree's root was set by Use as Tree Root and Return to Home Automatically is on: View ▸ Folder Tree ▸
-    /// Let the Tree Return to Home can let it go.
-    public var treeRootHeld = false
     /// The file shown in place of the folder is there to move to the Trash: Move to Trash acts on it (on Compare's
     /// candidate in Compare), and the viewer goes on to the next file.
     public var fileShownCanGoToTrash = false
@@ -722,8 +719,6 @@ public enum CommandAvailability {
         // A preview view's background: of the view on screen, or of the one a file shown borrows it from.
         case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
             return (context.previewsShown ?? true) || context.paneShowsFile
-        case .letTreeReturnHome:
-            return context.treeRootHeld
         default:
             return true
         }

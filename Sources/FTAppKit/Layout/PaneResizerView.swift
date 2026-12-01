@@ -19,6 +19,11 @@ final class PaneResizerView: NSView {
     var isSidebarEdge = false {
         didSet { needsDisplay = true }
     }
+    /// The sidebar's edge carries the line along the window's foot across its gutter, this far above the foot, so the
+    /// line atop the folder tree's bar and the status bar's are one line.
+    var footLineHeight: Double? {
+        didSet { needsDisplay = true }
+    }
     private var hovered = false {
         didSet { needsDisplay = true }
     }
@@ -94,6 +99,10 @@ final class PaneResizerView: NSView {
         let palette = ChromeColors.palette(for: self)
         let half = bounds.width / 2
         if isSidebarEdge {
+            if let footLineHeight {
+                ChromeColors.color(palette.border).setFill()
+                NSRect(x: 0, y: bounds.height - footLineHeight, width: bounds.width, height: 1).fill()
+            }
             guard hovered else { return }
             ChromeColors.color(ChromeColors.accent(for: self).border).setFill()
             NSRect(x: bounds.maxX - 1, y: 0, width: 1, height: bounds.height).fill()

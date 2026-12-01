@@ -3,8 +3,6 @@ import Foundation
 /// How the folder tree behaves: the app's, the same in every window and tab (View ▸ Folder Tree, and the options bar at
 /// the foot of the tree). Each option is on or off on its own; none needs another.
 public struct FolderTreeOptions: Codable, Equatable, Sendable {
-    /// After a trip outside the home folder, the tree goes back to Home when a folder in Home is opened again.
-    public var returnsHome = false
     /// Open folders not used for two moves fold into one row that keeps what was open inside them.
     public var foldsLeftFolders = false
     /// A long folder the path goes through shows the folders near the path, the rest behind "N more".
@@ -19,10 +17,9 @@ public struct FolderTreeOptions: Codable, Equatable, Sendable {
     public static let defaults = FolderTreeOptions()
 
     public init(
-        returnsHome: Bool = false, foldsLeftFolders: Bool = false, shortensLongFolders: Bool = false,
+        foldsLeftFolders: Bool = false, shortensLongFolders: Bool = false,
         pinsParents: Bool = true, showsBackButton: Bool = true, marksScrollBar: Bool = false
     ) {
-        self.returnsHome = returnsHome
         self.foldsLeftFolders = foldsLeftFolders
         self.shortensLongFolders = shortensLongFolders
         self.pinsParents = pinsParents
@@ -38,7 +35,6 @@ public struct FolderTreeOptions: Codable, Equatable, Sendable {
         }
         let defaults = Self.defaults
         self.init(
-            returnsHome: flag(.returnsHome, defaults.returnsHome),
             foldsLeftFolders: flag(.foldsLeftFolders, defaults.foldsLeftFolders),
             shortensLongFolders: flag(.shortensLongFolders, defaults.shortensLongFolders),
             pinsParents: flag(.pinsParents, defaults.pinsParents),
@@ -52,7 +48,6 @@ public struct FolderTreeOptions: Codable, Equatable, Sendable {
         func flag(_ key: String, _ fallback: Bool) -> Bool { record[key]?.bool ?? fallback }
         let defaults = Self.defaults
         return FolderTreeOptions(
-            returnsHome: flag("returnsHome", defaults.returnsHome),
             foldsLeftFolders: flag("foldsLeftFolders", defaults.foldsLeftFolders),
             shortensLongFolders: flag("shortensLongFolders", defaults.shortensLongFolders),
             pinsParents: flag("pinsParents", defaults.pinsParents),
@@ -63,12 +58,11 @@ public struct FolderTreeOptions: Codable, Equatable, Sendable {
 
 /// One of the folder tree's options, as the bar, the View menu and Help name it.
 public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
-    case returnsHome, foldsLeftFolders, shortensLongFolders, pinsParents, showsBackButton, marksScrollBar
+    case foldsLeftFolders, shortensLongFolders, pinsParents, showsBackButton, marksScrollBar
     case singleClickExpands
 
     /// The groups the options are listed in, in order, each with its options.
     public static let groups: [(title: String, options: [FolderTreeOption])] = [
-        ("Tree Root", [.returnsHome]),
         ("Keep the Tree Short", [.foldsLeftFolders, .shortensLongFolders]),
         ("Show Where You Are", [.pinsParents, .showsBackButton, .marksScrollBar]),
         ("Clicking a Folder", [.singleClickExpands]),
@@ -76,7 +70,6 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
 
     public var title: String {
         switch self {
-        case .returnsHome: "Return to Home Automatically"
         case .foldsLeftFolders: "Fold Folders You’ve Left"
         case .shortensLongFolders: "Shorten Long Folders"
         case .pinsParents: "Pin Parent Folders While Scrolling"
@@ -89,9 +82,6 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
     /// What it does, as its tooltip and the line under its name in the options bar's panel say it.
     public var summary: String {
         switch self {
-        case .returnsHome:
-            "After you open a folder outside your home folder, the tree goes back to Home as soon as you open a folder "
-                + "in Home again."
         case .foldsLeftFolders:
             "Open folders you haven’t used for two moves fold into one row, with a shortcut to where you last "
                 + "were. Click to bring them back."
@@ -113,7 +103,6 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
     /// The command that turns it on or off.
     public var command: AppCommand {
         switch self {
-        case .returnsHome: .toggleTreeReturnsHome
         case .foldsLeftFolders: .toggleTreeFolding
         case .shortensLongFolders: .toggleTreeShortening
         case .pinsParents: .toggleTreePinnedParents
@@ -131,7 +120,6 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
     /// Whether it is on in `options`, with single-click expand as `singleClick` says.
     public func isOn(in options: FolderTreeOptions, singleClick: Bool) -> Bool {
         switch self {
-        case .returnsHome: options.returnsHome
         case .foldsLeftFolders: options.foldsLeftFolders
         case .shortensLongFolders: options.shortensLongFolders
         case .pinsParents: options.pinsParents
@@ -144,7 +132,6 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
     /// `options` with this one turned on or off; single-click expand is a preference of its own.
     public func set(_ on: Bool, in options: inout FolderTreeOptions) {
         switch self {
-        case .returnsHome: options.returnsHome = on
         case .foldsLeftFolders: options.foldsLeftFolders = on
         case .shortensLongFolders: options.shortensLongFolders = on
         case .pinsParents: options.pinsParents = on

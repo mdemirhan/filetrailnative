@@ -67,9 +67,9 @@ private final class TreeRig {
 }
 
 struct SidebarTreeOptionsTests {
-    // MARK: Return to Home Automatically
+    // MARK: The tree's top
 
-    @Test @MainActor func offATripOutsideHomeLeavesTheTreeAtTheDisk() async {
+    @Test @MainActor func aTripOutsideHomeLeavesTheTreeAtTheDisk() async {
         let rig = TreeRig()
         await rig.go(TreeRig.path("src"))
         #expect(rig.model.rootPath == TreeRig.home)
@@ -79,90 +79,43 @@ struct SidebarTreeOptionsTests {
         #expect(rig.model.rootPath == "/")
     }
 
-    @Test @MainActor func onTheTreeGoesBackHomeAtOnceWithItsFoldersAsLeft() async {
-        let rig = TreeRig(options: FolderTreeOptions(returnsHome: true))
-        await rig.go(TreeRig.path("src/app"))
+    @Test @MainActor func homeInLocationsRootsTheTreeAtHome() async {
+        let rig = TreeRig()
+        await rig.go("/Applications")
+        await rig.go(TreeRig.home, SidebarOpen(origin: .location(.location(TreeRig.home))))
+        #expect(rig.model.rootPath == TreeRig.home)
+    }
+
+    /// The home folder kept as a favorite roots the tree at Home as Home in Locations does; another favorite doesn't
+    /// move the tree's top.
+    @Test @MainActor func homeAsAFavoriteRootsTheTreeAtHome() async {
+        let rig = TreeRig()
+        await rig.go("/Applications")
+        await rig.go(TreeRig.path("src"), SidebarOpen(origin: .favorite(.favorite(TreeRig.path("src")))))
+        #expect(rig.model.rootPath == "/")
+        await rig.go(TreeRig.home, SidebarOpen(origin: .favorite(.favorite(TreeRig.home))))
+        #expect(rig.model.rootPath == TreeRig.home)
+    }
+
+    @Test @MainActor func useAsTreeRootLastsUntilAFolderOutsideItOpens() async {
+        let rig = TreeRig()
+        await rig.go("/Users", SidebarOpen(origin: .other, rerootTree: true))
+        #expect(rig.model.rootPath == "/Users")
+        await rig.go(TreeRig.path("src"))
+        #expect(rig.model.rootPath == "/Users")
         await rig.go("/Applications")
         #expect(rig.model.rootPath == "/")
-        await rig.go(TreeRig.path("Documents"))
-        #expect(rig.model.rootPath == TreeRig.home)
-        #expect(rig.rows.contains("fs:\(TreeRig.path("src/app"))"))
-    }
-
-    @Test @MainActor func homeInLocationsRootsTheTreeAtHomeOnOrOff() async {
-        for returns in [false, true] {
-            let rig = TreeRig(options: FolderTreeOptions(returnsHome: returns))
-            await rig.go("/Applications")
-            await rig.go(TreeRig.home, SidebarOpen(origin: .location(.location(TreeRig.home))))
-            #expect(rig.model.rootPath == TreeRig.home)
-        }
-    }
-
-    @Test @MainActor func useAsTreeRootFixesTheTopUntilAFolderOutsideItOpens() async {
-        let rig = TreeRig(options: FolderTreeOptions(returnsHome: true))
-        await rig.go("/Users", SidebarOpen(origin: .other, rerootTree: true, fixesRoot: true))
-        #expect(rig.model.rootPath == "/Users")
-        #expect(rig.model.treeRootHeld)
-        await rig.go(TreeRig.path("src"))
-        #expect(rig.model.rootPath == "/Users")
-        // A folder outside the fixed top moves it, and lets it go.
-        await rig.go("/Applications")
-        #expect(rig.model.rootPath == "/")
-        #expect(!rig.model.rootFixed)
-        await rig.go(TreeRig.path("src"))
-        #expect(rig.model.rootPath == TreeRig.home)
-    }
-
-    @Test @MainActor func letTheTreeReturnHomeTakesItHomeAtOnceWhenTheFolderIsInHome() async {
-        let rig = TreeRig(options: FolderTreeOptions(returnsHome: true))
-        await rig.go("/", SidebarOpen(origin: .other, rerootTree: true, fixesRoot: true))
+        // Nothing takes it back to Home by itself.
         await rig.go(TreeRig.path("src"))
         #expect(rig.model.rootPath == "/")
-        rig.model.letTreeReturnHome()
-        await rig.settle()
-        #expect(rig.model.rootPath == TreeRig.home)
-        #expect(!rig.model.treeRootHeld)
-    }
-
-    @Test @MainActor func letTheTreeReturnHomeFromAFixedTopInsideHome() async {
-        let rig = TreeRig(options: FolderTreeOptions(returnsHome: true))
-        await rig.go(TreeRig.path("src"), SidebarOpen(origin: .other, rerootTree: true, fixesRoot: true))
-        await rig.go(TreeRig.path("src/app"))
-        #expect(rig.model.rootPath == TreeRig.path("src"))
-        rig.model.letTreeReturnHome()
-        await rig.settle()
-        #expect(rig.model.rootPath == TreeRig.home)
-    }
-
-    @Test @MainActor func lookingAroundComesBackHomeAtTheNextFolderInHome() async {
-        let rig = TreeRig(options: FolderTreeOptions(returnsHome: true))
-        await rig.go(TreeRig.path("src"))
-        rig.model.rootOneHigher()
-        await rig.settle()
-        #expect(rig.model.rootPath == "/Users")
-        rig.model.rootOneHigher()
-        await rig.settle()
-        #expect(rig.model.rootPath == "/")
-        #expect(!rig.model.canRootOneHigher)
-        await rig.go(TreeRig.path("Documents"))
-        #expect(rig.model.rootPath == TreeRig.home)
     }
 
     @Test @MainActor func aPaneSwitchNeverMovesTheRoot() async {
-        let rig = TreeRig(options: FolderTreeOptions(returnsHome: true))
+        let rig = TreeRig()
         await rig.go("/Applications")
         await rig.model.activePaneChanged(to: TreeRig.path("src"))
         await rig.settle()
         #expect(rig.model.rootPath == "/")
-    }
-
-    @Test @MainActor func aTopSentHomeIsNoLongerFixed() async {
-        let rig = TreeRig(options: FolderTreeOptions(returnsHome: true))
-        await rig.go("/Users", SidebarOpen(origin: .other, rerootTree: true, fixesRoot: true))
-        #expect(rig.model.treeRootHeld)
-        // As when the disk it was on is ejected.
-        rig.model.initializeTree(TreeRig.home)
-        #expect(!rig.model.rootFixed)
     }
 
     /// A branch kept while the tree was rooted elsewhere is read again when it comes back into the tree.
@@ -178,24 +131,13 @@ struct SidebarTreeOptionsTests {
         #expect(rig.rows.contains("fs:\(TreeRig.path("src/new"))"))
     }
 
-    @Test @MainActor func pinsGoWithAFolderRenamed() async {
+    @Test @MainActor func whereYouWereInAFolderGoesWithItRenamed() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
         await rig.go(TreeRig.path("src/app"))
-        rig.model.setPinned(TreeRig.path("src/app"), true)
+        await rig.go(TreeRig.path("Documents"))
         let moves = [PathMove(from: TreeRig.path("src"), to: TreeRig.path("code"))]
         rig.model.followMoves { ExplorerTabs.followMovedPath($0, moves) }
-        #expect(rig.model.tidy.pinnedPaths == [TreeRig.path("code/app")])
-    }
-
-    @Test @MainActor func aLookAroundOutlastsTheFolderReadAgain() async {
-        let rig = TreeRig(options: FolderTreeOptions(returnsHome: true))
-        await rig.go(TreeRig.path("src"))
-        rig.model.rootOneHigher()
-        await rig.settle()
-        #expect(rig.model.rootPath == "/Users")
-        // Refresh, a sort change, the end of a write, the tab shown again: no move.
-        await rig.go(TreeRig.path("src"), rig.model.openReadingAgain(TreeRig.path("src")))
-        #expect(rig.model.rootPath == "/Users")
+        #expect(rig.model.tidy.lastInside(TreeRig.path("code")) == TreeRig.path("code/app"))
     }
 
     @Test @MainActor func homeInLocationsReadsItsKeptBranchesAgain() async {
@@ -252,8 +194,8 @@ struct SidebarTreeOptionsTests {
         await rig.select(.filesystem(TreeRig.path("src")))
         let src = rig.item(TreeRig.path("src"))
         #expect(src?.folded == true)
-        // Drawn closed, with no trail: it is the folder on screen.
-        #expect(src?.trail == nil)
+        // Its trail stays: opening the folder doesn't lose the way back to where you were in it.
+        #expect(src?.trail == ["app"])
         #expect(!rig.rows.contains("fs:\(TreeRig.path("src/app"))"))
         // A closed folder opened stays closed.
         await rig.select(.filesystem(TreeRig.path("Desktop")))
@@ -301,16 +243,11 @@ struct SidebarTreeOptionsTests {
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
     }
 
-    @Test @MainActor func aPinnedFolderNeverFoldsAndClosingAFoldedRowClosesIt() async {
+    @Test @MainActor func closingAFoldedRowClosesWhatItKept() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
         await rig.go(TreeRig.path("src/app"))
-        rig.model.setPinned(TreeRig.path("src"), true)
         await rig.go(TreeRig.path("Desktop"))
         await rig.go(TreeRig.path("Documents"))
-        #expect(rig.item(TreeRig.path("src"))?.folded == false)
-        #expect(rig.item(TreeRig.path("src"))?.pinned == true)
-        #expect(rig.model.tidy.pinnedPaths == [TreeRig.path("src")])
-        rig.model.setPinned(TreeRig.path("src"), false)
         #expect(rig.item(TreeRig.path("src"))?.folded == true)
         rig.model.close(TreeRig.path("src"))
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
@@ -369,11 +306,16 @@ struct SidebarTreeOptionsTests {
         #expect(shown == (8...12).map { "fs:\(TreeRig.path("big/\(TreeRig.long[$0 - 1])"))" })
     }
 
-    @Test @MainActor func aPinDoesNotStretchARunWhileFoldingIsOff() async {
+    /// A long folder clicked lists everything at once, as the folder on screen does, not after the pane has read it:
+    /// no "N more" shows in between.
+    @Test @MainActor func aLongFolderClickedListsEverythingBeforeThePaneHasReadIt() async {
         let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
-        rig.model.restoreTreeState(fixed: false, pins: [TreeRig.path("big/f01")])
         await rig.go(TreeRig.path("big/f10/deep"))
-        #expect(!rig.rows.contains("fs:\(TreeRig.path("big/f01"))"))
+        await rig.go(TreeRig.path("Desktop"))
+        #expect(rig.rows.contains { $0.hasPrefix("more:") })
+        rig.model.selectItem(.filesystem(TreeRig.path("big")))
+        #expect(rig.opened.last?.0 == TreeRig.path("big"))
+        #expect(!rig.rows.contains { $0.hasPrefix("more:") })
     }
 
     @Test @MainActor func moreShowsOnlyItsRunUntilTheFolderIsClosed() async {
@@ -436,18 +378,6 @@ struct SidebarTreeOptionsTests {
         await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
         #expect(rig.model.tidy.moves == before + 1)
     }
-
-    @Test @MainActor func aPinMadeWhileANameIsTypedStays() async {
-        let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
-        await rig.go(TreeRig.path("src/app"))
-        rig.model.type("d")
-        await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
-        rig.model.setPinned(TreeRig.path("src"), true)
-        await rig.go(TreeRig.path("Documents"))
-        #expect(rig.model.tidy.isPinned(TreeRig.path("src")))
-    }
-
-    // MARK: The keys
 
     @Test @MainActor func rightOpensAFoldedRowAndLeftClosesIt() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))

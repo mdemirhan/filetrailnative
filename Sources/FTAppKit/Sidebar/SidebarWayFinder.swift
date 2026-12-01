@@ -115,10 +115,12 @@ final class SidebarWayFinder {
         }
         if case .item(let state)? = list.row(at: index) { back.title = state.item.label }
         back.pointsUp = above
-        let size = back.fittingSize(maximumWidth: list.bounds.width - 32)
-        let x = ((list.bounds.width - list.scroll.gutter) - size.width) / 2
-        let y = above ? parentsHeight + 8 : list.bounds.height - size.height - 10
-        back.frame = NSRect(x: max(8, x), y: y, width: size.width, height: size.height)
+        // At the right edge, past where most names end, and never wider than half the tree: it covers as little of
+        // the rows under it as it can.
+        let right = list.bounds.width - list.scroll.gutter - 8
+        let size = back.fittingSize(maximumWidth: (list.bounds.width - list.scroll.gutter) / 2)
+        let y = above ? parentsHeight + 6 : list.bounds.height - size.height - 8
+        back.frame = NSRect(x: max(8, right - size.width), y: y, width: size.width, height: size.height)
         back.isHidden = false
     }
 
@@ -146,8 +148,9 @@ final class SidebarWayFinder {
             return
         }
         let inset = 4.0
+        let reach = SidebarScrollMarksView.reachLeft
         marks.frame = NSRect(
-            x: list.bounds.width - list.scroll.gutter, y: inset, width: list.scroll.gutter,
+            x: list.bounds.width - list.scroll.gutter - reach, y: inset, width: list.scroll.gutter + reach,
             height: max(0, list.bounds.height - 2 * inset))
         func place(_ id: TreeItemID?) -> SidebarScrollMarksView.Mark? {
             guard let id, let index = list.index(ofItem: id) else { return nil }
@@ -190,12 +193,6 @@ final class SidebarPinnedParentsView: NSView {
 
     func show(_ states: [SidebarRowState], rowHeight: Double) {
         self.rowHeight = rowHeight
-        // A press on a pinned row opens its folder, so it offers no pin to press.
-        let states = states.map { state in
-            var state = state
-            state.canPin = false
-            return state
-        }
         let changed = states != self.states
         self.states = states
         while cells.count < states.count {
@@ -248,7 +245,7 @@ final class SidebarPinnedParentsView: NSView {
     }
 }
 
-/// The button back to the folder on screen, floating at the edge of the tree its row is past.
+/// The button back to the folder on screen, floating at the right of the tree's edge its row is past.
 final class SidebarBackButton: SidebarPlainView {
     override func isAccessibilityElement() -> Bool { !isHidden }
     override func accessibilityRole() -> NSAccessibility.Role? { .button }
@@ -289,7 +286,7 @@ final class SidebarBackButton: SidebarPlainView {
 
     func fittingSize(maximumWidth: Double) -> NSSize {
         let width = 12 + 11 + 6 + SidebarText.width(title, font: font) + 14
-        return NSSize(width: min(ceil(width), max(60, maximumWidth)), height: 26)
+        return NSSize(width: min(ceil(width), max(60, maximumWidth)), height: 24)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -372,7 +369,9 @@ final class SidebarScrollMarksView: SidebarPlainView {
         didSet { if other != oldValue { needsDisplay = true } }
     }
     var onClick: ((TreeItemID) -> Void)?
-    static let markHeight = 3.0
+    static let markHeight = 5.0
+    /// How far the marks reach left of the scroll bar's gutter, so they are wide enough to see and to click.
+    static let reachLeft = 2.0
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -391,14 +390,14 @@ final class SidebarScrollMarksView: SidebarPlainView {
         let accent = ChromeColors.color(SidebarColors.theme(for: self).accent.solid)
         if let other {
             let shape = NSBezierPath(
-                roundedRect: rect(other, outlined: true).insetBy(dx: 0.6, dy: 0.6), xRadius: 1.5, yRadius: 1.5)
+                roundedRect: rect(other, outlined: true).insetBy(dx: 0.6, dy: 0.6), xRadius: 2, yRadius: 2)
             shape.lineWidth = 1.2
             accent.setStroke()
             shape.stroke()
         }
         if let current {
             accent.setFill()
-            NSBezierPath(roundedRect: rect(current, outlined: false), xRadius: 1.5, yRadius: 1.5).fill()
+            NSBezierPath(roundedRect: rect(current, outlined: false), xRadius: 2, yRadius: 2).fill()
         }
     }
 

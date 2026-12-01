@@ -276,8 +276,8 @@ extension ExplorerWindowlessTests {
 
         // MARK: Empty space
 
-        // A press off the rows lets go of the folder on screen: in the separate list's
-        // empty space and beside a header's button, and on the spacer at the top of the list favorites are rows of.
+        // A press off the rows lets go of the folder on screen: in the separate list's empty space and on the spacer at
+        // its top, and on the spacer at the top of the list favorites are rows of.
         @Test func aPressOffTheRowsClearsTheSelection() async throws {
             let opened = try await open()
             let (tab, controller) = (opened.tab, opened.controller)
@@ -299,13 +299,13 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.shownFolderPath.isEmpty })
 
             await onTheFavorite()
-            let header = try #require(
-                (0..<outline.numberOfRows).first {
-                    if case .header = list.row(at: $0) { return true }
-                    return false
-                })
-            let rect = outline.rect(ofRow: header)
-            try pressOutline(outline, at: NSPoint(x: rect.minX + 1, y: rect.midY))
+            list.scrollTop = 0
+            guard case .spacer? = list.row(at: 0) else {
+                Issue.record("the separate list starts with a spacer")
+                return
+            }
+            let top = outline.rect(ofRow: 0)
+            try pressOutline(outline, at: NSPoint(x: top.midX, y: top.midY))
             #expect(controller.model.selected == nil)
 
             await setPlacement(tab, "integrated", opened.harness)

@@ -46,22 +46,17 @@ extension HelpContent {
                         HelpRow(
                             label: "Options bar",
                             description:
-                                "The bar under the folder tree shows where the tree starts. Click it to start the tree at your home folder or the disk, or at the folder you are in; ↑ starts it one folder higher for a look around. The sliders button at its right lists the tree’s options, each with what it does; View > Folder Tree has them too, and so does the toolbar’s Folder Tree Options button, which Customize Toolbar adds."
-                        ),
-                        HelpRow(
-                            label: "Return to Home Automatically",
-                            description:
-                                "Opening a folder outside your home folder, such as Applications, starts the tree at the top of the disk. With this option, the tree goes back to your home folder as soon as you open a folder in it again, with its folders open as you left them. A root you set with Use as Tree Root stays: a pin beside its name in the bar says so, and Let the Tree Return to Home lets it go."
+                                "The bar under the folder tree shows where the tree starts. Click it for the places under Locations, which open just as they do there, or to make the folder you are in the top of the tree. The two buttons beside it turn Fold Folders You’ve Left and Shorten Long Folders on and off. The sliders button at its right lists all the tree’s options, each with what it does; View > Folder Tree has them too, and so does the toolbar’s Folder Tree Options button, which Customize Toolbar adds."
                         ),
                         HelpRow(
                             label: "Fold Folders You’ve Left",
                             description:
-                                "An open folder you haven’t been in for two moves (two folders opened elsewhere) folds into one row. Folded isn’t closed: open the row and every folder that was open inside it comes back. The grey trail after its name, such as › infra › k8s, is where you last were inside it; click it to go straight there. Opening a folder never opens or closes its own row: only its arrow, a double-click or → does. Folders above the one you are in, and the other pane’s, never fold; neither does a folder you pin with the pin that shows when you point at an open folder."
+                                "An open folder you haven’t been in for two moves (two folders opened elsewhere) folds into one row. Folded isn’t closed: open the row and every folder that was open inside it comes back. The grey trail after its name, such as › infra › k8s, is where you last were inside it; click it to go straight there. Opening a folder never opens or closes its own row: only its arrow, a double-click or → does, and a folded row keeps its trail when you open its folder. Folders above the one you are in, the other pane’s, and a folder with no folder open inside it never fold."
                         ),
                         HelpRow(
                             label: "Shorten Long Folders",
                             description:
-                                "In a folder with more than nine subfolders that you are passing through, the tree shows the two on each side of your way; the rest wait behind a “14 more” row above them and one below. Click one to show what it stands for, until you close that folder. The top of the tree, and the folder you are in, always show all of their subfolders. Typing a name in the tree also finds folders hidden this way, or inside folded rows."
+                                "In a folder with more than nine subfolders that you are passing through, the tree shows the two on each side of your way; the rest wait behind a “14 more” row above them and one below. Click one to show what it stands for, until you close that folder. Folders open inside it always show. The top of the tree, your home folder and the folder you are in always show all of their subfolders. Typing a name in the tree also finds folders hidden this way, or inside folded rows."
                         ),
                         HelpRow(
                             label: "Show where you are",
@@ -1152,9 +1147,6 @@ extension HelpContent {
         HelpShortcutItem(group: .search, .fixed("Esc"), "Close the results"),
         HelpShortcutItem(group: .views, .command(.toggleFolderTree), "Show or hide the folder tree"),
         HelpShortcutItem(
-            group: .views, .command(.toggleTreeReturnsHome),
-            "Take the folder tree back to Home when you open a folder in Home after a trip"),
-        HelpShortcutItem(
             group: .views, .command(.toggleTreeFolding),
             "Fold the open folders of the tree that you haven’t used for two moves"),
         HelpShortcutItem(
@@ -1172,9 +1164,6 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.toggleTreeSingleClickExpand),
             "Open or close a folder’s branch in the tree with the click that opens it"),
-        HelpShortcutItem(
-            group: .views, .command(.letTreeReturnHome),
-            "Let a tree root set with Use as Tree Root go back to Home again"),
         HelpShortcutItem(
             group: .views, .command(.toggleInfoPanel), "Show or hide the details of the selected item, at the right"),
         HelpShortcutItem(

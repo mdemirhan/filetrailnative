@@ -306,7 +306,7 @@ public enum ApplicationMenu {
             case .sidecarsFolded: state.sidecarMode == .fold
             case .toggleInfoPanel: state.infoPanelOpen
             case .toggleInfoRow: state.infoRowOpen
-            case .toggleTreeReturnsHome, .toggleTreeFolding, .toggleTreeShortening, .toggleTreePinnedParents,
+            case .toggleTreeFolding, .toggleTreeShortening, .toggleTreePinnedParents,
                 .toggleTreeBackButton, .toggleTreeScrollMarks, .toggleTreeSingleClickExpand:
                 FolderTreeOption(command: type)?.isOn(in: state.folderTree, singleClick: state.treeSingleClickExpand)
             case .toggleTwoPanes: state.twoPanesShown

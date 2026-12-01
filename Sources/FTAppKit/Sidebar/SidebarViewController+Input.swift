@@ -135,26 +135,9 @@ extension SidebarViewController {
         }
     }
 
-    func sidebarList(_ list: SidebarListView, pressHeader state: SidebarHeaderState) {
-        // A mouse press anywhere in a section counts as a press on empty space (the section's capture handler): the
-        // selection is cleared and the file list emptied, and the click then toggles the section.
-        model.setSubview(.favorites)
-        model.clearSelection()
-    }
-
-    func sidebarList(_ list: SidebarListView, toggleHeader state: SidebarHeaderState) {
-        if state.section == .favorites { model.toggleFavorites() } else { model.toggleLocations() }
-    }
-
     func sidebarList(_ list: SidebarListView, eject state: SidebarRowState) {
         guard let path = state.item.path, !state.ejecting else { return }
         eject(path)
-    }
-
-    func sidebarList(_ list: SidebarListView, pin state: SidebarRowState) {
-        guard let path = state.item.path else { return }
-        keepUnderPointer(state, in: list)
-        model.setPinned(path, !state.item.pinned)
     }
 
     func sidebarList(_ list: SidebarListView, showMore state: SidebarRowState) {

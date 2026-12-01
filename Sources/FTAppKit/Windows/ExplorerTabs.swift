@@ -77,9 +77,7 @@ public struct TabSnapshot: Equatable, Sendable {
     public var searchGroupReversed = false
     /// The file its first pane shows in place of its folder; the second pane's is with it.
     public var viewer: ViewerPreference?
-    /// Its tree's top was set by Use as Tree Root.
-    public var treeRootFixed = false
-    /// How its tree was used: what folds, the pins.
+    /// How its tree was used: what folds.
     public var treeTidy: TreeTidy?
 
     public init(
@@ -363,7 +361,6 @@ public enum ExplorerTabs {
         if rootGone || (secondIsActive ? secondGone : firstGone) {
             let active = secondIsActive ? left.secondPane?.pane.path ?? "" : left.currentPath
             left.treeRootPath = homePath
-            left.treeRootFixed = false
             left.selectedTreeItemID = active.isEmpty ? nil : "fs:\(active)"
             left.leftPaneSubview = .tree
         }
@@ -400,7 +397,7 @@ public enum ExplorerTabs {
     }
 
     /// `followMovedItems`: a background tab on a folder that was renamed or moved follows it, as a Finder window does,
-    /// in each of its panes, and its tree's pins and folds go with the folders. Its listing is read again, at the new
+    /// in each of its panes, and what its tree knows of how folders were used goes with them. Its listing is read again, at the new
     /// place, when it is shown.
     public static func followMovedItems(_ snapshot: TabSnapshot, _ moves: [PathMove]) -> TabSnapshot {
         let currentPath = followMovedPath(snapshot.currentPath, moves)

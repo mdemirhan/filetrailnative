@@ -530,9 +530,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         case .revealInTree:
             if let first = subject.paths.first { tab.sidebarController.revealFavoriteInTree(first) }
         case .rootTreeHere:
-            if let target = subject.targetPath ?? subject.paths.first {
-                tab.sidebarController.rootTree(at: target, fixes: true)
-            }
+            if let target = subject.targetPath ?? subject.paths.first { tab.sidebarController.rootTree(at: target) }
         case .openInNewTab, .openInNewWindow:
             if let target = subject.targetPath ?? subject.paths.first {
                 openFolder(target, subject: subject, inWindow: action == .openInNewWindow)

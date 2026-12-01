@@ -14,11 +14,7 @@ protocol SidebarListDelegate: AnyObject {
     /// The button went down on empty space (not a row, not a scrollbar).
     func sidebarList(_ list: SidebarListView, pressEmptySpaceIn subview: SidebarSubview)
     func sidebarList(_ list: SidebarListView, toggle state: SidebarRowState)
-    func sidebarList(_ list: SidebarListView, pressHeader state: SidebarHeaderState)
-    func sidebarList(_ list: SidebarListView, toggleHeader state: SidebarHeaderState)
     func sidebarList(_ list: SidebarListView, eject state: SidebarRowState)
-    /// The pin of an open folder's row was clicked.
-    func sidebarList(_ list: SidebarListView, pin state: SidebarRowState)
     /// The trail of a folded row was clicked.
     func sidebarList(_ list: SidebarListView, openTrail state: SidebarRowState)
     /// A "N more" row was pressed by an assistive app.
@@ -81,9 +77,7 @@ final class SidebarOutlineView: NSOutlineView {
     /// The list takes every press on a row itself; only a row's own buttons take theirs.
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let hit = super.hitTest(point) else { return nil }
-        if hit is SidebarChevronView || hit is SidebarEjectView || hit is SidebarHeaderButton || hit is SidebarTrailView
-            || hit is SidebarPinView
-        {
+        if hit is SidebarChevronView || hit is SidebarEjectView || hit is SidebarTrailView {
             return hit
         }
         return self
@@ -118,9 +112,6 @@ final class SidebarOutlineView: NSOutlineView {
         switch listRow {
         case .spacer:
             if !list.isInScrollbar(event) { list.delegate?.sidebarList(list, pressEmptySpaceIn: list.subview) }
-        case .header(let state):
-            // Beside the header's button: the button takes its own presses.
-            if !list.isInScrollbar(event) { list.delegate?.sidebarList(list, pressHeader: state) }
         case .item(let state):
             pressedRow = index
             dragStart = point
@@ -499,10 +490,6 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         switch row {
         case .spacer(_, let height):
             return height
-        case .header(let state):
-            let layout = SidebarLayout(density: state.density)
-            return (state.first ? layout.sectionHeaderFirstMarginTop : layout.sectionHeaderMarginTop)
-                + layout.sectionHeaderHeight
         case .item(let state):
             let layout = SidebarLayout(density: state.density)
             return layout.rowHeight
@@ -624,20 +611,6 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
                     made.identifier = id
                     return made
                 }()
-        case .header(let state):
-            let cell =
-                outlineView.makeView(withIdentifier: SidebarHeaderCell.identifier, owner: nil) as? SidebarHeaderCell
-                ?? SidebarHeaderCell()
-            cell.configure(state)
-            cell.onToggle = { [weak self, weak cell] in
-                guard let self, let state = cell?.state else { return }
-                self.delegate?.sidebarList(self, toggleHeader: state)
-            }
-            cell.onPress = { [weak self, weak cell] in
-                guard let self, let state = cell?.state else { return }
-                self.delegate?.sidebarList(self, pressHeader: state)
-            }
-            return cell
         case .item(let state):
             let cell =
                 outlineView.makeView(withIdentifier: SidebarItemCell.identifier, owner: nil) as? SidebarItemCell
@@ -649,10 +622,6 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             cell.onEject = { [weak self, weak cell] in
                 guard let self, let state = cell?.state else { return }
                 self.delegate?.sidebarList(self, eject: state)
-            }
-            cell.onPin = { [weak self, weak cell] in
-                guard let self, let state = cell?.state else { return }
-                self.delegate?.sidebarList(self, pin: state)
             }
             cell.onTrail = { [weak self, weak cell] in
                 guard let self, let state = cell?.state else { return }

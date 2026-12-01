@@ -1,17 +1,6 @@
 import AppKit
 import FTFoundation
 
-/// A section header of the separate layout: the button that opens and closes Favorites or Locations.
-struct SidebarHeaderState: Equatable {
-    enum Section { case favorites, locations }
-    var section: Section
-    var title: String
-    var expanded: Bool
-    /// The first header sits just below the toolbar's bottom edge, 2 under it.
-    var first: Bool
-    var density: SidebarDensity
-}
-
 /// How a row would take what is dragged over it.
 enum SidebarDropState: Equatable {
     case valid, invalid
@@ -48,8 +37,6 @@ struct SidebarRowState: Equatable {
     var clipboardMark: ClipboardMark? = nil
     /// The tab shows two panes and one of them, or both, shows this row's folder.
     var paneMark: SidebarPaneMark? = nil
-    /// An open folder's row while Fold Folders You've Left is on: its pin shows under the pointer, and stays while on.
-    var canPin = false
 
     var isFolder: Bool { item.kind == .filesystem }
 }
@@ -60,10 +47,9 @@ struct SidebarPaneMark: Equatable {
     var right: Bool
 }
 
-/// One row of a list: padding, a section header, or a row.
+/// One row of a list: padding, or a row.
 enum SidebarListRow: Equatable {
     case spacer(id: String, height: Double)
-    case header(SidebarHeaderState)
     case item(SidebarRowState)
 
     /// What tells the row from the others of its list, byte for byte: two folders whose paths differ only in how an
@@ -71,7 +57,6 @@ enum SidebarListRow: Equatable {
     var id: NameKeys.Exact {
         switch self {
         case .spacer(let id, _): NameKeys.Exact(id)
-        case .header(let state): NameKeys.Exact("header:\(state.section == .favorites ? "favorites" : "locations")")
         case .item(let state): NameKeys.Exact("\(state.subview.rawValue):\(state.item.id.rawValue)")
         }
     }

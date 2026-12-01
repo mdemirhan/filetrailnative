@@ -195,27 +195,31 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 
 The plan they were built from, with the reasons for each and what was dropped, is [records/folder-tree.md](../records/folder-tree.md).
 
-- **Seven options, each on or off on its own, the app's** (the owner, 2026-12-01): Return to Home Automatically, Fold Folders You've Left and Shorten Long Folders (off at first), Pin Parent Folders While Scrolling and Button Back to Your Folder (on), Mark Your Folder on the Scroll Bar (off) and Expand Folders with a Single Click (off, today's setting moved out of Settings).
+- **Six options, each on or off on its own, the app's** (the owner, 2026-12-01): Fold Folders You've Left and Shorten Long Folders (off at first), Pin Parent Folders While Scrolling and Button Back to Your Folder (on), Mark Your Folder on the Scroll Bar (off) and Expand Folders with a Single Click (off, today's setting moved out of Settings).
   Nothing that moves rows by itself is on until it's chosen.
-  They are the app's, not a window's or a tab's, as how the app answers a click is the same everywhere; what the tree shows stays the tab's: its root, whether it is fixed, its pins, its open and folded folders, kept as each tab and window is left.
-  The options are saved, and each tab's fixed root and pins with the tab; the open and folded folders aren't kept over a quit.
-- **They are in an options bar at the sidebar's foot, View ▸ Folder Tree, and a toolbar item**, Folder Tree Options, in Customize Toolbar only: the bar holds the root as a pop-up, ↑ and the options panel.
-- **Off, Return to Home Automatically is exactly the app before it**: the root moves only for a folder outside it, and Home in Locations and Go ▸ Home root it at Home.
-  On, a root above Home that wasn't fixed goes back to Home as soon as a folder in Home is opened, at once, its folders as they were left.
-  ↑ and the root pop-up's Home and Macintosh HD are a look around; Use as Tree Root fixes the root until a folder outside it opens, or Let the Tree Return to Home.
-- **A root change keeps the tree's open folders**, with the option on or off, so Home comes back as it was left after a trip to the disk; a branch kept while the tree was elsewhere is read again when it comes back.
+  They are the app's, not a window's or a tab's, as how the app answers a click is the same everywhere; what the tree shows stays the tab's: its root and its open and folded folders, kept as each tab and window is left.
+  The options are saved; the open and folded folders aren't kept over a quit.
+- **No Return to Home Automatically, and no pin to keep a folder open** (the owner, 2026-12-02): taking the tree back to Home by itself moved the whole tree, often under the click that opened a folder, and the pin was more clutter than it was worth.
+  The root moves only for a folder outside it, as before the options; Home in Locations, the home folder kept as a favorite, and Go ▸ Home root it at Home, and Use as Tree Root at the folder until one outside it opens.
+  Another favorite in Home leaves the root where it is: rooting the tree at Home for each would be Return to Home again, for favorites.
+- **They are in an options bar at the sidebar's foot, View ▸ Folder Tree, and a toolbar item**, Folder Tree Options, in Customize Toolbar only (the owner, 2026-12-02).
+  The bar is the status bar's height, its line one with the status bar's across the window.
+  It holds the root as a pop-up of the places in Locations, each opened as a click on its row there opens it, and Use "…" as Tree Root; Fold Folders You've Left and Shorten Long Folders as buttons, the two turned on and off most; and the button of the options panel, which has all of them.
+- **A root change keeps the tree's open folders**, so Home comes back as it was left after a trip to the disk; a branch kept while the tree was elsewhere is read again when it comes back.
   Go ▸ Home with the tree already at Home keeps them too: it no longer closes every folder.
 - **A branch folds after two moves away**, a move being any folder opened in the pane, so going back and forth doesn't fold and unfold.
-  Never folded: a folder above the one on screen, the other pane's way, a pinned folder.
-  Opening a folder never opens or closes its own row: a folded or closed row stays so until a hand opens it, so nothing opens by itself.
-  A folded row keeps the folders open inside it and a trail to the last one used, which a click opens; ← closes it and what it kept.
-  A pin keeps a folder from folding; pins go with a folder renamed or moved, and are saved with the tab.
-- **A long folder is one of more than 9 subfolders; on the path it shows one unbroken run of two on each side**, stretched for pinned folders, those shown by hand and the other pane's way, with one "N more" above and one below; one folder left out is shown rather than counted.
+  Never folded: a folder above the one on screen, the other pane's way, and one that would keep no way back in, with neither a trail nor a folder open inside it, as it would look like a closed row (the owner, 2026-12-02).
+  Opening a folder never opens or closes its own row: a folded or closed row stays so until a hand opens it, so nothing opens by itself; a folded row whose folder is opened keeps its trail.
+  A folded row keeps the folders open inside it and a trail to the last one used, which a click opens; ← closes it and what it kept. Its chevron is doubled, so it doesn't read as a closed row.
+- **A long folder is one of more than 9 subfolders; on the path it shows one unbroken run of two on each side**, stretched for the folders open in it (folded ones too), those shown by hand and the other pane's way, with one "N more" above and one below; one folder left out is shown rather than counted.
   A click on "N more" shows its own folders only, until the folder is closed.
-  The top of the tree, the folder on screen and a folder never been in list everything.
+  The top of the tree, the home folder (the owner, 2026-12-02), the folder on screen and a folder never been in list everything.
 - **The row clicked stays under the pointer.** What folds or shortens above it is made up for by scrolling; near the top, where scrolling can't, room is left above the tree, which closes, animated, once the pointer leaves the tree, the tree is scrolled by hand or a key is pressed.
-  Nothing waits: the tree changes at once, so the root moves the moment a folder in Home opens.
-- **Type to select looks at the rows shown first, then the folders behind "N more" and in folded rows**, without reading the disk; a reveal is taken back when the next letter moves the match, and one typed name is one move.
+  The room is two rows' height at most (the owner, 2026-12-02): a taller empty band reads as a fault, so past it the row moves.
+- **The button back to your folder is at the tree's right edge**, at most half its width, past where most names end (the owner, 2026-12-02).
+- **Type to select looks from the row after the selected one down, then round from the top** (the owner, 2026-12-02): the nearest match first, and the same letter again goes on to the next; a longer name stays on its row while it matches.
+  Then it looks at the folders behind "N more" and in folded rows, without reading the disk; a reveal is taken back when the next letter moves the match, and one typed name is one move.
+- **Favorites and Locations in their own section look as they do in the tree** (the owner, 2026-12-02): the same headings, chevrons and indents; only the list they are in is their own.
 
 ## The Info panel in a window of its own
 

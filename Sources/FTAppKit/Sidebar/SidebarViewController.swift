@@ -89,8 +89,10 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     /// The row of the tree just clicked, and where it was on screen: it stays there while the pointer is over the tree.
     var clickedRow: (id: TreeItemID, offset: Double)?
     /// Room added above and below the rows where the tree can't scroll far enough to keep the clicked row in place
-    /// (near its top or its foot); it goes once the pointer leaves the tree.
+    /// (near its top or its foot); it goes once the pointer leaves the tree. Never more than two rows' height on
+    /// either side (`maximumSlackRows`): a taller empty band would read as a fault, so past it the row moves.
     private var slack = (top: 0.0, bottom: 0.0)
+    static let maximumSlackRows = 2.0
     var hasSlack: Bool { slack.top > 0 || slack.bottom > 0 }
     func clearSlack() { slack = (0, 0) }
     /// Where the tree was scrolled when it was last drawn, or its row clicked: scrolled since by anything else (its
@@ -133,7 +135,8 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         foldersHeader.addSubview(foldersTitle)
         for subview in [sections, foldersHeader, tree, optionsBar] as [NSView] { root.addSubview(subview) }
         optionsBar.rootButton.onClick = { [weak self] button in self?.showRootMenu(from: button) }
-        optionsBar.upButton.onClick = { [weak self] _ in self?.model.rootOneHigher() }
+        optionsBar.foldButton.onClick = { [weak self] _ in self?.toggleOption(.foldsLeftFolders) }
+        optionsBar.shortenButton.onClick = { [weak self] _ in self?.toggleOption(.shortensLongFolders) }
         optionsBar.optionsButton.onClick = { [weak self] button in self?.toggleOptionsPanel(from: button) }
         optionsPanel.onToggle = { [weak self] option in self?.toggleOption(option) }
         // A row brought into view is brought below the parents that would be pinned over it: one a folder it is in.
@@ -161,7 +164,6 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             self.stateChanged()
         }
         model.onHandToggle = { [weak self] in self?.noteHandToggle() }
-        model.onTreeStateChanged = { [weak self] in self?.stateChanged() }
         model.onFavoritesChanged = { [weak self] favorites in
             guard let self else { return }
             self.updatePreferences { $0.favorites = favorites }
@@ -304,9 +306,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             hasDisclosure: hasDisclosure,
             // A favorite or location only points at a folder: only the folder's own row is marked.
             clipboardMark: item.kind == .filesystem ? clipboardMarks?.mark(for: item.path) : nil,
-            paneMark: paneMark(for: item),
-            canPin: model.options.foldsLeftFolders && item.kind == .filesystem && item.depth > 0
-                && (item.expanded || item.folded || item.pinned))
+            paneMark: paneMark(for: item))
     }
 
     private func paneMark(for item: TreePresentationItem) -> SidebarPaneMark? {
@@ -330,31 +330,12 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     }
 
     /// The separate layout's Favorites and Locations sections.
+    /// Drawn as the integrated layout draws them, headings and all: only the list they are in is their own.
     private func sectionRows() -> [SidebarListRow] {
-        var rows: [SidebarListRow] = []
-        let favorites = model.favoriteRows
-        let locations = model.locationRows
-        if !favorites.isEmpty {
-            rows.append(
-                .header(
-                    SidebarHeaderState(
-                        section: .favorites, title: "Favorites", expanded: model.favoritesExpanded, first: true,
-                        density: density)))
-            if model.favoritesExpanded {
-                for item in favorites { rows.append(.item(state(item, subview: .favorites, hasDisclosure: false))) }
+        [.spacer(id: "top", height: layout.treeListPaddingTop)]
+            + model.sectionsPresentation.visibleItems.map {
+                .item(state($0, subview: .favorites, hasDisclosure: true))
             }
-        }
-        if !locations.isEmpty {
-            rows.append(
-                .header(
-                    SidebarHeaderState(
-                        section: .locations, title: "Locations", expanded: model.locationsExpanded,
-                        first: favorites.isEmpty, density: density)))
-            if model.locationsExpanded {
-                for item in locations { rows.append(.item(state(item, subview: .favorites, hasDisclosure: false))) }
-            }
-        }
-        return rows
     }
 
     func refresh() {
@@ -376,9 +357,12 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         // The tree can't scroll far enough to keep the clicked row where it was: room is left above or below the rows
         // for it, until the pointer leaves the tree.
         if case .short(let top, let bottom) = fit {
-            slack.top += top
-            slack.bottom += bottom
-            tree.apply(treeRows(presentation), pinned: clickedRow)
+            let most = Self.maximumSlackRows * layout.rowHeight
+            let grown = (top: min(most, slack.top + top), bottom: min(most, slack.bottom + bottom))
+            if grown != slack {
+                slack = grown
+                tree.apply(treeRows(presentation), pinned: clickedRow)
+            }
         }
         sections.apply(showsSections ? sectionRows() : [])
         let hadSections = !sections.isHidden
@@ -563,36 +547,15 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
 
     // MARK: The options bar
 
-    /// What the options bar shows: the tree's top, and whether it is fixed or a look around.
+    /// What the options bar shows: the tree's top, named and drawn as in Locations when it is one of them, and the two
+    /// options it turns on and off.
     private var optionsBarState: SidebarOptionsBar.State {
         let root = model.rootPath
-        let home = model.homePath
-        let disk = model.startupDiskName()
-        let title =
-            root.isEmpty
-            ? "" : TreePaths.same(root, "/") ? disk : TreePaths.same(root, home) ? homeName : rootName(root)
-        let symbol =
-            TreePaths.same(root, home) ? "house" : VolumePaths.volumeRootPath(root) == root ? "internaldrive" : "folder"
-        let tip: String
-        if model.rootFixed, model.options.returnsHome {
-            tip =
-                "The tree starts at \u{201C}\(title)\u{201D}, set with Use as Tree Root. It stays there until you open "
-                + "a folder outside it."
-        } else if model.options.returnsHome, TreePaths.returnsHome(opening: home, rootPath: root, homePath: home) {
-            tip =
-                "The tree starts at \u{201C}\(title)\u{201D} for now. It goes back to Home when you open a folder in "
-                + "Home."
-        } else {
-            tip = "The tree starts at \u{201C}\(title)\u{201D}."
-        }
+        let place = model.locations.first { TreePaths.same($0.path, root) }
         return SidebarOptionsBar.State(
-            rootTitle: title, rootSymbol: symbol, rootToolTip: tip, fixed: model.treeRootHeld,
-            canGoHigher: model.canRootOneHigher)
-    }
-
-    /// The home folder's name, as Locations shows it.
-    private var homeName: String {
-        model.locations.first { TreePaths.same($0.path, model.homePath) }?.label ?? "Home"
+            rootTitle: place?.label ?? (root.isEmpty ? "" : rootName(root)),
+            rootSymbol: place.map { SidebarIcons.locationSymbolName(for: $0.icon, path: $0.path) } ?? "folder",
+            folds: model.options.foldsLeftFolders, shortens: model.options.shortensLongFolders)
     }
 
     private func rootName(_ path: String) -> String {
@@ -600,7 +563,8 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         return name.isEmpty ? (path as NSString).lastPathComponent : name
     }
 
-    /// The root pop-up: Home and the startup disk, the folder on screen as the tree's top, and letting a fixed top go.
+    /// The root pop-up: the places in Locations, each opened as a click on its row opens it, the tree's top checked; a
+    /// top that is none of them (Use as Tree Root) is first. Then the folder on screen as the tree's top.
     private func showRootMenu(from button: SidebarBarButton) {
         let menu = NSMenu(title: "Tree Root")
         menu.autoenablesItems = false
@@ -611,36 +575,27 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             if let symbol { item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
             return item
         }
-        let home = model.homePath
-        let atHomeOrDisk = TreePaths.same(root, home) || TreePaths.same(root, "/")
-        if !atHomeOrDisk, !root.isEmpty {
+        let places = model.locations
+        if !root.isEmpty, !places.contains(where: { TreePaths.same($0.path, root) }) {
             menu.addItem(item(rootName(root), symbol: "folder", on: true) {})
             menu.addItem(.separator())
         }
-        menu.addItem(
-            item(homeName, symbol: "house", on: TreePaths.same(root, home)) { [weak self] in
-                self?.model.lookAround(from: home)
-            })
-        menu.addItem(
-            item(model.startupDiskName(), symbol: "internaldrive", on: TreePaths.same(root, "/")) {
-                [weak self] in self?.model.lookAround(from: "/")
-            })
+        for place in places {
+            menu.addItem(
+                item(
+                    place.label, symbol: SidebarIcons.locationSymbolName(for: place.icon, path: place.path),
+                    on: TreePaths.same(place.path, root)
+                ) { [weak self] in self?.model.selectItem(.location(place.path)) })
+        }
         // The folder on screen as the top: none in the Trash, which the tree doesn't show, or with no folder on screen.
         let current = model.currentPath
-        let offersCurrent = !current.isEmpty && !Paths.isInsideTrash(current, homePath: home)
-        if offersCurrent || model.treeRootHeld { menu.addItem(.separator()) }
-        if offersCurrent {
-            let useHere = item(
-                "Use \u{201C}\(rootName(current))\u{201D} as Tree Root", symbol: nil, on: false
-            ) { [weak self] in self?.rootTree(at: current, fixes: true) }
-            useHere.isEnabled = !(TreePaths.same(current, root) && model.rootFixed)
+        if !current.isEmpty, !Paths.isInsideTrash(current, homePath: model.homePath) {
+            menu.addItem(.separator())
+            let useHere = item("Use \u{201C}\(rootName(current))\u{201D} as Tree Root", symbol: nil, on: false) {
+                [weak self] in self?.rootTree(at: current)
+            }
+            useHere.isEnabled = !TreePaths.same(current, root)
             menu.addItem(useHere)
-        }
-        if model.treeRootHeld {
-            menu.addItem(
-                item("Let the Tree Return to Home", symbol: nil, on: false) { [weak self] in
-                    self?.model.letTreeReturnHome()
-                })
         }
         button.isOpen = true
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.isFlipped ? -4 : button.bounds.height + 4), in: button)

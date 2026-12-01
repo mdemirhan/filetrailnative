@@ -139,9 +139,8 @@ extension SidebarViewController {
         model.selectParent()
     }
 
-    /// `fixes`: Use as Tree Root, whose top Return to Home Automatically leaves where it is.
-    func rootTree(at path: String, fixes: Bool = false) {
-        model.rootTree(at: path, fixes: fixes)
+    func rootTree(at path: String) {
+        model.rootTree(at: path)
     }
 
     // MARK: The tree's options
@@ -162,27 +161,15 @@ extension SidebarViewController {
         applyPreferences()
     }
 
-    /// View ▸ Folder Tree ▸ Let the Tree Return to Home.
-    func letTreeReturnHome() {
-        model.letTreeReturnHome()
-    }
-
-    /// The top was fixed by Use as Tree Root and Return to Home Automatically is on.
-    var treeRootHeld: Bool { model.treeRootHeld }
-
-    /// What the tab keeps of its tree beyond its top: whether Use as Tree Root fixed the top, and the pinned folders.
-    var treeRootFixed: Bool { model.rootFixed }
-    var treePins: [String] { model.tidy.pinnedPaths }
     /// How the tree was used, which a tab started from this one in this run starts with.
     var treeTidy: TreeTidy { model.tidy }
 
-    /// A tab opens with the top it fixed and the folders it pinned; one started from another in this run also with how
-    /// that one's tree was used.
-    func restoreTreeState(fixed: Bool, pins: [String], tidy: TreeTidy? = nil) {
-        model.restoreTreeState(fixed: fixed, pins: pins, tidy: tidy)
+    /// A tab started from another in this run, or shown again: its tree folds as that one's did.
+    func restoreTreeState(tidy: TreeTidy) {
+        model.restoreTreeState(tidy: tidy)
     }
 
-    /// Folders were renamed or moved: the tree's pins and folds go with them.
+    /// Folders were renamed or moved: what the tree knows of how each was used goes with them.
     func followMoves(_ moves: [PathMove]) { model.followMoves { ExplorerTabs.followMovedPath($0, moves) } }
 
     /// Adds `path` to the favorites, or takes it out when it is one; a change that would do nothing is not saved.

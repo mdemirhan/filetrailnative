@@ -131,8 +131,8 @@ extension ExplorerWindowlessTests {
             await rooted(tab, harness)
             await setPlacement(tab, "separate", harness)
             let controller = sidebar(tab)
-            #expect(labels(controller).prefix(3) == ["Applications", "Desktop", "Documents"])
-            #expect(!labels(controller).contains("Favorites"))
+            // Drawn as the integrated layout draws them, the Favorites heading and all.
+            #expect(labels(controller).prefix(4) == ["Favorites", "Applications", "Desktop", "Documents"])
             #expect(!controller.foldersHeaderHiddenForTests)
             // The heading is written once the sidebar is on a window, not only when the theme changes.
             controller.installWindow()

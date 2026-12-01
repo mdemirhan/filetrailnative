@@ -79,7 +79,7 @@
             /// The pointer leaves the folder tree for the file list.
             case pointerOffTree
             /// The tree's rows as drawn, one a line in the step's message: its top, then each row indented by depth,
-            /// "▾" open, "▸" closed, "⊟" folded with its trail, "…" a "N more", "*" selected, "📌" pinned.
+            /// "▾" open, "▸" closed, "⊟" folded with its trail, "…" a "N more", "*" selected.
             case treeState
 
             /// The step's name as written in the file.

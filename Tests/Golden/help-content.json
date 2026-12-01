@@ -854,7 +854,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -1048,7 +1047,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -1113,7 +1111,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -1411,9 +1408,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -2342,7 +2337,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -2541,7 +2535,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -2606,7 +2599,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -2897,9 +2889,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -3470,7 +3460,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -3664,7 +3653,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -3729,7 +3717,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -4021,9 +4008,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -4622,7 +4607,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -4816,7 +4800,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -4881,7 +4864,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -5178,9 +5160,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -5750,7 +5730,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -5944,7 +5923,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -6009,7 +5987,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -6298,9 +6275,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -6977,7 +6952,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -7123,7 +7097,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -7188,7 +7161,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -7444,9 +7416,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -8022,7 +7992,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -8216,7 +8185,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -8281,7 +8249,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -8573,9 +8540,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -9174,7 +9139,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -9368,7 +9332,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -9433,7 +9396,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -9725,9 +9687,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -10364,7 +10324,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -10557,7 +10516,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -10622,7 +10580,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -10904,9 +10861,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -11493,7 +11448,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -11687,7 +11641,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -11752,7 +11705,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -12044,9 +11996,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -12676,7 +12626,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -12869,7 +12818,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -12934,7 +12882,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -13225,9 +13172,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -13862,7 +13807,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -14056,7 +14000,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -14121,7 +14064,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -14419,9 +14361,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -15019,7 +14959,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -15213,7 +15152,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -15278,7 +15216,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -15570,9 +15507,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -16176,7 +16111,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -16369,7 +16303,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -16434,7 +16367,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -16732,9 +16664,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {
@@ -17665,7 +17595,6 @@
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -17859,7 +17788,6 @@
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["The folder tree’s options", "Shorten Long Folders"],
                 ["The folder tree’s options", "Show where you are"],
@@ -17924,7 +17852,6 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Tree root"],
-                ["The folder tree’s options", "Return to Home Automatically"],
                 ["Windows", "Command palette"]
               ]
             },
@@ -18221,9 +18148,7 @@
               "topic": "navigation",
               "rows": [
                 ["Folders", "Disks"],
-                ["Folders", "Tree root"],
-                ["The folder tree’s options", "Options bar"],
-                ["The folder tree’s options", "Return to Home Automatically"]
+                ["Folders", "Tree root"]
               ]
             },
             {

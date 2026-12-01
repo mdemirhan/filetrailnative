@@ -329,18 +329,6 @@ public struct SidebarLayout: Equatable, Sendable {
     /// The Folders tree of the separate layout keeps 6 pt on top in every density.
     public let foldersTreePaddingTop = 6.0
 
-    // MARK: Section headers
-
-    public let sectionHeaderHeight: Double
-    public let sectionHeaderMarginTop: Double
-    public let sectionHeaderFirstMarginTop = 2.0
-    public let sectionHeaderMarginX = 10.0
-    public let sectionHeaderPaddingLeft = 10.0
-    public let sectionHeaderPaddingRight = 6.0
-    public let sectionChevron = 12.0
-    public let sectionChevronStroke = 2.0
-    public let headingFontSizeSmall: Double
-
     // MARK: The "Folders" label
 
     public let foldersTitlePadding = SidebarInsets(top: 14, right: 12, bottom: 0, left: 20)
@@ -365,12 +353,9 @@ public struct SidebarLayout: Equatable, Sendable {
         labelGap = size.gap
         labelFontSize = size.font
         headingFontSize = DesignTokens.typeScale.small
-        headingFontSizeSmall = DesignTokens.typeScale.small
         badgeFontSize = DesignTokens.typeScale.mini
         treeListPaddingTop = small ? 4 : 6
         treeListPaddingBottom = small ? 12 : 16
-        sectionHeaderHeight = small ? 20 : density == .large ? 28 : 24
-        sectionHeaderMarginTop = small ? 4 : 8
     }
 
     /// The left edge of a row's content: `8 + depth * indent` from the row's left edge.

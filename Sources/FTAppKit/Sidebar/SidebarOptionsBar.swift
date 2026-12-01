@@ -2,10 +2,14 @@ import AppKit
 import FTFoundation
 
 /// A small button of the options bar: a symbol, a title, or both, and a chevron for one that opens a menu. It lights
-/// under the pointer and while pressed, as the sidebar's other buttons do.
+/// under the pointer and while pressed, as the sidebar's other buttons do; one that turns something on or off
+/// (`isToggle`) stays lit, its symbol in the accent color, while on.
 final class SidebarBarButton: SidebarPlainView {
     override func isAccessibilityElement() -> Bool { !isHidden }
-    override func accessibilityRole() -> NSAccessibility.Role? { opensMenu ? .popUpButton : .button }
+    override func accessibilityRole() -> NSAccessibility.Role? {
+        opensMenu ? .popUpButton : isToggle ? .checkBox : .button
+    }
+    override func accessibilityValue() -> Any? { isToggle ? (isOn ? 1 : 0) : nil }
     override func isAccessibilityEnabled() -> Bool { isEnabled }
     override func accessibilityPerformPress() -> Bool {
         guard isEnabled else { return false }
@@ -19,9 +23,10 @@ final class SidebarBarButton: SidebarPlainView {
     var title = "" {
         didSet { if title != oldValue { needsDisplay = true } }
     }
-    /// A pin after the title: the tree's top is fixed.
-    var showsPin = false {
-        didSet { if showsPin != oldValue { needsDisplay = true } }
+    /// It turns something on or off, and `isOn` says which.
+    var isToggle = false
+    var isOn = false {
+        didSet { if isOn != oldValue { needsDisplay = true } }
     }
     /// A chevron after the title: the button opens a menu.
     var opensMenu = false
@@ -32,7 +37,9 @@ final class SidebarBarButton: SidebarPlainView {
     var symbolColor = NSColor.secondaryLabelColor {
         didSet { needsDisplay = true }
     }
-    var pinColor = NSColor.controlAccentColor
+    var onColor = NSColor.controlAccentColor {
+        didSet { needsDisplay = true }
+    }
     var isEnabled = true {
         didSet {
             alphaValue = isEnabled ? 1 : DesignTokens.disabledOpacity
@@ -57,7 +64,7 @@ final class SidebarBarButton: SidebarPlainView {
         return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
     }
 
-    /// The width it wants: its padding, symbol, title, pin and chevron.
+    /// The width it wants: its padding, symbol, title and chevron.
     func fittingWidth() -> Double {
         var width = 2 * Self.paddingX
         if let symbol, let image = image(symbol, size: Self.symbolPointSize, color: symbolColor) {
@@ -67,26 +74,26 @@ final class SidebarBarButton: SidebarPlainView {
             if symbol != nil { width += Self.gap }
             width += SidebarText.width(title, font: font)
         }
-        if showsPin { width += Self.gap + 9 }
         if opensMenu { width += Self.gap + 8 }
         return ceil(width)
     }
 
     override func draw(_ dirtyRect: NSRect) {
         // The label's own color, faint: dark on a light sidebar, light on a dark one, and the text over it stays as it is.
-        if isEnabled, isPressed || isHovered || isOpen {
-            NSColor.labelColor.withAlphaComponent(isPressed || isOpen ? 0.14 : 0.08).setFill()
+        let on = isToggle && isOn
+        if isEnabled, isPressed || isHovered || isOpen || on {
+            NSColor.labelColor.withAlphaComponent(isPressed || isOpen ? 0.14 : on && !isHovered ? 0.06 : 0.1).setFill()
             NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
         }
         var x = Self.paddingX
-        if let symbol, let image = image(symbol, size: Self.symbolPointSize, color: symbolColor) {
+        if let symbol, let image = image(symbol, size: Self.symbolPointSize, color: on ? onColor : symbolColor) {
             image.draw(
                 in: NSRect(
                     x: x, y: (bounds.height - image.size.height) / 2, width: image.size.width,
                     height: image.size.height))
             x += image.size.width + Self.gap
         }
-        let room = bounds.width - x - Self.paddingX - (showsPin ? Self.gap + 9 : 0) - (opensMenu ? Self.gap + 8 : 0)
+        let room = bounds.width - x - Self.paddingX - (opensMenu ? Self.gap + 8 : 0)
         if !title.isEmpty {
             let line = SidebarText.lineHeight(font)
             let style = NSMutableParagraphStyle()
@@ -97,12 +104,6 @@ final class SidebarBarButton: SidebarPlainView {
                 options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
                 attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
             x += width + Self.gap
-        }
-        if showsPin, let pin = image("pin.fill", size: 8.5, color: pinColor) {
-            pin.draw(
-                in: NSRect(
-                    x: x, y: (bounds.height - pin.size.height) / 2, width: pin.size.width, height: pin.size.height))
-            x += 9 + Self.gap
         }
         if opensMenu, let chevron = image("chevron.up.chevron.down", size: 8, color: symbolColor) {
             chevron.draw(
@@ -145,25 +146,26 @@ final class SidebarBarButton: SidebarPlainView {
     }
 }
 
-/// The strip at the foot of the folder tree: where the tree starts (a pop-up), ↑ to look one folder higher, and the
-/// button of the tree's options.
+/// The strip at the foot of the folder tree: where the tree starts (a pop-up of the places in Locations), the two
+/// options turned on and off most, and the button of all the tree's options.
 final class SidebarOptionsBar: SidebarPlainView {
     /// What the bar shows.
     struct State: Equatable {
         var rootTitle: String
         var rootSymbol: String
-        var rootToolTip: String
-        var fixed: Bool
-        var canGoHigher: Bool
+        var folds: Bool
+        var shortens: Bool
     }
 
     let rootButton = SidebarBarButton()
-    let upButton = SidebarBarButton()
+    let foldButton = SidebarBarButton()
+    let shortenButton = SidebarBarButton()
     let optionsButton = SidebarBarButton()
     var lineColor = NSColor.separatorColor {
         didSet { needsDisplay = true }
     }
-    static let height = 32.0
+    /// The status bar's height, so the two bars' top lines meet as one line across the window.
+    static var height: Double { PathBarRowView.height }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -173,15 +175,21 @@ final class SidebarOptionsBar: SidebarPlainView {
         setAccessibilityLabel("Folder Tree")
         rootButton.opensMenu = true
         rootButton.setAccessibilityIdentifier("sidebar.optionsBar.root")
-        upButton.symbol = "arrow.up"
-        upButton.toolTip = "Look One Folder Higher: the tree starts at the folder above its top for now"
-        upButton.setAccessibilityLabel("Look One Folder Higher")
-        upButton.setAccessibilityIdentifier("sidebar.optionsBar.up")
+        for (button, option, symbol) in [
+            (foldButton, FolderTreeOption.foldsLeftFolders, "rectangle.compress.vertical"),
+            (shortenButton, FolderTreeOption.shortensLongFolders, "ellipsis.rectangle"),
+        ] {
+            button.symbol = symbol
+            button.isToggle = true
+            button.toolTip = "\(option.title): \(option.summary)"
+            button.setAccessibilityLabel(option.title)
+            button.setAccessibilityIdentifier("sidebar.optionsBar.\(option.rawValue)")
+        }
         optionsButton.symbol = "slider.horizontal.3"
         optionsButton.toolTip = "Folder Tree Options"
         optionsButton.setAccessibilityLabel("Folder Tree Options")
         optionsButton.setAccessibilityIdentifier("sidebar.optionsBar.options")
-        for view in [rootButton, upButton, optionsButton] as [NSView] { addSubview(view) }
+        for view in [rootButton, foldButton, shortenButton, optionsButton] as [NSView] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -191,34 +199,39 @@ final class SidebarOptionsBar: SidebarPlainView {
         let secondary = ChromeColors.color(palette.textSecondary)
         rootButton.title = state.rootTitle
         rootButton.symbol = state.rootSymbol
-        rootButton.showsPin = state.fixed
-        rootButton.toolTip = state.rootToolTip
+        rootButton.toolTip = "The folder tree starts at \u{201C}\(state.rootTitle)\u{201D}"
         rootButton.setAccessibilityLabel("Tree Root: \(state.rootTitle)")
         rootButton.color = ChromeColors.color(palette.textPrimary)
-        rootButton.pinColor = ChromeColors.color(theme.accent.solid)
-        upButton.isEnabled = state.canGoHigher
-        for button in [rootButton, upButton, optionsButton] { button.symbolColor = secondary }
+        foldButton.isOn = state.folds
+        shortenButton.isOn = state.shortens
+        for button in [rootButton, foldButton, shortenButton, optionsButton] {
+            button.symbolColor = secondary
+            button.onColor = ChromeColors.color(theme.accent.solid)
+        }
         lineColor = ChromeColors.color(palette.border)
         needsLayout = true
     }
 
     override func layout() {
         super.layout()
-        let height = 24.0
+        let height = 22.0
         let y = (bounds.height - height) / 2
         let inset = 8.0
-        let optionsWidth = optionsButton.fittingWidth()
-        optionsButton.frame = NSRect(x: bounds.width - inset - optionsWidth, y: y, width: optionsWidth, height: height)
-        let limit = optionsButton.frame.minX - 4
-        let upWidth = upButton.fittingWidth()
-        let rootWidth = min(rootButton.fittingWidth(), max(0, limit - inset - upWidth - 2))
+        // From the right edge: the options, then the two toggles; the root takes what is left.
+        var right = bounds.width - inset
+        for button in [optionsButton, shortenButton, foldButton] {
+            let width = button.fittingWidth()
+            button.frame = NSRect(x: right - width, y: y, width: width, height: height)
+            right = button.frame.minX - 2
+        }
+        let rootWidth = min(rootButton.fittingWidth(), max(0, right - 4 - inset))
         rootButton.frame = NSRect(x: inset, y: y, width: rootWidth, height: height)
-        upButton.frame = NSRect(x: rootButton.frame.maxX + 2, y: y, width: upWidth, height: height)
     }
 
     override func draw(_ dirtyRect: NSRect) {
         lineColor.setFill()
-        NSRect(x: 0, y: 0, width: bounds.width, height: 1 / max(1, window?.backingScaleFactor ?? 2)).fill()
+        // The status bar's line: one point, in the same color.
+        NSRect(x: 0, y: 0, width: bounds.width, height: 1).fill()
     }
 }
 
@@ -249,6 +262,7 @@ final class FolderTreeOptionsPanel: NSView {
         ])
         for (index, group) in FolderTreeOption.groups.enumerated() {
             let heading = NSTextField(labelWithString: group.title)
+            heading.isSelectable = false
             heading.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
             heading.textColor = .secondaryLabelColor
             stack.addArrangedSubview(heading)
@@ -271,6 +285,11 @@ final class FolderTreeOptionsPanel: NSView {
         let title = NSTextField(labelWithString: option.title)
         title.font = .systemFont(ofSize: NSFont.systemFontSize)
         let summary = NSTextField(wrappingLabelWithString: option.summary)
+        // Plain text: none of it is selected by a click, which would also nudge it as it is edited in place.
+        for text in [title, summary] {
+            text.isSelectable = false
+            text.isEditable = false
+        }
         summary.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         summary.textColor = .secondaryLabelColor
         let toggle = NSSwitch()

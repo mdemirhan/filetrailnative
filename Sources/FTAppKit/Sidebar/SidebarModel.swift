@@ -26,8 +26,6 @@ struct SidebarOpen: Equatable {
     var replacesFolderOnScreen = false
     /// A write ended (its `treeSelectionPath`): this row is selected in place of the folder's own.
     var selectingRow: String?
-    /// Use as Tree Root: the new top stays while Return to Home Automatically is on, until a folder outside it opens.
-    var fixesRoot = false
 
     static let other = SidebarOpen()
 }
@@ -110,8 +108,6 @@ final class SidebarModel {
     private(set) var typeaheadQuery = ""
     /// How the tree was used, for folding and long folders.
     private(set) var tidy = TreeTidy()
-    /// The top was set by Use as Tree Root: Return to Home Automatically leaves it until a folder outside it opens.
-    private(set) var rootFixed = false
 
     /// The row shown as selected: the one just pressed, or the tree's selection.
     var currentItemID: TreeItemID? { optimistic ?? selected }
@@ -185,21 +181,46 @@ final class SidebarModel {
             nodes: nodes, includeFavorites: !separate, locations: locations,
             locationsExpanded: locationsExpanded, startupDiskName: startupDiskName())
         if shaped, options.foldsLeftFolders || options.shortensLongFolders {
+            let nodes = nodes
             input.shape = tidy.shape(
-                folds: options.foldsLeftFolders, shortens: options.shortensLongFolders, onScreen: currentPath,
-                otherPane: otherPanePath)
+                folds: options.foldsLeftFolders, shortens: options.shortensLongFolders, onScreen: shapedOnScreen,
+                otherPane: otherPanePath, home: homePath, isOpen: { nodes[$0]?.expanded == true },
+                hasOpenInside: { Self.hasOpenFolder(inside: $0, nodes) })
         }
         return Favorites.presentation(input)
     }
 
-    /// The top is fixed by Use as Tree Root while Return to Home Automatically would otherwise move it: View ▸ Folder
-    /// Tree ▸ Let the Tree Return to Home lets it go.
-    var treeRootHeld: Bool { rootFixed && options.returnsHome }
-
     /// Whether the open folder at `path` is drawn folded.
-    func isFolded(_ path: String) -> Bool {
+    func isFolded(_ path: String) -> Bool { isFolded(path, onScreen: shapedOnScreen) }
+
+    /// The folder the sidebar asked the window to open, until the window shows it (or a folder it can't read, or
+    /// another pane's): the tree is shaped for it at once, so a long folder clicked doesn't show "N more" until the
+    /// pane has read it.
+    private var opening: String?
+
+    /// The folder the tree is folded and shortened for: the one being opened from the sidebar, or the one on screen.
+    private var shapedOnScreen: String { opening ?? currentPath }
+
+    /// Whether the open folder at `path` is drawn folded with `onScreen` the folder on screen: only one that keeps a
+    /// way back in folds, as one that keeps none would look like a closed row.
+    private func isFolded(_ path: String, onScreen: String) -> Bool {
         options.foldsLeftFolders && nodes[path]?.expanded == true && !TreePaths.same(path, rootPath)
-            && tidy.isFolded(path, onScreen: currentPath, otherPane: otherPanePath)
+            && tidy.keepsAWay(path, hasOpenInside: Self.hasOpenFolder(inside: path, nodes))
+            && tidy.isFolded(path, onScreen: onScreen, otherPane: otherPanePath)
+    }
+
+    /// Whether one of a folder's subfolders is open.
+    private static func hasOpenFolder(inside path: String, _ nodes: TreeNodes) -> Bool {
+        nodes[path]?.childPaths.contains { nodes[$0]?.expanded == true } == true
+    }
+
+    /// The separate layout's Favorites and Locations: the integrated layout's rows of them, in a list of their own.
+    var sectionsPresentation: TreePresentation {
+        Favorites.presentation(
+            .init(
+                favorites: favorites, favoritesExpanded: favoritesExpanded, homePath: homePath, rootPath: "",
+                nodes: TreeNodes(), includeFavorites: true, locations: locations,
+                locationsExpanded: locationsExpanded, startupDiskName: startupDiskName()))
     }
 
     /// The separate Favorites list.
@@ -248,13 +269,9 @@ final class SidebarModel {
 
     /// The tree starts at `path`. The folders it knows are kept as they are, open or closed, inside the new top or not:
     /// a top it comes back to shows its branches as they were left, and they are read again
-    /// (`branchesToReadAgain`). A read under way still lands on its folder. A top fixed by Use as Tree Root is let go
-    /// when the top moves; what fixes a top fixes it after.
+    /// (`branchesToReadAgain`). A read under way still lands on its folder.
     func initializeTree(_ path: String) {
-        if !TreePaths.same(path, rootPath) {
-            rootFixed = false
-            if nodes[path]?.loaded == true { branchesToReadAgain = path }
-        }
+        if !TreePaths.same(path, rootPath), nodes[path]?.loaded == true { branchesToReadAgain = path }
         rootPath = path
         rootIsAsKept = false
         ensureNode(path, expanded: true)
@@ -449,10 +466,7 @@ final class SidebarModel {
         guard let listed, !TreePaths.same(listed, kept), NameKeys.pathsMatchIgnoringEncoding(listed, kept) else {
             return
         }
-        // The same folder spelled as listed: a fixed top stays fixed.
-        let fixed = rootFixed
         initializeTree(listed)
-        rootFixed = fixed
     }
 
     /// Opens the tree down to `path` (each ancestor read in turn), moving the root when `path` is
@@ -563,31 +577,26 @@ final class SidebarModel {
     /// which row is selected.
     func folderOpened(_ path: String, _ request: SidebarOpen) async {
         let previous = currentPath
+        opening = nil
         currentPath = path
         viewVersion += 1
         let version = viewVersion
-        let isLocation = request.origin.isLocation
+        // A place in Locations roots the tree at its top; so does the home folder kept as a favorite, as Home in
+        // Locations does.
+        let isLocation =
+            request.origin.isLocation
+            || (request.origin.isFavorite && !homePath.isEmpty && TreePaths.same(path, homePath))
         // The Trash, and any folder in it, leaves the tree as it is, however it was gone to: it is not a folder the tree
         // shows. It is the Trash's row that is selected there.
         let inTrash = Paths.isInsideTrash(path, homePath: homePath)
         let syncsTree = request.origin != .alias && (!inTrash || request.rerootTree)
         noteMove(to: path, from: previous)
-        if request.rerootTree {
-            initializeTree(path)
-            rootFixed = request.fixesRoot
-        }
+        if request.rerootTree { initializeTree(path) }
         var reveal = path
         if isLocation, !inTrash {
-            // Home or a disk in Locations: the tree goes to its top, as a look around.
             let top = TreePaths.resolveRootPath(for: path, homePath: homePath)
             if !TreePaths.same(top, rootPath) { initializeTree(top) }
-            rootFixed = false
             if !includeHidden, TreePaths.hasHiddenSegment(path, withinRoot: top) { reveal = top }
-        } else if !request.rerootTree, !inTrash, request.origin != .alias, !TreePaths.same(path, previous),
-            options.returnsHome, !rootFixed,
-            TreePaths.returnsHome(opening: path, rootPath: rootPath, homePath: homePath)
-        {
-            initializeTree(homePath)
         }
         if syncsTree {
             await syncTree(to: reveal, forceReload: request.forceTreeReload, version: version)
@@ -625,6 +634,7 @@ final class SidebarModel {
     func activePaneChanged(to path: String) async {
         // The pane's folder is on screen again: its way counts as used now, with no move.
         if !path.isEmpty { noteMove(to: path, from: path) }
+        opening = nil
         currentPath = path
         viewVersion += 1
         let version = viewVersion
@@ -666,6 +676,7 @@ final class SidebarModel {
     /// The window opened a folder it can't read, showing why: the tree isn't followed down to it. A
     /// favorite's or location's row is selected, and a location still takes the tree back to its top.
     func folderOpenedWithError(_ path: String, _ request: SidebarOpen) async {
+        opening = nil
         currentPath = path
         viewVersion += 1
         let version = viewVersion
@@ -725,12 +736,14 @@ final class SidebarModel {
     /// A row noted earlier is selected again, without opening anything; a read still under way doesn't take it away.
     func restoreSelected(_ id: TreeItemID?) {
         viewVersion += 1
+        opening = nil
         selected = id
         optimistic = nil
         onChange()
     }
 
     private func open(_ path: String, _ request: SidebarOpen) {
+        opening = path
         openFolder(path, request)
     }
 
@@ -757,13 +770,9 @@ final class SidebarModel {
     // MARK: The window's commands
 
     /// "Use as Tree Root" and Go ▸ Home: opens the folder with the tree starting at it.
-    /// `fixes`: Use as Tree Root, whose top Return to Home Automatically leaves where it is; Go ▸ Home's doesn't.
-    func rootTree(at path: String, fixes: Bool = false) {
+    func rootTree(at path: String) {
         guard !path.isEmpty else { return }
-        open(
-            path,
-            SidebarOpen(
-                origin: .other, rerootTree: true, pushesHistory: !TreePaths.same(path, currentPath), fixesRoot: fixes))
+        open(path, SidebarOpen(origin: .other, rerootTree: true, pushesHistory: !TreePaths.same(path, currentPath)))
     }
 
     /// Hidden files were turned on or off: the tree is read again with its open folders as they are, whichever row is
@@ -857,7 +866,7 @@ final class SidebarModel {
         if moves, let typeaheadStart { tidy = typeaheadStart }
         let drawnOpen =
             nodes[path]?.expanded == true
-            && !(options.foldsLeftFolders && tidy.isFolded(path, onScreen: previous, otherPane: otherPanePath))
+            && !isFolded(path, onScreen: previous)
         // The folder on screen shown again, or a tab's first: its way counts as used, with no move.
         if moves { tidy.moved(to: path, ownRowOpen: drawnOpen) } else { tidy.stayed(at: path, ownRowOpen: drawnOpen) }
     }
@@ -880,14 +889,6 @@ final class SidebarModel {
             tidy.closed(folder)
             update(folder) { $0.expanded = false }
         }
-        onChange()
-    }
-
-    /// The pin on an open folder's row: a pinned folder never folds. Kept with the tab.
-    func setPinned(_ path: String, _ pinned: Bool) {
-        clearTypeahead()
-        tidy.setPinned(path, pinned)
-        onTreeStateChanged()
         onChange()
     }
 
@@ -920,73 +921,18 @@ final class SidebarModel {
         return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue
     }
 
-    /// Folders were renamed or moved: what the tree knows of how each was used, and its pins, go with them.
+    /// Folders were renamed or moved: what the tree knows of how each was used goes with them.
     func followMoves(_ place: (String) -> String) {
         let before = tidy
         tidy.follow(place)
         guard tidy != before else { return }
-        onTreeStateChanged()
         onChange()
     }
 
-    /// The tree's state a tab keeps of its own beyond its top: the pins, and whether the top was fixed.
-    var onTreeStateChanged: () -> Void = {}
-
-    /// A tab opened as it was saved, or as another tab was: its pins and fixed top, and for a tab started from another
-    /// in this run, how its tree was used.
-    func restoreTreeState(fixed: Bool, pins: [String], tidy: TreeTidy? = nil) {
-        rootFixed = fixed
-        self.tidy = tidy ?? TreeTidy(pins: pins)
+    /// A tab started from another in this run, or shown again: how its tree was used, so it folds as that one did.
+    func restoreTreeState(tidy: TreeTidy) {
+        self.tidy = tidy
         onChange()
-    }
-
-    // MARK: The top of the tree
-
-    /// The top of the tree can go one folder higher: not from the top of a disk.
-    var canRootOneHigher: Bool {
-        !rootPath.isEmpty && !TreePaths.same(VolumePaths.volumeRootPath(rootPath), rootPath)
-    }
-
-    /// ↑ in the options bar: the top one folder higher, a look around.
-    func rootOneHigher() {
-        guard canRootOneHigher, let parent = TreePaths.parent(of: rootPath) else { return }
-        lookAround(from: parent)
-    }
-
-    /// The tree's top at `path` without opening it (↑, the root pop-up's Macintosh HD): a look around, which Return to
-    /// Home Automatically takes back to Home at the next folder opened in Home.
-    func lookAround(from path: String) {
-        rootFixed = false
-        initializeTree(path)
-        onTreeStateChanged()
-        follow(currentPath)
-    }
-
-    /// View ▸ Folder Tree ▸ Let the Tree Return to Home: a top fixed by Use as Tree Root is let go, and the tree goes
-    /// back to Home at once when the folder on screen is in Home.
-    func letTreeReturnHome() {
-        guard rootFixed else { return }
-        rootFixed = false
-        onTreeStateChanged()
-        // Back to Home from a top above it or inside it, when the folder on screen is in Home.
-        if options.returnsHome, !homePath.isEmpty, !TreePaths.same(rootPath, homePath),
-            TreePaths.isWithinTreeRoot(currentPath, homePath)
-        {
-            initializeTree(homePath)
-            follow(currentPath)
-        }
-        onChange()
-    }
-
-    /// The tree opens down to the folder on screen, from wherever its top now is.
-    private func follow(_ path: String) {
-        viewVersion += 1
-        let version = viewVersion
-        guard !path.isEmpty, TreePaths.isWithinTreeRoot(path, rootPath) else {
-            Task { await syncTree(to: rootPath, version: version) }
-            return
-        }
-        Task { await syncTree(to: path, version: version) }
     }
 
     // MARK: Keyboard
@@ -1095,6 +1041,11 @@ final class SidebarModel {
 extension SidebarOpen.Origin {
     var isLocation: Bool {
         if case .location = self { return true }
+        return false
+    }
+
+    var isFavorite: Bool {
+        if case .favorite = self { return true }
         return false
     }
 

@@ -104,9 +104,7 @@ public enum PreferencesSanitizer {
                     groupReversed: bool(record, "groupReversed", false),
                     searchGroupReversed: bool(record, "searchGroupReversed", false),
                     viewer: ViewerPreference.sanitize(record["viewer"]).flatMap { $0.mode == .inPlace ? $0 : nil },
-                    filters: PaneFilters.sanitize(record["filters"]),
-                    treeRootFixed: bool(record, "treeRootFixed", false),
-                    treePins: record["treePins"]?.array?.compactMap { nonEmptyString($0) } ?? []))
+                    filters: PaneFilters.sanitize(record["filters"])))
             if tabs.count == AppPreferenceLimits.openTabsLimit {
                 break
             }

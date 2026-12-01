@@ -70,8 +70,10 @@ final class SidebarTrailView: SidebarPlainView {
         let line = SidebarText.lineHeight(font)
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = .byTruncatingTail
+        // The capitals centered in the pill: the baseline half their height below its middle.
+        let top = bounds.midY + Double(font.capHeight) / 2 - Double(font.ascender)
         (shown as NSString).draw(
-            with: NSRect(x: Self.paddingX, y: (bounds.height - line) / 2, width: width, height: line),
+            with: NSRect(x: Self.paddingX, y: top, width: width, height: line),
             options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
             attributes: [.font: font, .foregroundColor: isHovered ? hoverColor : color, .paragraphStyle: style])
     }
@@ -87,100 +89,6 @@ final class SidebarTrailView: SidebarPlainView {
     }
 
     override func cursorUpdate(with event: NSEvent) { NSCursor.pointingHand.set() }
-
-    override func mouseEntered(with event: NSEvent) {
-        isHovered = true
-        needsDisplay = true
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        isHovered = false
-        needsDisplay = true
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        let inside = trackPress { pressed in
-            isPressed = pressed
-            needsDisplay = true
-        }
-        if inside { onClick?() }
-    }
-}
-
-/// The pin on an open folder's row while Fold Folders You've Left is on: it shows under the pointer, and stays while
-/// the folder is pinned. A pinned folder never folds.
-final class SidebarPinView: SidebarPlainView {
-    override func isAccessibilityElement() -> Bool { !isHidden }
-    override func accessibilityRole() -> NSAccessibility.Role? { .checkBox }
-    override func accessibilityValue() -> Any? { isOn ? 1 : 0 }
-    override func accessibilityPerformPress() -> Bool {
-        onClick?()
-        return true
-    }
-
-    var isOn = false {
-        didSet {
-            guard isOn != oldValue else { return }
-            toolTip = Self.toolTip(isOn)
-            needsDisplay = true
-        }
-    }
-    var color = NSColor.secondaryLabelColor {
-        didSet { needsDisplay = true }
-    }
-    var onColor = NSColor.controlAccentColor {
-        didSet { needsDisplay = true }
-    }
-    var hoverColor = NSColor.labelColor
-    var pointSize = 11.0
-    var onClick: (() -> Void)?
-    private var isHovered = false
-    private var isPressed = false
-
-    static func toolTip(_ on: Bool) -> String {
-        on
-            ? "Let It Fold: this folder folds again once you\u{2019}ve left it"
-            : "Keep Open: this folder won\u{2019}t fold"
-    }
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        toolTip = Self.toolTip(false)
-        setAccessibilityLabel("Keep Open")
-        setAccessibilityIdentifier("sidebar.row.pin")
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func draw(_ dirtyRect: NSRect) {
-        if isPressed {
-            NSColor.labelColor.withAlphaComponent(0.14).setFill()
-            NSBezierPath(
-                roundedRect: bounds, xRadius: DesignTokens.radii.control, yRadius: DesignTokens.radii.control
-            ).fill()
-        }
-        let tint = isOn ? onColor : (isHovered ? hoverColor : color)
-        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .medium)
-            .applying(.init(paletteColors: [tint]))
-        guard
-            let image = NSImage(systemSymbolName: isOn ? "pin.fill" : "pin", accessibilityDescription: nil)?
-                .withSymbolConfiguration(configuration)
-        else { return }
-        let size = image.size
-        image.draw(
-            in: NSRect(
-                x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width,
-                height: size.height))
-    }
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
-        addTrackingArea(
-            NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInKeyWindow], owner: self))
-    }
 
     override func mouseEntered(with event: NSEvent) {
         isHovered = true

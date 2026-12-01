@@ -19,11 +19,9 @@ struct TreeTidyTests {
 
     @Test func whatIsKnownOfAFolderGoesWithItWhenItIsRenamed() {
         var tidy = Self.moved(["src/app/ui", "Desktop", "Documents"])
-        tidy.setPinned(Self.path("src/app"), true)
         let from = Self.path("src")
         let to = Self.path("code")
         tidy.follow { $0 == from || $0.hasPrefix(from + "/") ? to + $0.dropFirst(from.count) : $0 }
-        #expect(tidy.pinnedPaths == [Self.path("code/app")])
         #expect(tidy.lastInside(Self.path("code")) == Self.path("code/app/ui"))
         #expect(tidy.trail(of: Self.path("code")) == ["app", "ui"])
         #expect(tidy.lastInside(Self.path("src")) == nil)
@@ -53,18 +51,12 @@ struct TreeTidyTests {
         #expect(!tidy.isFolded("/", onScreen: onScreen, otherPane: nil))
     }
 
-    @Test func theOtherPanesBranchAndAPinnedFolderNeverFold() {
-        var tidy = Self.moved(["photos/2024", "a", "b"])
+    @Test func theOtherPanesBranchNeverFolds() {
+        let tidy = Self.moved(["photos/2024", "a", "b"])
         let onScreen = Self.path("b")
         #expect(!tidy.isFolded(Self.path("photos"), onScreen: onScreen, otherPane: Self.path("photos/2024")))
         #expect(tidy.isFolded(Self.path("photos"), onScreen: onScreen, otherPane: nil))
         #expect(tidy.isFolded(Self.path("photos"), onScreen: onScreen, otherPane: ""))
-        tidy.setPinned(Self.path("photos"), true)
-        #expect(!tidy.isFolded(Self.path("photos"), onScreen: onScreen, otherPane: nil))
-        #expect(tidy.pinnedPaths == [Self.path("photos")])
-        tidy.setPinned(Self.path("photos"), false)
-        #expect(tidy.isFolded(Self.path("photos"), onScreen: onScreen, otherPane: nil))
-        #expect(tidy.pinnedPaths.isEmpty)
     }
 
     /// Opening a folder never opens its own row: one drawn folded stays folded, however it was opened, until it is
@@ -122,8 +114,12 @@ struct TreeTidyTests {
 
     private static let children = (1...20).map { path("big/\(String(format: "f%02d", $0))") }
 
-    private static func rows(_ tidy: TreeTidy, onScreen: String, other: String? = nil) -> [TreeTidy.Row] {
-        tidy.rows(of: path("big"), children: children, onScreen: onScreen, otherPane: other)
+    private static func rows(
+        _ tidy: TreeTidy, onScreen: String, other: String? = nil, open: Set<String> = []
+    ) -> [TreeTidy.Row] {
+        tidy.rows(
+            of: path("big"), children: children, onScreen: onScreen, otherPane: other, home: home,
+            isOpen: { open.contains($0) })
     }
 
     @Test func aLongFolderOnTheWayShowsTwoOnEachSideOfThePath() {
@@ -164,23 +160,34 @@ struct TreeTidyTests {
         #expect(rows.contains(.more(count: 14, first: 6)))
     }
 
-    /// The run stretches to take in pinned folders and the other pane's way, and stays one run: one "N more" above it
-    /// and one below, never one between.
-    @Test func theRunStretchesForPinnedFoldersAndTheOtherPaneAndStaysWhole() {
-        var tidy = TreeTidy()
-        tidy.setPinned(Self.children[17], true)
-        let rows = Self.rows(tidy, onScreen: Self.path("big/f10"), other: Self.children[14] + "/x")
+    /// The run stretches to take in the folders open in it (folded ones too) and the other pane's way, and stays one
+    /// run: one "N more" above it and one below, never one between. A branch you opened never goes behind "N more".
+    @Test func theRunStretchesForOpenFoldersAndTheOtherPaneAndStaysWhole() {
+        let rows = Self.rows(
+            TreeTidy(), onScreen: Self.path("big/f10"), other: Self.children[14] + "/x", open: [Self.children[17]])
         #expect(
             rows == [.more(count: 7, first: 0)] + (7...17).map { .folder(Self.children[$0]) } + [
                 .more(count: 2, first: 18)
             ])
     }
 
-    /// An open folder far from the path is left out like the others, its open folders kept for when it shows again.
-    @Test func anOpenFolderFarFromThePathIsLeftOut() {
+    /// A closed folder far from the path is left out like the others; an open one isn't.
+    @Test func aClosedFolderFarFromThePathIsLeftOutAnOpenOneShows() {
         let rows = Self.rows(TreeTidy(), onScreen: Self.path("big/f10"))
         #expect(!rows.contains(.folder(Self.children[0])))
         #expect(rows.filter { if case .more = $0 { true } else { false } }.count == 2)
+        let opened = Self.rows(TreeTidy(), onScreen: Self.path("big/f10"), open: [Self.children[0]])
+        #expect(opened.first == .folder(Self.children[0]))
+        #expect(opened.filter { if case .more = $0 { true } else { false } }.count == 1)
+    }
+
+    /// The home folder lists all its subfolders wherever the tree starts: it is where a person comes back to, and the
+    /// folded rows in it are their way back.
+    @Test func theHomeFolderIsNeverShortened() {
+        let homeChildren = (1...28).map { Self.path(String(format: "h%02d", $0)) }
+        let rows = TreeTidy().rows(
+            of: Self.home, children: homeChildren, onScreen: Self.path("h14/x"), otherPane: nil, home: Self.home)
+        #expect(rows == homeChildren.map { .folder($0) })
     }
 
     @Test func aLongFolderLeftStaysShortAroundWhereYouWere() {
@@ -229,18 +236,35 @@ struct TreeTidyTests {
 
     // MARK: The shape the options give
 
+    private static func shape(
+        _ tidy: TreeTidy, folds: Bool, shortens: Bool, onScreen: String, hasOpenInside: Bool = true
+    ) -> TreeShape {
+        tidy.shape(
+            folds: folds, shortens: shortens, onScreen: onScreen, otherPane: nil, home: home, isOpen: { _ in false },
+            hasOpenInside: { _ in hasOpenInside })
+    }
+
     @Test func theShapeFoldsAndShortensOnlyWhileTheirOptionsAreOn() {
-        var tidy = Self.moved(["big/f10", "a", "b"])
-        tidy.setPinned(Self.path("a"), true)
+        let tidy = Self.moved(["big/f10", "a", "b"])
         let onScreen = Self.path("b")
-        let off = tidy.shape(folds: false, shortens: false, onScreen: onScreen, otherPane: nil)
+        let off = Self.shape(tidy, folds: false, shortens: false, onScreen: onScreen)
         #expect(!off.isFolded(Self.path("big")))
-        #expect(!off.isPinned(Self.path("a")))
         #expect(off.rows(Self.path("big"), Self.children) == Self.children.map { .folder($0) })
-        let on = tidy.shape(folds: true, shortens: true, onScreen: onScreen, otherPane: nil)
+        let on = Self.shape(tidy, folds: true, shortens: true, onScreen: onScreen)
         #expect(on.isFolded(Self.path("big")))
-        #expect(on.isPinned(Self.path("a")))
         #expect(on.rows(Self.path("big"), Self.children) != Self.children.map { .folder($0) })
+    }
+
+    /// A folder that keeps no way back in (no trail, no folder open inside) never folds: folded, it would look like a
+    /// closed folder. One with a trail folds with nothing open inside it.
+    @Test func aFolderThatKeepsNoWayBackInNeverFolds() {
+        let tidy = Self.moved(["big/f10", "a", "b"])
+        let onScreen = Self.path("b")
+        let shape = Self.shape(tidy, folds: true, shortens: false, onScreen: onScreen, hasOpenInside: false)
+        #expect(shape.isFolded(Self.path("big")))
+        #expect(!shape.isFolded(Self.path("big/f10")))
+        let open = Self.shape(tidy, folds: true, shortens: false, onScreen: onScreen, hasOpenInside: true)
+        #expect(open.isFolded(Self.path("big/f10")))
     }
 
     // MARK: The presentation
@@ -263,7 +287,7 @@ struct TreeTidyTests {
         var input = Favorites.PresentationInput(
             favorites: [], favoritesExpanded: false, homePath: Self.home, rootPath: Self.home, nodes: nodes,
             includeFavorites: false)
-        input.shape = tidy.shape(folds: true, shortens: false, onScreen: Self.path("b"), otherPane: nil)
+        input.shape = Self.shape(tidy, folds: true, shortens: false, onScreen: Self.path("b"))
         let presentation = Favorites.presentation(input)
         let src = presentation.items[.filesystem(Self.path("src"))]
         #expect(src?.folded == true)
@@ -288,8 +312,7 @@ struct TreeTidyTests {
         var input = Favorites.PresentationInput(
             favorites: [], favoritesExpanded: false, homePath: Self.home, rootPath: Self.home, nodes: nodes,
             includeFavorites: false)
-        input.shape = TreeTidy().shape(
-            folds: false, shortens: true, onScreen: Self.path("big/f10/deep"), otherPane: nil)
+        input.shape = Self.shape(TreeTidy(), folds: false, shortens: true, onScreen: Self.path("big/f10/deep"))
         let presentation = Favorites.presentation(input)
         let more = presentation.items[.more(parent: Self.path("big"), first: 0)]
         #expect(more?.kind == .more)
@@ -301,14 +324,15 @@ struct TreeTidyTests {
         #expect(!Favorites.presentation(input).visibleItemIDs.contains { $0.isMore })
     }
 
-    /// The folder on screen, folded, is drawn closed with no trail: the trail would point to where it already is.
-    @Test func theFolderOnScreenFoldedHasNoTrail() {
+    /// A folded row whose name is clicked opens its folder and stays folded, keeping its trail: the way back to where
+    /// you were inside it isn't lost by opening the folder itself.
+    @Test func theFolderOnScreenFoldedKeepsItsTrail() {
         var tidy = Self.moved(["src/app", "a", "b"])
         let src = Self.path("src")
         tidy.moved(to: src, ownRowOpen: false)
-        let shape = tidy.shape(folds: true, shortens: false, onScreen: src, otherPane: nil)
+        let shape = Self.shape(tidy, folds: true, shortens: false, onScreen: src)
         #expect(shape.isFolded(src))
-        #expect(shape.trail(src) == nil)
+        #expect(shape.trail(src) == ["app"])
         #expect(shape.trail(Self.path("a")) == nil)
     }
 

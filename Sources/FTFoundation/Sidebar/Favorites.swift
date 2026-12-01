@@ -227,7 +227,6 @@ public enum Favorites {
                 childIDs: node.childPaths.map { .filesystem($0) })
             item.folded = folded
             item.trail = folded ? input.shape?.trail(path) : nil
-            item.pinned = input.shape?.isPinned(path) == true
             add(item)
             guard node.expanded, !folded else { return }
             // The top of the tree lists all its folders: they are where a person goes from, Home's above all.

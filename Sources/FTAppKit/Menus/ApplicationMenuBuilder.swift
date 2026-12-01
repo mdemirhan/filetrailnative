@@ -290,8 +290,6 @@ enum ApplicationMenuBuilder {
                 if index > 0 { treeMenu.addItem(.separator()) }
                 for option in group.options { treeMenu.addItem(context.command(option.command, option.title)) }
             }
-            treeMenu.addItem(.separator())
-            treeMenu.addItem(context.command(.letTreeReturnHome, "Let the Tree Return to Home"))
             tree.submenu = treeMenu
             menu.addItem(tree)
             menu.addItem(context.command(.toggleInfoPanel, "Info Panel"))

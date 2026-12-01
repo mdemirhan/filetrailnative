@@ -129,14 +129,14 @@ import Testing
     /// Row, indent, chevron, icon, symbol, label gap, label font, list padding top and bottom, section header.
     static func sidebar(_ density: SidebarDensity) -> [Double] {
         switch density {
-        case .standard: [26, 14, 14, 16, 16, 6, 14, 6, 16, 24]
-        case .small: [24, 12, 12, 14, 11, 4, 11, 4, 12, 20]
-        case .medium: [32, 14, 14, 16, 13, 6, 13, 6, 16, 24]
-        case .large: [40, 16, 16, 20, 15, 8, 15, 6, 16, 28]
+        case .standard: [26, 14, 14, 16, 16, 6, 14, 6, 16]
+        case .small: [24, 12, 12, 14, 11, 4, 11, 4, 12]
+        case .medium: [32, 14, 14, 16, 13, 6, 13, 6, 16]
+        case .large: [40, 16, 16, 20, 15, 8, 15, 6, 16]
         }
     }
 
-    // The sidebar's lengths are tokens of the density too: its rows, indents, icons, labels and section headers.
+    // The sidebar's lengths are tokens of the density too: its rows, indents, icons and labels.
     @Test(arguments: SidebarDensity.allCases)
     func sidebarMetricsAreTokensOfTheDensity(density: SidebarDensity) {
         let sidebar = DesignTokens.sidebar(density: density)
@@ -144,7 +144,6 @@ import Testing
             [
                 sidebar.rowHeight, sidebar.indent, sidebar.chevronBox, sidebar.iconSize, sidebar.symbolPointSize,
                 sidebar.labelGap, sidebar.labelFontSize, sidebar.treeListPaddingTop, sidebar.treeListPaddingBottom,
-                sidebar.sectionHeaderHeight,
             ] == Self.sidebar(density))
         #expect(sidebar.titlebarHeight == DesignTokens.toolbar.minHeight)
         #expect(sidebar.rowRadius == DesignTokens.radii.control)
