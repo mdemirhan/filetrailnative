@@ -277,7 +277,7 @@ final class SidebarItemCell: NSTableCellView {
         paneMark.isHidden = state.paneMark == nil
         paneMark.color = selectedFocused ? onSelection : ChromeColors.color(accent.solidButton)
 
-        // Tidying: a long folder's "N more", a folded row's trail in its pill.
+        // Tidying: a long folder's "N more", a folded row's trail.
         let isMore = item.kind == .more
         label.isHidden = isMore
         more.isHidden = !isMore

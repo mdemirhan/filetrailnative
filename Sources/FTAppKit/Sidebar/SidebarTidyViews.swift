@@ -1,8 +1,7 @@
 import AppKit
 import FTFoundation
 
-/// The trail after a folded row's name: where it was last opened inside, "› infra › k8s", in a faint pill that marks
-/// the row as folded. A click opens that folder.
+/// The trail after a folded row's name: where it was last opened inside, "› infra › k8s". A click opens that folder.
 final class SidebarTrailView: SidebarPlainView {
     override func isAccessibilityElement() -> Bool { !isHidden }
     override func accessibilityRole() -> NSAccessibility.Role? { .button }
@@ -60,13 +59,14 @@ final class SidebarTrailView: SidebarPlainView {
     override func draw(_ dirtyRect: NSRect) {
         let width = max(0, bounds.width - 2 * Self.paddingX)
         let shown = shownText(in: width)
-        // Always in its pill, which is what sets a folded row apart from a closed one: the text's own color, faint,
-        // so it reads on a selected row too; stronger under the pointer and while pressed.
-        color.withAlphaComponent(isPressed ? 0.24 : isHovered ? 0.18 : 0.12).setFill()
-        let pill = min(bounds.width, SidebarText.width(shown, font: font) + 2 * Self.paddingX)
-        NSBezierPath(
-            roundedRect: NSRect(x: 0, y: 0, width: pill, height: bounds.height), xRadius: 5, yRadius: 5
-        ).fill()
+        if isHovered || isPressed {
+            // The faint fill of the sidebar's other small buttons, so the accent text over it reads in either theme.
+            NSColor.labelColor.withAlphaComponent(isPressed ? 0.14 : 0.08).setFill()
+            let pill = min(bounds.width, SidebarText.width(shown, font: font) + 2 * Self.paddingX)
+            NSBezierPath(
+                roundedRect: NSRect(x: 0, y: 0, width: pill, height: bounds.height), xRadius: 5, yRadius: 5
+            ).fill()
+        }
         let line = SidebarText.lineHeight(font)
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = .byTruncatingTail

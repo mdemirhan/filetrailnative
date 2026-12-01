@@ -10,7 +10,7 @@ Where the building changed the design after the owner tried it, this plan says s
 - **The pin that kept a folder from folding is gone**, and a tab's saved pins with it: more clutter than it was worth.
 - **The bar** is the status bar's height, its line one with the status bar's; its root pop-up lists the places in Locations and opens each as Locations does, then Use "…" as Tree Root; Fold Folders You've Left and Shorten Long Folders have buttons in it.
 - **Home kept as a favorite roots the tree at Home**, as Home in Locations does; other favorites don't move the root.
-- **Folding**: a folded row keeps its trail when its folder is opened, and the trail is always in its pill, the mark of a folded row (a doubled chevron was tried and read as "skip ahead"). Keeping folders with no trail and nothing open inside from folding was tried too, and left them open for good; they fold, drawn as closed rows.
+- **Folding**: a folded row keeps its trail when its folder is opened, and the trail, plain grey text with a pill only under the pointer, is the mark of a folded row (a doubled chevron was tried and read as "skip ahead", and a pill at rest looked uneven). Keeping folders with no trail and nothing open inside from folding was tried too, and left them open for good; they fold, drawn as closed rows.
 - **Shortening**: the home folder lists everything; folders open in a long folder stretch its run, as pins did.
 - **The button back** sits at the tree's right edge; **the room kept under a clicked row** is two rows at most; **the scroll bar's marks** are larger; **type to select** looks from the selected row down.
 - **Favorites and Locations in their own section** are drawn as in the tree.
