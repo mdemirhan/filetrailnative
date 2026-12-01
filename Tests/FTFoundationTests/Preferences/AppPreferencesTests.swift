@@ -218,7 +218,7 @@ struct AppPreferencesTests {
         #expect(
             AppPreferences.defaults().previewPointSizes
                 == PreviewSizes(
-                    grid: DensitySizes(standard: 192, finder: 192), rows: DensitySizes(standard: 160, finder: 160)))
+                    grid: DensitySizes(standard: 160, finder: 160), rows: DensitySizes(standard: 192, finder: 192)))
         #expect(AppPreferences.defaults().searchPreviewSizes == .defaults)
         let read = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
@@ -237,8 +237,8 @@ struct AppPreferencesTests {
         #expect(PreferenceKey.retired.isSuperset(of: ["previewCounts", "searchPreviewCounts"]))
         // Nine, or no count, is each layout's default.
         let counts: [Double] = [9, 4, 2, 1, 3, .infinity]
-        #expect(counts.map { AppPreferenceLimits.previewSize(fromCount: $0, .grid) } == [192, 256, 512, 512, 192, 192])
-        #expect(counts.map { AppPreferenceLimits.previewSize(fromCount: $0, .rows) } == [160, 256, 512, 512, 160, 160])
+        #expect(counts.map { AppPreferenceLimits.previewSize(fromCount: $0, .grid) } == [160, 256, 512, 512, 160, 160])
+        #expect(counts.map { AppPreferenceLimits.previewSize(fromCount: $0, .rows) } == [192, 256, 512, 512, 192, 192])
     }
 
     // One size saved before each layout had its own is where both start, so nothing jumps after the update; the
@@ -254,7 +254,7 @@ struct AppPreferencesTests {
         #expect(
             read.searchPreviewSizes
                 == PreviewSizes(
-                    grid: DensitySizes(standard: 64, finder: 192), rows: DensitySizes(standard: 64, finder: 160)))
+                    grid: DensitySizes(standard: 64, finder: 160), rows: DensitySizes(standard: 64, finder: 192)))
     }
 
     // A layout's size the file doesn't have, or has wrongly, is the other layout's at that density, then the default.
@@ -265,15 +265,15 @@ struct AppPreferencesTests {
                     #"{"previewPointSizes": {"grid": {"standard": 240, "finder": "big"}, "rows": {"standard": null}}}"#
                         .utf8)),
             defaults: .defaults())
-        #expect(read.previewPointSizes.grid == DensitySizes(standard: 240, finder: 192))
-        #expect(read.previewPointSizes.rows == DensitySizes(standard: 240, finder: 160))
+        #expect(read.previewPointSizes.grid == DensitySizes(standard: 240, finder: 160))
+        #expect(read.previewPointSizes.rows == DensitySizes(standard: 240, finder: 192))
         let rowsOnly = PreferencesSanitizer.sanitize(
             try JSONNode.parse(Data(#"{"previewPointSizes": {"rows": {"standard": 400}}}"#.utf8)),
             defaults: .defaults())
         #expect(
             rowsOnly.previewPointSizes
                 == PreviewSizes(
-                    grid: DensitySizes(standard: 400, finder: 192), rows: DensitySizes(standard: 400, finder: 160)))
+                    grid: DensitySizes(standard: 400, finder: 160), rows: DensitySizes(standard: 400, finder: 192)))
         // What is no record at all is the default.
         let none = PreferencesSanitizer.sanitize(
             try JSONNode.parse(Data(#"{"previewPointSizes": 300}"#.utf8)), defaults: .defaults())
@@ -285,7 +285,7 @@ struct AppPreferencesTests {
         var preferences = AppPreferences.defaults()
         preferences.previewPointSizes.rows.standard = 320
         let node = preferences.node(.previewPointSizes)
-        #expect(node.object?["grid"]?.object?["standard"]?.number == 192)
+        #expect(node.object?["grid"]?.object?["standard"]?.number == 160)
         #expect(node.object?["rows"]?.object?["standard"]?.number == 320)
         #expect(PreviewSizes.sanitize(node, .defaults) == preferences.previewPointSizes)
     }

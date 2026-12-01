@@ -1128,12 +1128,12 @@ extension ExplorerWindowlessTests {
                 try #require(
                     SheetInput.control("folderViewPopover.size", in: popover.contentView, as: SizeComboBox.self))
             }
-            #expect(try box().stringValue == "192 pt" && box().numberOfItems == 15)
+            #expect(try box().stringValue == "160 pt" && box().numberOfItems == 15)
             #expect(try box().itemObjectValue(at: 0) as? String == "64 pt")
             try box().stringValue = "250"
             try box().take()
             #expect(pane.shownKeeps.size?.previewSizes.grid.standard == 248)
-            #expect(pane.shownKeeps.size?.previewSizes.rows.standard == 160)
+            #expect(pane.shownKeeps.size?.previewSizes.rows.standard == 192)
             #expect(pane.shownFolderView?.unsaved.contains(.size) == true)
             popover.refresh()
             // The size between two of the list's is among them.
@@ -1150,7 +1150,7 @@ extension ExplorerWindowlessTests {
             // Preview Rows' size is its own.
             tab.perform(.viewAsPreviewRows)
             popover.refresh()
-            #expect(try box().stringValue == "160 pt")
+            #expect(try box().stringValue == "192 pt")
             await harness.close()
         }
 
@@ -1164,20 +1164,20 @@ extension ExplorerWindowlessTests {
             view.shown.size = shown
             // In Icons, the icon size is the same: Preview Rows' size is what changed.
             let text = FolderViewText.saved(.size, of: view, mode: .icons, density: .standard)
-            #expect(text == "Saved: Preview Rows 160 pt, no captions")
+            #expect(text == "Saved: Preview Rows 192 pt, no captions")
             #expect(
                 FolderViewText.value(.size, of: view.shown, mode: .previewRows, density: .standard)
-                    == "Icon size 64 pt, Column width 292 pt, Preview Grid 192 pt, name under, "
+                    == "Icon size 64 pt, Column width 292 pt, Preview Grid 160 pt, name under, "
                     + "Preview Rows 320 pt, no captions")
             // Only the background changed: the note names it, the view's own.
             view.shown.size = saved
             view.shown.size?.previewLooks.grid.background = .black
             #expect(
                 FolderViewText.saved(.size, of: view, mode: .previewGrid, density: .standard)
-                    == "Saved: Preview Grid 192 pt, name under")
+                    == "Saved: Preview Grid 160 pt, name under")
             #expect(
                 FolderViewText.value(.size, of: view.shown, mode: .previewGrid, density: .standard)
-                    .contains("Preview Grid 192 pt, name under, on black, Preview Rows"))
+                    .contains("Preview Grid 160 pt, name under, on black, Preview Rows"))
         }
 
         // A size typed is read with or without "pt"; what is no number is no size.
@@ -1192,7 +1192,7 @@ extension ExplorerWindowlessTests {
             // The Previews view's, every fourth step, and the size on screen between them.
             let previews = FolderViewPopover.sizeChoices(.previewGrid, current: 168).map(\.value)
             #expect(previews == [64, 96, 128, 160, 168, 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512])
-            #expect(FolderViewPopover.sizeChoices(.previewRows, current: 160).first?.title == "64 pt")
+            #expect(FolderViewPopover.sizeChoices(.previewRows, current: 192).first?.title == "64 pt")
             let icons = FolderViewPopover.sizeChoices(.icons, current: 64)
             #expect(icons.first?.value == 32 && icons.last?.value == 128 && icons.count == 13)
             // A width between two steps (the Compact List's default) is among them.

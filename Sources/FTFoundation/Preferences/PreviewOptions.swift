@@ -272,7 +272,7 @@ public struct PreviewSizes: Codable, Equatable, Sendable {
         self.init(grid: sizes, rows: sizes)
     }
 
-    /// 192 in Grid and 160 in Rows, at each density.
+    /// 160 in Grid and 192 in Rows, at each density.
     public static let defaults = PreviewSizes(grid: .previewSizeDefaults(.grid), rows: .previewSizeDefaults(.rows))
 
     public subscript(layout: PreviewsLayout) -> DensitySizes {
@@ -321,12 +321,11 @@ extension AppPreferenceLimits {
     public static let previewSizeRange = 64...512
     /// Make Bigger, Make Smaller and the slider go in steps of this many points.
     public static let previewSizeStep = 8
-    /// What Default Size goes back to: a place's side of 192 in Grid, where a square place leaves room around a
-    /// picture that isn't square, and a row's height of 160 in Rows, whose pictures fill their rows.
+    /// What Default Size goes back to: a place's side of 160 in Grid and a row's height of 192 in Rows.
     public static func previewSizeDefault(_ layout: PreviewsLayout) -> Int {
         switch layout {
-        case .grid: 192
-        case .rows: 160
+        case .grid: 160
+        case .rows: 192
         }
     }
 

@@ -475,6 +475,8 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(folder.path)
             tab.perform(.viewAsPreviewGrid)
             tab.perform(.viewAsPreviewRows)
+            // The shapes are laid out for rows of 160, where no row a page on is too high to show whole in its place.
+            tab.content.previewSizeChanged(160, save: true)
             let probe = GridProbe(tab: tab)
             #expect(await waitUntil { tab.content.entries.count == names.count && probe.pane != nil })
             harness.layout(tab)
@@ -841,7 +843,9 @@ extension ExplorerWindowlessTests {
             let sharp = previews.thumbnailPixelSize
             #expect(sharp > soft + 256)
             #expect(await waitUntil { (item.picture.image?.size.width ?? 0) > CGFloat(soft) })
-            #expect((item.picture.image?.size.width ?? 0) <= CGFloat(sharp))
+            // Made at the disk cache's step at or above the size asked.
+            let made = PreviewDiskCache.bucket(for: sharp) ?? sharp
+            #expect((item.picture.image?.size.width ?? 0) <= CGFloat(made))
             // Another window's screen changes nothing here.
             let loaded = item.picture.image
             NotificationCenter.default.post(name: NSWindow.didChangeBackingPropertiesNotification, object: NSWindow())

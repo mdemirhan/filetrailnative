@@ -153,7 +153,7 @@ struct AppStateRoundTripTests {
             #expect(
                 written?["searchPreviewSizes"]
                     == Kit.json(
-                        #"{"grid": {"standard": 320, "finder": 192}, "rows": {"standard": 320, "finder": 160}}"#))
+                        #"{"grid": {"standard": 320, "finder": 160}, "rows": {"standard": 320, "finder": 192}}"#))
             let text = try String(contentsOfFile: path, encoding: .utf8)
             #expect(
                 text.contains(

@@ -333,7 +333,7 @@ struct FolderViewsTests {
         #expect(
             views.own("/b")?.keeps.size?.previewSizes
                 == PreviewSizes(
-                    grid: DensitySizes(standard: 192, finder: 512), rows: DensitySizes(standard: 160, finder: 512)))
+                    grid: DensitySizes(standard: 160, finder: 512), rows: DensitySizes(standard: 192, finder: 512)))
         #expect(views.own("/a")?.keeps.size?.previewLooks == .defaults)
         // Written again, the count is gone and the size stays.
         let written = views.serialize()

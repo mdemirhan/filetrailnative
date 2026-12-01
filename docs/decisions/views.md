@@ -244,9 +244,9 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   View ▸ as Previews (⌘4) shows a pane's files as large previews.
   Everything else is the Icons view's: selection, keys, drags, rename, every command; it scrolls, selects and keeps its place as the other views do.
   The plan is [plans/previews-and-viewer.md](../plans/previews-and-viewer.md).
-  - **Any size from 64 to 512 pt** by the status bar's slider, Make Bigger and Make Smaller (⌘+, ⌘-) and a pinch on the trackpad; Default Size gives 192 in Grid and 160 in Rows.
+  - **Any size from 64 to 512 pt** by the status bar's slider, Make Bigger and Make Smaller (⌘+, ⌘-) and a pinch on the trackpad; Default Size gives 160 in Grid and 192 in Rows.
     The size is a row's height in Rows and a place's side in Grid.
-    **Grid starts at 192, Rows at 160** (the owner, 2026-12-01): a square place leaves room around a picture that isn't square, so Grid's pictures showed smaller than Rows' at the same number.
+    **Grid starts at 160, Rows at 192** (the owner, 2026-12-01; set the other way round at first by mistake, the same day).
     A pane, app or file with a size of its own keeps it; only what has none starts at the new default, and an earlier build's count of nine previews at a time is read as each layout's default.
     Replaced: 160 in each.
     It is kept at each density, as the Icons view's is.

@@ -484,7 +484,7 @@ extension ExplorerWindowlessTests {
                 SheetInput.control("tabViewOptions.previewSize.grid", in: sheet, as: SizeComboBox.self))
             let rows = try #require(
                 SheetInput.control("tabViewOptions.previewSize.rows", in: sheet, as: SizeComboBox.self))
-            #expect(grid.stringValue == "192 pt" && rows.stringValue == "160 pt" && !grid.isEnabled)
+            #expect(grid.stringValue == "160 pt" && rows.stringValue == "192 pt" && !grid.isEnabled)
             try SheetInput.click("tabViewOptions.keep.Preview Grid", in: sheet)
             SheetInput.focus(grid, in: tab.window)
             try SheetInput.type("9999", in: tab.window)
