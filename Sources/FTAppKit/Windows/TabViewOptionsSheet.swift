@@ -235,7 +235,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
     /// checkbox's row, then lines for the captions (what, then where), the background behind the pictures and how it
     /// shows sidecars, in the order the toolbar's view menu and the status bar list them. Each preview view has its own.
     private struct PreviewGroup {
-        let size: ClosurePopUp
+        let size: SizeComboBox
         let caption: ClosurePopUp
         let place: ClosurePopUp
         let background: ClosurePopUp
@@ -249,11 +249,18 @@ final class TabViewOptionsSheet: SavedViewSheet {
 
     private func previewGroup(_ layout: PreviewsLayout) -> PreviewGroup {
         let key = layout.rawValue
-        let size = popUp(label: "\(layout.title) Size", id: "previewSize.\(key)") { [weak self] index in
-            guard let self, let value = previewSizeValues[layout]?[index] else { return }
+        // Typed or chosen; kept as it is typed, as Return saves the sheet at once.
+        let size = SizeComboBox(valid: AppPreferenceLimits.clampPreviewSize)
+        size.chosen = { [weak self] value in
+            guard let self else { return }
             let density = density
             changePane { $0.set(previewSize: value, of: layout, at: density) }
         }
+        size.typed = size.chosen
+        size.setAccessibilityIdentifier("\(identifierPrefix).previewSize.\(key)")
+        size.setAccessibilityLabel("\(layout.title) Size")
+        size.translatesAutoresizingMaskIntoConstraints = false
+        size.widthAnchor.constraint(equalToConstant: FolderViewPopover.popUpWidth).isActive = true
         let caption = popUp(
             PreviewCaption.allCases.map(\.title), label: "\(layout.title) Captions", width: Self.halfWidth,
             id: "previewCaptions.\(key)"
@@ -296,7 +303,6 @@ final class TabViewOptionsSheet: SavedViewSheet {
             ])
     }
 
-    private var previewSizeValues: [PreviewsLayout: [Int]] = [:]
     /// Two pop-ups side by side in the room of one and a half.
     private static let halfWidth = 116.0
     /// Each preview view's captions as the pane's page shows them.
@@ -728,9 +734,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
             guard let group = previewGroups[layout] else { continue }
             let kind = ViewSizeKind.previews(layout)
             let now = pane.values.size?.previewSizes[layout][density] ?? kind.defaults[density]
-            let choices = FolderViewPopover.sizeChoices(layout.view, current: now)
-            previewSizeValues[layout] = choices.map(\.value)
-            Self.show(group.size, titles: choices.map(\.title), selected: choices.firstIndex { $0.value == now } ?? 0)
+            group.size.show(FolderViewPopover.sizeChoices(layout.view, current: now).map(\.value), value: now)
             let look = looks[layout]
             group.caption.selectItem(at: PreviewCaption.allCases.firstIndex(of: look.caption) ?? 0)
             group.place.selectItem(at: PreviewCaptionPlace.allCases.firstIndex(of: look.captionPlace) ?? 0)

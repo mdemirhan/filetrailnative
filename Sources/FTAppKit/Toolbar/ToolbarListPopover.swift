@@ -80,10 +80,12 @@ final class ToolbarListPopover {
         observers = []
     }
 
-    /// A key the popover has: the list takes it, or, closed by it, lets it go on as a key of the window, whose shortcuts
-    /// and menu bar it is for. The popover's own window is gone by then.
+    /// A key the popover has: the list takes it, or a field typed in takes it, or, closed by it, it goes on as a key of
+    /// the window, whose shortcuts and menu bar it is for. The popover's own window is gone by then.
     func popoverKey(_ event: NSEvent) -> NSEvent? {
         if intercept(event) { return nil }
+        // A field being typed in, in the popover, has the keys the list left.
+        if popover.window?.firstResponder is NSText { return event }
         guard let window else { return event }
         return NSEvent.keyEvent(
             with: event.type, location: event.locationInWindow, modifierFlags: event.modifierFlags,

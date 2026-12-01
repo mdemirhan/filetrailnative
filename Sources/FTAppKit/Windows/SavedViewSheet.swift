@@ -121,9 +121,9 @@ class SavedViewSheet: DialogPanelView {
 
     /// Escape and ⌘. cancel; Return saves; Space presses the focused button, checks the focused checkbox or opens
     /// the focused pop-up, as in the app's alerts (the window keeps Space for itself otherwise). Return and Escape are
-    /// the name list's own while it is open.
+    /// the name's list's or a size's own while it is open.
     override func handleKey(_ event: NSEvent) -> Bool {
-        guard !nameBox.isListOpen else { return false }
+        guard !isListOpen else { return false }
         if KeyCode.isCancel(event) {
             // Escape while text is being composed cancels the composition, not the sheet.
             if let editor = window?.firstResponder as? NSTextView, editor.hasMarkedText() { return false }
@@ -146,10 +146,17 @@ class SavedViewSheet: DialogPanelView {
         return true
     }
 
-    /// Tab goes round the sheet's controls, but not while the name list is open: it is the list's.
+    /// Tab goes round the sheet's controls, but not while the name's list or a size's is open: it is the list's.
     override func cycleFocus(backward: Bool) {
-        guard !nameBox.isListOpen else { return }
+        guard !isListOpen else { return }
         super.cycleFocus(backward: backward)
+    }
+
+    /// The name's list or a size's is open.
+    private var isListOpen: Bool {
+        if nameBox.isListOpen { return true }
+        guard let editor = window?.firstResponder as? NSText else { return false }
+        return ((editor.delegate as AnyObject?) as? SizeComboBox)?.isListOpen ?? false
     }
 
     /// Along each row, left to right, then down: a row's controls are centered on one line, though not all of a

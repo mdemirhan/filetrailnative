@@ -129,7 +129,7 @@ final class PreviewsViewController: IconViewController {
 
     /// The size, the layout and the captions, as the pane has them.
     private(set) var metrics = PreviewPlaces.Metrics(
-        size: AppPreferenceLimits.previewSizeDefault, layout: .grid, look: PreviewLooks.defaults.grid,
+        size: AppPreferenceLimits.previewSizeDefault(.grid), layout: .grid, look: PreviewLooks.defaults.grid,
         headerExtent: Double(GroupHeaderView.gridHeight))
 
     override func metricsChanged() -> Bool {
@@ -137,7 +137,7 @@ final class PreviewsViewController: IconViewController {
         // Each preview view has its own size and captions: the other view brings back those set last in it.
         let layout = host?.shownLayout ?? .grid
         let look = host?.columnState.previewLooks[layout] ?? PreviewLooks.defaults[layout]
-        let size = host?.columnState.previewSizes[layout][density] ?? AppPreferenceLimits.previewSizeDefault
+        let size = host?.columnState.previewSizes[layout][density] ?? AppPreferenceLimits.previewSizeDefault(layout)
         let next = PreviewPlaces.Metrics(
             size: size, layout: layout, look: look,
             headerExtent: Double(GroupHeaderView.gridHeight))

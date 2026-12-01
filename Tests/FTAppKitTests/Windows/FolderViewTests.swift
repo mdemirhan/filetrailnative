@@ -1113,6 +1113,47 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // A preview view's size is chosen from its list or typed: a size typed is held to the sizes there are and is
+        // the folder's view's once taken; one chosen from the list is taken as the list closes on it; something that is
+        // no size, or what is dropped, puts back the size shown.
+        @Test func aPreviewSizeIsTypedOrChosen() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            await go(tab, harness, "Alpha")
+            tab.perform(.viewAsPreviewGrid)
+            tab.perform(.rememberFolderView)
+            let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
+            func box() throws -> SizeComboBox {
+                try #require(
+                    SheetInput.control("folderViewPopover.size", in: popover.contentView, as: SizeComboBox.self))
+            }
+            #expect(try box().stringValue == "192 pt" && box().numberOfItems == 15)
+            #expect(try box().itemObjectValue(at: 0) as? String == "64 pt")
+            try box().stringValue = "250"
+            try box().take()
+            #expect(pane.shownKeeps.size?.previewSizes.grid.standard == 248)
+            #expect(pane.shownKeeps.size?.previewSizes.rows.standard == 160)
+            #expect(pane.shownFolderView?.unsaved.contains(.size) == true)
+            popover.refresh()
+            // The size between two of the list's is among them.
+            #expect(try box().stringValue == "248 pt" && box().numberOfItems == 16)
+            try box().stringValue = "big"
+            try box().take()
+            #expect(try box().stringValue == "248 pt" && pane.shownKeeps.size?.previewSizes.grid.standard == 248)
+            try box().stringValue = "9000 pt"
+            try box().revert()
+            #expect(try box().stringValue == "248 pt" && pane.shownKeeps.size?.previewSizes.grid.standard == 248)
+            let chosen = try box()
+            SheetInput.chooseInSizeList(chosen.indexOfItem(withObjectValue: "320 pt"), of: chosen)
+            #expect(await waitUntil { pane.shownKeeps.size?.previewSizes.grid.standard == 320 })
+            // Preview Rows' size is its own.
+            tab.perform(.viewAsPreviewRows)
+            popover.refresh()
+            #expect(try box().stringValue == "160 pt")
+            await harness.close()
+        }
+
         @Test func aChangedSizeSaysWhichOfItsSizesIsSaved() {
             let saved = FolderViewSizes(
                 iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .defaults)
@@ -1126,17 +1167,25 @@ extension ExplorerWindowlessTests {
             #expect(text == "Saved: Preview Rows 160 pt, no captions")
             #expect(
                 FolderViewText.value(.size, of: view.shown, mode: .previewRows, density: .standard)
-                    == "Icon size 64 pt, Column width 292 pt, Preview Grid 160 pt, name under, "
+                    == "Icon size 64 pt, Column width 292 pt, Preview Grid 192 pt, name under, "
                     + "Preview Rows 320 pt, no captions")
             // Only the background changed: the note names it, the view's own.
             view.shown.size = saved
             view.shown.size?.previewLooks.grid.background = .black
             #expect(
                 FolderViewText.saved(.size, of: view, mode: .previewGrid, density: .standard)
-                    == "Saved: Preview Grid 160 pt, name under")
+                    == "Saved: Preview Grid 192 pt, name under")
             #expect(
                 FolderViewText.value(.size, of: view.shown, mode: .previewGrid, density: .standard)
-                    .contains("Preview Grid 160 pt, name under, on black, Preview Rows"))
+                    .contains("Preview Grid 192 pt, name under, on black, Preview Rows"))
+        }
+
+        // A size typed is read with or without "pt"; what is no number is no size.
+        @Test func aTypedSizeIsReadInPoints() {
+            #expect(SizeComboBox.points("176") == 176 && SizeComboBox.points(" 176 pt ") == 176)
+            #expect(SizeComboBox.points("176pt") == 176 && SizeComboBox.points("176 PT") == 176)
+            #expect(SizeComboBox.points("big") == nil && SizeComboBox.points("") == nil)
+            #expect(SizeComboBox.points("inf") == nil && SizeComboBox.points("nan") == nil)
         }
 
         @Test func theSizeIsChosenFromEveryStepAndPreviewsFromEveryFourthStep() {

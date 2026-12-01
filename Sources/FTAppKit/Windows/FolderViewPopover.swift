@@ -17,6 +17,8 @@ final class FolderViewPopover {
     private let dismiss: () -> Void
     /// What Return does: the popover's default button, while it can be pressed.
     private var defaultAction: (() -> Void)?
+    /// A preview view's size, which can be typed.
+    private var sizeBox: SizeComboBox?
 
     /// The popover's width, the margin round its content, and a setting's row.
     static let width = 440.0
@@ -68,17 +70,32 @@ final class FolderViewPopover {
     }
 
     private func key(_ event: NSEvent) -> Bool {
+        // The size's list, while it is open, has Return and Escape.
+        if let sizeBox, sizeBox.isListOpen { return false }
         switch event.keyCode {
         case 53:
+            // What is typed in the size and not taken is dropped.
+            if let sizeBox, sizeBox.isEditing { sizeBox.revert() }
             dismiss()
             return true
         case 36, 76:
+            // Return takes a size typed; pressed again, it is the default button's.
+            if let sizeBox, sizeBox.isEditing {
+                takeTypedSize()
+                return true
+            }
             guard let defaultAction else { return false }
             defaultAction()
             return true
         default:
             return false
         }
+    }
+
+    /// A size typed and not yet taken is taken, before a button acts on what the popover shows.
+    private func takeTypedSize() {
+        guard let sizeBox, sizeBox.isEditing else { return }
+        root.window?.makeFirstResponder(nil)
     }
 
     #if DEBUG
@@ -91,6 +108,7 @@ final class FolderViewPopover {
     private func build() {
         for view in root.subviews { view.removeFromSuperview() }
         defaultAction = nil
+        sizeBox = nil
         guard let pane, let tab else { return }
         let stack = NSStackView()
         stack.orientation = .vertical
@@ -207,13 +225,21 @@ final class FolderViewPopover {
     private func button(
         _ title: String, primary: Bool = false, enabled: Bool = true, _ action: @escaping () -> Void
     ) -> NSButton {
-        let button = ClosureButton(title: title, action: action)
+        let button = ClosureButton(title: title) { [weak self] in
+            self?.takeTypedSize()
+            action()
+        }
         button.bezelStyle = .push
         button.controlSize = .regular
         button.isEnabled = enabled
         if primary {
             button.keyEquivalent = "\r"
-            if enabled { defaultAction = action }
+            if enabled {
+                defaultAction = { [weak self] in
+                    self?.takeTypedSize()
+                    action()
+                }
+            }
         }
         return button
     }
@@ -564,6 +590,20 @@ final class FolderViewPopover {
                 default: size.previewSizes[layout][density]
                 }
             let choices = Self.sizeChoices(mode, current: now)
+            if mode.isPreviews {
+                // A preview view's size can be typed too: its list has every fourth step only.
+                let box = SizeComboBox(valid: AppPreferenceLimits.clampPreviewSize)
+                box.show(choices.map(\.value), value: now)
+                box.chosen = { [weak pane] value in
+                    pane?.setFolderViewValue(.size) { $0.size?.previewSizes[layout][density] = value }
+                }
+                box.setAccessibilityIdentifier("folderViewPopover.size")
+                box.setAccessibilityLabel(title(of: .size, mode) + " Size")
+                box.translatesAutoresizingMaskIntoConstraints = false
+                box.widthAnchor.constraint(equalToConstant: Self.popUpWidth).isActive = true
+                sizeBox = box
+                return box
+            }
             let popup = popUp(
                 choices.map(\.title), selected: choices.firstIndex { $0.value == now } ?? 0,
                 width: Self.popUpWidth

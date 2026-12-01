@@ -17,27 +17,28 @@ public struct ViewSize: Equatable, Sendable {
     }
 
     /// The size of a view at a density; nil for the List. `previewSizes` are those of the preview view on screen,
-    /// each having its own.
+    /// each having its own; nil is that view's default.
     public static func of(
         _ mode: ExplorerViewMode, density: Density, iconSizes: DensitySizes, compactListWidths: DensitySizes,
-        previewSizes: DensitySizes = .previewSizeDefaults
+        previewSizes: DensitySizes? = nil
     ) -> ViewSize? {
         switch mode {
         case .previewGrid, .previewRows:
-            ViewSize(
-                value: previewSizes[density], range: AppPreferenceLimits.previewSizeRange,
-                step: AppPreferenceLimits.previewSizeStep, defaultValue: DensitySizes.previewSizeDefaults[density])
+            let defaults = DensitySizes.previewSizeDefaults(mode.previewsLayout ?? .grid)
+            return ViewSize(
+                value: (previewSizes ?? defaults)[density], range: AppPreferenceLimits.previewSizeRange,
+                step: AppPreferenceLimits.previewSizeStep, defaultValue: defaults[density])
         case .icons:
-            ViewSize(
+            return ViewSize(
                 value: iconSizes[density], range: AppPreferenceLimits.iconSizeRange,
                 step: AppPreferenceLimits.iconSizeStep, defaultValue: DensitySizes.iconDefaults[density])
         case .list:
-            ViewSize(
+            return ViewSize(
                 value: compactListWidths[density], range: AppPreferenceLimits.compactListWidthRange,
                 step: AppPreferenceLimits.compactListWidthStep,
                 defaultValue: DensitySizes.compactListDefaults[density])
         case .details:
-            nil
+            return nil
         }
     }
 

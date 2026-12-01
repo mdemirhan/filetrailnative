@@ -244,13 +244,20 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   View ▸ as Previews (⌘4) shows a pane's files as large previews.
   Everything else is the Icons view's: selection, keys, drags, rename, every command; it scrolls, selects and keeps its place as the other views do.
   The plan is [plans/previews-and-viewer.md](../plans/previews-and-viewer.md).
-  - **Any size from 64 to 512 pt** by the status bar's slider, Make Bigger and Make Smaller (⌘+, ⌘-) and a pinch on the trackpad; Default Size gives 160.
+  - **Any size from 64 to 512 pt** by the status bar's slider, Make Bigger and Make Smaller (⌘+, ⌘-) and a pinch on the trackpad; Default Size gives 192 in Grid and 160 in Rows.
     The size is a row's height in Rows and a place's side in Grid.
+    **Grid starts at 192, Rows at 160** (the owner, 2026-12-01): a square place leaves room around a picture that isn't square, so Grid's pictures showed smaller than Rows' at the same number.
+    A pane, app or file with a size of its own keeps it; only what has none starts at the new default, and an earlier build's count of nine previews at a time is read as each layout's default.
+    Replaced: 160 in each.
     It is kept at each density, as the Icons view's is.
     **Grid and Rows each have their own size** (the owner, 2026-11-30): the same number showed pictures at very different sizes in the two, and they step differently (Rows by the pictures a row holds, Grid by 8 points).
-    The slider, Make Bigger, Make Smaller, Default Size (160 in each), a pinch and the size the status bar shows act on the size of the layout shown; switching layout brings back that layout's last size, and nothing is converted between them.
+    The slider, Make Bigger, Make Smaller, Default Size (each layout's own), a pinch and the size the status bar shows act on the size of the layout shown; switching layout brings back that layout's last size, and nothing is converted between them.
     Each layout's size is kept wherever the size was (the owner: "everything that keeps the Previews size today keeps both"): the pane's own (`PaneViewSizes.previewSizes`, a `PreviewSizes` of `grid` and `rows`), with its saved tab and at quit; the app's as set last in any pane, each layout and density on its own (`previewPointSizes`), which a pane with none to copy starts from; a pane opened from another (Duplicate Tab, a second pane) takes that pane's; a tab view that keeps the Previews size and a folder's view that keeps the size keep both; and search results have both of their own (`searchPreviewSizes`).
     As every size is, the pane's are its own from its first folder on: a layout the pane never set keeps the app's as they were then, not as another pane sets them after.
+    **A preview view's size in Folder View Options and Tab View Options is chosen from a list or typed** (the owner, 2026-12-01: more choice than the list's steps), in a combo box as the Fonts panel's size is: the list has every fourth step of the slider (64, 96 … 512), and the size on screen where it is between two; a number typed, with or without "pt", is held to 64–512 in steps of 8, as the slider's are.
+    In the popover a size typed is taken by Return, Tab or a click elsewhere (Return then doesn't press Save, and the popover's buttons take a size still being typed first), and Escape drops it with the popover; in the sheet it is kept as it is typed, as Return saves the sheet at once, and held once the field is left.
+    The Icons view's size and the Compact List's width stay pop-ups: their lists have every step already.
+    Replaced: a pop-up of every fourth step alone.
     Folder View Options' Size row shows the size of the layout beside it, which choosing the other layout changes to that one's; its tooltip names both, the layout shown first: "Previews Grid 160 pt (Rows 240 pt), name under", as both are kept and a change to either is told in what is saved.
     A file saved with one size starts both layouts at it, so nothing jumps after the update; a layout's size that a file doesn't have, or has as something other than a number, is the other layout's at that density, then the default.
     Replaced: one size shared by the two layouts, a row's height in Rows and a place's side in Grid (2026-11-29).

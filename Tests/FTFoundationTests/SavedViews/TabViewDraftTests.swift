@@ -179,7 +179,7 @@ struct TabViewDraftTests {
                 ])
         let sizes = ViewSizesKeeps(
             iconSizes: .iconDefaults,
-            previewRows: PreviewViewKeeps(sizes: .previewSizeDefaults, look: PreviewLooks.defaults.rows))
+            previewRows: PreviewViewKeeps(sizes: .previewSizeDefaults(.rows), look: PreviewLooks.defaults.rows))
         #expect(
             SavedViewText.parts(TabViewKeeps(pane: PaneKeeps(sizes: sizes)))
                 == [

@@ -272,8 +272,8 @@ public struct PreviewSizes: Codable, Equatable, Sendable {
         self.init(grid: sizes, rows: sizes)
     }
 
-    /// 160 in each layout, at each density.
-    public static let defaults = PreviewSizes(both: .previewSizeDefaults)
+    /// 192 in Grid and 160 in Rows, at each density.
+    public static let defaults = PreviewSizes(grid: .previewSizeDefaults(.grid), rows: .previewSizeDefaults(.rows))
 
     public subscript(layout: PreviewsLayout) -> DensitySizes {
         get {
@@ -321,7 +321,14 @@ extension AppPreferenceLimits {
     public static let previewSizeRange = 64...512
     /// Make Bigger, Make Smaller and the slider go in steps of this many points.
     public static let previewSizeStep = 8
-    public static let previewSizeDefault = 160
+    /// What Default Size goes back to: a place's side of 192 in Grid, where a square place leaves room around a
+    /// picture that isn't square, and a row's height of 160 in Rows, whose pictures fill their rows.
+    public static func previewSizeDefault(_ layout: PreviewsLayout) -> Int {
+        switch layout {
+        case .grid: 192
+        case .rows: 160
+        }
+    }
 
     /// A Previews size within its range, at a whole step.
     public static func clampPreviewSize(_ value: Double) -> Int {
@@ -330,26 +337,21 @@ extension AppPreferenceLimits {
         return clampRounded(stepped, Double(previewSizeRange.lowerBound), Double(previewSizeRange.upperBound))
     }
 
-    /// The size an earlier build's count of previews at a time is read as: nine as the default size, four larger,
-    /// two and one as large as it goes. Any other number is no count, and gives the default.
-    public static func previewSize(fromCount count: Double) -> Int {
+    /// The size in `layout` an earlier build's count of previews at a time is read as: nine as the default size, four
+    /// larger, two and one as large as it goes. Any other number is no count, and gives the default.
+    public static func previewSize(fromCount count: Double, _ layout: PreviewsLayout) -> Int {
         switch Int(exactly: count.rounded()) {
         case 4: 256
         case 2, 1: 512
-        default: previewSizeDefault
+        default: previewSizeDefault(layout)
         }
     }
 }
 
 extension DensitySizes {
-    /// The Previews view's size before it is changed.
-    public static let previewSizeDefaults = DensitySizes(
-        standard: AppPreferenceLimits.previewSizeDefault, finder: AppPreferenceLimits.previewSizeDefault)
-
-    /// An earlier build's counts of previews at a time, read as sizes.
-    public static func previewSizes(fromCounts counts: DensitySizes) -> DensitySizes {
-        DensitySizes(
-            standard: AppPreferenceLimits.previewSize(fromCount: Double(counts.standard)),
-            finder: AppPreferenceLimits.previewSize(fromCount: Double(counts.finder)))
+    /// A preview view's size before it is changed.
+    public static func previewSizeDefaults(_ layout: PreviewsLayout) -> DensitySizes {
+        let size = AppPreferenceLimits.previewSizeDefault(layout)
+        return DensitySizes(standard: size, finder: size)
     }
 }

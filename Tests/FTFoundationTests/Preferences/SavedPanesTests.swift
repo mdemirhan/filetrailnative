@@ -80,10 +80,13 @@ struct SavedPanesTests {
         )
         let first = try #require(read[0].viewSizes)
         #expect(first.iconSizes == DensitySizes(standard: 96, finder: 128))
-        // An earlier build's count of previews at a time is read as a size of both layouts: four as 256.
+        // An earlier build's count of previews at a time is read as a size of both layouts: four as 256. A density
+        // with no count is each layout's default.
         #expect(
             first.previewSizes
-                == PreviewSizes(both: DensitySizes(standard: 256, finder: AppPreferenceLimits.previewSizeDefault)))
+                == PreviewSizes(
+                    grid: DensitySizes(standard: 256, finder: AppPreferenceLimits.previewSizeDefault(.grid)),
+                    rows: DensitySizes(standard: 256, finder: AppPreferenceLimits.previewSizeDefault(.rows))))
         #expect(first.compactListWidths == .compactListDefaults)
         let second = try #require(read[0].secondPane?.viewSizes)
         #expect(second.compactListWidths == DensitySizes(standard: 400, finder: 180))

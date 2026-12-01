@@ -65,7 +65,7 @@ struct PreviewOptionsTests {
         let size = ViewSize.of(
             .previewGrid, density: .standard, iconSizes: .iconDefaults, compactListWidths: .compactListDefaults,
             previewSizes: DensitySizes(standard: 504, finder: 160))
-        #expect(size?.bigger == 512 && size?.smaller == 496 && size?.defaultValue == 160)
+        #expect(size?.bigger == 512 && size?.smaller == 496 && size?.defaultValue == 192)
     }
 
     // MARK: Each preview view's own size
@@ -79,7 +79,14 @@ struct PreviewOptionsTests {
         #expect(sizes[.grid] == DensitySizes(standard: 120, finder: 96) && sizes[.rows].standard == 320)
         sizes[.rows][.finder] = 240
         #expect(sizes.rows.finder == 240 && sizes.grid.finder == 96)
-        #expect(PreviewSizes.defaults == PreviewSizes(both: DensitySizes(standard: 160, finder: 160)))
+        // Grid's places are larger than Rows' rows at first.
+        #expect(
+            PreviewSizes.defaults
+                == PreviewSizes(
+                    grid: DensitySizes(standard: 192, finder: 192), rows: DensitySizes(standard: 160, finder: 160)))
+        let rows = ViewSize.of(
+            .previewRows, density: .finder, iconSizes: .iconDefaults, compactListWidths: .compactListDefaults)
+        #expect(rows?.value == 160 && rows?.defaultValue == 160)
         #expect(PreviewSizes(both: sizes.grid) == PreviewSizes(grid: sizes.grid, rows: sizes.grid))
     }
 

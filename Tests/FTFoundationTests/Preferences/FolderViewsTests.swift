@@ -320,7 +320,8 @@ struct FolderViewsTests {
     }
 
     // A folder's view an earlier build wrote kept how many previews filled the pane: each count is read once as a
-    // size, nine as the default, four as 256, two and one as 512, and the layout and captions are as they first are.
+    // size, nine as each layout's default, four as 256, two and one as 512, and the layout and captions are as they
+    // first are.
     @Test func anEarlierBuildsPreviewsCountIsReadAsASize() throws {
         let saved = """
             {"version":1,"views":[{"path":"/a","keeps":{"size":{"previewCounts":{"standard":4,"finder":1}}}},
@@ -330,7 +331,9 @@ struct FolderViewsTests {
         #expect(
             views.own("/a")?.keeps.size?.previewSizes == PreviewSizes(both: DensitySizes(standard: 256, finder: 512)))
         #expect(
-            views.own("/b")?.keeps.size?.previewSizes == PreviewSizes(both: DensitySizes(standard: 160, finder: 512)))
+            views.own("/b")?.keeps.size?.previewSizes
+                == PreviewSizes(
+                    grid: DensitySizes(standard: 192, finder: 512), rows: DensitySizes(standard: 160, finder: 512)))
         #expect(views.own("/a")?.keeps.size?.previewLooks == .defaults)
         // Written again, the count is gone and the size stays.
         let written = views.serialize()

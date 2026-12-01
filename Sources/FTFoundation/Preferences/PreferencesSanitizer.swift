@@ -330,7 +330,7 @@ public enum PreferencesSanitizer {
         for density in Density.allCases {
             if let count = counts[density.rawValue]?.number {
                 for layout in PreviewsLayout.allCases {
-                    sizes[layout][density] = AppPreferenceLimits.previewSize(fromCount: count)
+                    sizes[layout][density] = AppPreferenceLimits.previewSize(fromCount: count, layout)
                 }
             }
         }

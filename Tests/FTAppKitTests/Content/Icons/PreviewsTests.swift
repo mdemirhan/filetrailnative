@@ -17,7 +17,7 @@ extension ExplorerWindowlessTests {
             let previews = try #require(probe.pane as? PreviewsViewController)
             #expect(tab.viewState.viewMode == .previewGrid)
             #expect(tab.menuState.viewMode == .previewGrid)
-            #expect(previews.metrics.size == 160 && previews.metrics.layout == .grid)
+            #expect(previews.metrics.size == 192 && previews.metrics.layout == .grid)
             #expect(previews.metrics.caption == .name && previews.metrics.captionPlace == .under)
             #expect(previews.thumbnailStore === PreviewThumbnails.store)
             #expect(previews.thumbnailPixelSize >= 256)
@@ -37,15 +37,15 @@ extension ExplorerWindowlessTests {
             let bar = tab.content.contentShell.pathBarRow
             tab.perform(.viewAsPreviewGrid)
             #expect(bar.showsSizeSlider && bar.sizeSlider.minValue == 64 && bar.sizeSlider.maxValue == 512)
-            #expect(bar.sizeSlider.doubleValue == 160 && bar.sizeSlider.numberOfTickMarks == 0)
+            #expect(bar.sizeSlider.doubleValue == 192 && bar.sizeSlider.numberOfTickMarks == 0)
             #expect(tab.menuState.disabledCommands.filter { ViewSize.Change($0) != nil } == [.resetSize])
             tab.perform(.increaseSize)
             probe.layout()
-            #expect(previews.metrics.size == 168)
-            #expect(tab.preferences.previewPointSizes.grid == DensitySizes(standard: 168, finder: 160))
+            #expect(previews.metrics.size == 200)
+            #expect(tab.preferences.previewPointSizes.grid == DensitySizes(standard: 200, finder: 192))
             // Rows keep their own.
-            #expect(tab.preferences.previewPointSizes.rows == .previewSizeDefaults)
-            #expect(bar.sizeLabel.stringValue == "168 pt")
+            #expect(tab.preferences.previewPointSizes.rows == .previewSizeDefaults(.rows))
+            #expect(bar.sizeLabel.stringValue == "200 pt")
             bar.layoutSubtreeIfNeeded()
             #expect(!bar.sizeLabel.isHidden && !bar.previewOptions.isHidden)
             #expect(bar.sizeLabel.frame.maxX <= bar.previewOptions.frame.minX)
@@ -59,15 +59,15 @@ extension ExplorerWindowlessTests {
             for _ in 0..<80 { tab.perform(.decreaseSize) }
             #expect(previews.metrics.size == 64 && tab.menuState.disabledCommands.contains(.decreaseSize))
             tab.perform(.resetSize)
-            #expect(tab.preferences.previewPointSizes.grid.standard == 160)
+            #expect(tab.preferences.previewPointSizes.grid.standard == 192)
             // The icons keep their own size.
             #expect(tab.preferences.iconSizes == .iconDefaults)
             // A pinch follows the fingers, and keeps the size once it ends.
             tab.content.previewSizePinched(to: 250, done: false)
-            #expect(previews.metrics.size == 248 && tab.preferences.previewPointSizes.grid.standard == 160)
+            #expect(previews.metrics.size == 248 && tab.preferences.previewPointSizes.grid.standard == 192)
             tab.content.previewSizePinched(to: 250, done: true)
             #expect(tab.preferences.previewPointSizes.grid.standard == 248)
-            #expect(tab.preferences.previewPointSizes.rows == .previewSizeDefaults)
+            #expect(tab.preferences.previewPointSizes.rows == .previewSizeDefaults(.rows))
             await harness.close()
         }
 
@@ -187,7 +187,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             harness.layout(tab)
             // Opened from the left pane, it takes its size and look.
-            #expect(right.content.mode == .previewGrid && right.content.previewSize == 168)
+            #expect(right.content.mode == .previewGrid && right.content.previewSize == 200)
             tab.focusPane(right)
             tab.perform(.previewCaptionDetails)
             #expect(right.content.previewLook.caption == .details && left.content.previewLook.caption == .name)
@@ -235,7 +235,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.preferences.previewPointSizes.grid.standard == 200)
             #expect(tab.preferences.previewPointSizes.rows.standard == 320)
             // Make Bigger in Rows goes by the pictures a row holds and changes Rows' size alone; Default Size in Grid
-            // gives Grid 160 and leaves Rows'.
+            // gives Grid 192 and leaves Rows'.
             tab.perform(.increaseSize)
             probe.layout()
             let rows = previews.metrics.size
@@ -244,14 +244,14 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsPreviewGrid)
             tab.perform(.resetSize)
             probe.layout()
-            #expect(previews.metrics.size == 160 && tab.preferences.previewPointSizes.grid.standard == 160)
+            #expect(previews.metrics.size == 192 && tab.preferences.previewPointSizes.grid.standard == 192)
             #expect(tab.preferences.previewPointSizes.rows.standard == Int(rows))
             // A pinch sets the layout shown.
             tab.content.previewSizePinched(to: 240, done: true)
             #expect(tab.preferences.previewPointSizes.grid.standard == 240)
             #expect(tab.preferences.previewPointSizes.rows.standard == Int(rows))
             // At the other density, each layout has its own too.
-            #expect(tab.preferences.previewPointSizes.grid.finder == 160)
+            #expect(tab.preferences.previewPointSizes.grid.finder == 192)
             #expect(tab.preferences.previewPointSizes.rows.finder == 160)
             await harness.close()
         }
@@ -544,17 +544,17 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsPreviewGrid, files: 12)
             let previews = try #require(probe.pane as? PreviewsViewController)
             tab.perform(.viewAsPreviewGrid)
-            #expect(previews.metrics.size == 160)
+            #expect(previews.metrics.size == 192)
             _ = previews.magnify(try magnify(.began, by: 0))
             for _ in 0..<5 { _ = previews.magnify(try magnify(.changed, by: 0.1)) }
-            #expect(previews.metrics.size == 240)
+            #expect(previews.metrics.size == 288)
             _ = previews.magnify(try magnify(.changed, by: -0.2))
-            #expect(previews.metrics.size == 208)
+            #expect(previews.metrics.size == 248)
             for _ in 0..<20 { _ = previews.magnify(try magnify(.changed, by: 0.5)) }
             #expect(previews.metrics.size == 512)
             _ = previews.magnify(try magnify(.changed, by: -0.1))
             #expect(previews.metrics.size == 496)
-            #expect(tab.preferences.previewPointSizes.grid.standard == 160)
+            #expect(tab.preferences.previewPointSizes.grid.standard == 192)
             _ = previews.magnify(try magnify(.ended, by: 0))
             #expect(tab.preferences.previewPointSizes.grid.standard == 496)
             #expect(tab.preferences.previewPointSizes.rows.standard == 160)

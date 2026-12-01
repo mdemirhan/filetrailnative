@@ -472,6 +472,40 @@ extension ExplorerWindowlessTests {
             #expect(sizes?.previewGrid == nil)
         }
 
+        // A preview view's size is typed key by key, kept as it is typed (Return saves at once), and held to the sizes
+        // there are once the field is left; or it is chosen from its list.
+        @Test func aPreviewSizeIsTypedHeldOrChosen() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            tab.perform(.saveTabView)
+            let sheet = try SheetInput.tabSheet(tab)
+            let grid = try #require(
+                SheetInput.control("tabViewOptions.previewSize.grid", in: sheet, as: SizeComboBox.self))
+            let rows = try #require(
+                SheetInput.control("tabViewOptions.previewSize.rows", in: sheet, as: SizeComboBox.self))
+            #expect(grid.stringValue == "192 pt" && rows.stringValue == "160 pt" && !grid.isEnabled)
+            try SheetInput.click("tabViewOptions.keep.Preview Grid", in: sheet)
+            SheetInput.focus(grid, in: tab.window)
+            try SheetInput.type("9999", in: tab.window)
+            #expect(grid.stringValue == "9999")
+            #expect(sheet.draft.keeps.pane?.sizes?.previewGrid?.sizes.standard == 512)
+            try SheetInput.press(["Tab"], in: tab.window)
+            #expect(grid.stringValue == "512 pt")
+            SheetInput.chooseInSizeList(grid.indexOfItem(withObjectValue: "224 pt"), of: grid)
+            #expect(await waitUntil { sheet.draft.keeps.pane?.sizes?.previewGrid?.sizes.standard == 224 })
+            SheetInput.focus(grid, in: tab.window)
+            try SheetInput.type("175", in: tab.window)
+            #expect(sheet.draft.keeps.pane?.sizes?.previewGrid?.sizes.standard == 176)
+            SheetInput.focus(sheet.nameBox, in: tab.window)
+            #expect(grid.stringValue == "176 pt")
+            try SheetInput.type("Big grid", in: tab.window)
+            try SheetInput.press(["Return"], in: tab.window)
+            #expect(await waitUntil { !tab.preferences.tabViews.isEmpty })
+            let sizes = tab.preferences.tabViews.first?.keeps.pane?.sizes
+            #expect(sizes?.previewGrid?.sizes.standard == 176 && sizes?.previewRows == nil)
+        }
+
         // Maximized and Full Screen are size choices; one chosen hides the fields and is what Save keeps.
         @Test func maximizedAndFullScreenAreChosenAndKept() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -583,6 +617,15 @@ enum SheetInput {
     /// The name list opened, moved to the item at `index` and closed on it with a click, as AppKit tells its
     /// delegate: the field takes the item's name as the list closes.
     static func chooseInNameList(_ index: Int, of box: SheetNameBox) {
+        box.comboBoxWillPopUp(Notification(name: NSComboBox.willPopUpNotification, object: box))
+        box.selectItem(at: index)
+        box.comboBoxSelectionDidChange(Notification(name: NSComboBox.selectionDidChangeNotification, object: box))
+        box.stringValue = box.itemObjectValue(at: index) as? String ?? ""
+        box.comboBoxWillDismiss(Notification(name: NSComboBox.willDismissNotification, object: box))
+    }
+
+    /// A size's list opened, moved to the item at `index` and closed on it with a click, as AppKit tells its delegate.
+    static func chooseInSizeList(_ index: Int, of box: SizeComboBox) {
         box.comboBoxWillPopUp(Notification(name: NSComboBox.willPopUpNotification, object: box))
         box.selectItem(at: index)
         box.comboBoxSelectionDidChange(Notification(name: NSComboBox.selectionDidChangeNotification, object: box))
