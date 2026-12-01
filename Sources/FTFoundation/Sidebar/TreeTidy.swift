@@ -78,6 +78,20 @@ public struct TreeTidy: Equatable, Sendable {
     /// The pinned folders, as a tab saves them: in the order of their paths.
     public var pinnedPaths: [String] { pins.values.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) } }
 
+    // MARK: Folders moved
+
+    /// Folders were renamed or moved: what is known of each goes with it to `place(path)`, its new path.
+    public mutating func follow(_ place: (String) -> String) {
+        func moved<Value>(_ values: [DiskPath: Value]) -> [DiskPath: Value] {
+            Dictionary(values.map { (DiskPath(place($0.key.string)), $0.value) }, uniquingKeysWith: { _, last in last })
+        }
+        lastUsed = moved(lastUsed)
+        lastInside = moved(lastInside).mapValues(place)
+        pins = Dictionary(
+            pins.values.map { (DiskPath(place($0)), place($0)) }, uniquingKeysWith: { _, last in last })
+        revealed = Set(revealed.map { DiskPath(place($0.string)) })
+    }
+
     // MARK: Folding
 
     /// Whether the open folder at `path` is folded, with `onScreen` the folder the pane shows and `otherPane` the other

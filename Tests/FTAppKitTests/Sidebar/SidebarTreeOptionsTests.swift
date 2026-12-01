@@ -143,6 +143,37 @@ struct SidebarTreeOptionsTests {
         #expect(rig.model.rootPath == "/")
     }
 
+    @Test @MainActor func aTopSentHomeIsNoLongerFixed() async {
+        let rig = TreeRig(options: FolderTreeOptions(returnsHome: true))
+        await rig.go("/Users", SidebarOpen(origin: .other, rerootTree: true, fixesRoot: true))
+        #expect(rig.model.treeRootHeld)
+        // As when the disk it was on is ejected.
+        rig.model.initializeTree(TreeRig.home)
+        #expect(!rig.model.rootFixed)
+    }
+
+    /// A branch kept while the tree was rooted elsewhere is read again when it comes back into the tree.
+    @Test @MainActor func aKeptBranchComingBackIsReadAgain() async {
+        let rig = TreeRig()
+        await rig.go(TreeRig.path("src/app"))
+        await rig.go("/Applications")
+        #expect(rig.model.rootPath == "/")
+        rig.folder(TreeRig.path("src"), ["app", "lib", "new"])
+        await rig.go(TreeRig.path("Desktop"))
+        await rig.settle()
+        #expect(rig.model.rootPath == "/")
+        #expect(rig.rows.contains("fs:\(TreeRig.path("src/new"))"))
+    }
+
+    @Test @MainActor func pinsGoWithAFolderRenamed() async {
+        let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
+        await rig.go(TreeRig.path("src/app"))
+        rig.model.setPinned(TreeRig.path("src/app"), true)
+        let moves = [PathMove(from: TreeRig.path("src"), to: TreeRig.path("code"))]
+        rig.model.followMoves { ExplorerTabs.followMovedPath($0, moves) }
+        #expect(rig.model.tidy.pinnedPaths == [TreeRig.path("code/app")])
+    }
+
     // MARK: Fold Folders You've Left
 
     @Test @MainActor func aBranchLeftFoldsAfterTwoMovesAndUnfoldsWithWhatItKept() async {
@@ -205,6 +236,9 @@ struct SidebarTreeOptionsTests {
         rig.model.close(TreeRig.path("src"))
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
         #expect(rig.item(TreeRig.path("src"))?.expanded == false)
+        // Its kept folders closed with it: opened again, it shows its subfolders closed.
+        rig.model.toggleByHand(TreeRig.path("src"))
+        #expect(rig.item(TreeRig.path("src/app"))?.expanded == false)
     }
 
     @Test @MainActor func turningFoldingOffShowsEverythingAsBeforeAndOnAgainFoldsAtOnce() async {
@@ -286,6 +320,29 @@ struct SidebarTreeOptionsTests {
         #expect(rig.model.tidy.moves == before + 1)
         // src, left as the typing began, is one move behind, not two: it hasn't folded for the letters.
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
+    }
+
+    @Test @MainActor func lettersThatKeepTheSameMatchStillMakeOneMove() async {
+        let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
+        await rig.go(TreeRig.path("src/app"))
+        let before = rig.model.tidy.moves
+        rig.model.type("d")
+        await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
+        let first = rig.opened.last?.0
+        rig.model.type("e")
+        #expect(rig.opened.last?.0 == first)
+        await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
+        #expect(rig.model.tidy.moves == before + 1)
+    }
+
+    @Test @MainActor func aPinMadeWhileANameIsTypedStays() async {
+        let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
+        await rig.go(TreeRig.path("src/app"))
+        rig.model.type("d")
+        await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
+        rig.model.setPinned(TreeRig.path("src"), true)
+        await rig.go(TreeRig.path("Documents"))
+        #expect(rig.model.tidy.isPinned(TreeRig.path("src")))
     }
 
     // MARK: The keys

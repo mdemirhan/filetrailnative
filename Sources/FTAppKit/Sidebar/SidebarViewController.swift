@@ -379,7 +379,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         tree.fadesTop = showsSections
         optionsBar.apply(optionsBarState, theme: SidebarColors.theme(for: view))
         wayFinder.options = model.options
-        wayFinder.currentRow = model.currentItemID?.filesystemPath.map { .filesystem($0) }
+        wayFinder.currentRow = currentFolderRow
         wayFinder.otherRow = model.otherPanePath.map { .filesystem($0) }
         optionsPanel.update(model.options, singleClick: model.singleClickExpand)
         if hadSections != sections.isHidden { root.needsLayout = true }
@@ -394,6 +394,14 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         selectionChanged()
     }
 
+    /// The row of the folder on screen: the selected one, or with Favorites or Locations selected, the folder's own row.
+    private var currentFolderRow: TreeItemID? {
+        if let path = model.currentItemID?.filesystemPath { return .filesystem(path) }
+        let current = model.currentPath
+        guard !current.isEmpty, TreePaths.isWithinTreeRoot(current, model.rootPath) else { return nil }
+        return .filesystem(current)
+    }
+
     private var selectionIsInView: Bool {
         guard let selected = model.selected else { return false }
         return [tree, sections].contains { list in
@@ -401,11 +409,13 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         }
     }
 
-    /// Draws every row again from its state (a new theme).
+    /// Draws every row again from its state (a new theme), the options bar and the pinned parents too.
     func reloadAll() {
         guard isViewLoaded else { return }
         tree.reloadAll()
         sections.reloadAll()
+        optionsBar.apply(optionsBarState, theme: SidebarColors.theme(for: view))
+        wayFinder.parents.reloadAll()
         applyChrome()
     }
 
@@ -542,7 +552,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
 
     // MARK: The options bar
 
-    /// What the options bar shows: the tree's top, whether it is fixed or a look around, and what waits.
+    /// What the options bar shows: the tree's top, and whether it is fixed or a look around.
     private var optionsBarState: SidebarOptionsBar.State {
         let root = model.rootPath
         let home = model.homePath
@@ -598,7 +608,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         }
         menu.addItem(
             item(homeName, symbol: "house", on: TreePaths.same(root, home)) { [weak self] in
-                self?.rootTree(at: home)
+                self?.model.lookAround(from: home)
             })
         menu.addItem(
             item(model.startupDiskName(), symbol: "internaldrive", on: TreePaths.same(root, "/")) {
@@ -637,8 +647,12 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         optionsCloser = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) {
             [weak self] event in
             guard let self else { return event }
-            if event.type == .keyDown, event.keyCode == 53 {
+            // Escape in the panel, or in this window, closes it and gives the keyboard back to the window.
+            if event.type == .keyDown, event.keyCode == 53,
+                event.window === self.optionsPopover.window || event.window === self.view.window
+            {
                 self.closeOptionsPanel()
+                if NSApp.isActive, let window = self.view.window, window.isVisible { window.makeKey() }
                 return nil
             }
             let button = self.optionsBar.optionsButton

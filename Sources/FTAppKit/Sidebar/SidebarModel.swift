@@ -249,9 +249,13 @@ final class SidebarModel {
 
     /// The tree starts at `path`. The folders it knows are kept as they are, open or closed, inside the new top or not:
     /// a top it comes back to shows its branches as they were left, and they are read again
-    /// (`branchesToReadAgain`). A read under way still lands on its folder.
+    /// (`branchesToReadAgain`). A read under way still lands on its folder. A top fixed by Use as Tree Root is let go
+    /// when the top moves; what fixes a top fixes it after.
     func initializeTree(_ path: String) {
-        if !TreePaths.same(path, rootPath), nodes[path]?.loaded == true { branchesToReadAgain = path }
+        if !TreePaths.same(path, rootPath) {
+            rootFixed = false
+            if nodes[path]?.loaded == true { branchesToReadAgain = path }
+        }
         rootPath = path
         rootIsAsKept = false
         ensureNode(path, expanded: true)
@@ -260,6 +264,14 @@ final class SidebarModel {
 
     /// A top the tree came back to, whose kept branches are read again once the tree has followed the folder there.
     private var branchesToReadAgain: String?
+
+    /// A folder listed for the first time since the tree came back to it, or since hidden files were turned on or off:
+    /// its subfolders kept open from before were listed while the tree was elsewhere, and are read again.
+    private func readKeptBranchesAgain(inside path: String) {
+        let kept = (nodes[path]?.childPaths ?? []).filter { nodes[$0]?.expanded == true && nodes[$0]?.loaded == true }
+        guard !kept.isEmpty else { return }
+        Task { for folder in kept { await refreshBranches(from: folder) } }
+    }
 
     /// Reads the kept branches of a top the tree came back to, as a tab shown again does.
     private func readKeptBranchesAgain() async {
@@ -317,6 +329,7 @@ final class SidebarModel {
         let forcedPackage =
             rootPath.isEmpty ? nil : TreePaths.forcedVisiblePackageChild(of: path, activePath: activePath)
         if current?.loading == true, !forceReload { return }
+        let listedAsNow = current?.loaded == true && current?.loadedIncludeHidden == includeHidden
         if !forceReload, let current, current.loaded, current.loadedIncludeHidden == includeHidden,
             current.forcedVisibleHiddenChildPath.map(DiskPath.init) == forcedHidden.map(DiskPath.init),
             current.forcedVisiblePackageChildPath.map(DiskPath.init) == forcedPackage.map(DiskPath.init)
@@ -345,6 +358,7 @@ final class SidebarModel {
             apply(
                 response, to: path, includeHidden: includeHidden, forcedHidden: forcedHidden,
                 forcedPackage: forcedPackage, expandOnSuccess: expandOnSuccess)
+            if !listedAsNow { readKeptBranchesAgain(inside: path) }
         } catch {
             guard treeRequests[ExactKeyBox(path)] == requestID else { return }
             update(path) {
@@ -436,7 +450,10 @@ final class SidebarModel {
         guard let listed, !TreePaths.same(listed, kept), NameKeys.pathsMatchIgnoringEncoding(listed, kept) else {
             return
         }
+        // The same folder spelled as listed: a fixed top stays fixed.
+        let fixed = rootFixed
         initializeTree(listed)
+        rootFixed = fixed
     }
 
     /// Opens the tree down to `path` (each ancestor read in turn), moving the root when `path` is
@@ -453,7 +470,6 @@ final class SidebarModel {
         // Byte for byte, as the tree tells its folders apart: a top kept from an earlier launch may spell an accent
         // otherwise than the folder's listing does, and the tree then starts again from the listing's spelling.
         if !TreePaths.same(nextRoot, rootPath) {
-            rootFixed = false
             initializeTree(nextRoot)
         } else {
             ensureNode(nextRoot, expanded: true)
@@ -484,6 +500,7 @@ final class SidebarModel {
     /// counts as used.
     func toggle(_ path: String) {
         guard let node = nodes[path], !node.isSymlink else { return }
+        clearTypeahead()
         if isFolded(path) {
             unfold(path)
             onChange()
@@ -714,6 +731,8 @@ final class SidebarModel {
 
     /// A row pressed with the primary button: shown selected at once.
     func markPressed(_ id: TreeItemID?) {
+        // A press ends a typed name: the move it makes is its own.
+        clearTypeahead()
         guard optimistic != id else { return }
         optimistic = id
         onChange()
@@ -848,16 +867,20 @@ final class SidebarModel {
         tidy.unfold(path, keptOpen: openFolders(inside: path))
     }
 
-    /// ← on a folded row: it closes, and no longer keeps its open folders' places.
+    /// ← on a folded row: it closes, and the folders it kept open close with it.
     func close(_ path: String) {
         guard nodes[path]?.expanded == true else { return }
-        tidy.closed(path)
-        update(path) { $0.expanded = false }
+        clearTypeahead()
+        for folder in openFolders(inside: path) {
+            tidy.closed(folder)
+            update(folder) { $0.expanded = false }
+        }
         onChange()
     }
 
     /// The pin on an open folder's row: a pinned folder never folds. Kept with the tab.
     func setPinned(_ path: String, _ pinned: Bool) {
+        clearTypeahead()
         tidy.setPinned(path, pinned)
         onTreeStateChanged()
         onChange()
@@ -868,6 +891,7 @@ final class SidebarModel {
         guard case .more(let parent, let first) = id, let count = treePresentation.items[id]?.moreCount,
             let children = nodes[parent]?.childPaths, first >= 0, first + count <= children.count
         else { return }
+        clearTypeahead()
         tidy.reveal(Array(children[first..<(first + count)]))
         onChange()
     }
@@ -876,6 +900,15 @@ final class SidebarModel {
     func openTrail(of path: String) {
         guard let target = tidy.lastInside(path) else { return }
         selectItem(.filesystem(target))
+    }
+
+    /// Folders were renamed or moved: what the tree knows of how each was used, and its pins, go with them.
+    func followMoves(_ place: (String) -> String) {
+        let before = tidy
+        tidy.follow(place)
+        guard tidy != before else { return }
+        onTreeStateChanged()
+        onChange()
     }
 
     /// The tree's state a tab keeps of its own beyond its top: the pins, and whether the top was fixed.
@@ -988,8 +1021,9 @@ final class SidebarModel {
         cancelTypeaheadTimer = schedule(SidebarLayout.typeaheadResetMilliseconds) { [weak self] in
             self?.clearTypeahead()
         }
-        // Each letter starts from the tree as it was before the name was typed: what an earlier match opened closes.
-        if typeaheadStart == nil { typeaheadStart = tidy } else { tidy = typeaheadStart ?? tidy }
+        // The tree as it was before the name was typed: a later letter's match that moves takes back what an earlier
+        // one's move did (`noteMove`).
+        if typeaheadStart == nil { typeaheadStart = tidy }
         let context = keyContext
         if let match = SidebarKeyboard.typeaheadMatch(typeaheadQuery, context) ?? hiddenTypeaheadMatch(context) {
             selectItem(match)

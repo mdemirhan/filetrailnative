@@ -21,6 +21,8 @@ protocol SidebarListDelegate: AnyObject {
     func sidebarList(_ list: SidebarListView, pin state: SidebarRowState)
     /// The trail of a folded row was clicked.
     func sidebarList(_ list: SidebarListView, openTrail state: SidebarRowState)
+    /// A "N more" row was pressed by an assistive app.
+    func sidebarList(_ list: SidebarListView, showMore state: SidebarRowState)
     func sidebarList(_ list: SidebarListView, menuFor state: SidebarRowState, event: NSEvent) -> NSMenu?
     /// A key went down in the list; true when the sidebar took it.
     func sidebarList(_ list: SidebarListView, keyDown event: NSEvent) -> Bool
@@ -222,6 +224,8 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     /// Favorites are dragged to a new place in this list.
     var reordersFavorites = true
     private var items: [SidebarListItem] = []
+    /// Where each item's row is, kept with `items`: the overlays ask on every scroll.
+    private var indexByItem: [TreeItemID: Int] = [:]
     private var width: Double { Double(outline.bounds.width) }
     private let fade = CAGradientLayer()
     /// Where a dragged favorite will land. It sits on the gap between two rows, so it belongs to the list: a row clips
@@ -381,9 +385,7 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         items.firstIndex { $0 === item }
     }
 
-    func index(ofItem id: TreeItemID) -> Int? {
-        items.firstIndex { $0.row.itemID == id }
-    }
+    func index(ofItem id: TreeItemID) -> Int? { indexByItem[id] }
 
     var rowCount: Int { items.count }
 
@@ -404,7 +406,7 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     ) -> PinnedFit {
         defer { placeDropLine() }
         update(rows, keepingRowsInPlace: keepingRowsInPlace && pinned == nil)
-        guard let pinned, let index = items.firstIndex(where: { $0.row.itemID == pinned.id }) else { return .fits }
+        guard let pinned, let index = index(ofItem: pinned.id) else { return .fits }
         outline.layoutSubtreeIfNeeded()
         let wanted = Double(outline.rect(ofRow: index).minY) - pinned.offset
         let maximum = max(0, Double(outline.frame.height - scroll.contentView.bounds.height))
@@ -428,6 +430,10 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
                     return item
                 }
                 return SidebarListItem(row, height: rowHeight(row))
+            }
+            indexByItem = [:]
+            for (index, item) in items.enumerated() {
+                if let id = item.row.itemID, indexByItem[id] == nil { indexByItem[id] = index }
             }
             outline.reloadData()
             if let anchor, let index = ids.firstIndex(of: anchor.id) {
@@ -652,6 +658,10 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
                 guard let self, let state = cell?.state else { return }
                 self.delegate?.sidebarList(self, openTrail: state)
             }
+            cell.onMore = { [weak self, weak cell] in
+                guard let self, let state = cell?.state else { return }
+                self.delegate?.sidebarList(self, showMore: state)
+            }
             cell.onMenu = { [weak self, weak cell] event in
                 guard let self, let state = cell?.state,
                     let menu = self.delegate?.sidebarList(self, menuFor: state, event: event)
@@ -668,7 +678,7 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
 
     func beginFavoriteDrag(path: String, state: SidebarRowState, event: NSEvent, in view: NSView) {
         let dragging = NSDraggingItem(pasteboardWriter: SidebarPasteboard.item(favorite: path))
-        let index = items.firstIndex { $0.row.itemID == state.item.id } ?? 0
+        let index = index(ofItem: state.item.id) ?? 0
         let frame = outline.rect(ofRow: index)
         dragging.setDraggingFrame(frame, contents: Self.snapshot(of: outline, rect: frame))
         delegate?.sidebarList(self, favoriteDragStarted: path)

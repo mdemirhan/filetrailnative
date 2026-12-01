@@ -29,9 +29,15 @@ final class SidebarWayFinder {
         back.onClick = { [weak self] in self?.bringBack() }
         marks.onClick = { [weak self] id in self?.scrollToMiddle(id) }
         list.scroll.contentView.postsBoundsChangedNotifications = true
-        NotificationCenter.default.addObserver(
+        scrolled = NotificationCenter.default.addObserver(
             forName: NSView.boundsDidChangeNotification, object: list.scroll.contentView, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.update() } }
+    }
+
+    private var scrolled: (any NSObjectProtocol)?
+
+    isolated deinit {
+        if let scrolled { NotificationCenter.default.removeObserver(scrolled) }
     }
 
     /// Everything placed again from the rows and where the list is scrolled.
@@ -51,10 +57,6 @@ final class SidebarWayFinder {
             parents.isHidden = true
             return 0
         }
-        var byID: [TreeItemID: (index: Int, state: SidebarRowState)] = [:]
-        for index in 0..<list.rowCount {
-            if case .item(let state)? = list.row(at: index) { byID[state.item.id] = (index, state) }
-        }
         let top = list.scrollTop
         var chain: [SidebarRowState] = []
         var y = top
@@ -62,11 +64,11 @@ final class SidebarWayFinder {
             guard let index = list.index(at: y + 1), case .item(let state)? = list.row(at: index) else { break }
             var ancestors: [SidebarRowState] = []
             var parent = state.item.parentID
-            while let id = parent, let found = byID[id] {
-                if found.state.item.kind == .filesystem, Double(list.frame(ofRow: found.index).minY) < y {
-                    ancestors.insert(found.state, at: 0)
+            while let id = parent, let found = list.index(ofItem: id), case .item(let row)? = list.row(at: found) {
+                if row.item.kind == .filesystem, Double(list.frame(ofRow: found).minY) < y {
+                    ancestors.insert(row, at: 0)
                 }
-                parent = found.state.item.parentID
+                parent = row.item.parentID
             }
             chain = Array(ancestors.prefix(Self.maximumParents))
             if chain.count <= depth { break }
@@ -122,8 +124,12 @@ final class SidebarWayFinder {
     // MARK: Marks beside the scroll bar
 
     private func updateMarks(_ list: SidebarListView) {
+        guard options.marksScrollBar else {
+            marks.isHidden = true
+            return
+        }
         let content = list.contentHeight
-        guard options.marksScrollBar, content > list.visibleHeight + 1 else {
+        guard content > list.visibleHeight + 1 else {
             marks.isHidden = true
             return
         }
@@ -162,6 +168,13 @@ final class SidebarPinnedParentsView: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// Draws the rows again from their states (a new theme).
+    func reloadAll() {
+        let shown = states
+        states = []
+        show(shown, rowHeight: rowHeight)
+    }
 
     func show(_ states: [SidebarRowState], rowHeight: Double) {
         self.rowHeight = rowHeight

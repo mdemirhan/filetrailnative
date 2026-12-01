@@ -15,6 +15,22 @@ struct TreeTidyTests {
         return tidy
     }
 
+    // MARK: Folders moved
+
+    @Test func whatIsKnownOfAFolderGoesWithItWhenItIsRenamed() {
+        var tidy = Self.moved(["src/app/ui", "Desktop", "Documents"])
+        tidy.setPinned(Self.path("src/app"), true)
+        let from = Self.path("src")
+        let to = Self.path("code")
+        tidy.follow { $0 == from || $0.hasPrefix(from + "/") ? to + $0.dropFirst(from.count) : $0 }
+        #expect(tidy.pinnedPaths == [Self.path("code/app")])
+        #expect(tidy.lastInside(Self.path("code")) == Self.path("code/app/ui"))
+        #expect(tidy.trail(of: Self.path("code")) == ["app", "ui"])
+        #expect(tidy.lastInside(Self.path("src")) == nil)
+        // Folded as it was: used as long ago under its new name.
+        #expect(tidy.isFolded(Self.path("code"), onScreen: Self.path("Documents"), otherPane: nil))
+    }
+
     // MARK: Folding
 
     @Test func aBranchFoldsAfterTwoMovesAwayNotOne() {

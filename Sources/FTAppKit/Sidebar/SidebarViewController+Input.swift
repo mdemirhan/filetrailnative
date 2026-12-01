@@ -153,6 +153,11 @@ extension SidebarViewController {
         model.setPinned(path, !state.item.pinned)
     }
 
+    func sidebarList(_ list: SidebarListView, showMore state: SidebarRowState) {
+        model.setSubview(state.subview)
+        model.showMore(state.item.id)
+    }
+
     func sidebarList(_ list: SidebarListView, openTrail state: SidebarRowState) {
         guard let path = state.item.path else { return }
         model.setSubview(state.subview)

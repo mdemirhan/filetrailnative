@@ -121,6 +121,7 @@ final class SidebarItemCell: NSTableCellView {
     var onMenu: ((NSEvent) -> Void)?
     var onPin: (() -> Void)?
     var onTrail: (() -> Void)?
+    var onMore: (() -> Void)?
 
     override var isFlipped: Bool { true }
 
@@ -315,6 +316,16 @@ final class SidebarItemCell: NSTableCellView {
         pin.hoverColor = selectedFocused ? onSelection : ChromeColors.color(palette.textPrimary)
         isHovered = isPointerInside
         updatePin()
+        // What the pointer finds on the row, for assistive apps: the pin shows only under the pointer.
+        var actions: [NSAccessibilityCustomAction] = []
+        if isMore {
+            actions.append(.init(name: "Show Them") { [weak self] in self?.onMore?() != nil })
+        }
+        if state.canPin {
+            actions.append(
+                .init(name: item.pinned ? "Let It Fold" : "Keep Open") { [weak self] in self?.onPin?() != nil })
+        }
+        box.setAccessibilityCustomActions(actions)
 
         // The Symlink badge, after a symbolic link's name
         badge.isHidden = !item.isSymlink

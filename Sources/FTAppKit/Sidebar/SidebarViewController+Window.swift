@@ -182,6 +182,9 @@ extension SidebarViewController {
         model.restoreTreeState(fixed: fixed, pins: pins, tidy: tidy)
     }
 
+    /// Folders were renamed or moved: the tree's pins and folds go with them.
+    func followMoves(_ moves: [PathMove]) { model.followMoves { ExplorerTabs.followMovedPath($0, moves) } }
+
     /// Adds `path` to the favorites, or takes it out when it is one; a change that would do nothing is not saved.
     func toggleFavorite(_ path: String) {
         let homePath = model.homePath

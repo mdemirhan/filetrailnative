@@ -837,6 +837,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The folder on screen, or one it is inside, was renamed or moved: it is read at its new place, in place in the
     /// history.
     func followOnScreen(_ moves: [PathMove]) {
+        sidebar.followMoves(moves)
         for pane in panes { pane.followOnScreen(moves) }
     }
 

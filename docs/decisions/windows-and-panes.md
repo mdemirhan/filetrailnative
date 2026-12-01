@@ -203,11 +203,13 @@ The plan they were built from, with the reasons for each and what was dropped, i
 - **Off, Return to Home Automatically is exactly the app before it**: the root moves only for a folder outside it, and Home in Locations and Go ▸ Home root it at Home.
   On, a root above Home that wasn't fixed goes back to Home as soon as a folder in Home is opened, at once, its folders as they were left.
   ↑ and the root pop-up's Home and Macintosh HD are a look around; Use as Tree Root fixes the root until a folder outside it opens, or Let the Tree Return to Home.
-- **A root change keeps the tree's open folders**, with the option on or off, so Home comes back as it was left after a trip to the disk.
+- **A root change keeps the tree's open folders**, with the option on or off, so Home comes back as it was left after a trip to the disk; a branch kept while the tree was elsewhere is read again when it comes back.
+  Go ▸ Home with the tree already at Home keeps them too: it no longer closes every folder.
 - **A branch folds after two moves away**, a move being any folder opened in the pane, so going back and forth doesn't fold and unfold.
   Never folded: a folder above the one on screen, the other pane's way, a pinned folder.
   Opening a folder never opens or closes its own row: a folded or closed row stays so until a hand opens it, so nothing opens by itself.
-  A folded row keeps the folders open inside it and a trail to the last one used, which a click opens.
+  A folded row keeps the folders open inside it and a trail to the last one used, which a click opens; ← closes it and what it kept.
+  A pin keeps a folder from folding; pins go with a folder renamed or moved, and are saved with the tab.
 - **A long folder is one of more than 9 subfolders; on the path it shows one unbroken run of two on each side**, stretched for pinned folders, those shown by hand and the other pane's way, with one "N more" above and one below; one folder left out is shown rather than counted.
   A click on "N more" shows its own folders only, until the folder is closed.
   The top of the tree, the folder on screen and a folder never been in list everything.
