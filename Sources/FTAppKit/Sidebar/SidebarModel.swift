@@ -623,6 +623,8 @@ final class SidebarModel {
     /// the folder is inside the tree's root. The root stays where it is: one outside it leaves no row selected until
     /// the pane opens a folder.
     func activePaneChanged(to path: String) async {
+        // The pane's folder is on screen again: its way counts as used now, with no move.
+        if !path.isEmpty { noteMove(to: path, from: path) }
         currentPath = path
         viewVersion += 1
         let version = viewVersion
@@ -902,7 +904,20 @@ final class SidebarModel {
     /// The trail of a folded row was clicked: the folder last opened inside it opens.
     func openTrail(of path: String) {
         guard let target = tidy.lastInside(path) else { return }
-        selectItem(.filesystem(target))
+        // Folders gone since (deleted outside the app): the deepest one left on the way opens, and the folded row is
+        // read again.
+        var open = target
+        while !TreePaths.same(open, path), !folderExists(open), let parent = TreePaths.parent(of: open) {
+            open = parent
+        }
+        if !TreePaths.same(open, target) { Task { await refreshBranches(from: path) } }
+        selectItem(.filesystem(open))
+    }
+
+    /// Whether a folder is still on the disk: asked of a folded row's trail as it is clicked.
+    var folderExists: (String) -> Bool = { path in
+        var isFolder: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue
     }
 
     /// Folders were renamed or moved: what the tree knows of how each was used, and its pins, go with them.
@@ -953,7 +968,10 @@ final class SidebarModel {
         guard rootFixed else { return }
         rootFixed = false
         onTreeStateChanged()
-        if options.returnsHome, TreePaths.returnsHome(opening: currentPath, rootPath: rootPath, homePath: homePath) {
+        // Back to Home from a top above it or inside it, when the folder on screen is in Home.
+        if options.returnsHome, !homePath.isEmpty, !TreePaths.same(rootPath, homePath),
+            TreePaths.isWithinTreeRoot(currentPath, homePath)
+        {
             initializeTree(homePath)
             follow(currentPath)
         }

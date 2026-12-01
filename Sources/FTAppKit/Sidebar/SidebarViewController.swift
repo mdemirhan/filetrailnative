@@ -141,7 +141,8 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             guard let self, self.model.options.pinsParents, case .item(let state)? = self.tree.row(at: index),
                 state.item.kind == .filesystem
             else { return 0 }
-            return Double(min(state.item.depth, SidebarWayFinder.maximumParents)) * self.layout.rowHeight
+            return self.wayFinder.topInset
+                + Double(min(state.item.depth, SidebarWayFinder.maximumParents)) * self.layout.rowHeight
         }
         wayFinder.onOpen = { [weak self] state in
             self?.model.setSubview(state.subview)
@@ -552,6 +553,8 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             y += headerHeight
         }
         let barHeight = SidebarOptionsBar.height
+        wayFinder.topInset =
+            foldersHeader.isHidden ? 0 : max(0, foldersHeader.frame.minY + foldersTitle.frame.maxY - y)
         tree.frame = NSRect(x: 0, y: y, width: width, height: max(0, height - y - barHeight))
         tree.updateFade(height: layout.treeFadeHeight)
         optionsBar.frame = NSRect(x: 0, y: max(y, height - barHeight), width: width, height: barHeight)

@@ -18,6 +18,9 @@ final class SidebarWayFinder {
     /// A pinned parent was clicked.
     var onOpen: (SidebarRowState) -> Void = { _ in }
     static let maximumParents = 5
+    /// What of the list's top the "Folders" label lies over (the separate layout's, in a short sidebar): the pinned
+    /// parents start below it.
+    var topInset = 0.0
 
     init(list: SidebarListView) {
         self.list = list
@@ -66,7 +69,7 @@ final class SidebarWayFinder {
             parents.isHidden = true
             return 0
         }
-        let top = list.scrollTop
+        let top = list.scrollTop + topInset
         var chain: [SidebarRowState] = []
         var y = top
         for depth in 0...Self.maximumParents {
@@ -88,9 +91,9 @@ final class SidebarWayFinder {
         let rowHeight = list.itemRowHeight ?? 28
         let height = Double(chain.count) * rowHeight
         parents.frame = NSRect(
-            x: 0, y: 0, width: max(0, list.bounds.width - list.scroll.gutter), height: height + 1)
+            x: 0, y: topInset, width: max(0, list.bounds.width - list.scroll.gutter), height: height + 1)
         parents.show(chain, rowHeight: rowHeight)
-        return height
+        return topInset + height
     }
 
     // MARK: The button back

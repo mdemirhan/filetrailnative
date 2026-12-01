@@ -13,6 +13,8 @@ private final class TreeRig {
     var children: [String: [String]] = [:]
     var reads: [String] = []
     var opened: [(String, SidebarOpen)] = []
+    /// Folders deleted from the disk by hand.
+    var gone: Set<String> = []
     static let home = "/Users/demo"
     static let long = (1...20).map { String(format: "f%02d", $0) }
 
@@ -38,6 +40,7 @@ private final class TreeRig {
         }
         model.openFolder = { [unowned self] path, open in opened.append((path, open)) }
         model.schedule = { _, _ in {} }
+        model.folderExists = { [unowned self] path in !gone.contains(path) }
     }
 
     func folder(_ path: String, _ names: [String]) { children[path] = names }
@@ -119,6 +122,16 @@ struct SidebarTreeOptionsTests {
         await rig.settle()
         #expect(rig.model.rootPath == TreeRig.home)
         #expect(!rig.model.treeRootHeld)
+    }
+
+    @Test @MainActor func letTheTreeReturnHomeFromAFixedTopInsideHome() async {
+        let rig = TreeRig(options: FolderTreeOptions(returnsHome: true))
+        await rig.go(TreeRig.path("src"), SidebarOpen(origin: .other, rerootTree: true, fixesRoot: true))
+        await rig.go(TreeRig.path("src/app"))
+        #expect(rig.model.rootPath == TreeRig.path("src"))
+        rig.model.letTreeReturnHome()
+        await rig.settle()
+        #expect(rig.model.rootPath == TreeRig.home)
     }
 
     @Test @MainActor func lookingAroundComesBackHomeAtTheNextFolderInHome() async {
@@ -257,6 +270,35 @@ struct SidebarTreeOptionsTests {
         await rig.go(TreeRig.path("src/app/ui"), rig.opened.last?.1 ?? .other)
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
         #expect(rig.model.selected == .filesystem(TreeRig.path("src/app/ui")))
+    }
+
+    @Test @MainActor func aTrailToAFolderGoneOpensTheDeepestFolderLeft() async {
+        let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
+        await rig.go(TreeRig.path("src/app/ui"))
+        await rig.go(TreeRig.path("Desktop"))
+        await rig.go(TreeRig.path("Documents"))
+        rig.gone = [TreeRig.path("src/app/ui")]
+        rig.folder(TreeRig.path("src/app"), [])
+        rig.model.openTrail(of: TreeRig.path("src"))
+        #expect(rig.opened.last?.0 == TreeRig.path("src/app"))
+        // The folded row is read again.
+        await rig.settle()
+        #expect(rig.model.nodes[TreeRig.path("src/app")]?.childPaths.isEmpty == true)
+    }
+
+    @Test @MainActor func backInAPaneItsBranchCountsAsUsed() async {
+        let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
+        await rig.go(TreeRig.path("src/app"))
+        // The other pane opens a folder, then the first pane is active again and opens another.
+        rig.model.otherPanePath = TreeRig.path("src/app")
+        await rig.model.activePaneChanged(to: "/Applications")
+        await rig.go("/Applications/Utilities")
+        rig.model.otherPanePath = "/Applications/Utilities"
+        await rig.model.activePaneChanged(to: TreeRig.path("src/app"))
+        await rig.settle()
+        rig.model.otherPanePath = nil
+        await rig.go(TreeRig.path("Documents"))
+        #expect(rig.item(TreeRig.path("src"))?.folded == false)
     }
 
     @Test @MainActor func aPinnedFolderNeverFoldsAndClosingAFoldedRowClosesIt() async {
