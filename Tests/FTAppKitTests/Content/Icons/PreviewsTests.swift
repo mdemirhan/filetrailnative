@@ -418,6 +418,26 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // The message's button (Search Subfolders, Open Privacy Settings) is drawn in the dark look over grey and
+        // black, and in the window's own look over the window's color.
+        @Test func theMessagesButtonIsDarkOverGreyAndBlack() throws {
+            let state = ContentStateView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+            state.onSearchSubfolders = {}
+            func look() throws -> NSAppearance.Name? {
+                let push = try #require(identified("content.state.button", in: state).first as? NSButton)
+                return push.appearance?.name
+            }
+            let now = AppearanceModel.shared.theme
+            for kind in [ContentStateKind.noMatches(query: "x"), .fullDiskAccess] {
+                state.show(kind, theme: now, over: .window)
+                #expect(try look() == nil)
+                state.setBackground(.neutralGrey)
+                #expect(try look() == .darkAqua)
+                state.setBackground(.black)
+                #expect(try look() == .darkAqua)
+            }
+        }
+
         // A card's title (Loading) and its border are light over grey and black too, the title not dimmed over grey;
         // and a state written again for another background takes the theme of now, not the one it was first shown in.
         @Test func aCardIsWrittenOnTheBackgroundInTheThemeOfNow() throws {

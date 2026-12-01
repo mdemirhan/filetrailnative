@@ -161,6 +161,11 @@ final class ContentStateView: NSView {
             title = text(ContentStateText.filtersMatchNothing(folder: folder), emptyTitle, id: "emptyState.title")
             line = text(ContentStateText.filtersHide(hidden, hideKey: hideKey), quiet, id: "content.state.empty")
         }
+        // The buttons are the system's, drawn in the dark look over grey and black as the viewer's card is: the
+        // light look's dark title and pale bezel vanish over black.
+        for push in [button, searchButton].compactMap({ $0 }) {
+            push.appearance = background.wantsLightText ? NSAppearance(named: .darkAqua) : nil
+        }
         card.applyTheme(theme)
         needsLayout = true
     }
