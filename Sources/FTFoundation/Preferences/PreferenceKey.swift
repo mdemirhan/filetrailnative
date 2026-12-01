@@ -18,7 +18,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     case searchResultsSortDirection, searchGroupBy, searchGroupReversed, treeWidth, inspectorWidth
     case restoreSessionOnStartup, openTabs, activeTabIndex
     case treeRootPath, lastVisitedPath, lastVisitedFavoritePath, favorites, favoritesPlacement, favoritesExpanded
-    case locationsExpanded, favoritesInitialized, singleClickExpandTreeItems, batchRenameSettings
+    case locationsExpanded, favoritesInitialized, singleClickExpandTreeItems, folderTree, batchRenameSettings
     case batchRenamePresets, listFilterMatch, convertImagesSettings, textViewerSettings
     case tabViews, windowViews, newTabViewID, memoryForSpeed
 
@@ -103,6 +103,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .locationsExpanded: .of(\.locationsExpanded)
         case .favoritesInitialized: .of(\.favoritesInitialized)
         case .singleClickExpandTreeItems: .of(\.singleClickExpandTreeItems)
+        case .folderTree: .of(\.folderTree)
         case .batchRenameSettings: .of(\.batchRenameSettings)
         case .batchRenamePresets: .of(\.batchRenamePresets)
         case .listFilterMatch: .of(\.listFilterMatch)

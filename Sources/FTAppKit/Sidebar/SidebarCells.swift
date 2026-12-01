@@ -101,14 +101,26 @@ final class SidebarItemCell: NSTableCellView {
     private let markGlyph = ClipboardMarkGlyph(identifier: "sidebar.row.clipboardMark")
     /// Which pane shows the folder, while the tab shows two.
     private let paneMark = SidebarPaneMarkView()
+    /// A folded row's trail, after its name.
+    let trail = SidebarTrailView()
+    /// The pin of an open folder's row (Fold Folders You've Left).
+    private let pin = SidebarPinView()
+    /// A long folder's "N more".
+    private let more = SidebarMoreView()
     private let loading = SidebarLabelField()
     private let error = SidebarLabelField()
     private(set) var state: SidebarRowState?
     private var noteHeight = 0.0
+    /// The pointer is over the row: an open folder's pin shows.
+    private var isHovered = false {
+        didSet { if isHovered != oldValue { updatePin() } }
+    }
 
     var onToggle: (() -> Void)?
     var onEject: (() -> Void)?
     var onMenu: ((NSEvent) -> Void)?
+    var onPin: (() -> Void)?
+    var onTrail: (() -> Void)?
 
     override var isFlipped: Bool { true }
 
@@ -121,11 +133,12 @@ final class SidebarItemCell: NSTableCellView {
         for (view, name) in [
             (box, "sidebar.row"), (chevron, "sidebar.row.chevron"), (icon, "sidebar.row.icon"),
             (label, "sidebar.row.label"), (badge, "sidebar.row.badge"), (eject, "sidebar.row.eject"),
+            (trail, "sidebar.row.trail"), (more, "sidebar.row.more"),
         ] as [(NSView, String)] {
             view.setAccessibilityIdentifier(name)
         }
         for view in [
-            chevron, icon, label, badge, eject, markGlyph, paneMark,
+            chevron, icon, label, badge, eject, markGlyph, paneMark, trail, pin, more,
         ] as [NSView] {
             box.addSubview(view)
         }
@@ -140,6 +153,8 @@ final class SidebarItemCell: NSTableCellView {
         error.setAccessibilityIdentifier("sidebar.row.error")
         chevron.onClick = { [weak self] in self?.onToggle?() }
         eject.onClick = { [weak self] in self?.onEject?() }
+        pin.onClick = { [weak self] in self?.onPin?() }
+        trail.onClick = { [weak self] in self?.onTrail?() }
         eject.onRightClick = { [weak self] event in self?.onMenu?(event) }
     }
 
@@ -237,6 +252,8 @@ final class SidebarItemCell: NSTableCellView {
                 }
             }
             icon.content = .folder(image)
+        case .more:
+            icon.content = .none
         }
 
         icon.alphaValue = item.isHidden ? CGFloat(HiddenItemLook.iconAlpha) : 1
@@ -266,6 +283,38 @@ final class SidebarItemCell: NSTableCellView {
         paneMark.mark = state.paneMark
         paneMark.isHidden = state.paneMark == nil
         paneMark.color = selectedFocused ? onSelection : ChromeColors.color(accent.solidButton)
+
+        // Tidying: a long folder's "N more", a folded row's trail and closed-looking chevron, an open folder's pin.
+        let isMore = item.kind == .more
+        label.isHidden = isMore
+        more.isHidden = !isMore
+        more.text = item.label
+        more.font = ChromeColors.font(size: layout.noteFontSize)
+        more.color = ChromeColors.color(palette.textSecondary)
+        more.highlightColor = ChromeColors.color(accent.solid)
+        more.isHighlighted = state.selection != .none
+        if isMore {
+            box.toolTip = "Show the \(item.moreCount) other folders here"
+            box.setAccessibilityLabel("\(item.moreCount) more folders")
+            chevron.isVisibleGlyph = false
+        }
+        trail.isHidden = !item.folded || item.trail == nil
+        trail.names = item.trail ?? []
+        trail.font = ChromeColors.font(size: layout.noteFontSize)
+        trail.color = selectedFocused ? onSelection.withAlphaComponent(0.8) : ChromeColors.color(palette.textSecondary)
+        trail.hoverColor = selectedFocused ? onSelection : ChromeColors.color(accent.solid)
+        if item.folded {
+            if !selectedFocused { chevron.color = ChromeColors.color(palette.textPrimary) }
+            chevron.toolTip = "Unfold: bring back the folders that were open here"
+            chevron.setAccessibilityLabel("Unfold Folder")
+            box.toolTip = "\(item.path ?? item.label)\nFolded: unfold it to bring back the folders that were open in it"
+        }
+        pin.isOn = item.pinned
+        pin.color = selectedFocused ? onSelection.withAlphaComponent(0.8) : ChromeColors.color(palette.textSecondary)
+        pin.onColor = selectedFocused ? onSelection : ChromeColors.color(accent.solid)
+        pin.hoverColor = selectedFocused ? onSelection : ChromeColors.color(palette.textPrimary)
+        isHovered = isPointerInside
+        updatePin()
 
         // The Symlink badge, after a symbolic link's name
         badge.isHidden = !item.isSymlink
@@ -356,6 +405,12 @@ final class SidebarItemCell: NSTableCellView {
                 x: ejectX, y: (rowHeight - layout.ejectBox) / 2, width: layout.ejectBox, height: layout.ejectBox)
             limit = ejectX - layout.rowGap
         }
+        if !pin.isHidden {
+            let size = layout.ejectBox
+            let pinX = limit - size
+            pin.frame = NSRect(x: pinX, y: (rowHeight - size) / 2, width: size, height: size)
+            limit = pinX - layout.rowGap / 2
+        }
         if !paneMark.isHidden {
             let size = SidebarPaneMarkView.size
             let markX = limit - size.width
@@ -385,12 +440,27 @@ final class SidebarItemCell: NSTableCellView {
         let natural = SidebarText.width(label.stringValue, font: font)
         // The gap between the name and the glyph is the tree's, not the list's.
         let markRoom = markGlyph.isHidden ? 0 : layout.labelGap + ClipboardLayout.Mark.iconSize
-        let textWidth = max(0, min(natural, textLimit - textX - markRoom))
+        // A trail shares the room with the name, which keeps at least 60% of it.
+        let room = max(0, textLimit - textX - markRoom)
+        let trailWanted = trail.isHidden ? 0 : trail.fittingWidth()
+        let textWidth = max(0, min(natural, max(room * 0.6, room - trailWanted)))
         label.frame = NSRect(x: textX, y: (rowHeight - lineHeight) / 2, width: textWidth, height: lineHeight)
         if !markGlyph.isHidden {
             let size = ClipboardLayout.Mark.iconSize
             markGlyph.frame = NSRect(
                 x: label.frame.maxX + layout.labelGap, y: (rowHeight - size) / 2, width: size, height: size)
+        }
+        if !trail.isHidden {
+            let trailX = (markGlyph.isHidden ? label.frame.maxX : markGlyph.frame.maxX) + layout.labelGap / 2
+            let height = SidebarText.lineHeight(trail.font) + 4
+            trail.frame = NSRect(
+                x: trailX, y: (rowHeight - height) / 2, width: max(0, min(trailWanted, textLimit - trailX)),
+                height: height)
+        }
+        if !more.isHidden {
+            let height = SidebarText.lineHeight(more.font) + 2
+            more.frame = NSRect(
+                x: x, y: (rowHeight - height) / 2, width: min(more.fittingWidth(), max(0, limit - x)), height: height)
         }
         textX = 0
         textLimit = 0
@@ -418,6 +488,33 @@ final class SidebarItemCell: NSTableCellView {
     }
 
     // MARK: Mouse
+
+    /// The pin shows under the pointer on an open folder's row, and stays while the folder is pinned.
+    private func updatePin() {
+        guard let state else { return }
+        let shows = state.canPin && (state.item.pinned || isHovered)
+        if pin.isHidden == shows {
+            pin.isHidden = !shows
+            needsLayout = true
+        }
+    }
+
+    private var isPointerInside: Bool {
+        guard let window else { return false }
+        return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
+        addTrackingArea(
+            NSTrackingArea(
+                rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+
+    override func mouseExited(with event: NSEvent) { isHovered = false }
 
     override func menu(for event: NSEvent) -> NSMenu? {
         // The outline view above asks its owner.

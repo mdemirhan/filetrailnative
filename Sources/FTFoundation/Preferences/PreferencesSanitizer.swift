@@ -104,7 +104,9 @@ public enum PreferencesSanitizer {
                     groupReversed: bool(record, "groupReversed", false),
                     searchGroupReversed: bool(record, "searchGroupReversed", false),
                     viewer: ViewerPreference.sanitize(record["viewer"]).flatMap { $0.mode == .inPlace ? $0 : nil },
-                    filters: PaneFilters.sanitize(record["filters"])))
+                    filters: PaneFilters.sanitize(record["filters"]),
+                    treeRootFixed: bool(record, "treeRootFixed", false),
+                    treePins: record["treePins"]?.array?.compactMap { nonEmptyString($0) } ?? []))
             if tabs.count == AppPreferenceLimits.openTabsLimit {
                 break
             }
@@ -392,6 +394,7 @@ public enum PreferencesSanitizer {
             foldersFirst: bool(record, "foldersFirst", defaults.foldersFirst),
             density: density(record, defaults.density),
             singleClickExpandTreeItems: bool(record, "singleClickExpandTreeItems", defaults.singleClickExpandTreeItems),
+            folderTree: FolderTreeOptions.sanitize(record["folderTree"]),
             detailColumns: detailColumns(record["detailColumns"], defaults.detailColumns),
             detailColumnOrder: record["detailColumnOrder"] == nil
                 ? defaults.detailColumnOrder

@@ -332,9 +332,9 @@ import Testing
         density.choose("finder")
         #expect(recorder.saved == ["density": .string("finder")])
         #expect(density.title == "Match Finder")
-        let single = try Kit.control("Expand folders with a single click", SettingsSwitch.self, in: controller)
-        Kit.click(single)
-        #expect(recorder.saved["singleClickExpandTreeItems"] == .bool(true))
+        // Expand Folders with a Single Click is the folder tree's own, in its options bar and View ▸ Folder Tree.
+        let rows = views("settings.row", in: controller.settingsView).compactMap { $0 as? SettingsRowView }
+        #expect(!rows.contains { $0.titleText.stringValue == "Expand folders with a single click" })
         // A pop-up is as wide as its longest choice, and at least 120.
         #expect(density.frame.width >= 120)
         #expect(density.frame.height == 24)
@@ -704,7 +704,7 @@ import Testing
         }
         let (controller, _) = Kit.make(tab: .browsing, preferences: preferences, homePath: home)
         let window = try #require(controller.window)
-        window.setContentSize(NSSize(width: 720, height: 300))
+        window.setContentSize(NSSize(width: 720, height: 250))
         window.contentView?.layoutSubtreeIfNeeded()
         controller.settingsView.layoutSubtreeIfNeeded()
         let icons = views("settings.favoriteIcon", in: controller.settingsView).compactMap { $0 as? FavoriteIconButton }

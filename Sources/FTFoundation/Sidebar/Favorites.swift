@@ -152,6 +152,8 @@ public enum Favorites {
         public var locationsExpanded = true
         /// What the favorite and the folder of the tree that are `/` are called.
         public var startupDiskName = VolumePaths.defaultStartupDiskName
+        /// How tidying shapes the tree (folded rows, long folders shortened); every open folder shown when nil.
+        public var shape: TreeShape?
 
         public init(
             favorites: [FavoritePreference], favoritesExpanded: Bool, homePath: String, rootPath: String,
@@ -216,14 +218,33 @@ public enum Favorites {
             let id = TreeItemID.filesystem(path)
             // `/` is named when drawn, so a rename of the startup disk reaches a tree read before it.
             let label = path == "/" ? input.startupDiskName : node.name
-            add(
-                TreePresentationItem(
-                    id: id, kind: .filesystem, label: label, depth: depth, path: path, parentID: parent,
-                    expanded: node.expanded, canExpand: !node.isSymlink, loading: node.loading, error: node.error,
-                    isSymlink: node.isSymlink, isHidden: node.isHidden,
-                    childIDs: node.childPaths.map { .filesystem($0) }))
-            guard node.expanded else { return }
-            for child in node.childPaths { addNode(child, depth: depth + 1, parent: id) }
+            // The top of the tree never folds: it would hide the whole tree.
+            let folded = node.expanded && depth > 0 && input.shape?.isFolded(path) == true
+            var item = TreePresentationItem(
+                id: id, kind: .filesystem, label: label, depth: depth, path: path, parentID: parent,
+                expanded: node.expanded && !folded, canExpand: !node.isSymlink, loading: node.loading,
+                error: node.error, isSymlink: node.isSymlink, isHidden: node.isHidden,
+                childIDs: node.childPaths.map { .filesystem($0) })
+            item.folded = folded
+            item.trail = folded ? input.shape?.trail(path) : nil
+            item.pinned = input.shape?.isPinned(path) == true
+            add(item)
+            guard node.expanded, !folded else { return }
+            // The top of the tree lists all its folders: they are where a person goes from, Home's above all.
+            let shaped = depth > 0 ? input.shape?.rows(path, node.childPaths) : nil
+            let rows = shaped ?? node.childPaths.map { .folder($0) }
+            for row in rows {
+                switch row {
+                case .folder(let child):
+                    addNode(child, depth: depth + 1, parent: id)
+                case .more(let count, let first):
+                    var more = TreePresentationItem(
+                        id: .more(parent: path, first: first), kind: .more, label: "\(count) more", depth: depth + 1,
+                        path: nil, parentID: id, expanded: false, canExpand: false)
+                    more.moreCount = count
+                    add(more)
+                }
+            }
         }
         if !input.rootPath.isEmpty { addNode(input.rootPath, depth: 0, parent: nil) }
         return result

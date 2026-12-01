@@ -47,7 +47,7 @@ extension PreferenceKey {
         case .density:
             // The tree's row height, the lists' sizes at each density, and the menus' check.
             [.sidebar, .columns, .commands]
-        case .favorites, .favoritesPlacement, .favoritesInitialized, .singleClickExpandTreeItems:
+        case .favorites, .favoritesPlacement, .favoritesInitialized, .singleClickExpandTreeItems, .folderTree:
             [.sidebar, .commands]
         case .detailColumns, .detailColumnOrder, .searchColumns, .searchColumnOrder:
             // The menus check the columns shown.

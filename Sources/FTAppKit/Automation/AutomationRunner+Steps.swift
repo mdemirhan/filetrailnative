@@ -1,8 +1,68 @@
 #if DEBUG
     import AppKit
+    import FTFoundation
 
     extension AutomationRunner {
         // MARK: Mouse
+
+        /// Clicks a row of the folder tree, as a hand does, and says how far the row clicked moved on screen once the
+        /// tree has settled: it should stay under the pointer. A "N more" row is clicked by its folder and index.
+        func clickTreeRow(
+            _ path: String, part: String, count: Int, more: Int?, still: Bool, sidebar: SidebarViewController,
+            window: NSWindow
+        ) async -> Outcome {
+            let list = sidebar.tree
+            let id: TreeItemID = more.map { .more(parent: path, first: $0) } ?? .filesystem(path)
+            guard let index = list.index(ofItem: id) else {
+                return Outcome(.failed, "no row of \(id.rawValue) in the tree")
+            }
+            // Brought into view first, as a person scrolls to a row before clicking it.
+            if !list.isFullyVisible(index) {
+                list.reveal(index)
+                sidebar.letGoOfClickedRow()
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard let before = list.offsetInView(ofItem: id) else { return Outcome(.failed, "no row of \(path)") }
+            let rect = list.frame(ofRow: index)
+            var point = NSPoint(x: rect.minX + 0.6 * rect.width, y: rect.minY + rect.height / 2)
+            // On the folder's name, as a person clicks a row.
+            if part == "row",
+                let cell = list.outline.view(atColumn: 0, row: index, makeIfNecessary: false) as? SidebarItemCell,
+                !cell.label.isHidden
+            {
+                point.x = list.outline.convert(MouseEvents.center(of: cell.label), from: nil).x
+            }
+            if part != "row",
+                let cell = list.outline.view(atColumn: 0, row: index, makeIfNecessary: false) as? SidebarItemCell
+            {
+                guard let state = cell.state else { return Outcome(.failed, "no state on the row of \(path)") }
+                let layout = SidebarLayout(density: state.density)
+                switch part {
+                case "chevron":
+                    point.x =
+                        rect.minX + layout.rowMarginX + layout.contentLeading(depth: state.item.depth)
+                        + layout.chevronBox / 2
+                case "trail":
+                    guard !cell.trail.isHidden else { return Outcome(.failed, "the row of \(path) has no trail") }
+                    point = list.outline.convert(MouseEvents.center(of: cell.trail), from: nil)
+                default:
+                    return Outcome(.failed, "unknown part \(part)")
+                }
+            }
+            let inWindow = list.outline.convert(point, to: nil)
+            guard await MouseEvents.click(at: inWindow, in: window, count: count, modifiers: []) else {
+                return Outcome(.failed, "the click on \(path) wasn't sent")
+            }
+            // The folder opens, the tree reads and redraws: wait for it to settle.
+            try? await Task.sleep(for: .milliseconds(700))
+            guard more == nil else { return Outcome(.ok) }
+            guard let after = list.offsetInView(ofItem: id) else {
+                return Outcome(still ? .failed : .ok, "the row of \(path) is gone from the tree")
+            }
+            let moved = after - before
+            let message = String(format: "moved %.1f pt", moved)
+            return Outcome(still && abs(moved) > 0.5 ? .failed : .ok, message)
+        }
 
         func click(
             _ ref: Scenario.ElementRef, button: Scenario.MouseButton, count: Int, modifiers names: [String],

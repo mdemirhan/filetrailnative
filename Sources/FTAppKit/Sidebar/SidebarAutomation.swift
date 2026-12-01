@@ -37,6 +37,14 @@
             }
             flag(.singleClickExpandTreeItems)
             flag(.favoritesInitialized)
+            // The tree's options, each named as the preference's record names it.
+            AutomationPrefs.register(.folderTree) { value, context in
+                guard case .object(let fields) = value else { return .failed("folderTree is not an object") }
+                guard let controller = context.controller else { return .unsupported("folderTree") }
+                let read = AutomationPrefs.read(.folderTree, .object(fields))
+                controller.updatePreferences { $0.take(.folderTree, from: read) }
+                return .applied
+            }
             AutomationPrefs.register(.favoritesPlacement) { value, context in
                 guard let placement = value.string.flatMap(FavoritesPlacement.init(rawValue:)) else {
                     return .failed("favoritesPlacement \(value.string ?? "?")")

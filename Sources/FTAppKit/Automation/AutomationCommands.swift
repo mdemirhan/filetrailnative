@@ -14,6 +14,8 @@
             "showClipboard",
             "addToCopied", "addToCut", "moveItemsHere", "removeFromClipboard",
             "clearClipboard", "refreshOrApplySearchSort", "toggleFolderTree", "toggleInfoPanel", "toggleInfoRow",
+            "toggleTreeReturnsHome", "toggleTreeFolding", "toggleTreeShortening", "toggleTreePinnedParents",
+            "toggleTreeBackButton", "toggleTreeScrollMarks", "toggleTreeSingleClickExpand", "letTreeReturnHome",
             "customizeToolbar", "goHomeRootTree", "goDocuments", "goDesktop", "goDownloads", "goLibrary",
             "goMacintoshHD", "goApplications", "goTrash", "rootTreeAtSelection", "newWindow", "newTab",
             "reopenClosedTab", "closePane", "closeTab", "selectNextTab", "selectPreviousTab", "openSelectionInNewTab",

@@ -33,6 +33,13 @@ public enum TreePaths {
         return VolumePaths.volumeRootPath(path)
     }
 
+    /// Whether opening `path` takes a tree rooted at `rootPath` back to Home (Return to Home Automatically): the
+    /// folder is in Home, and the top is above Home, where a trip outside it or a look around left it.
+    public static func returnsHome(opening path: String, rootPath: String, homePath: String) -> Bool {
+        !homePath.isEmpty && !rootPath.isEmpty && isWithinRoot(path, homePath) && !same(rootPath, homePath)
+            && isWithinTreeRoot(homePath, rootPath)
+    }
+
     // MARK: Paths in the tree
 
     /// The folder `path` is in; nil for "/".

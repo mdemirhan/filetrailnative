@@ -61,6 +61,14 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     /// Whether the "Folders" label is out (the integrated layout has none).
     var foldersHeaderHiddenForTests: Bool { foldersHeader.isHidden }
     let tree = SidebarListView(subview: .tree)
+    /// The strip at the foot of the tree: its top, ↑, and its options.
+    let optionsBar = SidebarOptionsBar()
+    let optionsPanel = FolderTreeOptionsPanel()
+    private lazy var optionsPopover = AnchoredPopover(
+        content: optionsPanel, size: optionsPanel.fittingSize)
+    private var optionsCloser: Any?
+    /// What the tree draws over its rows so the folder on screen isn't lost (Show Where You Are).
+    private(set) lazy var wayFinder = SidebarWayFinder(list: tree)
     private var volumesToken: SidebarVolumes.Token?
     private var themeObservation: AppearanceModel.Observation?
     private var activity: WindowActivity?
@@ -78,6 +86,13 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     /// A tab that has just come back keeps the scroll it left.
     var holdsScrollPosition = false
     private var loadingTimers: [SidebarModel.ExactKeyBox: () -> Void] = [:]
+    /// The row of the tree just clicked, and where it was on screen: it stays there while the pointer is over the tree.
+    var clickedRow: (id: TreeItemID, offset: Double)?
+    /// Room added above and below the rows where the tree can't scroll far enough to keep the clicked row in place
+    /// (near its top or its foot); it goes once the pointer leaves the tree.
+    private var slack = (top: 0.0, bottom: 0.0)
+    var hasSlack: Bool { slack.top > 0 || slack.bottom > 0 }
+    func clearSlack() { slack = (0, 0) }
     private var loadingShown: Set<SidebarModel.ExactKeyBox> = []
 
     // MARK: Favorites being put in order
@@ -113,7 +128,22 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         foldersHeader.setAccessibilityIdentifier("sidebar.foldersHeader")
         foldersTitle.setAccessibilityIdentifier("sidebar.foldersTitle")
         foldersHeader.addSubview(foldersTitle)
-        for subview in [sections, foldersHeader, tree] as [NSView] { root.addSubview(subview) }
+        for subview in [sections, foldersHeader, tree, optionsBar] as [NSView] { root.addSubview(subview) }
+        optionsBar.rootButton.onClick = { [weak self] button in self?.showRootMenu(from: button) }
+        optionsBar.upButton.onClick = { [weak self] _ in self?.model.rootOneHigher() }
+        optionsBar.optionsButton.onClick = { [weak self] button in self?.toggleOptionsPanel(from: button) }
+        optionsPanel.onToggle = { [weak self] option in self?.toggleOption(option) }
+        // A row brought into view is brought below the parents that would be pinned over it: one a folder it is in.
+        tree.coveredTop = { [weak self] index in
+            guard let self, self.model.options.pinsParents, case .item(let state)? = self.tree.row(at: index),
+                state.item.kind == .filesystem
+            else { return 0 }
+            return Double(min(state.item.depth, SidebarWayFinder.maximumParents)) * self.layout.rowHeight
+        }
+        wayFinder.onOpen = { [weak self] state in
+            self?.model.setSubview(state.subview)
+            self?.model.selectItem(state.item.id)
+        }
         sections.delegate = self
         sections.scroll.gutter = 0
         tree.delegate = self
@@ -127,6 +157,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             self.stateChanged()
         }
         model.onHandToggle = { [weak self] in self?.noteHandToggle() }
+        model.onTreeStateChanged = { [weak self] in self?.stateChanged() }
         model.onFavoritesChanged = { [weak self] favorites in
             guard let self else { return }
             self.updatePreferences { $0.favorites = favorites }
@@ -167,6 +198,13 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     override func viewDidAppear() {
         super.viewDidAppear()
         installWindow()
+    }
+
+    /// A tab put away (another tab, a closed window) lets go of what waited for its pointer, and of its options panel.
+    override func viewWillDisappear() {
+        super.viewWillDisappear()
+        letGoOfClickedRow()
+        closeOptionsPanel()
     }
 
     /// Hooks onto the window: its activity (selections turn gray in the background) and its focus.
@@ -218,6 +256,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         }
         model.placement = prefs.favoritesPlacement
         model.singleClickExpand = prefs.singleClickExpandTreeItems
+        model.options = prefs.folderTree
         filesDensity = prefs.density
         refresh()
     }
@@ -261,7 +300,9 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             hasDisclosure: hasDisclosure,
             // A favorite or location only points at a folder: only the folder's own row is marked.
             clipboardMark: item.kind == .filesystem ? clipboardMarks?.mark(for: item.path) : nil,
-            paneMark: paneMark(for: item))
+            paneMark: paneMark(for: item),
+            canPin: model.options.foldsLeftFolders && item.kind == .filesystem && item.depth > 0
+                && (item.expanded || item.folded || item.pinned))
     }
 
     private func paneMark(for item: TreePresentationItem) -> SidebarPaneMark? {
@@ -274,12 +315,13 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     private func treeRows(_ presentation: TreePresentation) -> [SidebarListRow] {
         let layout = self.layout
         var rows: [SidebarListRow] = [
-            .spacer(id: "top", height: separate ? layout.foldersTreePaddingTop : layout.treeListPaddingTop)
+            .spacer(
+                id: "top", height: (separate ? layout.foldersTreePaddingTop : layout.treeListPaddingTop) + slack.top)
         ]
         for item in presentation.visibleItems {
             rows.append(.item(state(item, subview: .tree, hasDisclosure: true)))
         }
-        rows.append(.spacer(id: "bottom", height: layout.treeListPaddingBottom))
+        rows.append(.spacer(id: "bottom", height: layout.treeListPaddingBottom + slack.bottom))
         return rows
     }
 
@@ -315,20 +357,40 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         guard isViewLoaded else { return }
         trackLoading()
         let showsSections = separate
+        // The other pane's folder: its branch never folds.
+        model.otherPanePath =
+            paneFolders.count == 2 ? paneFolders.first { !samePath($0, model.currentPath) } : nil
         // The selected row isn't brought back from where it was scrolled to, and doesn't get pushed out of view either.
         let leavesSelection = model.isApplyingBranches && !selectionIsInView
         // Made once: it walks every open folder of the tree.
         let presentation = model.treePresentation
-        tree.apply(treeRows(presentation), keepingRowsInPlace: model.isApplyingBranches)
+        let fit = tree.apply(treeRows(presentation), keepingRowsInPlace: model.isApplyingBranches, pinned: clickedRow)
+        // The tree can't scroll far enough to keep the clicked row where it was: room is left above or below the rows
+        // for it, until the pointer leaves the tree.
+        if case .short(let top, let bottom) = fit {
+            slack.top += top
+            slack.bottom += bottom
+            tree.apply(treeRows(presentation), pinned: clickedRow)
+        }
         sections.apply(showsSections ? sectionRows() : [])
         let hadSections = !sections.isHidden
         sections.isHidden = !showsSections || sections.rowCount == 0
         foldersHeader.isHidden = !showsSections
         tree.fadesTop = showsSections
+        optionsBar.apply(optionsBarState, theme: SidebarColors.theme(for: view))
+        wayFinder.options = model.options
+        wayFinder.currentRow = model.currentItemID?.filesystemPath.map { .filesystem($0) }
+        wayFinder.otherRow = model.otherPanePath.map { .filesystem($0) }
+        optionsPanel.update(model.options, singleClick: model.singleClickExpand)
         if hadSections != sections.isHidden { root.needsLayout = true }
         root.needsLayout = true
         layoutIfNeeded()
         revealSelectionIfNeeded(presentation, leavingSelection: leavesSelection)
+        // A clicked row the selection's reveal brought into view stays where it now is.
+        if let clicked = clickedRow, let offset = tree.offsetInView(ofItem: clicked.id) {
+            clickedRow = (clicked.id, offset)
+        }
+        wayFinder.update()
         selectionChanged()
     }
 
@@ -471,9 +533,134 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
                 height: line)
             y += headerHeight
         }
-        tree.frame = NSRect(x: 0, y: y, width: width, height: max(0, height - y))
+        let barHeight = SidebarOptionsBar.height
+        tree.frame = NSRect(x: 0, y: y, width: width, height: max(0, height - y - barHeight))
         tree.updateFade(height: layout.treeFadeHeight)
+        optionsBar.frame = NSRect(x: 0, y: max(y, height - barHeight), width: width, height: barHeight)
+        wayFinder.update()
     }
+
+    // MARK: The options bar
+
+    /// What the options bar shows: the tree's top, whether it is fixed or a look around, and what waits.
+    private var optionsBarState: SidebarOptionsBar.State {
+        let root = model.rootPath
+        let home = model.homePath
+        let disk = model.startupDiskName()
+        let title =
+            root.isEmpty
+            ? "" : TreePaths.same(root, "/") ? disk : TreePaths.same(root, home) ? homeName : rootName(root)
+        let symbol =
+            TreePaths.same(root, home) ? "house" : VolumePaths.volumeRootPath(root) == root ? "internaldrive" : "folder"
+        let tip: String
+        if model.rootFixed, model.options.returnsHome {
+            tip =
+                "The tree starts at \u{201C}\(title)\u{201D}, set with Use as Tree Root. It stays there until you open "
+                + "a folder outside it."
+        } else if model.options.returnsHome, TreePaths.returnsHome(opening: home, rootPath: root, homePath: home) {
+            tip =
+                "The tree starts at \u{201C}\(title)\u{201D} for now. It goes back to Home when you open a folder in "
+                + "Home."
+        } else {
+            tip = "The tree starts at \u{201C}\(title)\u{201D}."
+        }
+        return SidebarOptionsBar.State(
+            rootTitle: title, rootSymbol: symbol, rootToolTip: tip, fixed: model.treeRootHeld,
+            canGoHigher: model.canRootOneHigher)
+    }
+
+    /// The home folder's name, as Locations shows it.
+    private var homeName: String {
+        model.locations.first { TreePaths.same($0.path, model.homePath) }?.label ?? "Home"
+    }
+
+    private func rootName(_ path: String) -> String {
+        let name = model.nodes[path]?.name ?? ""
+        return name.isEmpty ? (path as NSString).lastPathComponent : name
+    }
+
+    /// The root pop-up: Home and the startup disk, the folder on screen as the tree's top, and letting a fixed top go.
+    private func showRootMenu(from button: SidebarBarButton) {
+        let menu = NSMenu(title: "Tree Root")
+        menu.autoenablesItems = false
+        let root = model.rootPath
+        func item(_ title: String, symbol: String?, on: Bool, action: @escaping () -> Void) -> NSMenuItem {
+            let item = ClosureMenuItem(title: title, run: action)
+            item.state = on ? .on : .off
+            if let symbol { item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
+            return item
+        }
+        let home = model.homePath
+        let atHomeOrDisk = TreePaths.same(root, home) || TreePaths.same(root, "/")
+        if !atHomeOrDisk, !root.isEmpty {
+            menu.addItem(item(rootName(root), symbol: "folder", on: true) {})
+            menu.addItem(.separator())
+        }
+        menu.addItem(
+            item(homeName, symbol: "house", on: TreePaths.same(root, home)) { [weak self] in
+                self?.rootTree(at: home)
+            })
+        menu.addItem(
+            item(model.startupDiskName(), symbol: "internaldrive", on: TreePaths.same(root, "/")) {
+                [weak self] in self?.model.lookAround(from: "/")
+            })
+        menu.addItem(.separator())
+        let current = model.currentPath
+        let useHere = item(
+            "Use \u{201C}\(rootName(current))\u{201D} as Tree Root", symbol: nil, on: false
+        ) { [weak self] in self?.rootTree(at: current, fixes: true) }
+        useHere.isEnabled = !current.isEmpty && !(TreePaths.same(current, root) && model.rootFixed)
+        menu.addItem(useHere)
+        if model.treeRootHeld {
+            menu.addItem(
+                item("Let the Tree Return to Home", symbol: nil, on: false) { [weak self] in
+                    self?.model.letTreeReturnHome()
+                })
+        }
+        button.isOpen = true
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.isFlipped ? -4 : button.bounds.height + 4), in: button)
+        button.isOpen = false
+    }
+
+    /// The options button opens the panel of the tree's options over the bar, and closes it.
+    private func toggleOptionsPanel(from button: SidebarBarButton) {
+        if optionsPopover.window != nil {
+            closeOptionsPanel()
+            return
+        }
+        guard let window = view.window else { return }
+        optionsPanel.update(model.options, singleClick: model.singleClickExpand)
+        optionsPopover.setSize(optionsPanel.fittingSize)
+        optionsPopover.show(from: button, in: window, above: true)
+        button.isOpen = true
+        // A press anywhere else closes it, as the app's other panels do.
+        optionsCloser = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) {
+            [weak self] event in
+            guard let self else { return event }
+            if event.type == .keyDown, event.keyCode == 53 {
+                self.closeOptionsPanel()
+                return nil
+            }
+            let button = self.optionsBar.optionsButton
+            let onButton =
+                event.window === button.window
+                && button.bounds.contains(button.convert(event.locationInWindow, from: nil))
+            if event.type != .keyDown, event.window !== self.optionsPopover.window, !onButton {
+                self.closeOptionsPanel()
+            }
+            return event
+        }
+    }
+
+    func closeOptionsPanel() {
+        optionsPopover.close()
+        optionsBar.optionsButton.isOpen = false
+        if let optionsCloser { NSEvent.removeMonitor(optionsCloser) }
+        optionsCloser = nil
+    }
+
+    /// The options panel is shown, for the tests.
+    var optionsPanelShown: Bool { optionsPopover.window != nil }
 }
 
 /// The sidebar's top view: it lays its parts out by hand.

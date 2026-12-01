@@ -8,10 +8,13 @@ public enum TreeItemID: Hashable, Sendable {
     case favorite(String)
     case location(String)
     case filesystem(String)
+    /// A long folder's "N more": the subfolders of `parent` left out from the one at `first` on.
+    case more(parent: String, first: Int)
 
     static let favoritePrefix = "favorite:"
     static let locationPrefix = "location:"
     static let filesystemPrefix = "fs:"
+    static let morePrefix = "more:"
 
     public init?(rawValue: String) {
         /// What follows `prefix`, byte for byte: a path keeps every scalar it has, whatever it starts with.
@@ -29,6 +32,10 @@ public enum TreeItemID: Hashable, Sendable {
             self = .location(path)
         } else if let path = path(after: Self.filesystemPrefix) {
             self = .filesystem(path)
+        } else if let rest = path(after: Self.morePrefix), let colon = rest.firstIndex(of: ":"),
+            let first = Int(rest[..<colon])
+        {
+            self = .more(parent: String(rest[rest.index(after: colon)...]), first: first)
         } else {
             return nil
         }
@@ -41,7 +48,14 @@ public enum TreeItemID: Hashable, Sendable {
         case .favorite(let path): Self.favoritePrefix + path
         case .location(let path): Self.locationPrefix + path
         case .filesystem(let path): Self.filesystemPrefix + path
+        case .more(let parent, let first): "\(Self.morePrefix)\(first):\(parent)"
         }
+    }
+
+    /// A long folder's "N more" row: not a place, and the keys pass it by.
+    public var isMore: Bool {
+        if case .more = self { return true }
+        return false
     }
 
     /// Favorites root and Locations root: section heads, not places.
@@ -92,6 +106,8 @@ public enum TreeItemKind: String, Sendable, Hashable {
     case locationsRoot = "locations-root"
     case location
     case filesystem
+    /// A long folder's "N more" (Shorten Long Folders).
+    case more
 }
 
 /// A place in the sidebar's Locations, as in Finder's: the home folder (under the account's name), the startup disk,
@@ -209,6 +225,14 @@ public struct TreePresentationItem: Equatable, Sendable {
     public var icon: FavoriteIconID?
     /// A disk's row in Locations that has an Eject button.
     public var canEject: Bool
+    /// An open folder folded (Fold Folders You've Left): drawn closed, with its trail; it keeps its open folders.
+    public var folded = false
+    /// A folded row's trail: the names from the folder down to the one last opened inside it.
+    public var trail: [String]?
+    /// A pinned folder: it never folds.
+    public var pinned = false
+    /// A "N more" row: how many folders it stands for.
+    public var moreCount = 0
 
     public init(
         id: TreeItemID, kind: TreeItemKind, label: String, depth: Int, path: String?, parentID: TreeItemID?,

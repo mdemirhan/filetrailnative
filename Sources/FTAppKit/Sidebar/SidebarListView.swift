@@ -17,6 +17,10 @@ protocol SidebarListDelegate: AnyObject {
     func sidebarList(_ list: SidebarListView, pressHeader state: SidebarHeaderState)
     func sidebarList(_ list: SidebarListView, toggleHeader state: SidebarHeaderState)
     func sidebarList(_ list: SidebarListView, eject state: SidebarRowState)
+    /// The pin of an open folder's row was clicked.
+    func sidebarList(_ list: SidebarListView, pin state: SidebarRowState)
+    /// The trail of a folded row was clicked.
+    func sidebarList(_ list: SidebarListView, openTrail state: SidebarRowState)
     func sidebarList(_ list: SidebarListView, menuFor state: SidebarRowState, event: NSEvent) -> NSMenu?
     /// A key went down in the list; true when the sidebar took it.
     func sidebarList(_ list: SidebarListView, keyDown event: NSEvent) -> Bool
@@ -26,6 +30,10 @@ protocol SidebarListDelegate: AnyObject {
         _ list: SidebarListView, favoriteDragOver target: (path: String, position: Favorites.DropPosition)?)
     func sidebarList(_ list: SidebarListView, favoriteDropped path: String)
     func sidebarListFavoriteDragEnded(_ list: SidebarListView)
+    /// The pointer came over the list, or left it; a drag counts as the pointer.
+    func sidebarList(_ list: SidebarListView, pointerInside: Bool)
+    /// The list was scrolled by hand (a wheel, a trackpad, its scroll bar).
+    func sidebarListScrolledByHand(_ list: SidebarListView)
 }
 
 final class SidebarListItem: NSObject {
@@ -71,7 +79,11 @@ final class SidebarOutlineView: NSOutlineView {
     /// The list takes every press on a row itself; only a row's own buttons take theirs.
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let hit = super.hitTest(point) else { return nil }
-        if hit is SidebarChevronView || hit is SidebarEjectView || hit is SidebarHeaderButton { return hit }
+        if hit is SidebarChevronView || hit is SidebarEjectView || hit is SidebarHeaderButton || hit is SidebarTrailView
+            || hit is SidebarPinView
+        {
+            return hit
+        }
         return self
     }
 
@@ -151,6 +163,7 @@ final class SidebarOutlineView: NSOutlineView {
 
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         edgeScroll.follow(sender, in: enclosingScrollView)
+        if let list { list.delegate?.sidebarList(list, pointerInside: true) }
         return list?.draggingUpdated(sender, in: self) ?? []
     }
 
@@ -163,6 +176,13 @@ final class SidebarOutlineView: NSOutlineView {
         edgeScroll.reset()
         guard let list else { return }
         list.delegate?.sidebarList(list, favoriteDragOver: nil)
+        list.delegate?.sidebarList(list, pointerInside: false)
+    }
+
+    override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) {
+        super.concludeDragOperation(sender)
+        guard let list else { return }
+        list.delegate?.sidebarList(list, pointerInside: list.isPointerInside)
     }
 
     override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool { true }
@@ -176,6 +196,13 @@ final class SidebarOutlineView: NSOutlineView {
 /// A scroll view whose vertical scroller sits in a gutter of its own, 8 pt wide, kept whether or not it shows.
 final class SidebarScrollView: NSScrollView {
     var gutter = 8.0
+    /// Scrolled by hand: a wheel or a trackpad.
+    var onScrollByHand: (() -> Void)?
+
+    override func scrollWheel(with event: NSEvent) {
+        onScrollByHand?()
+        super.scrollWheel(with: event)
+    }
 
     override func tile() {
         super.tile()
@@ -254,8 +281,37 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         scroll.automaticallyAdjustsContentInsets = false
         scroll.borderType = .noBorder
         scroll.contentView.drawsBackground = false
+        scroll.onScrollByHand = { [weak self] in
+            guard let self else { return }
+            self.delegate?.sidebarListScrolledByHand(self)
+        }
         addSubview(scroll)
         wantsLayer = true
+    }
+
+    // MARK: The pointer
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
+        addTrackingArea(
+            NSTrackingArea(
+                rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { delegate?.sidebarList(self, pointerInside: true) }
+
+    override func mouseExited(with event: NSEvent) { delegate?.sidebarList(self, pointerInside: false) }
+
+    var isPointerInside: Bool {
+        guard let window else { return false }
+        return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+    }
+
+    /// Where a row is on screen: how far below the top of the visible list its top is.
+    func offsetInView(ofItem id: TreeItemID) -> Double? {
+        guard let index = index(ofItem: id) else { return nil }
+        return Double(outline.rect(ofRow: index).minY) - scrollTop
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -331,10 +387,34 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
 
     var rowCount: Int { items.count }
 
+    /// Whether a row pinned in place could be kept there: by how much the list was short of room above and below it.
+    enum PinnedFit: Equatable {
+        case fits
+        case short(top: Double, bottom: Double)
+    }
+
     /// The rows now in the list: one whose state is the same is not drawn again. `keepingRowsInPlace`: a row in view
-    /// stays where it is on screen, when rows come or go above it.
-    func apply(_ rows: [SidebarListRow], keepingRowsInPlace: Bool = false) {
+    /// stays where it is on screen, when rows come or go above it. `pinned`: this row stays at this offset from the top
+    /// of the view (the row just clicked), whatever changed above it, rows or their heights; the answer says how much
+    /// room the list lacked to keep it there.
+    @discardableResult
+    func apply(
+        _ rows: [SidebarListRow], keepingRowsInPlace: Bool = false,
+        pinned: (id: TreeItemID, offset: Double)? = nil
+    ) -> PinnedFit {
         defer { placeDropLine() }
+        update(rows, keepingRowsInPlace: keepingRowsInPlace && pinned == nil)
+        guard let pinned, let index = items.firstIndex(where: { $0.row.itemID == pinned.id }) else { return .fits }
+        outline.layoutSubtreeIfNeeded()
+        let wanted = Double(outline.rect(ofRow: index).minY) - pinned.offset
+        let maximum = max(0, Double(outline.frame.height - scroll.contentView.bounds.height))
+        scrollTop = wanted
+        if wanted < -0.5 { return .short(top: -wanted, bottom: 0) }
+        if wanted > maximum + 0.5 { return .short(top: 0, bottom: wanted - maximum) }
+        return .fits
+    }
+
+    private func update(_ rows: [SidebarListRow], keepingRowsInPlace: Bool) {
         let ids = rows.map(\.id)
         let known = Dictionary(items.map { ($0.row.id, $0) }, uniquingKeysWith: { first, _ in first })
         noteChevronTurns(rows, known: known)
@@ -432,13 +512,55 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     /// The frame of a row in the list's own coordinates (the scrolled content).
     func frame(ofRow index: Int) -> NSRect { outline.rect(ofRow: index) }
 
-    /// "nearest" alignment: scrolls only if the row is not fully inside.
+    /// The row at `y` in the list's content, if any.
+    func index(at y: Double) -> Int? {
+        let index = outline.row(at: NSPoint(x: 1, y: y))
+        return index >= 0 ? index : nil
+    }
+
+    /// The height of a folder's row, without notes under it.
+    var itemRowHeight: Double? {
+        for item in items {
+            if case .item(let state) = item.row { return SidebarLayout(density: state.density).rowHeight }
+        }
+        return nil
+    }
+
+    /// Scrolls to `top`, in the list's bounds, smoothly when asked.
+    func scrollTop(to top: Double, animated: Bool) {
+        let maximum = max(0, Double(outline.frame.height - scroll.contentView.bounds.height))
+        let target = NSPoint(x: 0, y: min(max(0, top), maximum))
+        guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            scrollTop = target.y
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.25
+            context.allowsImplicitAnimation = true
+            scroll.contentView.animator().setBoundsOrigin(target)
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.scroll.reflectScrolledClipView(self.scroll.contentView)
+            }
+        }
+    }
+
+    /// How much of the top of the view is covered over a row, by what is drawn over the rows there (the parents
+    /// pinned while scrolling): a row brought into view is brought below it.
+    var coveredTop: (_ index: Int) -> Double = { _ in 0 }
+
+    /// "nearest" alignment: scrolls only if the row is not fully inside, below what covers the top.
     func reveal(_ index: Int) {
         let rect = outline.rect(ofRow: index)
         let visible = scroll.contentView.bounds
-        guard rect.minY < visible.minY || rect.maxY > visible.maxY else { return }
-        scroll.contentView.scrollToVisible(rect)
-        scroll.reflectScrolledClipView(scroll.contentView)
+        let covered = coveredTop(index)
+        if rect.minY < visible.minY + covered {
+            scrollTop = Double(rect.minY) - covered
+        } else if rect.maxY > visible.maxY {
+            scroll.contentView.scrollToVisible(rect)
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
     }
 
     /// How much of the list is in view.
@@ -449,7 +571,7 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     func isFullyVisible(_ index: Int) -> Bool {
         let rect = outline.rect(ofRow: index)
         let visible = scroll.contentView.bounds.insetBy(dx: 0, dy: -0.5)
-        return rect.minY >= visible.minY && rect.maxY <= visible.maxY
+        return rect.minY >= visible.minY + coveredTop(index) && rect.maxY <= visible.maxY
     }
 
     /// A press in the scrollbar's gutter clears nothing.
@@ -521,6 +643,14 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             cell.onEject = { [weak self, weak cell] in
                 guard let self, let state = cell?.state else { return }
                 self.delegate?.sidebarList(self, eject: state)
+            }
+            cell.onPin = { [weak self, weak cell] in
+                guard let self, let state = cell?.state else { return }
+                self.delegate?.sidebarList(self, pin: state)
+            }
+            cell.onTrail = { [weak self, weak cell] in
+                guard let self, let state = cell?.state else { return }
+                self.delegate?.sidebarList(self, openTrail: state)
             }
             cell.onMenu = { [weak self, weak cell] event in
                 guard let self, let state = cell?.state,

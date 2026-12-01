@@ -189,9 +189,6 @@ final class SettingsPageView: NSView {
                 options: Density.allCases.map { .init(value: $0.rawValue, title: $0.settingsLabel) },
                 value: preferences.density.rawValue)
         }
-        toggle(
-            views, "Expand folders with a single click", "In the folder tree, a click also opens or closes the folder.",
-            \.singleClickExpandTreeItems)
 
         let favorites = section("Favorites")
         popup(

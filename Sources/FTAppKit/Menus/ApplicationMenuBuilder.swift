@@ -283,6 +283,17 @@ enum ApplicationMenuBuilder {
             menu.addItem(.separator())
             // "Show Folder Tree" while the tree is hidden.
             menu.addItem(context.command(.toggleFolderTree, "Hide Folder Tree"))
+            // How the tree behaves, in the groups of its options bar, as on and off items.
+            let tree = NSMenuItem(title: "Folder Tree", action: nil, keyEquivalent: "")
+            let treeMenu = NSMenu(title: "Folder Tree")
+            for (index, group) in FolderTreeOption.groups.enumerated() {
+                if index > 0 { treeMenu.addItem(.separator()) }
+                for option in group.options { treeMenu.addItem(context.command(option.command, option.title)) }
+            }
+            treeMenu.addItem(.separator())
+            treeMenu.addItem(context.command(.letTreeReturnHome, "Let the Tree Return to Home"))
+            tree.submenu = treeMenu
+            menu.addItem(tree)
             menu.addItem(context.command(.toggleInfoPanel, "Info Panel"))
             menu.addItem(context.command(.toggleInfoRow, "Info Row"))
             menu.addItem(.separator())

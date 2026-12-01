@@ -430,9 +430,25 @@ struct SidebarModelTests {
         #expect(rig.disk.reads.filter { $0 == "/Users/demo" }.count == first)
         await rig.model.loadChildren("/Users/demo", forceReload: true)
         #expect(rig.disk.reads.filter { $0 == "/Users/demo" }.count == first + 1)
-        // A new root forgets what was under way: an old answer does not land.
+        // A new root keeps the folders the tree knows.
         rig.model.initializeTree("/Users")
-        #expect(rig.model.nodes["/Users/demo"] == nil)
+        #expect(rig.model.nodes["/Users/demo"]?.loaded == true)
+    }
+
+    @Test @MainActor func aTripToTheDiskAndBackKeepsHomesOpenFoldersAndReadsThemAgain() async {
+        let rig = Rig()
+        await rig.model.folderOpened("/Users/demo/src/app", .other)
+        #expect(rig.model.rootPath == "/Users/demo")
+        await rig.model.folderOpened("/Applications", .other)
+        #expect(rig.model.rootPath == "/")
+        // Home's branch is in the disk's tree as it was left.
+        #expect(rig.model.nodes["/Users/demo/src"]?.expanded == true)
+        rig.disk.reads = []
+        rig.model.initializeTree("/Users/demo")
+        await rig.model.folderOpened("/Users/demo/Documents", .other)
+        #expect(rig.visible().contains("fs:/Users/demo/src/app"))
+        // Coming back, the open branches are read again, as a tab shown again does.
+        #expect(rig.disk.reads.contains("/Users/demo/src"))
     }
 
     @Test @MainActor func theArrowKeysOpenABranchGoIntoItAndComeBackOut() async {

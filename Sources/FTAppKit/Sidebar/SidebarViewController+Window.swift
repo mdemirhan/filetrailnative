@@ -139,8 +139,47 @@ extension SidebarViewController {
         model.selectParent()
     }
 
-    func rootTree(at path: String) {
-        model.rootTree(at: path)
+    /// `fixes`: Use as Tree Root, whose top Return to Home Automatically leaves where it is.
+    func rootTree(at path: String, fixes: Bool = false) {
+        model.rootTree(at: path, fixes: fixes)
+    }
+
+    // MARK: The tree's options
+
+    /// One of the tree's options turned on or off (View ▸ Folder Tree, the options bar): the app's, so every window
+    /// takes it.
+    func toggleOption(_ option: FolderTreeOption) {
+        let singleClick = preferences().singleClickExpandTreeItems
+        updatePreferences { preferences in
+            if option == .singleClickExpands {
+                preferences.singleClickExpandTreeItems = !singleClick
+            } else {
+                var options = preferences.folderTree
+                option.set(!option.isOn(in: options, singleClick: singleClick), in: &options)
+                preferences.folderTree = options
+            }
+        }
+        applyPreferences()
+    }
+
+    /// View ▸ Folder Tree ▸ Let the Tree Return to Home.
+    func letTreeReturnHome() {
+        model.letTreeReturnHome()
+    }
+
+    /// The top was fixed by Use as Tree Root and Return to Home Automatically is on.
+    var treeRootHeld: Bool { model.treeRootHeld }
+
+    /// What the tab keeps of its tree beyond its top: whether Use as Tree Root fixed the top, and the pinned folders.
+    var treeRootFixed: Bool { model.rootFixed }
+    var treePins: [String] { model.tidy.pinnedPaths }
+    /// How the tree was used, which a tab started from this one in this run starts with.
+    var treeTidy: TreeTidy { model.tidy }
+
+    /// A tab opens with the top it fixed and the folders it pinned; one started from another in this run also with how
+    /// that one's tree was used.
+    func restoreTreeState(fixed: Bool, pins: [String], tidy: TreeTidy? = nil) {
+        model.restoreTreeState(fixed: fixed, pins: pins, tidy: tidy)
     }
 
     /// Adds `path` to the favorites, or takes it out when it is one; a change that would do nothing is not saved.

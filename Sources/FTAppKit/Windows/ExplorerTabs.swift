@@ -77,6 +77,10 @@ public struct TabSnapshot: Equatable, Sendable {
     public var searchGroupReversed = false
     /// The file its first pane shows in place of its folder; the second pane's is with it.
     public var viewer: ViewerPreference?
+    /// Its tree's top was set by Use as Tree Root.
+    public var treeRootFixed = false
+    /// How its tree was used: what folds, the pins.
+    public var treeTidy: TreeTidy?
 
     public init(
         currentPath: String, historyPaths: [String], historyIndex: Int, viewMode: ExplorerViewMode = .icons,

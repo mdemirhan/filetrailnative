@@ -12,6 +12,7 @@ struct PreferenceKeyTests {
                 {"theme": "dark", "accent": "#2cb5a0", "viewMode": "details", "searchViewMode": "list",
                  "sortBy": "modified", "sortDirection": "desc", "foldersFirst": false, "density": "finder",
                  "singleClickExpandTreeItems": true,
+                 "folderTree": {"returnsHome": true, "pinsParents": false},
                  "detailColumns": {"size": false, "modified": false, "permissions": true, "kind": true, "created": true},
                  "detailColumnOrder": ["kind", "size", "modified", "permissions", "created"],
                  "detailColumnWidths": {"name": 360, "size": 120, "modified": 181, "permissions": 160, "kind": 149,
@@ -60,7 +61,7 @@ struct PreferenceKeyTests {
     @Test func namesEveryFieldOfThePreferencesOnce() throws {
         let encoded = try #require(try JSONNode.of(AppPreferences.defaults()).object)
         #expect(Set(encoded.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 78)
+        #expect(PreferenceKey.allCases.count == 79)
         #expect(PreferenceKey(\AppPreferences.theme) == .theme)
         #expect(PreferenceKey(\AppPreferences.terminalApp) == .terminalApp)
         #expect(PreferenceKey(\AppPreferences.detailColumnWidths.name) == nil)

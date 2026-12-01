@@ -313,7 +313,7 @@
                 guard let sidebar = currentController?.sidebarController else {
                     return Outcome(.failed, "no folder tree")
                 }
-                sidebar.rootTree(at: path)
+                sidebar.rootTree(at: path, fixes: true)
                 try? await Task.sleep(for: .milliseconds(300))
                 return Outcome(.ok)
             case .windowShot(let name):
@@ -363,6 +363,51 @@
                 return await selectWindow(index: index, title: title)
             case .choose(let ref, let item):
                 return choose(item, in: ref, window: window)
+            case .scrollTree(let top):
+                guard let sidebar = currentController?.sidebarController else {
+                    return Outcome(.failed, "no folder tree")
+                }
+                sidebar.tree.scrollTop = top
+                sidebar.letGoOfClickedRow()
+                try? await Task.sleep(for: .milliseconds(100))
+                return Outcome(.ok)
+            case .clickTreeRow(let path, let part, let count, let more, let still):
+                guard let sidebar = currentController?.sidebarController else {
+                    return Outcome(.failed, "no folder tree")
+                }
+                return await clickTreeRow(
+                    path.hasPrefix("/") ? path : "\(sidebar.model.homePath)/\(path)", part: part, count: count,
+                    more: more, still: still, sidebar: sidebar,
+                    window: window)
+            case .treeState:
+                guard let sidebar = currentController?.sidebarController else {
+                    return Outcome(.failed, "no folder tree")
+                }
+                let model = sidebar.model
+                let presentation = model.treePresentation
+                var lines = ["root \(model.rootPath)\(model.rootFixed ? " (fixed)" : "")"]
+                for id in presentation.visibleItemIDs {
+                    guard let item = presentation.items[id], item.kind == .filesystem || item.kind == .more else {
+                        continue
+                    }
+                    let indent = String(repeating: "  ", count: item.depth)
+                    let mark =
+                        item.kind == .more
+                        ? "…" : item.folded ? "⊟" : item.expanded ? "▾" : (item.canExpand ? "▸" : " ")
+                    let trail = item.trail.map { " › " + $0.joined(separator: " › ") } ?? ""
+                    let selected = model.currentItemID == id ? " *" : ""
+                    lines.append("\(indent)\(mark) \(item.label)\(trail)\(item.pinned ? " 📌" : "")\(selected)")
+                }
+                return Outcome(.ok, lines.joined(separator: "\n"))
+            case .pointerOffTree:
+                guard let sidebar = currentController?.sidebarController else {
+                    return Outcome(.failed, "no folder tree")
+                }
+                let list = currentController?.activePane.content.view ?? sidebar.view
+                MouseEvents.movePointer(to: MouseEvents.center(of: list), in: window)
+                sidebar.letGoOfClickedRow()
+                try? await Task.sleep(for: .milliseconds(150))
+                return Outcome(.ok)
             }
         }
 

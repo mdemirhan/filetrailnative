@@ -27,6 +27,7 @@ public enum ToolbarItemID: String, Codable, CaseIterable, Sendable, Hashable {
     case foldersFirst
     case hidden
     case folderTree
+    case folderTreeOptions
     case twoPanes
     case duplicatePane
     case infoPanel
@@ -100,6 +101,7 @@ extension ToolbarItems {
         ToolbarItemDefinition(
             id: .folderTree, label: "Folder Tree", icon: .folderTree, commandType: .toggleFolderTree,
             shortcutCommand: .toggleFolderTree),
+        ToolbarItemDefinition(id: .folderTreeOptions, label: "Folder Tree Options", icon: .folderTreeOptions),
         ToolbarItemDefinition(
             id: .twoPanes, label: "Two Panes", icon: .twoPanes, commandType: .toggleTwoPanes,
             shortcutCommand: .toggleTwoPanes),
@@ -214,7 +216,7 @@ extension ToolbarItems {
         .title,
         .view, .viewMenu, .sort, .groupBy, .foldersFirst, .hidden, .viewOptions, .folderView,
         .search, .compactSearch, .filters,
-        .folderTree, .twoPanes, .duplicatePane, .infoPanel, .infoRow,
+        .folderTree, .folderTreeOptions, .twoPanes, .duplicatePane, .infoPanel, .infoRow,
         .openSelection, .quickLook, .editSelection, .share,
         .newFolder, .renameSelection, .duplicateSelection, .moveSelection, .trashSelection,
         .copySelection, .cutSelection, .pasteSelection, .pasteAsFile, .clipboard,

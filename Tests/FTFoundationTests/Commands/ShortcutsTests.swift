@@ -525,6 +525,10 @@ struct ShortcutsTests {
             // The viewer's rows of the tag keys and of Remove All Tags start with no key too.
             (.viewerTagKey1, []), (.viewerTagKey2, []), (.viewerTagKey3, []), (.viewerTagKey4, []),
             (.viewerTagKey5, []), (.viewerRemoveAllTags, []),
+            // The folder tree's options start with no key.
+            (.toggleTreeReturnsHome, []), (.toggleTreeFolding, []), (.toggleTreeShortening, []),
+            (.toggleTreePinnedParents, []), (.toggleTreeBackButton, []), (.toggleTreeScrollMarks, []),
+            (.toggleTreeSingleClickExpand, []), (.letTreeReturnHome, []),
             (.pageUp, ["PageUp"]), (.pageDown, ["PageDown"]),
             (.halfPageUp, ["Ctrl+U"]),
             (.halfPageDown, ["Ctrl+D"]), (.undo, ["Cmd+Z"]), (.redo, ["Cmd+Shift+Z"]), (.cut, ["Cmd+X"]),

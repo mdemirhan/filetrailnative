@@ -209,6 +209,14 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case toggleFolderTree
     case toggleInfoPanel
     case toggleInfoRow
+    case toggleTreeReturnsHome
+    case toggleTreeFolding
+    case toggleTreeShortening
+    case toggleTreePinnedParents
+    case toggleTreeBackButton
+    case toggleTreeScrollMarks
+    case toggleTreeSingleClickExpand
+    case letTreeReturnHome
     case customizeToolbar
     case showCommandPalette
     case openHelp
@@ -412,8 +420,8 @@ extension ShortcutCommands {
             id: .showFolderInOtherPane, label: "Show This Folder in Other Pane", group: .tabs, defaults: [],
             menuPath: "Go > Show This Folder in Other Pane"),
         ShortcutCommandDefinition(
-            id: .goToOtherPaneFolder, label: "Go to Other Pane\u{2019}s Folder", group: .tabs, defaults: [],
-            menuPath: "Go > Go to Other Pane\u{2019}s Folder"),
+            id: .goToOtherPaneFolder, label: "Go to Other Pane’s Folder", group: .tabs, defaults: [],
+            menuPath: "Go > Go to Other Pane’s Folder"),
         ShortcutCommandDefinition(
             id: .equalizePanes, label: "Make Panes Equal Width", group: .tabs, defaults: [],
             menuPath: "View > Make Panes Equal Width"),
@@ -757,6 +765,30 @@ extension ShortcutCommands {
             id: .toggleInfoPanel, label: "Info Panel", group: .view, defaults: ["Cmd+I"], menuPath: "View > Info Panel"),
         ShortcutCommandDefinition(
             id: .toggleInfoRow, label: "Info Row", group: .view, defaults: ["Cmd+Shift+I"], menuPath: "View > Info Row"),
+        ShortcutCommandDefinition(
+            id: .toggleTreeReturnsHome, label: "Return to Home Automatically", group: .view, defaults: [],
+            menuPath: "View > Folder Tree > Return to Home Automatically"),
+        ShortcutCommandDefinition(
+            id: .toggleTreeFolding, label: "Fold Folders You’ve Left", group: .view, defaults: [],
+            menuPath: "View > Folder Tree > Fold Folders You’ve Left"),
+        ShortcutCommandDefinition(
+            id: .toggleTreeShortening, label: "Shorten Long Folders", group: .view, defaults: [],
+            menuPath: "View > Folder Tree > Shorten Long Folders"),
+        ShortcutCommandDefinition(
+            id: .toggleTreePinnedParents, label: "Pin Parent Folders While Scrolling", group: .view, defaults: [],
+            menuPath: "View > Folder Tree > Pin Parent Folders While Scrolling"),
+        ShortcutCommandDefinition(
+            id: .toggleTreeBackButton, label: "Button Back to Your Folder", group: .view, defaults: [],
+            menuPath: "View > Folder Tree > Button Back to Your Folder"),
+        ShortcutCommandDefinition(
+            id: .toggleTreeScrollMarks, label: "Mark Your Folder on the Scroll Bar", group: .view, defaults: [],
+            menuPath: "View > Folder Tree > Mark Your Folder on the Scroll Bar"),
+        ShortcutCommandDefinition(
+            id: .toggleTreeSingleClickExpand, label: "Expand Folders with a Single Click", group: .view, defaults: [],
+            menuPath: "View > Folder Tree > Expand Folders with a Single Click"),
+        ShortcutCommandDefinition(
+            id: .letTreeReturnHome, label: "Let the Tree Return to Home", group: .view, defaults: [],
+            menuPath: "View > Folder Tree > Let the Tree Return to Home"),
         ShortcutCommandDefinition(
             id: .customizeToolbar, label: "Customize Toolbar…", group: .view, defaults: [],
             menuPath: "View > Customize Toolbar…"),

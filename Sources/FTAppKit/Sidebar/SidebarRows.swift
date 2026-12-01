@@ -48,6 +48,8 @@ struct SidebarRowState: Equatable {
     var clipboardMark: ClipboardMark? = nil
     /// The tab shows two panes and one of them, or both, shows this row's folder.
     var paneMark: SidebarPaneMark? = nil
+    /// An open folder's row while Fold Folders You've Left is on: its pin shows under the pointer, and stays while on.
+    var canPin = false
 
     var isFolder: Bool { item.kind == .filesystem }
 }

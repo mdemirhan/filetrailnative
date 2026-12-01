@@ -70,6 +70,17 @@
             /// Chooses the item titled `item` of the pop-up button `element`, as a click on it in its menu does: the
             /// menu itself is not shown, as its tracking loop would hold the run.
             case choose(ElementRef, item: String)
+            /// Scrolls the folder tree to `top` points from its top, as a hand would.
+            case scrollTree(top: Double)
+            /// Clicks the tree's row of `path` (`count` times; on its `part`: "row", "chevron" or "trail"), or a long
+            /// folder's "N more" when `more` names its first folder's index. Fails when the row clicked moved on screen
+            /// and `still` asks it not to.
+            case clickTreeRow(path: String, part: String, count: Int, more: Int?, still: Bool)
+            /// The pointer leaves the folder tree for the file list.
+            case pointerOffTree
+            /// The tree's rows as drawn, one a line in the step's message: its top, then each row indented by depth,
+            /// "▾" open, "▸" closed, "⊟" folded with its trail, "…" a "N more", "*" selected, "📌" pinned.
+            case treeState
 
             /// The step's name as written in the file.
             var kind: String {
@@ -95,6 +106,10 @@
                 case .selectWindow: "selectWindow"
                 case .scroll: "scroll"
                 case .choose: "choose"
+                case .scrollTree: "scrollTree"
+                case .clickTreeRow: "clickTreeRow"
+                case .pointerOffTree: "pointerOffTree"
+                case .treeState: "treeState"
                 }
             }
         }
@@ -282,6 +297,17 @@
                 return .scroll(distance: try number("distance"), milliseconds: Int(try number("ms")))
             case "choose":
                 return .choose(try element(), item: try string("item"))
+            case "scrollTree":
+                return .scrollTree(top: try number("top"))
+            case "clickTreeRow":
+                return .clickTreeRow(
+                    path: try string("path"), part: step["part"] as? String ?? "row",
+                    count: try optionalInt("count") ?? 1,
+                    more: try optionalInt("more"), still: step["still"] as? Bool ?? true)
+            case "pointerOffTree":
+                return .pointerOffTree
+            case "treeState":
+                return .treeState
             default:
                 throw ParseError(description: "step \(index): unknown step \"\(kind)\"")
             }

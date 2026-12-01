@@ -6,8 +6,8 @@ extension SidebarViewController {
 
     func sidebarList(_ list: SidebarListView, pointerDown state: SidebarRowState, event: NSEvent) {
         model.setSubview(state.subview)
-        // A heading is never selected.
-        if state.item.id.isHeading { return }
+        // A heading is never selected, nor a long folder's "N more".
+        if state.item.id.isHeading || state.item.id.isMore { return }
         let meta = event.modifierFlags.contains(.command)
         let isCurrent = state.selection != .none
         if meta, isCurrent {
@@ -17,6 +17,41 @@ extension SidebarViewController {
         // ⌘-click on a folder that is not on screen opens it in a new tab and selects nothing.
         if meta, state.item.path != nil { return }
         model.markPressed(state.item.id)
+        keepUnderPointer(state, in: list)
+    }
+
+    /// A folder's row pressed in the tree stays under the pointer as the tree changes around it.
+    private func keepUnderPointer(_ state: SidebarRowState, in list: SidebarListView) {
+        guard list === tree, state.item.kind == .filesystem, let offset = tree.offsetInView(ofItem: state.item.id)
+        else { return }
+        clickedRow = (state.item.id, offset)
+    }
+
+    func sidebarList(_ list: SidebarListView, pointerInside: Bool) {
+        guard list === tree, !pointerInside else { return }
+        letGoOfClickedRow()
+    }
+
+    func sidebarListScrolledByHand(_ list: SidebarListView) {
+        guard list === tree else { return }
+        letGoOfClickedRow()
+    }
+
+    /// The clicked row no longer needs to stay where it is: the room left around the rows for it goes, the rows
+    /// sliding into it rather than jumping.
+    func letGoOfClickedRow() {
+        clickedRow = nil
+        guard hasSlack else { return }
+        clearSlack()
+        guard view.window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            refresh()
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.22
+            context.allowsImplicitAnimation = true
+            refresh()
+        }
     }
 
     func sidebarListPressCancelled(_ list: SidebarListView) {
@@ -30,6 +65,11 @@ extension SidebarViewController {
             // A click on the Favorites or Locations heading opens or closes it; the folder on screen stays. The second
             // click of a double-click does not undo the first.
             if clickCount <= 1 { toggleHeading(item.id) }
+            return
+        }
+        // "N more" shows the folders it stands for.
+        if item.id.isMore {
+            if clickCount <= 1 { model.showMore(item.id) }
             return
         }
         let meta = event.modifierFlags.contains(.command)
@@ -82,6 +122,7 @@ extension SidebarViewController {
 
     func sidebarList(_ list: SidebarListView, toggle state: SidebarRowState) {
         model.setSubview(state.subview)
+        keepUnderPointer(state, in: list)
         let item = state.item
         if item.id.isHeading {
             toggleHeading(item.id)
@@ -104,6 +145,19 @@ extension SidebarViewController {
     func sidebarList(_ list: SidebarListView, eject state: SidebarRowState) {
         guard let path = state.item.path, !state.ejecting else { return }
         eject(path)
+    }
+
+    func sidebarList(_ list: SidebarListView, pin state: SidebarRowState) {
+        guard let path = state.item.path else { return }
+        keepUnderPointer(state, in: list)
+        model.setPinned(path, !state.item.pinned)
+    }
+
+    func sidebarList(_ list: SidebarListView, openTrail state: SidebarRowState) {
+        guard let path = state.item.path else { return }
+        model.setSubview(state.subview)
+        keepUnderPointer(state, in: list)
+        model.openTrail(of: path)
     }
 
     func sidebarList(_ list: SidebarListView, focusChanged focused: Bool) {
@@ -163,6 +217,8 @@ extension SidebarViewController {
     // MARK: Keys
 
     func sidebarList(_ list: SidebarListView, keyDown event: NSEvent) -> Bool {
+        // The keyboard keeps the selection in view, not a clicked row in place.
+        letGoOfClickedRow()
         let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
         let plain = flags.subtracting(.shift).isEmpty
         let key = TreeKey.from(event)

@@ -14,7 +14,7 @@ import Testing
             #expect(!key.areas.isEmpty, "\(key)")
         }
         let sidebar: Set<PreferenceKey> = [
-            .favorites, .favoritesPlacement, .favoritesInitialized, .singleClickExpandTreeItems, .density,
+            .favorites, .favoritesPlacement, .favoritesInitialized, .singleClickExpandTreeItems, .folderTree, .density,
         ]
         let columns: Set<PreferenceKey> = [
             .detailColumns, .detailColumnOrder, .detailColumnWidths, .searchColumns, .searchColumnOrder,

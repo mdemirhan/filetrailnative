@@ -1,19 +1,18 @@
 # Plan: the folder tree's options
 
-The design is final (the owner, 2026-12-01); nothing is built yet.
-The mock to try is [mocks/folder-tree-options.html](../mocks/folder-tree-options.html) (its "Defaults" button sets the defaults decided below); [mocks/tidy-tree.html](../mocks/tidy-tree.html) is Tidy Tree and Never Lost as first proposed, kept for the record.
-The mock doesn't do type to select; this plan says how it works.
-Where the mock and this plan differ, this plan holds.
+Built (2026-12-01), and kept for the record: the decisions are in [decisions/windows-and-panes.md](../decisions/windows-and-panes.md), "The folder tree's options".
+The mocks it was decided with were removed once it was built.
+Where the building changed the design after the owner tried it, this plan says so where it does ("As built", "As first planned").
 
 ## The problem
 
 Opening a folder outside Home, Applications most often, roots the tree at the startup disk, and opening folders in Home afterwards keeps it there:
 Applications, Library, System and Users stay above Home, two levels deeper, and the tree is harder to read.
-Over a session the tree also grows long with every branch ever opened (about 81 rows in the mock's morning, four times the sidebar), and once it is long, nothing shows where the folder on screen is.
+Over a session the tree also grows long with every branch ever opened (about 81 rows in a morning's use, four times the sidebar), and once it is long, nothing shows where the folder on screen is.
 
 ## Decisions
 
-All the owner's, 2026-12-01. They go into [decisions/windows-and-panes.md](../decisions/windows-and-panes.md) as the parts are built (step 8), so that file keeps describing the app as it is.
+All the owner's, 2026-12-01.
 
 - **Seven options, each on or off on its own** (none needs another), in four groups: Tree Root, Keep the Tree Short, Show Where You Are, Clicking a Folder, with the names and tooltips in the table below.
 - **The defaults**: Return to Home Automatically **off**, Fold Folders You've Left **off**, Shorten Long Folders **off**, Pin Parent Folders While Scrolling **on**, Button Back to Your Folder **on**, Mark Your Folder on the Scroll Bar **off**, Expand Folders with a Single Click **off** (today's).
@@ -29,9 +28,9 @@ All the owner's, 2026-12-01. They go into [decisions/windows-and-panes.md](../de
 - **A branch folds after two moves** elsewhere, so going back and forth between two places doesn't fold and unfold them.
 - **A long folder is one of more than 9 subfolders, and shows two on each side of the path**; one that was left stays short until it folds (it used to show all its subfolders for one move).
 - **Pinned parents: up to five rows.**
-- **The folder clicked in the tree stays under the pointer**, always, not as an option (replacing Hold Still Under the Pointer).
+- **The folder clicked in the tree stays under the pointer**, always, not as an option (replacing Hold Still Under the Pointer); nothing waits (see the section on it).
 - **Type to select**: the rows on screen first; then the folders behind "N more" and inside folded rows, without reading the disk; a reveal made for one letter is taken back if the next moves the match; one typed name is one move.
-- **Help** gets a topic for the tree with pictures, made by `tools/capture` scenarios in light and dark.
+- **Help** gets a topic for the tree (The folder tree's options).
 - **Dropped:** *Shows only where you are*, *Hold Still Under the Pointer*, and the click setting as two choices (see Dropped).
 
 ## The options
@@ -74,8 +73,10 @@ A **move** is opening a folder in the pane, however it's done (the tree, the lis
 **Fold Folders You've Left**
 - An open folder folds when its branch hasn't been used for two moves.
   A folder is used when the folder opened is it or inside it.
-- Never folded: a folder above the one on screen, the other pane's folder and those above it, a pinned folder, and the folder on screen when it was opened any way but a click on its own row.
-- A click on a folder's own row keeps that row as it was shown: a folded or closed one stays so (a double-click, or the click with Expand Folders with a Single Click on, opens it), and an open one stays open while it's on screen.
+- Never folded: a folder above the one on screen, the other pane's folder and those above it, a pinned folder.
+- **Opening a folder never opens or closes its own row**, however it's opened: a folded or closed one stays so (a double-click, its chevron, →, or the click with Expand Folders with a Single Click on, opens it), and an open one counts as used.
+  As built: the owner found folders opening by themselves when the folder on screen was unfolded for being opened.
+- A tab's first folder, and the folders open when a tab starts from another, count as used when it starts, so nothing folds at its first move.
 - **Folded isn't closed**: the row keeps every folder that was open inside it, and opening it (double-click, →, its chevron, or the click with single-click expand) brings all of them back.
 - **The trail**: after a folded row's name, in grey, the folder last used inside it, relative to it: "› infra › k8s", or "› … › FTAppKit › Sidebar" past two levels.
   A click on the trail opens that folder, unfolding the way to it.
@@ -86,10 +87,12 @@ A **move** is opening a folder in the pane, however it's done (the tree, the lis
 - Keys: ← on a folded row closes it (it no longer keeps its open folders), → unfolds it.
 
 **Shorten Long Folders**
-- A folder of more than 9 subfolders on the path to the folder on screen shows the two on each side of the path, and any open, pinned or holding the other pane's folder; the rest are one dashed "N more" row each run.
-- "N more" shows them all, until the path leaves that folder.
-- Once the path leaves it, it stays short around the folder last used inside it, until it folds; leaving a folder never shows more of it than before.
-- The folder on screen always lists all its subfolders.
+- A folder of more than 9 subfolders on the path to the folder on screen shows **one unbroken run**: two on each side of the path, stretched to take in pinned folders, those shown by hand and the other pane's way; the rest are one dashed "N more" above the run and one below.
+  One folder left out is shown rather than counted.
+  As built: runs with gaps between them gave several "N more" in one folder, which the owner found confusing.
+- A click on "N more" shows its own folders only (not the other "N more"), until the folder is closed; opened again, it is short again.
+- Once the path leaves it, it stays short around the folder last used inside it, until it folds.
+- The top of the tree, the folder on screen and a folder never been in list all their subfolders.
 
 **Type to select, with folded rows and "N more"** (the owner's order, 2026-12-01, with the two additions agreed)
 - Today (`SidebarKeyboard.typeaheadMatch`): the first visible row, from the top, whose name starts with what was typed; the match is selected and its folder opened. The prefix rule and its reset timer stay ([decisions/left-out.md](../decisions/left-out.md): no "contains" fallback).
@@ -117,24 +120,21 @@ Nothing in the tree changes; each is drawn over it.
 
 ### The folder clicked stays under the pointer (not an option)
 
-- After a click on a tree row, or a folded row's trail, the row stays where the pointer is: the tree scrolls by what folds, shortens or opens above it.
-- Where scrolling can't make up for it (the tree is scrolled less than what goes above the row, near the top), or the root would change and every row would move sideways, what is above the row waits, and "Tidying waits" shows in the bar.
-  Everything from the row down happens at once, and what the click asked for (the folder opens, its branch opens or closes) never waits.
-- What waits happens when the pointer leaves the sidebar, when the tree is scrolled by hand, or at once when a folder is opened another way.
+- After a click on a tree row, the row stays where the pointer is: the tree scrolls by what folds or shortens above it.
+- Where scrolling can't make up for it (near the top, or near the end), room is left above or below the rows; it closes, animated, when the pointer leaves the tree, the tree is scrolled by hand, or a key is pressed.
+- **Nothing waits.** As first planned, what was above the row waited ("Tidying waits"), and with the root changing, the whole tree did; the owner found the root moving late, rows moving after the fact and folders changing on their own, so the tree now changes at once and only the room around it is left until the pointer goes.
 - It doesn't apply, on purpose:
   - to a folder opened any other way (Favorites, Locations, the list, the path bar, Go, Back and Forward): the tree scrolls to show it, as today;
   - with the keyboard in the tree: the selection is kept in view, as today;
   - to a command that roots the tree (Home in Locations, Go ▸ Home, Use as Tree Root, the root pop-up, ↑): it was asked for, and the tree changes at once;
   - to what the disk changes (a folder made, renamed or deleted, read by the folder watch): as today.
-- During a drag over the tree nothing folds or moves at all, so a folder isn't pulled from under a drop or a spring-loaded open; what waits happens when the drag ends.
-- Its one cost: clicking down a long tree without leaving the sidebar leaves what is above untidied for a while; scrolling by hand or moving to the files catches it up.
+- During a drag over the tree nothing folds, as nothing is opened in the pane.
 
 ## Where the options are
 
 - **The options bar**, a strip at the foot of the sidebar, hidden with the tree:
   - the root as a pop-up button: its icon and name (Home's, the disk's, or a folder's), the pin while fixed; its menu: Home, Macintosh HD, a separator, Use "…" as Tree Root (the folder on screen), and Let the Tree Return to Home while fixed, with a line saying what the root does now;
   - ↑: roots the tree one folder higher, a look around; dimmed at the disk's top;
-  - "Tidying waits", only while something waits;
   - the options button (a sliders symbol, "Folder Tree Options"): a popover listing the seven options by group, each a switch with its tooltip as a line under the name.
 - **View ▸ Folder Tree**: a submenu right after Hide Folder Tree, the options as checkmarked items in the same groups and order, separated by group, then Let the Tree Return to Home.
 - **The toolbar**: a new **Folder Tree Options** item, a menu button with the same items as the submenu, in Customize Toolbar's group of the panes and panels next to Folder Tree, and in the » menu when the toolbar is short of room.
@@ -149,11 +149,12 @@ Nothing in the tree changes; each is drawn over it.
   `singleClickExpandTreeItems` keeps its key.
 - Each tab, with its root (`treeRootPath`, in `ExplorerTabs` and the saved tab of `PreferenceTypes`): whether the root is fixed, and the pinned folders, by path, respelled as the tab's other paths are (`SavedSpellings`) and followed when moved (`ExplorerTabs.followMovedPath`).
   A tab saved before reads as not fixed, no pins.
-- Not saved: the open and folded folders, the move count, the last-used folder inside each, what waits.
+- Not saved: the open and folded folders, the move count, the last-used folder inside each.
+  A tab started from another in the same run (a new tab, Duplicate) takes them with it.
 
 ## Building it
 
-The order keeps every step shippable and reviewable on its own; each ends with its tests and a scoped `scripts/ci.sh`.
+As first planned; steps 6 and 8 were built otherwise, as the sections above say.
 
 1. **Open folders kept by path when the root moves.** Nothing shows yet.
    - `SidebarModel`: a root change keeps `nodes` (today `initializeTree` replaces them; `rerootTree`, the Locations path in `folderOpened`, and `syncTree` all call it). Nodes outside the new root stay as they are; an expanded one coming back into the tree is read again (`refreshBranches(from:)`), its old rows shown meanwhile.
@@ -167,28 +168,26 @@ The order keeps every step shippable and reviewable on its own; each ends with i
    - `TreePaths`: the rule as a pure function (root, fixed or not, folder opened, option → next root), with `TreePathsTests` for each case above.
    - `SidebarModel`: the fixed flag per tab, set by `rootTree(at:)` for Use as Tree Root only, cleared by a root move; the tab's saved fields.
    - Help: the paragraph on Use as Tree Root in `HelpTopics` ("until you open a folder outside it") gains the option and Let the Tree Return to Home.
-4. **The options bar**: the strip at the sidebar's foot (`SidebarViewController`'s layout), the root pop-up, ↑, the options popover (switches with secondary lines), "Tidying waits"; accessibility labels; light and dark.
+4. **The options bar**: the strip at the sidebar's foot (`SidebarViewController`'s layout), the root pop-up, ↑, the options popover (switches with secondary lines); accessibility labels; light and dark.
 5. **Fold Folders You've Left and Shorten Long Folders.**
    - Model: per tab, a move count; per open folder, the move it was last used and the folder last used inside it; the pins.
    - Presentation: `TreePresentationItem` gains a folded row's trail and a "N more" row (a kind of its own, its parent and count); `SidebarListRow`/`SidebarRowState` and the cells draw them (`SidebarCells`, `SidebarRowViews`); the pin button on hover.
    - Keys in `SidebarKeyboard`; type-to-select (`typeaheadMatch` gains the hidden candidates after the visible ones; `SidebarModel.type` reveals the match's way, takes back the previous letter's reveal, and holds the move count for one typed name).
    - Tests: the fold rule (two moves, never above, other pane, pins, the folder on screen by click or not), the trail text, the shortened lists (on the path, left, the folder on screen), type-to-select's order and reveals, in `SidebarModelTests` and `SidebarKeyboardTests`.
-6. **The clicked folder stays under the pointer, and what waits.**
-   - `SidebarListView.apply(_:keepingRowsInPlace:)` already keeps the first row in view in place while branches are read; it gains an anchor (the row clicked), a tracking area for the pointer in the sidebar, and the "waits" state in the model: the rows above the anchor as they were, the rows from it down as they are now (as the mock's `rows()` does).
-   - Released on the pointer leaving, a scroll by hand, an open from elsewhere; everything held during a drag over the tree.
-   - Tests on the model's held rows; no test moves the real pointer (tests never send real events).
+6. **The clicked folder stays under the pointer.**
+   As built: `SidebarListView.apply(_:keepingRowsInPlace:pinned:)` keeps the row clicked at its place on every update, and says when the rows can't fill the room above or below it; the sidebar then adds that room to the list's spacers, and takes it away, animated, when the pointer leaves the tree, the tree is scrolled by hand or a key is pressed.
 7. **Show Where You Are**: the button back, the pinned parents (an overlay over `SidebarScrollView`), the scroll bar's marks (a scroller of the tree's own).
    Frame times while scrolling a long tree with all three on, by `scripts/frame-times.sh`, on demand.
 8. **The toolbar item** (`ToolbarItemTable`, `ToolbarItems`, `ExplorerToolbar`, `ToolbarMenus`' overflow item, `Tooltips`, a `CommandIcon`), **Help** (a topic, The Folder Tree, a paragraph per option; an image block in `HelpContent` and `HelpPage`, which are text only today; the pictures by `tools/capture` scenarios), and **the decisions**: what the owner settles goes into [decisions/windows-and-panes.md](../decisions/windows-and-panes.md), and "A click on a sidebar row opens its folder at once" names the setting's new name and place.
 
-Each step that changes what someone sees is tried by hand with a debug build and a scratch `--automation` scenario ([tools/capture/README.md](../../tools/capture/README.md)), and the mock's "Things to try" are the checks.
+Each step that changes what someone sees was tried with a debug build and scratch `--automation` scenarios ([tools/capture/README.md](../../tools/capture/README.md)): `treeState` lists the tree's rows as drawn, `clickTreeRow` clicks a row and says how far it moved.
 
 ## Dropped
 
 - **Hold Still Under the Pointer, as an option** (the owner, 2026-12-01): it held every change while the pointer was in the sidebar, so it turned the other options off in effect.
-  Replaced by the rule that the folder clicked stays under the pointer, with only what is above it waiting where scrolling can't keep it there.
+  Replaced by the rule that the folder clicked stays under the pointer.
+- **Tidying that waits for the pointer to leave** (the owner, after trying it, 2026-12-01): see the section on the folder clicked.
 - **"Shows only where you are"** (the owner, 2026-12-01): outside Home, the tree rooted at the top folder opened (Applications, Library) rather than the disk, so opening Home again would move the root back by the existing rule.
   Dropped as confusing and not useful.
-  The mock still offers it, crossed out, as it was.
 - **The click setting as two choices** (the owner, 2026-12-01): *Click Opens, Double-Click Expands* / *Click Opens and Expands* became one switch, like the other options.
 - From the first Tidy Tree proposal, at the owner's word in another session: a "Trail" section of recent folders, and the Stack and Scope views.

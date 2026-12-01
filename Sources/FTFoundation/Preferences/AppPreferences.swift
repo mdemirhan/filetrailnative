@@ -14,7 +14,10 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var foldersFirst: Bool
     /// File Trail's sizes in the file views and the folder tree, or Finder's.
     public var density: Density
+    /// The folder tree's Expand Folders with a Single Click (View ▸ Folder Tree, the tree's options bar).
     public var singleClickExpandTreeItems: Bool
+    /// How the folder tree behaves: its other options.
+    public var folderTree: FolderTreeOptions
     public var detailColumns: DetailColumnVisibility
     public var detailColumnOrder: [OptionalDetailColumnKey]
     public var detailColumnWidths: DetailColumnWidths
@@ -126,7 +129,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         AppPreferences(
             theme: theme, accent: AppPreferenceLimits.defaultAccent, viewMode: .icons,
             searchViewMode: .details, sortBy: .name, sortDirection: .asc, foldersFirst: true, density: .standard,
-            singleClickExpandTreeItems: false, detailColumns: .defaults,
+            singleClickExpandTreeItems: false, folderTree: .defaults, detailColumns: .defaults,
             detailColumnOrder: AppPreferenceLimits.defaultDetailColumnOrder, detailColumnWidths: .defaults,
             searchColumns: .defaults, searchColumnOrder: AppPreferenceLimits.defaultSearchColumnOrder,
             searchColumnWidths: .defaults, compactListWidths: .compactListDefaults, iconSizes: .iconDefaults,

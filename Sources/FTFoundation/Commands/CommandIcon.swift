@@ -8,7 +8,7 @@ public enum CommandIcon: String, CaseIterable, Sendable, Hashable {
         search, filters
     case folderView
     // The window's panes
-    case folderTree, twoPanes, duplicatePane, infoPanel, infoRow
+    case folderTree, folderTreeOptions, twoPanes, duplicatePane, infoPanel, infoRow
     // Opening and looking
     case open, openFile, openInNewTab, openInNewWindow, openWith, quickLook, showPackageContents, edit, showInfo
     case calculateSize, revealInFolder, revealInTree, rootTreeHere, showInFinder, terminal, showOriginal

@@ -58,7 +58,8 @@ import Testing
                 "Default Size", "Zoom to Fit", "-", "Group By", "Sort By", "Folders First", "Hidden Files",
                 "Sidecar Files", "Columns", "-",
                 "Show Filters", "Add Name to Filters", "Clear Filters", "Refresh",
-                "-", "Hide Folder Tree", "Info Panel", "Info Row", "-", "Two Panes", "Duplicate Pane", "Swap Panes",
+                "-", "Hide Folder Tree", "Folder Tree", "Info Panel", "Info Row", "-", "Two Panes", "Duplicate Pane",
+                "Swap Panes",
                 "Close Other Pane", "Make Panes Equal Width", "-", "Customize Toolbar…", "Command Palette…",
             ])
         #expect(

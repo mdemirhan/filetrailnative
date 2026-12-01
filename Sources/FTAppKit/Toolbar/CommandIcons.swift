@@ -27,6 +27,8 @@ extension CommandIcon {
         case .search: "magnifyingglass"
         case .filters: "line.3.horizontal.decrease.circle"
         case .folderTree, .revealInTree: "sidebar.leading"
+        // The options bar's own button.
+        case .folderTreeOptions: "slider.horizontal.3"
         case .infoPanel: "sidebar.trailing"
         case .twoPanes: "rectangle.split.2x1"
         // The same pane twice, side by side.

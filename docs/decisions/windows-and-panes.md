@@ -173,7 +173,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 - **A click on a sidebar row opens its folder at once.**
   Nothing waits to see whether a second click follows;
   the second click of a double-click only opens or closes the folder's branch in the tree.
-  With single-click expand on, the first click already does both, and the second does nothing more.
+  With Expand Folders with a Single Click on (View ▸ Folder Tree, the options bar's panel; no longer in Settings), the first click already does both, and the second does nothing more.
   A click on a path bar segment still waits 250 ms, as a double-click there edits the path.
 - **Opening files: what a double-click and Return do is the app's, set apart for the file views and for Previews** (the owner, 2026-11-30).
   Settings → Files → Opening Files is a small grid, its columns Icons, List, Compact List and Previews, its rows Double-click a file (Open with its app, or Show in Viewer) and Return (Rename, or Show in Viewer), and under it "Apps, folders, installers, disk images and scripts always open."
@@ -190,6 +190,30 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - Edit is File ▸ Edit in… (⌘E) and the file's context menu.
   Replaced "Double-click always opens" (it replaced a "Double-click a file to: Edit" setting, which sent zips, pictures and PDFs to the text editor too, and a saved value of that is still ignored), and a Return key setting of Renames or Opens for every view.
 - **An item opened from another app waits for the items given before it for 3 seconds at most**, so a disk that doesn't answer holds up only its own item.
+
+## The folder tree's options
+
+The plan they were built from, with the reasons for each and what was dropped, is [records/folder-tree.md](../records/folder-tree.md).
+
+- **Seven options, each on or off on its own, the app's** (the owner, 2026-12-01): Return to Home Automatically, Fold Folders You've Left and Shorten Long Folders (off at first), Pin Parent Folders While Scrolling and Button Back to Your Folder (on), Mark Your Folder on the Scroll Bar (off) and Expand Folders with a Single Click (off, today's setting moved out of Settings).
+  Nothing that moves rows by itself is on until it's chosen.
+  They are the app's, not a window's or a tab's, as how the app answers a click is the same everywhere; what the tree shows stays the tab's: its root, whether it is fixed, its pins, its open and folded folders, kept as each tab and window is left.
+  The options are saved, and each tab's fixed root and pins with the tab; the open and folded folders aren't kept over a quit.
+- **They are in an options bar at the sidebar's foot, View ▸ Folder Tree, and a toolbar item**, Folder Tree Options, in Customize Toolbar only: the bar holds the root as a pop-up, ↑ and the options panel.
+- **Off, Return to Home Automatically is exactly the app before it**: the root moves only for a folder outside it, and Home in Locations and Go ▸ Home root it at Home.
+  On, a root above Home that wasn't fixed goes back to Home as soon as a folder in Home is opened, at once, its folders as they were left.
+  ↑ and the root pop-up's Home and Macintosh HD are a look around; Use as Tree Root fixes the root until a folder outside it opens, or Let the Tree Return to Home.
+- **A root change keeps the tree's open folders**, with the option on or off, so Home comes back as it was left after a trip to the disk.
+- **A branch folds after two moves away**, a move being any folder opened in the pane, so going back and forth doesn't fold and unfold.
+  Never folded: a folder above the one on screen, the other pane's way, a pinned folder.
+  Opening a folder never opens or closes its own row: a folded or closed row stays so until a hand opens it, so nothing opens by itself.
+  A folded row keeps the folders open inside it and a trail to the last one used, which a click opens.
+- **A long folder is one of more than 9 subfolders; on the path it shows one unbroken run of two on each side**, stretched for pinned folders, those shown by hand and the other pane's way, with one "N more" above and one below; one folder left out is shown rather than counted.
+  A click on "N more" shows its own folders only, until the folder is closed.
+  The top of the tree, the folder on screen and a folder never been in list everything.
+- **The row clicked stays under the pointer.** What folds or shortens above it is made up for by scrolling; near the top, where scrolling can't, room is left above the tree, which closes, animated, once the pointer leaves the tree, the tree is scrolled by hand or a key is pressed.
+  Nothing waits: the tree changes at once, so the root moves the moment a folder in Home opens.
+- **Type to select looks at the rows shown first, then the folders behind "N more" and in folded rows**, without reading the disk; a reveal is taken back when the next letter moves the match, and one typed name is one move.
 
 ## The Info panel in a window of its own
 

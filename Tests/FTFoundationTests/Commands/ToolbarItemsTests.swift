@@ -113,7 +113,7 @@ struct ToolbarItemsTests {
         let drawnByTheToolbar: Set<ToolbarItemID> = [
             .back, .forward, .up, .view, .viewMenu, .sort, .groupBy, .title, .clipboard, .undoHistory, .viewOptions,
             .search,
-            .compactSearch, .foldersFirst, .hidden, .infoPanel, .infoRow, .theme, .topSeparator,
+            .compactSearch, .foldersFirst, .hidden, .infoPanel, .infoRow, .theme, .topSeparator, .folderTreeOptions,
         ]
         let withoutCommand = ToolbarItems.ids.filter { ToolbarItems.definition($0).commandType == nil }
         #expect(withoutCommand.filter { !drawnByTheToolbar.contains($0) } == [])

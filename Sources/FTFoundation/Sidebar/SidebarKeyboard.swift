@@ -45,8 +45,10 @@ public enum SidebarKeyAction: Equatable, Sendable {
     case select(TreeItemID, subview: SidebarSubview?)
     /// Reads the folder's children and expands it.
     case load(path: String)
-    /// Opens or closes the folder's branch.
+    /// Opens or closes the folder's branch; a folded row opens with what it kept open.
     case toggle(path: String)
+    /// Closes a folded row: it no longer keeps its open folders.
+    case close(path: String)
 }
 
 public enum SidebarKeyboard {
@@ -59,8 +61,9 @@ public enum SidebarKeyboard {
         if context.favoritesListActive {
             return decideInFavorites(key, context)
         }
-        // The arrow keys go past the Favorites and Locations headings, as in Finder's sidebar.
-        let visible = context.presentation.visibleItemIDs.filter { !$0.isHeading }
+        // The arrow keys go past the Favorites and Locations headings, as in Finder's sidebar, and a long folder's
+        // "N more".
+        let visible = context.presentation.visibleItemIDs.filter { !$0.isHeading && !$0.isMore }
         if visible.isEmpty {
             if context.separate, context.subview == .tree, key == .up, let last = context.favoriteList.last {
                 return .select(last.id, subview: .favorites)
@@ -91,14 +94,23 @@ public enum SidebarKeyboard {
             guard let path = safeCurrent.filesystemPath, let node = context.nodes[path], !node.isSymlink else {
                 return .none
             }
+            // A folded row is drawn closed: → opens it, with what it kept open.
+            let item = context.presentation.items[safeCurrent]
+            if item?.folded == true { return .toggle(path: path) }
             if !node.loaded { return .load(path: path) }
             if !node.expanded, !node.childPaths.isEmpty { return .toggle(path: path) }
-            if node.expanded, let first = node.childPaths.first { return .select(.filesystem(first), subview: nil) }
+            // Into the branch: its first row as drawn (a long folder may leave its first folders out).
+            if node.expanded, let index = visible.firstIndex(of: safeCurrent), index + 1 < visible.count,
+                context.presentation.items[visible[index + 1]]?.parentID == safeCurrent
+            {
+                return .select(visible[index + 1], subview: nil)
+            }
             return .none
         case .left:
             // A favorite or a location has nothing above it to go to.
             if safeCurrent.favoritePath != nil || safeCurrent.locationPath != nil { return .none }
             guard let path = safeCurrent.filesystemPath, let node = context.nodes[path] else { return .none }
+            if context.presentation.items[safeCurrent]?.folded == true { return .close(path: path) }
             if node.expanded, !node.childPaths.isEmpty { return .toggle(path: path) }
             // The top of the tree, or of a disk: there is nothing above it to go to.
             if JSString.equals(path, context.rootPath) || isVolumeRoot(path) { return .none }
@@ -169,7 +181,7 @@ public enum SidebarKeyboard {
             return context.favoriteList.first { matcher.isPrefix(of: $0.label) }?.id
         }
         return context.presentation.visibleItemIDs.first { id in
-            matcher.isPrefix(of: context.presentation.items[id]?.label ?? "")
+            !id.isMore && matcher.isPrefix(of: context.presentation.items[id]?.label ?? "")
         }
     }
 
@@ -191,7 +203,8 @@ public enum SidebarKeyboard {
     ) -> TreeItemID? {
         let ids =
             context.favoritesListActive
-            ? context.favoriteList.map(\.id) : context.presentation.visibleItemIDs.filter { !$0.isHeading }
+            ? context.favoriteList.map(\.id)
+            : context.presentation.visibleItemIDs.filter { !$0.isHeading && !$0.isMore }
         if ids.isEmpty { return nil }
         let currentIndex = context.selected.flatMap { selected in ids.firstIndex(of: selected) } ?? -1
         let from = max(0, currentIndex)
