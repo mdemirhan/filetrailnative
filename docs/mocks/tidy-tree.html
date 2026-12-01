@@ -1,0 +1,952 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>File Trail Tidy Tree</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column. The problem, Tidy Tree and Never Lost each with a live sidebar to try, the two together, then what is left to decide. */
+:root{
+  --bg:#f4f5f7; --surface:#fff; --fg:#1b1d21; --muted:#5b616c; --line:#dcdfe5; --soft:#eceef2;
+  --accent:#0a63d6; --accent-soft:rgba(10,99,214,.13); --good:#278a3d; --warn:#a86400;
+  --win:#fff; --win-side:#eff0f3; --win-line:#d6d8de; --win-fg:#1d1d1f; --win-muted:#7a7a80; --win-hover:rgba(0,0,0,.055); --win-sel:rgba(0,0,0,.095); --win-stripe:#f6f6f8;
+  --mac-accent:#007aff; --mac-accent-soft:rgba(0,122,255,.14);
+  --shadow:0 18px 50px rgba(20,25,35,.16),0 2px 6px rgba(20,25,35,.08);
+  --sans:"IBM Plex Sans",-apple-system,"Helvetica Neue",Arial,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --mac:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#4b93ff; --accent-soft:rgba(75,147,255,.2); --good:#46b35c; --warn:#e0a040;
+  --win:#1e1e20; --win-side:#262629; --win-line:#38383c; --win-fg:#ececee; --win-muted:#94949a; --win-hover:rgba(255,255,255,.06); --win-sel:rgba(255,255,255,.11); --win-stripe:#232325;
+  --mac-accent:#0a84ff; --mac-accent-soft:rgba(10,132,255,.22);
+  --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#4b93ff; --accent-soft:rgba(75,147,255,.2); --good:#46b35c; --warn:#e0a040;
+  --win:#1e1e20; --win-side:#262629; --win-line:#38383c; --win-fg:#ececee; --win-muted:#94949a; --win-hover:rgba(255,255,255,.06); --win-sel:rgba(255,255,255,.11); --win-stripe:#232325;
+  --mac-accent:#0a84ff; --mac-accent-soft:rgba(10,132,255,.22);
+  --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 var(--sans);padding:32px 16px 90px}
+.wrap{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:34px}
+.col{max-width:740px}
+h1{font-size:36px;line-height:1.12;margin:0;font-weight:700;letter-spacing:-.015em;text-wrap:balance}
+h2{font-size:24px;line-height:1.25;margin:0 0 4px;font-weight:600;text-wrap:balance}
+h3{font-size:15px;margin:18px 0 6px;font-weight:600}
+p{margin:0 0 12px}
+.lede{font-size:17.5px;color:var(--muted);margin-top:12px}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.tagline{font-size:16.5px;color:var(--muted);margin:0 0 14px}
+kbd{font:500 12px/1 var(--mono);background:var(--surface);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap}
+section{border-top:1px solid var(--line);padding-top:28px}
+ul{margin:0 0 12px;padding-left:20px} li{margin:5px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px}
+@media (max-width:760px){.two{grid-template-columns:1fr}}
+.solves{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.tag{font:500 11.5px/1 var(--mono);padding:5px 8px;border-radius:999px;background:var(--soft);color:var(--muted)}
+.tag.rec{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}
+.tag.opt{background:var(--accent-soft);color:var(--accent)}
+.tag.later{background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warn)}
+.causes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px}
+@media (max-width:760px){.causes{grid-template-columns:1fr}}
+.cause{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.cause b{display:block;margin-bottom:4px}
+.cause span{font-size:14px;color:var(--muted)}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.toc a{color:var(--fg);text-decoration:none;font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.toc a:hover{border-color:var(--accent);color:var(--accent)}
+.toc a i{font-style:normal;font:500 12px var(--mono);color:var(--muted);margin-right:6px}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:680px;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--soft)}
+tr:last-child td{border-bottom:0}
+.qs{display:grid;gap:10px;counter-reset:q;padding:0;list-style:none}
+.qs li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px 48px;position:relative;margin:0}
+.qs li::before{counter-increment:q;content:counter(q);position:absolute;left:14px;top:12px;font:600 13px/24px var(--mono);width:24px;height:24px;text-align:center;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
+.note{font-size:13.5px;color:var(--muted)}
+
+/* ---------- mock window ---------- */
+.stage{overflow-x:auto;padding:10px 6px 6px;margin:0 -6px}
+.mw{width:760px;height:540px;display:flex;border:1px solid var(--win-line);border-radius:14px;overflow:hidden;background:var(--win);box-shadow:var(--shadow);font:13px/1.3 var(--mac);color:var(--win-fg);user-select:none;-webkit-user-select:none;cursor:default}
+.sb{width:268px;flex:none;display:flex;flex-direction:column;background:var(--win-side);border-right:1px solid var(--win-line)}
+.sb-head{height:48px;flex:none;display:flex;align-items:center;padding:0 18px}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.sbw{position:relative;flex:1;min-height:0}
+.sc{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:0 10px 16px;scrollbar-width:thin}
+.mw.railed .sc{scrollbar-width:none;padding-right:14px}.mw.railed .sc::-webkit-scrollbar{display:none}
+.sec{display:flex;align-items:center;gap:6px;height:30px;padding:10px 8px 2px;font-weight:600;font-size:11px;color:var(--win-muted)}
+.sec:first-child{padding-top:2px;height:22px}
+.row{display:flex;align-items:center;gap:6px;height:24px;padding-right:6px;border-radius:6px;white-space:nowrap;overflow:hidden;position:relative;
+  transition:height .26s cubic-bezier(.3,.75,.25,1),opacity .2s ease,background-color .12s}
+.row.enter,.row.leave{height:0;opacity:0}
+.row.leave{pointer-events:none}
+.row:hover{background:var(--win-hover)}
+.row.sel{background:var(--win-sel)}
+.row.press{background:var(--mac-accent-soft)}
+.chev{flex:none;width:14px;height:14px;display:grid;place-items:center;color:var(--win-muted);transition:transform .2s ease}
+.chev svg{width:9px;height:9px}
+.chev.open{transform:rotate(90deg)}
+.chev.none{visibility:hidden}
+.fi{flex:none;width:18px;height:15px}
+.ico{flex:none;width:16px;height:16px;color:var(--mac-accent)}
+.nm{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.row .sp{flex:1}
+.fav{padding-left:8px}
+.ftrail{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--win-muted);font-size:11.5px;padding:2px 6px;border-radius:5px;margin-left:1px;transition:background-color .12s,color .12s}
+.ftrail:hover{background:var(--mac-accent-soft);color:var(--mac-accent)}
+.row.folded .chev{color:var(--win-fg)}
+.row.folded .nm{flex-shrink:0;max-width:60%}
+.fdot{flex:none;width:4px;height:4px;border-radius:50%;background:var(--win-muted);opacity:.7;margin:0 1px 0 -2px}
+.row.stub .more{font-size:11.5px;color:var(--win-muted);padding:1px 8px;border-radius:999px;border:1px dashed color-mix(in srgb,var(--win-muted) 55%,transparent)}
+.row.stub:hover .more{color:var(--mac-accent);border-color:var(--mac-accent)}
+.rb{all:unset;flex:none;width:18px;height:18px;display:none;place-items:center;border-radius:5px;color:var(--win-muted)}
+.rb svg{width:12px;height:12px}
+.row:hover .rb{display:grid}
+.rb.on{display:grid;color:var(--mac-accent)}
+.rb:hover{background:var(--win-hover);color:var(--win-fg)}
+.pm{flex:none;width:15px;height:11px;color:var(--mac-accent)}
+.row.trl .tin{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--win-muted);font-size:11.5px;margin-left:2px}
+.trailbox{position:relative}
+.trailbox .row{transition:height .26s,opacity .25s,background-color .12s,transform .3s cubic-bezier(.3,.75,.25,1)}
+.tempty{font-size:11.5px;color:var(--win-muted);padding:2px 8px 4px}
+
+.stk{position:absolute;left:0;right:0;top:0;z-index:3;padding:0 10px;background:color-mix(in srgb,var(--win-side) 86%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 1px 0 var(--win-line),0 8px 12px -10px rgba(0,0,0,.35)}
+.mw.railed .stk{right:4px;padding-right:14px}
+.stk[hidden]{display:none}
+.stk .row{height:24px}
+.pill2{all:unset;position:absolute;left:50%;z-index:4;display:flex;gap:6px;align-items:center;height:26px;padding:0 12px 0 9px;border-radius:999px;background:var(--win);border:1px solid var(--win-line);
+  box-shadow:0 6px 18px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.08);font-size:12px;cursor:pointer;white-space:nowrap;transform:translateX(-50%);transition:opacity .2s ease,transform .25s cubic-bezier(.3,.75,.25,1)}
+.pill2 .fi{width:15px;height:13px}
+.pill2 svg.ar{width:11px;height:11px;color:var(--mac-accent)}
+.pill2.off{opacity:0;pointer-events:none;transform:translateX(-50%) scale(.92)}
+.pill2:hover{border-color:var(--mac-accent)}
+.rail{position:absolute;top:6px;bottom:6px;right:3px;width:9px;z-index:4;cursor:pointer}
+.rail[hidden]{display:none}
+.thumb{position:absolute;left:2px;right:2px;border-radius:4px;background:var(--win-muted);opacity:.3;transition:opacity .15s}
+.rail:hover .thumb{opacity:.45}
+.tick{position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--mac-accent);transition:top .25s}
+.tick.oth{background:transparent;border:1.5px solid var(--mac-accent);height:5px}
+
+.seg{margin-left:auto;display:flex;background:var(--win-hover);border-radius:7px;padding:2px;gap:2px}
+.seg button{all:unset;font-size:10.5px;font-weight:500;padding:1px 8px;border-radius:5px;color:var(--win-muted);cursor:pointer}
+.seg button.on{background:var(--win);color:var(--win-fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.scopebar{display:flex;flex-wrap:wrap;align-items:center;gap:1px;padding:0 4px 6px}
+.chip{all:unset;font-size:11.5px;line-height:18px;padding:1px 6px;border-radius:6px;color:var(--win-muted);cursor:pointer;display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.chip svg{width:12px;height:12px}
+.chip:hover{background:var(--win-hover);color:var(--win-fg)}
+.chip.on{color:var(--win-fg);font-weight:600}
+.chip.ghost{color:var(--mac-accent);border:1px dashed var(--mac-accent);margin-left:6px;padding:0 6px}
+.chip.ghost:hover{background:var(--mac-accent-soft)}
+.csep{color:var(--win-muted);font-size:11px;opacity:.7}
+.tree.refade{animation:refade .32s ease}
+@keyframes refade{from{opacity:.15;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+.stack[hidden],.tree[hidden]{display:none}
+.srow{height:22px;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--win-muted);border-radius:6px;padding-right:6px;position:relative;white-space:nowrap}
+.srow:hover{background:var(--win-hover);color:var(--win-fg)}
+.srow .fi,.srow .ico{width:14px;height:12px}
+.srow .chev svg{width:8px;height:8px}
+.scur{height:32px;display:flex;gap:7px;align-items:center;font-weight:600;font-size:13.5px;padding:0 4px 0 8px;border-radius:8px;background:var(--win-sel);margin-top:2px}
+.scur .fi{width:20px;height:17px}
+.sib{all:unset;width:20px;height:20px;border-radius:5px;display:grid;place-items:center;color:var(--win-muted);font-size:15px;cursor:pointer}
+.sib:hover{background:var(--win-hover);color:var(--win-fg)}
+.sib[disabled]{opacity:.3;pointer-events:none}
+.sibpos{font-size:10.5px;color:var(--win-muted);font-weight:400;margin-right:2px}
+.skids{margin-top:8px;padding-top:6px;border-top:1px solid var(--win-line)}
+.skid{padding-left:8px}
+.cnt{font-size:11px;color:var(--win-muted)}
+.skid .chev{margin-left:2px}
+.sempty{font-size:12px;color:var(--win-muted);padding:6px 10px}
+.in-r{animation:inR .26s cubic-bezier(.3,.75,.25,1)}
+.in-l{animation:inL .26s cubic-bezier(.3,.75,.25,1)}
+.in-0{animation:in0 .22s ease}
+@keyframes inR{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}
+@keyframes inL{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+@keyframes in0{from{opacity:0}to{opacity:1}}
+
+.pn{flex:1;min-width:0;display:flex;flex-direction:column}
+.ptb{height:48px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--win-line)}
+.nb{all:unset;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:var(--win-fg);cursor:pointer}
+.nb:hover{background:var(--win-hover)}
+.nb[disabled]{opacity:.3;pointer-events:none}
+.nb svg{width:13px;height:13px}
+.ptitle{font-weight:600;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.jump{font:12px var(--mac);color:var(--win-fg);background:var(--win);border:1px solid var(--win-line);border-radius:7px;padding:3px 6px;max-width:150px}
+.plh{display:flex;padding:6px 16px 4px;font-size:11px;font-weight:600;color:var(--win-muted);border-bottom:1px solid var(--win-line)}
+.plh span:last-child,.pr .dt{margin-left:auto;width:110px;flex:none}
+.pl{flex:1;overflow:auto}
+.pr{height:26px;display:flex;align-items:center;gap:8px;padding:0 16px}
+.pr:nth-child(even){background:var(--win-stripe)}
+.pr.dir:hover{background:var(--mac-accent-soft)}
+.pr .dt{color:var(--win-muted);font-size:12px}
+.pr .doc{flex:none;width:14px;height:16px;color:var(--win-muted)}
+.pempty{padding:20px 16px;color:var(--win-muted);font-size:12px}
+.pb{height:30px;flex:none;border-top:1px solid var(--win-line);display:flex;align-items:center;gap:3px;padding:0 12px;font-size:11.5px;color:var(--win-muted);overflow:hidden;white-space:nowrap}
+.pb button{all:unset;padding:1px 4px;border-radius:4px;cursor:pointer}
+.pb button:hover{background:var(--win-hover);color:var(--win-fg)}
+.pb button:last-child{color:var(--win-fg)}
+
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:14px 0 0;font-size:14px}
+.btn{all:unset;cursor:pointer;font:500 13.5px var(--sans);padding:6px 13px;border-radius:999px;background:var(--accent);color:#fff;display:inline-flex;gap:6px;align-items:center}
+.btn.ghost{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.sw{display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+.sw input{appearance:none;-webkit-appearance:none;width:30px;height:18px;border-radius:999px;background:var(--line);position:relative;margin:0;cursor:pointer;transition:background .2s}
+.sw input::after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sw input:checked{background:var(--good)}
+.sw input:checked::after{left:14px}
+.sw input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.meter{font:13px var(--mono);color:var(--muted);margin-left:auto}
+.meter b{color:var(--fg);font-weight:500}
+.try{font-size:13.5px;color:var(--muted);margin:10px 0 0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g-fold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fc3f7"/><stop offset="1" stop-color="#58aef0"/></linearGradient>
+  </defs>
+  <symbol id="i-folder" viewBox="0 0 18 15"><path d="M1 2.4C1 1.6 1.6 1 2.4 1h4l1.6 1.6h7.6c.8 0 1.4.6 1.4 1.4v8.6c0 .8-.6 1.4-1.4 1.4H2.4c-.8 0-1.4-.6-1.4-1.4z" fill="#4a9fe6"/><path d="M1 4.6h16v8c0 .8-.6 1.4-1.4 1.4H2.4c-.8 0-1.4-.6-1.4-1.4z" fill="url(#g-fold)"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 10 10"><path d="M3.2 1.5 6.8 5 3.2 8.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.4 8 2.8l5.5 4.6V13a.8.8 0 0 1-.8.8H9.7V10H6.3v3.8H3.3a.8.8 0 0 1-.8-.8z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+  <symbol id="i-desk" viewBox="0 0 16 16"><rect x="1.8" y="3" width="12.4" height="8.4" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 13.6h5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 16 16"><path d="M4 1.8h5.2L12.4 5v8.4a.8.8 0 0 1-.8.8H4a.8.8 0 0 1-.8-.8V2.6a.8.8 0 0 1 .8-.8zM9 2v3.3h3.3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.6v6M5.4 8.2 8 10.8l2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 12 12"><path d="M4.2 1.2h3.6L7.3 4.6l1.9 1.6v1H6.6V11L6 11.6 5.4 11V7.2H2.8v-1l1.9-1.6z" fill="currentColor"/></symbol>
+  <symbol id="i-scope" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.4" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="6" cy="6" r="1.6" fill="currentColor"/></symbol>
+  <symbol id="i-pane" viewBox="0 0 15 11"><rect x=".7" y=".7" width="13.6" height="9.6" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="7.5" y="1.6" width="5.9" height="7.8" rx="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-up" viewBox="0 0 12 12"><path d="M6 10V2.5M2.8 5.4 6 2.2l3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-dn" viewBox="0 0 12 12"><path d="M6 2v7.5M2.8 6.6 6 9.8l3.2-3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 14 14"><path d="M8.8 2.5 4.3 7l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-file" viewBox="0 0 14 16"><path d="M2.5 1h6l3 3v10.2a.8.8 0 0 1-.8.8H2.5a.8.8 0 0 1-.8-.8V1.8A.8.8 0 0 1 2.5 1z" fill="var(--win)" stroke="currentColor" stroke-width="1"/><path d="M8.5 1v3h3" fill="none" stroke="currentColor" stroke-width="1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 12 12"><path d="M3 1.8v8.4L10 6z" fill="currentColor"/></symbol>
+</svg>
+
+<div class="wrap">
+
+<header class="col">
+  <div class="eyebrow">File Trail · design idea · the folder tree</div>
+  <h1>Tidy Tree, with Never Lost</h1>
+  <p class="lede">A way to keep the folder tree short without moving its top: branches you've left fold into one line that remembers where you were, big folders you only pass through show just your neighbourhood, and you can always see where you are. Each part is a sidebar you can try; the last one puts them together.</p>
+  <nav class="toc" aria-label="Parts">
+    <a href="#today"><i>0</i>Today</a>
+    <a href="#tidy"><i>1</i>Tidy Tree</a>
+    <a href="#lost"><i>2</i>Never Lost</a>
+    <a href="#together"><i>★</i>Together</a>
+    <a href="#questions"><i>?</i>To decide</a>
+  </nav>
+</header>
+
+<section id="today">
+  <div class="col">
+    <h2>Why the tree gets long</h2>
+    <p class="tagline">Three things add up. Tidy Tree goes after the first two, Never Lost after the third.</p>
+  </div>
+  <div class="causes">
+    <div class="cause"><b>1 · Branches never close</b><span>Every folder you visit opens its parents in the tree, and they stay open. After an hour of work, half the disk is open, mostly places you left long ago.</span></div>
+    <div class="cause"><b>2 · Some folders are just big</b><span>Going through a folder with 20 or 40 subfolders (Sources, node_modules, Photos by year) puts all of them between you and everything else.</span></div>
+    <div class="cause"><b>3 · Nothing points back</b><span>Once you scroll to look at something else, nothing shows where the folder you're in is, or which branch a row belongs to. You scroll, look, and scroll again.</span></div>
+  </div>
+  <div class="col" style="margin-top:22px">
+    <h3>Today's tree, after a morning of work</h3>
+    <p class="note">This is the same sidebar the mocks below start from, with nothing new turned on. Nine folders were visited across three projects, Documents and Pictures. Press Play to see a few more moves, or click around: the tree, the list, the path bar and Go to all work.</p>
+  </div>
+  <div id="m-today"></div>
+</section>
+
+<section id="tidy">
+  <div class="col">
+    <div class="eyebrow">Part 1</div>
+    <h2>Tidy Tree: the tree folds what you've left</h2>
+    <p class="tagline">Branches you've moved away from fold into one line that remembers where you were inside them. Long folders you're only passing through show just your neighbourhood.</p>
+    <div class="solves"><span class="tag">fixes 1 and 2</span></div>
+  </div>
+  <div id="m-tidy"></div>
+  <p class="try col">Try: click the grey trail next to a folded branch (<b>lighthouse › infra › k8s</b>) to jump straight back to that folder. Click <b>14 more</b> to see the rest of FTAppKit. Turn the switches off to see today's tree in the same state.</p>
+  <div class="two" style="margin-top:14px">
+    <div>
+      <h3>How it behaves</h3>
+      <ul>
+        <li><b>What folds:</b> an open branch you haven't been in for two moves. Never the branch you're in, never the other pane's, never one you've pinned (the pin shows on hover).</li>
+        <li><b>Folded isn't closed.</b> The row keeps every folder that was open inside it. Click it and they all come back. The grey trail takes you straight to the folder you last used there, so a folded branch works as a shortcut.</li>
+        <li><b>When:</b> only when you move to another folder, never while you're reading or scrolling the tree. The row you clicked stays under the pointer while rows above it fold, so nothing jumps.</li>
+        <li><b>Quiet neighbours:</b> in a folder with more than 9 subfolders that you're passing through, only the two on each side of your path show. <b>14 more</b> shows the rest until you leave. The folder you're <i>in</i> always lists everything.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>What it costs</h3>
+      <ul>
+        <li>The tree changes on its own, which is the one real risk. The rules above (only on a move, rows don't jump, pins, an off switch) are there to make it feel calm, not clever.</li>
+        <li>In the code: a "last used" number for each open folder in <code>SidebarModel</code>, and two new kinds of row (folded, "N more"). The rows are already flat in <code>SidebarListView</code>, so a new row kind is drawing work, not a new tree.</li>
+        <li>Keys: ← on a folded row closes it, → unfolds it; type-to-select also finds folders hidden in "N more" and shows them.</li>
+        <li>One setting, <i>Tidy the folder tree</i>, on by default.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="lost">
+  <div class="col">
+    <div class="eyebrow">Part 2</div>
+    <h2>Never Lost: the tree always shows where you are</h2>
+    <p class="tagline">The tree stays as long as it is, but you can't get lost in it. The parents of what you're looking at stick to the top, a button takes you back to your folder, and the scroller marks where your folders are.</p>
+    <div class="solves"><span class="tag">fixes 3</span></div>
+  </div>
+  <div id="m-lost"></div>
+  <p class="try col">Try: scroll the tree. The parents of the rows at the top stay pinned, like section headers. Your folder (<b>Sidebar</b>) is above, so a button offers the way back. On the right, the slim scroller marks your folder (filled) and the other pane's (outlined); click a mark to jump.</p>
+  <div class="two" style="margin-top:14px">
+    <div>
+      <h3>How it behaves</h3>
+      <ul>
+        <li><b>Sticky parents:</b> while you scroll, the folders that hold the top rows stay at the top, up to five deep. Click one to open it. You always know which branch you're looking at.</li>
+        <li><b>Back to your folder:</b> once your folder is out of sight, a small button shows at the top or the bottom with its name and which way it is. One click scrolls it back.</li>
+        <li><b>Marks on the scroller:</b> your folder and the other pane's, so you can see from anywhere how far away they are.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>What it costs</h3>
+      <ul>
+        <li>Nothing changes on its own, so there's nothing to get used to. This one is safe to turn on for everyone.</li>
+        <li>Sticky rows are drawn over the list (AppKit's floating group rows only do one level), and the scroller marks are a slim custom scroller. Both read what the list already knows.</li>
+        <li>No setting needed.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+
+
+
+
+
+
+<section id="together">
+  <div class="col">
+    <div class="eyebrow">Put together</div>
+    <h2>Tidy Tree and Never Lost together</h2>
+    <p class="tagline">The tree keeps itself short, and you can always see where you are in it. It's still a tree: its top doesn't move, every folder is where it always was, nothing is hidden for good, and one switch turns the tidying off.</p>
+  </div>
+  <div id="m-together"></div>
+  <p class="try col">Try: press Play and watch a busy few minutes. The tree stays about one screen tall, and the Pictures branch stays open because the other pane is in Lisbon 2025.</p>
+</section>
+
+<section id="questions">
+  <div class="col">
+    <h2>Left to decide</h2>
+    <ol class="qs">
+      <li><b>How soon a branch folds.</b> After two moves elsewhere (the mocks), or three for a gentler tree. Two keeps it about one screen tall in a busy session.</li>
+      <li><b>How many neighbours a big folder shows,</b> and from what size it quiets down: two on each side, from 10 subfolders, in the mocks.</li>
+      <li><b>Tidy the folder tree: the pane's or the app's setting?</b> The app's is recommended: it's how the sidebar behaves everywhere, like single-click expand, and the tree is the tab's, not a pane's.</li>
+      <li><b>How it sits beside moving the tree's top automatically</b> (auto-root): one or the other as a choice of how the tree is shown, or both at once.</li>
+    </ol>
+  </div>
+</section>
+
+</div>
+
+<script>
+"use strict";
+// ---------------- the disk ----------------
+const SPEC = `
+Desktop
+  Screenshots
+Developer
+  filetrail *
+    Sources
+      CFileTrail
+      FTAppKit
+        About
+        Activity
+        App
+        Appearance
+        BatchRename
+        Clipboard
+        ContextMenus
+        CopyPaste
+        DragDrop
+        InfoPanel
+        Layout
+        Menus
+        PathBar
+        QuickLook
+        Search
+        Settings
+        Sidebar
+        TextViewer
+        Toolbar
+        Windows
+      FTFileSystem
+        Icons
+        Listing
+        Search
+        Volumes
+        Watch
+      FTFoundation
+    Tests
+      FTAppKitTests
+      Golden
+      GUITests
+    docs
+      decisions
+      mocks
+      plans
+      records
+    scripts
+    tools
+  lighthouse *
+    app
+      components
+      screens
+      state
+    data
+    design
+      brand
+      icons
+    docs
+    infra
+      k8s
+      terraform
+    mobile
+    photos
+      raw
+    Portfolio
+    scripts
+  website *
+    content
+      posts
+    public
+    themes
+Documents
+  Contracts
+  Invoices
+    2024
+    2025
+    2026
+  Manuals
+  Receipts
+  Taxes
+    2024
+    2025
+Downloads
+  Installers
+Movies
+Music
+  Logic
+Pictures
+  Exports
+  Trips
+    Kyoto 2024
+    Lisbon 2025
+    Patagonia 2026
+  Wallpapers
+Public`;
+
+const BY = new Map();
+const ROOT = (() => {
+  const root = { name: "demo", path: "", children: [], parent: null, project: false };
+  const stack = [root];
+  for (const line of SPEC.split("\n")) {
+    if (!line.trim()) continue;
+    const depth = line.match(/^ */)[0].length / 2;
+    let name = line.trim(), project = false;
+    if (name.endsWith(" *")) { project = true; name = name.slice(0, -2); }
+    stack.length = depth + 1;
+    const parent = stack[depth];
+    const node = { name, parent, children: [], project, path: parent.path ? parent.path + "/" + name : name };
+    parent.children.push(node);
+    stack.push(node);
+  }
+  const sort = n => { n.children.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })); n.children.forEach(sort); };
+  sort(root);
+  const index = n => { BY.set(n.path, n); n.children.forEach(index); };
+  index(root);
+  return root;
+})();
+
+const inside = (a, p) => a === "" || p === a || p.startsWith(a + "/");   // p is a, or inside a
+const strictlyInside = (a, p) => a !== p && inside(a, p);
+const ancestors = p => { const out = [""]; if (!p) return out; const parts = p.split("/"); for (let i = 1; i <= parts.length; i++) out.push(parts.slice(0, i).join("/")); return out; };
+const nameOf = p => p === "" ? "demo" : p.slice(p.lastIndexOf("/") + 1);
+const parentOf = p => p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "";
+const projectOf = p => { for (const a of ancestors(p)) if (BY.get(a)?.project) return a; return null; };
+const common = (a, b) => { const B = new Set(ancestors(b)); let c = ""; for (const x of ancestors(a)) if (B.has(x)) c = x; return c; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const use = (id, cls = "") => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const FOLDER = use("i-folder", "fi"), CHEV = use("i-chev"), PANE = use("i-pane", "pm");
+const ROWH = 24, KEEP = 2, TRIM_OVER = 9, NEAR = 2;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// A morning of work: where every mock starts.
+const HISTORY = [
+  "Developer/lighthouse/design/icons", "Developer/lighthouse/infra/k8s", "Documents/Invoices/2026", "Documents/Taxes/2025",
+  "Pictures/Trips/Lisbon 2025", "Developer/filetrail/docs/decisions", "Developer/filetrail/Tests/Golden",
+  "Developer/filetrail/Sources/FTFileSystem/Listing", "Developer/filetrail/Sources/FTAppKit/Sidebar",
+];
+// Play: a few more minutes of it.
+const SESSION = [
+  { p: "Developer/filetrail/Sources/FTAppKit/Toolbar", via: "tree" },
+  { p: "Developer/lighthouse/app/screens", via: "jump" },
+  { p: "Developer/lighthouse/app/state", via: "tree" },
+  { p: "Documents/Receipts", via: "jump" },
+  { p: "Pictures/Trips/Patagonia 2026", via: "jump" },
+  { p: "Developer/website/content/posts", via: "jump" },
+  { p: "Developer/filetrail/Sources/FTAppKit/Sidebar", via: "jump" },
+];
+const JUMPS = ["Documents/Taxes/2025", "Pictures/Trips/Kyoto 2024", "Developer/website/themes", "Developer/lighthouse/infra/terraform", "Music/Logic", "Downloads/Installers", "Developer/filetrail/Sources/FTAppKit/Sidebar"];
+const FAVS = [["", "i-home", "demo"], ["Desktop", "i-desk", "Desktop"], ["Documents", "i-doc", "Documents"], ["Downloads", "i-down", "Downloads"]];
+
+function fakeFiles(n) {
+  const p = n.path, N = n.name;
+  if (inside("Developer/filetrail/Sources", p) && n.children.length === 0) return [`${N}Controller.swift`, `${N}Model.swift`, `${N}Rows.swift`, `${N}Views.swift`];
+  if (inside("Pictures", p) && n.children.length === 0) return ["IMG_2041.HEIC", "IMG_2042.HEIC", "IMG_2047.HEIC", "IMG_2050.HEIC", "IMG_2063.HEIC"];
+  if (inside("Documents/Invoices", p) || inside("Documents/Receipts", p)) return ["Invoice-0412.pdf", "Invoice-0413.pdf", "Invoice-0419.pdf"];
+  if (inside("Documents/Taxes", p)) return ["Return.pdf", "Statements.zip", "Notes.txt"];
+  if (n.project) return ["README.md", "LICENSE", ".gitignore"];
+  if (n.children.length === 0) return ["notes.md", "draft.txt"];
+  return [];
+}
+
+// ---------------- one mock window ----------------
+class Mock {
+  constructor(host, f) {
+    this.host = host;
+    this.f = Object.assign({ tidy: false, trim: false, sticky: false, pill: false, marks: false, trail: false, scope: false, stackable: false, other: null, controls: [], start: null, scroll: 0, follow: true, mode: "tree", initialScope: "" }, f);
+    this.build();
+    this.reset();
+  }
+
+  reset() {
+    const f = this.f;
+    this.s = { cur: null, expanded: new Set([""]), folded: new Set(), pinned: new Set(), touched: new Map(), lastIn: new Map(), tick: 0, reveal: new Set(), scope: f.initialScope, recents: [], hist: [], mode: f.mode, dir: 0 };
+    this.els = new Map();
+    this.treeBox.innerHTML = "";
+    if (this.trailBox) this.trailBox.innerHTML = "";
+    for (const p of HISTORY) this.go(p, { silent: true });
+    if (f.start) this.go(f.start, { silent: true });
+    if (f.scope) this.s.scope = f.initialScope;
+    this.refade = false;
+    this.s.hist = this.s.hist.slice(-3);
+    this.render(true);
+    this.sc.scrollTop = f.scroll;
+    if (!f.scroll && f.follow) this.reveal("auto");
+    this.after();
+  }
+
+  build() {
+    const f = this.f;
+    const toggles = f.controls.map(([k, label]) => `<label class="sw"><input type="checkbox" data-k="${k}" ${f[k] ? "checked" : ""}>${label}</label>`).join("");
+    this.host.innerHTML = `
+      <div class="stage"><div class="mw${f.marks ? " railed" : ""}">
+        <div class="sb">
+          <div class="sb-head"><div class="lights"><i></i><i></i><i></i></div></div>
+          <div class="sbw">
+            <div class="sc">
+              <div class="sec">Favorites</div>
+              <div class="favs">${FAVS.map(([p, ic, n]) => `<div class="row fav" data-p="${p}">${use(ic, "ico")}<span class="nm">${n}</span></div>`).join("")}</div>
+              ${f.trail ? `<div class="sec">Trail</div><div class="trailbox"></div>` : ""}
+              <div class="sec">Folders${f.stackable ? `<div class="seg" role="tablist"><button data-m="tree">Tree</button><button data-m="stack">Stack</button></div>` : ""}</div>
+              ${f.scope ? `<div class="scopebar"></div>` : ""}
+              <div class="tree" role="tree"></div>
+              <div class="stack" hidden></div>
+            </div>
+            <div class="stk" hidden></div>
+            <button class="pill2 off" type="button"></button>
+            ${f.marks ? `<div class="rail"><div class="thumb"></div></div>` : ""}
+          </div>
+        </div>
+        <div class="pn">
+          <div class="ptb">
+            <button class="nb back" type="button" title="Back">${use("i-back")}</button>
+            <button class="nb upb" type="button" title="Enclosing folder">${use("i-up")}</button>
+            <div class="ptitle"></div>
+            <select class="jump" aria-label="Go to"><option value="">Go to…</option>${JUMPS.map(j => `<option value="${esc(j)}">${esc(j.split("/").slice(-2).join(" ▸ "))}</option>`).join("")}</select>
+          </div>
+          <div class="plh"><span>Name</span><span>Date Modified</span></div>
+          <div class="pl"></div>
+          <div class="pb"></div>
+        </div>
+      </div></div>
+      <div class="ctl">
+        <button class="btn play" type="button">${use("i-play", "")}<span>Play a few minutes of work</span></button>
+        <button class="btn ghost rst" type="button">Reset</button>
+        ${toggles}
+        <span class="meter"></span>
+      </div>`;
+    const q = s => this.host.querySelector(s);
+    this.sc = q(".sc"); this.treeBox = q(".tree"); this.stackBox = q(".stack"); this.trailBox = q(".trailbox");
+    this.scopeBox = q(".scopebar"); this.stk = q(".stk"); this.pill = q(".pill2"); this.rail = q(".rail"); this.thumb = q(".thumb");
+    this.pl = q(".pl"); this.pb = q(".pb"); this.ptitle = q(".ptitle"); this.meter = q(".meter"); this.playBtn = q(".play");
+    q(".play svg").style.cssText = "width:11px;height:11px";
+    this.sc.addEventListener("scroll", () => this.after(), { passive: true });
+    q(".favs").addEventListener("click", e => { const r = e.target.closest(".row"); if (r) this.go(r.dataset.p, { via: "jump" }); });
+    q(".back").addEventListener("click", () => { const p = this.s.hist.pop(); if (p != null) this.go(p, { via: "list", back: true }); });
+    q(".upb").addEventListener("click", () => { if (this.s.cur) this.go(parentOf(this.s.cur), { via: "list" }); });
+    q(".jump").addEventListener("change", e => { const v = e.target.value; e.target.value = ""; if (v) this.go(v, { via: "jump" }); });
+    this.pl.addEventListener("click", e => { const r = e.target.closest(".pr.dir"); if (r) this.go(r.dataset.p, { via: "list" }); });
+    this.pb.addEventListener("click", e => { const b = e.target.closest("button"); if (b) this.go(b.dataset.p, { via: "list" }); });
+    this.pill.addEventListener("click", () => this.centerCurrent());
+    if (this.rail) this.rail.addEventListener("click", e => {
+      const t = e.target.closest(".tick");
+      if (t) { const el = this.els.get(t.dataset.k); if (el) this.sc.scrollTo({ top: el.offsetTop - this.sc.clientHeight / 2, behavior: "smooth" }); return; }
+      const r = this.rail.getBoundingClientRect(); const frac = (e.clientY - r.top) / r.height;
+      this.sc.scrollTo({ top: frac * this.sc.scrollHeight - this.sc.clientHeight / 2, behavior: "smooth" });
+    });
+    this.stk.addEventListener("click", e => { const r = e.target.closest(".row"); if (r) this.go(r.dataset.p, { via: "jump" }); });
+    this.host.querySelectorAll(".sw input").forEach(i => i.addEventListener("change", () => {
+      this.f[i.dataset.k] = i.checked; this.fold(); this.render(); this.animAfter();
+    }));
+    if (f.stackable) this.host.querySelector(".seg").addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b || b.dataset.m === this.s.mode) return;
+      this.s.mode = b.dataset.m; this.s.dir = 0; this.els.clear(); this.treeBox.innerHTML = ""; this.render(true);
+      if (this.s.mode === "tree") requestAnimationFrame(() => this.reveal("auto"));
+    });
+    if (this.scopeBox) this.scopeBox.addEventListener("click", e => {
+      const b = e.target.closest(".chip"); if (!b || b.dataset.p === this.s.scope) return;
+      this.rescope(b.dataset.p);
+    });
+    this.playBtn.addEventListener("click", () => this.play());
+    q(".rst").addEventListener("click", () => this.reset());
+    this.stackBox.addEventListener("click", e => {
+      const s = e.target.closest(".srow"), k = e.target.closest(".skid"), b = e.target.closest(".sib");
+      if (b) { const cur = BY.get(this.s.cur); const sib = cur.parent.children; const i = sib.indexOf(cur) + Number(b.dataset.d); if (sib[i]) this.go(sib[i].path, { via: "tree" }); }
+      else if (s) this.go(s.dataset.p, { via: "tree" });
+      else if (k) this.go(k.dataset.p, { via: "tree" });
+    });
+  }
+
+  // ---- state ----
+  go(p, { via = "list", silent = false, anchor = null, back = false } = {}) {
+    const s = this.s, prev = s.cur;
+    if (p === prev) { if (via === "tree" && !silent && BY.get(p).children.length) this.toggle(p); return; }
+    if (prev != null) {
+      if (!back) s.hist.push(prev);
+      s.recents = [prev, ...s.recents.filter(x => x !== prev)].slice(0, 6);
+    }
+    s.recents = s.recents.filter(x => x !== p);
+    s.dir = prev == null ? 0 : strictlyInside(prev, p) ? 1 : strictlyInside(p, prev) ? -1 : 0;
+    s.cur = p; s.tick++;
+    for (const a of ancestors(p)) {
+      if (a !== p) { s.expanded.add(a); s.lastIn.set(a, p); }
+      s.touched.set(a, s.tick);
+    }
+    if (via === "tree" && BY.get(p).children.length) s.expanded.add(p);
+    s.reveal = new Set([...s.reveal].filter(r => inside(r, p)));
+    if (this.f.scope && !inside(s.scope, p)) { s.scope = common(s.scope, p); this.refade = true; }
+    this.fold();
+    if (silent) return;
+    let anchorKey = null, a0 = 0;
+    if (anchor && anchor.isConnected) { anchorKey = anchor.dataset.key; a0 = anchor.getBoundingClientRect().top; }
+    this.render();
+    if (anchorKey) {
+      const t0 = performance.now();
+      const hold = () => {
+        const el = this.els.get(anchorKey);
+        if (el) { const d = el.getBoundingClientRect().top - a0; if (Math.abs(d) > .5) this.sc.scrollTop += d; }
+        this.after();
+        if (performance.now() - t0 < 360) requestAnimationFrame(hold);
+      };
+      hold();
+    } else {
+      this.animAfter();
+      setTimeout(() => this.reveal(), 460);
+    }
+  }
+
+  toggle(p) {
+    const s = this.s;
+    if (s.folded.has(p)) { for (const e of s.expanded) if (inside(p, e)) { s.folded.delete(e); s.touched.set(e, s.tick); } }
+    else if (s.expanded.has(p)) s.expanded.delete(p);
+    else { s.expanded.add(p); s.touched.set(p, s.tick); }
+    this.render(); this.animAfter();
+  }
+
+  fold() {
+    const s = this.s, f = this.f;
+    s.folded = new Set();
+    if (!f.tidy) return;
+    for (const e of s.expanded) {
+      if (e === "") continue;
+      const keep = inside(e, s.cur) || (f.other && inside(e, f.other)) || s.pinned.has(e) || s.tick - (s.touched.get(e) ?? -99) < KEEP;
+      if (!keep) s.folded.add(e);
+    }
+  }
+
+  rescope(p) {
+    this.s.scope = p; this.refade = true;
+    this.els.clear(); this.treeBox.innerHTML = "";
+    this.render(true); this.reveal("auto");
+  }
+
+  rows({ plain = false } = {}) {
+    const s = this.s, f = this.f, out = [];
+    const tidy = !plain && f.tidy, trim = tidy && f.trim;
+    const walk = (node, depth) => {
+      for (const it of this.listOf(node, trim)) {
+        if (it.stub) { out.push({ key: `stub:${node.path}:${it.from}`, stub: true, depth, count: it.count, parent: node.path }); continue; }
+        const k = it.node, has = k.children.length > 0, exp = has && s.expanded.has(k.path), folded = exp && tidy && s.folded.has(k.path);
+        out.push({ key: k.path, node: k, depth, has, exp, folded });
+        if (exp && !folded) walk(k, depth + 1);
+      }
+    };
+    walk(BY.get(!plain && f.scope ? s.scope : ""), 0);
+    return out;
+  }
+
+  listOf(node, trim) {
+    const s = this.s, f = this.f, kids = node.children;
+    if (!trim || kids.length <= TRIM_OVER || s.reveal.has(node.path) || !strictlyInside(node.path, s.cur)) return kids.map(n => ({ node: n }));
+    const ci = kids.findIndex(k => inside(k.path, s.cur));
+    const keep = kids.map((k, i) => Math.abs(i - ci) <= NEAR || s.expanded.has(k.path) || s.pinned.has(k.path) || (f.other && inside(k.path, f.other)));
+    const out = []; let run = [];
+    const flush = () => { if (run.length === 1) out.push({ node: kids[run[0]] }); else if (run.length) out.push({ stub: true, from: run[0], count: run.length }); run = []; };
+    kids.forEach((k, i) => { if (keep[i]) { flush(); out.push({ node: k }); } else run.push(i); });
+    flush();
+    return out;
+  }
+
+  // ---- drawing ----
+  render(first = false) {
+    const s = this.s;
+    if (this.trailBox) this.renderTrail(first);
+    if (this.scopeBox) this.renderScope();
+    if (this.f.stackable) this.host.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.m === s.mode));
+    this.treeBox.hidden = s.mode !== "tree";
+    this.stackBox.hidden = s.mode !== "stack";
+    this.renderPane();
+    if (s.mode === "stack") { this.renderStack(); this.lastRows = []; this.updMeter(); this.after(); return; }
+    this.renderTree(first);
+    this.updMeter();
+  }
+
+  renderTree(first) {
+    const rows = this.rows(); this.lastRows = rows;
+    const box = this.treeBox, keys = new Set(rows.map(r => r.key));
+    if (this.refade) { box.classList.remove("refade"); void box.offsetWidth; box.classList.add("refade"); this.refade = false; }
+    for (const el of [...box.children]) {
+      if (el.classList.contains("leave") || keys.has(el.dataset.key)) continue;
+      el.classList.add("leave"); this.els.delete(el.dataset.key);
+      setTimeout(() => el.remove(), 280);
+    }
+    let prev = null; const fresh = [];
+    for (const r of rows) {
+      let el = this.els.get(r.key);
+      const isNew = !el;
+      if (isNew) { el = document.createElement("div"); el.dataset.key = r.key; this.els.set(r.key, el); }
+      this.paint(el, r);
+      if (isNew) {
+        if (!first) { el.classList.add("enter"); fresh.push(el); }
+        box.insertBefore(el, prev ? prev.nextSibling : box.firstChild);
+      } else if (prev && !(prev.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+        box.insertBefore(el, prev.nextSibling);
+      }
+      prev = el;
+    }
+    if (fresh.length) { void box.offsetHeight; fresh.forEach(el => el.classList.remove("enter")); }
+  }
+
+  paint(el, r) {
+    const s = this.s, f = this.f;
+    el.style.paddingLeft = (4 + r.depth * 14) + "px";
+    el.setAttribute("role", "treeitem");
+    if (r.stub) {
+      el.className = "row stub";
+      el.innerHTML = `<span class="chev none"></span><span class="more">${r.count} more</span>`;
+      el.onclick = () => { s.reveal.add(r.parent); this.render(); this.animAfter(); };
+      return;
+    }
+    const p = r.key;
+    el.className = "row" + (p === s.cur ? " sel" : "") + (r.folded ? " folded" : "");
+    let h = `<span class="chev${r.has ? "" : " none"}${r.exp && !r.folded ? " open" : ""}">${r.has ? CHEV : ""}</span>${FOLDER}<span class="nm">${esc(r.node.name)}</span>`;
+    if (r.folded) {
+      const li = s.lastIn.get(p);
+      if (li) {
+        const rel = li.slice(p.length + 1).split("/");
+        const txt = "› " + (rel.length > 2 ? "… › " + rel.slice(-2).join(" › ") : rel.join(" › "));
+        h += `<span class="ftrail" title="Back to ${esc(nameOf(li))}">${esc(txt)}</span>`;
+      }
+    }
+    h += `<span class="sp"></span>`;
+    if (f.other === p) h += PANE;
+    if (f.tidy && r.exp) h += `<button type="button" class="rb pin${s.pinned.has(p) ? " on" : ""}" title="${s.pinned.has(p) ? "Let it fold" : "Keep open"}">${use("i-pin")}</button>`;
+    if (f.scope && r.has) h += `<button type="button" class="rb scopein" title="Show only this folder">${use("i-scope")}</button>`;
+    el.innerHTML = h;
+    el.onclick = e => {
+      const t = e.target.closest(".chev,.ftrail,.pin,.scopein");
+      if (t?.classList.contains("chev")) return r.has && this.toggle(p);
+      if (t?.classList.contains("ftrail")) return this.go(s.lastIn.get(p), { via: "tree", anchor: el });
+      if (t?.classList.contains("pin")) { s.pinned.has(p) ? s.pinned.delete(p) : s.pinned.add(p); this.fold(); this.render(); this.animAfter(); return; }
+      if (t?.classList.contains("scopein")) return this.rescope(p);
+      this.go(p, { via: "tree", anchor: el });
+    };
+  }
+
+  renderTrail(first) {
+    const box = this.trailBox, s = this.s;
+    const items = s.recents.slice(0, 5);
+    const before = new Map([...box.querySelectorAll(".row")].map(el => [el.dataset.key, el.getBoundingClientRect().top]));
+    box.innerHTML = items.length ? items.map(p => `<div class="row trl" data-key="${esc(p)}" style="padding-left:8px">${FOLDER}<span class="nm">${esc(nameOf(p))}</span><span class="tin">in ${esc(nameOf(parentOf(p)))}</span><span class="sp"></span>${this.f.other === p ? PANE : ""}</div>`).join("") : `<div class="tempty">Folders you open show here.</div>`;
+    box.querySelectorAll(".row").forEach(el => {
+      el.onclick = () => this.go(el.dataset.key, { via: "jump" });
+      if (first) return;
+      const was = before.get(el.dataset.key), now = el.getBoundingClientRect().top;
+      el.style.transition = "none";
+      if (was == null) { el.style.opacity = "0"; el.style.transform = "translateY(-6px)"; }
+      else el.style.transform = `translateY(${was - now}px)`;
+      requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = ""; el.style.transform = ""; el.style.opacity = ""; }));
+    });
+  }
+
+  renderScope() {
+    const s = this.s, A = ancestors(s.scope);
+    let h = A.map(a => `<button type="button" class="chip${a === s.scope ? " on" : ""}" data-p="${esc(a)}">${a === "" ? use("i-home") : ""}${esc(nameOf(a))}</button>`).join(`<span class="csep">›</span>`);
+    const pr = projectOf(s.cur);
+    if (pr && pr !== s.scope && strictlyInside(s.scope, pr)) h += `<button type="button" class="chip ghost" data-p="${esc(pr)}">${use("i-scope")}Focus on ${esc(nameOf(pr))}</button>`;
+    this.scopeBox.innerHTML = h;
+  }
+
+  renderStack() {
+    const s = this.s, cur = BY.get(s.cur), A = ancestors(s.cur);
+    const spine = A.slice(0, -1).map((a, i) => `<div class="srow" data-p="${esc(a)}" style="padding-left:${6 + i * 12}px"><span class="chev open">${CHEV}</span>${a === "" ? use("i-home", "ico") : FOLDER}<span class="nm">${esc(nameOf(a))}</span></div>`).join("");
+    const sib = cur.parent ? cur.parent.children : [cur], si = sib.indexOf(cur);
+    const ind = Math.min(6 + (A.length - 1) * 12, 80);
+    const head = `<div class="scur" style="margin-left:${ind - 6}px">${FOLDER}<span class="nm">${esc(cur.name)}</span><span class="sp"></span>${sib.length > 1 ? `<span class="sibpos">${si + 1} of ${sib.length}</span>` : ""}<button type="button" class="sib" data-d="-1" title="Folder before" ${si <= 0 ? "disabled" : ""}>‹</button><button type="button" class="sib" data-d="1" title="Folder after" ${si >= sib.length - 1 ? "disabled" : ""}>›</button></div>`;
+    const kids = cur.children.map(k => `<div class="row skid" data-p="${esc(k.path)}">${FOLDER}<span class="nm">${esc(k.name)}</span><span class="sp"></span>${k.children.length ? `<span class="cnt">${k.children.length}</span><span class="chev">${CHEV}</span>` : ""}</div>`).join("") || `<div class="sempty">No folders inside</div>`;
+    const anim = s.dir > 0 ? "in-r" : s.dir < 0 ? "in-l" : "in-0";
+    this.stackBox.innerHTML = `<div class="spine">${spine}</div>${head}<div class="skids ${anim}">${kids}</div>`;
+    this.stackCount = A.length + Math.max(cur.children.length, 1);
+  }
+
+  renderPane() {
+    const s = this.s, n = BY.get(s.cur);
+    this.ptitle.textContent = n.name;
+    this.host.querySelector(".back").disabled = !s.hist.length;
+    this.host.querySelector(".upb").disabled = !s.cur;
+    const files = fakeFiles(n);
+    const dates = ["Today, 9:41 AM", "Yesterday, 4:12 PM", "Nov 28, 2026", "Nov 21, 2026", "Oct 30, 2026"];
+    this.pl.innerHTML = n.children.map((k, i) => `<div class="pr dir" data-p="${esc(k.path)}">${FOLDER}<span class="nm">${esc(k.name)}</span><span class="dt">${dates[i % 5]}</span></div>`).join("")
+      + files.map((x, i) => `<div class="pr">${use("i-file", "doc")}<span class="nm">${esc(x)}</span><span class="dt">${dates[(i + 2) % 5]}</span></div>`).join("")
+      || `<div class="pempty">This folder is empty.</div>`;
+    this.pb.innerHTML = ancestors(s.cur).map(a => `<button type="button" data-p="${esc(a)}">${esc(nameOf(a))}</button>`).join("<span>›</span>");
+  }
+
+  // ---- overlays: sticky parents, the way back, scroller marks ----
+  animAfter(ms = 340) { const t0 = performance.now(); const loop = () => { this.after(); if (performance.now() - t0 < ms) requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+
+  after() { const h = this.updSticky(); this.updPill(h); this.updMarks(); }
+
+  liveRows() { return (this.lastRows || []).map(r => ({ r, el: this.els.get(r.key) })).filter(x => x.el && x.el.isConnected); }
+
+  updSticky() {
+    if (!this.f.sticky || this.s.mode !== "tree") { this.stk.hidden = true; return 0; }
+    const rows = this.liveRows(), vt = this.sc.scrollTop;
+    const top = x => x.el.offsetTop;
+    let chain = [];
+    for (let k = 0; k < 6; k++) {
+      const y = vt + k * ROWH;
+      const x = rows.find(o => top(o) + o.el.offsetHeight > y + 1);
+      if (!x) break;
+      const key = x.r.stub ? x.r.parent + "/\u0000" : x.r.key;
+      const A = rows.filter(o => !o.r.stub && strictlyInside(o.r.key, key) && top(o) < y);
+      chain = A.slice(0, 5);
+      if (A.length <= k) break;
+    }
+    const sig = chain.map(c => c.r.key).join("|") + this.s.cur;
+    if (sig !== this.stkSig) {
+      this.stkSig = sig;
+      this.stk.innerHTML = chain.map(c => `<div class="row${c.r.key === this.s.cur ? " sel" : ""}" data-p="${esc(c.r.key)}" style="padding-left:${4 + c.r.depth * 14}px"><span class="chev open">${CHEV}</span>${FOLDER}<span class="nm">${esc(c.r.node.name)}</span></div>`).join("");
+    }
+    this.stk.hidden = !chain.length;
+    return chain.length * ROWH;
+  }
+
+  updPill(stH) {
+    const pill = this.pill;
+    const el = this.els.get(this.s.cur);
+    if (!this.f.pill || this.s.mode !== "tree" || !el || !el.isConnected) { pill.classList.add("off"); return; }
+    const y = el.offsetTop - this.sc.scrollTop, h = this.sc.clientHeight;
+    let dir = 0;
+    if (y + ROWH * .6 < stH) dir = -1; else if (y + ROWH * .4 > h) dir = 1;
+    if (!dir) { pill.classList.add("off"); return; }
+    const html = `${use(dir < 0 ? "i-up" : "i-dn", "ar")}${FOLDER}<span>${esc(nameOf(this.s.cur))}</span>`;
+    if (pill.dataset.sig !== html) { pill.innerHTML = html; pill.dataset.sig = html; }
+    pill.style.top = dir < 0 ? (stH + 8) + "px" : "";
+    pill.style.bottom = dir > 0 ? "12px" : "";
+    pill.classList.remove("off");
+  }
+
+  centerCurrent() {
+    const el = this.els.get(this.s.cur); if (!el) return;
+    this.sc.scrollTo({ top: el.offsetTop - this.sc.clientHeight / 2 + ROWH, behavior: "smooth" });
+  }
+
+  reveal(behavior = "smooth") {
+    if (this.s.mode !== "tree" || !this.f.follow) return;
+    const el = this.els.get(this.s.cur); if (!el || !el.isConnected) return;
+    const top = el.offsetTop, vt = this.sc.scrollTop, h = this.sc.clientHeight;
+    const stH = this.stk.hidden ? 0 : this.stk.offsetHeight;
+    if (top < vt + stH) this.sc.scrollTo({ top: top - stH - ROWH * 2, behavior });
+    else if (top + ROWH > vt + h) this.sc.scrollTo({ top: top - h + ROWH * 3, behavior });
+  }
+
+  updMarks() {
+    if (!this.rail) return;
+    const H = this.sc.scrollHeight, h = this.sc.clientHeight;
+    if (this.s.mode !== "tree" || H <= h + 2) { this.rail.hidden = true; return; }
+    this.rail.hidden = false;
+    const R = this.rail.clientHeight, vt = this.sc.scrollTop;
+    this.thumb.style.top = (vt / H * R) + "px";
+    this.thumb.style.height = Math.max(18, h / H * R) + "px";
+    const marks = [[this.s.cur, "cur"], [this.f.other, "oth"]].filter(([k]) => k && this.els.get(k)?.isConnected);
+    const html = marks.map(([k, c]) => {
+      const el = this.els.get(k), y = (el.offsetTop + ROWH / 2) / H * R;
+      return `<div class="tick ${c}" data-k="${esc(k)}" style="top:${(y - 2).toFixed(1)}px" title="${c === "cur" ? "This pane" : "Other pane"}: ${esc(nameOf(k))}"></div>`;
+    }).join("");
+    this.rail.querySelectorAll(".tick").forEach(t => t.remove());
+    this.rail.insertAdjacentHTML("beforeend", html);
+  }
+
+  updMeter() {
+    const n = this.s.mode === "stack" ? this.stackCount : this.lastRows.length;
+    const plain = this.rows({ plain: true }).length;
+    const tall = x => (x * ROWH / this.sc.clientHeight).toFixed(1);
+    const changed = this.f.tidy || this.f.scope || this.s.mode === "stack";
+    this.meter.innerHTML = changed
+      ? `<b>${n}</b> rows · today: ${plain} rows, ${tall(plain)}× the sidebar`
+      : `<b>${n}</b> rows · ${tall(n)}× the sidebar's height`;
+  }
+
+  async play() {
+    this.playBtn.disabled = true;
+    this.reset();
+    await sleep(600);
+    for (const step of SESSION) {
+      let el = this.s.mode === "tree" ? this.els.get(step.p) : null;
+      const via = el ? step.via : step.via === "tree" ? "jump" : step.via;
+      if (el && via === "tree") {
+        el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        await sleep(250);
+        el.classList.add("press"); await sleep(260); el.classList.remove("press");
+        this.go(step.p, { via, anchor: el });
+      } else this.go(step.p, { via });
+      await sleep(1100);
+    }
+    this.playBtn.disabled = false;
+  }
+}
+
+const TIDY = [["tidy", "Fold branches I've left"], ["trim", "Quiet long folders"]];
+new Mock(document.getElementById("m-today"), {});
+new Mock(document.getElementById("m-tidy"), { tidy: true, trim: true, controls: TIDY });
+new Mock(document.getElementById("m-lost"), { sticky: true, pill: true, marks: true, other: "Pictures/Trips/Lisbon 2025", scroll: 1150,
+  controls: [["sticky", "Sticky parents"], ["pill", "Way back"]] });
+new Mock(document.getElementById("m-together"), { tidy: true, trim: true, sticky: true, pill: true, marks: true, other: "Pictures/Trips/Lisbon 2025",
+  controls: [["tidy", "Tidy"], ["sticky", "Sticky parents"]] });
+</script>
+</body>
+</html>
