@@ -272,7 +272,11 @@ extension MainWindowController {
         case .switchClipboardMode:
             let contents = services.clipboard.contents
             guard let mode = subject.paths.compactMap({ contents.pick(at: $0)?.mode }).first else { return }
-            setClipboardMode(subject.paths, to: mode == .cut ? .copy : .cut)
+            // A picture's folded sidecars switch with it, unless another of their pictures keeps the intent they had.
+            let (carried, kept) = clipboardSidecars(
+                with: subject.paths, keptBy: contents.picks.filter { $0.mode == mode }.map(\.path))
+            setClipboardMode(
+                subject.paths + carried.filter { !kept.contains(DiskPath($0)) }, to: mode == .cut ? .copy : .cut)
         case .removeFromClipboard:
             removeFromClipboard(subject.paths)
         default:

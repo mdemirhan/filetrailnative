@@ -194,7 +194,9 @@ extension WindowWriteActions {
                 mode: mode, sources: remaining, destination: destination, action: action, cutSources: cutSources,
                 renamedIfShared: renamedIfShared, clearsCutClipboard: clearsCutClipboard, initiator: initiator,
                 onSourcesMissing: onSourcesMissing,
-                reportsRefusals: reportsRefusals, checksBusy: false, defaultPolicy: defaultPolicy)
+                reportsRefusals: reportsRefusals, checksBusy: false, defaultPolicy: defaultPolicy,
+                // The items left were the sidecars' too: one left out stays out.
+                carriesSidecars: false)
         }
         session.applyCard(nil)
         // A paste into the folder the items are in quietly does nothing, and missing items are told by the paste; a
@@ -234,7 +236,9 @@ extension WindowWriteActions {
                 if clipboard.set(ClipboardRules.dropPaths(now, paths), follows: now.capturedAt, from: windowID) {
                     self.tab?.clipboardChanged()
                 }
-            }, reportsRefusals: false, checksBusy: false)
+            }, reportsRefusals: false, checksBusy: false,
+            // The clipboard holds the sidecars Copy, Cut and the Adds took: one taken off it stays off.
+            carriesSidecars: false)
         if case .review(let report) = outcome {
             PasteReview.presenter.review(
                 report, action: action, clearsCutClipboard: moves ? capturedAt : nil, actions: self)

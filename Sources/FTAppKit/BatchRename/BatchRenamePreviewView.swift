@@ -13,6 +13,8 @@ struct BatchRenamePreviewRow: Equatable {
     var path = ""
     var oldName = ""
     var isFolder = false
+    /// A sidecar the picture above takes along: drawn indented under it, without a glyph.
+    var isSidecar = false
     /// The new name and its pieces; nil for "No change".
     var newName: String?
     var segments: [NameSegment] = []
@@ -40,21 +42,79 @@ struct BatchRenamePreviewRow: Equatable {
         }
     }
 
-    /// The rows for `targets` and the plan: at most 1,000, then "and N more".
-    static func rows(targets: [BatchRenameTarget], plan: BatchRenamePlan) -> [BatchRenamePreviewRow] {
+    /// The rows for `targets` and the plan: at most 1,000 items, each picture's sidecars under it as `sidecarNames`
+    /// says they go, then "and N more".
+    static func rows(
+        targets: [BatchRenameTarget], plan: BatchRenamePlan,
+        sidecarNames: (Int) -> [BatchRenameSidecarName] = { _ in [] }
+    ) -> [BatchRenamePreviewRow] {
         let limit = BatchRenameSheetText.previewRowLimit
-        var rows = targets.prefix(limit).enumerated().map { index, target in
+        var rows: [BatchRenamePreviewRow] = []
+        for (index, target) in targets.prefix(limit).enumerated() {
             let item = plan.items.indices.contains(index) ? plan.items[index] : .unchanged
             let new = BatchRenameSheetText.newName(item)
-            return BatchRenamePreviewRow(
-                kind: .item, path: target.path, oldName: target.name, isFolder: target.isFolder, newName: new?.name,
-                segments: new?.segments ?? [], tone: BatchRenameSheetText.rowTone(item),
-                note: BatchRenameSheetText.describeRow(item))
+            let taken = plan.takenSidecars[index] ?? []
+            rows.append(
+                BatchRenamePreviewRow(
+                    kind: .item, path: target.path, oldName: target.name, isFolder: target.isFolder,
+                    newName: new?.name, segments: new?.segments ?? [], tone: BatchRenameSheetText.rowTone(item),
+                    note: taken.isEmpty
+                        ? BatchRenameSheetText.describeRow(item) : BatchRenameSheetText.describeSidecarHeld(item)))
+            guard !target.sidecars.isEmpty else { continue }
+            let names = sidecarNames(index)
+            for (place, sidecar) in target.sidecars.enumerated() {
+                var row = BatchRenamePreviewRow(kind: .item, path: sidecar.path, oldName: sidecar.name, isSidecar: true)
+                switch names.indices.contains(place) ? names[place] : .keeps {
+                case .renamed(let name):
+                    row.newName = name
+                    row.segments = sidecarSegments(name, picture: new?.segments ?? [])
+                case .held(let name):
+                    // Held back with its picture, it shows the name it would have taken, as its picture does.
+                    row.newName = name
+                    row.segments = sidecarSegments(name, picture: new?.segments ?? [])
+                    row.tone = BatchRenameSheetText.rowTone(item)
+                    row.note = BatchRenameSheetText.describeSidecar(
+                        item, held: taken.contains(place), sharedLeft: false)
+                case .keeps:
+                    break
+                case .sharedApart:
+                    row.note = BatchRenameSheetText.describeSidecar(item, held: false, sharedLeft: true)
+                }
+                rows.append(row)
+            }
         }
         if targets.count > limit {
             rows.append(BatchRenamePreviewRow(kind: .more(BatchRenameSheetText.moreRows(targets.count - limit))))
         }
         return rows
+    }
+}
+
+extension BatchRenamePreviewRow {
+    /// The pieces of a sidecar's new name: the picture's new name's pieces, as far as the sidecar's name takes them
+    /// (all of them in `IMG_0138.ARW.xmp`'s form, the stem's in `IMG_0138.xmp`'s), then its extension, unchanged.
+    static func sidecarSegments(_ name: String, picture: [NameSegment]) -> [NameSegment] {
+        let pictureName = picture.map(\.text).joined()
+        let units = Array(name.utf16)
+        var kept = 0
+        for unit in pictureName.utf16 {
+            guard kept < units.count, units[kept] == unit else { break }
+            kept += 1
+        }
+        // The pieces up to where the names part, then the rest of the sidecar's name as it is.
+        var segments: [NameSegment] = []
+        var position = 0
+        for segment in picture where position < kept {
+            let piece = Array(segment.text.utf16)
+            let take = min(piece.count, kept - position)
+            segments.append(
+                NameSegment(text: String(decoding: piece[..<take], as: UTF16.self), changed: segment.changed))
+            position += take
+        }
+        if kept < units.count {
+            segments.append(NameSegment(text: String(decoding: units[kept...], as: UTF16.self), changed: false))
+        }
+        return segments.isEmpty ? [NameSegment(text: name, changed: false)] : segments
     }
 }
 
@@ -346,6 +406,7 @@ final class BatchRenameRowCell: NSTableCellView {
         case .item:
             for view in [glyph, oldLabel, arrow, newColumn] as [NSView] { view.isHidden = false }
             moreLabel.isHidden = true
+            glyph.isHidden = row.isSidecar
             glyph.kind = row.isFolder ? .folder : .file
             oldLabel.content = { [name = row.oldName] theme in
                 batchRenameStyle(BatchRenameSheetLayout.Fonts.body, { $0.palette.textSecondary }).string(name, theme)
@@ -371,8 +432,11 @@ final class BatchRenameRowCell: NSTableCellView {
         let glyphSize = CGFloat(layout.glyphSize)
         glyph.frame = NSRect(x: CGFloat(columns[0].x), y: centered(glyphSize), width: glyphSize, height: glyphSize)
         let line = Self.nameLine
+        // A sidecar's name is set in under its picture's.
+        let indent = row.isSidecar ? CGFloat(layout.sidecarIndent) : 0
         oldLabel.frame = NSRect(
-            x: CGFloat(columns[1].x), y: centered(line), width: CGFloat(columns[1].width), height: line)
+            x: CGFloat(columns[1].x) + indent, y: centered(line), width: max(0, CGFloat(columns[1].width) - indent),
+            height: line)
         let arrowSize = CGFloat(layout.arrowSize)
         arrow.frame = NSRect(x: CGFloat(columns[2].x), y: centered(arrowSize), width: arrowSize, height: arrowSize)
         let newWidth = CGFloat(columns[3].width)

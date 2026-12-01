@@ -218,7 +218,11 @@ extension MainWindowController {
             return
         }
         Self.templatesFolderOpened?()
-        Task { actions.reviewIfAsked(await actions.copyTo(paths, destination: folder), action: .copyTo) }
+        // A template is the file chosen alone: New File lists each file in the folder as one.
+        Task {
+            actions.reviewIfAsked(
+                await actions.copyTo(paths, destination: folder, carriesSidecars: false), action: .copyTo)
+        }
     }
 
     /// File ▸ New File ▸ Open Templates Folder: the folder in this tab, made the first time.

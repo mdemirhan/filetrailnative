@@ -110,6 +110,8 @@ public enum BatchRenameSheetLayout {
         /// A row is at least 26 tall, with 3 above and below.
         public static let rowMinHeight = 26.0
         public static let rowPaddingVertical = 3.0
+        /// A sidecar's row, under its picture's, has no glyph and its name set in by 12.
+        public static let sidecarIndent = 12.0
         /// The item's glyph 16 by 16 in an 18 box; the arrow 12 by 12, stroked 1.4.
         public static let glyphSize = 16.0
         public static let glyphViewBox = 18.0

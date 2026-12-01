@@ -63,6 +63,7 @@ extension MainWindowController {
     /// instead; no items, no sheet. The keyboard leaves where it was and the tree's type-ahead is cleared. The last
     /// settings and the presets are read as it opens, and the items are checked.
     func openBatchRenameSheet(_ targets: [BatchRenameTarget]) {
+        let targets = withSidecars(targets)
         AppMenuPresenter.shared.close()
         let actions = writeActions
         if let actions, actions.refuseWhileBusy(.operation(.batchRename)) { return }
@@ -100,6 +101,42 @@ extension MainWindowController {
         }
         scrim.present(in: window)
         sheet.takeKeyboard()
+    }
+
+    /// The sheet's items with the sidecars the Previews view folds into its pictures under them
+    /// (`sidecarsCarried`), each taking its picture's new name, as the rename will carry them. A sidecar its pictures
+    /// share goes only when they are all in the sheet, and is listed under the last of them. A sidecar given as an item
+    /// of its own (a Try Again of a rename that carried it) is listed under its picture instead.
+    func withSidecars(_ targets: [BatchRenameTarget]) -> [BatchRenameTarget] {
+        let pictures = targets.filter { !$0.isFolder }.map(\.path)
+        let going = sidecarsCarried(with: pictures, onlyWhenAllGo: true)
+        guard !going.isEmpty else { return targets }
+        let goes = Set(going.map { DiskPath($0.path) })
+        // Each picture's sidecars that go, asked once, and each sidecar's pictures among the targets, in their order.
+        var ofPicture: [DiskPath: [DirectoryEntry]] = [:]
+        var owners: [DiskPath: [String]] = [:]
+        for path in pictures {
+            let going = sidecarsCarried(with: [path], onlyWhenAllGo: false).filter { goes.contains(DiskPath($0.path)) }
+            guard !going.isEmpty else { continue }
+            ofPicture[DiskPath(path)] = going
+            for sidecar in going { owners[DiskPath(sidecar.path), default: []].append(path) }
+        }
+        var listed = Set<DiskPath>()
+        return targets.compactMap { target in
+            guard !goes.contains(DiskPath(target.path)) else { return nil }
+            var target = target
+            guard !target.isFolder else { return target }
+            target.sidecars = (ofPicture[DiskPath(target.path)] ?? []).compactMap { sidecar in
+                let key = DiskPath(sidecar.path)
+                guard let owning = owners[key], owning.last.map(DiskPath.init) == DiskPath(target.path),
+                    listed.insert(key).inserted
+                else { return nil }
+                return BatchRenameTarget.Sidecar(
+                    path: sidecar.path, name: sidecar.name,
+                    sharedWith: owning.filter { DiskPath($0) != DiskPath(target.path) })
+            }
+            return target
+        }
     }
 
     /// `startBatchRename`: renames the items the sheet settled. A write started meanwhile is said, and the sheet stays

@@ -1055,3 +1055,95 @@ private enum ClashCase {
             cannotRename: locked.map { ["/trip/\($0)": "The item is locked."] } ?? [:], now: now)
     }
 }
+
+/// A picture renamed with the sidecars the Previews view folds into it: their names are asked for with its own.
+@Suite struct BatchRenameSidecarTests {
+    private func picture(_ name: String, _ sidecars: [String]) -> BatchRenameItem {
+        BatchRenameItem(path: "/trip/\(name)", name: name, sidecars: sidecars)
+    }
+
+    private func plan(
+        _ settings: BatchRenameSettings, _ items: [BatchRenameItem], others: [String] = []
+    ) -> BatchRenamePlan {
+        let names = items.flatMap { [$0.name] + $0.sidecars } + others
+        return BatchRename.planBatchRename(
+            BatchRenamePlanInput(
+                settings: settings, items: items,
+                folders: ["/trip": BatchRenameFolder(names: names, caseSensitive: false)], now: now))
+    }
+
+    // Free names: the picture is renamed and nothing is said of its sidecars.
+    @Test func freeNamesRenameThePicture() {
+        let made = plan(
+            BatchRenameSettings(mode: .add, addText: "-old"),
+            [picture("IMG_1.JPG", ["IMG_1.xmp", "IMG_1.JPG.xmp"])])
+        #expect(made.items.map(outcome) == ["IMG_1-old.JPG"])
+        #expect(made.takenSidecars.isEmpty && made.blockingCount == 0)
+    }
+
+    // A sidecar's new name taken by another item: a number goes to the picture, so to its sidecars too.
+    @Test func aSidecarsTakenNameNumbersThePicture() {
+        let made = plan(
+            BatchRenameSettings(mode: .add, addText: "-old"), [picture("IMG_1.JPG", ["IMG_1.xmp"])],
+            others: ["IMG_1-old.xmp"])
+        #expect(made.items.map(outcome) == ["IMG_1-old 2.JPG"])
+        #expect(made.takenSidecars == [0: [0]])
+    }
+
+    // Skip leaves the picture as it is, sidecars and all; Hold holds the rename.
+    @Test func skipAndHoldGoByTheSidecarsName() {
+        let item = picture("IMG_1.JPG", ["IMG_1.xmp", "IMG_1.JPG.xmp"])
+        let skipped = plan(
+            BatchRenameSettings(mode: .add, addText: "-old", onConflict: .skip), [item],
+            others: ["IMG_1-old.JPG.xmp"])
+        #expect(skipped.items.map(outcome) == ["skippedTaken:IMG_1-old.JPG"])
+        #expect(skipped.takenSidecars == [0: [1]] && skipped.skippedCount == 1)
+        let held = plan(
+            BatchRenameSettings(mode: .add, addText: "-old", onConflict: .block), [item],
+            others: ["IMG_1-old.JPG.xmp"])
+        #expect(held.items.map(outcome) == ["taken:IMG_1-old.JPG"])
+        #expect(held.blockingCount == 1)
+    }
+
+    // Which form a sidecar's name is in goes by the folder's disk: `IMG_1.arw.xmp` beside `IMG_1.ARW` is in the whole
+    // name's form where case doesn't count, and in the stem's where it does.
+    @Test func aSidecarsFormGoesByTheFoldersCase() {
+        let item = picture("IMG_1.ARW", ["IMG_1.arw.xmp"])
+        func taken(caseSensitive: Bool) -> [Int: [Int]] {
+            BatchRename.planBatchRename(
+                BatchRenamePlanInput(
+                    settings: BatchRenameSettings(mode: .add, addText: "-old"), items: [item],
+                    folders: [
+                        "/trip": BatchRenameFolder(
+                            names: ["IMG_1.ARW", "IMG_1.arw.xmp", "IMG_1-old.arw.xmp"], caseSensitive: caseSensitive)
+                    ], now: now)
+            ).takenSidecars
+        }
+        // Case not counted: it asks for IMG_1-old.ARW.xmp, which IMG_1-old.arw.xmp has there.
+        #expect(taken(caseSensitive: false) == [0: [0]])
+        // Case counted: it asks for IMG_1-old.xmp, which is free.
+        #expect(taken(caseSensitive: true).isEmpty)
+    }
+
+    // The picture's own name taken: said as before, not as a sidecar's.
+    @Test func thePicturesOwnNameTakenIsNotASidecars() {
+        let made = plan(
+            BatchRenameSettings(mode: .add, addText: "-old", onConflict: .skip), [picture("IMG_1.JPG", ["IMG_1.xmp"])],
+            others: ["IMG_1-old.JPG", "IMG_1-old.xmp"])
+        #expect(made.items.map(outcome) == ["skippedTaken:IMG_1-old.JPG"])
+        #expect(made.takenSidecars.isEmpty)
+    }
+
+    // A picture renamed gives its sidecars' old names up, so another picture's sidecar can take one; skipped, it keeps
+    // them, so the picture that wanted one is skipped too.
+    @Test func sidecarNamesGivenUpAndKeptAlongTheChain() {
+        let doubled = BatchRenameSettings(find: "^(.)", replaceWith: "$1$1", useRegex: true, onConflict: .skip)
+        // A.ARW's sidecar wants AA.xmp, which AA.JPG's sidecar gives up as it becomes AAA.xmp.
+        let items = [picture("A.ARW", ["A.xmp"]), picture("AA.JPG", ["AA.xmp"])]
+        #expect(plan(doubled, items).items.map(outcome) == ["AA.ARW", "AAA.JPG"])
+        // AAA.xmp is taken: AA.JPG stays as it is with its AA.xmp, so A.ARW, wanting AA.xmp, stays too.
+        let kept = plan(doubled, items, others: ["AAA.xmp"])
+        #expect(kept.items.map(outcome) == ["skippedTaken:AA.ARW", "skippedTaken:AAA.JPG"])
+        #expect(kept.takenSidecars == [1: [0]])
+    }
+}

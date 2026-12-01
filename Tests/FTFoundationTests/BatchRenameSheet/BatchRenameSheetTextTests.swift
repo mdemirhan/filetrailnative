@@ -42,6 +42,13 @@ import Testing
         #expect(
             BatchRenameSheetText.summary(plan: ready, checking: false, checkError: nil).text
                 == "2 will be renamed \u{00B7} 1 get a number \u{00B7} 1 already has that name")
+        // The sidecars the pictures take along are said with them.
+        #expect(
+            BatchRenameSheetText.summary(plan: ready, checking: false, checkError: nil, sidecars: 3).text
+                == "2 will be renamed with 3 sidecars \u{00B7} 1 get a number \u{00B7} 1 already has that name")
+        #expect(
+            BatchRenameSheetText.summary(plan: ready, checking: false, checkError: nil, sidecars: 1).text
+                .hasPrefix("2 will be renamed with 1 sidecar \u{00B7}"))
         #expect(
             BatchRenameSheetText.summary(plan: ready, checking: true, checkError: nil).text == "Checking names\u{2026}")
         let failed = BatchRenameSheetText.summary(plan: ready, checking: true, checkError: "Couldn\u{2019}t.")

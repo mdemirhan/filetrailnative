@@ -1172,7 +1172,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -2633,7 +2633,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -3698,7 +3698,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -4816,7 +4816,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -5898,7 +5898,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -7025,7 +7025,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -8074,7 +8074,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -9168,7 +9168,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -10311,7 +10311,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -11385,7 +11385,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -12513,7 +12513,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -13650,7 +13650,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -14761,7 +14761,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -15867,7 +15867,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},
@@ -17317,7 +17317,7 @@
               ]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Results", "After changes"]]},
-            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Folder views"], ["The list", "Sidecar files"]]}
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Windows", "Between windows"]]},

@@ -12,21 +12,21 @@ import Testing
 @testable import FTAppKit
 
 extension ExplorerWindowlessTests {
-    @MainActor @Suite struct SidecarsInWindowTests {
+    @MainActor @Suite(.restoresWindowSeams) struct SidecarsInWindowTests {
         /// A folder "Shoot" of pictures with sidecars of both forms, a RAW and JPEG pair sharing one, a sidecar of no
-        /// picture and a document; with the app's file operations.
-        private func open() async throws -> WritingWindow {
+        /// picture and a document, and `extra` files; with the app's file operations.
+        private func open(extra: [String] = []) async throws -> WritingWindow {
             let harness = try ExplorerHarness.windowless()
             let shoot = harness.folder.appending("Shoot")
             try FileManager.default.createDirectory(at: shoot, withIntermediateDirectories: true)
             for name in [
                 "IMG_0001.JPG", "IMG_0001.xmp", "IMG_0002.JPG", "IMG_0002.JPG.xmp", "IMG_0003.ARW", "IMG_0003.JPG",
                 "IMG_0003.xmp", "IMG_0004.JPG", "orphan.xmp", "notes.txt",
-            ] {
+            ] + extra {
                 try "x".write(to: shoot.appendingPathComponent(name), atomically: true, encoding: .utf8)
             }
             let window = try await WritingWindow.open(shoot.path, in: harness)
-            #expect(await waitUntil { window.tab.content.entries.count == 10 })
+            #expect(await waitUntil { window.tab.content.entries.count == 10 + extra.count })
             return window
         }
 
@@ -52,7 +52,7 @@ extension ExplorerWindowlessTests {
         private func fold(_ window: WritingWindow) async {
             await show(window.tab, .viewAsPreviewGrid, .previewGrid)
             window.tab.perform(.sidecarsFolded)
-            #expect(await waitUntil { window.tab.content.entries.count == 7 })
+            #expect(await waitUntil { !window.tab.content.entries.contains { Self.sidecars.contains($0.name) } })
         }
 
         /// The same listing, not read again: the same array the folder's read gave.
@@ -408,6 +408,27 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // The Rename sheet opened from Previews folded, as a person opens it: the pictures selected, Rename, Add Text,
+        // the Rename button. Each picture's sidecars take its new name; a picture with none is renamed alone.
+        @Test func theRenameSheetOpenedFromPreviewsRenamesTheSidecars() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            window.select(["IMG_0001.JPG", "IMG_0002.JPG", "IMG_0004.JPG"])
+            tab.perform(.renameSelection)
+            #expect(await waitUntil { tab.batchRenameSheet.map { !$0.model.checking } ?? false })
+            let sheet = try #require(tab.batchRenameSheet)
+            tab.window?.contentView?.layoutSubtreeIfNeeded()
+            sheet.modeControl.choose(.add)
+            batchRenameType(sheet.addTextField, "-old")
+            sheet.renameButton.perform()
+            #expect(await waitUntil { window.exists("IMG_0001-old.JPG") && window.exists("IMG_0004-old.JPG") })
+            #expect(await waitUntil { !tab.isWriteLocked })
+            #expect(window.exists("IMG_0001-old.xmp") && !window.exists("IMG_0001.xmp"))
+            #expect(window.exists("IMG_0002-old.JPG.xmp") && !window.exists("IMG_0002.JPG.xmp"))
+            await window.close()
+        }
+
         // With no pane folding sidecars, a write's paths aren't grouped at all: thousands from many folders cost
         // nothing here (grouping each against every folder seen took seconds).
         @Test func manyPathsFromManyFoldersCostNothingWhileNothingFolds() async throws {
@@ -493,6 +514,341 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !window.exists("IMG_0003.ARW") && !window.exists("IMG_0003.JPG") })
             #expect(await waitUntil { !tab.isWriteLocked })
             #expect(window.exists("IMG_0003.xmp"))
+            await window.close()
+        }
+
+        // Two panes on one folder: the pane the command comes from decides. From a List beside a Preview Grid that folds,
+        // the picture goes alone; from the Grid, beside the List, its sidecar goes with it.
+        @Test func thePaneTheCommandComesFromDecides() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            let grid = tab.activePane
+            let list = tab.openSecondPane(at: grid.content.folderPath)
+            tab.activate(list)
+            await show(tab, .viewAsDetails, .details)
+            #expect(await waitUntil { list.content.entries.count == 10 })
+            #expect(grid.content.foldsSidecars && !list.content.foldsSidecars)
+            window.select(["IMG_0001.JPG"])
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { !window.exists("IMG_0001.JPG") })
+            #expect(await waitUntil { !tab.isWriteLocked })
+            #expect(window.exists("IMG_0001.xmp"))
+            tab.activate(grid)
+            window.select(["IMG_0002.JPG"])
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { !window.exists("IMG_0002.JPG") && !window.exists("IMG_0002.JPG.xmp") })
+            await window.close()
+        }
+
+        // MARK: The clipboard
+
+        /// The names on the clipboard, sorted.
+        private func onClipboard(_ tab: MainWindowController) -> [String] {
+            tab.services.clipboard.contents.sourcePaths.map(NodePath.basename).sorted()
+        }
+
+        private func mode(_ tab: MainWindowController, _ name: String) -> ClipboardMode? {
+            tab.services.clipboard.contents.picks.first { NodePath.basename($0.path) == name }?.mode
+        }
+
+        /// The right-click menu's Copy Instead of Moving (or Move Instead of Copying) on one item.
+        private func switchMode(_ window: WritingWindow, _ name: String) {
+            let path = path(window, name)
+            window.tab.contextMenuClipboardAction(
+                .switchClipboardMode,
+                ContextMenuSubject(surface: .content, scope: .selection, paths: [path], targetPath: path, entries: []))
+        }
+
+        // Copy and Cut put a picture's sidecars on with it, and a paste takes them along.
+        @Test func copyAndCutTakeTheSidecarsAndAPasteTakesThemAlong() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            window.select(["IMG_0001.JPG"])
+            tab.perform(.copySelection)
+            #expect(onClipboard(tab) == ["IMG_0001.JPG", "IMG_0001.xmp"])
+            window.select(["IMG_0002.JPG"])
+            tab.perform(.cutSelection)
+            #expect(onClipboard(tab) == ["IMG_0002.JPG", "IMG_0002.JPG.xmp"])
+            let alpha = window.harness.folder.appending("Alpha").path
+            _ = await tab.writeActions?.pasteFromClipboard(into: alpha)
+            #expect(await waitUntil { FileManager.default.fileExists(atPath: alpha + "/IMG_0002.JPG.xmp") })
+            #expect(await waitUntil { !window.exists("IMG_0002.JPG") && !window.exists("IMG_0002.JPG.xmp") })
+            await window.close()
+        }
+
+        // Add to Copied Items and Add to Cut Items bring a picture's sidecars, as Copy and Cut do.
+        @Test func theAddsBringTheSidecars() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            window.select(["IMG_0001.JPG"])
+            tab.perform(.addToCopied)
+            #expect(onClipboard(tab) == ["IMG_0001.JPG", "IMG_0001.xmp"])
+            window.select(["IMG_0002.JPG"])
+            tab.perform(.addToCut)
+            #expect(onClipboard(tab) == ["IMG_0001.JPG", "IMG_0001.xmp", "IMG_0002.JPG", "IMG_0002.JPG.xmp"])
+            #expect(mode(tab, "IMG_0002.JPG.xmp") == .cut && mode(tab, "IMG_0001.xmp") == .copy)
+            await window.close()
+        }
+
+        // A sidecar a RAW and its JPEG share, on the clipboard with the RAW to be copied: adding the JPEG to be moved
+        // leaves it to be copied with the RAW.
+        @Test func anAddLeavesASharedSidecarWithThePictureThatHasIt() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            window.select(["IMG_0003.ARW"])
+            tab.perform(.copySelection)
+            #expect(onClipboard(tab) == ["IMG_0003.ARW", "IMG_0003.xmp"])
+            window.select(["IMG_0003.JPG"])
+            tab.perform(.addToCut)
+            #expect(onClipboard(tab) == ["IMG_0003.ARW", "IMG_0003.JPG", "IMG_0003.xmp"])
+            #expect(mode(tab, "IMG_0003.JPG") == .cut && mode(tab, "IMG_0003.xmp") == .copy)
+            await window.close()
+        }
+
+        // Remove from Clipboard takes a picture's sidecars off with it, but a shared one only with the last of its
+        // pictures.
+        @Test func removeFromClipboardTakesTheSidecarsOffWithTheLastOfTheirPictures() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            window.select(["IMG_0001.JPG", "IMG_0003.ARW", "IMG_0003.JPG"])
+            tab.perform(.copySelection)
+            #expect(
+                onClipboard(tab) == ["IMG_0001.JPG", "IMG_0001.xmp", "IMG_0003.ARW", "IMG_0003.JPG", "IMG_0003.xmp"])
+            window.select(["IMG_0003.JPG"])
+            tab.perform(.removeFromClipboard)
+            #expect(onClipboard(tab) == ["IMG_0001.JPG", "IMG_0001.xmp", "IMG_0003.ARW", "IMG_0003.xmp"])
+            window.select(["IMG_0003.ARW"])
+            tab.perform(.removeFromClipboard)
+            #expect(onClipboard(tab) == ["IMG_0001.JPG", "IMG_0001.xmp"])
+            window.select(["IMG_0001.JPG"])
+            tab.perform(.removeFromClipboard)
+            #expect(onClipboard(tab).isEmpty)
+            await window.close()
+        }
+
+        // Copy Instead of Moving switches a picture's sidecars with it; a shared one once neither of its pictures is
+        // still to be moved.
+        @Test func copyInsteadOfMovingSwitchesTheSidecars() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            window.select(["IMG_0001.JPG", "IMG_0003.ARW", "IMG_0003.JPG"])
+            tab.perform(.cutSelection)
+            switchMode(window, "IMG_0001.JPG")
+            #expect(mode(tab, "IMG_0001.JPG") == .copy && mode(tab, "IMG_0001.xmp") == .copy)
+            switchMode(window, "IMG_0003.JPG")
+            #expect(mode(tab, "IMG_0003.JPG") == .copy && mode(tab, "IMG_0003.xmp") == .cut)
+            switchMode(window, "IMG_0003.ARW")
+            #expect(mode(tab, "IMG_0003.ARW") == .copy && mode(tab, "IMG_0003.xmp") == .copy)
+            await window.close()
+        }
+
+        // Where sidecars show as files, the clipboard's commands take the items alone: at first, and in Preview Rows
+        // while only Preview Grid folds.
+        @Test func asFilesTheClipboardsCommandsTakeTheItemsAlone() async throws {
+            let window = try await open()
+            let tab = window.tab
+            window.select(["IMG_0001.JPG"])
+            tab.perform(.addToCopied)
+            #expect(onClipboard(tab) == ["IMG_0001.JPG"])
+            await fold(window)
+            await show(tab, .viewAsPreviewRows, .previewRows)
+            #expect(await waitUntil { tab.content.entries.count == 10 })
+            window.select(["IMG_0002.JPG"])
+            tab.perform(.addToCopied)
+            tab.perform(.copySelection)
+            #expect(onClipboard(tab) == ["IMG_0002.JPG"])
+            await window.close()
+        }
+
+        // A sidecar taken off the clipboard on its own (its list shows sidecars as items) stays off when the clipboard
+        // is pasted, though the pane still folds it into its picture.
+        @Test func aSidecarTakenOffTheClipboardStaysOffWhenPasted() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            window.select(["IMG_0001.JPG"])
+            tab.perform(.copySelection)
+            let clipboard = tab.services.clipboard
+            let sidecar = try #require(clipboard.contents.sourcePaths.first { $0.hasSuffix("/IMG_0001.xmp") })
+            clipboard.set(
+                ClipboardRules.removeItem(clipboard.contents, sidecar), follows: clipboard.contents.capturedAt,
+                from: tab.windowID)
+            let alpha = window.harness.folder.appending("Alpha").path
+            _ = await tab.writeActions?.pasteFromClipboard(into: alpha)
+            #expect(await waitUntil { FileManager.default.fileExists(atPath: alpha + "/IMG_0001.JPG") })
+            #expect(await waitUntil { !tab.isWriteLocked })
+            #expect(!FileManager.default.fileExists(atPath: alpha + "/IMG_0001.xmp"))
+            await window.close()
+        }
+
+        // MARK: Other writes
+
+        // New Folder with Selection and Compress take the sidecars along.
+        @Test func newFolderWithSelectionAndCompressCarryTheSidecars() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            let actions = try #require(tab.writeActions)
+            _ = await actions.newFolderWithSelection([path(window, "IMG_0001.JPG")], in: tab.folderPath)
+            #expect(await waitUntil { !window.exists("IMG_0001.JPG") && !window.exists("IMG_0001.xmp") })
+            #expect(await waitUntil { !tab.isWriteLocked })
+            let made = try FileManager.default.contentsOfDirectory(atPath: window.folder.path).filter {
+                window.exists($0 + "/IMG_0001.JPG")
+            }
+            #expect(made.count == 1 && made.allSatisfy { window.exists($0 + "/IMG_0001.xmp") })
+            // Two items make "Archive.zip"; the picture alone would make "IMG_0002.JPG.zip".
+            _ = await actions.compress([path(window, "IMG_0002.JPG")])
+            #expect(await waitUntil { window.exists("Archive.zip") })
+            #expect(!window.exists("IMG_0002.JPG.zip"))
+            await window.close()
+        }
+
+        // Save as Template keeps the file chosen alone: New File lists each file in the Templates folder as one.
+        @Test func saveAsTemplateTakesThePictureAlone() async throws {
+            let window = try await open()
+            let tab = window.tab
+            let home = try TemporaryDirectory(prefix: "filetrail-templates")
+            let templates = home.path + "/Templates"
+            MainWindowController.templatesFolderPath = templates
+            await fold(window)
+            tab.saveAsTemplate([path(window, "IMG_0001.JPG")])
+            #expect(await waitUntil { FileManager.default.fileExists(atPath: templates + "/IMG_0001.JPG") })
+            #expect(await waitUntil { !tab.isWriteLocked })
+            #expect(!FileManager.default.fileExists(atPath: templates + "/IMG_0001.xmp"))
+            await window.close()
+        }
+
+        // A drop takes the sidecars only from the app's own drag, from this window or another; a drag from another app
+        // (Finder) is the items it names.
+        @Test func onlyTheAppsOwnDragTakesTheSidecars() {
+            let items = [DragItem(path: "/Shoot/IMG_0001.JPG", kind: .file)]
+            func session(_ surface: DragSourceSurface, _ items: [DragItem]) -> DragSession {
+                DragSession(sourceSurface: surface, sourceItems: items, leadPath: items[0].path, leadKind: .file)
+            }
+            let dropped = session(.external, items)
+            #expect(TabDragDrop.carriesSidecars(session(.content, items), own: nil))
+            #expect(!TabDragDrop.carriesSidecars(dropped, own: nil))
+            #expect(TabDragDrop.carriesSidecars(dropped, own: session(.content, items)))
+            #expect(
+                !TabDragDrop.carriesSidecars(
+                    dropped, own: session(.content, [DragItem(path: "/Shoot/IMG_0002.JPG", kind: .file)])))
+        }
+
+        // MARK: The Rename sheet
+
+        /// The sheet's rows as "old > new", a sidecar's set in under its picture's.
+        private func rows(_ sheet: BatchRenameSheetView) -> [String] {
+            sheet.preview.rows.map { ($0.isSidecar ? "  " : "") + $0.oldName + " > " + ($0.newName ?? "-") }
+        }
+
+        /// The sheet opened on `names` from Previews folded, once its checks are back.
+        private func renameSheet(_ window: WritingWindow, _ names: [String]) async throws -> BatchRenameSheetView {
+            await fold(window)
+            window.select(names)
+            window.tab.perform(.renameSelection)
+            #expect(await waitUntil { window.tab.batchRenameSheet.map { !$0.model.checking } ?? false })
+            return try #require(window.tab.batchRenameSheet)
+        }
+
+        // Each picture's sidecars are listed under it with the names they take, and the rename asks for them.
+        @Test func theRenameSheetListsEachPicturesSidecarsUnderIt() async throws {
+            let window = try await open()
+            let sheet = try await renameSheet(
+                window, ["IMG_0001.JPG", "IMG_0002.JPG", "IMG_0003.ARW", "IMG_0003.JPG", "IMG_0004.JPG"])
+            sheet.modeControl.choose(.add)
+            batchRenameType(sheet.addTextField, "-old")
+            let expected = [
+                "IMG_0001.JPG > IMG_0001-old.JPG", "  IMG_0001.xmp > IMG_0001-old.xmp",
+                "IMG_0002.JPG > IMG_0002-old.JPG", "  IMG_0002.JPG.xmp > IMG_0002-old.JPG.xmp",
+                "IMG_0003.ARW > IMG_0003-old.ARW", "IMG_0003.JPG > IMG_0003-old.JPG",
+                "  IMG_0003.xmp > IMG_0003-old.xmp", "IMG_0004.JPG > IMG_0004-old.JPG",
+            ]
+            #expect(await waitUntil { rows(sheet) == expected }, "\(rows(sheet))")
+            let changed = sheet.preview.rows.first { $0.oldName == "IMG_0002.JPG.xmp" }?.segments
+            #expect(
+                changed == [
+                    NameSegment(text: "IMG_0002", changed: false), NameSegment(text: "-old", changed: true),
+                    NameSegment(text: ".JPG", changed: false), NameSegment(text: ".xmp", changed: false),
+                ])
+            #expect(
+                sheet.model.request?.items.map { NodePath.basename($0.sourcePath) }.sorted() == [
+                    "IMG_0001.JPG", "IMG_0001.xmp", "IMG_0002.JPG", "IMG_0002.JPG.xmp", "IMG_0003.ARW", "IMG_0003.JPG",
+                    "IMG_0003.xmp", "IMG_0004.JPG",
+                ])
+            #expect(sheet.model.sidecarRenameCount == 3)
+            sheet.renameButton.perform()
+            #expect(await waitUntil { window.exists("IMG_0003-old.xmp") && window.exists("IMG_0002-old.JPG.xmp") })
+            await window.close()
+        }
+
+        // A sidecar a RAW and its JPEG share, given two names by a numbered format, stays as it is, and says why.
+        @Test func theRenameSheetSaysASharedSidecarGivenTwoNamesStays() async throws {
+            let window = try await open()
+            let sheet = try await renameSheet(window, ["IMG_0003.ARW", "IMG_0003.JPG"])
+            sheet.modeControl.choose(.format)
+            #expect(await waitUntil { sheet.preview.rows.count == 3 })
+            let shared = try #require(sheet.preview.rows.last)
+            #expect(shared.isSidecar && shared.oldName == "IMG_0003.xmp" && shared.newName == nil)
+            #expect(shared.note?.text == "Left as it is: its pictures get different names")
+            #expect(sheet.model.request?.items.contains { $0.sourcePath.hasSuffix("/IMG_0003.xmp") } == false)
+            sheet.onCancel()
+            await window.close()
+        }
+
+        // A shared sidecar its pictures part on is left out of the plan: its new name, taken here, holds neither back.
+        @Test func aSharedSidecarLeftAsItIsHoldsNeitherPictureBack() async throws {
+            let window = try await open(extra: ["File 2.xmp"])
+            let sheet = try await renameSheet(window, ["IMG_0003.ARW", "IMG_0003.JPG"])
+            sheet.modeControl.choose(.format)
+            #expect(await waitUntil { sheet.preview.rows.count == 3 })
+            #expect(
+                rows(sheet) == [
+                    "IMG_0003.ARW > File 1.ARW", "IMG_0003.JPG > File 2.JPG", "  IMG_0003.xmp > -",
+                ])
+            #expect(sheet.preview.rows[1].note == nil)
+            #expect(sheet.preview.rows[2].note?.text == "Left as it is: its pictures get different names")
+            sheet.onCancel()
+            await window.close()
+        }
+
+        // A sidecar whose name the rename leaves as it is (only its picture's extension changes) shows no change, and
+        // isn't asked for or counted; one in the picture's whole name's form changes with it.
+        @Test func aSidecarWhoseNameStaysIsNotRenamed() async throws {
+            let window = try await open()
+            let sheet = try await renameSheet(window, ["IMG_0001.JPG", "IMG_0002.JPG"])
+            sheet.model.setSettings(
+                BatchRenameSettings(mode: .replace, find: "JPG", replaceWith: "jpg", applyTo: .extensionPart))
+            #expect(await waitUntil { rows(sheet).first == "IMG_0001.JPG > IMG_0001.jpg" }, "\(rows(sheet))")
+            #expect(
+                rows(sheet) == [
+                    "IMG_0001.JPG > IMG_0001.jpg", "  IMG_0001.xmp > -",
+                    "IMG_0002.JPG > IMG_0002.jpg", "  IMG_0002.JPG.xmp > IMG_0002.jpg.xmp",
+                ])
+            #expect(sheet.model.sidecarRenameCount == 1)
+            #expect(sheet.model.request?.items.contains { $0.sourcePath.hasSuffix("/IMG_0001.xmp") } == false)
+            sheet.onCancel()
+            await window.close()
+        }
+
+        // A sidecar's new name another item has gives the picture a number, and its sidecar the same, said on its row.
+        @Test func theRenameSheetSaysASidecarsNameIsTaken() async throws {
+            let window = try await open(extra: ["IMG_0001-old.xmp"])
+            let sheet = try await renameSheet(window, ["IMG_0001.JPG", "IMG_0004.JPG"])
+            sheet.modeControl.choose(.add)
+            batchRenameType(sheet.addTextField, "-old")
+            #expect(await waitUntil { sheet.preview.rows.count == 3 })
+            let picture = sheet.preview.rows[0]
+            let sidecar = sheet.preview.rows[1]
+            // Numbered at first, as the sheet numbers a name taken.
+            #expect(picture.newName == "IMG_0001-old 2.JPG" && sidecar.newName == "IMG_0001-old 2.xmp")
+            #expect(picture.note?.text == "A sidecar\u{2019}s new name is taken: a number is added")
+            sheet.onCancel()
             await window.close()
         }
     }

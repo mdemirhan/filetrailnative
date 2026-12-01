@@ -36,9 +36,17 @@ enum CutItemsLeftNotice {
 extension MainWindowController {
     /// Add to Copied Items, Add to Cut Items: `paths` join what is on the clipboard, to be copied or moved as `mode`
     /// says; on an empty clipboard it is a Copy or a Cut. An item there already with the other intent switches. An
-    /// item whose name another on the clipboard has is asked about first, once for all of them.
+    /// item whose name another on the clipboard has is asked about first, once for all of them. A picture brings the
+    /// sidecars the Previews view folds into it, as Copy and Cut do; one a picture left with the other intent shares
+    /// stays as it is.
     func addToClipboard(_ mode: ClipboardMode, paths: [String], entries: [DiskPath: ClipboardSourceEntry]) {
         guard !paths.isEmpty else { return }
+        let contents = services.clipboard.contents
+        let (carried, kept) = clipboardSidecars(
+            with: paths, keptBy: contents.picks.filter { $0.mode != mode }.map(\.path))
+        let onClipboard = Set(contents.sourcePaths.map(DiskPath.init))
+        let paths =
+            paths + carried.filter { !kept.contains(DiskPath($0)) || !onClipboard.contains(DiskPath($0)) }
         let plan = ClipboardRules.planAdd(services.clipboard.contents, mode, paths, entries: entries)
         guard !plan.clashes.isEmpty else {
             finishAdd(mode, paths: paths, entries: entries, answer: .keepBoth)
@@ -72,9 +80,12 @@ extension MainWindowController {
         }
     }
 
-    /// Remove from Clipboard: the items at `paths` come off; the rest stay as they are.
+    /// Remove from Clipboard: the items at `paths` come off, a picture's folded sidecars with it unless another of their
+    /// pictures stays; the rest stay as they are.
     func removeFromClipboard(_ paths: [String]) {
         let clipboard = services.clipboard
+        let (carried, kept) = clipboardSidecars(with: paths, keptBy: clipboard.contents.sourcePaths)
+        let paths = paths + carried.filter { !kept.contains(DiskPath($0)) }
         let next = ClipboardRules.removeItems(clipboard.contents, paths)
         guard next != clipboard.contents else { return }
         clipboard.set(next, follows: clipboard.contents.capturedAt, from: windowID)

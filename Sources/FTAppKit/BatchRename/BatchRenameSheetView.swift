@@ -530,9 +530,11 @@ final class BatchRenameSheetView: DialogPanelView {
             selected: BatchRenameSheetText.onConflictChoices.firstIndex { $0.value == settings.onConflict } ?? 0)
         // Preview and footer
         if let sheet = model.sheet, let plan {
-            preview.setRows(BatchRenamePreviewRow.rows(targets: sheet.targets, plan: plan))
+            preview.setRows(
+                BatchRenamePreviewRow.rows(targets: sheet.targets, plan: plan) { [model] in model.sidecarNames($0) })
             let summary = BatchRenameSheetText.summary(
-                plan: plan, checking: model.checking, checkError: sheet.inspectError)
+                plan: plan, checking: model.checking, checkError: sheet.inspectError,
+                sidecars: model.sidecarRenameCount)
             summaryLabel.content = { theme in
                 batchRenameStyle(
                     BatchRenameSheetLayout.Fonts.summary,

@@ -80,10 +80,14 @@ final class WindowWriteActions {
 
     /// Copy To (a drag that copies).
     @discardableResult
-    func copyTo(_ sources: [String], destination: String, initiator: CopyLikeInitiator? = nil) async
+    func copyTo(
+        _ sources: [String], destination: String, initiator: CopyLikeInitiator? = nil, carriesSidecars: Bool = true
+    ) async
         -> CopyLikeOutcome
     {
-        await copyLike(mode: .copy, sources: sources, destination: destination, action: .copyTo, initiator: initiator)
+        await copyLike(
+            mode: .copy, sources: sources, destination: destination, action: .copyTo, initiator: initiator,
+            carriesSidecars: carriesSidecars)
     }
 
     /// Move To (and a drag that moves).
@@ -107,18 +111,22 @@ final class WindowWriteActions {
     /// `onSourcesMissing` hears of the gone ones. With `reportsRefusals` off the caller says what went wrong.
     /// `cutSources`: with `mode` `.copy`, the items moved all the same (a paste of a clipboard holding both);
     /// `renamedIfShared`: those pasted under a name of their own when another item has theirs.
+    /// `carriesSidecars`: the items are taken from a pane now, so pictures take the sidecars the Previews view folds
+    /// into them; off where they were taken already (a paste of the clipboard, which holds them; a retry or a rerun of
+    /// a review, which name each item; a drop from another app), so a sidecar left out stays out.
     func copyLike(
         mode: FTOperations.CopyPasteMode, sources: [String], destination: String, action: WriteOperationAction,
         cutSources: [String]? = nil, renamedIfShared: [String]? = nil,
         clearsCutClipboard: String? = nil, initiator: CopyLikeInitiator? = nil,
         onSourcesMissing: (([String]) -> Void)? = nil, reportsRefusals: Bool = true, checksBusy: Bool = true,
-        defaultPolicy: CopyPastePolicy = WindowWriteActions.safePolicy
+        defaultPolicy: CopyPastePolicy = WindowWriteActions.safePolicy, carriesSidecars: Bool = true
     ) async -> CopyLikeOutcome {
         if checksBusy, refuseWhileBusy(.operation(action)) { return .cancelled }
         // Pictures take the sidecars folded into them: those of the pictures moved are moved too.
-        let sources = withSidecars(sources)
+        let sources = carriesSidecars ? withSidecars(sources) : sources
         let cutSources = cutSources.map { cut in
-            cut + (tab?.sidecarsCarried(with: cut, onlyWhenAllGo: false).map(\.path) ?? [])
+            guard carriesSidecars else { return cut }
+            return cut + (tab?.sidecarsCarried(with: cut, onlyWhenAllGo: false).map(\.path) ?? [])
         }
         session.applyCard(
             WriteOperationCardState(

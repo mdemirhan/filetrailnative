@@ -229,7 +229,9 @@ final class CopyPasteResultPresenter: WriteResultPresenting {
         Task { @MainActor in
             let outcome = await actions.copyLike(
                 mode: action == .moveTo ? .cut : .copy, sources: paths, destination: destination, action: action,
-                cutSources: cutSources, clearsCutClipboard: retriedCut, defaultPolicy: CopyPasteReview.retryPolicy)
+                cutSources: cutSources, clearsCutClipboard: retriedCut, defaultPolicy: CopyPasteReview.retryPolicy,
+                // The items that didn't go, sidecars among them, and no others.
+                carriesSidecars: false)
             if case .review(let report) = outcome {
                 PasteReview.presenter.review(
                     report, action: action, policy: CopyPasteReview.retryPolicy, clearsCutClipboard: retriedCut,

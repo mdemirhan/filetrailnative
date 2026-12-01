@@ -606,6 +606,8 @@ final class TabDragDrop {
             externalGone?.cancel()
             externalGone = nil
         }
+        // Asked now: the app's own drag is over once dropped.
+        let fromApp = Self.carriesSidecars(session, own: Self.ownDrag?.session)
         let waitsForDisks =
             !modifiers.contains(.option) && !modifiers.contains(.command)
             && onSameDisk(session, target.path, answers: answers) == nil
@@ -626,15 +628,28 @@ final class TabDragDrop {
                         targetIsSelected: target.isSelected, operation: operation) == nil
                 else { return }
             }
-            await self.start(session, target: target, operation: operation)
+            await self.start(session, target: target, operation: operation, carriesSidecars: fromApp)
         }
         return true
+    }
+
+    /// Whether a drop takes the sidecars the pane it came from folds into its pictures: the app's own drag does, from
+    /// this window or another (`own`, the drag the app is making, with the same items); one from another app (Finder)
+    /// is the items it names.
+    static func carriesSidecars(_ session: DragSession, own: DragSession?) -> Bool {
+        guard session.sourceSurface == .external else { return true }
+        guard let own else { return false }
+        let mine = own.facts.sourcePaths
+        let dropped = session.facts.sourcePaths
+        return mine.count == dropped.count && zip(mine, dropped).allSatisfy { DiskPath($0) == DiskPath($1) }
     }
 
     /// A copy or move to the target through the paste's flow, with the tree's target selected after it. The destination
     /// is checked first: only a real folder takes a drop, so a favorite that links to one refuses it (an accepted risk:
     /// the drop showed as taken).
-    private func start(_ session: DragSession, target: Target, operation: DropOperation) async {
+    private func start(
+        _ session: DragSession, target: Target, operation: DropOperation, carriesSidecars: Bool
+    ) async {
         guard let tab, let actions = tab.writeActions else { return }
         let action: WriteOperationAction = operation == .copy ? .copyTo : .moveTo
         let outcome: CopyLikeOutcome
@@ -648,7 +663,7 @@ final class TabDragDrop {
             // Asked again: a write may have started here while the destination was looked at.
             outcome = await actions.copyLike(
                 mode: operation == .copy ? .copy : .cut, sources: session.facts.sourcePaths,
-                destination: target.path, action: action, initiator: .dragDrop)
+                destination: target.path, action: action, initiator: .dragDrop, carriesSidecars: carriesSidecars)
             // A drop that didn't start leaves the tree nothing to select when the next write ends.
             switch outcome {
             case .blocked, .error, .cancelled:

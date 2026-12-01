@@ -186,10 +186,13 @@ public struct BatchRenameItem: Equatable, Sendable {
     public var modifiedAt: LocalDateTime?
     /// When the photo was taken, from its own metadata; nil when it has none.
     public var takenAt: LocalDateTime?
+    /// The names of the sidecars beside it that take its new name, each in its own form (`SidecarNames.renamed`):
+    /// those the Previews view folds into the picture. Its new name is given only where theirs are free too.
+    public var sidecars: [String]
 
     public init(
         path: String, name: String, isFolder: Bool = false, createdAt: LocalDateTime? = nil,
-        modifiedAt: LocalDateTime? = nil, takenAt: LocalDateTime? = nil
+        modifiedAt: LocalDateTime? = nil, takenAt: LocalDateTime? = nil, sidecars: [String] = []
     ) {
         self.path = path
         self.name = name
@@ -197,6 +200,7 @@ public struct BatchRenameItem: Equatable, Sendable {
         self.createdAt = createdAt
         self.modifiedAt = modifiedAt
         self.takenAt = takenAt
+        self.sidecars = sidecars
     }
 }
 
@@ -259,6 +263,14 @@ public enum BatchRenamePlanItem: Equatable, Sendable {
     case problem(proposedName: String, segments: [NameSegment], problem: BatchRenameItemProblem)
 }
 
+extension BatchRenamePlanItem {
+    /// Held or left as it is for a problem: a name taken or not allowed, or an item that can't be renamed.
+    public var isProblem: Bool {
+        if case .problem = self { return true }
+        return false
+    }
+}
+
 public struct BatchRenamePlan: Equatable, Sendable {
     public var settingsError: String?
     public var items: [BatchRenamePlanItem]
@@ -268,6 +280,9 @@ public struct BatchRenamePlan: Equatable, Sendable {
     public var skippedCount: Int
     /// Items that must be fixed before anything is renamed.
     public var blockingCount: Int
+    /// For an item whose own new name was free but a sidecar's was not, by the item's place: the places among its
+    /// `sidecars` of those whose names were taken (what held it back, or had it numbered).
+    public var takenSidecars: [Int: [Int]] = [:]
 }
 
 public struct BatchRenamePlanInput: Sendable {
