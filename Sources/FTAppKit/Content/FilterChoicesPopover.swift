@@ -12,6 +12,8 @@ import FTFoundation
 final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     let group: FilterGroup
     private let popover = NSPopover()
+    /// The window it hangs from, which has the keyboard back when it closes by Escape.
+    private weak var parent: NSWindow?
     let view: FilterChoicesView
     /// The rows as they are now, counted again after each choice.
     private let rows: () -> [FilterMenuRow]
@@ -51,12 +53,22 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
 
     func show(from anchor: NSView) {
         refresh(keeping: nil)
+        parent = anchor.window
+        // A window that isn't on screen (a windowless test) shows nothing.
+        guard anchor.window?.isVisible == true else { return }
         popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxY)
         // The field has the keyboard, as in Tags…; a short list without one has it itself.
         view.window?.makeFirstResponder(view.hasFilter ? view.filter : view)
     }
 
     func close() { popover.close() }
+
+    /// Closed by Escape: the keyboard goes back to the pane in the window it hung from that last had it, as before it
+    /// opened. A click outside needs none of this: the click gives the keyboard to where it lands.
+    func closeByKey() {
+        close()
+        MainWindowController.keyboardBackFromPopover(in: parent)
+    }
 
     nonisolated func popoverDidClose(_ notification: Notification) {
         MainActor.assumeIsolated { onClose() }
@@ -326,7 +338,7 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
             return true
         case #selector(NSResponder.cancelOperation(_:)):
             if filter.stringValue.isEmpty {
-                owner?.close()
+                owner?.closeByKey()
             } else {
                 filter.stringValue = ""
                 owner?.filterChanged()

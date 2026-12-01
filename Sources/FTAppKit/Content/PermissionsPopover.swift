@@ -15,6 +15,8 @@ final class PermissionsPopover: NSObject, NSPopoverDelegate {
     private(set) static var shown: PermissionsPopover?
 
     private let popover = NSPopover()
+    /// The window it hangs from, which has the keyboard back when it closes by Escape.
+    private weak var parent: NSWindow?
     let paths: [String]
     private(set) var read: PermissionsRead
     /// This time it is open, for Undo.
@@ -62,6 +64,7 @@ final class PermissionsPopover: NSObject, NSPopoverDelegate {
     /// Shows it at `rect` of `anchor`, closing the one shown before.
     func show(relativeTo rect: NSRect, of anchor: NSView) {
         Self.shown?.close()
+        parent = anchor.window
         guard anchor.window?.isVisible == true else {
             // Never shown, so never closed: what it listens to is let go of here.
             ended()
@@ -75,6 +78,13 @@ final class PermissionsPopover: NSObject, NSPopoverDelegate {
     func close() {
         popover.close()
         ended()
+    }
+
+    /// Closed by Escape: the keyboard goes back to the pane in the window it hung from that last had it, as before it
+    /// opened. A click outside needs none of this: the click gives the keyboard to where it lands.
+    func closeByKey() {
+        close()
+        MainWindowController.keyboardBackFromPopover(in: parent)
     }
 
     var isShown: Bool { popover.isShown }
@@ -389,7 +399,7 @@ final class PermissionsPopoverView: NSView, NSTextFieldDelegate {
     }
 
     override func cancelOperation(_ sender: Any?) {
-        owner?.close()
+        owner?.closeByKey()
     }
 
     // MARK: The Mode field
@@ -406,7 +416,7 @@ final class PermissionsPopoverView: NSView, NSTextFieldDelegate {
             }
             return true
         case #selector(NSResponder.cancelOperation(_:)):
-            owner?.close()
+            owner?.closeByKey()
             return true
         default:
             return false

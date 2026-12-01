@@ -76,7 +76,9 @@ final class FolderViewPopover {
         case 53:
             // What is typed in the size and not taken is dropped.
             if let sizeBox, sizeBox.isEditing { sizeBox.revert() }
+            let tab = tab
             dismiss()
+            tab?.keyboardBackFromPopover()
             return true
         case 36, 76:
             // Return takes a size typed; pressed again, it is the default button's.
@@ -296,8 +298,9 @@ final class FolderViewPopover {
         // above is changed there.
         if fromAbove, let view {
             let ownerPath = view.use.view.path
-            let go = button("Go to \u{201C}\(owner)\u{201D}") { [weak self, weak pane] in
+            let go = button("Go to \u{201C}\(owner)\u{201D}") { [weak self, weak tab, weak pane] in
                 self?.dismiss()
+                tab?.keyboardBackFromPopover()
                 pane?.go(to: ownerPath, cause: .command)
             }
             go.controlSize = .small

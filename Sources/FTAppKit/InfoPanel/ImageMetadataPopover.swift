@@ -12,6 +12,8 @@ final class ImageMetadataPopover: NSObject, NSPopoverDelegate {
     private(set) static var shown: ImageMetadataPopover?
 
     private let popover = NSPopover()
+    /// The window it hangs from, which has the keyboard back when it closes by Escape.
+    private weak var parent: NSWindow?
     let path: String
     let view: ImageMetadataView
 
@@ -35,6 +37,7 @@ final class ImageMetadataPopover: NSObject, NSPopoverDelegate {
     /// Shows it at `rect` of `anchor`, beside the panel, closing the one shown before.
     func show(relativeTo rect: NSRect, of anchor: NSView) {
         Self.shown?.close()
+        parent = anchor.window
         guard anchor.window?.isVisible == true else { return }
         Self.shown = self
         popover.show(relativeTo: rect, of: anchor, preferredEdge: .minX)
@@ -44,6 +47,13 @@ final class ImageMetadataPopover: NSObject, NSPopoverDelegate {
     func close() {
         popover.close()
         ended()
+    }
+
+    /// Closed by Escape: the keyboard goes back to the pane in the window it hung from that last had it, as before it
+    /// opened. A click outside needs none of this: the click gives the keyboard to where it lands.
+    func closeByKey() {
+        close()
+        MainWindowController.keyboardBackFromPopover(in: parent)
     }
 
     var isShown: Bool { popover.isShown }
@@ -164,7 +174,7 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
     }
 
     override func cancelOperation(_ sender: Any?) {
-        owner?.close()
+        owner?.closeByKey()
     }
 
     // MARK: The table

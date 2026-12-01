@@ -297,6 +297,21 @@ extension MainWindowController {
         folderViewPopover?.close()
         folderViewPopover = nil
     }
+
+    /// A popover closed by its keys or one of its buttons: it had the keyboard (it is a window of its own, key from
+    /// the moment it shows or is clicked), and nothing in the window would take it back. The window becomes key again
+    /// and the pane that last had the keyboard, the list or the tree, has it, as before the popover opened. A press
+    /// outside it needs none of this: the press gives the keyboard to where it lands.
+    func keyboardBackFromPopover() {
+        guard let window else { return }
+        if NSApp.isActive, window.isVisible, !window.isKeyWindow { window.makeKey() }
+        keyboardBackToPane()
+    }
+
+    /// The same from a popover that knows only the window it hangs from: nothing when that isn't a browser window.
+    static func keyboardBackFromPopover(in window: NSWindow?) {
+        (window?.windowController as? MainWindowController)?.keyboardBackFromPopover()
+    }
 }
 
 /// Moving one of the List's columns, a folder's or search results', in the order of all of them (hidden ones keep

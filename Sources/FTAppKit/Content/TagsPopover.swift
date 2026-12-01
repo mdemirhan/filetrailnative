@@ -43,6 +43,8 @@ final class TagsPopover: NSObject, NSPopoverDelegate {
     static let mostRowsShown = 12
 
     private let popover = NSPopover()
+    /// The window it hangs from, which has the keyboard back when it closes by Escape.
+    private weak var parent: NSWindow?
     let paths: [String]
     private(set) var items: FinderTagsOnItems
     private(set) var allRows: [FinderTagChecklistRow] = []
@@ -85,6 +87,7 @@ final class TagsPopover: NSObject, NSPopoverDelegate {
     /// Shows it at `rect` of `anchor`, closing the one shown before; then asks Spotlight for the tags in use again.
     func show(relativeTo rect: NSRect, of anchor: NSView) {
         Self.shown?.close()
+        parent = anchor.window
         guard anchor.window?.isVisible == true else { return }
         Self.shown = self
         popover.show(relativeTo: rect, of: anchor, preferredEdge: .maxX)
@@ -98,6 +101,13 @@ final class TagsPopover: NSObject, NSPopoverDelegate {
     func close() {
         popover.close()
         if Self.shown === self { Self.shown = nil }
+    }
+
+    /// Closed by Escape: the keyboard goes back to the pane in the window it hung from that last had it, as before it
+    /// opened. A click outside needs none of this: the click gives the keyboard to where it lands.
+    func closeByKey() {
+        close()
+        MainWindowController.keyboardBackFromPopover(in: parent)
     }
 
     var isShown: Bool { popover.isShown }
@@ -340,7 +350,7 @@ final class TagsPopoverView: NSView, NSTableViewDataSource, NSTableViewDelegate,
             return true
         case #selector(NSResponder.cancelOperation(_:)):
             if filter.stringValue.isEmpty {
-                owner?.close()
+                owner?.closeByKey()
             } else {
                 filter.stringValue = ""
                 owner?.filterChanged()

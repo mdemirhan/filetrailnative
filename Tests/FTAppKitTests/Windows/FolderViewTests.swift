@@ -1440,6 +1440,35 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // Escape closes Folder View Options and the keyboard goes back to the pane that had it before it opened, the
+        // list or the tree. The popover, a window of its own, held it meanwhile; here the window's keyboard is let go
+        // of to stand for that.
+        @Test func escapeGivesTheKeyboardBackToThePaneThatHadIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            await go(tab, harness, "Alpha")
+            let window = try #require(tab.window)
+            let escape = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
+                    charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53))
+            for focus in [ExplorerPane.content, .tree] {
+                if focus == .tree { tab.perform(.focusTreePane) } else { tab.content.focusList() }
+                #expect(tab.focusedPane == focus)
+                pane.content.contentShell.pathBarRow.onFolderViewClick(
+                    pane.content.contentShell.pathBarRow.folderViewButton)
+                #expect(tab.folderViewPopover != nil)
+                window.makeFirstResponder(nil)
+                #expect(tab.focusedPane == nil)
+                #expect(WindowEventRouting.intercept(escape, in: window))
+                #expect(tab.folderViewPopover == nil)
+                #expect(tab.focusedPane == focus)
+            }
+            await harness.close()
+        }
+
         // A view is found by its folder's real path: a folder moved into a folder named through a link has its view
         // under where it really is, and every view inside it too.
         @Test func aFolderMovedIntoAFolderNamedThroughALinkKeepsItsView() throws {
