@@ -203,22 +203,44 @@ struct TreeTidyTests {
         #expect(!rows.contains(.folder(Self.children[0])))
     }
 
-    /// Rows kept as drawn stay while the way through the folder is among them, and stretch to take it in past them.
-    @Test func rowsKeptAsDrawnStay() {
+    /// Has the way go to `relative` (in `big`, whose folders are `children`), as a move does.
+    private static func enter(_ tidy: inout TreeTidy, _ relative: String) {
+        tidy.enterRuns(
+            toward: path(relative), children: { $0 == path("big") ? children : nil }, otherPane: nil,
+            isOpen: { _ in false })
+    }
+
+    private static func run(_ range: ClosedRange<Int>) -> [TreeTidy.Row] {
+        (range.lowerBound > 0 ? [.more(count: range.lowerBound, first: 0)] : [])
+            + range.map { .folder(children[$0]) }
+            + (range.upperBound < children.count - 1
+                ? [.more(count: children.count - 1 - range.upperBound, first: range.upperBound + 1)] : [])
+    }
+
+    /// A long folder's run is made around the way in, and stays while the way moves among the folders it shows.
+    @Test func aRunStaysWhileTheWayMovesAmongItsFolders() {
         var tidy = TreeTidy()
-        tidy.hold(Self.path("big"), .init(first: Self.children[3], last: Self.children[7]))
-        let rows = Self.rows(tidy, onScreen: Self.path("big/f05"))
-        #expect(
-            rows == [.more(count: 3, first: 0)] + (3...7).map { .folder(Self.children[$0]) } + [
-                .more(count: 12, first: 8)
-            ])
-        let past = Self.rows(tidy, onScreen: Self.path("big/f10"))
-        #expect(
-            past == [.more(count: 3, first: 0)] + (3...9).map { .folder(Self.children[$0]) } + [
-                .more(count: 10, first: 10)
-            ])
+        Self.enter(&tidy, "big/f10")
+        #expect(Self.rows(tidy, onScreen: Self.path("big/f10")) == Self.run(7...11))
+        for name in ["f11", "f12", "f08", "f09"] {
+            Self.enter(&tidy, "big/\(name)")
+            #expect(Self.rows(tidy, onScreen: Self.path("big/\(name)")) == Self.run(7...11), "\(name)")
+        }
+    }
+
+    /// The way to a folder the run doesn't show makes the run again around it; one shown by "N more" joins the run.
+    @Test func aFolderOutsideTheRunMakesItAgainAndOneShownJoinsIt() {
+        var tidy = TreeTidy()
+        Self.enter(&tidy, "big/f10")
+        Self.enter(&tidy, "big/f16")
+        #expect(Self.rows(tidy, onScreen: Self.path("big/f16")) == Self.run(13...17))
+        tidy.reveal(Array(Self.children[18...]))
+        Self.enter(&tidy, "big/f20")
+        #expect(Self.rows(tidy, onScreen: Self.path("big/f20")) == Self.run(13...19))
+        // Closing the folder forgets its run.
         tidy.closed(Self.path("big"))
-        #expect(Self.rows(tidy, onScreen: Self.path("big/f05")).contains(.folder(Self.children[2])))
+        Self.enter(&tidy, "big/f05")
+        #expect(Self.rows(tidy, onScreen: Self.path("big/f05")) == Self.run(2...6))
     }
 
     @Test func aLongFolderNeverBeenInShowsInFull() {

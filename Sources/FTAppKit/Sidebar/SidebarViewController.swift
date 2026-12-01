@@ -145,10 +145,11 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         optionsBar.shortenButton.onClick = { [weak self] _ in self?.toggleOption(.shortensLongFolders) }
         optionsBar.optionsButton.onClick = { [weak self] button in self?.toggleOptionsPanel(from: button) }
         optionsPanel.onToggle = { [weak self] option in self?.toggleOption(option) }
-        // A row brought into view is brought below the parents that would be pinned over it: one a folder it is in.
+        // A row brought into view is brought below the parents that would be pinned over it: one a folder, or a
+        // "N more", is in.
         tree.coveredTop = { [weak self] index in
             guard let self, self.model.options.pinsParents, case .item(let state)? = self.tree.row(at: index),
-                state.item.kind == .filesystem
+                state.item.kind == .filesystem || state.item.kind == .more
             else { return 0 }
             return self.wayFinder.topInset
                 + Double(min(state.item.depth, SidebarWayFinder.maximumParents)) * self.layout.rowHeight

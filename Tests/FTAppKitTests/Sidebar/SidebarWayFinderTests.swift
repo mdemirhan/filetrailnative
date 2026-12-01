@@ -40,6 +40,36 @@ private func scrolledSidebar() async -> SidebarViewController {
 }
 
 struct SidebarWayFinderTests {
+    /// A selected "N more" is brought into view below the parents pinned over it, as a folder beside it is.
+    @Test @MainActor func aMoreRowIsBroughtBelowThePinnedParents() async throws {
+        let controller = await scrolledSidebar()
+        var options = controller.model.options
+        options.shortensLongFolders = true
+        controller.model.options = options
+        await controller.model.folderOpened("/Volumes/Probe/a/b/n30", .other)
+        await controller.model.folderOpened("/Volumes/Probe/z", .other)
+        controller.refresh()
+        let more = try #require(controller.tree.index(ofItem: .more(parent: "/Volumes/Probe/a/b", first: 0)))
+        let folder = try #require(controller.tree.index(ofItem: .filesystem("/Volumes/Probe/a/b/n30")))
+        #expect(controller.tree.coveredTop(more) == controller.tree.coveredTop(folder))
+        #expect(controller.tree.coveredTop(more) > 0)
+    }
+
+    /// Page Down in the tree is a step of the keyboard, as an arrow's: nothing folds for it.
+    @Test @MainActor func aPageOfRowsFoldsNothing() async throws {
+        let controller = await scrolledSidebar()
+        var options = controller.model.options
+        options.foldsLeftFolders = true
+        controller.model.options = options
+        var asked: [(String, SidebarOpen)] = []
+        controller.model.openFolder = { path, open in asked.append((path, open)) }
+        let moves = controller.model.tidy.moves
+        _ = controller.movePage(forward: true, size: .full)
+        let (path, open) = try #require(asked.last)
+        #expect(open.isArrowStep)
+        await controller.model.folderOpened(path, open)
+        #expect(controller.model.tidy.moves == moves)
+    }
     /// The bar under the tree names the Trash while it is on screen, though the tree stays where it was, and the
     /// tree's top again once the Trash is left.
     @Test @MainActor func theBarNamesTheTrashWhileItIsOnScreen() async {

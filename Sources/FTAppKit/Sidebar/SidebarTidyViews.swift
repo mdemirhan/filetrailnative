@@ -118,10 +118,6 @@ final class SidebarMoreView: SidebarPlainView {
     var color = NSColor.secondaryLabelColor {
         didSet { needsDisplay = true }
     }
-    var isHighlighted = false {
-        didSet { if isHighlighted != oldValue { needsDisplay = true } }
-    }
-    var highlightColor = NSColor.controlAccentColor
 
     static let paddingX = 8.0
 
@@ -130,16 +126,15 @@ final class SidebarMoreView: SidebarPlainView {
     func fittingWidth() -> Double { SidebarText.width(text, font: font) + 2 * Self.paddingX }
 
     override func draw(_ dirtyRect: NSRect) {
-        let tint = isHighlighted ? highlightColor : color
         let shape = NSBezierPath(
             roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: bounds.height / 2, yRadius: bounds.height / 2)
         shape.lineWidth = 1
         shape.setLineDash([3, 2], count: 2, phase: 0)
-        tint.withAlphaComponent(isHighlighted ? 0.9 : 0.55).setStroke()
+        color.withAlphaComponent(0.55).setStroke()
         shape.stroke()
         let line = SidebarText.lineHeight(font)
         (text as NSString).draw(
             at: NSPoint(x: Self.paddingX, y: (bounds.height - line) / 2),
-            withAttributes: [.font: font, .foregroundColor: tint])
+            withAttributes: [.font: font, .foregroundColor: color])
     }
 }

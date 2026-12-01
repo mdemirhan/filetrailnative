@@ -235,6 +235,12 @@ extension SidebarViewController {
             return model.openSelected() || true
         case .space:
             guard flags.isEmpty else { break }
+            // On "N more", Space does what → does: shows its folders and goes on to the first, so the keyboard isn't
+            // left on a row that is gone.
+            if let selected = model.selected, selected.isMore {
+                model.clearTypeahead()
+                return model.perform(.showMore(selected), isArrowStep: true) || true
+            }
             if let state = currentRowState() { sidebarList(list, click: state, event: event, clickCount: 1) }
             return true
         case .escape, .other:
@@ -308,7 +314,8 @@ extension SidebarViewController {
                 list.scrollTop += Double(toRect.minY - fromRect.minY)
             }
         }
-        model.selectItem(target)
+        // A page of rows is a step of the keyboard, as an arrow's: it folds nothing.
+        model.perform(.select(target, subview: nil), isArrowStep: true)
         return true
     }
 

@@ -447,24 +447,58 @@ struct SidebarTreeOptionsTests {
         #expect(rig.model.selected == .filesystem(TreeRig.path("big")))
     }
 
-    /// A long folder listed whole stays whole as the arrows go into it.
-    @Test @MainActor func aWholeListStaysWholeAsTheArrowsGoIntoIt() async {
+    /// The everyday way into a long folder: it is opened, so it lists everything, then one of its folders is opened,
+    /// by a click or from the pane. It is shortened around that folder then. (With the arrows:
+    /// `theArrowsShortenAWholeListOnceThenWalkIt`.)
+    @Test @MainActor func aLongFolderShortensWhenAFolderInItIsOpened() async {
+        for how in ["click", "pane"] {
+            let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
+            await rig.go(TreeRig.path("big"))
+            rig.model.toggleByHand(TreeRig.path("big"))
+            await rig.settle()
+            #expect(!rig.rows.contains { $0.hasPrefix("more:") }, "\(how): the folder on screen lists everything")
+            if how == "click" {
+                await rig.select(.filesystem(TreeRig.path("big/f10")))
+            } else {
+                await rig.go(TreeRig.path("big/f10"))
+            }
+            #expect(rig.model.currentPath == TreeRig.path("big/f10"), "\(how)")
+            let shown = rig.rows.filter { $0.hasPrefix("fs:\(TreeRig.path("big"))/") && !$0.contains("deep") }
+            #expect(shown == (8...12).map { "fs:\(TreeRig.path("big/\(TreeRig.long[$0 - 1])"))" }, "\(how)")
+            #expect(rig.rows.filter { $0.hasPrefix("more:") }.count == 2, "\(how)")
+        }
+    }
+
+    /// The arrows shorten a long folder listed whole once, on the first step into it; the steps after that walk the
+    /// short run without changing it.
+    @Test @MainActor func theArrowsShortenAWholeListOnceThenWalkIt() async {
         let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
         await rig.go(TreeRig.path("big"))
         rig.model.toggleByHand(TreeRig.path("big"))
         await rig.settle()
-        let whole = rig.rows
-        #expect(!whole.contains { $0.hasPrefix("more:") })
         await press(rig, .down)
         #expect(rig.model.selected == .filesystem(TreeRig.path("big/f01")))
-        #expect(rig.rows == whole)
+        let short = rig.rows
+        #expect(short.contains { $0.hasPrefix("more:") })
         await press(rig, .down)
-        #expect(rig.rows == whole)
+        #expect(rig.model.selected == .filesystem(TreeRig.path("big/f02")))
+        #expect(rig.rows == short)
     }
 
-    /// Steps of the arrow keys through the tree aren't moves: nothing folds while walking; the walk counts as one move
-    /// when a folder is next opened another way.
-    @Test @MainActor func anArrowWalkFoldsNothingAndCountsAsOneMove() async {
+    /// ⌘↑ to the parent folder is a step of the keyboard, as ← to it is: it folds nothing.
+    @Test @MainActor func commandUpToTheParentFoldsNothing() async {
+        let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
+        await rig.go(TreeRig.path("src/app"))
+        let moves = rig.model.tidy.moves
+        _ = rig.model.selectParent()
+        if let (path, open) = rig.opened.last { await rig.go(path, open) }
+        #expect(rig.model.currentPath == TreeRig.path("src"))
+        #expect(rig.model.tidy.moves == moves)
+    }
+
+    /// Steps of the arrow keys through the tree aren't moves: nothing folds while walking. A folder opened another way
+    /// (a click, the pane) is a move, as before.
+    @Test @MainActor func anArrowWalkFoldsNothing() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
         await rig.go(TreeRig.path("src/app"))
         await rig.select(.filesystem(TreeRig.path("Desktop")))
@@ -473,7 +507,7 @@ struct SidebarTreeOptionsTests {
         #expect(rig.model.tidy.moves == moves)
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
         await rig.go(TreeRig.path("big/f10"))
-        #expect(rig.model.tidy.moves == moves + 2)
+        #expect(rig.model.tidy.moves == moves + 1)
         #expect(rig.item(TreeRig.path("src"))?.folded == true)
     }
 

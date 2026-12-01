@@ -90,6 +90,11 @@ struct SidebarKeyboardTests {
         #expect(SidebarKeyboard.decide(.left, expanded) == .toggle(path: "/Users/demo/a"))
         let deep = context(separate: true, selected: .filesystem("/Users/demo/a/deep"))
         #expect(SidebarKeyboard.decide(.left, deep) == .select(.filesystem("/Users/demo/a"), subview: nil))
+        // An open folder with no subfolders closes first too, as its chevron shows it open; then it goes up.
+        var openEmpty = nodes
+        openEmpty["/Users/demo/a/deep"]?.expanded = true
+        let emptyOpen = context(separate: true, selected: .filesystem("/Users/demo/a/deep"), nodes: openEmpty)
+        #expect(SidebarKeyboard.decide(.left, emptyOpen) == .toggle(path: "/Users/demo/a/deep"))
         // The top of the tree has nothing above it; an alias never expands.
         let root = context(separate: true, selected: .filesystem("/Users/demo"))
         var closedNodes = nodes

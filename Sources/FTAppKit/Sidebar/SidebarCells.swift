@@ -283,9 +283,12 @@ final class SidebarItemCell: NSTableCellView {
         more.isHidden = !isMore
         more.text = item.label
         more.font = ChromeColors.font(size: layout.noteFontSize)
-        more.color = ChromeColors.color(palette.textSecondary)
-        more.highlightColor = ChromeColors.color(accent.solid)
-        more.isHighlighted = state.selection != .none
+        // On the selection's fill it takes the selection's text color, as a selected row's name does; an inactive
+        // selection's grey fill keeps the label's own color, stronger.
+        more.color =
+            selectedFocused
+            ? onSelection
+            : ChromeColors.color(state.selection == .inactive ? palette.textPrimary : palette.textSecondary)
         if isMore {
             box.toolTip = "Show the \(item.moreCount) other folders here"
             box.setAccessibilityLabel("\(item.moreCount) more folders")

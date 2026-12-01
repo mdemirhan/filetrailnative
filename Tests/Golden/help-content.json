@@ -1221,6 +1221,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Tree root"],
+                ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["Tabs", "New tab"],
                 ["Tabs", "Open in New Tab"],
                 ["Tabs", "Closing"],
@@ -3823,6 +3824,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Tree root"],
+                ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["Tabs", "New tab"],
                 ["Tabs", "Open in New Tab"],
                 ["Tabs", "Closing"],
@@ -4977,6 +4979,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Tree root"],
+                ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["Tabs", "Open in New Tab"],
                 ["Tabs", "Closing"],
                 ["Two panes", "Two Panes"],
@@ -6095,6 +6098,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Tree root"],
+                ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["Tabs", "New tab"],
                 ["Tabs", "Open in New Tab"],
                 ["Tabs", "Closing"],
@@ -9507,6 +9511,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Tree root"],
+                ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["Tabs", "New tab"],
                 ["Tabs", "Open in New Tab"],
                 ["Tabs", "Closing"],
@@ -12996,6 +13001,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Tree root"],
+                ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["Tabs", "New tab"],
                 ["Tabs", "Open in New Tab"],
                 ["Tabs", "Closing"],
@@ -15332,6 +15338,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Tree root"],
+                ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["Tabs", "New tab"],
                 ["Tabs", "Open in New Tab"],
                 ["Tabs", "Closing"],
@@ -16484,6 +16491,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Tree root"],
+                ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["Tabs", "New tab"],
                 ["Tabs", "Open in New Tab"],
                 ["Tabs", "Closing"],
@@ -16834,6 +16842,7 @@
                 "rows": [
                   ["Folders", "Go to Folder"],
                   ["Folders", "Tree root"],
+                  ["The folder tree’s options", "Fold Folders You’ve Left"],
                   ["Tabs", "New tab"],
                   ["Tabs", "Open in New Tab"],
                   ["Tabs", "Closing"],
@@ -16938,6 +16947,7 @@
                   "rows": [
                     ["Folders", "Go to Folder"],
                     ["Folders", "Tree root"],
+                    ["The folder tree’s options", "Fold Folders You’ve Left"],
                     ["Tabs", "New tab"],
                     ["Tabs", "Open in New Tab"],
                     ["Tabs", "Closing"],
@@ -17970,6 +17980,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Tree root"],
+                ["The folder tree’s options", "Fold Folders You’ve Left"],
                 ["Tabs", "Open in New Tab"],
                 ["Tabs", "Closing"],
                 ["Two panes", "Two Panes"],

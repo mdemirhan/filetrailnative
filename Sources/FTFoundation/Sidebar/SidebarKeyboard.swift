@@ -127,7 +127,8 @@ public enum SidebarKeyboard {
                 }
                 return .close(path: path)
             }
-            if node.expanded, !node.childPaths.isEmpty { return .toggle(path: path) }
+            // An open row closes first, empty or not, as its chevron shows it open; a closed one goes to its parent.
+            if node.expanded { return .toggle(path: path) }
             // The top of the tree, or of a disk: there is nothing above it to go to.
             if JSString.equals(path, context.rootPath) || isVolumeRoot(path) { return .none }
             guard let parent = TreePaths.parent(of: path), !JSString.equals(parent, path) else { return .none }
