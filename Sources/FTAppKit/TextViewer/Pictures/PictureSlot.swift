@@ -38,8 +38,9 @@ final class PictureSlot {
     /// J: the embedded JPEG rather than the RAW rendered, for this picture.
     private(set) var prefersEmbedded = false
     private var rawFiles = RawFilesShow.embeddedThenRaw
-    /// The zoom the picture opens at once its first version comes.
-    private var opening: (fit: ViewerImageView.Fit, scale: CGFloat)?
+    /// The zoom the picture opens at once its first version comes, and where the middle of what shows is when it opens
+    /// zoomed in (a share of the picture's width and height).
+    private var opening: (fit: ViewerImageView.Fit, scale: CGFloat, middle: CGPoint?)?
     /// The version drawn now.
     private(set) var drawn: DecodedPicture?
     /// The part at its own pixels, and the histogram and the warnings: one of each made at a time, the latest asked
@@ -133,7 +134,7 @@ final class PictureSlot {
     /// shown when `again`, the same file changed on disk.
     func show(
         _ path: String?, modified: Date?, rawFiles: RawFilesShow, fit: ViewerImageView.Fit, scale: CGFloat,
-        again: Bool = false
+        middle: CGPoint? = nil, again: Bool = false
     ) {
         if let old = self.path { loader.stopListening(old, token) }
         token = nil
@@ -158,7 +159,7 @@ final class PictureSlot {
         if again {
             opening = nil
         } else {
-            opening = (fit, scale)
+            opening = (fit, scale, middle)
             drawn = nil
             imageView.show(nil, pixelSize: .zero, kept: fit, scale: scale)
             panel.navigator.clear()
@@ -291,6 +292,10 @@ final class PictureSlot {
             // Drawn once shown: the picture shown anew, upright at its opening zoom, isn't one a picture compared
             // beside it follows; `onFirstDrawn` sets where it opens, as the other one shows.
             imageView.show(picture, pixelSize: header.pixelSize, kept: opening.fit, scale: opening.scale)
+            // Zoomed in, it opens on the part of the picture the one before showed, to compare the same place.
+            if opening.fit == .none, let middle = opening.middle {
+                imageView.show(place: (imageView.scale, middle))
+            }
             drawn = picture
             if header.frames > 1, let path { imageView.animate(DiskPath(path).url(isDirectory: false)) }
             onFirstDrawn()

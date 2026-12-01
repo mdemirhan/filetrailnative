@@ -602,6 +602,9 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       Undo brings it back. Edits not saved are asked about first.
     - **The next file of a kind opens at the zoom the one before was given** (the owner, 2026-11-23): stepping through a folder of PDFs, pictures or documents, with Next File or a viewer following the list, keeps Zoom to Fit, Actual Size or a scale chosen, each kind its own.
       A viewer opened anew starts as a file opens.
+      **A picture zoomed in opens on the same part as the one before** (the owner, 2026-12-01: "so that i can quickly compare two similar pictures around the same area… a relative position with percentage based"): the middle of what showed, as a share of the picture's width and height, upright (a point of a picture shown turned is taken back to where it is on the picture upright, as the next one opens upright), as near as the new picture's edges allow; a picture of another size or shape shows the same part of the scene, as Compare lines two pictures up.
+      Fitted, or as it opened, the next opens whole; the zoom itself is kept as before, as a scale, not a share.
+      Replaced: the next picture opened at its top left.
     - **⌘F finds in what the viewer shows, in its own bar** (2026-11-24): a PDF, Markdown's Preview (where the system's find bar would leave for the source), and a document Quick Look shows: a Word document, a spreadsheet, a web archive, OpenDocument text, RTF and RTFD.
       Every match is marked, without regard to case or accents, Return and Shift-Return go to the next and the one before, and Done or Esc closes it;
       it stays open, and looks again, from one file to the next.

@@ -205,6 +205,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// PDFs or photos keeps it. A viewer opened anew starts without.
     private var keptZoom: [ZoomKind: KeptZoom] = [:]
     private enum ZoomKind { case pdf, picture, document }
+    /// Where the middle of what showed was in the last picture left zoomed in, a share of its width and height upright:
+    /// the next picture opened at its zoom opens on the same part, to compare two shots of one scene.
+    private var keptMiddle: CGPoint?
     /// Quick Look's document is at its page's width, as it opens, and stays so as the pane is resized.
     private var documentFitsWidth = true
     /// The keyboard was given to Quick Look's preview of a file it hasn't loaded yet. Quick Look then takes away the
@@ -674,6 +677,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         stopWatching = nil
         conflictBar.isHidden = true
         gone = nil
+        keepMiddleOfPicture()
         self.path = path
         // Nothing is known of the new file until it is read: the old one's kind isn't kept meanwhile.
         file = nil
@@ -692,7 +696,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // waits for the picture only. The read then finds it begun (a link's original is shown once it is found).
         if shownBody == .image, PictureReader.isPicture(path: path) {
             let (fit, scale) = pictureZoom
-            pictures.show(path, modified: nil, fit: fit, scale: scale)
+            pictures.show(path, modified: nil, fit: fit, scale: scale, middle: keptMiddle)
             labelPicture()
         }
         refreshChrome()
@@ -768,7 +772,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 layoutViews()
                 if !begun {
                     let (fit, scale) = pictureZoom
-                    pictures.show(file.path, modified: file.modified, fit: fit, scale: scale, again: again)
+                    pictures.show(
+                        file.path, modified: file.modified, fit: fit, scale: scale, middle: keptMiddle, again: again)
                 } else {
                     // Begun from what was kept of it, which may be of the file before another app saved it.
                     pictures.confirm(modified: file.modified)
@@ -818,6 +823,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     private enum Body { case text, preview, quickLook, image, pdf, media, message, card }
+
+    /// A picture zoomed in is being left: where the middle of what shows is, on the picture upright, is kept for the
+    /// next one (a picture fitted or as it opened keeps nothing, and the next opens at its middle).
+    private func keepMiddleOfPicture() {
+        guard shownBody == .image, imageView.image != nil else { return }
+        keptMiddle = imageView.fit == .none ? imageView.rotation.upright(imageView.place.middle) : nil
+    }
 
     /// The zoom the next picture opens at: the one the picture before was given, or as a picture opens.
     private var pictureZoom: (ViewerImageView.Fit, CGFloat) {

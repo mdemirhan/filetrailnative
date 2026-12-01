@@ -1785,6 +1785,54 @@ extension ExplorerWindowlessTests {
             #expect(quickLooked.isEmpty)
         }
 
+        /// Zoomed in, the next picture opens on the same part of the scene, as a share of its width and height: one
+        /// half the size, then, from one turned, the point turned back upright. Fitted, the next opens fitted.
+        @Test func theNextPictureZoomedInOpensOnTheSamePart() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try writePNG(width: 4000, height: 3000, to: harness.folder.appending("shot1.png"))
+            try writePNG(width: 2000, height: 1500, to: harness.folder.appending("shot2.png"))
+            try writePNG(width: 3000, height: 4000, to: harness.folder.appending("shot3.png"))
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "shot3.png")) != nil })
+            select(real(harness, "shot1.png"), in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.imageView.image != nil })
+            let picture = viewer.imageView
+            try #require(tab.window).layoutIfNeeded()
+            func near(_ point: CGPoint, _ x: CGFloat, _ y: CGFloat) -> Bool {
+                abs(point.x - x) < 0.01 && abs(point.y - y) < 0.01
+            }
+
+            tab.perform(.resetSize)
+            picture.move(middle: CGPoint(x: 0.75, y: 0.25))
+            #expect(near(picture.place.middle, 0.75, 0.25), "\(picture.place.middle)")
+            tab.stepFile(by: 1)
+            #expect(
+                await waitUntil { picture.pixelSize.width == 2000 && picture.image != nil },
+                "\(String(describing: viewer.path)) \(picture.pixelSize)")
+            #expect(picture.isActualSize)
+            #expect(near(picture.place.middle, 0.75, 0.25), "\(picture.place.middle)")
+
+            // Turned a quarter to the right, (0.6, 0.3) on screen is (0.3, 0.4) of the picture upright, where the next
+            // one, opening upright, shows.
+            #expect(viewer.runPictureCommand(.viewerRotateRight))
+            picture.move(middle: CGPoint(x: 0.6, y: 0.3))
+            #expect(near(picture.place.middle, 0.6, 0.3), "\(picture.place.middle)")
+            tab.stepFile(by: 1)
+            #expect(await waitUntil { picture.pixelSize.width == 3000 && picture.image != nil })
+            #expect(picture.rotation == PictureRotation() && picture.isActualSize)
+            #expect(near(picture.place.middle, 0.3, 0.4), "\(picture.place.middle)")
+
+            // Fitted, the one before opens fitted, whole.
+            tab.perform(.zoomToFit)
+            tab.stepFile(by: -1)
+            #expect(await waitUntil { picture.pixelSize.width == 2000 && picture.image != nil })
+            #expect(picture.fits)
+        }
+
         /// `seconds` of a quiet tone as a WAV: 8 kHz, one channel, 16 bits.
         private func writeWAV(seconds: Int, to url: URL) throws {
             let rate = 8000

@@ -61,12 +61,16 @@ final class ViewerPictures {
 
     // MARK: The picture shown
 
-    /// Shows the picture at `path`, opening at `fit` and `scale`; `again`: the same file changed on disk, its zoom
-    /// kept. Compare ends with another file.
-    func show(_ path: String, modified: Date?, fit: ViewerImageView.Fit, scale: CGFloat, again: Bool = false) {
+    /// Shows the picture at `path`, opening at `fit` and `scale`, with the middle of what shows at `middle` (a share of
+    /// the picture's width and height) when it opens zoomed in; `again`: the same file changed on disk, its zoom kept.
+    /// Compare ends with another file.
+    func show(
+        _ path: String, modified: Date?, fit: ViewerImageView.Fit, scale: CGFloat, middle: CGPoint? = nil,
+        again: Bool = false
+    ) {
         if !again, isComparing { endCompare() }
         main.show(
-            path, modified: modified, rawFiles: settings.rawFiles, fit: fit, scale: scale, again: again)
+            path, modified: modified, rawFiles: settings.rawFiles, fit: fit, scale: scale, middle: middle, again: again)
         loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
     }
 

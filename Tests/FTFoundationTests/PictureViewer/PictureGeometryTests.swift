@@ -105,4 +105,16 @@ import Testing
         let tables = jpeg(payload: 9000, frame: 0xC4)
         #expect(EmbeddedJPEG.largest(in: Data(tables)) == 0..<tables.count)
     }
+
+    // A point of a picture shown turned, back on the picture upright: a quarter to the right takes the top left to
+    // the top right, so the top right shown is the top left upright; four quarters are none.
+    @Test func aTurnedPointIsFoundOnThePictureUpright() {
+        let point = CGPoint(x: 0.75, y: 0.25)
+        #expect(PictureRotation().upright(point) == point)
+        #expect(PictureRotation(quarters: 1).upright(CGPoint(x: 1, y: 0)) == CGPoint(x: 0, y: 0))
+        #expect(PictureRotation(quarters: 1).upright(point) == CGPoint(x: 0.25, y: 0.25))
+        #expect(PictureRotation(quarters: 2).upright(point) == CGPoint(x: 0.25, y: 0.75))
+        #expect(PictureRotation(quarters: 3).upright(point) == CGPoint(x: 0.75, y: 0.75))
+        #expect(PictureRotation(quarters: -1).upright(point) == PictureRotation(quarters: 3).upright(point))
+    }
 }

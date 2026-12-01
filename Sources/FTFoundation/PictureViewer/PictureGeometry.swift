@@ -38,6 +38,15 @@ public struct PictureRotation: Equatable, Sendable, Hashable {
         isSideways ? CGSize(width: size.height, height: size.width) : size
     }
 
+    /// A point of the picture as it shows turned so, a share of its width and height from its top left, on the picture
+    /// upright: where the same point of the scene is on a picture shown upright.
+    public func upright(_ share: CGPoint) -> CGPoint {
+        var point = share
+        // A quarter turn to the right takes (x, y) of the upright picture to (1 - y, x): each is undone in turn.
+        for _ in 0..<quarters { point = CGPoint(x: point.y, y: 1 - point.x) }
+        return point
+    }
+
     /// The angle to turn it by, in radians, counter-clockwise as Core Animation turns a layer.
     public var radians: Double { -Double(quarters) * Double.pi / 2 }
 }
