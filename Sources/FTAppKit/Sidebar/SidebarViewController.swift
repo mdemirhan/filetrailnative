@@ -597,14 +597,19 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
                     on: TreePaths.same(place.path, shownPlace)
                 ) { [weak self] in self?.model.selectItem(.location(place.path)) })
         }
-        // The folder on screen as the top: none in the Trash, which the tree doesn't show, or with no folder on screen.
+        // The folder on screen as the top, dimmed where it would change nothing: the folder that is the top already,
+        // and the Trash, which the tree doesn't show. None with no folder on screen.
         let current = model.currentPath
-        if !current.isEmpty, !Paths.isInsideTrash(current, homePath: model.homePath) {
+        if !current.isEmpty {
+            let inTrash = Paths.isInsideTrash(current, homePath: model.homePath)
+            let name =
+                inTrash && TreePaths.same(current, FavoriteLabel.trashPath(homePath: model.homePath))
+                ? (places.first { TreePaths.same($0.path, current) }?.label ?? "Trash") : rootName(current)
             menu.addItem(.separator())
-            let useHere = item("Use \u{201C}\(rootName(current))\u{201D} as Tree Root", symbol: nil, on: false) {
+            let useHere = item("Use \u{201C}\(name)\u{201D} as Tree Root", symbol: nil, on: false) {
                 [weak self] in self?.rootTree(at: current)
             }
-            useHere.isEnabled = !TreePaths.same(current, root)
+            useHere.isEnabled = !inTrash && !TreePaths.same(current, root)
             menu.addItem(useHere)
         }
         button.isOpen = true
