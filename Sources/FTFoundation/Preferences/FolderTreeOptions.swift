@@ -8,9 +8,9 @@ public struct FolderTreeOptions: Codable, Equatable, Sendable {
     /// A long folder the path goes through shows the folders near the path, the rest behind "N more".
     public var shortensLongFolders = false
     /// The folders that hold the rows at the top stay pinned at the top as the tree scrolls.
-    public var pinsParents = true
+    public var pinsParents = false
     /// A button points back to the folder on screen when its row is scrolled out of sight.
-    public var showsBackButton = true
+    public var showsBackButton = false
     /// The tree's scroll bar marks where the folder on screen and the other pane's folder are.
     public var marksScrollBar = false
 
@@ -18,7 +18,7 @@ public struct FolderTreeOptions: Codable, Equatable, Sendable {
 
     public init(
         foldsLeftFolders: Bool = false, shortensLongFolders: Bool = false,
-        pinsParents: Bool = true, showsBackButton: Bool = true, marksScrollBar: Bool = false
+        pinsParents: Bool = false, showsBackButton: Bool = false, marksScrollBar: Bool = false
     ) {
         self.foldsLeftFolders = foldsLeftFolders
         self.shortensLongFolders = shortensLongFolders

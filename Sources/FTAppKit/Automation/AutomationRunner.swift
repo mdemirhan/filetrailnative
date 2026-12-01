@@ -385,7 +385,7 @@
                 }
                 let model = sidebar.model
                 let presentation = model.treePresentation
-                var lines = ["root \(model.rootPath)"]
+                var lines = ["root \(model.rootPath)", "bar \(sidebar.optionsBar.rootButton.title)"]
                 for id in presentation.visibleItemIDs {
                     guard let item = presentation.items[id], item.kind == .filesystem || item.kind == .more else {
                         continue

@@ -75,6 +75,9 @@ final class BrowserPane {
 
     /// The tab it is a pane of; set as the tab is made.
     weak var tab: MainWindowController!
+    /// Where the tab's folder tree started while this pane was last the active one: it starts there again when the
+    /// pane is active again, so the tree and the bar under it follow the active pane. Nil for a pane never left.
+    var treeRootPath: String?
     /// Whether the pane is one of its tab's: one closed with Two Panes may still finish a read it started, and does
     /// nothing with it.
     var isInTab: Bool { tab?.panes.contains { $0 === self } == true }

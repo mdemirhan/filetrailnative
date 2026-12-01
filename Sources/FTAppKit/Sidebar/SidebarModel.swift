@@ -620,10 +620,11 @@ final class SidebarModel {
         onChange()
     }
 
-    /// Another pane of the tab became the active one: the tree selects its folder, opening the branch to it, as long as
-    /// the folder is inside the tree's root. The root stays where it is: one outside it leaves no row selected until
-    /// the pane opens a folder.
-    func activePaneChanged(to path: String) async {
+    /// Another pane of the tab became the active one: the tree follows it, as the bar under it does. It starts again
+    /// where it started while the pane was last active (`root`), when the pane's folder is still inside it; otherwise
+    /// it starts where opening the folder would start it, when the folder is outside the tree. Then it selects the
+    /// folder, opening the branch to it.
+    func activePaneChanged(to path: String, root: String? = nil) async {
         // The pane's folder is on screen again: its way counts as used now, with no move.
         if !path.isEmpty { noteMove(to: path, from: path) }
         opening = nil
@@ -632,8 +633,17 @@ final class SidebarModel {
         let version = viewVersion
         let inTrash = !path.isEmpty && Paths.isInsideTrash(path, homePath: homePath)
         if !inTrash, !path.isEmpty {
+            // A top kept from before spelled otherwise than its listing is taken as listed first, so the pane's
+            // folder is found inside it.
             await takeListedSpellingOfKeptRoot(holding: path)
             if viewVersion != version { return }
+            if !rootPath.isEmpty {
+                if let root, !root.isEmpty, !TreePaths.same(root, rootPath), TreePaths.isWithinTreeRoot(path, root) {
+                    initializeTree(root)
+                } else if !TreePaths.isWithinTreeRoot(path, rootPath) {
+                    initializeTree(TreePaths.resolveRootPath(for: path, homePath: homePath))
+                }
+            }
         }
         if inTrash {
             select(.location(FavoriteLabel.trashPath(homePath: homePath)), subview: separate ? .favorites : nil)
@@ -735,6 +745,7 @@ final class SidebarModel {
     }
 
     private func open(_ path: String, _ request: SidebarOpen) {
+        keepsItsListing(path, onScreen: shapedOnScreen)
         // The folder on screen opened again (read again, or its row clicked) is no folder to wait for.
         opening = TreePaths.same(path, currentPath) ? nil : path
         openFolder(path, request)
@@ -857,11 +868,23 @@ final class SidebarModel {
         // The matches of one typed name are one move: each starts again from the tree as it was before the first, so
         // what an earlier letter's match opened is taken back.
         if moves, let typeaheadStart { tidy = typeaheadStart }
+        // However it was opened, the folder's subfolders stay listed as they were drawn.
+        if moves { keepsItsListing(path, onScreen: previous) }
         let drawnOpen =
             nodes[path]?.expanded == true
             && !isFolded(path, onScreen: previous)
         // The folder on screen shown again, or a tab's first: its way counts as used, with no move.
         if moves { tidy.moved(to: path, ownRowOpen: drawnOpen) } else { tidy.stayed(at: path, ownRowOpen: drawnOpen) }
+    }
+
+    /// A folder about to be the one on screen keeps its subfolders listed as they are drawn now, short or whole:
+    /// opening a folder never changes its own row.
+    private func keepsItsListing(_ path: String, onScreen: String) {
+        guard options.shortensLongFolders, let node = nodes[path], node.expanded, node.loaded else { return }
+        let nodes = nodes
+        tidy.opening(
+            path, children: node.childPaths, onScreen: onScreen, otherPane: otherPanePath, home: homePath,
+            isOpen: { nodes[$0]?.expanded == true })
     }
 
     /// The open folders inside `path`, which a folded row keeps.

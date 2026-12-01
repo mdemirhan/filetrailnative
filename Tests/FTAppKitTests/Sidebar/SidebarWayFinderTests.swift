@@ -13,6 +13,12 @@ private func scrolledSidebar() async -> SidebarViewController {
     let top = "/Volumes/Probe"
     let controller = SidebarViewController()
     controller.view.frame = NSRect(x: 0, y: 0, width: 260, height: 400)
+    // Pinned parents and the button back, which are off at first.
+    var options = FolderTreeOptions.defaults
+    options.pinsParents = true
+    options.showsBackButton = true
+    controller.model.options = options
+    controller.wayFinder.options = options
     var folders: [DiskPath: [TreePaths.Child]] = [:]
     func folder(_ path: String, _ names: [String]) {
         folders[DiskPath(path)] = names.map {

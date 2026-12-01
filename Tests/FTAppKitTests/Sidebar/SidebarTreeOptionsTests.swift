@@ -110,10 +110,35 @@ struct SidebarTreeOptionsTests {
         #expect(rig.model.rootPath == "/")
     }
 
-    @Test @MainActor func aPaneSwitchNeverMovesTheRoot() async {
+    /// A pane switch takes the tree back to where it started for that pane, while the pane's folder is inside it.
+    @Test @MainActor func aPaneSwitchTakesTheTreeBackToThePanesOwnTop() async {
+        let rig = TreeRig()
+        await rig.go(TreeRig.path("src"))
+        // The other pane goes to Applications: the tree starts at the disk.
+        await rig.go("/Applications")
+        #expect(rig.model.rootPath == "/")
+        // Back to the first pane, which had the tree at Home.
+        await rig.model.activePaneChanged(to: TreeRig.path("src"), root: TreeRig.home)
+        await rig.settle()
+        #expect(rig.model.rootPath == TreeRig.home)
+        #expect(rig.model.selected == .filesystem(TreeRig.path("src")))
+        // A top the pane's folder has since left is no top for it.
+        await rig.model.activePaneChanged(to: "/Applications", root: TreeRig.home)
+        await rig.settle()
+        #expect(rig.model.rootPath == "/")
+    }
+
+    /// A pane with no top of its own (a pane never left) keeps the tree where it is when its folder is inside it, and
+    /// starts it where opening the folder would when it is outside.
+    @Test @MainActor func aPaneWithNoTopOfItsOwnMovesTheTreeOnlyForAFolderOutsideIt() async {
         let rig = TreeRig()
         await rig.go("/Applications")
         await rig.model.activePaneChanged(to: TreeRig.path("src"))
+        await rig.settle()
+        #expect(rig.model.rootPath == "/")
+        await rig.go(TreeRig.path("src"), SidebarOpen(origin: .other, rerootTree: true))
+        #expect(rig.model.rootPath == TreeRig.path("src"))
+        await rig.model.activePaneChanged(to: "/Applications")
         await rig.settle()
         #expect(rig.model.rootPath == "/")
     }
@@ -323,16 +348,37 @@ struct SidebarTreeOptionsTests {
         #expect(shown == (8...12).map { "fs:\(TreeRig.path("big/\(TreeRig.long[$0 - 1])"))" })
     }
 
-    /// A long folder clicked lists everything at once, as the folder on screen does, not after the pane has read it:
-    /// no "N more" shows in between.
-    @Test @MainActor func aLongFolderClickedListsEverythingBeforeThePaneHasReadIt() async {
+    /// Opening a long folder drawn short leaves it short, from the click until the pane has read it and after: no
+    /// full list flashes in between (the first click of a double-click that closes it would show one).
+    @Test @MainActor func aLongFolderOpenedWhileShortStaysShort() async {
         let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
         await rig.go(TreeRig.path("big/f10/deep"))
         await rig.go(TreeRig.path("Desktop"))
-        #expect(rig.rows.contains { $0.hasPrefix("more:") })
+        let short = rig.rows
+        #expect(short.contains { $0.hasPrefix("more:") })
         rig.model.selectItem(.filesystem(TreeRig.path("big")))
         #expect(rig.opened.last?.0 == TreeRig.path("big"))
+        #expect(rig.rows == short)
+        await rig.go(TreeRig.path("big"), rig.opened.last?.1 ?? .other)
+        #expect(rig.rows.filter { $0.hasPrefix("more:") } == short.filter { $0.hasPrefix("more:") })
+        // Closed and opened again, while on screen, it lists everything.
+        rig.model.toggleByHand(TreeRig.path("big"))
+        rig.model.toggleByHand(TreeRig.path("big"))
+        await rig.settle()
         #expect(!rig.rows.contains { $0.hasPrefix("more:") })
+    }
+
+    /// A long folder lists everything while it is on screen, if it was drawn whole as it was opened; gone back up to
+    /// from inside it, it was drawn short around the way, and stays so.
+    @Test @MainActor func goingBackUpToALongFolderKeepsItsRun() async {
+        let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
+        await rig.go(TreeRig.path("big"))
+        #expect(!rig.rows.contains { $0.hasPrefix("more:") })
+        await rig.go(TreeRig.path("big/f10"))
+        #expect(rig.rows.contains { $0.hasPrefix("more:") })
+        await rig.go(TreeRig.path("big"))
+        // It was drawn short around f10 as it was opened: it stays so.
+        #expect(rig.rows.contains { $0.hasPrefix("more:") })
     }
 
     @Test @MainActor func moreShowsOnlyItsRunUntilTheFolderIsClosed() async {

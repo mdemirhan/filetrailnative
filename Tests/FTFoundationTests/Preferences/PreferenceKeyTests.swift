@@ -12,7 +12,7 @@ struct PreferenceKeyTests {
                 {"theme": "dark", "accent": "#2cb5a0", "viewMode": "details", "searchViewMode": "list",
                  "sortBy": "modified", "sortDirection": "desc", "foldersFirst": false, "density": "finder",
                  "singleClickExpandTreeItems": true,
-                 "folderTree": {"returnsHome": true, "pinsParents": false},
+                 "folderTree": {"foldsLeftFolders": true, "pinsParents": true},
                  "detailColumns": {"size": false, "modified": false, "permissions": true, "kind": true, "created": true},
                  "detailColumnOrder": ["kind", "size", "modified", "permissions", "created"],
                  "detailColumnWidths": {"name": 360, "size": 120, "modified": 181, "permissions": 160, "kind": 149,

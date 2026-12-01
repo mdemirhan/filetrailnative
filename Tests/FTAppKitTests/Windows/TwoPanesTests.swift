@@ -185,7 +185,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.paneWithKeyboard === left)
         }
 
-        @Test func theTreeFollowsTheActivePaneWithoutMovingItsRoot() async throws {
+        @Test func theTreeFollowsTheActivePaneEachWithItsOwnTop() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, left, right) = try await twoPanes(harness, right: "Beta/Inner")
@@ -199,14 +199,16 @@ extension ExplorerWindowlessTests {
             tab.focusPane(left)
             #expect(await waitUntil { model.selected == .filesystem(real(harness)) })
 
-            // A tree rooted below the other pane's folder stays where it is when that pane becomes active.
+            // A tree rooted below the other pane's folder goes back to that pane's own top when it becomes active,
+            // and back again with the first.
             model.initializeTree(real(harness, "Alpha"))
             await left.navigate(to: real(harness, "Alpha"), cause: .command)
             await settle()
             tab.focusPane(right)
-            await settle()
-            #expect(model.rootPath == real(harness, "Alpha"))
-            #expect(await waitUntil { model.selected == nil })
+            #expect(await waitUntil { model.rootPath == root })
+            #expect(await waitUntil { model.selected == .filesystem(real(harness, "Beta/Inner")) })
+            tab.focusPane(left)
+            #expect(await waitUntil { model.rootPath == real(harness, "Alpha") })
         }
 
         @Test func twoPanesAgainClosesThePaneThatIsntActiveAndBringsItBackWhereItWas() async throws {

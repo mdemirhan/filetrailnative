@@ -61,10 +61,10 @@ extension SidebarViewController {
         Task { await model.folderOpened(path, open) }
     }
 
-    /// Another pane of the tab became the active one (`SidebarModel.activePaneChanged`). Hidden Files is the tab's, so
-    /// the tree's hidden folders stay as they are.
-    func activePaneChanged(to path: String) {
-        Task { await model.activePaneChanged(to: path) }
+    /// Another pane of the tab became the active one (`SidebarModel.activePaneChanged`), with where the tree started
+    /// while it was last active. Hidden Files is the tab's, so the tree's hidden folders stay as they are.
+    func activePaneChanged(to path: String, root: String? = nil) {
+        Task { await model.activePaneChanged(to: path, root: root) }
     }
 
     /// The window opened a folder it can't read, showing why.

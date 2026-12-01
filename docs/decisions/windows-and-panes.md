@@ -9,7 +9,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   Each pane has its own folder, history, view, order, Folders First, filter, search and selection;
   the toolbar, the tree, the Info panel, the Info Row and the commands follow the active pane.
   Panes are side by side only.
-  - **The tab keeps one tree for both panes**: it follows the active pane, marks the folders both panes show, and a pane switch never moves its root. ⌥-click or ⌥Return in it opens a folder in the other pane, which stays inactive.
+  - **The tab keeps one tree for both panes**: it follows the active pane, marks the folders both panes show, and each pane has it start where it had it: a pane switch takes the tree back to where it started for that pane while the pane's folder is inside it, and a new pane starts with the tab's (the owner, 2026-12-02, as the bar under the tree names the active pane's place). ⌥-click or ⌥Return in it opens a folder in the other pane, which stays inactive.
   - **Hidden Files is the tab's, not a pane's.**
     The tree is the tab's and would otherwise change at each pane switch, and hidden items are wanted for what is being done in the tab (a `.git`, a `.env`), as Finder's ⇧⌘. is one setting too.
     Turning it on or off keeps each pane's selection and scroll, but for a hidden item that goes, as after a Refresh.
@@ -195,7 +195,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 
 The plan they were built from, with the reasons for each and what was dropped, is [records/folder-tree.md](../records/folder-tree.md).
 
-- **Six options, each on or off on its own, the app's** (the owner, 2026-12-01): Fold Folders You've Left and Shorten Long Folders (off at first), Pin Parent Folders While Scrolling and Button Back to Your Folder (on), Mark Your Folder on the Scroll Bar (off) and Expand Folders with a Single Click (off, today's setting moved out of Settings).
+- **Six options, each on or off on its own, the app's** (the owner, 2026-12-01): Fold Folders You've Left, Shorten Long Folders, Pin Parent Folders While Scrolling and Button Back to Your Folder, Mark Your Folder on the Scroll Bar and Expand Folders with a Single Click (today's setting moved out of Settings), all off at first (Pin Parent Folders and Button Back were on until the owner turned them off, 2026-12-02).
   Nothing that moves rows by itself is on until it's chosen.
   They are the app's, not a window's or a tab's, as how the app answers a click is the same everywhere; what the tree shows stays the tab's: its root and its open and folded folders, kept as each tab and window is left.
   The options are saved; the open and folded folders aren't kept over a quit.
@@ -215,7 +215,7 @@ The plan they were built from, with the reasons for each and what was dropped, i
   The trail is plain grey text, in a pill only under the pointer, and the chevron is a closed row's: a closed row never has a trail, so the trail is the mark (the owner, 2026-12-02, after a doubled chevron read as "skip ahead" and a pill at rest looked uneven).
 - **A long folder is one of more than 9 subfolders; on the path it shows one unbroken run of two on each side**, stretched for the folders open in it (folded ones too), those shown by hand and the other pane's way, with one "N more" above and one below; one folder left out is shown rather than counted.
   A click on "N more" shows its own folders only, until the folder is closed.
-  The top of the tree, the home folder (the owner, 2026-12-02), the folder on screen and a folder never been in list everything.
+  The top of the tree, the home folder (the owner, 2026-12-02) and a folder never been in list everything; so does the folder on screen, unless it was drawn short as it was opened: opening a folder doesn't change how its subfolders are listed, as it doesn't open or close its row (the owner, 2026-12-02, after the first click of a double-click that closed a long folder listed it whole first).
 - **The row clicked stays under the pointer.** What folds or shortens above it is made up for by scrolling; near the top, where scrolling can't, room is left above the tree, which closes, animated, once the pointer leaves the tree, the tree is scrolled by hand or a key is pressed.
   The room is two rows' height at most (the owner, 2026-12-02): a taller empty band reads as a fault, so past it the row moves.
 - **The button back to your folder is at the tree's right edge**, at most half its width, past where most names end (the owner, 2026-12-02).

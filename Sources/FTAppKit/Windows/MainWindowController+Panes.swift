@@ -103,6 +103,9 @@ extension MainWindowController {
     private func addSecondPane(start: StartupTab, history: (paths: [String], index: Int)?) -> BrowserPane {
         let pane = BrowserPane(tab: start, history: history, folderSizes: folderSizes, startsTheWindow: false)
         pane.tab = self
+        // A pane starts with the tree where the tab has it, until it is active and moves it.
+        let root = treeRootPath
+        pane.treeRootPath = root.isEmpty ? nil : root
         pane.watchID = Self.makeWatchID()
         panes.append(pane)
         install(pane)
@@ -370,7 +373,10 @@ extension MainWindowController {
         pane.search.connect(searchField)
         infoController?.follow(row: pane.content.contentShell.infoRow)
         showInfoRow(animated: false)
-        sidebarController.activePaneChanged(to: pane.shownFolderPath)
+        // The pane left keeps where the tree started for it; the pane now active gets back where it had it.
+        let root = sidebarController.treeRootPath
+        for other in panes where other !== pane { other.treeRootPath = root }
+        sidebarController.activePaneChanged(to: pane.shownFolderPath, root: pane.treeRootPath)
         updateTitle()
         for change: ExplorerWindowChange in [.folder, .history, .view, .search, .selection, .focusedPane] {
             notify(change)

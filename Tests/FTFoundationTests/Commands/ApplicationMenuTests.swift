@@ -100,7 +100,7 @@ struct ApplicationMenuTests {
                 "toggleInfoRow": false, "toggleTwoPanes": false,
                 // The folder tree's options, at their defaults.
                 "toggleTreeFolding": false, "toggleTreeShortening": false,
-                "toggleTreePinnedParents": true, "toggleTreeBackButton": true, "toggleTreeScrollMarks": false,
+                "toggleTreePinnedParents": false, "toggleTreeBackButton": false, "toggleTreeScrollMarks": false,
                 "toggleTreeSingleClickExpand": false,
                 "viewAsPreviewGrid": false, "viewAsPreviewRows": false,
                 "previewCaptionNone": false, "previewCaptionName": true, "previewCaptionDetails": false,

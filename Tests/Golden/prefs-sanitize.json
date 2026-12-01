@@ -14,11 +14,10 @@
           "density": "standard",
           "singleClickExpandTreeItems": false,
           "folderTree": {
-            "returnsHome": false,
             "foldsLeftFolders": false,
             "shortensLongFolders": false,
-            "pinsParents": true,
-            "showsBackButton": true,
+            "pinsParents": false,
+            "showsBackButton": false,
             "marksScrollBar": false
           },
           "detailColumns": {
@@ -277,11 +276,10 @@
           "density": "standard",
           "singleClickExpandTreeItems": false,
           "folderTree": {
-            "returnsHome": false,
             "foldsLeftFolders": false,
             "shortensLongFolders": false,
-            "pinsParents": true,
-            "showsBackButton": true,
+            "pinsParents": false,
+            "showsBackButton": false,
             "marksScrollBar": false
           },
           "detailColumns": {
