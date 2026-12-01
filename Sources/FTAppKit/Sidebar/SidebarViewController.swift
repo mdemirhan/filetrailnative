@@ -550,12 +550,22 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     /// What the options bar shows: the tree's top, named and drawn as in Locations when it is one of them, and the two
     /// options it turns on and off.
     private var optionsBarState: SidebarOptionsBar.State {
-        let root = model.rootPath
+        let root = shownPlace
         let place = model.locations.first { TreePaths.same($0.path, root) }
         return SidebarOptionsBar.State(
             rootTitle: place?.label ?? (root.isEmpty ? "" : rootName(root)),
             rootSymbol: place.map { SidebarIcons.locationSymbolName(for: $0.icon, path: $0.path) } ?? "folder",
             folds: model.options.foldsLeftFolders, shortens: model.options.shortensLongFolders)
+    }
+
+    /// What the bar names: the tree's top, or the Trash while the folder on screen is in it, as the tree, which
+    /// doesn't show the Trash, stays where it was.
+    private var shownPlace: String {
+        let home = model.homePath
+        if !home.isEmpty, Paths.isInsideTrash(model.currentPath, homePath: home) {
+            return FavoriteLabel.trashPath(homePath: home)
+        }
+        return model.rootPath
     }
 
     private func rootName(_ path: String) -> String {
@@ -577,14 +587,14 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         }
         let places = model.locations
         if !root.isEmpty, !places.contains(where: { TreePaths.same($0.path, root) }) {
-            menu.addItem(item(rootName(root), symbol: "folder", on: true) {})
+            menu.addItem(item(rootName(root), symbol: "folder", on: TreePaths.same(root, shownPlace)) {})
             menu.addItem(.separator())
         }
         for place in places {
             menu.addItem(
                 item(
                     place.label, symbol: SidebarIcons.locationSymbolName(for: place.icon, path: place.path),
-                    on: TreePaths.same(place.path, root)
+                    on: TreePaths.same(place.path, shownPlace)
                 ) { [weak self] in self?.model.selectItem(.location(place.path)) })
         }
         // The folder on screen as the top: none in the Trash, which the tree doesn't show, or with no folder on screen.

@@ -40,6 +40,25 @@ private func scrolledSidebar() async -> SidebarViewController {
 }
 
 struct SidebarWayFinderTests {
+    /// The bar under the tree names the Trash while it is on screen, though the tree stays where it was, and the
+    /// tree's top again once the Trash is left.
+    @Test @MainActor func theBarNamesTheTrashWhileItIsOnScreen() async {
+        let controller = SidebarViewController()
+        controller.view.frame = NSRect(x: 0, y: 0, width: 260, height: 400)
+        controller.model.homePath = "/Users/demo"
+        controller.model.readChildren = { _, _ in [] }
+        controller.model.hasHiddenFlag = { _ in false }
+        await controller.model.folderOpened("/Users/demo/Documents", .other)
+        #expect(controller.optionsBar.rootButton.title == "demo")
+        await controller.model.folderOpened(
+            "/Users/demo/.Trash", SidebarOpen(origin: .location(.location("/Users/demo/.Trash"))))
+        #expect(controller.model.rootPath == "/Users/demo")
+        #expect(controller.optionsBar.rootButton.title == "Trash")
+        #expect(controller.optionsBar.rootButton.symbol == "trash")
+        await controller.model.folderOpened("/Users/demo/Documents", .other)
+        #expect(controller.optionsBar.rootButton.title == "demo")
+    }
+
     @Test @MainActor func aWheelOverThePinnedParentsScrollsTheTree() async throws {
         let controller = await scrolledSidebar()
         let tree = controller.tree

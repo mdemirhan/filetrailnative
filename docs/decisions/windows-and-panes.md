@@ -204,6 +204,7 @@ The plan they were built from, with the reasons for each and what was dropped, i
   Another favorite in Home leaves the root where it is: rooting the tree at Home for each would be Return to Home again, for favorites.
 - **They are in an options bar at the sidebar's foot, View ▸ Folder Tree, and a toolbar item**, Folder Tree Options, in Customize Toolbar only (the owner, 2026-12-02).
   The bar is the status bar's height, its line one with the status bar's across the window.
+  It names the tree's top, or the Trash while the folder on screen is in it: the tree, which doesn't show the Trash, stays where it was (the owner, 2026-12-02).
   It holds the root as a pop-up of the places in Locations, each opened as a click on its row there opens it, and Use "…" as Tree Root; Fold Folders You've Left and Shorten Long Folders as buttons, the two turned on and off most; and the button of the options panel, which has all of them.
 - **A root change keeps the tree's open folders**, so Home comes back as it was left after a trip to the disk; a branch kept while the tree was elsewhere is read again when it comes back.
   Go ▸ Home with the tree already at Home keeps them too: it no longer closes every folder.
