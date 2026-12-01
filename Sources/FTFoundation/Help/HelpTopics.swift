@@ -51,7 +51,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Fold Folders You’ve Left",
                             description:
-                                "An open folder you haven’t been in for two moves (two folders opened elsewhere) folds into one row. Going through the tree with the arrow keys, {pageUp} and {pageDown} or {goEnclosingFolder} isn’t a move: nothing folds while you go up and down it. Folded isn’t closed: open the row and every folder that was open inside it comes back. The grey trail after its name, such as › infra › k8s, is where you last were inside it; click it to go straight there. Opening a folder never opens or closes its own row: only its arrow, a double-click or → does, and a folded row keeps its trail when you open its folder. Folders above the one you are in, and the other pane’s, never fold."
+                                "An open folder you haven’t been in for two moves (two folders opened elsewhere) folds into one row. Going through the tree with the arrow keys, {pageUp} and {pageDown} or {goEnclosingFolder} isn’t a move: nothing folds while you go up and down it. Folded isn’t closed: open the row and every folder that was open inside it comes back. The grey trail after its name, such as › infra › k8s, is where you last were inside it; click it, or press {openSelectedItem} on the row, to go straight there. Opening a folder never opens or closes its own row: only its arrow, a double-click or → does, and a folded row keeps its trail when you open its folder. Folders above the one you are in, and the other pane’s, never fold."
                         ),
                         HelpRow(
                             label: "Shorten Long Folders",

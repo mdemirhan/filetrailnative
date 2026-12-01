@@ -193,7 +193,7 @@ public enum SidebarKeyboard {
     /// The first row whose label starts with what was typed, case aside, a plain letter standing for its accented
     /// forms (`NameMatcher`). In the separate
     /// layout's Favorites list the candidates are the favorites and the open Locations; otherwise the visible tree
-    /// rows, headings included (a prefix whose first match is a heading selects nothing), looked through from the row
+    /// rows but the Favorites and Locations headings and "N more", as the arrows pass them by, looked through from the row
     /// after the selected one down and on round from the top: a folder near where you are is found before one of the
     /// same name elsewhere in the tree, and the same letter typed again goes on to the next. A name typed further
     /// stays on its row while it still matches. Nil when none matches.
@@ -207,7 +207,7 @@ public enum SidebarKeyboard {
         let after = JSString.trimmed(query).count <= 1 ? 1 : 0
         let start = context.selected.flatMap { ids.firstIndex(of: $0) }.map { ($0 + after) % max(1, ids.count) } ?? 0
         return (ids[start...] + ids[..<start]).first { id in
-            !id.isMore && matcher.isPrefix(of: context.presentation.items[id]?.label ?? "")
+            !id.isMore && !id.isHeading && matcher.isPrefix(of: context.presentation.items[id]?.label ?? "")
         }
     }
 

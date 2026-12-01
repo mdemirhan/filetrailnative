@@ -27,9 +27,9 @@ public struct TreeTidy: Equatable, Sendable {
     /// stay short while on screen, until closed. Otherwise the folder on screen lists everything.
     private var keptShort: Set<DiskPath> = []
     /// Each long folder's run: the stretch of its folders it shows while the way goes through it, by its first and
-    /// last folder. Made around the way in when the way enters the folder, kept while the way moves among the folders
-    /// shown, and made again around the way when it goes to one they don't show (`enterRuns`): the rows don't slide
-    /// under the pointer or the selection as the way moves among them.
+    /// last folder. Made around the way, two on each side, as the way goes to a folder in it; kept while the keyboard
+    /// steps among the folders shown, so the rows don't slide under the selection and "N more" can be reached
+    /// (`enterRuns`).
     private var runs: [DiskPath: Run] = [:]
 
     /// The first and last folder of a long folder's run.
@@ -50,10 +50,12 @@ public struct TreeTidy: Equatable, Sendable {
     }
 
     /// The way now goes to `path`: each long folder on it (`children` gives a folder's subfolders, nil for one not
-    /// listed) keeps its run while the folder the way goes through is among the folders it shows, the run taking that
-    /// folder in; for any other, the run is made again, two on each side of it.
+    /// listed) has its run made again, two on each side of the folder the way goes through, as a click shows the
+    /// folders around it. A step of the keyboard (`keyStep`) keeps the run instead while that folder is among those
+    /// shown, the run taking it in.
     public mutating func enterRuns(
-        toward path: String, children: (String) -> [String]?, otherPane: String?, isOpen: (String) -> Bool
+        toward path: String, keyStep: Bool, children: (String) -> [String]?, otherPane: String?,
+        isOpen: (String) -> Bool
     ) {
         for folder in Self.ancestors(of: path) {
             guard let folders = children(folder), folders.count > Self.longFolderLimit,
@@ -65,7 +67,7 @@ public struct TreeTidy: Equatable, Sendable {
                 folders.firstIndex { TreePaths.isWithinRoot(inside, $0) }
             }
             let kept = run(of: folder, children: folders) ?? last.map { window(around: $0, count: folders.count) }
-            if let kept,
+            if keyStep, let kept,
                 shownRange(children: folders, base: kept, through: nil, otherPane: otherPane, isOpen: isOpen)
                     .contains(way)
             {
@@ -143,15 +145,16 @@ public struct TreeTidy: Equatable, Sendable {
     }
 
     /// `path` is being opened while its subfolders, `children`, are drawn short (`rows` with `onScreen` the folder on
-    /// screen before it): they stay so. One drawn whole stays whole.
+    /// screen before it): they stay so. One drawn whole stays whole, and so does one not drawn at all (`drawn` false:
+    /// its row folded, which shows none of its subfolders), so unfolding it lists everything.
     public mutating func opening(
-        _ path: String, children: [String], onScreen: String, otherPane: String?, home: String,
+        _ path: String, drawn: Bool, children: [String], onScreen: String, otherPane: String?, home: String,
         isOpen: (String) -> Bool
     ) {
         guard !TreePaths.same(path, onScreen) else { return }
         let shown = rows(
             of: path, children: children, onScreen: onScreen, otherPane: otherPane, home: home, isOpen: isOpen)
-        if shown.contains(where: { if case .more = $0 { true } else { false } }) {
+        if drawn, shown.contains(where: { if case .more = $0 { true } else { false } }) {
             keptShort.insert(DiskPath(path))
         } else {
             keptShort.remove(DiskPath(path))

@@ -439,12 +439,46 @@ struct SidebarTreeOptionsTests {
         #expect(rig.model.selected == .filesystem(TreeRig.path("big/f01")))
         #expect(!rig.rows.contains("more:0:\(TreeRig.path("big"))"))
         #expect(rig.rows.contains("fs:\(TreeRig.path("big/f02"))"))
-        // ← from "N more" goes to its folder.
+        // ← from "N more" goes to its folder. A click on f12 shows the two folders on each side of it; the keys then
+        // step past them to the "N more" below.
         await rig.select(.filesystem(TreeRig.path("big/f12")))
-        await press(rig, .down)
+        for _ in 0..<3 { await press(rig, .down) }
         #expect(rig.model.selected?.isMore == true)
         await press(rig, .left)
         #expect(rig.model.selected == .filesystem(TreeRig.path("big")))
+    }
+
+    /// A click on a folder near the edge of a long folder's run shows the folders around it: the run is made again
+    /// around it, two on each side, as clicking has always done.
+    @Test @MainActor func aClickShowsTheFoldersAroundTheFolderClicked() async {
+        let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
+        await rig.go(TreeRig.path("big/f10/deep"))
+        await rig.select(.filesystem(TreeRig.path("big/f12")))
+        let shown = rig.rows.filter { $0.hasPrefix("fs:\(TreeRig.path("big"))/") && !$0.contains("deep") }
+        #expect(shown == (10...14).map { "fs:\(TreeRig.path("big/\(TreeRig.long[$0 - 1])"))" })
+    }
+
+    /// A long folder that folded, opened again by a double-click (the first click opens it, the second unfolds it),
+    /// lists everything: its folded row drew none of its subfolders, so nothing keeps it short.
+    @Test @MainActor func aLongFolderUnfoldedByADoubleClickListsEverything() async {
+        let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true, shortensLongFolders: true))
+        // Library opened by a double-click, then one of its folders: it shortens around it.
+        await rig.select(.filesystem(TreeRig.path("big")))
+        rig.model.toggleByHand(TreeRig.path("big"))
+        await rig.settle()
+        await rig.select(.filesystem(TreeRig.path("big/f10")))
+        #expect(rig.rows.contains { $0.hasPrefix("more:") })
+        // Two other folders: it folds.
+        await rig.select(.filesystem(TreeRig.path("Desktop")))
+        await rig.select(.filesystem(TreeRig.path("Documents")))
+        #expect(rig.item(TreeRig.path("big"))?.folded == true)
+        // The double-click: the first click opens it, the second unfolds it.
+        await rig.select(.filesystem(TreeRig.path("big")))
+        rig.model.toggleByHand(TreeRig.path("big"))
+        await rig.settle()
+        #expect(rig.item(TreeRig.path("big"))?.folded == false)
+        #expect(!rig.rows.contains { $0.hasPrefix("more:") })
+        #expect(rig.rows.filter { $0.hasPrefix("fs:\(TreeRig.path("big"))/") }.count == TreeRig.long.count)
     }
 
     /// The everyday way into a long folder: it is opened, so it lists everything, then one of its folders is opened,

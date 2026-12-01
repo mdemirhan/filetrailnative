@@ -583,11 +583,14 @@ final class SidebarModel {
         // The Trash, and any folder in it, leaves the tree as it is, however it was gone to: it is not a folder the tree
         // shows. It is the Trash's row that is selected there.
         let inTrash = Paths.isInsideTrash(path, homePath: homePath)
-        let syncsTree = request.origin != .alias && (!inTrash || request.rerootTree)
+        // A favorite or a place in Locations reached by a step of the keyboard opens and leaves the tree where it is:
+        // walking past Macintosh HD doesn't root the tree at the disk. A click roots it as before.
+        let stepToShortcut = request.isArrowStep && (request.origin.isFavorite || request.origin.isLocation)
+        let syncsTree = request.origin != .alias && (!inTrash || request.rerootTree) && !stepToShortcut
         noteMove(to: path, from: previous, isArrowStep: request.isArrowStep)
         if request.rerootTree { initializeTree(path) }
         var reveal = path
-        if isLocation, !inTrash {
+        if isLocation, !inTrash, !stepToShortcut {
             let top = TreePaths.resolveRootPath(for: path, homePath: homePath)
             if !TreePaths.same(top, rootPath) { initializeTree(top) }
             if !includeHidden, TreePaths.hasHiddenSegment(path, withinRoot: top) { reveal = top }
@@ -759,7 +762,7 @@ final class SidebarModel {
     }
 
     private func open(_ path: String, _ request: SidebarOpen) {
-        enterRuns(toward: path)
+        enterRuns(toward: path, keyStep: request.isArrowStep)
         keepsItsListing(path, onScreen: shapedOnScreen)
         // The folder on screen opened again (read again, or its row clicked) is no folder to wait for.
         opening = TreePaths.same(path, currentPath) ? nil : path
@@ -883,8 +886,8 @@ final class SidebarModel {
         // The matches of one typed name are one move: each starts again from the tree as it was before the first, so
         // what an earlier letter's match opened is taken back.
         if moves, let typeaheadStart { tidy = typeaheadStart }
-        // The long folders on the way keep their runs while the way stays among their folders.
-        enterRuns(toward: path)
+        // The long folders on the way show the folders around it, or, for a step of the keyboard, keep their runs.
+        enterRuns(toward: path, keyStep: isArrowStep)
 
         // However it was opened, the folder's subfolders stay listed as they were drawn.
         if moves { keepsItsListing(path, onScreen: previous) }
@@ -900,13 +903,13 @@ final class SidebarModel {
         }
     }
 
-    /// The way goes to `path`: the long folders on it keep their runs, or have them made again around it
-    /// (`TreeTidy.enterRuns`).
-    private func enterRuns(toward path: String) {
+    /// The way goes to `path`: the long folders on it have their runs made again around it, or, for a step of the
+    /// keyboard (`keyStep`), keep them (`TreeTidy.enterRuns`).
+    private func enterRuns(toward path: String, keyStep: Bool) {
         guard !path.isEmpty else { return }
         let nodes = nodes
         tidy.enterRuns(
-            toward: path, children: { nodes[$0].flatMap { $0.loaded ? $0.childPaths : nil } },
+            toward: path, keyStep: keyStep, children: { nodes[$0].flatMap { $0.loaded ? $0.childPaths : nil } },
             otherPane: otherPanePath, isOpen: { nodes[$0]?.expanded == true })
     }
 
@@ -915,9 +918,10 @@ final class SidebarModel {
     private func keepsItsListing(_ path: String, onScreen: String) {
         guard options.shortensLongFolders, let node = nodes[path], node.expanded, node.loaded else { return }
         let nodes = nodes
+        // A folded row draws none of its subfolders: it isn't drawn short, so unfolded it lists everything.
         tidy.opening(
-            path, children: node.childPaths, onScreen: onScreen, otherPane: otherPanePath, home: homePath,
-            isOpen: { nodes[$0]?.expanded == true })
+            path, drawn: !isFolded(path, onScreen: onScreen), children: node.childPaths, onScreen: onScreen,
+            otherPane: otherPanePath, home: homePath, isOpen: { nodes[$0]?.expanded == true })
     }
 
     /// The open folders inside `path`, which a folded row keeps.
@@ -1027,6 +1031,19 @@ final class SidebarModel {
         // Return on "N more" goes on to the first folder it showed, as → does: a step of the walk.
         if case .showMore = action { return perform(action, isArrowStep: true) }
         return perform(action)
+    }
+
+    /// ⌘↓ with the tree focused: a folded row with a trail goes where the trail goes, as a click on the trail does;
+    /// any other row as Return.
+    func openSelectedItem() -> Bool {
+        if let selected, let path = selected.filesystemPath, let item = treePresentation.items[selected], item.folded,
+            item.trail != nil
+        {
+            clearTypeahead()
+            openTrail(of: path)
+            return true
+        }
+        return openSelected()
     }
 
     /// The Open command with the tree focused: a folder's row opens the folder and

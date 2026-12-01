@@ -199,9 +199,9 @@ struct SidebarKeyboardTests {
             favoriteList: [(id: .favorite("/Users/demo/Cafe\u{301}"), label: "Cafe\u{301}")],
             presentation: integrated.presentation, nodes: nodes, rootPath: Self.home)
         #expect(SidebarKeyboard.typeaheadMatch("caf\u{E9}", cafe) == .favorite("/Users/demo/Cafe\u{301}"))
-        // A heading is a candidate by its label: it is found, and selecting it does nothing.
-        #expect(SidebarKeyboard.typeaheadMatch("fav", integrated) == .favoritesRoot)
-        #expect(SidebarKeyboard.typeaheadMatch("loc", integrated) == .locationsRoot)
+        // A heading is no candidate, as the arrows pass it by: typing its name finds nothing it would stop on.
+        #expect(SidebarKeyboard.typeaheadMatch("fav", integrated) == nil)
+        #expect(SidebarKeyboard.typeaheadMatch("loc", integrated) == nil)
         // Nothing typed: nothing.
         #expect(SidebarKeyboard.typeaheadMatch("  ", integrated) == nil)
         // The favorites list: favorites, then open locations, by label.

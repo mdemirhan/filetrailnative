@@ -204,9 +204,9 @@ struct TreeTidyTests {
     }
 
     /// Has the way go to `relative` (in `big`, whose folders are `children`), as a move does.
-    private static func enter(_ tidy: inout TreeTidy, _ relative: String) {
+    private static func enter(_ tidy: inout TreeTidy, _ relative: String, keyStep: Bool = true) {
         tidy.enterRuns(
-            toward: path(relative), children: { $0 == path("big") ? children : nil }, otherPane: nil,
+            toward: path(relative), keyStep: keyStep, children: { $0 == path("big") ? children : nil }, otherPane: nil,
             isOpen: { _ in false })
     }
 
@@ -217,7 +217,7 @@ struct TreeTidyTests {
                 ? [.more(count: children.count - 1 - range.upperBound, first: range.upperBound + 1)] : [])
     }
 
-    /// A long folder's run is made around the way in, and stays while the way moves among the folders it shows.
+    /// A long folder's run is made around the way in, and stays while the keyboard steps among the folders it shows.
     @Test func aRunStaysWhileTheWayMovesAmongItsFolders() {
         var tidy = TreeTidy()
         Self.enter(&tidy, "big/f10")
@@ -226,6 +226,14 @@ struct TreeTidyTests {
             Self.enter(&tidy, "big/\(name)")
             #expect(Self.rows(tidy, onScreen: Self.path("big/\(name)")) == Self.run(7...11), "\(name)")
         }
+    }
+
+    /// A click (not a step of the keyboard) shows the folders around the folder clicked: the run is made again.
+    @Test func aClickMakesTheRunAgainAroundTheFolder() {
+        var tidy = TreeTidy()
+        Self.enter(&tidy, "big/f10")
+        Self.enter(&tidy, "big/f12", keyStep: false)
+        #expect(Self.rows(tidy, onScreen: Self.path("big/f12")) == Self.run(9...13))
     }
 
     /// The way to a folder the run doesn't show makes the run again around it; one shown by "N more" joins the run.

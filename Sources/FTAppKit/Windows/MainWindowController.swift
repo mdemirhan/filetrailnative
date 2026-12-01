@@ -1317,7 +1317,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             let selected = content.selectedEntries
             guard !selected.isEmpty else { return false }
             open(selected)
-        case .tree: _ = sidebar.openSelection()
+        case .tree: _ = sidebar.openSelectedItem()
         case nil: return false
         }
         return true

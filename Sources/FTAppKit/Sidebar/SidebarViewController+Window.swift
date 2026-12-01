@@ -121,10 +121,16 @@ extension SidebarViewController {
         return currentPath.isEmpty ? nil : currentPath
     }
 
-    /// Opens the selected row again (Return, ⌘↓).
+    /// Opens the selected row again (Return).
     @discardableResult
     func openSelection() -> Bool {
         model.openSelected()
+    }
+
+    /// ⌘↓: as Return, but a folded row with a trail goes where the trail goes.
+    @discardableResult
+    func openSelectedItem() -> Bool {
+        model.openSelectedItem()
     }
 
     /// File ▸ Open, ⌘O and the toolbar's Open.
