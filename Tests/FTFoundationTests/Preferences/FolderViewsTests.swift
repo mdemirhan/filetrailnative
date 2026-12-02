@@ -297,6 +297,16 @@ struct FolderViewsTests {
             each.previewSizes == PreviewSizes(both: DensitySizes(standard: range.upperBound, finder: range.lowerBound)))
     }
 
+    // A preview view kept without its captions, or with captions that can't be read, starts with that layout's own:
+    // Rows' none, Grid's the name.
+    @Test func aPreviewViewKeptWithoutItsCaptionsHasItsLayoutsOwn() throws {
+        let saved = #"{"previewGrid":{},"previewRows":{"look":"unreadable"}}"#
+        let keeps = try JSONDecoder().decode(ViewSizesKeeps.self, from: Data(saved.utf8))
+        #expect(keeps.previewGrid?.look == PreviewLooks.defaults.grid)
+        #expect(keeps.previewRows?.look == PreviewLooks.defaults.rows)
+        #expect(PreviewLooks.defaults.rows != PreviewLooks.defaults.grid)
+    }
+
     // A folder's view saved with one Previews size starts both layouts at it; one saved with each layout's keeps each.
     @Test func aFolderViewKeepsEachLayoutsPreviewsSize() throws {
         let saved = """

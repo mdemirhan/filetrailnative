@@ -276,7 +276,7 @@ public struct PreviewViewKeeps: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             sizes: ViewSizeKind.read(.previews(layout), from: container, .sizes) ?? .previewSizeDefaults(layout),
-            look: (try? container.decode(PreviewLook.self, forKey: .look)) ?? PreviewLooks.defaults.grid,
+            look: (try? container.decode(PreviewLook.self, forKey: .look)) ?? PreviewLooks.defaults[layout],
             sidecars: (try? container.decode(SidecarMode.self, forKey: .sidecars)) ?? .files)
     }
 
