@@ -299,7 +299,8 @@ final class SidebarItemCell: NSTableCellView {
         trail.font = ChromeColors.font(size: layout.noteFontSize)
         trail.color = selectedFocused ? onSelection.withAlphaComponent(0.8) : ChromeColors.color(palette.textSecondary)
         trail.hoverColor = selectedFocused ? onSelection : ChromeColors.color(accent.solid)
-        if item.folded {
+        // A folded row with no trail is drawn as a closed one, and is told as one.
+        if item.folded, item.trail != nil {
             chevron.toolTip = "Unfold: bring back the folders that were open here"
             chevron.setAccessibilityLabel("Unfold Folder")
             box.toolTip = "\(item.path ?? item.label)\nFolded: unfold it to bring back the folders that were open in it"

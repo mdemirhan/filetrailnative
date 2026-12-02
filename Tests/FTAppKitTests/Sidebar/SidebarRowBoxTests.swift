@@ -36,6 +36,32 @@ import Testing
         #expect(layer.needsDisplay())
     }
 
+    /// A folded row with a trail is told as folded; one with none, drawn as a closed row, is told as one.
+    @Test func aFoldedRowWithNoTrailIsToldAsAClosedRow() {
+        func chevronTip(_ cell: SidebarItemCell) -> String? {
+            cell.box.subviews.first { $0.accessibilityIdentifier() == "sidebar.row.chevron" }?.toolTip
+        }
+        func cell(trail: [String]?) -> SidebarItemCell {
+            var item = TreePresentationItem(
+                id: .filesystem("/x"), kind: .filesystem, label: "Row", depth: 1, path: "/x", parentID: nil,
+                expanded: false, canExpand: true)
+            item.folded = true
+            item.trail = trail
+            let state = SidebarRowState(
+                item: item, subview: .tree, selection: .none, menuTarget: false, drop: nil, ejecting: false,
+                dragging: false, dropLine: nil, showsLoading: false, density: .standard, hasDisclosure: true)
+            let cell = SidebarItemCell(frame: NSRect(x: 0, y: 0, width: 240, height: 26))
+            cell.configure(state, width: 240)
+            return cell
+        }
+        let withTrail = cell(trail: ["a", "b"])
+        #expect(chevronTip(withTrail) == "Unfold: bring back the folders that were open here")
+        #expect(withTrail.box.toolTip?.contains("Folded") == true)
+        let noTrail = cell(trail: nil)
+        #expect(chevronTip(noTrail) == "Expand Folder")
+        #expect(noTrail.box.toolTip == "/x")
+    }
+
     @Test func aHiddenFoldersIconIsFadedAndItsNameIsNot() {
         func cell(hidden: Bool) -> SidebarItemCell {
             let item = TreePresentationItem(
