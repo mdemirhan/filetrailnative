@@ -1168,6 +1168,18 @@ private enum ClashCase {
         #expect(skipped.items.map(outcome) == ["skippedTaken:Trip_1.ARW", "skippedTaken:Trip_1.JPG"])
     }
 
+    // An item skipped keeps its old name, the new name both pictures gave the sidecar they share: both are skipped
+    // along the chain, not only the last to ask for it, so the sidecar isn't left behind by the other.
+    @Test func aSkipAlongTheChainSkipsBothPicturesOfASharedSidecar() {
+        let doubled = BatchRenameSettings(find: "^(.)", replaceWith: "$1$1", useRegex: true, onConflict: .skip)
+        let items = [
+            picture("A1.ARW", ["A1.xmp"]), picture("A1.JPG", ["A1.xmp"]), picture("AA1.xmp", []),
+        ]
+        let made = plan(doubled, items, others: ["AAA1.xmp"])
+        #expect(
+            made.items.map(outcome) == ["skippedTaken:AA1.ARW", "skippedTaken:AA1.JPG", "skippedTaken:AAA1.xmp"])
+    }
+
     // Two pictures given different names give their shared sidecar two: the second's is no name the first gave it.
     @Test func aSharedSidecarGivenTwoNamesIsAskedForTwice() {
         let items = [picture("IMG_1.ARW", ["IMG_1.xmp"]), picture("IMG_1.JPG", ["IMG_1.xmp"])]

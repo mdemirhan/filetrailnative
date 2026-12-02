@@ -64,8 +64,9 @@ extension BatchRename {
             // The number to try first for each name wanted more than once: names are only ever added to `taken`,
             // so the numbers below the last one given stay taken.
             var nextNumber: [NameKeys.Exact: Int] = [:]
-            // The names given to items of the batch so far, and the item given each.
-            var given: [NameKeys.Exact: Int] = [:]
+            // The names given to items of the batch so far, and the items given each: one, or the pictures that gave
+            // the sidecar they share that name.
+            var given: [NameKeys.Exact: [Int]] = [:]
             // The sidecar, by its old name, each name given to a sidecar so far was given for.
             var givenSidecar: [NameKeys.Exact: NameKeys.Exact] = [:]
             // Whether the name at `place` among `item`'s new names (`names`) is taken: a name given already to the
@@ -83,7 +84,7 @@ extension BatchRename {
             func give(_ item: BatchRenameItem, _ name: String, to index: Int) {
                 for (place, name) in newNames(item, name, caseSensitive: caseSensitive).map(key).enumerated() {
                     taken.insert(name)
-                    given[name] = index
+                    given[name, default: []].append(index)
                     if place > 0 { givenSidecar[name] = key(item.sidecars[place - 1]) }
                 }
             }
@@ -149,18 +150,21 @@ extension BatchRename {
                     if skip { skipped.append(index) }
                 }
             }
-            // An item skipped for a clash keeps its old name, so the item given that name finds it taken and is
-            // skipped too, keeping its own old name in turn, and so on along the chain. Nothing else changes: the
-            // other items' names stay free. A picture skipped keeps its sidecars' old names too.
+            // An item skipped for a clash keeps its old name, so the items given that name find it taken and are
+            // skipped too, keeping their own old names in turn, and so on along the chain. Nothing else changes: the
+            // other items' names stay free. A picture skipped keeps its sidecars' old names too, and the pictures that
+            // gave a sidecar they share the name kept are skipped together, so neither goes without it.
             var leftInChain = Set(skipped)
             while let next = skipped.popLast() {
                 for old in oldNames(input.items[next]) {
-                    guard let holder = given[key(old)], holder != next, leftInChain.insert(holder).inserted,
-                        case .renamed(let name, let segments, _, _) = proposed.names[holder]
-                    else { continue }
-                    plan[holder] = .problem(
-                        proposedName: name, segments: segments, problem: .skippedTaken(byItemInBatch: false))
-                    skipped.append(holder)
+                    for holder in given[key(old)] ?? [] {
+                        guard holder != next, leftInChain.insert(holder).inserted,
+                            case .renamed(let name, let segments, _, _) = proposed.names[holder]
+                        else { continue }
+                        plan[holder] = .problem(
+                            proposedName: name, segments: segments, problem: .skippedTaken(byItemInBatch: false))
+                        skipped.append(holder)
+                    }
                 }
             }
         }
