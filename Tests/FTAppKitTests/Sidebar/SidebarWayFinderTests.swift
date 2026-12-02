@@ -55,6 +55,22 @@ struct SidebarWayFinderTests {
         #expect(controller.tree.coveredTop(more) > 0)
     }
 
+    /// In a short sidebar, the button back brings the folder on screen below the parents pinned over it, in the middle
+    /// of what they leave in view, not under them.
+    @Test @MainActor func theButtonBackBringsTheFolderBelowThePinnedParents() async throws {
+        let controller = await scrolledSidebar()
+        controller.view.frame.size.height = 220
+        controller.view.layoutSubtreeIfNeeded()
+        let tree = controller.tree
+        let index = try #require(tree.index(ofItem: .filesystem("/Volumes/Probe/a/b/n01")))
+        let covered = tree.coveredTop(index)
+        #expect(covered > tree.visibleHeight / 2)
+        tree.scrollTop = try #require(controller.wayFinder.backTop)
+        let offset = try #require(tree.offsetInView(ofItem: .filesystem("/Volumes/Probe/a/b/n01")))
+        #expect(offset >= covered)
+        #expect(offset + Double(tree.frame(ofRow: index).height) <= tree.visibleHeight)
+    }
+
     /// Page Down in the tree is a step of the keyboard, as an arrow's: nothing folds for it.
     @Test @MainActor func aPageOfRowsFoldsNothing() async throws {
         let controller = await scrolledSidebar()

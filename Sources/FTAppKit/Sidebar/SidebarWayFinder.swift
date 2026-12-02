@@ -119,11 +119,19 @@ final class SidebarWayFinder {
         back.isHidden = false
     }
 
-    /// The folder on screen scrolled to the middle of the tree.
+    /// The folder on screen scrolled to the middle of the tree, of what the pinned parents leave in view.
     private func bringBack() {
-        guard let list, let currentRow, let index = list.index(ofItem: currentRow) else { return }
+        guard let list, let top = backTop else { return }
+        list.scrollTop(to: top, animated: true)
+    }
+
+    /// Where the button back scrolls the tree: the folder on screen's row in the middle of what the parents pinned
+    /// over it leave in view.
+    var backTop: Double? {
+        guard let list, let currentRow, let index = list.index(ofItem: currentRow) else { return nil }
         let rect = list.frame(ofRow: index)
-        list.scrollTop(to: Double(rect.midY) - list.visibleHeight / 2, animated: true)
+        let covered = min(list.coveredTop(index), list.visibleHeight)
+        return Double(rect.midY) - (covered + list.visibleHeight) / 2
     }
 }
 
