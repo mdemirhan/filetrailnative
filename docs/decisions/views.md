@@ -604,7 +604,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       Zoom, place and rotation move together, by the share of each picture, so the same part of two pictures of other sizes shows.
       Esc or C ends it, the select alone again and selected; another file shown ends it too.
       The bottom bar tells of the candidate, its pixels, its zoom and its size, and the bar's zoom its zoom, as the bar above names it and shows its tags (2026-12-02; they told of the select's while the bar above named the candidate).
-      Each half's caption is at its top left; where a half is too narrow for it beside the histogram, the histogram goes under it (2026-12-02; they were drawn over each other).
+      Each half's caption is at its top left; where a half is too narrow for it beside the histogram, the histogram goes under it, as it goes under the navigator in any pane too narrow for both (2026-12-02; they were drawn over each other).
       Survey, 2 to 6 pictures side by side, comes later.
     - **Rotate for viewing (R, ⇧R)**: the picture turns on screen only, a quarter at a time, while the viewer shows it; nothing is written, and the next picture opens upright.
     - **HDR as HDR**: a picture with a gain map, and a ProRAW, are made with the light above white they hold and drawn with the display's extra brightness where the display has it (Core Animation's high dynamic range); on another display, and for any other picture, as before.

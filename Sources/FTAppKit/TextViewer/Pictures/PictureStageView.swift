@@ -35,26 +35,43 @@ final class PicturePanel: NSView {
         super.layout()
         imageView.frame = bounds
         info.frame = bounds
-        let size = PictureHistogramView.size
         let margin = Self.margin
         caption.frame = NSRect(
             x: margin, y: margin, width: min(caption.fittingWidth, bounds.width - 2 * margin),
             height: Self.captionHeight)
-        // At the top right; under Compare's caption where a half is too narrow for both side by side.
-        let left = bounds.width - size.width - margin
-        let crowded = !caption.isHidden && caption.frame.maxX + margin > left
-        histogram.frame = NSRect(
-            x: left, y: crowded ? caption.frame.maxY + 8 : margin, width: size.width, height: size.height)
         // Under the caption Compare shows, or where it would be, at the panel's size now.
         if let shown = navigatorShown, !navigator.isHidden, !placeNavigator(shown: shown) { navigator.clear() }
+        placeHistogram()
+    }
+
+    /// The histogram at the top right; where the panel is too narrow for it beside what has the top left, Compare's
+    /// caption and the navigator, under them, so none is drawn over another.
+    private func placeHistogram() {
+        let size = PictureHistogramView.size
+        let margin = Self.margin
+        let left = bounds.width - size.width - margin
+        var top = margin
+        for view in [caption, navigator] as [NSView] where !view.isHidden && view.frame.maxX + margin > left {
+            top = max(top, view.frame.maxY + 8)
+        }
+        let frame = NSRect(x: left, y: top, width: size.width, height: size.height)
+        if histogram.frame != frame { histogram.frame = frame }
+    }
+
+    /// Hides the navigator, the picture fitting the pane again or the tool turned off, and gives the histogram its
+    /// place back.
+    func hideNavigator() {
+        navigator.clear()
+        placeHistogram()
     }
 
     /// Shows the navigator at the top left, under the caption in Compare, over `image`, `shown` points on screen
     /// turned by `rotation`, with `share` of it on screen marked; hidden in a pane too small for it.
     func showNavigator(_ image: CGImage, shown: CGSize, rotation: PictureRotation, share: CGRect) {
         navigatorShown = shown
-        guard placeNavigator(shown: shown) else { return navigator.clear() }
+        guard placeNavigator(shown: shown) else { return hideNavigator() }
         navigator.show(image, rotation: rotation, share: share)
+        placeHistogram()
     }
 
     /// Sizes and places the navigator for a picture `shown` points on screen; false when the pane has no room for it.

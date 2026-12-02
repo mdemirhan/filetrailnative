@@ -162,7 +162,7 @@ final class PictureSlot {
             opening = (fit, scale, middle)
             drawn = nil
             imageView.show(nil, pixelSize: .zero, kept: fit, scale: scale)
-            panel.navigator.clear()
+            panel.hideNavigator()
         }
         panel.histogram.histogram = nil
         guard let path else { return }
@@ -465,7 +465,7 @@ final class PictureSlot {
     /// drawn already, the screen's size one, never one made for it, so a step or a pan costs no decoding; while
     /// it is hidden it holds no picture.
     private func updateNavigator() {
-        guard tools.navigator, let drawn, imageView.isLargerThanPane else { return panel.navigator.clear() }
+        guard tools.navigator, let drawn, imageView.isLargerThanPane else { return panel.hideNavigator() }
         panel.showNavigator(
             drawn.image, shown: imageView.shownSize, rotation: imageView.rotation, share: imageView.visibleShare)
     }
