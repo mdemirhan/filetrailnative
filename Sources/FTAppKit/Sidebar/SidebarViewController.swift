@@ -593,7 +593,8 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         return SidebarOptionsBar.State(
             rootTitle: place?.label ?? (root.isEmpty ? "" : rootName(root)),
             rootSymbol: place.map { SidebarIcons.locationSymbolName(for: $0.icon, path: $0.path) } ?? "folder",
-            folds: model.options.foldsLeftFolders, shortens: model.options.shortensLongFolders)
+            folds: model.options.foldsLeftFolders, shortens: model.options.shortensLongFolders,
+            inTrash: !TreePaths.same(root, model.rootPath))
     }
 
     /// What the bar names: the tree's top, or the Trash while the folder on screen is in it, as the tree, which

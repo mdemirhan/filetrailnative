@@ -155,6 +155,8 @@ final class SidebarOptionsBar: SidebarPlainView {
         var rootSymbol: String
         var folds: Bool
         var shortens: Bool
+        /// The bar names the Trash, the folder on screen being in it: the tree stays where it starts.
+        var inTrash = false
     }
 
     let rootButton = SidebarBarButton()
@@ -199,7 +201,10 @@ final class SidebarOptionsBar: SidebarPlainView {
         let secondary = ChromeColors.color(palette.textSecondary)
         rootButton.title = state.rootTitle
         rootButton.symbol = state.rootSymbol
-        rootButton.toolTip = "The folder tree starts at \u{201C}\(state.rootTitle)\u{201D}"
+        rootButton.toolTip =
+            state.inTrash
+            ? "In the Trash: the folder tree stays where it starts"
+            : "The folder tree starts at \u{201C}\(state.rootTitle)\u{201D}"
         rootButton.setAccessibilityLabel("Tree Root: \(state.rootTitle)")
         rootButton.color = ChromeColors.color(palette.textPrimary)
         foldButton.isOn = state.folds

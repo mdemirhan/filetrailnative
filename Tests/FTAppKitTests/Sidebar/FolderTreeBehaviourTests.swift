@@ -587,8 +587,10 @@ struct FolderTreeBehaviourTests {
         await rig.show("")
         menu = rig.controller.rootMenu()
         #expect(menu.items.first { $0.title.hasPrefix("Use ") }?.isEnabled == false)
+        #expect(rig.controller.optionsBar.rootButton.toolTip == "The folder tree starts at \u{201C}demo\u{201D}")
         await rig.show(".Trash")
         #expect(rig.controller.optionsBar.rootButton.title == "Trash")
+        #expect(rig.controller.optionsBar.rootButton.toolTip == "In the Trash: the folder tree stays where it starts")
         menu = rig.controller.rootMenu()
         #expect(menu.items.first { $0.title.hasPrefix("Use ") }?.isEnabled == false)
     }
