@@ -218,20 +218,31 @@ final class BatchRenameSheetModel {
     }
 
     /// The plan with each picture's sidecars but those `leaving`, whose names the planner then neither gives up nor
-    /// asks for; what held a picture back is told by its place among all its sidecars, as the preview lists them.
+    /// asks for. A sidecar two pictures share is listed under the last of them, and asked for by each, so they take
+    /// one name for it, or one number, together. What held a picture back is told by its place among all its
+    /// sidecars, as the preview lists them, those it shares but another lists after them.
     private func makePlan(_ sheet: Sheet, leaving: Set<DiskPath>) -> BatchRenamePlan {
         let answer = sheet.inspect
         var itemsByPath: [DiskPath: BatchRenameInspection.Item] = [:]
         for item in answer?.items ?? [] { itemsByPath[DiskPath(item.path)] = item }
+        // The shared sidecars each picture has that another lists.
+        var sharing: [DiskPath: [BatchRenameTarget.Sidecar]] = [:]
+        for target in sheet.targets {
+            for sidecar in target.sidecars where !leaving.contains(DiskPath(sidecar.path)) {
+                for other in sidecar.sharedWith { sharing[DiskPath(other), default: []].append(sidecar) }
+            }
+        }
         var kept: [[Int]] = []
         let items = sheet.targets.map { target in
             let inspected = itemsByPath[DiskPath(target.path)]
             let going = target.sidecars.indices.filter { !leaving.contains(DiskPath(target.sidecars[$0].path)) }
-            kept.append(going)
+            let shared = sharing[DiskPath(target.path)] ?? []
+            // The shared ones another lists take places after the picture's own.
+            kept.append(going + shared.indices.map { target.sidecars.count + $0 })
             return BatchRenameItem(
                 path: target.path, name: target.name, isFolder: target.isFolder, createdAt: inspected?.createdAt,
                 modifiedAt: inspected?.modifiedAt, takenAt: inspected?.takenAt,
-                sidecars: going.map { target.sidecars[$0].name })
+                sidecars: going.map { target.sidecars[$0].name } + shared.map(\.name))
         }
         var cannotRename: [DiskPath: String] = [:]
         for item in answer?.items ?? [] {

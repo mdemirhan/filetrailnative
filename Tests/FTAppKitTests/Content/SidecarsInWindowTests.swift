@@ -840,6 +840,32 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // A RAW and its JPEG renamed alike, the new name of the sidecar they share taken: both are numbered, and the
+        // sidecar with them; skipped, both stay as they are with it, and nothing says their names differ.
+        @Test func aSharedSidecarsTakenNameNumbersBothItsPictures() async throws {
+            let window = try await open(extra: ["Trip_0003.xmp"])
+            let sheet = try await renameSheet(window, ["IMG_0003.ARW", "IMG_0003.JPG"])
+            sheet.model.setSettings(BatchRenameSettings(mode: .replace, find: "IMG", replaceWith: "Trip"))
+            let numbered = [
+                "IMG_0003.ARW > Trip_0003 2.ARW", "IMG_0003.JPG > Trip_0003 2.JPG", "  IMG_0003.xmp > Trip_0003 2.xmp",
+            ]
+            #expect(await waitUntil { rows(sheet) == numbered }, "\(rows(sheet))")
+            #expect(sheet.preview.rows[0].note?.text == "A sidecar\u{2019}s new name is taken: a number is added")
+            #expect(sheet.model.sidecarRenameCount == 1)
+            sheet.model.setSettings(
+                BatchRenameSettings(mode: .replace, find: "IMG", replaceWith: "Trip", onConflict: .skip))
+            #expect(await waitUntil { sheet.model.request == nil })
+            let shared = try #require(sheet.preview.rows.last)
+            #expect(shared.oldName == "IMG_0003.xmp")
+            #expect(shared.note?.text != "Left as it is: its pictures get different names")
+            sheet.model.setSettings(BatchRenameSettings(mode: .replace, find: "IMG", replaceWith: "Trip"))
+            #expect(await waitUntil { rows(sheet) == numbered })
+            sheet.renameButton.perform()
+            #expect(await waitUntil { window.exists("Trip_0003 2.xmp") && window.exists("Trip_0003 2.ARW") })
+            #expect(window.exists("Trip_0003 2.JPG") && !window.exists("IMG_0003.xmp"))
+            await window.close()
+        }
+
         // A sidecar whose name the rename leaves as it is (only its picture's extension changes) shows no change, and
         // isn't asked for or counted; one in the picture's whole name's form changes with it.
         @Test func aSidecarWhoseNameStaysIsNotRenamed() async throws {

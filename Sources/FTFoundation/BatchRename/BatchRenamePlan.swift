@@ -11,7 +11,9 @@ extension BatchRename {
     /// names can be swapped. Items keep their order: the first to ask for a name gets it. A picture's sidecars
     /// (`BatchRenameItem.sidecars`) take its new name with it, so their names are asked for with its own: it is given
     /// a name only where theirs are free too, a number goes to all of them, and one left as it is keeps them as they
-    /// are.
+    /// are. A sidecar two pictures share (a RAW's and its JPEG's `IMG_0138.xmp`) is among the sidecars of each: the name
+    /// one of them gives it is no clash for the other giving it the same, so the two take one name, or one number,
+    /// together.
     public static func planBatchRename(_ input: BatchRenamePlanInput) -> BatchRenamePlan {
         let proposed = proposeNames(settings: input.settings, items: input.items, now: input.now)
         var plan = [BatchRenamePlanItem](repeating: .unchanged, count: input.items.count)
@@ -64,16 +66,36 @@ extension BatchRename {
             var nextNumber: [NameKeys.Exact: Int] = [:]
             // The names given to items of the batch so far, and the item given each.
             var given: [NameKeys.Exact: Int] = [:]
+            // The sidecar, by its old name, each name given to a sidecar so far was given for.
+            var givenSidecar: [NameKeys.Exact: NameKeys.Exact] = [:]
+            // Whether the name at `place` among `item`'s new names (`names`) is taken: a name given already to the
+            // same sidecar, by another picture sharing it, isn't.
+            func isTaken(_ names: [NameKeys.Exact], _ place: Int, of item: BatchRenameItem) -> Bool {
+                let name = names[place]
+                guard taken.contains(name) else { return false }
+                guard place > 0, let sidecar = givenSidecar[name] else { return true }
+                return sidecar != key(item.sidecars[place - 1])
+            }
+            func clashes(_ item: BatchRenameItem, _ name: String) -> Bool {
+                let names = newNames(item, name, caseSensitive: caseSensitive).map(key)
+                return names.indices.contains { isTaken(names, $0, of: item) }
+            }
+            func give(_ item: BatchRenameItem, _ name: String, to index: Int) {
+                for (place, name) in newNames(item, name, caseSensitive: caseSensitive).map(key).enumerated() {
+                    taken.insert(name)
+                    given[name] = index
+                    if place > 0 { givenSidecar[name] = key(item.sidecars[place - 1]) }
+                }
+            }
             // Items skipped for a clash: they keep their old names.
             var skipped: [Int] = []
-            for index in entries {
-                for name in oldNames(input.items[index]) {
-                    if leftAsIs.contains(index) {
-                        taken.insert(key(name))
-                    } else {
-                        taken.remove(key(name))
-                    }
-                }
+            // The old names of the items renamed are given up, and those of the items left as they are stay taken, a
+            // sidecar shared by one of each among them.
+            for index in entries where !leftAsIs.contains(index) {
+                for name in oldNames(input.items[index]) { taken.remove(key(name)) }
+            }
+            for index in entries where leftAsIs.contains(index) {
+                for name in oldNames(input.items[index]) { taken.insert(key(name)) }
             }
             for index in entries {
                 let item = input.items[index]
@@ -82,34 +104,25 @@ extension BatchRename {
                 else { continue }
                 let wanted = key(name)
                 let group = newNames(item, name, caseSensitive: caseSensitive).map(key)
-                if !group.contains(where: taken.contains) {
-                    for name in group {
-                        taken.insert(name)
-                        given[name] = index
-                    }
+                if !clashes(item, name) {
+                    give(item, name, to: index)
                     plan[index] = renamed(
                         item, name: name, segments: segments, usedCreatedForTaken: usedCreated, addedNumber: nil,
                         numberedForItemInBatch: false)
                     continue
                 }
                 if !taken.contains(wanted) {
-                    takenSidecars[index] = group.indices.dropFirst().filter { taken.contains(group[$0]) }.map {
+                    takenSidecars[index] = group.indices.dropFirst().filter { isTaken(group, $0, of: item) }.map {
                         $0 - 1
                     }
                 }
-                let byItemInBatch = group.contains { taken.contains($0) && given[$0] != nil }
+                let byItemInBatch = group.indices.contains { isTaken(group, $0, of: item) && given[group[$0]] != nil }
                 switch input.settings.onConflict {
                 case .number:
                     let numbered = findNumberedName(
                         name: name, segments: segments, item: item, settings: input.settings,
-                        firstNumber: nextNumber[wanted] ?? 2,
-                        isTaken: {
-                            newNames(item, $0, caseSensitive: caseSensitive).contains { taken.contains(key($0)) }
-                        })
-                    for name in newNames(item, numbered.name, caseSensitive: caseSensitive) {
-                        taken.insert(key(name))
-                        given[key(name)] = index
-                    }
+                        firstNumber: nextNumber[wanted] ?? 2, isTaken: { clashes(item, $0) })
+                    give(item, numbered.name, to: index)
                     nextNumber[wanted] = numbered.number + 1
                     let tooLong = ItemNames.error(for: numbered.name)
                     // "File 1 2.jpg" asking for the taken "File 1.jpg" is numbered back to its own name: it stays

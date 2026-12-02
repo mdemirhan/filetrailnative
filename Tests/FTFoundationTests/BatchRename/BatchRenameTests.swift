@@ -1146,4 +1146,32 @@ private enum ClashCase {
         #expect(kept.items.map(outcome) == ["skippedTaken:AA.ARW", "skippedTaken:AAA.JPG"])
         #expect(kept.takenSidecars == [1: [0]])
     }
+
+    // A sidecar a RAW and its JPEG share, asked for by both: the name the first gives it is no clash for the second.
+    @Test func aSharedSidecarAskedForByBothPicturesTakesOneName() {
+        let trip = BatchRenameSettings(find: "IMG", replaceWith: "Trip")
+        let items = [picture("IMG_1.ARW", ["IMG_1.xmp"]), picture("IMG_1.JPG", ["IMG_1.xmp"])]
+        let made = plan(trip, items)
+        #expect(made.items.map(outcome) == ["Trip_1.ARW", "Trip_1.JPG"])
+        #expect(made.takenSidecars.isEmpty)
+    }
+
+    // Its new name taken: the two pictures are numbered together, so the sidecar takes one name still; skipped, both
+    // stay as they are.
+    @Test func aSharedSidecarsTakenNameNumbersOrSkipsBothPictures() {
+        let items = [picture("IMG_1.ARW", ["IMG_1.xmp"]), picture("IMG_1.JPG", ["IMG_1.xmp"])]
+        let numbered = plan(BatchRenameSettings(find: "IMG", replaceWith: "Trip"), items, others: ["Trip_1.xmp"])
+        #expect(numbered.items.map(outcome) == ["Trip_1 2.ARW", "Trip_1 2.JPG"])
+        #expect(numbered.takenSidecars == [0: [0], 1: [0]])
+        let skipped = plan(
+            BatchRenameSettings(find: "IMG", replaceWith: "Trip", onConflict: .skip), items, others: ["Trip_1.xmp"])
+        #expect(skipped.items.map(outcome) == ["skippedTaken:Trip_1.ARW", "skippedTaken:Trip_1.JPG"])
+    }
+
+    // Two pictures given different names give their shared sidecar two: the second's is no name the first gave it.
+    @Test func aSharedSidecarGivenTwoNamesIsAskedForTwice() {
+        let items = [picture("IMG_1.ARW", ["IMG_1.xmp"]), picture("IMG_1.JPG", ["IMG_1.xmp"])]
+        let made = plan(BatchRenameSettings(mode: .format), items)
+        #expect(made.items.map(outcome) == ["File 1.ARW", "File 2.JPG"])
+    }
 }
