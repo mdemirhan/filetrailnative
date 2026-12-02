@@ -21,6 +21,7 @@
 | **Instant unindexed search** — walks the disk as you type with glob, regex, and structured conditions (`size:>10mb`, `modified:7d`, `skip:node_modules`). | **Fast RAW viewer & culling** — opens a RAW's embedded JPEG immediately, renders the full RAW in place, and gives you histogram (`H`), clipping (`E`), and Compare (`C`). |
 | **In-place code & Markdown viewer** — syntax highlighting for nearly 80 languages, rendered Markdown, PDFs, and Follow mode in the second pane. | **One-key culling & sidecar folding** — tag picks with one key and advance automatically, fold XMP/AAE sidecars into their photos, and group by Date Taken. |
 | **True cut & gather clipboard** — `⌘X` / `⌘V` moves files, `⌃⌘C` / `⌃⌘X` gathers items from many folders, and `⇧⌘V` pastes screenshots or text straight to disk. | **Batch rename & image conversion** — rename shoots with regex or Date Taken presets, and convert to JPEG, HEIC, PNG, TIFF, or AVIF without extra apps. |
+| **Per-folder, tab & window views** — save Folder Views (`⌘J`) with subfolder inheritance (no `.DS_Store` files written to disk), plus reusable Tab (`⌥⌘1`–`5`) and Window (`⌃⌘1`–`5`) layouts. | **Set your Photos tree once** — save Preview Grid + Date Taken on your root photos folder and every shoot subfolder inherits it automatically, while other folders stay in List view. |
 
 If you know Finder, you already know File Trail: the familiar shortcuts, Quick Look, tabs, drag and drop, Finder tags, and sidebar Locations work the way you expect.
 
@@ -29,7 +30,8 @@ If you know Finder, you already know File Trail: the familiar shortcuts, Quick L
 | | |
 |---|---|
 | **Search as you type** | Walks the disk directly — no index to build or fall out of sync. Plain text, glob, or regex, plus structured conditions by kind, size, date, tag, or permissions. |
-| **Real folder tree & dual panes** | Expand folders in place, split any tab into two independent panes (`⌘\`), and save reusable Tab Views (`⌥⌘1`–`5`) and Window Views (`⌃⌘1`–`5`). |
+| **Real folder tree & dual panes** | Expand folders in place, split any tab into two independent panes (`⌘\`), and copy or move straight across with `F5` / `F6`. |
+| **Customizable folder, tab & window views** | Save per-folder layouts (`⌘J`) with optional subfolder inheritance — without writing `.DS_Store` or hidden files into your folders — plus reusable Tab Views (`⌥⌘1`–`5`) and Window Views (`⌃⌘1`–`5`). |
 | **Built-in photo browser & RAW viewer** | Grid and edge-to-edge Rows views, instant embedded JPEG to rendered RAW, RGB histogram, highlight/shadow clipping, side-by-side Compare, and tag-key culling. |
 | **Read and edit in place** | Highlighted code for nearly 80 languages, rendered Markdown, PDFs, Office documents, images, and media — right in the window or following your selection in the other pane. |
 | **True cut, gather & safe writes** | Collect cuts and copies across folders into one paste. Replaced items go to the Trash, cross-disk moves verify every copy, interrupted replaces resume, and Undo (`⌘Z`) takes it back. |
@@ -46,7 +48,23 @@ Keep your place in deep directory hierarchies without juggling windows.
 - **A real folder tree.** Expand any folder in place beside the file list, or focus the tree on a single project folder while you work (`⇧⌘H` returns to Home). Optional tree controls automatically fold branches you have left, shorten crowded directories around your path, pin parent folders while scrolling, and wait to tidy until your pointer or keyboard leaves so nothing shifts mid-click.
 - **Split any tab (`⌘\`).** Each pane keeps its own folder, history, view, filter, and search. Press `F5` to copy or `F6` to move the selection to the other pane, `⌥⌘↓` to open a folder there, `⌘U` to swap panes, or `⌥⌘\` to duplicate the current pane.
 - **Stay on the keyboard.** `Tab` cycles through the tree and both panes, and a subtle line along the top edge marks which pane has focus.
-- **Reusable layouts.** Save a tab's pane setup, views, and columns as a *Tab View* (`⌥⌘1`–`⌥⌘5`), or open a full multi-tab workspace as a *Window View* (`⌃⌘1`–`⌃⌘5`).
+
+## Customizable views for folders, tabs, and windows
+
+Make File Trail remember the exact layout each kind of work deserves — without littering hidden metadata files across your disk.
+
+<p align="center">
+  <img src="docs/screenshots/folder-view.png" alt="A project folder grouped by Date Modified with the Folder View Options popover open, keeping View, Group By, Sort By, and Apply to Subfolders enabled" width="900">
+</p>
+
+- **Per-folder views (`⌘J`).** Customize any folder's view mode, sort order, grouping, columns, and thumbnail size — choosing exactly which attributes to save — and optionally toggle **Apply to Subfolders** so an entire directory tree inherits it (for example, keeping your `Photos` tree in Preview Grid sorted by Date Taken, `Downloads` grouped by Date Added, and code repos in List view). Everything is stored in File Trail's own state — never as `.DS_Store` or hidden files inside your folders.
+
+<p align="center">
+  <img src="docs/screenshots/tab-view.png" alt="The Save Tab View sheet open over a two-pane code review tab, configuring pane layout, divider position, and per-pane folder, view, and viewer settings" width="900">
+</p>
+
+- **Tab Views (`⌥⌘1`–`⌥⌘5`).** Save a tab's full layout — single or dual panes, divider position, views, columns, filters, and Follow viewer — under a name and apply it to any tab in one shortcut, or set any Tab View as the default for new tabs. Unchecked attributes stay untouched on the target tab.
+- **Window Views (`⌃⌘1`–`⌃⌘5`).** Save a multi-tab workspace as a Window View to reopen an entire project setup (tabs, panes, optional window size, and panels) in a single keystroke, and manage Folder, Tab, and Window Views together from the Layout menu.
 
 ## Photo browsing and RAW culling
 
@@ -177,7 +195,7 @@ Press `Space` or `⇧⌘E` to inspect files right inside the pane, or `⌥⌘↓
 </p>
 
 - **Built with Swift and AppKit (~15 MB).** Follows macOS 26's Liquid Glass chrome, Finder's Dark Mode palette, and your System Settings accent color (or a custom accent of your choice).
-- **Five views, per-folder memory.** Switch between List, Icons, Compact List, Preview Grid, and Preview Rows, with grouping in every view. Save per-folder view, sort, columns, and grouping (`⌘J`) without writing hidden metadata files into your folders.
+- **Five views, grouping everywhere.** Switch between List, Icons, Compact List, Preview Grid, and Preview Rows, with sorting and grouping by name, date, Date Taken, size, kind, category, or tag in every view.
 - **Smooth at scale.** Built to scroll smoothly through folders of thousands of items, and slow or unresponsive drives never freeze the interface.
 
 ## Download

@@ -1,12 +1,12 @@
 {
   "name": "folder-view",
-  "description": "The project folder grouped by date modified, with its Folder View Options open",
+  "description": "The project folder grouped by date modified, with Folder View Options keeping View, Group By, Sort By, and Apply to Subfolders",
   "root": "/Users/Shared/Lighthouse",
   "steps": [
     {
       "step": "window",
-      "width": 1000,
-      "height": 625
+      "width": 1060,
+      "height": 640
     },
     {
       "step": "prefs",
@@ -51,7 +51,27 @@
     },
     {
       "step": "wait",
-      "ms": 700
+      "ms": 400
+    },
+    {
+      "step": "click",
+      "element": "folder view keep view"
+    },
+    {
+      "step": "click",
+      "element": "folder view keep group by"
+    },
+    {
+      "step": "click",
+      "element": "folder view keep sort"
+    },
+    {
+      "step": "click",
+      "element": "folder view subfolders"
+    },
+    {
+      "step": "wait",
+      "ms": 600
     },
     {
       "step": "snapshot",

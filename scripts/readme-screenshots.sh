@@ -110,7 +110,7 @@ if scene == "dark-mode":
     prefs["inspectorWidth"] = 272
 if scene == "two-panes":
     prefs["detailColumnWidths"] = {"name": 195, "modified": 145, "size": 80, "kind": 60}
-if scene == "viewer":
+if scene in ("viewer", "tab-view"):
     prefs["detailColumnWidths"] = {"name": 250}
     prefs["detailColumns"] = {"modified": False, "size": False, "kind": False}
 if scene == "markdown-pane":

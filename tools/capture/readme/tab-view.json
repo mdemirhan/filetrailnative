@@ -1,0 +1,99 @@
+{
+  "name": "tab-view",
+  "description": "Save Tab View sheet open over a two-pane code review tab, configuring panes, divider share, and per-pane settings",
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1140,
+      "height": 700
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "density": "standard",
+        "viewMode": "details",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "app/src/components"
+    },
+    {
+      "step": "wait",
+      "ms": 400
+    },
+    {
+      "step": "select",
+      "names": [
+        "TripCard.jsx"
+      ]
+    },
+    {
+      "step": "command",
+      "id": "openSelectionInOtherPane"
+    },
+    {
+      "step": "wait",
+      "ms": 400
+    },
+    {
+      "step": "paneSplit",
+      "share": 0.30
+    },
+    {
+      "step": "wait",
+      "ms": 800
+    },
+    {
+      "step": "command",
+      "id": "saveTabView"
+    },
+    {
+      "step": "expectSheet",
+      "name": "tab view sheet"
+    },
+    {
+      "step": "wait",
+      "ms": 400
+    },
+    {
+      "step": "type",
+      "text": "Code Review"
+    },
+    {
+      "step": "click",
+      "element": "tab view keep sort by"
+    },
+    {
+      "step": "click",
+      "element": "tab view keep folders first"
+    },
+    {
+      "step": "click",
+      "element": "tab view keep columns"
+    },
+    {
+      "step": "wait",
+      "ms": 500
+    },
+    {
+      "step": "snapshot",
+      "name": "preview"
+    },
+    {
+      "step": "windowShot",
+      "name": "tab-view"
+    }
+  ]
+}
