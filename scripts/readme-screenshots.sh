@@ -103,25 +103,52 @@ folders = json.load(open(source))
 visits = lambda rank: [[now - (rank + 1) * 3600_000 - i * 60_000, "stay"] for i in range(len(folders) - rank)]
 json.dump({"folders": [{"path": f"{project}/{f}", "visits": visits(r)} for r, f in enumerate(folders)]}, open(target, "w"))
 prefs = {"treeWidth": 205}
-if scene in ("folder-sizes", "dark-mode"):
-    prefs["inspectorWidth"] = 233
-    prefs["detailColumnWidths"] = {"name": 160, "modified": 150, "size": 90, "kind": 60}
+if scene == "folder-sizes":
+    prefs["inspectorWidth"] = 255
+    prefs["detailColumnWidths"] = {"name": 185, "modified": 150, "size": 110, "kind": 120}
+if scene == "dark-mode":
+    prefs["inspectorWidth"] = 272
 if scene == "two-panes":
-    prefs["detailColumnWidths"] = {"name": 190, "modified": 150, "size": 90, "kind": 60}
-if scene in ("viewer", "markdown-pane"):
+    prefs["detailColumnWidths"] = {"name": 195, "modified": 145, "size": 80, "kind": 60}
+if scene == "viewer":
+    prefs["detailColumnWidths"] = {"name": 250}
+    prefs["detailColumns"] = {"modified": False, "size": False, "kind": False}
+if scene == "markdown-pane":
     prefs["detailColumnWidths"] = {"name": 200, "modified": 150, "size": 70, "kind": 60}
 # A kind the Mac's own apps name (a Zed.app Document) stays out of these pictures.
-if scene in ("viewer", "markdown-pane", "folder-view"):
+if scene in ("markdown-pane", "folder-view", "two-panes"):
     prefs["detailColumns"] = {"kind": False}
 json.dump({"preferences": prefs}, open(target.replace("visited-folders", "app-state"), "w"))
 PY
-    # The two-panes scene copies three photos into a folder that holds four already. Only that scene has the folder.
+    # The two-panes scene copies three photos into a folder that holds six already. Only that scene has the folder.
     if [ "$scene" = two-panes ]; then
         touch -r "$project" "$out/project-time"
         mkdir "$project/Portfolio"
-        for name in "Desert dusk" "Fuji at dawn" "Lake Wanaka" "Milford Sound"; do
+        for name in "Desert dusk" "Douro valley" "Fjord morning" "Fuji at dawn" "Lake Wanaka" "Milford Sound"; do
             cp -p "$project/photos/$name.jpg" "$project/Portfolio/"
         done
+    fi
+    # The picture-compare scene compares two consecutive frames of the same coastal lighthouse beside other coastline shots.
+    if [ "$scene" = picture-compare ]; then
+        touch -r "$project/photos" "$out/photos-time"
+        build/readme-photos --burst "$project/photos/Coastline" tools/capture/readme/compare
+        for name in "Arrabida coast" "Cape Point" "Coast road" "Harbor sunrise" "Vik beach"; do
+            cp -p "$project/photos/$name.jpg" "$project/photos/Coastline/"
+        done
+    fi
+    # Photo preview scenes hide the empty raw/ subfolder so the grid starts cleanly with photos.
+    if [ "$scene" = preview-grid ] || [ "$scene" = previews ] || [ "$scene" = dark-mode ]; then
+        touch -r "$project/photos" "$out/photos-time"
+        mv "$project/photos/raw" "$out/raw-stash"
+    fi
+    # The preview-grid scene shows folded XMP sidecar badges and Finder tag dots on several photos.
+    if [ "$scene" = preview-grid ]; then
+        for name in "Alpine lake" "Arrabida coast" "Cape Point" "Coast road" "Desert dusk"; do
+            printf '<x:xmpmeta xmlns:x="adobe:ns:meta/"/>\n' > "$project/photos/$name.xmp"
+            touch -r "$project/photos/$name.jpg" "$project/photos/$name.xmp"
+        done
+        build/readme-photos --tag Green "$project/photos/Cape Point.jpg" "$project/photos/Desert dusk.jpg" "$project/photos/Milford Sound.jpg"
+        build/readme-photos --tag Yellow "$project/photos/Alpine lake.jpg" "$project/photos/Coast road.jpg"
     fi
     # By `open`, so that macOS asks about Screen Recording for this app, not for whatever started the script.
     # Launch Services can refuse while the scene before is still going away.
@@ -136,6 +163,21 @@ PY
     if [ "$scene" = two-panes ]; then
         rm -rf "$project/Portfolio"
         touch -r "$out/project-time" "$project"
+    fi
+    if [ "$scene" = picture-compare ]; then
+        rm -rf "$project/photos/Coastline"
+        touch -r "$out/photos-time" "$project/photos"
+    fi
+    if [ "$scene" = preview-grid ]; then
+        for name in "Alpine lake" "Arrabida coast" "Cape Point" "Coast road" "Desert dusk"; do
+            rm -f "$project/photos/$name.xmp"
+        done
+        build/readme-photos --clear-tags "$project/photos/Cape Point.jpg" "$project/photos/Desert dusk.jpg" \
+            "$project/photos/Milford Sound.jpg" "$project/photos/Alpine lake.jpg" "$project/photos/Coast road.jpg"
+    fi
+    if [ "$scene" = preview-grid ] || [ "$scene" = previews ] || [ "$scene" = dark-mode ]; then
+        mv "$out/raw-stash" "$project/photos/raw"
+        touch -r "$out/photos-time" "$project/photos"
     fi
     # A step the app couldn't do as asked (unsupported) leaves a picture that isn't the scene: that fails too.
     if [ -f "$out/$scene/$scene.png" ] && ! grep -qE '"status" *: *"(failed|timeout|unsupported)"' "$out/$scene/report.json"; then

@@ -1,12 +1,12 @@
 {
   "name": "dark-mode",
-  "description": "The same in Dark",
+  "description": "Dark Mode with photos in Preview Rows and the Info panel showing full camera, lens, and exposure details",
   "root": "/Users/Shared/Lighthouse",
   "steps": [
     {
       "step": "window",
-      "width": 1000,
-      "height": 625
+      "width": 1180,
+      "height": 780
     },
     {
       "step": "prefs",
@@ -14,12 +14,22 @@
         "theme": "dark",
         "accent": "#007aff",
         "density": "standard",
-        "viewMode": "details",
+        "viewMode": "icons",
         "sortBy": "name",
         "sortDirection": "asc",
         "favoritesPlacement": "separate",
         "notificationsEnabled": false,
-        "propertiesOpen": true
+        "propertiesOpen": true,
+        "previewPointSizes": {
+          "grid": {
+            "standard": 180,
+            "finder": 180
+          },
+          "rows": {
+            "standard": 175,
+            "finder": 175
+          }
+        }
       }
     },
     {
@@ -28,36 +38,29 @@
     },
     {
       "step": "open",
-      "path": "."
-    },
-    {
-      "step": "command",
-      "id": "sortBySize"
+      "path": "photos"
     },
     {
       "step": "wait",
-      "ms": 500
+      "ms": 400
     },
     {
       "step": "command",
-      "id": "calculateSize"
+      "id": "viewAsPreviewRows"
     },
     {
       "step": "wait",
-      "ms": 3000
+      "ms": 1200
     },
     {
-      "step": "click",
-      "element": "list row",
-      "text": "app"
+      "step": "select",
+      "names": [
+        "Desert dusk.jpg"
+      ]
     },
     {
       "step": "wait",
       "ms": 2000
-    },
-    {
-      "step": "wait",
-      "ms": 500
     },
     {
       "step": "snapshot",

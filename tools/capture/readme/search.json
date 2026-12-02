@@ -1,12 +1,12 @@
 {
   "name": "search",
-  "description": "Search results for trip under Lighthouse",
+  "description": "Structured search results for size:>1mb skip:node_modules under Lighthouse",
   "root": "/Users/Shared/Lighthouse",
   "steps": [
     {
       "step": "window",
-      "width": 1000,
-      "height": 625
+      "width": 1200,
+      "height": 660
     },
     {
       "step": "prefs",
@@ -27,14 +27,6 @@
     },
     {
       "step": "open",
-      "path": "app"
-    },
-    {
-      "step": "rootTree",
-      "path": "/Users/Shared/Lighthouse"
-    },
-    {
-      "step": "open",
       "path": "."
     },
     {
@@ -46,20 +38,28 @@
     },
     {
       "step": "type",
-      "text": "trip"
+      "text": "size:>1mb skip:node_modules"
     },
     {
       "step": "wait",
-      "ms": 2000
+      "ms": 400
     },
     {
-      "step": "click",
-      "element": "list row",
-      "text": "TripCard.jsx"
+      "step": "key",
+      "key": "Escape",
+      "modifiers": []
     },
     {
       "step": "wait",
-      "ms": 500
+      "ms": 1800
+    },
+    {
+      "step": "command",
+      "id": "sortBySize"
+    },
+    {
+      "step": "wait",
+      "ms": 800
     },
     {
       "step": "snapshot",

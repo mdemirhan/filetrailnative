@@ -27,6 +27,7 @@
                     { "step": "type", "text": "image", "queued": true },
                     { "step": "maximize" },
                     { "step": "command", "id": "goBack" },
+                    { "step": "paneSplit", "share": 0.28 },
                     { "step": "wait", "ms": 250 },
                     { "step": "snapshot", "name": "main" }
                   ]
@@ -46,6 +47,7 @@
                     .type(text: "image", queued: true),
                     .maximize,
                     .command(id: "goBack"),
+                    .paneSplit(share: 0.28),
                     .wait(milliseconds: 250),
                     .snapshot(name: "main"),
                 ])

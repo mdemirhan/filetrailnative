@@ -11,7 +11,7 @@
     {
       "step": "prefs",
       "prefs": {
-        "theme": "light",
+        "theme": "dark",
         "accent": "#007aff",
         "density": "standard",
         "viewMode": "icons",

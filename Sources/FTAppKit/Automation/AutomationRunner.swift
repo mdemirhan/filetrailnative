@@ -316,6 +316,11 @@
                 sidebar.rootTree(at: path)
                 try? await Task.sleep(for: .milliseconds(300))
                 return Outcome(.ok)
+            case .paneSplit(let share):
+                guard let controller = currentController else { return Outcome(.failed, "no explorer window") }
+                controller.workspace.setPaneSplit(share)
+                controller.workspace.layoutSubtreeIfNeeded()
+                return Outcome(.ok)
             case .windowShot(let name):
                 if let failure = rootedElsewhere(window) { return Outcome(.failed, failure) }
                 _ = await AutomationFocus.ensure(window)

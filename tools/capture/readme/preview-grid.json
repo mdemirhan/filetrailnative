@@ -1,12 +1,12 @@
 {
   "name": "preview-grid",
-  "description": "A folder of photos in Preview Grid, each with its exposure under its name, one selected",
+  "description": "A folder of photos in Preview Grid with folded XMP sidecar badges, Finder tag dots, exposure captions, and one portrait selected",
   "root": "/Users/Shared/Lighthouse",
   "steps": [
     {
       "step": "window",
-      "width": 1000,
-      "height": 625
+      "width": 1100,
+      "height": 680
     },
     {
       "step": "prefs",
@@ -46,12 +46,16 @@
     {
       "step": "select",
       "names": [
-        "Arrabida coast.jpg"
+        "Cape Point.jpg"
       ]
     },
     {
       "step": "command",
       "id": "viewAsPreviewGrid"
+    },
+    {
+      "step": "command",
+      "id": "sidecarsFolded"
     },
     {
       "step": "command",

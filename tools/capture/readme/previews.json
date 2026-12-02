@@ -5,8 +5,8 @@
   "steps": [
     {
       "step": "window",
-      "width": 1000,
-      "height": 625
+      "width": 1100,
+      "height": 660
     },
     {
       "step": "prefs",
@@ -25,8 +25,8 @@
             "finder": 200
           },
           "rows": {
-            "standard": 200,
-            "finder": 200
+            "standard": 195,
+            "finder": 195
           }
         }
       }

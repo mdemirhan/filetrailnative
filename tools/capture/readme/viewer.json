@@ -45,7 +45,15 @@
     },
     {
       "step": "wait",
-      "ms": 1500
+      "ms": 400
+    },
+    {
+      "step": "paneSplit",
+      "share": 0.28
+    },
+    {
+      "step": "wait",
+      "ms": 1200
     },
     {
       "step": "snapshot",

@@ -56,6 +56,8 @@
             case menu(path: [String])
             /// Roots the folder tree here, as Use as Tree Root does.
             case rootTree(path: String)
+            /// Moves the divider between two panes to the given left-pane share (0.2 to 0.8).
+            case paneSplit(share: Double)
             /// The window as the screen shows it, shadow included, for the README (`WindowShot`).
             case windowShot(name: String)
             /// `windowShot` in the middle of a marquee, between two points measured from the window's top left.
@@ -99,6 +101,7 @@
                 case .wait: "wait"
                 case .snapshot: "snapshot"
                 case .rootTree: "rootTree"
+                case .paneSplit: "paneSplit"
                 case .windowShot: "windowShot"
                 case .marqueeShot: "marqueeShot"
                 case .click: "click"
@@ -264,6 +267,8 @@
                 return .snapshot(name: try string("name"))
             case "rootTree":
                 return .rootTree(path: try string("path"))
+            case "paneSplit":
+                return .paneSplit(share: try number("share"))
             case "windowShot":
                 return .windowShot(name: try string("name"))
             case "marqueeShot":

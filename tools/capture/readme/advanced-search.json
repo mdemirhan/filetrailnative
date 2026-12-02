@@ -1,0 +1,74 @@
+{
+  "name": "advanced-search",
+  "description": "The Advanced Search sheet explaining a multi-condition query with live syntax tinting and clickable condition chips",
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1100,
+      "height": 660
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "density": "standard",
+        "viewMode": "details",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "."
+    },
+    {
+      "step": "wait",
+      "ms": 400
+    },
+    {
+      "step": "command",
+      "id": "advancedSearch"
+    },
+    {
+      "step": "expectSheet",
+      "name": "advanced search box"
+    },
+    {
+      "step": "wait",
+      "ms": 400
+    },
+    {
+      "step": "type",
+      "text": "ext:jsx,js modified:30d skip:node_modules"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "key",
+      "key": "Escape",
+      "modifiers": []
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "snapshot",
+      "name": "preview"
+    },
+    {
+      "step": "windowShot",
+      "name": "advanced-search"
+    }
+  ]
+}

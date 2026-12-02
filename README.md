@@ -3,14 +3,14 @@
 **A fast, native file and photo browser for macOS.** Built in Swift and AppKit (~15 MB, MIT open source, zero telemetry) by a developer and enthusiast photographer for people who live in their files and photos.
 
 <p align="center">
-  <img src="docs/screenshots/two-panes.png" alt="File Trail with a real folder tree on the left and two panes side by side: a photos folder in List view on the left with three selected, and the Portfolio folder in Icons view on the right where those three have just been copied" width="900">
+  <img src="docs/screenshots/two-panes.png" alt="File Trail with a real folder tree on the left and two panes side by side: a photos folder in List view on the left with three selected, and the Portfolio folder in Preview Rows on the right where those three have just been copied" width="900">
 </p>
 
 <p align="center">
   <a href="https://github.com/mdemirhan/filetrailnative/releases/latest"><strong>Download for Mac</strong></a>
   &nbsp;·&nbsp; macOS 26 Tahoe or later &nbsp;·&nbsp; Apple Silicon
   &nbsp;·&nbsp; <a href="docs/features.md">All features</a>
-  &nbsp;·&nbsp; <a href="#faq--roadmap">FAQ &amp; Roadmap</a>
+  &nbsp;·&nbsp; <a href="#faq">FAQ</a>
 </p>
 
 ## Built for how you work
@@ -66,7 +66,11 @@ Press `Space` on any image to inspect and cull at full speed:
 - **HDR & neutral backdrops.** HDR photos render with display headroom, and you can switch the backdrop between Window, neutral 18% grey, or black.
 
 <p align="center">
-  <img src="docs/screenshots/preview-grid.png" alt="A folder of photos in Preview Grid view, each showing its filename and shutter speed, aperture, and ISO underneath" width="900">
+  <img src="docs/screenshots/picture-compare.png" alt="Side-by-side Compare mode in the picture viewer on a black background showing two consecutive coastal lighthouse frames — Select on the left and Candidate on the right — with the coastline filmstrip underneath" width="900">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/preview-grid.png" alt="A folder of photos in Preview Grid view with exposure captions, folded XMP sidecar badges, Finder tag dots, and a real photographic contact sheet PDF" width="900">
 </p>
 
 Two dedicated views cover both picking and browsing: **Preview Grid (`⌘4`)** arranges items in uniform squares with optional exposure or PDF page captions, while **Preview Rows (`⌘5`)** lays out every photo uncropped in edge-to-edge rows. Scale continuously from 64 to 512 pt via slider, `⌘+` / `⌘−`, or trackpad pinch, and sort or group by **Date Taken** in any view.
@@ -78,7 +82,7 @@ Two dedicated views cover both picking and browsing: **Preview Grid (`⌘4`)** a
 ## Instant disk-walking search
 
 <p align="center">
-  <img src="docs/screenshots/search.png" alt="Live search results for trip inside the Lighthouse project folder, with scope controls, fuzzy result filtering, and each file's relative folder path" width="900">
+  <img src="docs/screenshots/search.png" alt="Structured disk-walking search for size:>1mb skip:node_modules inside the Lighthouse project folder, sorted by size with syntax-tinted operators and relative folder paths" width="900">
 </p>
 
 Start typing in the search field and results stream in immediately from the current folder and everything beneath it. Search walks the disk directly — no background index to build, nothing silently omitted, and hidden files are one toggle away.
@@ -169,7 +173,7 @@ Press `Space` or `⇧⌘E` to inspect files right inside the pane, or `⌥⌘↓
 ## Native macOS design, Light and Dark
 
 <p align="center">
-  <img src="docs/screenshots/dark-mode.png" alt="File Trail in Dark Mode showing a project folder sorted by size with size bars and the Info panel open" width="900">
+  <img src="docs/screenshots/dark-mode.png" alt="File Trail in Dark Mode browsing photos in Preview Rows with the Info panel open on the right showing camera, lens, exposure, focal length, and Date Taken details" width="900">
 </p>
 
 - **Built with Swift and AppKit (~15 MB).** Follows macOS 26's Liquid Glass chrome, Finder's Dark Mode palette, and your System Settings accent color (or a custom accent of your choice).
@@ -186,7 +190,7 @@ File Trail is signed and notarized by Apple.
 
 **Requirements:** Apple Silicon Mac and macOS 26 Tahoe or later. New releases are posted on the [releases page](https://github.com/mdemirhan/filetrailnative/releases).
 
-## FAQ & Roadmap
+## FAQ
 
 **Why does File Trail use its own clipboard for files?**
 macOS's system pasteboard stores a static list of file references and has no native Cut state. File Trail's clipboard tracks whether each item is cut or copied, lets you gather items across multiple folders into a single paste, follows files if you rename or move them, and lets you inspect or edit the queue (`⌃⌘V`) before pasting. To move files between File Trail and other apps, drag and drop them. To move content in and out of other apps via the system clipboard, use **Paste as File (`⇧⌘V`)** (or right-click any folder to paste directly into it), **Copy Contents (`⇧⌘C`)**, and **Copy Path**.
@@ -196,10 +200,6 @@ By design, File Trail makes zero network connections of its own — no telemetry
 
 **Why macOS 26 Tahoe and Apple Silicon only?**
 Focusing on macOS 26 and Apple Silicon keeps the app small, fast, and maintainable: it uses current AppKit, Liquid Glass, and Core Image APIs directly without carrying fallback code paths for older macOS releases.
-
-**What's planned next?**
-- **Read-only archive browsing:** Open zip, tar, 7z, and RAR archives in place as folders — and inspect zip-based documents like `.docx`, `.epub`, and `.jar` via *Browse Contents* — without extracting them first.
-- **Survey Mode:** View 2 to 6 photos side by side in the picture viewer to compare a burst and pick keepers alongside Compare mode.
 
 ## Learn more
 

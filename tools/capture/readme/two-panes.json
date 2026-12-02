@@ -1,12 +1,12 @@
 {
   "name": "two-panes",
-  "description": "Two panes: photos in a list, and as icons the folder three of them were just copied to with F5",
+  "description": "Two panes: photos in a list on the left, and the Portfolio folder in Preview Rows on the right where three were just copied with F5",
   "root": "/Users/Shared/Lighthouse",
   "steps": [
     {
       "step": "window",
-      "width": 1000,
-      "height": 625
+      "width": 1180,
+      "height": 700
     },
     {
       "step": "prefs",
@@ -18,7 +18,17 @@
         "sortBy": "name",
         "sortDirection": "asc",
         "favoritesPlacement": "separate",
-        "notificationsEnabled": false
+        "notificationsEnabled": false,
+        "previewPointSizes": {
+          "grid": {
+            "standard": 160,
+            "finder": 160
+          },
+          "rows": {
+            "standard": 150,
+            "finder": 150
+          }
+        }
       }
     },
     {
@@ -31,7 +41,15 @@
     },
     {
       "step": "wait",
-      "ms": 500
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "viewAsPreviewRows"
+    },
+    {
+      "step": "wait",
+      "ms": 800
     },
     {
       "step": "command",
@@ -55,7 +73,7 @@
     },
     {
       "step": "wait",
-      "ms": 1200
+      "ms": 1000
     },
     {
       "step": "select",
@@ -74,7 +92,7 @@
     },
     {
       "step": "wait",
-      "ms": 1500
+      "ms": 2000
     },
     {
       "step": "snapshot",

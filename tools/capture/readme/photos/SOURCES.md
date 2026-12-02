@@ -33,3 +33,4 @@ Every photo here is CC0 or in the public domain, as stated on its Wikimedia Comm
 - **Fuji at dawn.jpg** was taken at sunset (17:49), not at dawn. No CC0 or public-domain dawn photo of comparable quality was found.
 - **Arrabida coast.jpg** shows the cliffs of Cabo Espichel, the western end of the Arrábida range, not the better-known beaches below the Serra da Arrábida near Setúbal; no CC0 or public-domain photo of those was found.
 - **Coast road.jpg**, **Fjord morning.jpg**, **Harbor sunrise.jpg**, **Island noon.jpg**, **Alpine lake.jpg**, **Desert dusk.jpg**, **Night ridge.jpg**, **Old town evening.jpg** and **Valley mist.jpg** have generic names; the places are those in the table.
+- **../compare/Lighthouse 01.jpg** and **../compare/Lighthouse 02.jpg** are synthetic consecutive burst frames generated specifically for this repository's `picture-compare` scene (no real people or personal files), stamped with synthetic EXIF by `photos.swift`.

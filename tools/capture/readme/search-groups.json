@@ -5,8 +5,8 @@
   "steps": [
     {
       "step": "window",
-      "width": 1000,
-      "height": 625
+      "width": 1200,
+      "height": 660
     },
     {
       "step": "prefs",
