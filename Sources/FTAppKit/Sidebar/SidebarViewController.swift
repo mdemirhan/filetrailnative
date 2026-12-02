@@ -631,7 +631,10 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         }
         let places = model.locations
         if !root.isEmpty, !places.contains(where: { TreePaths.same($0.path, root) }) {
-            menu.addItem(item(rootName(root), symbol: "folder", on: TreePaths.same(root, shownPlace)) {})
+            menu.addItem(
+                item(rootName(root), symbol: "folder", on: TreePaths.same(root, shownPlace)) { [weak self] in
+                    self?.model.selectItem(.filesystem(root))
+                })
             menu.addItem(.separator())
         }
         for place in places {

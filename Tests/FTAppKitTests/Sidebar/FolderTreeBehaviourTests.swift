@@ -592,4 +592,20 @@ struct FolderTreeBehaviourTests {
         menu = rig.controller.rootMenu()
         #expect(menu.items.first { $0.title.hasPrefix("Use ") }?.isEnabled == false)
     }
+
+    /// 23. A tree top that is none of the places in Locations heads the bar's menu, and chosen, opens, as they do.
+    @Test func b23ATreeTopOfItsOwnOpensFromTheMenu() async {
+        let rig = BehaviourRig()
+        await rig.show("Documents")
+        rig.model.rootTree(at: BehaviourRig.path("Documents"))
+        await rig.deliver()
+        #expect(rig.model.rootPath == BehaviourRig.path("Documents"))
+        await rig.show("Documents/Taxes")
+        let menu = rig.controller.rootMenu()
+        #expect(menu.items.first?.title == "Documents")
+        let asked = rig.asked.count
+        menu.performActionForItem(at: 0)
+        #expect(rig.asked.count == asked + 1)
+        #expect(rig.asked.last?.0 == BehaviourRig.path("Documents"))
+    }
 }
