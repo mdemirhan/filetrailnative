@@ -593,6 +593,35 @@ struct SidebarTreeOptionsTests {
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
     }
 
+    /// A folder opened another way while a name is still being typed (Go, Back, the pane) ends the name: the typed
+    /// match's move stays counted, and the new folder's is its own.
+    @Test @MainActor func aFolderOpenedOtherwiseEndsTheTypedName() async {
+        let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
+        await rig.go(TreeRig.path("src/app"))
+        let before = rig.model.tidy.moves
+        rig.model.type("d")
+        await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
+        #expect(rig.model.tidy.moves == before + 1)
+        await rig.go(TreeRig.path("src"))
+        #expect(rig.model.tidy.moves == before + 2)
+    }
+
+    /// ⌘↑ right after a name typed: a step of the keyboard, which takes back nothing the typed match did.
+    @Test @MainActor func goingUpRightAfterTypingKeepsTheTypedMove() async {
+        let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
+        await rig.go(TreeRig.path("src/app"))
+        let before = rig.model.tidy.moves
+        rig.model.type("l")
+        await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
+        let typed = rig.opened.last?.0
+        #expect(typed == TreeRig.path("src/lib"))
+        #expect(rig.model.tidy.moves == before + 1)
+        _ = rig.model.selectParent()
+        #expect(rig.opened.last?.0 != typed)
+        await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
+        #expect(rig.model.tidy.moves == before + 1)
+    }
+
     @Test @MainActor func lettersThatKeepTheSameMatchStillMakeOneMove() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
         await rig.go(TreeRig.path("src/app"))

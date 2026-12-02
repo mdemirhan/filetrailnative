@@ -33,6 +33,9 @@ struct SidebarOpen: Equatable {
     /// a key), a folder shown keeps the runs as they are. While the tree waits to tidy (`SidebarModel.holdTidy`), the
     /// move waits with it, as an arrow key's step does; any other open tidies first.
     var byClick = false
+    /// A match of the name being typed in the tree: the matches of one name are one move (`SidebarModel.noteMove`).
+    /// Any other open ends the name.
+    var byTypeahead = false
 
     static let other = SidebarOpen()
 }
@@ -753,7 +756,9 @@ final class SidebarModel {
         // walking past Macintosh HD doesn't root the tree at the disk. A click roots it as before.
         let stepToShortcut = request.isArrowStep && (request.origin.isFavorite || request.origin.isLocation)
         let syncsTree = request.origin != .alias && (!inTrash || request.rerootTree) && !stepToShortcut
-        noteMove(to: path, from: previous, isArrowStep: request.isArrowStep, byClick: request.byClick)
+        noteMove(
+            to: path, from: previous, isArrowStep: request.isArrowStep, byClick: request.byClick,
+            byTypeahead: request.byTypeahead)
         if request.rerootTree { initializeTree(path) }
         var reveal = path
         if isLocation, !inTrash, !stepToShortcut {
@@ -903,16 +908,16 @@ final class SidebarModel {
     /// row, which makes the long folders' runs again around it (`SidebarOpen.byClick`).
     func selectItem(
         _ id: TreeItemID, subview newSubview: SidebarSubview? = nil, replacingFolderOnScreen: Bool = false,
-        isArrowStep: Bool = false, byClick: Bool = false
+        isArrowStep: Bool = false, byClick: Bool = false, byTypeahead: Bool = false
     ) {
         if id.isHeading { return }
         if let newSubview { setSubview(newSubview) }
         if let path = id.locationPath {
             select(id, subview: separate ? .favorites : nil)
-            open(path, SidebarOpen(origin: .location(id), isArrowStep: isArrowStep))
+            open(path, SidebarOpen(origin: .location(id), isArrowStep: isArrowStep, byTypeahead: byTypeahead))
         } else if let path = id.favoritePath {
             select(id, subview: separate ? .favorites : nil)
-            open(path, SidebarOpen(origin: .favorite(id), isArrowStep: isArrowStep))
+            open(path, SidebarOpen(origin: .favorite(id), isArrowStep: isArrowStep, byTypeahead: byTypeahead))
         } else if let path = id.filesystemPath {
             select(id, subview: .tree)
             let alias = nodes[path]?.isSymlink == true
@@ -920,7 +925,7 @@ final class SidebarModel {
                 path,
                 SidebarOpen(
                     origin: alias ? .alias : .folder, replacesFolderOnScreen: replacingFolderOnScreen,
-                    isArrowStep: isArrowStep, byClick: byClick))
+                    isArrowStep: isArrowStep, byClick: byClick, byTypeahead: byTypeahead))
         } else if id.isMore {
             // "N more" is a row the keyboard stops on: it opens nothing.
             select(id, subview: .tree)
@@ -1060,12 +1065,20 @@ final class SidebarModel {
 
     /// A folder was opened in the pane: a move, unless it is the folder already on screen. The folder's own row stays
     /// as it was drawn: one drawn open counts as used, one closed or folded stays so.
-    private func noteMove(to path: String, from previous: String, isArrowStep: Bool = false, byClick: Bool = false) {
+    private func noteMove(
+        to path: String, from previous: String, isArrowStep: Bool = false, byClick: Bool = false,
+        byTypeahead: Bool = false
+    ) {
         guard !path.isEmpty else { return }
         let moves = !TreePaths.same(path, previous)
         // The matches of one typed name are one move: each starts again from the tree as it was before the first, so
-        // what an earlier letter's match opened is taken back.
-        if moves, let typeaheadStart { tidy = typeaheadStart }
+        // what an earlier letter's match opened is taken back. A folder opened any other way (⌘↑, Back, Go) ends the
+        // name, and its move is its own.
+        if byTypeahead {
+            if moves, let typeaheadStart { tidy = typeaheadStart }
+        } else if moves, typeaheadStart != nil {
+            clearTypeahead()
+        }
         // However it was opened, the folder's subfolders stay listed as they were drawn: for the folder before it, or
         // the one the tree keeps its shape for while it waits to tidy.
         let drawnFor = hold?.onScreen ?? previous
@@ -1264,7 +1277,8 @@ final class SidebarModel {
 
     /// ⌘↑: the parent folder's row, a step of the keyboard as ← to it is, which folds nothing.
     func selectParent() -> Bool {
-        perform(SidebarKeyboard.decideParent(keyContext), isArrowStep: true)
+        clearTypeahead()
+        return perform(SidebarKeyboard.decideParent(keyContext), isArrowStep: true)
     }
 
     /// A printable key typed in the sidebar.
@@ -1281,7 +1295,7 @@ final class SidebarModel {
         if typeaheadStart == nil { typeaheadStart = tidy }
         let context = keyContext
         if let match = SidebarKeyboard.typeaheadMatch(typeaheadQuery, context) ?? hiddenTypeaheadMatch(context) {
-            selectItem(match)
+            selectItem(match, byTypeahead: true)
         } else {
             onChange()
         }
