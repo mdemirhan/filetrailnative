@@ -527,7 +527,7 @@ struct ShortcutsTests {
             (.viewerTagKey5, []), (.viewerRemoveAllTags, []),
             // The folder tree's options start with no key.
             (.toggleTreeFolding, []), (.toggleTreeShortening, []), (.toggleTreePinnedParents, []),
-            (.toggleTreeBackButton, []), (.toggleTreeScrollMarks, []), (.toggleTreeSingleClickExpand, []),
+            (.toggleTreeBackButton, []), (.toggleTreeSingleClickExpand, []),
             (.pageUp, ["PageUp"]), (.pageDown, ["PageDown"]),
             (.halfPageUp, ["Ctrl+U"]),
             (.halfPageDown, ["Ctrl+D"]), (.undo, ["Cmd+Z"]), (.redo, ["Cmd+Shift+Z"]), (.cut, ["Cmd+X"]),

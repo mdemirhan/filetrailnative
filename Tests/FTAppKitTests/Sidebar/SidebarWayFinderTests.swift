@@ -97,14 +97,21 @@ struct SidebarWayFinderTests {
         let point = NSPoint(x: 60, y: parents.frame.minY + 14)
         let hit = try #require(tree.hitTest(tree.superview?.convert(point, from: tree) ?? point))
         #expect(hit === parents)
-        var scrolled = 0
-        tree.scroll.onScrollByHand = { scrolled += 1 }
+        // In a window, never shown but drawn: a scroll view scrolls by the wheel only in one.
+        let window = NSWindow(
+            contentRect: controller.view.frame, styleMask: [], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = controller.view
+        controller.view.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let before = tree.scrollTop
         // An event made here and handed to the view, never posted.
         let wheel = try #require(
             CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -30, wheel2: 0, wheel3: 0)
                 .flatMap { NSEvent(cgEvent: $0) })
         hit.scrollWheel(with: wheel)
-        #expect(scrolled == 1)
+        #expect(tree.scrollTop > before)
     }
 
     @Test @MainActor func filesDroppedOnAPinnedParentGoIntoItsFolder() async throws {
@@ -115,22 +122,5 @@ struct SidebarWayFinderTests {
         let point = NSPoint(x: 60, y: parents.frame.minY + 1.5 * (tree.itemRowHeight ?? 28))
         let row = tree.dropRow(at: tree.outline.convert(point, from: tree))
         #expect(row?.item.path == "/Volumes/Probe/a")
-    }
-
-    @Test @MainActor func aClickedRowIsLetGoOnceTheTreeIsScrolledOtherwise() async throws {
-        let controller = await scrolledSidebar()
-        let tree = controller.tree
-        tree.scrollTop = 0
-        controller.refresh()
-        let id = TreeItemID.filesystem("/Volumes/Probe/a/b/n03")
-        let offset = try #require(tree.offsetInView(ofItem: id))
-        controller.clickedRow = (id, offset)
-        controller.drawnScrollTop = tree.scrollTop
-        // Its scroll bar dragged, a mark or the button back clicked: none is a wheel.
-        tree.scrollTop = 900
-        let scrolled = tree.scrollTop
-        controller.refresh()
-        #expect(tree.scrollTop == scrolled)
-        #expect(controller.clickedRow == nil)
     }
 }

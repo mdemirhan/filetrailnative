@@ -307,7 +307,7 @@ public enum ApplicationMenu {
             case .toggleInfoPanel: state.infoPanelOpen
             case .toggleInfoRow: state.infoRowOpen
             case .toggleTreeFolding, .toggleTreeShortening, .toggleTreePinnedParents,
-                .toggleTreeBackButton, .toggleTreeScrollMarks, .toggleTreeSingleClickExpand:
+                .toggleTreeBackButton, .toggleTreeSingleClickExpand:
                 FolderTreeOption(command: type)?.isOn(in: state.folderTree, singleClick: state.treeSingleClickExpand)
             case .toggleTwoPanes: state.twoPanesShown
             case .rememberFolderView: state.folderViewRemembered

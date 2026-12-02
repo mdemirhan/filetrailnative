@@ -368,7 +368,6 @@
                     return Outcome(.failed, "no folder tree")
                 }
                 sidebar.tree.scrollTop = top
-                sidebar.sidebarListScrolledByHand(sidebar.tree)
                 try? await Task.sleep(for: .milliseconds(100))
                 return Outcome(.ok)
             case .wheelTree(let by):
@@ -393,11 +392,9 @@
                 var lines = [
                     "root \(model.rootPath)", "bar \(sidebar.optionsBar.rootButton.title)",
                     String(
-                        format:
-                            "room above %.0f, after %.0f; scrolled %.0f of %.0f, view %.0f; held %@; selected row at %.0f",
-                        sidebar.slack.top, sidebar.slack.bottom, sidebar.tree.scrollTop,
+                        format: "%@; scrolled %.0f of %.0f, view %.0f; selected row at %.0f",
+                        model.holdsTidy ? "waiting to tidy" : "tidy", sidebar.tree.scrollTop,
                         sidebar.tree.contentHeight, sidebar.tree.visibleHeight,
-                        sidebar.clickedRow?.id.rawValue ?? "nothing",
                         model.currentItemID.flatMap { sidebar.tree.offsetInView(ofItem: $0) } ?? -1),
                 ]
                 for id in presentation.visibleItemIDs {
@@ -417,26 +414,7 @@
                 guard let sidebar = currentController?.sidebarController else {
                     return Outcome(.failed, "no folder tree")
                 }
-                let list = currentController?.activePane.content.view ?? sidebar.view
-                let selected = sidebar.model.currentItemID
-                func onScreen() -> Double? {
-                    guard let selected, let index = sidebar.tree.index(ofItem: selected) else { return nil }
-                    return Double(sidebar.tree.outline.convert(sidebar.tree.outline.rect(ofRow: index), to: nil).maxY)
-                }
-                let before = onScreen()
-                let treeTop = sidebar.tree.frame.minY
-                let room = sidebar.slack
-                MouseEvents.movePointer(to: MouseEvents.center(of: list), in: window)
-                // The tree is told as its tracking area tells it, whether or not it was there to be left.
-                sidebar.sidebarList(sidebar.tree, pointerInside: false)
-                try? await Task.sleep(for: .milliseconds(400))
-                let moved = zip(before.map { [$0] } ?? [], onScreen().map { [$0] } ?? []).map { $1 - $0 }.first ?? 0
-                return Outcome(
-                    .ok,
-                    String(
-                        format:
-                            "room above was %.0f, after %.0f; the selected row moved %.1f; the tree's top moved %.1f",
-                        room.top, room.bottom, moved, sidebar.tree.frame.minY - treeTop))
+                return await pointerOffTree(sidebar: sidebar, window: window)
             }
         }
 

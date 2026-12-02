@@ -17,8 +17,7 @@
             "foldsLeftFolders": false,
             "shortensLongFolders": false,
             "pinsParents": false,
-            "showsBackButton": false,
-            "marksScrollBar": false
+            "showsBackButton": false
           },
           "detailColumns": {
             "modified": true,
@@ -279,8 +278,7 @@
             "foldsLeftFolders": false,
             "shortensLongFolders": false,
             "pinsParents": false,
-            "showsBackButton": false,
-            "marksScrollBar": false
+            "showsBackButton": false
           },
           "detailColumns": {
             "modified": true,

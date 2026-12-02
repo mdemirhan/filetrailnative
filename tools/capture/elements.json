@@ -190,7 +190,6 @@
     "tree options panel": {"swift": "sidebar.optionsPanel"},
     "tree pinned parents": {"swift": "sidebar.pinnedParents"},
     "tree back button": {"swift": "sidebar.backButton"},
-    "tree scroll marks": {"swift": "sidebar.scrollMarks"},
     "sidebar row loading line": {"swift": "sidebar.row.loading"},
     "sidebar row error line": {"swift": "sidebar.row.error"},
     "favorite drop line": {"swift": "sidebar.favorite.dropLine"},

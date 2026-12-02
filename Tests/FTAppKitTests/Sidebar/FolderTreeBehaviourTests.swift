@@ -44,6 +44,7 @@ private final class BehaviourRig {
         let all = Set(folders.flatMap { parent, names in names.map { parent == "/" ? "/\($0)" : "\(parent)/\($0)" } })
         controller.model.folderExists = { all.contains($0) || folders[$0] != nil }
         controller.model.openFolder = { [unowned self] path, open in asked.append((path, open)) }
+        controller.whenPointerIsFree = { work in work() }
     }
 
     var model: SidebarModel { controller.model }
@@ -70,6 +71,12 @@ private final class BehaviourRig {
         for _ in 0..<80 { await Task.yield() }
         controller.view.layoutSubtreeIfNeeded()
         controller.refresh()
+    }
+
+    /// The pointer leaves the tree: what its clicks left waiting tidies.
+    func leave() async {
+        controller.sidebarList(tree, pointerInside: false)
+        await settle()
     }
 
     /// A key pressed in the tree.
@@ -354,6 +361,9 @@ struct FolderTreeBehaviourTests {
         await rig.down()
         #expect(rig.item("src")?.folded == false)
         await rig.click("Desktop")
+        // It folds as the tree tidies, once the pointer leaves it.
+        #expect(rig.item("src")?.folded == false)
+        await rig.leave()
         #expect(rig.item("src")?.folded == true)
     }
 
@@ -406,11 +416,13 @@ struct FolderTreeBehaviourTests {
         #expect(rig.moreRows.count == 1)
     }
 
-    /// 13. A click in the list makes it again around the folder clicked, two on each side.
+    /// 13. A click in the list makes it again around the folder clicked, two on each side, as the tree tidies.
     @Test func b13ClickRecentres() async {
         let rig = BehaviourRig(shortens: true)
         await rig.bigShortenedAroundF10()
         await rig.click("big/f12")
+        #expect(rig.bigShown == ["f08", "f09", "f10", "f11", "f12"])
+        await rig.leave()
         #expect(rig.bigShown == ["f10", "f11", "f12", "f13", "f14"])
     }
 
@@ -420,6 +432,7 @@ struct FolderTreeBehaviourTests {
         await rig.bigShortenedAroundF10()
         // f12's run is f10…f14 (f10 open, its "deep" listed under it).
         await rig.click("big/f12")
+        await rig.leave()
         let shown = rig.bigShown
         #expect(shown == ["f10", "f11", "f12", "f13", "f14"])
         await rig.down()
@@ -457,6 +470,7 @@ struct FolderTreeBehaviourTests {
         #expect(rig.bigShown == ["f08", "f09", "f10", "f11", "f12"])
         // A click does make it again.
         await rig.click("big/f12")
+        await rig.leave()
         #expect(rig.bigShown == ["f10", "f11", "f12", "f13", "f14"])
     }
 
@@ -501,10 +515,12 @@ struct FolderTreeBehaviourTests {
         #expect(rig.bigShown.count == 20)
         await rig.bigShortenedAroundF10()
         await rig.click("big")
+        await rig.leave()
         #expect(rig.bigShown.count == 5)
         await rig.click("big/f10")
         await rig.click("Desktop")
         await rig.click("Documents")
+        await rig.leave()
         #expect(rig.item("big")?.folded == true)
         await rig.doubleClick("big")
         #expect(rig.bigShown.count == 20)
@@ -534,17 +550,22 @@ struct FolderTreeBehaviourTests {
 
     // MARK: Rows staying put
 
-    /// 21. The clicked row stays under the pointer: a click tidies in full, and room is left where the tree can't scroll
-    /// for it. Its scenarios are in `SidebarClickedRowTests`; this is the plainest.
-    @Test func b21TheClickedRowStays() async throws {
+    /// 21. A click waits to tidy: until the pointer or the keyboard leaves the tree, nothing folds or shortens and no
+    /// row moves; then it tidies, the selected row staying where it is as far as the tree can scroll for it. Its
+    /// scenarios are in `SidebarTidyHoldTests`; this is the plainest.
+    @Test func b21AClickWaitsToTidy() async throws {
         let rig = BehaviourRig(shortens: true)
         await rig.bigShortenedAroundF10()
         rig.tree.scrollTop = 0
         rig.controller.refresh()
         let id = TreeItemID.filesystem(BehaviourRig.path("big/f12"))
         let before = try #require(rig.tree.offsetInView(ofItem: id))
+        let rows = rig.rows
         await rig.click(id)
         #expect(rig.tree.offsetInView(ofItem: id) == before)
+        #expect(rig.rows == rows)
+        await rig.leave()
+        #expect(rig.bigShown == ["f10", "f11", "f12", "f13", "f14"])
     }
 
     // MARK: Panes, tabs and the bar

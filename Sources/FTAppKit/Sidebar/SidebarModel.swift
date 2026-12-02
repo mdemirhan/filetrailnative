@@ -30,7 +30,8 @@ struct SidebarOpen: Equatable {
     var isArrowStep = false
     /// A click on the folder's row (or Space, which does what a click does): the long folders on the way make their
     /// runs again around it, even when it is among the folders they show. Reached any other way (typed, the pane, Go,
-    /// a key), a folder shown keeps the runs as they are.
+    /// a key), a folder shown keeps the runs as they are. While the tree waits to tidy (`SidebarModel.holdTidy`), the
+    /// move waits with it, as an arrow key's step does; any other open tidies first.
     var byClick = false
 
     static let other = SidebarOpen()
@@ -112,8 +113,79 @@ final class SidebarModel {
         didSet { if menuTarget != oldValue { onChange() } }
     }
     private(set) var typeaheadQuery = ""
-    /// How the tree was used, for folding and long folders.
+    /// How the tree was used, for folding and long folders, the moves a hold keeps waiting aside.
     private(set) var tidy = TreeTidy()
+
+    /// A click in the tree waits to tidy it until the pointer or the keyboard leaves the tree (`holdTidy`): the tree is
+    /// shaped for the folders on screen when the first click came, its rows only added to, by the branches opened and
+    /// the "N more" shown, and the moves made meanwhile are counted once it lets go (`releaseTidy`).
+    private struct TidyHold {
+        var onScreen: String
+        var otherPane: String?
+        /// The folders opened meanwhile, drawn as the folder on screen is, so the rows are only added to.
+        var opened: [String] = []
+        var moves: [Move] = []
+    }
+
+    /// A move as tidying counts it, worked out as the folder was opened.
+    private struct Move {
+        var path: String
+        /// A move to another folder, not a step of the arrow keys: the tree's moves go up by one.
+        var counts: Bool
+        /// A click: the long folders on the way make their runs again around it.
+        var byClick: Bool
+        /// The folder's own row was drawn open, so it counts as used.
+        var ownRowOpen: Bool
+    }
+
+    private var hold: TidyHold?
+
+    /// The tree waits to tidy, as a click in it left it.
+    var holdsTidy: Bool { hold != nil }
+
+    /// A click in the tree: from now until `releaseTidy`, the tree keeps the shape it has, and the moves made wait.
+    func holdTidy() {
+        guard hold == nil else { return }
+        hold = TidyHold(onScreen: shapedOnScreen, otherPane: otherPanePath)
+    }
+
+    /// The pointer or the keyboard left the tree, or something else opened a folder: the moves made while the tree
+    /// waited are counted, in order, and it is shaped for the folder on screen. True when it was waiting. The views are
+    /// told by whoever let go.
+    @discardableResult
+    func releaseTidy() -> Bool {
+        guard let held = hold else { return false }
+        hold = nil
+        for move in held.moves { count(move, in: &tidy) }
+        dropKeptWaysOffTheWay()
+        return true
+    }
+
+    /// A hidden folder or a package listed only for the way to the folder the tree waited with, and no longer on the
+    /// way to the folder on screen, goes from its folder's list, as reading it again would take it out.
+    private func dropKeptWaysOffTheWay() {
+        for node in nodes.all {
+            for kept in [node.forcedVisibleHiddenChildPath, node.forcedVisiblePackageChildPath].compactMap({ $0 })
+            where !TreePaths.isWithinRoot(currentPath, kept) {
+                update(node.path) { node in
+                    node.childPaths.removeAll { TreePaths.same($0, kept) }
+                    if node.forcedVisibleHiddenChildPath.map({ TreePaths.same($0, kept) }) == true {
+                        node.forcedVisibleHiddenChildPath = nil
+                    }
+                    if node.forcedVisiblePackageChildPath.map({ TreePaths.same($0, kept) }) == true {
+                        node.forcedVisiblePackageChildPath = nil
+                    }
+                }
+            }
+        }
+    }
+
+    /// How the tree was used, the moves a hold keeps waiting counted: what a tab keeps, or starts another from.
+    var keptTidy: TreeTidy {
+        var kept = tidy
+        for move in hold?.moves ?? [] { count(move, in: &kept) }
+        return kept
+    }
 
     /// The row shown as selected: the one just pressed, or the tree's selection.
     var currentItemID: TreeItemID? { optimistic ?? selected }
@@ -188,15 +260,17 @@ final class SidebarModel {
             locationsExpanded: locationsExpanded, startupDiskName: startupDiskName())
         if shaped, options.foldsLeftFolders || options.shortensLongFolders {
             let nodes = nodes
+            let held = shapedFor
             input.shape = tidy.shape(
-                folds: options.foldsLeftFolders, shortens: options.shortensLongFolders, onScreen: shapedOnScreen,
-                otherPane: otherPanePath, home: homePath, isOpen: { nodes[$0]?.expanded == true })
+                folds: options.foldsLeftFolders, shortens: options.shortensLongFolders, onScreen: held.onScreen,
+                otherPane: held.otherPane, home: homePath, showing: held.showing,
+                isOpen: { nodes[$0]?.expanded == true })
         }
         return Favorites.presentation(input)
     }
 
     /// Whether the open folder at `path` is drawn folded.
-    func isFolded(_ path: String) -> Bool { isFolded(path, onScreen: shapedOnScreen) }
+    func isFolded(_ path: String) -> Bool { isFolded(path, onScreen: shapedFor.onScreen) }
 
     /// The folder the sidebar asked the window to open, until the window shows it (or a folder it can't read, or
     /// another pane's): the tree is shaped for it at once, so a long folder clicked doesn't show "N more" until the
@@ -206,10 +280,18 @@ final class SidebarModel {
     /// The folder the tree is folded and shortened for: the one being opened from the sidebar, or the one on screen.
     private var shapedOnScreen: String { opening ?? currentPath }
 
+    /// What the tree is shaped for: the folder on screen and the other pane's, or while it waits to tidy, those it had
+    /// when the first click came, with the folders opened since drawn as the folder on screen is (`showing`).
+    private var shapedFor: (onScreen: String, otherPane: String?, showing: [String]) {
+        guard let hold else { return (shapedOnScreen, otherPanePath, []) }
+        return (hold.onScreen, hold.otherPane, hold.opened)
+    }
+
     /// Whether the open folder at `path` is drawn folded with `onScreen` the folder on screen.
     private func isFolded(_ path: String, onScreen: String) -> Bool {
-        options.foldsLeftFolders && nodes[path]?.expanded == true && !TreePaths.same(path, rootPath)
-            && tidy.isFolded(path, onScreen: onScreen, otherPane: otherPanePath)
+        let held = shapedFor
+        return options.foldsLeftFolders && nodes[path]?.expanded == true && !TreePaths.same(path, rootPath)
+            && tidy.isFolded(path, onScreen: onScreen, otherPane: held.otherPane, showing: held.showing)
     }
 
     /// The separate layout's Favorites and Locations: the integrated layout's rows of them, in a list of their own.
@@ -323,11 +405,36 @@ final class SidebarModel {
 
     /// The one hidden child of `path` that stays listed, as the folder on screen is in it.
     private func forcedHiddenChild(of path: String, activePath: String) async -> String? {
+        if let child = await hiddenChild(of: path, towards: activePath) { return child }
+        // While the tree waits to tidy, the way to the folder it is shaped for keeps the hidden folder it lists.
+        guard let held = hold?.onScreen, !TreePaths.same(held, activePath),
+            let child = await hiddenChild(of: path, towards: held), isListed(child, in: path)
+        else { return nil }
+        return child
+    }
+
+    /// Whether `child` is among the subfolders `path` lists now.
+    private func isListed(_ child: String, in path: String) -> Bool {
+        nodes[path]?.childPaths.contains { TreePaths.same($0, child) } == true
+    }
+
+    /// The hidden subfolder of `path` the way to `activePath` goes through, which is listed though hidden.
+    private func hiddenChild(of path: String, towards activePath: String) async -> String? {
         if let named = TreePaths.forcedVisibleHiddenChild(of: path, activePath: activePath) { return named }
         guard let child = TreePaths.childPath(of: path, towards: activePath), await hasHiddenFlag(child) else {
             return nil
         }
         return child
+    }
+
+    /// The package inside `path` the way to `activePath` goes through, which is listed as a folder; while the tree waits
+    /// to tidy, the way to the folder it is shaped for keeps the package it lists.
+    private func forcedPackageChild(of path: String, activePath: String) -> String? {
+        if let package = TreePaths.forcedVisiblePackageChild(of: path, activePath: activePath) { return package }
+        guard let held = hold?.onScreen, !TreePaths.same(held, activePath),
+            let package = TreePaths.forcedVisiblePackageChild(of: path, activePath: held), isListed(package, in: path)
+        else { return nil }
+        return package
     }
 
     /// Reads the folder's subfolders, and expands it when asked to.
@@ -341,7 +448,7 @@ final class SidebarModel {
             includeHidden || rootPath.isEmpty ? nil : await forcedHiddenChild(of: path, activePath: activePath)
         let current = nodes[path]
         let forcedPackage =
-            rootPath.isEmpty ? nil : TreePaths.forcedVisiblePackageChild(of: path, activePath: activePath)
+            rootPath.isEmpty ? nil : forcedPackageChild(of: path, activePath: activePath)
         if current?.loading == true, !forceReload { return }
         let listedAsNow = current?.loaded == true && current?.loadedIncludeHidden == includeHidden
         if !forceReload, let current, current.loaded, current.loadedIncludeHidden == includeHidden,
@@ -574,6 +681,7 @@ final class SidebarModel {
     /// The folder the window just showed. `request` says how it was reached, which decides how the tree follows and
     /// which row is selected.
     func folderOpened(_ path: String, _ request: SidebarOpen) async {
+        if !request.waitsToTidy { releaseTidy() }
         let previous = currentPath
         opening = nil
         currentPath = path
@@ -634,6 +742,7 @@ final class SidebarModel {
     /// it starts where opening the folder would start it, when the folder is outside the tree. Then it selects the
     /// folder, opening the branch to it.
     func activePaneChanged(to path: String, root: String? = nil) async {
+        releaseTidy()
         // The pane's folder is on screen again: its way counts as used now, with no move.
         if !path.isEmpty { noteMove(to: path, from: path) }
         opening = nil
@@ -767,8 +876,12 @@ final class SidebarModel {
     }
 
     private func open(_ path: String, _ request: SidebarOpen) {
-        enterRuns(toward: path, keepingShown: !request.byClick)
-        keepsItsListing(path, onScreen: shapedOnScreen)
+        if !request.waitsToTidy { releaseTidy() }
+        // The tree is shaped for the folder at once, so a long folder clicked doesn't show "N more" until the pane has
+        // read it; not while it waits to tidy, when the move waits too.
+        if hold == nil { enterRuns(toward: path, keepingShown: !request.byClick, in: &tidy) }
+        keepsItsListing(path, onScreen: shapedFor.onScreen)
+        hold?.opened.append(path)
         // The folder on screen opened again (read again, or its row clicked) is no folder to wait for.
         opening = TreePaths.same(path, currentPath) ? nil : path
         openFolder(path, request)
@@ -838,7 +951,7 @@ final class SidebarModel {
             let forcedHidden =
                 includeHidden || rootPath.isEmpty ? nil : await forcedHiddenChild(of: path, activePath: activePath)
             let forcedPackage =
-                rootPath.isEmpty ? nil : TreePaths.forcedVisiblePackageChild(of: path, activePath: activePath)
+                rootPath.isEmpty ? nil : forcedPackageChild(of: path, activePath: activePath)
             nextRequestID += 1
             let requestID = nextRequestID
             treeRequests[ExactKeyBox(path)] = requestID
@@ -891,27 +1004,36 @@ final class SidebarModel {
         // The matches of one typed name are one move: each starts again from the tree as it was before the first, so
         // what an earlier letter's match opened is taken back.
         if moves, let typeaheadStart { tidy = typeaheadStart }
-        // The long folders on the way show the folders around it for a click; reached otherwise, a folder they show
-        // keeps their runs.
-        enterRuns(toward: path, keepingShown: !byClick)
-
-        // However it was opened, the folder's subfolders stay listed as they were drawn.
-        if moves { keepsItsListing(path, onScreen: previous) }
-        let drawnOpen =
-            nodes[path]?.expanded == true
-            && !isFolded(path, onScreen: previous)
-        // The folder on screen shown again, or a tab's first, or reached by an arrow key's step: its way counts as
-        // used, with no move, so nothing folds.
-        if moves, !isArrowStep {
-            tidy.moved(to: path, ownRowOpen: drawnOpen)
+        // However it was opened, the folder's subfolders stay listed as they were drawn: for the folder before it, or
+        // the one the tree keeps its shape for while it waits to tidy.
+        let drawnFor = hold?.onScreen ?? previous
+        if moves { keepsItsListing(path, onScreen: drawnFor) }
+        let move = Move(
+            path: path, counts: moves && !isArrowStep, byClick: byClick,
+            ownRowOpen: nodes[path]?.expanded == true && !isFolded(path, onScreen: drawnFor))
+        if hold != nil {
+            hold?.moves.append(move)
+            hold?.opened.append(path)
         } else {
-            tidy.stayed(at: path, ownRowOpen: drawnOpen)
+            count(move, in: &tidy)
+        }
+    }
+
+    /// Counts a move: the long folders on the way show the folders around it for a click, or reached otherwise keep
+    /// their runs while they show it. The folder on screen shown again, or a tab's first, or reached by an arrow key's
+    /// step, has its way count as used, with no move, so nothing folds.
+    private func count(_ move: Move, in tidy: inout TreeTidy) {
+        enterRuns(toward: move.path, keepingShown: !move.byClick, in: &tidy)
+        if move.counts {
+            tidy.moved(to: move.path, ownRowOpen: move.ownRowOpen)
+        } else {
+            tidy.stayed(at: move.path, ownRowOpen: move.ownRowOpen)
         }
     }
 
     /// The way goes to `path`: the long folders on it have their runs made again around it, or, reached other than by
     /// a click (`keepingShown`), keep them while they show it (`TreeTidy.enterRuns`).
-    private func enterRuns(toward path: String, keepingShown: Bool) {
+    private func enterRuns(toward path: String, keepingShown: Bool, in tidy: inout TreeTidy) {
         guard !path.isEmpty else { return }
         let nodes = nodes
         tidy.enterRuns(
@@ -926,9 +1048,10 @@ final class SidebarModel {
         guard options.shortensLongFolders, let node = nodes[path], node.expanded, node.loaded else { return }
         let nodes = nodes
         // A folded row draws none of its subfolders: it isn't drawn short, so unfolded it lists everything.
+        let held = shapedFor
         tidy.opening(
             path, drawn: !isFolded(path, onScreen: onScreen), children: node.childPaths, onScreen: onScreen,
-            otherPane: otherPanePath, home: homePath, isOpen: { nodes[$0]?.expanded == true })
+            otherPane: held.otherPane, home: homePath, showing: held.showing, isOpen: { nodes[$0]?.expanded == true })
     }
 
     /// The open folders inside `path`, which a folded row keeps.
@@ -962,8 +1085,8 @@ final class SidebarModel {
         onChange()
     }
 
-    /// The trail of a folded row was clicked: the folder last opened inside it opens.
-    func openTrail(of path: String) {
+    /// The trail of a folded row was clicked (`byClick`), or ⌘↓ pressed on it: the folder last opened inside it opens.
+    func openTrail(of path: String, byClick: Bool = false) {
         guard let target = tidy.lastInside(path) else { return }
         // Folders gone since (deleted outside the app): the deepest one left on the way opens, and the folded row is
         // read again.
@@ -972,7 +1095,7 @@ final class SidebarModel {
             open = parent
         }
         if !TreePaths.same(open, target) { Task { await refreshBranches(from: path) } }
-        selectItem(.filesystem(open))
+        selectItem(.filesystem(open), byClick: byClick)
     }
 
     /// Whether a folder is still on the disk: asked of a folded row's trail as it is clicked.
@@ -985,12 +1108,20 @@ final class SidebarModel {
     func followMoves(_ place: (String) -> String) {
         let before = tidy
         tidy.follow(place)
+        if var held = hold {
+            held.onScreen = place(held.onScreen)
+            held.otherPane = held.otherPane.map(place)
+            held.opened = held.opened.map(place)
+            for index in held.moves.indices { held.moves[index].path = place(held.moves[index].path) }
+            hold = held
+        }
         guard tidy != before else { return }
         onChange()
     }
 
     /// A tab started from another in this run, or shown again: how its tree was used, so it folds as that one did.
     func restoreTreeState(tidy: TreeTidy) {
+        hold = nil
         self.tidy = tidy
         onChange()
     }
@@ -1068,6 +1199,8 @@ final class SidebarModel {
 
     /// A printable key typed in the sidebar.
     func type(_ character: String) {
+        // A name typed tidies what a click left waiting first: its matches start from the tree as that leaves it.
+        releaseTidy()
         typeaheadQuery += character
         cancelTypeaheadTimer?()
         cancelTypeaheadTimer = schedule(SidebarLayout.typeaheadResetMilliseconds) { [weak self] in
@@ -1118,6 +1251,11 @@ final class SidebarModel {
         onFavoritesChanged(next)
         onChange()
     }
+}
+
+extension SidebarOpen {
+    /// A move that waits with the tree, while a click keeps it from tidying: a click, or an arrow key's step.
+    var waitsToTidy: Bool { byClick || isArrowStep }
 }
 
 extension SidebarOpen.Origin {

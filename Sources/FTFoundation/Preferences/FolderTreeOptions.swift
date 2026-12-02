@@ -11,20 +11,17 @@ public struct FolderTreeOptions: Codable, Equatable, Sendable {
     public var pinsParents = false
     /// A button points back to the folder on screen when its row is scrolled out of sight.
     public var showsBackButton = false
-    /// The tree's scroll bar marks where the folder on screen and the other pane's folder are.
-    public var marksScrollBar = false
 
     public static let defaults = FolderTreeOptions()
 
     public init(
         foldsLeftFolders: Bool = false, shortensLongFolders: Bool = false,
-        pinsParents: Bool = false, showsBackButton: Bool = false, marksScrollBar: Bool = false
+        pinsParents: Bool = false, showsBackButton: Bool = false
     ) {
         self.foldsLeftFolders = foldsLeftFolders
         self.shortensLongFolders = shortensLongFolders
         self.pinsParents = pinsParents
         self.showsBackButton = showsBackButton
-        self.marksScrollBar = marksScrollBar
     }
 
     /// Each option the file has, the others at their defaults: a value of another type is its default too.
@@ -38,8 +35,7 @@ public struct FolderTreeOptions: Codable, Equatable, Sendable {
             foldsLeftFolders: flag(.foldsLeftFolders, defaults.foldsLeftFolders),
             shortensLongFolders: flag(.shortensLongFolders, defaults.shortensLongFolders),
             pinsParents: flag(.pinsParents, defaults.pinsParents),
-            showsBackButton: flag(.showsBackButton, defaults.showsBackButton),
-            marksScrollBar: flag(.marksScrollBar, defaults.marksScrollBar))
+            showsBackButton: flag(.showsBackButton, defaults.showsBackButton))
     }
 
     /// The options a saved record holds, each one checked; anything else is the default.
@@ -51,20 +47,19 @@ public struct FolderTreeOptions: Codable, Equatable, Sendable {
             foldsLeftFolders: flag("foldsLeftFolders", defaults.foldsLeftFolders),
             shortensLongFolders: flag("shortensLongFolders", defaults.shortensLongFolders),
             pinsParents: flag("pinsParents", defaults.pinsParents),
-            showsBackButton: flag("showsBackButton", defaults.showsBackButton),
-            marksScrollBar: flag("marksScrollBar", defaults.marksScrollBar))
+            showsBackButton: flag("showsBackButton", defaults.showsBackButton))
     }
 }
 
 /// One of the folder tree's options, as the bar, the View menu and Help name it.
 public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
-    case foldsLeftFolders, shortensLongFolders, pinsParents, showsBackButton, marksScrollBar
+    case foldsLeftFolders, shortensLongFolders, pinsParents, showsBackButton
     case singleClickExpands
 
     /// The groups the options are listed in, in order, each with its options.
     public static let groups: [(title: String, options: [FolderTreeOption])] = [
         ("Keep the Tree Short", [.foldsLeftFolders, .shortensLongFolders]),
-        ("Show Where You Are", [.pinsParents, .showsBackButton, .marksScrollBar]),
+        ("Show Where You Are", [.pinsParents, .showsBackButton]),
         ("Clicking a Folder", [.singleClickExpands]),
     ]
 
@@ -74,7 +69,6 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
         case .shortensLongFolders: "Shorten Long Folders"
         case .pinsParents: "Pin Parent Folders While Scrolling"
         case .showsBackButton: "Button Back to Your Folder"
-        case .marksScrollBar: "Mark Your Folder on the Scroll Bar"
         case .singleClickExpands: "Expand Folders with a Single Click"
         }
     }
@@ -93,8 +87,6 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
                 + "you’re in."
         case .showsBackButton:
             "When the folder you’re in is scrolled out of sight, a button points to it. Click it to scroll back."
-        case .marksScrollBar:
-            "Marks on the scroll bar show where your folder (filled) and the other pane’s (outlined) are."
         case .singleClickExpands:
             "A click opens the folder and also opens or closes its branch. When this is off, a double-click does that."
         }
@@ -107,7 +99,6 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
         case .shortensLongFolders: .toggleTreeShortening
         case .pinsParents: .toggleTreePinnedParents
         case .showsBackButton: .toggleTreeBackButton
-        case .marksScrollBar: .toggleTreeScrollMarks
         case .singleClickExpands: .toggleTreeSingleClickExpand
         }
     }
@@ -124,7 +115,6 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
         case .shortensLongFolders: options.shortensLongFolders
         case .pinsParents: options.pinsParents
         case .showsBackButton: options.showsBackButton
-        case .marksScrollBar: options.marksScrollBar
         case .singleClickExpands: singleClick
         }
     }
@@ -136,7 +126,6 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
         case .shortensLongFolders: options.shortensLongFolders = on
         case .pinsParents: options.pinsParents = on
         case .showsBackButton: options.showsBackButton = on
-        case .marksScrollBar: options.marksScrollBar = on
         case .singleClickExpands: break
         }
     }

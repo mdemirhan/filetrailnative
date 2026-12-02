@@ -28,12 +28,13 @@ by a scratch scenario:
   dimmed pop-up; `key` steps with modifiers go through the menu
   bar's keys; `snapshot` and `windowShot` give pictures to look at. System Events has no accessibility permission here:
   don't ask for it.
-- The folder tree has steps of its own. `treeState` lists its rows as drawn, with a line of the room left above and
-  after them, where it is scrolled and the row a click holds; `clickTreeRow` clicks a row (`"path"` from Home, or
+- The folder tree has steps of its own. `treeState` lists its rows as drawn, with a line saying whether it waits to
+  tidy, where it is scrolled and where the selected row is; `clickTreeRow` clicks a row (`"path"` from Home, or
   `"Library@beforeMore"`/`"@afterMore"` for the row by a long folder's "N more", or `"@random:<n>"` for a row in view
-  picked by `n`) and says how far the row clicked, or for a "N more" the row above it, moved on screen, watched every
-  frame; `wheelTree` (`{"step": "wheelTree", "by": 40}`) turns the wheel over it and says how far the rows moved;
-  `pointerOffTree` takes the pointer off it and says how far the selected row moved as the room closed.
+  picked by `n`) and says how far the row clicked, or for a "N more" the row above it, and the rows above moved as
+  drawn, watched every frame, and the rows gone; `wheelTree` (`{"step": "wheelTree", "by": 40}`) turns the wheel over
+  it and says how far the rows moved; `pointerOffTree` takes the pointer off it and says how far the selected row
+  moved as the tree tidied, at worst and frame by frame as drawn.
 - No before and after pictures for the owner, and no waiting for a look to be approved: look, say in the report what was
   checked and anything that seems off, and commit.
 - While trying, build and run; the full `scripts/ci.sh` is for once the behavior is right, before committing.

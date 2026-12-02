@@ -61,12 +61,12 @@ extension HelpContent {
                         HelpRow(
                             label: "Show where you are",
                             description:
-                                "Pin Parent Folders While Scrolling keeps the folders that hold the rows at the top pinned there as you scroll; click one to open it. Button Back to Your Folder shows a button pointing to the folder you are in when it is scrolled out of sight. Mark Your Folder on the Scroll Bar marks it beside the tree’s scroll bar, and the other pane’s folder with an outline; click a mark to go to it."
+                                "Pin Parent Folders While Scrolling keeps the folders that hold the rows at the top pinned there as you scroll; click one to open it. Button Back to Your Folder shows a button pointing to the folder you are in when it is scrolled out of sight."
                         ),
                         HelpRow(
-                            label: "The folder you click stays put",
+                            label: "The tree tidies once you leave it",
                             description:
-                                "When you click a folder in the tree, it stays under the pointer while the tree folds, shortens or moves around it. Near the top of the tree, where it can’t scroll far enough, it leaves empty room above the folders, which goes once the pointer leaves the tree or as you scroll it."
+                                "When you click folders in the tree, they open at once, but the tree folds and shortens nothing while the pointer is on it, so nothing moves under the pointer. Once the pointer leaves the tree, or you move on with the keyboard, it tidies, keeping the selected folder where it is."
                         ),
                     ]),
                 HelpSection(
@@ -1158,9 +1158,6 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.toggleTreeBackButton),
             "Show a button back to your folder when the tree is scrolled away from it"),
-        HelpShortcutItem(
-            group: .views, .command(.toggleTreeScrollMarks),
-            "Mark your folder and the other pane’s on the tree’s scroll bar"),
         HelpShortcutItem(
             group: .views, .command(.toggleTreeSingleClickExpand),
             "Open or close a folder’s branch in the tree with the click that opens it"),

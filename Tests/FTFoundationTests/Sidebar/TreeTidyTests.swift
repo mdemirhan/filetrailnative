@@ -62,6 +62,17 @@ struct TreeTidyTests {
         #expect(tidy.isFolded(Self.path("photos"), onScreen: onScreen, otherPane: ""))
     }
 
+    /// The folders shown as the folder on screen is, while a click keeps the tree's shape (`showing`): none above them
+    /// folds, as none above the folder on screen does.
+    @Test func noFolderAboveOneShownFolds() {
+        let tidy = Self.moved(["photos/2024", "a", "b"])
+        let onScreen = Self.path("b")
+        #expect(tidy.isFolded(Self.path("photos"), onScreen: onScreen, otherPane: nil))
+        #expect(
+            !tidy.isFolded(Self.path("photos"), onScreen: onScreen, otherPane: nil, showing: [Self.path("photos/2024")])
+        )
+    }
+
     /// Opening a folder never opens its own row: one drawn folded stays folded, however it was opened, until it is
     /// opened by hand.
     @Test func aFolderOpenedWhileFoldedStaysFoldedUntilOpenedByHand() {
@@ -139,6 +150,23 @@ struct TreeTidyTests {
     @Test func theFolderOnScreenListsAllItsSubfolders() {
         let rows = Self.rows(TreeTidy(), onScreen: Self.path("big"))
         #expect(rows == Self.children.map { .folder($0) })
+    }
+
+    /// A folder shown as the folder on screen is (`showing`) lists all its subfolders too, and a long folder on the way
+    /// to one takes it in.
+    @Test func aFolderShownListsAllAndTheWayToItIsTakenIn() {
+        var tidy = TreeTidy()
+        tidy.moved(to: Self.path("big/f10"), ownRowOpen: false)
+        tidy.moved(to: Self.path("Desktop"), ownRowOpen: false)
+        let shownWhole = tidy.rows(
+            of: Self.path("big"), children: Self.children, onScreen: Self.path("Desktop"), otherPane: nil,
+            showing: [Self.path("big")])
+        #expect(shownWhole == Self.children.map { .folder($0) })
+        let way = tidy.rows(
+            of: Self.path("big"), children: Self.children, onScreen: Self.path("Desktop"), otherPane: nil,
+            showing: [Self.path("big/f16")])
+        #expect(way.contains(.folder(Self.children[15])))
+        #expect(way.first == .more(count: 7, first: 0))
     }
 
     @Test func nineSubfoldersAreNotLongButTenAre() {

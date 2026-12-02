@@ -30,10 +30,6 @@ protocol SidebarListDelegate: AnyObject {
     func sidebarListFavoriteDragEnded(_ list: SidebarListView)
     /// The pointer came over the list, or left it; a drag counts as the pointer.
     func sidebarList(_ list: SidebarListView, pointerInside: Bool)
-    /// The list was scrolled by hand (a wheel, a trackpad, its scroll bar).
-    func sidebarListScrolledByHand(_ list: SidebarListView)
-    /// Where the list is scrolled to changed, by whatever moved it.
-    func sidebarListScrolled(_ list: SidebarListView)
 }
 
 final class SidebarListItem: NSObject {
@@ -191,13 +187,6 @@ final class SidebarOutlineView: NSOutlineView {
 /// A scroll view whose vertical scroller sits in a gutter of its own, 8 pt wide, kept whether or not it shows.
 final class SidebarScrollView: NSScrollView {
     var gutter = 8.0
-    /// Scrolled by hand: a wheel or a trackpad.
-    var onScrollByHand: (() -> Void)?
-
-    override func scrollWheel(with event: NSEvent) {
-        super.scrollWheel(with: event)
-        onScrollByHand?()
-    }
 
     override func tile() {
         super.tile()
@@ -278,20 +267,8 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         scroll.automaticallyAdjustsContentInsets = false
         scroll.borderType = .noBorder
         scroll.contentView.drawsBackground = false
-        scroll.onScrollByHand = { [weak self] in
-            guard let self else { return }
-            self.delegate?.sidebarListScrolledByHand(self)
-        }
-        scroll.contentView.postsBoundsChangedNotifications = true
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(contentScrolled), name: NSView.boundsDidChangeNotification,
-            object: scroll.contentView)
         addSubview(scroll)
         wantsLayer = true
-    }
-
-    @objc private func contentScrolled(_ notification: Notification) {
-        delegate?.sidebarListScrolled(self)
     }
 
     // MARK: The pointer
@@ -390,43 +367,28 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
 
     var rowCount: Int { items.count }
 
-    /// Whether a row pinned in place could be kept there: by how much the list was short of room above and below it.
-    enum PinnedFit: Equatable {
-        case fits
-        case short(top: Double, bottom: Double)
-    }
-
     /// The rows now in the list: one whose state is the same is not drawn again. `keepingRowsInPlace`: a row in view
-    /// stays where it is on screen, when rows come or go above it. `pinned`: this row stays at this offset from the top
-    /// of the view (the row just clicked), whatever changed above it, rows or their heights; the answer says how much
-    /// room the list lacked to keep it there.
-    @discardableResult
+    /// stays where it is on screen, when rows come or go above it, `kept` if it is in view, else the first row in view
+    /// that stays. `heightsAtOnce`: a row whose height changes (a note under it) takes its new height at once rather than
+    /// growing or shrinking into it, for a caller that scrolls to keep a row in place as it does.
     func apply(
-        _ rows: [SidebarListRow], keepingRowsInPlace: Bool = false,
-        pinned: (id: TreeItemID, offset: Double)? = nil
-    ) -> PinnedFit {
+        _ rows: [SidebarListRow], keepingRowsInPlace: Bool = false, kept: TreeItemID? = nil,
+        heightsAtOnce: Bool = false
+    ) {
         defer { placeDropLine() }
-        update(rows, keepingRowsInPlace: keepingRowsInPlace && pinned == nil)
-        guard let pinned, let index = index(ofItem: pinned.id) else { return .fits }
-        outline.layoutSubtreeIfNeeded()
-        let wanted = Double(outline.rect(ofRow: index).minY) - pinned.offset
-        // How far the rows reach past the bottom of the view: less than nothing when they end above it. The outline
-        // is drawn as tall as the view at least, so its own height doesn't say where the rows end.
-        let rowsEnd = outline.numberOfRows > 0 ? Double(outline.rect(ofRow: outline.numberOfRows - 1).maxY) : 0
-        let reach = rowsEnd - Double(scroll.contentView.bounds.height)
-        scrollTop = wanted
-        if wanted < -0.5 { return .short(top: -wanted, bottom: 0) }
-        if wanted > max(0, reach) + 0.5 { return .short(top: 0, bottom: wanted - reach) }
-        return .fits
+        update(rows, keepingRowsInPlace: keepingRowsInPlace, kept: kept, heightsAtOnce: heightsAtOnce)
     }
 
-    private func update(_ rows: [SidebarListRow], keepingRowsInPlace: Bool) {
+    private func update(
+        _ rows: [SidebarListRow], keepingRowsInPlace: Bool, kept: TreeItemID?, heightsAtOnce: Bool
+    ) {
         let ids = rows.map(\.id)
         let known = Dictionary(items.map { ($0.row.id, $0) }, uniquingKeysWith: { first, _ in first })
         noteChevronTurns(rows, known: known)
         let shownIDs = items.map { $0.row.id }
         if ids != shownIDs {
-            let anchor = keepingRowsInPlace ? rowInView(among: ids, shownIDs: shownIDs) : nil
+            let anchor =
+                keepingRowsInPlace ? keptInView(kept, among: ids) ?? rowInView(among: ids, shownIDs: shownIDs) : nil
             items = rows.map { row in
                 if let item = known[row.id] {
                     item.row = row
@@ -456,7 +418,81 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             }
             outline.reloadItem(items[index])
         }
-        if !changedHeights.isEmpty { outline.noteHeightOfRows(withIndexesChanged: changedHeights) }
+        guard !changedHeights.isEmpty else { return }
+        guard heightsAtOnce else {
+            outline.noteHeightOfRows(withIndexesChanged: changedHeights)
+            return
+        }
+        // The outline animates a change of height unless told it takes no time.
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            outline.noteHeightOfRows(withIndexesChanged: changedHeights)
+        }
+    }
+
+    /// Where each row in view is: how far below the top of the list's superview its top is, so the list itself may
+    /// move between this and `settle`.
+    func rowsOnScreen() -> [NameKeys.Exact: Double] {
+        let range = outline.rows(in: scroll.contentView.bounds)
+        var drawn: [NameKeys.Exact: Double] = [:]
+        for index in range.lowerBound..<range.upperBound where index < items.count {
+            drawn[items[index].row.id] = Double(frame.minY + outline.rect(ofRow: index).minY) - scrollTop
+        }
+        return drawn
+    }
+
+    /// The rows in view, laid out where they now are, are drawn going there: each that was in view (`drawn`, as
+    /// `rowsOnScreen` gave it) slides from there, each new to the view fades in. Only the drawing moves: the rows are
+    /// where they are from the start, for the pointer and for whatever reads them.
+    func settle(from drawn: [NameKeys.Exact: Double]) {
+        outline.layoutSubtreeIfNeeded()
+        let range = outline.rows(in: scroll.contentView.bounds)
+        for index in range.lowerBound..<range.upperBound where index < items.count {
+            guard let row = outline.rowView(atRow: index, makeIfNecessary: true), let layer = row.layer else {
+                continue
+            }
+            layer.removeAnimation(forKey: Self.settleKey)
+            let now = Double(frame.minY + outline.rect(ofRow: index).minY) - scrollTop
+            let animation: CABasicAnimation
+            if let was = drawn[items[index].row.id] {
+                guard abs(was - now) > 0.5 else { continue }
+                animation = CABasicAnimation(keyPath: "transform.translation.y")
+                animation.fromValue = (was - now) * Self.downward(row, layer)
+                animation.toValue = 0
+                animation.isAdditive = true
+            } else {
+                animation = CABasicAnimation(keyPath: "opacity")
+                animation.fromValue = 0
+                animation.toValue = 1
+            }
+            animation.duration = Self.settleDuration
+            animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            layer.add(animation, forKey: Self.settleKey)
+        }
+    }
+
+    /// Which way a row's layer moves for a translation down its y-axis: 1 when that is down the list, as the row's
+    /// view coordinates run, -1 when up. Its y-axis is its parent layer's, which runs either way: where the layer sits
+    /// in its parent, against where the row is laid out, says which.
+    private static func downward(_ row: NSView, _ layer: CALayer) -> Double {
+        guard let parent = layer.superlayer else { return 1 }
+        let fromTop = abs(layer.frame.minY - row.frame.minY)
+        let fromFoot = abs(layer.frame.minY - (parent.bounds.height - row.frame.maxY))
+        return fromTop <= fromFoot ? 1 : -1
+    }
+
+    private static let settleKey = "settle"
+    private static let settleDuration = 0.22
+
+    /// `kept`, when its row is in view and stays, and how far below the top of the view it is.
+    private func keptInView(_ kept: TreeItemID?, among ids: [NameKeys.Exact]) -> (id: NameKeys.Exact, offset: Double)? {
+        guard let kept, let index = index(ofItem: kept), index < items.count else { return nil }
+        let id = items[index].row.id
+        guard ids.contains(id) else { return nil }
+        let rect = outline.rect(ofRow: index)
+        let view = scroll.contentView.bounds
+        guard rect.maxY > view.minY, rect.minY < view.maxY else { return nil }
+        return (id, Double(rect.minY) - scrollTop)
     }
 
     /// The first row in view that will still be there, and how far below the top of the view it is. None at the very
@@ -783,6 +819,16 @@ enum SidebarPasteboard {
 /// The row shell of the outline: draws nothing; the cell draws the row.
 final class SidebarRowShell: NSTableRowView {
     override var isFlipped: Bool { true }
+
+    /// A layer of its own from the start, so a row can be drawn sliding into place as soon as the tree is laid out
+    /// (`SidebarListView.settle`).
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
     override func drawBackground(in dirtyRect: NSRect) {}
     override func drawSelection(in dirtyRect: NSRect) {}
     override func drawSeparator(in dirtyRect: NSRect) {}

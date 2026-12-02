@@ -14,19 +14,17 @@ struct FolderTreeRulesTests {
         #expect(!options.shortensLongFolders)
         #expect(!options.pinsParents)
         #expect(!options.showsBackButton)
-        #expect(!options.marksScrollBar)
         #expect(AppPreferences.defaults().folderTree == .defaults)
         #expect(!AppPreferences.defaults().singleClickExpandTreeItems)
     }
 
     @Test func aSavedRecordKeepsWhatItHasAndTheRestIsTheDefault() throws {
         let node = try JSONNode.parse(
-            Data(#"{"foldsLeftFolders": true, "pinsParents": true, "marksScrollBar": 3}"#.utf8))
+            Data(#"{"foldsLeftFolders": true, "pinsParents": true, "showsBackButton": 3}"#.utf8))
         let options = FolderTreeOptions.sanitize(node)
         #expect(options.foldsLeftFolders)
         #expect(options.pinsParents)
         // A value of another type is the default.
-        #expect(!options.marksScrollBar)
         #expect(!options.showsBackButton)
         #expect(FolderTreeOptions.sanitize(nil) == .defaults)
         #expect(FolderTreeOptions.sanitize(try JSONNode.parse(Data("[1]".utf8))) == .defaults)

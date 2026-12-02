@@ -191,7 +191,6 @@
           "toggleTreeShortening": [],
           "toggleTreePinnedParents": [],
           "toggleTreeBackButton": [],
-          "toggleTreeScrollMarks": [],
           "toggleTreeSingleClickExpand": [],
           "customizeToolbar": [],
           "showCommandPalette": ["Cmd+Shift+P"],

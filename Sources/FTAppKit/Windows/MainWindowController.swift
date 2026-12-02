@@ -2410,7 +2410,7 @@ extension MainWindowController: ExplorerWindowHandle {
         case .toggleInfoPanel: toggleInfoPanel()
         case .toggleInfoRow: updatePanels { $0.detailRowOpen.toggle() }
         case .toggleTreeFolding, .toggleTreeShortening, .toggleTreePinnedParents,
-            .toggleTreeBackButton, .toggleTreeScrollMarks, .toggleTreeSingleClickExpand:
+            .toggleTreeBackButton, .toggleTreeSingleClickExpand:
             if let option = FolderTreeOption(command: command) { sidebar.toggleOption(option) }
         case .focusContentPane: content.focusList()
         case .renameSelection: renameSelected()

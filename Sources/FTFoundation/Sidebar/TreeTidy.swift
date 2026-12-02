@@ -95,15 +95,18 @@ public struct TreeTidy: Equatable, Sendable {
     }
 
     /// The folders a long folder shows, as indices: `base` (its run), taking in `through`, the folders open in it,
-    /// those shown by hand and the other pane's way; a single folder left out beyond it is shown rather than counted.
+    /// those shown by hand, the other pane's way and the ways to `showing`; a single folder left out beyond it is
+    /// shown rather than counted.
     private func shownRange(
-        children: [String], base: ClosedRange<Int>, through: Int?, otherPane: String?, isOpen: (String) -> Bool
+        children: [String], base: ClosedRange<Int>, through: Int?, otherPane: String?, showing: [String] = [],
+        isOpen: (String) -> Bool
     ) -> ClosedRange<Int> {
         var low = min(base.lowerBound, through ?? base.lowerBound)
         var high = max(base.upperBound, through ?? base.upperBound)
+        let ways = ([otherPane].compactMap { $0 } + showing).filter { !$0.isEmpty }
         for (index, child) in children.enumerated()
         where isOpen(child) || revealed.contains(DiskPath(child))
-            || otherPane.map({ !$0.isEmpty && TreePaths.isWithinRoot($0, child) }) == true
+            || ways.contains(where: { TreePaths.isWithinRoot($0, child) })
         {
             low = min(low, index)
             high = max(high, index)
@@ -145,15 +148,17 @@ public struct TreeTidy: Equatable, Sendable {
     }
 
     /// `path` is being opened while its subfolders, `children`, are drawn short (`rows` with `onScreen` the folder on
-    /// screen before it): they stay so. One drawn whole stays whole, and so does one not drawn at all (`drawn` false:
-    /// its row folded, which shows none of its subfolders), so unfolding it lists everything.
+    /// screen before it, and `showing` those drawn as it is): they stay so. One drawn whole stays whole, and so does
+    /// one not drawn at all (`drawn` false: its row folded, which shows none of its subfolders), so unfolding it lists
+    /// everything.
     public mutating func opening(
         _ path: String, drawn: Bool, children: [String], onScreen: String, otherPane: String?, home: String,
-        isOpen: (String) -> Bool
+        showing: [String] = [], isOpen: (String) -> Bool
     ) {
         guard !TreePaths.same(path, onScreen) else { return }
         let shown = rows(
-            of: path, children: children, onScreen: onScreen, otherPane: otherPane, home: home, isOpen: isOpen)
+            of: path, children: children, onScreen: onScreen, otherPane: otherPane, home: home, showing: showing,
+            isOpen: isOpen)
         if drawn, shown.contains(where: { if case .more = $0 { true } else { false } }) {
             keptShort.insert(DiskPath(path))
         } else {
@@ -186,12 +191,11 @@ public struct TreeTidy: Equatable, Sendable {
     /// The folder on screen, and the other pane's, fold by the same rule as the others: it is used as it is opened, unless its row was drawn
     /// folded, which then stays. A folder open before the tab's first move (a tab restored, or started from another)
     /// counts as used when the tab began. One with no trail and nothing open inside folds too, into a row drawn as a
-    /// closed one: there is nothing in it to lose.
-    public func isFolded(_ path: String, onScreen: String, otherPane: String?) -> Bool {
-        if TreePaths.isWithinRoot(onScreen, path), !TreePaths.same(path, onScreen) { return false }
-        if let otherPane, !otherPane.isEmpty, TreePaths.isWithinRoot(otherPane, path), !TreePaths.same(path, otherPane)
-        {
-            return false
+    /// closed one: there is nothing in it to lose. Nor does a folder above one of `showing`, whose ways are drawn as
+    /// the way to the folder on screen is.
+    public func isFolded(_ path: String, onScreen: String, otherPane: String?, showing: [String] = []) -> Bool {
+        for kept in [onScreen, otherPane] + showing {
+            if let kept, !kept.isEmpty, TreePaths.isWithinRoot(kept, path), !TreePaths.same(path, kept) { return false }
         }
         return moves - (lastUsed[DiskPath(path)] ?? 0) >= Self.foldAfterMoves
     }
@@ -225,13 +229,13 @@ public struct TreeTidy: Equatable, Sendable {
     /// shown rather than counted. A long folder the path has left shows its run, until it folds. The folder on screen
     /// lists everything, unless it was drawn short as it was opened (`opening`): it then keeps its run, as opening a
     /// folder doesn't change how its subfolders are listed. The home folder (`home`) and a folder never been in list
-    /// everything.
+    /// everything. The folders of `showing` are listed as the folder on screen is, and the ways to them taken in.
     public func rows(
         of parent: String, children: [String], onScreen: String, otherPane: String?, home: String = "",
-        isOpen: (String) -> Bool = { _ in false }
+        showing: [String] = [], isOpen: (String) -> Bool = { _ in false }
     ) -> [Row] {
         let all = children.map { Row.folder($0) }
-        let isOnScreen = TreePaths.same(parent, onScreen)
+        let isOnScreen = ([onScreen] + showing).contains { TreePaths.same(parent, $0) }
         guard children.count > Self.longFolderLimit, !isOnScreen || keptShort.contains(DiskPath(parent)),
             home.isEmpty || !TreePaths.same(parent, home)
         else { return all }
@@ -242,7 +246,8 @@ public struct TreeTidy: Equatable, Sendable {
         guard
             let base = run(of: parent, children: children) ?? center.map({ window(around: $0, count: children.count) })
         else { return all }
-        let shown = shownRange(children: children, base: base, through: center, otherPane: otherPane, isOpen: isOpen)
+        let shown = shownRange(
+            children: children, base: base, through: center, otherPane: otherPane, showing: showing, isOpen: isOpen)
         let low = shown.lowerBound
         let high = shown.upperBound
         var rows: [Row] = []
@@ -291,20 +296,21 @@ public struct TreeShape {
 extension TreeTidy {
     /// The shape the options give the tree: folding and shortening each only while turned on. `isOpen` says which
     /// folders are open (folded ones too). A folded row keeps its trail while it is the folder on screen too, so a
-    /// click on its name doesn't lose the way back in.
+    /// click on its name doesn't lose the way back in. `showing`: folders drawn as the folder on screen is, their ways
+    /// and their own subfolders, as those opened are while the tree keeps its shape for the folder before them.
     public func shape(
-        folds: Bool, shortens: Bool, onScreen: String, otherPane: String?, home: String,
+        folds: Bool, shortens: Bool, onScreen: String, otherPane: String?, home: String, showing: [String] = [],
         isOpen: @escaping (String) -> Bool
     ) -> TreeShape {
         let tidy = self
         return TreeShape(
-            isFolded: { folds && tidy.isFolded($0, onScreen: onScreen, otherPane: otherPane) },
+            isFolded: { folds && tidy.isFolded($0, onScreen: onScreen, otherPane: otherPane, showing: showing) },
             trail: { tidy.trail(of: $0) },
             rows: { parent, children in
                 guard shortens else { return children.map { .folder($0) } }
                 return tidy.rows(
                     of: parent, children: children, onScreen: onScreen, otherPane: otherPane, home: home,
-                    isOpen: isOpen)
+                    showing: showing, isOpen: isOpen)
             })
     }
 }

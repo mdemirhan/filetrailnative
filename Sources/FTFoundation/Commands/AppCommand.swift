@@ -57,7 +57,6 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case toggleTreeShortening
     case toggleTreePinnedParents
     case toggleTreeBackButton
-    case toggleTreeScrollMarks
     case toggleTreeSingleClickExpand
     case customizeToolbar
     case goHomeRootTree

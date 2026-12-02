@@ -213,7 +213,6 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case toggleTreeShortening
     case toggleTreePinnedParents
     case toggleTreeBackButton
-    case toggleTreeScrollMarks
     case toggleTreeSingleClickExpand
     case customizeToolbar
     case showCommandPalette
@@ -775,9 +774,6 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .toggleTreeBackButton, label: "Button Back to Your Folder", group: .view, defaults: [],
             menuPath: "View > Folder Tree > Button Back to Your Folder"),
-        ShortcutCommandDefinition(
-            id: .toggleTreeScrollMarks, label: "Mark Your Folder on the Scroll Bar", group: .view, defaults: [],
-            menuPath: "View > Folder Tree > Mark Your Folder on the Scroll Bar"),
         ShortcutCommandDefinition(
             id: .toggleTreeSingleClickExpand, label: "Expand Folders with a Single Click", group: .view, defaults: [],
             menuPath: "View > Folder Tree > Expand Folders with a Single Click"),

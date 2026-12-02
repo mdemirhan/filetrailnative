@@ -2,19 +2,16 @@ import AppKit
 import FTFoundation
 
 /// Show Where You Are: what the folder tree draws over its rows so the folder on screen is never lost in a long tree.
-/// The parents of the rows at the top stay pinned there as it scrolls, a button points back to the folder on screen
-/// when its row is out of sight, and marks beside the scroll bar show where it and the other pane's folder are. Each
-/// is one of the tree's options; none changes the rows.
+/// The parents of the rows at the top stay pinned there as it scrolls, and a button points back to the folder on screen
+/// when its row is out of sight. Each is one of the tree's options; neither changes the rows.
 @MainActor
 final class SidebarWayFinder {
     private weak var list: SidebarListView?
     let parents = SidebarPinnedParentsView()
     let back = SidebarBackButton()
-    let marks = SidebarScrollMarksView()
     var options = FolderTreeOptions.defaults
-    /// The row of the folder on screen, and of the other pane's folder.
+    /// The row of the folder on screen.
     var currentRow: TreeItemID?
-    var otherRow: TreeItemID?
     /// A pinned parent was clicked.
     var onOpen: (SidebarRowState) -> Void = { _ in }
     static let maximumParents = 5
@@ -24,13 +21,12 @@ final class SidebarWayFinder {
 
     init(list: SidebarListView) {
         self.list = list
-        for view in [parents, back, marks] as [NSView] {
+        for view in [parents, back] as [NSView] {
             view.isHidden = true
             list.addSubview(view, positioned: .above, relativeTo: list.scroll)
         }
         parents.onOpen = { [weak self] state in self?.onOpen(state) }
         back.onClick = { [weak self] in self?.bringBack() }
-        marks.onClick = { [weak self] id in self?.scrollToMiddle(id) }
         list.cover = { [weak self] point in self?.cover(at: point) }
         list.scroll.contentView.postsBoundsChangedNotifications = true
         scrolled = NotificationCenter.default.addObserver(
@@ -49,7 +45,6 @@ final class SidebarWayFinder {
         guard let list else { return }
         let parentsHeight = updateParents(list)
         updateBack(list, below: parentsHeight)
-        updateMarks(list)
     }
 
     /// What lies over the rows at `point`, in the list: a pinned parent's row stands for that folder, the button back
@@ -124,41 +119,11 @@ final class SidebarWayFinder {
         back.isHidden = false
     }
 
+    /// The folder on screen scrolled to the middle of the tree.
     private func bringBack() {
-        guard let currentRow else { return }
-        scrollToMiddle(currentRow)
-    }
-
-    private func scrollToMiddle(_ id: TreeItemID) {
-        guard let list, let index = list.index(ofItem: id) else { return }
+        guard let list, let currentRow, let index = list.index(ofItem: currentRow) else { return }
         let rect = list.frame(ofRow: index)
         list.scrollTop(to: Double(rect.midY) - list.visibleHeight / 2, animated: true)
-    }
-
-    // MARK: Marks beside the scroll bar
-
-    private func updateMarks(_ list: SidebarListView) {
-        guard options.marksScrollBar else {
-            marks.isHidden = true
-            return
-        }
-        let content = list.contentHeight
-        guard content > list.visibleHeight + 1 else {
-            marks.isHidden = true
-            return
-        }
-        let inset = 4.0
-        let reach = SidebarScrollMarksView.reachLeft
-        marks.frame = NSRect(
-            x: list.bounds.width - list.scroll.gutter - reach, y: inset, width: list.scroll.gutter + reach,
-            height: max(0, list.bounds.height - 2 * inset))
-        func place(_ id: TreeItemID?) -> SidebarScrollMarksView.Mark? {
-            guard let id, let index = list.index(ofItem: id) else { return nil }
-            return .init(id: id, fraction: Double(list.frame(ofRow: index).midY) / content)
-        }
-        marks.current = place(currentRow)
-        marks.other = place(otherRow)
-        marks.isHidden = marks.current == nil && marks.other == nil
     }
 }
 
@@ -355,74 +320,4 @@ final class SidebarBackButton: SidebarPlainView {
     }
 
     override func mouseDown(with event: NSEvent) {}
-}
-
-/// Marks beside the tree's scroll bar: a filled one where the folder on screen is, an outlined one where the other
-/// pane's folder is. A click on one scrolls to it; elsewhere the scroll bar takes the press.
-final class SidebarScrollMarksView: SidebarPlainView {
-    struct Mark: Equatable {
-        var id: TreeItemID
-        /// Where it is, from the top of the tree's content to its foot.
-        var fraction: Double
-    }
-
-    var current: Mark? {
-        didSet { if current != oldValue { needsDisplay = true } }
-    }
-    var other: Mark? {
-        didSet { if other != oldValue { needsDisplay = true } }
-    }
-    var onClick: ((TreeItemID) -> Void)?
-    static let markHeight = 5.0
-    /// How far the marks reach left of the scroll bar's gutter, so they are wide enough to see and to click.
-    static let reachLeft = 2.0
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        setAccessibilityIdentifier("sidebar.scrollMarks")
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    private func rect(_ mark: Mark, outlined: Bool) -> NSRect {
-        let height = outlined ? Self.markHeight + 2 : Self.markHeight
-        let y = min(max(0, mark.fraction * bounds.height - height / 2), bounds.height - height)
-        return NSRect(x: 1.5, y: y, width: max(0, bounds.width - 3), height: height)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let accent = ChromeColors.color(SidebarColors.theme(for: self).accent.solid)
-        if let other {
-            let shape = NSBezierPath(
-                roundedRect: rect(other, outlined: true).insetBy(dx: 0.6, dy: 0.6), xRadius: 2, yRadius: 2)
-            shape.lineWidth = 1.2
-            accent.setStroke()
-            shape.stroke()
-        }
-        if let current {
-            accent.setFill()
-            NSBezierPath(roundedRect: rect(current, outlined: false), xRadius: 2, yRadius: 2).fill()
-        }
-    }
-
-    /// Only a mark takes a press, so the scroll bar under the rest keeps its own.
-    private func mark(at point: NSPoint) -> Mark? {
-        let local = convert(point, from: superview)
-        return [current, other].compactMap { $0 }.first {
-            rect($0, outlined: true).insetBy(dx: -2, dy: -4).contains(local)
-        }
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        guard !isHidden, mark(at: point) != nil else { return nil }
-        return self
-    }
-
-    /// A wheel over a mark scrolls the tree under it.
-    override func scrollWheel(with event: NSEvent) { (superview as? SidebarListView)?.scroll.scrollWheel(with: event) }
-
-    override func mouseDown(with event: NSEvent) {
-        guard let superview, let mark = mark(at: superview.convert(event.locationInWindow, from: nil)) else { return }
-        onClick?(mark.id)
-    }
 }
