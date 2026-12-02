@@ -1251,7 +1251,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func paletteKeyCommandCanRun(_ id: ShortcutCommandID) -> Bool? {
         switch id {
         case .saveViewerFile: commandViewer?.isDirty == true
-        case .nextViewerFile, .previousViewerFile: activePane.viewer?.mode == .inPlace
+        case .nextViewerFile, .previousViewerFile: canStepFile(by: id == .nextViewerFile ? 1 : -1)
         case _ where TextViewerController.pictureCommands.contains(id):
             commandViewer?.pictureCommandApplies(id) ?? false
         default: nil

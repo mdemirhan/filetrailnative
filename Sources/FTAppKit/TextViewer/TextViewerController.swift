@@ -1896,10 +1896,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// The zoom of a PDF, a picture or a document, for the bottom bar.
     private var zoomPercent: Int? {
+        // In Compare, the candidate's, whose name, pixels and size the bars say: the two are zoomed by the share of
+        // each picture, so their scales differ.
+        let picture = comparePath == nil ? imageView : pictures.candidate.imageView
         let scale: CGFloat? =
             switch shownBody {
             case .pdf: pdfView.document == nil ? nil : pdfView.scaleFactor
-            case .image: imageView.image == nil ? nil : imageView.scale
+            case .image: picture.image == nil ? nil : picture.scale
             case .quickLook: quickLook.zoom
             default: nil
             }

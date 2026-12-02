@@ -59,30 +59,48 @@ extension MainWindowController {
     /// False when it didn't step; `beeps` false for a step tried quietly, with another to try.
     @discardableResult
     func stepFile(by step: Int, beeps: Bool = true) -> Bool {
-        func beep() -> Bool {
+        guard let pane = panes.first(where: { $0.viewer?.mode == .inPlace && $0.viewer === commandViewer }),
+            let viewer = pane.viewer
+        else { return false }
+        // Nowhere to go (an end of the files, the only file, or the file shown is gone from its folder): the key
+        // beeps, as a key that can't act does.
+        guard let target = stepTarget(by: step, in: pane) else {
             if beeps { NSSound.beep() }
             return false
         }
-        guard let pane = panes.first(where: { $0.viewer?.mode == .inPlace && $0.viewer === commandViewer }),
-            let viewer = pane.viewer, let path = viewer.path
-        else { return false }
+        if target.isCandidate {
+            showCandidate(target.path, in: viewer, of: pane, forward: step > 0)
+        } else {
+            showInPlace(target.path, in: viewer, of: pane, forward: step > 0)
+        }
+        return true
+    }
+
+    /// Whether Next File (`step` 1) or Previous File (-1) would step now, as `stepFile` would: for the command palette,
+    /// which dims it where it wouldn't.
+    func canStepFile(by step: Int) -> Bool {
+        guard let pane = panes.first(where: { $0.viewer?.mode == .inPlace && $0.viewer === commandViewer }) else {
+            return false
+        }
+        return stepTarget(by: step, in: pane) != nil
+    }
+
+    /// Where a step of `step` goes from the file `pane` shows in place: the folder's next or previous file, or in
+    /// Compare the candidate's next or previous picture, past the select, which stays. Nil where there is none.
+    private func stepTarget(by step: Int, in pane: BrowserPane) -> (path: String, isCandidate: Bool)? {
+        guard let viewer = pane.viewer, let path = viewer.path else { return nil }
         let folder = folderFiles(of: pane)
-        // In Compare the candidate steps through the folder's pictures, past the select, which stays.
         if let candidate = viewer.comparePath {
             let pictures = folder.pictures
-            guard let index = folder.place(of: candidate, amongPictures: true) else { return beep() }
+            guard let index = folder.place(of: candidate, amongPictures: true) else { return nil }
             var target = index + step
             if pictures.indices.contains(target), samePath(pictures[target], path) { target += step.signum() }
-            guard pictures.indices.contains(target), !samePath(pictures[target], candidate) else { return beep() }
-            showCandidate(pictures[target], in: viewer, of: pane, forward: step > 0)
-            return true
+            guard pictures.indices.contains(target), !samePath(pictures[target], candidate) else { return nil }
+            return (pictures[target], true)
         }
         let files = folder.files
-        // Nowhere to go (an end of the files, the only file, or the file shown is gone from its folder): the key
-        // beeps, as a key that can't act does.
-        guard let index = folder.place(of: path), files.indices.contains(index + step) else { return beep() }
-        showInPlace(files[index + step], in: viewer, of: pane, forward: step > 0)
-        return true
+        guard let index = folder.place(of: path), files.indices.contains(index + step) else { return nil }
+        return (files[index + step], false)
     }
 
     /// The file in place shows `next`, of its folder, which the list selects under it so Back lands on it, after

@@ -56,13 +56,23 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         let bar = pane.content.contentShell.pathBarRow
         #expect(await waitUntil { viewer.path == pictures[0] && viewer.pictures.main.drawn != nil })
         #expect(await waitUntil { bar.fileStatus?.hasPrefix("400 × 300") == true }, "\(bar.fileStatus ?? "none")")
+        // The palette's Next File and Previous File are on where a step would go: the first file has none before it.
+        #expect(tab.paletteKeyCommandCanRun(.nextViewerFile) == true)
+        #expect(tab.paletteKeyCommandCanRun(.previousViewerFile) == false)
         viewer.beginCompare(candidate: pictures[1])
         let size = try #require(tab.content.listedEntry(at: pictures[1])?.sizeBytes)
+        let candidate = viewer.pictures.candidate.imageView
         #expect(
             await waitUntil {
                 bar.fileStatus?.hasPrefix("640 × 480") == true
                     && bar.fileStatus?.hasSuffix(SizeText.size(size)) == true
             }, "\(bar.fileStatus ?? "none")")
+        // Its zoom, too: the two are zoomed by the share of each picture.
+        let percent = Int((candidate.scale * 100).rounded())
+        #expect(bar.fileStatus?.contains(" · \(percent)% · ") == true, "\(bar.fileStatus ?? "none")")
+        // With two pictures the candidate has nowhere to step, past the select.
+        #expect(tab.paletteKeyCommandCanRun(.nextViewerFile) == false)
+        #expect(tab.paletteKeyCommandCanRun(.previousViewerFile) == false)
         await harness.close()
     }
 }

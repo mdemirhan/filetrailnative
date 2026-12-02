@@ -137,6 +137,19 @@ extension ExplorerWindowlessTests {
             await close(harness)
         }
 
+        // A filter of the list narrows what shows, not where to go: a folder it hides is still found.
+        @Test func aFolderTheFilterHidesIsStillFound() async throws {
+            let (harness, tab, _) = try await open()
+            #expect(await waitUntil { tab.content.listedEntry(at: path(harness, "Gamma")) != nil })
+            tab.content.setFilter("alpha")
+            #expect(await waitUntil { tab.content.entries.allSatisfy { $0.name != "Gamma" } })
+            let box = try openBox(tab)
+            DialogKeys.type("gam", into: box)
+            #expect(names(box) == ["Gamma"])
+            box.onClose()
+            await close(harness)
+        }
+
         // Tab goes round the box and stays in it, the rows included, and Return on a row opens that folder. In the
         // field, with a place selected, Tab completes it instead (see `tabInTheFieldCompletesThePlace`).
         @Test func tabGoesRoundTheBoxAndReturnOnARowOpensIt() async throws {

@@ -603,7 +603,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       → and ← step the candidate through the folder's pictures, past the select, and the list selects it, so the tag keys and Move to Trash act on it, with no step of Back.
       Zoom, place and rotation move together, by the share of each picture, so the same part of two pictures of other sizes shows.
       Esc or C ends it, the select alone again and selected; another file shown ends it too.
-      The bottom bar tells of the candidate, its pixels and its size, as the bar above names it and shows its tags (2026-12-02; it told of the select's while the bar above named the candidate).
+      The bottom bar tells of the candidate, its pixels, its zoom and its size, and the bar's zoom its zoom, as the bar above names it and shows its tags (2026-12-02; they told of the select's while the bar above named the candidate).
       Each half's caption is at its top left; where a half is too narrow for it beside the histogram, the histogram goes under it (2026-12-02; they were drawn over each other).
       Survey, 2 to 6 pictures side by side, comes later.
     - **Rotate for viewing (R, ⇧R)**: the picture turns on screen only, a quarter at a time, while the viewer shows it; nothing is written, and the next picture opens upright.

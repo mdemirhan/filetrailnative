@@ -80,6 +80,12 @@ enum MarkdownRendering {
                 }
             }
             guard let next else { return }
+            // A row with no text at all has no run: each of its cells is empty, from the row after the one before (or
+            // the header row) up to the row `next` is in.
+            let firstRow = previous.map { $0.id == next.id ? $0.row + 1 : 0 } ?? 0
+            for row in firstRow..<max(firstRow, next.row) {
+                for column in 0..<next.table.numberOfColumns { empty(next, row: row, column: column) }
+            }
             let first = previous.map { $0.id == next.id && $0.row == next.row ? $0.column + 1 : 0 } ?? 0
             for column in first..<max(first, next.column) { empty(next, row: next.row, column: column) }
         }

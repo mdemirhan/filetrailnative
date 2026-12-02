@@ -116,11 +116,12 @@ extension MainWindowController {
         return box
     }
 
-    /// The folders the folder on screen lists now, as the box finds them by name: from the list already read, so
-    /// nothing is asked of the disk; none over search results, whose folders are anywhere.
+    /// The folders the folder on screen lists now, as the box finds them by name: from the listing already read, so
+    /// nothing is asked of the disk, and whole, as a filter of the list narrows what shows, not where to go; none over
+    /// search results, whose folders are anywhere.
     private var subfoldersNow: [GoToCompletion] {
         guard searchRootPath == nil else { return [] }
-        return content.entries.compactMap { entry in
+        return content.listed.compactMap { entry in
             entry.kind == .directory || entry.kind == .symlinkDirectory
                 ? GoToCompletion(path: entry.path, name: entry.name) : nil
         }

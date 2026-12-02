@@ -68,6 +68,19 @@ struct MarkdownRenderingTests {
         #expect(cells.map(\.startingColumn) == [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2])
     }
 
+    // A row with no text at all, the header row too, is a row of empty cells, so the rows after it stay in place.
+    @Test func aRowWithNothingInItKeepsItsPlace() throws {
+        let markdown = "| | |\n|---|---|\n| a | b |\n| | |\n| c | d |"
+        let rendered = MarkdownRendering.render(markdown, theme: TextViewerTheme.light[0], fontSize: 13)
+        let found = paragraphs(rendered)
+        #expect(found.map(\.text) == ["", "", "a", "b", "", "", "c", "d"])
+        let cells = try found.map { paragraph in
+            try #require(paragraph.style?.textBlocks.first as? NSTextTableBlock, "\(paragraph.text) is in a table")
+        }
+        #expect(cells.map(\.startingRow) == [0, 0, 1, 1, 2, 2, 3, 3])
+        #expect(cells.map(\.startingColumn) == [0, 1, 0, 1, 0, 1, 0, 1])
+    }
+
     // A line break between paragraphs carries no code background, link or strikethrough, which TextKit would paint
     // to the end of the line: after a paragraph ending in code, a cell in code, a link, and before a code block.
     @Test func noLineBreakCarriesAnInlineBackground() {
