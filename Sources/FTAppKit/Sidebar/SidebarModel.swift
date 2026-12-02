@@ -203,6 +203,12 @@ final class SidebarModel {
         }
     }
 
+    /// A folder opened while the tree waits, drawn as the folder on screen is: listed once.
+    private func keepOpened(_ path: String) {
+        guard let held = hold, !held.opened.contains(where: { TreePaths.same($0, path) }) else { return }
+        hold?.opened.append(path)
+    }
+
     /// A hand used a folder: counted now, and while the tree waits to tidy, again in its place among the moves.
     private func byHand(_ use: HandUse) {
         use.apply(to: &tidy)
@@ -868,8 +874,16 @@ final class SidebarModel {
 
     /// The window could not open the folder asked for: the pressed row is no longer shown selected.
     func openFailed() {
-        // The folder asked for didn't open: the tree is shaped for the one on screen again.
+        // The folder asked for didn't open: the tree is shaped for the one on screen again, and while it waits, no longer
+        // drawn for that folder, unless a move went to it before.
         let wasOpening = opening != nil
+        if let failed = opening, let held = hold,
+            !held.steps.contains(where: {
+                if case .move(let move) = $0 { TreePaths.same(move.path, failed) } else { false }
+            })
+        {
+            hold?.opened.removeAll { TreePaths.same($0, failed) }
+        }
         opening = nil
         guard optimistic != nil || wasOpening else { return }
         optimistic = nil
@@ -929,7 +943,7 @@ final class SidebarModel {
         // read it; not while it waits to tidy, when the move waits too.
         if hold == nil { enterRuns(toward: path, keepingShown: !request.byClick, in: &tidy) }
         keepsItsListing(path, onScreen: shapedFor.onScreen)
-        hold?.opened.append(path)
+        keepOpened(path)
         // The folder on screen opened again (read again, or its row clicked) is no folder to wait for.
         opening = TreePaths.same(path, currentPath) ? nil : path
         openFolder(path, request)
@@ -1061,7 +1075,7 @@ final class SidebarModel {
             ownRowOpen: nodes[path]?.expanded == true && !isFolded(path, onScreen: drawnFor))
         if hold != nil {
             hold?.steps.append(.move(move))
-            hold?.opened.append(path)
+            keepOpened(path)
         } else {
             count(move, in: &tidy)
         }
