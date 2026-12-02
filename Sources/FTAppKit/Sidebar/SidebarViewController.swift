@@ -389,9 +389,15 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         if hadSections != sections.isHidden { root.needsLayout = true }
         root.needsLayout = true
         layoutIfNeeded()
-        // The label over the tree follows its height and moves it: the row kept stays where it was in the sidebar, as
-        // far as the tree can scroll for it.
-        if let keptAt, let now = (kept ?? held?.then).flatMap(placeInSidebar) { tree.scrollTop += now - keptAt }
+        // The label over the tree follows its height and moves it, and rows read meanwhile above the row pressed push
+        // it down: the row kept stays where it was in the sidebar, as far as the tree can scroll for it, wherever the
+        // change left it, in view or not. A "N more" pressed has given way to its first folder, or not yet.
+        if let keptAt,
+            let now = kept.flatMap(drawnInSidebar)
+                ?? held.flatMap({ drawnInSidebar($0.then) ?? drawnInSidebar($0.now) })
+        {
+            tree.scrollTop += now - keptAt
+        }
         if animated { tree.settle(from: drawn) }
         revealSelectionIfNeeded(presentation, leavingSelection: leavesSelection || kept != nil)
         wayFinder.update()
@@ -402,6 +408,11 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     private func placeInSidebar(_ id: TreeItemID) -> Double? {
         guard let offset = tree.offsetInView(ofItem: id), offset >= 0, offset < tree.visibleHeight else { return nil }
         return Double(tree.frame.minY) + offset
+    }
+
+    /// Where the tree's row `id` is drawn, from the sidebar's top, in view or not: nil for a row the tree doesn't have.
+    private func drawnInSidebar(_ id: TreeItemID) -> Double? {
+        tree.offsetInView(ofItem: id).map { Double(tree.frame.minY) + $0 }
     }
 
     /// The row of the folder on screen: the selected one, or with Favorites or Locations selected, the folder's own row.

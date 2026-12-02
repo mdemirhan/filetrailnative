@@ -646,6 +646,33 @@ struct SidebarTidyHoldTests {
         #expect(abs(after - before) < 0.5)
     }
 
+    /// A branch read above the row pressed, near the foot of the tree, while the tree waits: its rows would push the
+    /// row out of view, and the tree scrolls for it all the same.
+    @Test @MainActor func aBranchReadAboveThePressedRowDoesntPushItOutOfView() async throws {
+        let top = HoldRig.top
+        var folders: [String: [String]] = [
+            top: (1...30).map { String(format: "p%02d", $0) } + ["a", "c"]
+                + (1...30).map { String(format: "z%02d", $0) }
+        ]
+        folders[top + "/a"] = Self.long(40)
+        folders[top + "/c"] = ["c1", "c2"]
+        let rig = HoldRig(folders, height: 500, placement: .integrated)
+        await rig.show(top + "/c/c1")
+        await rig.open(top + "/c")
+        rig.scroll(rows: 28)
+        await rig.click(top + "/c/c2")
+        let before = try #require(rig.onScreen(top + "/c/c2"))
+        let offset = try #require(rig.tree.offsetInView(ofItem: .filesystem(top + "/c/c2")))
+        // In view, and 40 rows above would push it out.
+        #expect(offset >= 0 && offset + rig.layoutRow <= rig.tree.visibleHeight)
+        #expect(offset + 40 * rig.layoutRow > rig.tree.visibleHeight)
+        await rig.open(top + "/a")
+        #expect(rig.model.holdsTidy)
+        #expect(rig.shows(top + "/a/n40"))
+        let after = try #require(rig.onScreen(top + "/c/c2"))
+        #expect(abs(after - before) < 0.5)
+    }
+
     /// A note coming under a row above the one pressed (its folder can't be read any more) doesn't move the row: the
     /// tree scrolls for it in the same step, the note's row taking its height at once.
     @Test @MainActor func aNoteAboveThePressedRowDoesntMoveIt() async throws {
