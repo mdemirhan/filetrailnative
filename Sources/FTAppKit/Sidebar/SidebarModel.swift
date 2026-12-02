@@ -124,7 +124,39 @@ final class SidebarModel {
         var otherPane: String?
         /// The folders opened meanwhile, drawn as the folder on screen is, so the rows are only added to.
         var opened: [String] = []
-        var moves: [Move] = []
+        /// The moves made meanwhile and what a hand did among them, in the order they came: a folder opened by hand
+        /// after two moves counts as used after them, not before.
+        var steps: [Step] = []
+    }
+
+    /// What a hold keeps to count once it lets go.
+    private enum Step {
+        case move(Move)
+        case byHand(HandUse)
+    }
+
+    /// What a hand did to a folder of the tree, as tidying counts it: done at once, and done again in its place among
+    /// the moves a hold lets go of, so it counts at the move it came after.
+    private enum HandUse {
+        case used(String)
+        case unfolded(String, keptOpen: [String])
+        case closed(String)
+
+        func apply(to tidy: inout TreeTidy) {
+            switch self {
+            case .used(let path): tidy.used(path)
+            case .unfolded(let path, let keptOpen): tidy.unfold(path, keptOpen: keptOpen)
+            case .closed(let path): tidy.closed(path)
+            }
+        }
+
+        func moved(_ place: (String) -> String) -> HandUse {
+            switch self {
+            case .used(let path): .used(place(path))
+            case .unfolded(let path, let keptOpen): .unfolded(place(path), keptOpen: keptOpen.map(place))
+            case .closed(let path): .closed(place(path))
+            }
+        }
     }
 
     /// A move as tidying counts it, worked out as the folder was opened.
@@ -156,9 +188,25 @@ final class SidebarModel {
     func releaseTidy() -> Bool {
         guard let held = hold else { return false }
         hold = nil
-        for move in held.moves { count(move, in: &tidy) }
+        replay(held.steps, in: &tidy)
         dropKeptWaysOffTheWay()
         return true
+    }
+
+    /// The moves a hold kept, counted in order, with what a hand did among them done again in its place.
+    private func replay(_ steps: [Step], in tidy: inout TreeTidy) {
+        for step in steps {
+            switch step {
+            case .move(let move): count(move, in: &tidy)
+            case .byHand(let use): use.apply(to: &tidy)
+            }
+        }
+    }
+
+    /// A hand used a folder: counted now, and while the tree waits to tidy, again in its place among the moves.
+    private func byHand(_ use: HandUse) {
+        use.apply(to: &tidy)
+        hold?.steps.append(.byHand(use))
     }
 
     /// A hidden folder or a package listed only for the way to the folder the tree waited with, and no longer on the
@@ -183,7 +231,7 @@ final class SidebarModel {
     /// How the tree was used, the moves a hold keeps waiting counted: what a tab keeps, or starts another from.
     var keptTidy: TreeTidy {
         var kept = tidy
-        for move in hold?.moves ?? [] { count(move, in: &kept) }
+        replay(hold?.steps ?? [], in: &kept)
         return kept
     }
 
@@ -627,12 +675,12 @@ final class SidebarModel {
             onChange()
             return
         }
-        if !node.expanded { tidy.used(path) }
+        if !node.expanded { byHand(.used(path)) }
         if !node.loaded {
             if !node.loading { Task { await loadChildren(path, expandOnSuccess: true) } }
             return
         }
-        if node.expanded { tidy.closed(path) }
+        if node.expanded { byHand(.closed(path)) }
         update(path) { $0.expanded.toggle() }
         onChange()
     }
@@ -1012,7 +1060,7 @@ final class SidebarModel {
             path: path, counts: moves && !isArrowStep, byClick: byClick,
             ownRowOpen: nodes[path]?.expanded == true && !isFolded(path, onScreen: drawnFor))
         if hold != nil {
-            hold?.moves.append(move)
+            hold?.steps.append(.move(move))
             hold?.opened.append(path)
         } else {
             count(move, in: &tidy)
@@ -1061,7 +1109,7 @@ final class SidebarModel {
 
     /// A folded row is opened (its chevron, a double-click, →): the folders it kept open come back with it.
     private func unfold(_ path: String) {
-        tidy.unfold(path, keptOpen: openFolders(inside: path))
+        byHand(.unfolded(path, keptOpen: openFolders(inside: path)))
     }
 
     /// ← on a folded row: it closes, and the folders it kept open close with it.
@@ -1069,7 +1117,7 @@ final class SidebarModel {
         guard nodes[path]?.expanded == true else { return }
         clearTypeahead()
         for folder in openFolders(inside: path) {
-            tidy.closed(folder)
+            byHand(.closed(folder))
             update(folder) { $0.expanded = false }
         }
         onChange()
@@ -1112,7 +1160,15 @@ final class SidebarModel {
             held.onScreen = place(held.onScreen)
             held.otherPane = held.otherPane.map(place)
             held.opened = held.opened.map(place)
-            for index in held.moves.indices { held.moves[index].path = place(held.moves[index].path) }
+            held.steps = held.steps.map { step in
+                switch step {
+                case .move(var move):
+                    move.path = place(move.path)
+                    return .move(move)
+                case .byHand(let use):
+                    return .byHand(use.moved(place))
+                }
+            }
             hold = held
         }
         guard tidy != before else { return }
@@ -1140,7 +1196,7 @@ final class SidebarModel {
         case .load(let path):
             // A folder never read opened by a key counts as used, as by its chevron.
             clearTypeahead()
-            tidy.used(path)
+            byHand(.used(path))
             Task { await loadChildren(path, expandOnSuccess: true) }
         case .toggle(let path):
             toggle(path)

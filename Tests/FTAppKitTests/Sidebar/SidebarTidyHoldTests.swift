@@ -380,6 +380,44 @@ struct SidebarTidyHoldTests {
         #expect(rig.model.tidy == rig.controller.treeTidy)
     }
 
+    /// A folder double-clicked open after other clicks counts as used after them: it doesn't fold as the tree tidies.
+    @Test @MainActor func aFolderDoubleClickedOpenWhileWaitingStaysOpen() async throws {
+        let rig = HoldRig(
+            [
+                HoldRig.top: ["a", "b", "c"], HoldRig.top + "/a": ["a1"], HoldRig.top + "/b": ["b1"],
+                HoldRig.top + "/c": ["c1"],
+            ], folds: true)
+        await rig.show(HoldRig.top)
+        await rig.click(HoldRig.top + "/a")
+        await rig.click(HoldRig.top + "/c")
+        await rig.click(HoldRig.top + "/b")
+        await rig.click(.filesystem(HoldRig.top + "/b"), count: 2)
+        #expect(rig.shows(HoldRig.top + "/b/b1"))
+        rig.leave()
+        #expect(rig.model.treePresentation.items[.filesystem(HoldRig.top + "/b")]?.folded == false)
+        #expect(rig.shows(HoldRig.top + "/b/b1"))
+    }
+
+    /// A chevron pressed after two clicks: the folder it opens counts as used then, and stays open as the tree tidies;
+    /// what a tab keeps counts it so too.
+    @Test @MainActor func aChevronPressedWhileWaitingCountsAfterTheClicks() async throws {
+        let rig = HoldRig(
+            [
+                HoldRig.top: ["a", "b", "c"], HoldRig.top + "/a": ["a1"], HoldRig.top + "/b": ["b1"],
+                HoldRig.top + "/c": ["c1"],
+            ], folds: true)
+        await rig.show(HoldRig.top)
+        await rig.click(HoldRig.top + "/a")
+        await rig.click(HoldRig.top + "/c")
+        rig.model.toggleByHand(HoldRig.top + "/b")
+        await rig.settle()
+        #expect(rig.shows(HoldRig.top + "/b/b1"))
+        #expect(!rig.controller.treeTidy.isFolded(HoldRig.top + "/b", onScreen: HoldRig.top + "/c", otherPane: nil))
+        rig.leave()
+        #expect(rig.model.treePresentation.items[.filesystem(HoldRig.top + "/b")]?.folded == false)
+        #expect(rig.shows(HoldRig.top + "/b/b1"))
+    }
+
     /// The "Folders" label keeps its height while the tree waits, so a branch opened doesn't move the rows by
     /// narrowing it; once the tree tidies, it follows the tree's height again.
     @Test @MainActor func theFoldersLabelHoldsWhileTheTreeWaits() async throws {
