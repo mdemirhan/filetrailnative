@@ -554,8 +554,10 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             let padding = layout.foldersTitlePadding
             // With a tree that overflows, the label box shrinks with it; the text, centered in it, spills over the first
             // rows of the tree.
+            // The options bar at the foot takes its height from what the label and the tree share.
             var content = FoldersLabelBox.contentHeight(
-                line: line, treeHeight: tree.contentHeight, room: height - y - padding.top - padding.bottom)
+                line: line, treeHeight: tree.contentHeight,
+                room: height - y - padding.top - padding.bottom - SidebarOptionsBar.height)
             if let held = heldFoldersHeader, held.sidebarHeight == height {
                 content = max(0, held.height - padding.top - padding.bottom)
             }

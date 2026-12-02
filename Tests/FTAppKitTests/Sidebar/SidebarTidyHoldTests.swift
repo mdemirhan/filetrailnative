@@ -435,6 +435,23 @@ struct SidebarTidyHoldTests {
         #expect(rig.controller.heldFoldersHeader == nil)
     }
 
+    /// The "Folders" label stays whole only while the tree fits under it, the options bar at its foot taken out of the
+    /// room they share: a tree that runs under the bar narrows it.
+    @Test @MainActor func theFoldersLabelNarrowsOnceTheTreeRunsUnderTheBar() async throws {
+        var full: CGFloat?
+        for count in 1...30 {
+            let rig = HoldRig([HoldRig.top: Self.long(count)], height: 500)
+            await rig.show(HoldRig.top)
+            let header = rig.controller.foldersHeaderHeightNow
+            if count == 1 { full = header }
+            if rig.tree.contentHeight > Double(rig.tree.frame.height) + 0.5 {
+                #expect(header < (full ?? 0), "\(count) folders")
+            } else {
+                #expect(header == full, "\(count) folders")
+            }
+        }
+    }
+
     /// Renamed while the tree waits: what waits goes with the folders.
     @Test @MainActor func aRenameWhileWaitingIsFollowed() async throws {
         let rig = HoldRig(Self.longFolder(), shortens: true)
