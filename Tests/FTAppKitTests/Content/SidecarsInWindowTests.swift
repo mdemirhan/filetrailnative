@@ -740,6 +740,29 @@ extension ExplorerWindowlessTests {
                     dropped, own: session(.content, [DragItem(path: "/Shoot/IMG_0002.JPG", kind: .file)])))
         }
 
+        // The app's own drag takes the sidecars the pane it came from folds, whatever the window dropped on shows: from
+        // a Preview Grid that folds, a picture's sidecar goes with it, beside a List of the same folder; from the List,
+        // or from a pane showing another folder, none.
+        @Test func aDragTakesTheSidecarsOfThePaneItCameFrom() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            let grid = tab.activePane
+            let list = tab.openSecondPane(at: grid.content.folderPath)
+            tab.activate(list)
+            await show(tab, .viewAsDetails, .details)
+            #expect(await waitUntil { list.content.entries.count == 10 })
+            let pictures = [path(window, "IMG_0001.JPG"), path(window, "IMG_0003.ARW")]
+            #expect(
+                TabDragDrop.sidecars(of: pictures, foldedIn: grid).map(NodePath.basename).sorted() == [
+                    "IMG_0001.xmp", "IMG_0003.xmp",
+                ])
+            #expect(TabDragDrop.sidecars(of: pictures, foldedIn: list).isEmpty)
+            let elsewhere = ["/Elsewhere/IMG_0001.JPG"]
+            #expect(TabDragDrop.sidecars(of: elsewhere, foldedIn: grid).isEmpty)
+            await window.close()
+        }
+
         // MARK: The Rename sheet
 
         /// The sheet's rows as "old > new", a sidecar's set in under its picture's.

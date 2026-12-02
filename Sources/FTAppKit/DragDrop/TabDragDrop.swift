@@ -606,8 +606,11 @@ final class TabDragDrop {
             externalGone?.cancel()
             externalGone = nil
         }
-        // Asked now: the app's own drag is over once dropped.
+        // Asked now: the app's own drag is over once dropped. Its sidecars are those the pane it came from folds, not
+        // what a pane of this window would say, which may show the folder otherwise, or search results.
         let fromApp = Self.carriesSidecars(session, own: Self.ownDrag?.session)
+        let sidecars =
+            fromApp ? Self.ownDrag?.pane.map { Self.sidecars(of: session.facts.sourcePaths, foldedIn: $0) } : nil
         let waitsForDisks =
             !modifiers.contains(.option) && !modifiers.contains(.command)
             && onSameDisk(session, target.path, answers: answers) == nil
@@ -628,7 +631,8 @@ final class TabDragDrop {
                         targetIsSelected: target.isSelected, operation: operation) == nil
                 else { return }
             }
-            await self.start(session, target: target, operation: operation, carriesSidecars: fromApp)
+            await self.start(
+                session, target: target, operation: operation, carriesSidecars: fromApp, sidecars: sidecars)
         }
         return true
     }
@@ -644,11 +648,23 @@ final class TabDragDrop {
         return mine.count == dropped.count && zip(mine, dropped).allSatisfy { DiskPath($0) == DiskPath($1) }
     }
 
+    /// The sidecars the pane a drag came from folds into the pictures among `paths`: none from search results, where
+    /// sidecars are files, nor from a pane that shows them as files or shows another folder.
+    static func sidecars(of paths: [String], foldedIn pane: BrowserPane) -> [String] {
+        let content = pane.content
+        guard !pane.showsSearchResults, content.foldsSidecars else { return [] }
+        let shown = paths.filter { NameKeys.pathsMatchIgnoringEncoding(NodePath.dirname($0), content.folderPath) }
+        guard !shown.isEmpty else { return [] }
+        return content.sidecarsCarried(with: shown, onlyWhenAllGo: false).map(\.path)
+    }
+
     /// A copy or move to the target through the paste's flow, with the tree's target selected after it. The destination
     /// is checked first: only a real folder takes a drop, so a favorite that links to one refuses it (an accepted risk:
-    /// the drop showed as taken).
+    /// the drop showed as taken). `sidecars`: those the pane the app's own drag came from folds into its pictures,
+    /// taken with them; nil when that pane is gone, the window then asking its own panes (`carriesSidecars`).
     private func start(
-        _ session: DragSession, target: Target, operation: DropOperation, carriesSidecars: Bool
+        _ session: DragSession, target: Target, operation: DropOperation, carriesSidecars: Bool,
+        sidecars: [String]? = nil
     ) async {
         guard let tab, let actions = tab.writeActions else { return }
         let action: WriteOperationAction = operation == .copy ? .copyTo : .moveTo
@@ -662,8 +678,9 @@ final class TabDragDrop {
             if target.selectsInTree { actions.session.pendingTreeSelectionPath = target.path }
             // Asked again: a write may have started here while the destination was looked at.
             outcome = await actions.copyLike(
-                mode: operation == .copy ? .copy : .cut, sources: session.facts.sourcePaths,
-                destination: target.path, action: action, initiator: .dragDrop, carriesSidecars: carriesSidecars)
+                mode: operation == .copy ? .copy : .cut, sources: session.facts.sourcePaths + (sidecars ?? []),
+                destination: target.path, action: action, initiator: .dragDrop,
+                carriesSidecars: carriesSidecars && sidecars == nil)
             // A drop that didn't start leaves the tree nothing to select when the next write ends.
             switch outcome {
             case .blocked, .error, .cancelled:
