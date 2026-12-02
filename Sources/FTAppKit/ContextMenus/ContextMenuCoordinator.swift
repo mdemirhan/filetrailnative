@@ -545,7 +545,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             if !subject.paths.isEmpty { holdingTheTab { [self] in await showInFinder(subject.paths) } }
         case .eject:
             if let target = subject.targetPath ?? subject.paths.first { tab.sidebarController.eject(target) }
-        case .cut, .copy, .paste, .pasteAsFile, .move, .rename, .duplicate, .makeAlias, .newFolder,
+        case .cut, .copy, .paste, .pasteAsFile, .pasteAsFileIntoFolder, .move, .rename, .duplicate, .makeAlias,
+            .newFolder,
             .newFolderWithSelection, .trash, .deleteImmediately, .emptyTrash, .compress, .extract, .extractTo,
             .saveAsTemplate:
             fileOperation(action, subject)
@@ -570,7 +571,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         case .newFolder: return .operation(.newFolder)
         case .newFolderWithSelection: return .operation(.newFolderWithSelection)
         case .saveAsTemplate: return .operation(.copyTo)
-        case .pasteAsFile: return .operation(.pasteAsFile)
+        case .pasteAsFile, .pasteAsFileIntoFolder: return .operation(.pasteAsFile)
         case .compress: return .operation(.compress)
         case .extract, .extractTo: return .operation(.extract)
         case .trash: return .operation(.trash)

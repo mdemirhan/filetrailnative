@@ -711,6 +711,30 @@ private final class Fixture {
         await fixture.close()
     }
 
+    /// A folder's right-click menu writes into that folder, which isn't on screen: the file has no row to be named in,
+    /// and the write's end hands it to the window, which says where it went.
+    @Test func savesIntoAFolderNotOnScreenWithoutNamingItInARow() async throws {
+        let fixture = try Fixture()
+        try "taken".write(toFile: fixture.path("Share/Pasted Text.txt"), atomically: true, encoding: .utf8)
+        Self.copy(fixture, [("public.utf8-plain-text", Data("Groceries".utf8))])
+        let outcome = await fixture.actions.pasteAsFile(
+            in: fixture.path("Share"), from: SystemClipboard(fixture.pasteboard))
+        guard case .queued = outcome else {
+            Issue.record("not started")
+            return
+        }
+        #expect(fixture.session.pendingInlineRenamePath == nil)
+        try await fixture.waitForEnds(1)
+        // The next free name in that folder, which the window doesn't list.
+        let saved = fixture.path("Share/Pasted Text 2.txt")
+        #expect(try String(contentsOfFile: saved, encoding: .utf8) == "Groceries")
+        #expect(fixture.session.pendingInlineRenamePath == nil)
+        #expect(fixture.host.refreshes.last?.pastedAsFile == saved)
+        // Nothing is selected in the folder on screen.
+        #expect(fixture.host.refreshes.last?.selecting == nil)
+        await fixture.close()
+    }
+
     @Test func savesAnImageAsCopiedAndATIFFAsPNG() async throws {
         let fixture = try Fixture()
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3])

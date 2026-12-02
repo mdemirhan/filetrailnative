@@ -215,6 +215,13 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     No settings: forcing PNG makes photos several times larger, and forcing JPEG blurs screenshots' text and drops transparency.
   - **Nothing is asked first**, as the file is new and can be undone, except before writing what a password manager marked as private (`org.nspasteboard.ConcealedType`): Cancel is the default there.
     Files copied in another app are refused with a toast, never written as their icon or name.
+  - **A folder's right-click menu writes into that folder** (the owner, 2026-12-02): "Paste Image as File into Folder" (or Text) sits under its Paste into Folder, for one folder of the list, a tree row or a favorite, and is left out where Paste into Folder is (search results, the Trash, an alias or a package).
+    ⇧⌘V still writes into the folder on screen whatever is selected, as ⌘V pastes there: a folder is often selected only because the arrow keys passed it, and the key would put the file where it can't be seen.
+    So the folder's item shows no key.
+    In a folder no pane shows, the file has no row to be named in: the window stays where it is, and a toast says where the file went ("Saved “Pasted Image.png” in “Photos”"), with Show to open the folder with the file selected.
+    Not chosen: going into the folder to name the file there, which leaves the folder you were in, as Paste into Folder never does;
+    asking the name first, as New Folder does for a folder's menu, which adds a step to a quick drop.
+    In a folder a pane shows, the file is named in its row as before, or selected in the other pane.
 - **Copy Contents puts the image or text of one file on the system's clipboard** (⇧⌘C), to paste in another app, leaving the app's own clipboard alone.
   It only reads, so it runs in search results, in the Trash and while a file operation runs.
   One file only;

@@ -74,7 +74,8 @@ public enum ContextMenuRules {
     /// What a running file operation blocks, in every tab: anything that would start another. Copy, Cut and Copy Path
     /// only fill a clipboard, so they stay available.
     public static let writeLockedActions: [ContextMenuActionID] = [
-        .paste, .pasteAsFile, .move, .rename, .duplicate, .makeAlias, .convertImages, .newFolder,
+        .paste, .pasteAsFile, .pasteAsFileIntoFolder, .move, .rename, .duplicate, .makeAlias, .convertImages,
+        .newFolder,
         .newFolderWithSelection, .newFile, .saveAsTemplate, .trash, .deleteImmediately, .emptyTrash, .compress,
         .extract, .extractTo, .tags,
     ]
@@ -130,6 +131,7 @@ public enum ContextMenuRules {
             renameLabel: subject.entries.count > 1 ? "Rename \(FormatLocale.count(subject.entries.count)) Items…" : nil,
             ejectLabel: subject.ejectableDiskName.map { "Eject \(MenuName.quoted($0))" } ?? ejectLabel,
             pasteAsFileLabel: PasteAsFile.menuTitle(world.pasteAsFileKind),
+            pasteAsFileIntoFolderLabel: PasteAsFile.intoFolderMenuTitle(world.pasteAsFileKind),
             copyContentsLabel: CopyContents.menuTitle(copyContentsGuess(subject)),
             compressLabel: ArchiveNames.compressTitle(
                 count: subject.paths.count, firstName: subject.paths.first.map(NodePath.basename)),
@@ -214,6 +216,10 @@ public enum ContextMenuRules {
         if subject.scope != .selection || !anyOnClipboard(subject, world) { hidden.insert(.removeFromClipboard) }
         // Paste as File is there only with an image or text to write.
         if world.pasteAsFileKind == nil { hidden.insert(.pasteAsFile) }
+        // A folder's is there for one folder it can write into, as its Paste into Folder.
+        if world.pasteAsFileKind == nil || pasteAsFileDestination(subject, world) == nil {
+            hidden.insert(.pasteAsFileIntoFolder)
+        }
         // Eject is for a disk that can be ejected.
         if subject.ejectableDiskName == nil { hidden.insert(.eject) }
         let isTreeSurface = surface == .treeFolder || surface == .favorite
@@ -376,6 +382,29 @@ public enum ContextMenuRules {
             destination = nil
         }
         guard let destination, !Paths.isInsideTrash(destination, homePath: world.homePath) else { return nil }
+        return destination
+    }
+
+    /// For an open menu: the folder Paste as File into Folder writes into, nil when none. A folder's own menu writes
+    /// into it: a tree row's or a favorite's, or the list's for the one folder picked (not an alias of one, nor a
+    /// package, as Paste into Folder). Not in search results, where nothing is pasted, nor in the Trash. A folder on
+    /// the app's clipboard is written into all the same: what goes in is not one of its items.
+    public static func pasteAsFileDestination(_ subject: ContextMenuSubject, _ world: ContextMenuWorld) -> String? {
+        if world.isSearchMode { return nil }
+        let destination: String?
+        switch subject.surface {
+        case .treeFolder, .favorite:
+            destination = subject.targetPath
+        case .content:
+            guard subject.scope == .selection, subject.paths.count == 1, subject.entries.count == 1,
+                let entry = subject.entries.first, entry.kind.isDirectoryLike
+            else { return nil }
+            destination = entry.path
+        case .search, .trash, .background, .viewer:
+            destination = nil
+        }
+        guard let destination, !destination.isEmpty, !Paths.isInsideTrash(destination, homePath: world.homePath)
+        else { return nil }
         return destination
     }
 

@@ -298,7 +298,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Image or text as a file",
                             description:
-                                "{pasteAsFile} saves an image or text copied in another app, a screenshot or a few paragraphs, as a new file in the folder you are browsing, and selects its name for you to change. An image keeps the format it was copied in; one copied only as TIFF is saved as PNG. Text is saved as plain text (.txt). The Edit menu and the right-click menu of the folder’s empty space say which it will be. Undo moves the file to the Trash."
+                                "{pasteAsFile} saves an image or text copied in another app, a screenshot or a few paragraphs, as a new file in the folder you are browsing, and selects its name for you to change; a folder\u{2019}s right-click menu saves it in that folder instead, and a message says where it went. An image keeps the format it was copied in; one copied only as TIFF is saved as PNG. Text is saved as plain text (.txt). The Edit menu and the right-click menu of the folder’s empty space say which it will be. Undo moves the file to the Trash."
                         ),
                         HelpRow(
                             label: "A file’s image or text",

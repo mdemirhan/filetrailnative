@@ -515,8 +515,9 @@ final class WindowWriteActions {
         return outcome
     }
 
-    /// The image or text on the system's clipboard becomes a new file in `folder`, the folder on screen, under a free
-    /// name ("Pasted Image.png"), which is then edited in its row, as New Folder's is. Files copied in another app,
+    /// The image or text on the system's clipboard becomes a new file in `folder`, the folder on screen or the one a
+    /// folder's menu was for, under a free name ("Pasted Image.png"), which is then edited in its row, as New Folder's
+    /// is, when the folder is on screen. Files copied in another app,
     /// and a clipboard with nothing to write, are only told of; what a password manager marked as private is asked
     /// about first.
     func pasteAsFile(in folder: String, from clipboard: SystemClipboard) async -> CopyLikeOutcome {
@@ -543,9 +544,13 @@ final class WindowWriteActions {
         }
         // Asked again: a write may have started while the question was open or the image was converted.
         if refuseWhileBusy(.operation(.pasteAsFile)) { return .cancelled }
-        let free = PasteAsFile.freeName(name, existingNames: tab?.content.listed.map(\.name) ?? [])
+        // Named in its row in the folder on screen; one a folder's menu chose elsewhere isn't in the list, and a toast
+        // says where it went once it is saved (`MainWindowController.showPastedAsFileElsewhere`).
+        let onScreen = folder == session.host?.currentPath && session.host?.isSearching != true
+        let free = PasteAsFile.freeName(
+            name, existingNames: onScreen ? tab?.content.listed.map(\.name) ?? [] : [])
         let pendingPath = Self.childPath(folder, free)
-        session.pendingInlineRenamePath = pendingPath
+        if onScreen { session.pendingInlineRenamePath = pendingPath }
         let outcome = await startLocal(
             .pasteAsFile,
             card: WriteOperationCardState(

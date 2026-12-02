@@ -340,5 +340,47 @@ extension ExplorerWindowlessTests {
             #expect(!tab.panels.propertiesOpen)
             await window.close()
         }
+
+        // A folder's Paste as File writes into that folder, and the window stays where it is: the file has no row to be
+        // named in, so a toast says where it went, and its Show opens the folder with the file selected.
+        @Test func aFoldersPasteAsFileWritesIntoItAndAToastSaysWhere() async throws {
+            let window = try await open()
+            let tab = window.tab
+            window.harness.pasteboard.clearContents()
+            window.harness.pasteboard.setString("milk", forType: .string)
+            let shown = tab.folderPath
+            let menu = try contentMenu(window, ["Beta"])
+            let item = try #require(menu.items.first { $0.title == "Paste Text as File into Folder" })
+            // ⇧⌘V writes into the folder on screen, so the folder's item shows no key.
+            #expect(item.keyEquivalent.isEmpty)
+            try choose("Paste Text as File into Folder", in: menu)
+            let saved = path(window, "Beta/Pasted Text.txt")
+            #expect(await waitUntil { window.exists("Beta/Pasted Text.txt") })
+            let title = "Saved \u{201C}Pasted Text.txt\u{201D} in \u{201C}Beta\u{201D}"
+            #expect(await waitUntil { tab.notifications?.toasts.entries.contains { $0.title == title } == true })
+            #expect(try String(contentsOfFile: saved, encoding: .utf8) == "milk")
+            #expect(tab.folderPath == shown)
+            #expect(tab.content.inlineRename == nil)
+            #expect(!window.exists("Pasted Text.txt"))
+
+            let toast = try #require(tab.notifications?.toasts.entries.first { $0.title == title })
+            tab.notifications?.toasts.performAction(toast.id)
+            #expect(await waitUntil { tab.folderPath == path(window, "Beta") && tab.selectedPaths == [saved] })
+            await window.close()
+        }
+
+        // In the folder on screen, as a favorite of it chooses, the file is named in its row as ⇧⌘V's is, and nothing is
+        // told.
+        @Test func aFoldersPasteAsFileOnTheFolderOnScreenNamesTheFileInItsRow() async throws {
+            let window = try await open()
+            let tab = window.tab
+            window.harness.pasteboard.clearContents()
+            window.harness.pasteboard.setString("milk", forType: .string)
+            try choose("Paste Text as File into Folder", in: try favoriteMenu(window, tab.folderPath))
+            #expect(await waitUntil { tab.content.inlineRename != nil })
+            #expect(tab.content.inlineRename?.path == path(window, "Pasted Text.txt"))
+            #expect(!(tab.notifications?.toasts.entries.contains { $0.title.hasPrefix("Saved") } ?? false))
+            await window.close()
+        }
     }
 }

@@ -42,6 +42,8 @@ struct WriteEndRefresh: Equatable, Sendable {
     var arrived: AfterWrite.Arrived? = nil
     /// What an Extract started in this tab made: what of it is in no folder the tab shows opens in a new tab or window.
     var extracted: [String] = []
+    /// The file a Paste as File started in this tab saved: a toast tells of it when no pane of the tab shows its folder.
+    var pastedAsFile: String? = nil
     /// What the write took and made, for a pane that isn't the active one to tell whether its folder was touched;
     /// nil when that can't be told, and the pane is read again.
     var touched: AfterWrite.Touched? = nil
@@ -369,6 +371,8 @@ final class ExplorerWriteSession: WriteOperationWindow {
                 arrived: startedInTabOnScreen ? AfterWrite.arrived(result) : nil,
                 extracted: startedInTabOnScreen && result.action == .extract
                     ? result.items.compactMap { $0.status == .completed ? $0.destinationPath : nil } : [],
+                pastedAsFile: startedInTabOnScreen && result.action == .pasteAsFile
+                    ? result.items.first { $0.status == .completed }?.destinationPath : nil,
                 touched: AfterWrite.touched(result))
         } else {
             refresh = WriteEndRefresh(path: currentPath, selecting: nil, treeSelectionPath: nil, treeReloadPaths: [])

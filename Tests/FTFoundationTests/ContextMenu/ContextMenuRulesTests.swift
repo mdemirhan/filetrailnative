@@ -446,6 +446,56 @@ struct ContextMenuRulesTests {
         #expect(ContextMenuRules.pasteDestination(tree, world(), clipboardSourcePaths: ["/a/Tree"]) == "/a/Tree")
     }
 
+    /// A folder's menu has its own Paste as File, under Paste into Folder, which writes into that folder: for one
+    /// folder of the list, a tree row or a favorite, with an image or text on the system's clipboard; never in search
+    /// results or the Trash, nor while a write runs.
+    @Test func pasteAsFileIntoFolderWritesIntoTheFolderTheMenuIsFor() {
+        func withImage(
+            current: String = "/Users/me/Documents", search: Bool = false, locked: Bool = false,
+            kind: PasteAsFileKind? = .image
+        ) -> ContextMenuWorld {
+            var world = world(current: current, search: search, locked: locked, pasteDestination: true)
+            world.pasteAsFileKind = kind
+            return world
+        }
+        let folder = subject(.content, [("/a/Folder", .directory)])
+        #expect(ContextMenuRules.pasteAsFileDestination(folder, withImage()) == "/a/Folder")
+        let menu = labels(folder, withImage())
+        let paste = menu.firstIndex(of: "Paste into Folder")
+        #expect(paste != nil && menu[paste! + 1] == "Paste Image as File into Folder")
+        // The background's own stays for the folder on screen, and only there.
+        #expect(!menu.contains("Paste Image as File"))
+        #expect(
+            ContextMenuRules.options(folder, withImage(kind: .text), textEditorName: nil).pasteAsFileIntoFolderLabel
+                == "Paste Text as File into Folder")
+        // Nothing to write, a file, two folders, an alias of a folder, search results, a write running: left out.
+        #expect(hidden(folder, withImage(kind: nil)).contains(.pasteAsFileIntoFolder))
+        for other in [
+            subject(.content, [("/a/b.txt", .file)]), subject(.content, [("/a/F", .directory), ("/a/G", .directory)]),
+            subject(.content, [("/a/F alias", .aliasDirectory)]), subject(.content, [("/a/App.app", .bundle)]),
+            subject(.search, [("/a/Folder", .directory)]),
+        ] {
+            #expect(hidden(other, withImage()).contains(.pasteAsFileIntoFolder), "\(other.paths)")
+        }
+        #expect(hidden(folder, withImage(search: true)).contains(.pasteAsFileIntoFolder))
+        #expect(hidden(folder, withImage(locked: true)).contains(.pasteAsFileIntoFolder))
+        // A tree row and a favorite write into their folder, the folder on screen too; the Trash's are left out.
+        let tree = subject(.treeFolder, [("/a/Tree", .directory)])
+        #expect(ContextMenuRules.pasteAsFileDestination(tree, withImage()) == "/a/Tree")
+        #expect(labels(tree, withImage()).contains("Paste Image as File into Folder"))
+        let favorite = subject(.favorite, [("/Users/me/Documents", .directory)])
+        #expect(ContextMenuRules.pasteAsFileDestination(favorite, withImage()) == "/Users/me/Documents")
+        #expect(hidden(subject(.favorite, [(Self.trash, .directory)]), withImage()).contains(.pasteAsFileIntoFolder))
+        #expect(
+            hidden(subject(.treeFolder, [(Self.trash + "/Old", .directory)]), withImage()).contains(
+                .pasteAsFileIntoFolder))
+        let inTrash = subject(.trash, [(Self.trash + "/Old", .directory)])
+        #expect(hidden(inTrash, withImage(current: Self.trash)).contains(.pasteAsFileIntoFolder))
+        // The background has no folder of its own to write into.
+        #expect(
+            hidden(subject(.background, [], scope: .background), withImage()).contains(.pasteAsFileIntoFolder))
+    }
+
     @Test func theShortcutsAreCountedWithGroupedDigits() {
         #expect(FormatLocale.count(1_204) == "1,204")
         #expect(FormatLocale.count(7) == "7")

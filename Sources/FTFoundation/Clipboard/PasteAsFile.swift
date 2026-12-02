@@ -131,6 +131,11 @@ public enum PasteAsFile {
         }
     }
 
+    /// What a folder's right-click menu calls it, under its Paste into Folder: "Paste Image as File into Folder".
+    public static func intoFolderMenuTitle(_ kind: PasteAsFileKind?) -> String {
+        "\(menuTitle(kind)) into Folder"
+    }
+
     /// The name a file is given before it is renamed: "Pasted Image.png", "Pasted Text.txt".
     public static func fileName(_ choice: PasteAsFileChoice) -> String? {
         switch choice {
@@ -163,4 +168,15 @@ public enum PasteAsFile {
     public static let concealedMessage =
         "The app that copied it marked it as private. A file keeps it on the disk until you delete the file."
     public static let concealedConfirmLabel = "Save"
+
+    /// A file saved in a folder no pane shows, from a folder's right-click menu: it isn't there to be named in its
+    /// row, so a toast says where it went. "Saved “Pasted Image.png” in “Photos”".
+    public static func savedElsewhereTitle(_ path: String) -> String {
+        let folder = NodePath.dirname(path)
+        let folderName = folder == "/" ? folder : NodePath.basename(folder)
+        return "Saved \(MenuName.quoted(NodePath.basename(path))) in \(MenuName.quoted(folderName))"
+    }
+
+    /// The toast's button, which opens the folder with the file selected.
+    public static let showSavedLabel = "Show"
 }

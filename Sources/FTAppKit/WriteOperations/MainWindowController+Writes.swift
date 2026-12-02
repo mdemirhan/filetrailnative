@@ -312,8 +312,15 @@ extension MainWindowController {
             else { return }
             Task { _ = await actions.newFolderWithSelection(paths, in: target) }
         case .pasteAsFile:
-            // Only the background's menu has it: the folder on screen.
+            // The background's menu: the folder on screen.
             guard let target = pasteAsFileTargetPath(actions) else { return }
+            Task { _ = await actions.pasteAsFile(in: target, from: systemClipboard) }
+        case .pasteAsFileIntoFolder:
+            // A folder's menu: into that folder, wherever it is; named in its row only when a pane shows it.
+            let world = ContextMenuWorld(
+                homePath: actions.session.coordinator.homePath, currentPath: shownFolderPath,
+                isSearchMode: searchRootPath != nil)
+            guard let target = ContextMenuRules.pasteAsFileDestination(subject, world) else { return }
             Task { _ = await actions.pasteAsFile(in: target, from: systemClipboard) }
         case .trash:
             if paths.count == 1, let shown = fileInPlaceToTrash, DiskPath(shown) == DiskPath(paths[0]) {
@@ -477,6 +484,7 @@ extension MainWindowController {
             pane.readAgain(selecting: arrived)
         }
         showExtractedElsewhere(refresh.extracted)
+        showPastedAsFileElsewhere(refresh.pastedAsFile)
         // The folder stays, so the tree only follows, opening nothing; then what it shows is read again.
         Task { [path = refresh.path] in
             if treeFollows { await model.folderOpened(path, open) }
@@ -486,6 +494,22 @@ extension MainWindowController {
 }
 
 extension MainWindowController {
+    /// A file Paste as File saved in a folder no pane of the tab shows (a folder's right-click menu chose it): a toast
+    /// says where it went, and its Show opens that folder with the file selected. Where a pane shows the folder, the
+    /// file is selected there, or named in its row, instead.
+    func showPastedAsFileElsewhere(_ path: String?) {
+        guard let path, !path.isEmpty else { return }
+        let folder = NodePath.dirname(path)
+        let shown = panes.contains { pane in
+            pane.loaded && pane.searchRootPath == nil
+                && NameKeys.pathsMatchIgnoringEncoding(pane.shownFolderPath, folder)
+        }
+        guard !shown else { return }
+        notifications?.toasts.push(
+            .success, title: PasteAsFile.savedElsewhereTitle(path),
+            action: (PasteAsFile.showSavedLabel, { [weak self] in self?.revealSearchResult(path) }))
+    }
+
     /// What an Extract made where no pane of the tab shows it (Extract To another folder, archives in search
     /// results) opens in a new tab, or a new window, as Settings says for disk images and archives: one for each
     /// folder it went into (`extractedOpenings`). What went into a folder on screen is selected there instead.

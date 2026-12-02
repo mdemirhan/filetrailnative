@@ -16,6 +16,9 @@ public enum ContextMenuActionID: String, Sendable, CaseIterable, Hashable, Codab
     /// One file's text in its pane (Open in Viewer).
     case openInViewer
     case showPackageContents, edit, showInfo, calculateSize, cut, copy, paste, pasteAsFile, move, rename, duplicate
+    /// Paste as File into the one folder a menu is for, as Paste into Folder pastes there; ⇧⌘V writes into the folder
+    /// on screen, so this item shows no key.
+    case pasteAsFileIntoFolder
     /// An alias of each item beside it; and a symbolic link's or an alias's original, selected in its folder.
     case makeAlias, showOriginal
     case newFolder, newFolderWithSelection, saveAsTemplate, compress, extract, extractTo
@@ -80,6 +83,8 @@ public struct ContextMenuOptions: Equatable, Sendable {
     public var ejectLabel: String?
     /// Paste as File's label, naming what it would write: "Paste Image as File".
     public var pasteAsFileLabel: String?
+    /// The same in a folder's menu, naming where it goes: "Paste Image as File into Folder".
+    public var pasteAsFileIntoFolderLabel: String?
     /// Copy Contents' label, naming what it would copy: "Copy Image".
     public var copyContentsLabel: String?
     /// Compress's label, naming what it makes a zip of: Compress “Photos”, Compress 3 Items.
@@ -93,7 +98,8 @@ public struct ContextMenuOptions: Equatable, Sendable {
     public init(
         favoriteToggleLabel: String? = nil, textEditorName: String? = nil, targetsFolder: Bool = false,
         renameLabel: String? = nil, ejectLabel: String? = nil, pasteAsFileLabel: String? = nil,
-        copyContentsLabel: String? = nil, compressLabel: String? = nil, convertImagesLabel: String? = nil,
+        pasteAsFileIntoFolderLabel: String? = nil, copyContentsLabel: String? = nil, compressLabel: String? = nil,
+        convertImagesLabel: String? = nil,
         clipboardModeOfItems: ClipboardMode? = nil
     ) {
         self.clipboardModeOfItems = clipboardModeOfItems
@@ -103,6 +109,7 @@ public struct ContextMenuOptions: Equatable, Sendable {
         self.renameLabel = renameLabel
         self.ejectLabel = ejectLabel
         self.pasteAsFileLabel = pasteAsFileLabel
+        self.pasteAsFileIntoFolderLabel = pasteAsFileIntoFolderLabel
         self.copyContentsLabel = copyContentsLabel
         self.compressLabel = compressLabel
         self.convertImagesLabel = convertImagesLabel
@@ -118,6 +125,13 @@ public enum ContextMenuItems {
     }
 
     private static func line(_ key: String) -> ContextMenuItem { .separator(key: key) }
+
+    /// A folder's Paste as File, which writes into that folder, under its Paste into Folder.
+    private static func pasteAsFileIntoFolder(_ options: ContextMenuOptions) -> ContextMenuItem {
+        item(
+            .pasteAsFileIntoFolder, options.pasteAsFileIntoFolderLabel ?? PasteAsFile.intoFolderMenuTitle(nil),
+            .pasteAsFile)
+    }
 
     public static func items(surface: ContextMenuSurface, options: ContextMenuOptions = .init()) -> [ContextMenuItem] {
         let favoriteToggleLabel = options.favoriteToggleLabel ?? "Add to Favorites"
@@ -143,7 +157,9 @@ public enum ContextMenuItems {
                 line("separator-tree-info"),
                 item(.cut, "Cut", .cut), item(.copy, "Copy", .copy),
             ] + clipboardItems(options) + [
-                item(.paste, "Paste into Folder", .paste), item(.copyPath, "Copy Path", .copyPath),
+                item(.paste, "Paste into Folder", .paste),
+                // Only with an image or text on the system's clipboard (hidden by the caller otherwise).
+                pasteAsFileIntoFolder(options), item(.copyPath, "Copy Path", .copyPath),
                 line("separator-tree-clipboard"),
                 item(.rename, "Rename", .rename), item(.duplicate, "Duplicate", .duplicate),
                 item(.makeAlias, MakeAlias.commandLabel, .makeAlias),
@@ -187,7 +203,9 @@ public enum ContextMenuItems {
                 item(.eject, options.ejectLabel ?? "Eject", .eject), line("separator-favorite-open"),
                 item(.showInfo, "Get Info", .showInfo), item(.calculateSize, "Calculate Size", .calculateSize),
                 line("separator-favorite-info"),
-                item(.paste, "Paste into Folder", .paste), item(.copyPath, "Copy Path", .copyPath),
+                item(.paste, "Paste into Folder", .paste),
+                // Only with an image or text on the system's clipboard (hidden by the caller otherwise).
+                pasteAsFileIntoFolder(options), item(.copyPath, "Copy Path", .copyPath),
                 line("separator-favorite-clipboard"),
                 item(.toggleFavorite, favoriteToggleLabel, .favorite), line("separator-favorite-toggle"),
                 item(.terminal, "Open in Terminal", .terminal), item(.showInFinder, "Show in Finder", .showInFinder),
@@ -218,7 +236,9 @@ public enum ContextMenuItems {
                 item(.calculateSize, "Calculate Size", .calculateSize), line("separator-info"),
                 item(.cut, "Cut", .cut), item(.copy, "Copy", .copy),
             ] + clipboardItems(options) + [
-                item(.paste, "Paste into Folder", .paste), item(.copyPath, "Copy Path", .copyPath),
+                item(.paste, "Paste into Folder", .paste),
+                // Only with an image or text on the system's clipboard (hidden by the caller otherwise).
+                pasteAsFileIntoFolder(options), item(.copyPath, "Copy Path", .copyPath),
                 // For one image or text file (hidden by the caller otherwise).
                 item(.copyContents, options.copyContentsLabel ?? CopyContents.commandLabel, .copyContents),
                 line("separator-clipboard"),

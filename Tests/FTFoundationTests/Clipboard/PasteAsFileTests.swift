@@ -100,6 +100,19 @@ struct PasteAsFileTests {
         #expect(PasteAsFile.menuTitle(.image) == "Paste Image as File")
         #expect(PasteAsFile.menuTitle(.text) == "Paste Text as File")
         #expect(PasteAsFile.menuTitle(nil) == "Paste as File")
+        // A folder's menu says where it goes, as its Paste into Folder does.
+        #expect(PasteAsFile.intoFolderMenuTitle(.image) == "Paste Image as File into Folder")
+        #expect(PasteAsFile.intoFolderMenuTitle(nil) == "Paste as File into Folder")
+    }
+
+    /// A file saved in a folder no pane shows is told of by its name and its folder's.
+    @Test func aFileSavedOutOfSightIsToldOfWithItsFolder() {
+        #expect(
+            PasteAsFile.savedElsewhereTitle("/Users/me/Photos/Pasted Image.png")
+                == "Saved \u{201C}Pasted Image.png\u{201D} in \u{201C}Photos\u{201D}")
+        #expect(
+            PasteAsFile.savedElsewhereTitle("/Pasted Text.txt")
+                == "Saved \u{201C}Pasted Text.txt\u{201D} in \u{201C}/\u{201D}")
     }
 
     @Test func aFileIsNamedForWhatItHolds() {
@@ -188,5 +201,7 @@ struct PasteAsFileTests {
     @Test func theBackgroundMenuShowsItsKey() {
         let context = ShortcutContext(focusedPane: .content)
         #expect(ShortcutPolicy.contextMenuShortcutLabel(actionID: "pasteAsFile", context: context) == "⇧⌘V")
+        // A folder's writes into that folder, and ⇧⌘V into the folder on screen: it shows no key.
+        #expect(ShortcutPolicy.contextMenuShortcutLabel(actionID: "pasteAsFileIntoFolder", context: context) == nil)
     }
 }
