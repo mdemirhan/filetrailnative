@@ -67,6 +67,19 @@ struct MarkdownRenderingTests {
         }
     }
 
+    // An item of a nested list is one paragraph with one bullet, its code and emphasis in its line: a run of it is in
+    // every item around it too, and only the innermost is its own. Its bullet or number is the list right around it.
+    @Test func aNestedListItemIsOneParagraphWithOneBullet() {
+        let markdown = "* **Top** `⌘V`\n  * Press `⌘V` *after* copying.\n    * Deeper `x` here\n\n1. One\n   * inner\n"
+        let rendered = MarkdownRendering.render(markdown, theme: TextViewerTheme.light[0], fontSize: 13)
+        #expect(
+            paragraphs(rendered).map(\.text) == [
+                "•\tTop ⌘V", "•\tPress ⌘V after copying.", "•\tDeeper x here", "1.\tOne", "•\tinner",
+            ])
+        let indents = paragraphs(rendered).map { $0.style?.headIndent ?? 0 }
+        #expect(indents == [22, 44, 66, 22, 44])
+    }
+
     // Each piece of the Preview knows the Markdown line it comes from, so the source and the Preview keep their place
     // between them: a line in a block is shown at the block's start, and a blank line at the block before it.
     @Test func eachPieceKnowsTheLineOfTheMarkdownItComesFrom() {

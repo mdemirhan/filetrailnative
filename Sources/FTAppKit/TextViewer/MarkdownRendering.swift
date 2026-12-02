@@ -59,7 +59,10 @@ enum MarkdownRendering {
             var listDepth = 0
             var cell: (table: Int, columns: [PresentationIntent.TableColumn], row: Int, column: Int)?
 
-            for component in components {
+            // A run in a nested list is in each item around it, the innermost first: that one alone is its item, and
+            // its bullet or number is the list right around it's.
+            var innermostItem = true
+            for (index, component) in components.enumerated() {
                 switch component.kind {
                 case .header(let level):
                     let sizes: [Double] = [1.9, 1.5, 1.25, 1.1, 1.0, 0.95]
@@ -75,9 +78,12 @@ enum MarkdownRendering {
                     paragraph.headIndent += 16
                     paragraph.firstLineHeadIndent += 16
                 case .listItem(let ordinal):
+                    guard innermostItem else { break }
+                    innermostItem = false
                     if previousListItem != component.identity {
                         previousListItem = component.identity
-                        let ordered = components.contains { if case .orderedList = $0.kind { true } else { false } }
+                        let list = components.indices.contains(index + 1) ? components[index + 1].kind : nil
+                        let ordered = if case .orderedList = list { true } else { false }
                         prefix = ordered ? "\(ordinal).\t" : "•\t"
                     }
                 case .orderedList, .unorderedList:
