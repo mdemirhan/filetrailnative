@@ -72,6 +72,9 @@
             case choose(ElementRef, item: String)
             /// Scrolls the folder tree to `top` points from its top, as a hand would.
             case scrollTree(top: Double)
+            /// The wheel turned over the folder tree by `by` points (down when positive), as a trackpad sends it, and
+            /// how far the rows moved on screen.
+            case wheelTree(by: Double)
             /// Clicks the tree's row of `path` (`count` times; on its `part`: "row", "chevron" or "trail"), or a long
             /// folder's "N more" when `more` names its first folder's index. Fails when the row clicked moved on screen
             /// and `still` asks it not to.
@@ -107,6 +110,7 @@
                 case .scroll: "scroll"
                 case .choose: "choose"
                 case .scrollTree: "scrollTree"
+                case .wheelTree: "wheelTree"
                 case .clickTreeRow: "clickTreeRow"
                 case .pointerOffTree: "pointerOffTree"
                 case .treeState: "treeState"
@@ -299,6 +303,8 @@
                 return .choose(try element(), item: try string("item"))
             case "scrollTree":
                 return .scrollTree(top: try number("top"))
+            case "wheelTree":
+                return .wheelTree(by: try number("by"))
             case "clickTreeRow":
                 return .clickTreeRow(
                     path: try string("path"), part: step["part"] as? String ?? "row",

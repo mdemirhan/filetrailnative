@@ -32,6 +32,8 @@ protocol SidebarListDelegate: AnyObject {
     func sidebarList(_ list: SidebarListView, pointerInside: Bool)
     /// The list was scrolled by hand (a wheel, a trackpad, its scroll bar).
     func sidebarListScrolledByHand(_ list: SidebarListView)
+    /// Where the list is scrolled to changed, by whatever moved it.
+    func sidebarListScrolled(_ list: SidebarListView)
 }
 
 final class SidebarListItem: NSObject {
@@ -193,8 +195,8 @@ final class SidebarScrollView: NSScrollView {
     var onScrollByHand: (() -> Void)?
 
     override func scrollWheel(with event: NSEvent) {
-        onScrollByHand?()
         super.scrollWheel(with: event)
+        onScrollByHand?()
     }
 
     override func tile() {
@@ -280,8 +282,16 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             guard let self else { return }
             self.delegate?.sidebarListScrolledByHand(self)
         }
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(contentScrolled), name: NSView.boundsDidChangeNotification,
+            object: scroll.contentView)
         addSubview(scroll)
         wantsLayer = true
+    }
+
+    @objc private func contentScrolled(_ notification: Notification) {
+        delegate?.sidebarListScrolled(self)
     }
 
     // MARK: The pointer
@@ -400,10 +410,13 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         guard let pinned, let index = index(ofItem: pinned.id) else { return .fits }
         outline.layoutSubtreeIfNeeded()
         let wanted = Double(outline.rect(ofRow: index).minY) - pinned.offset
-        let maximum = max(0, Double(outline.frame.height - scroll.contentView.bounds.height))
+        // How far the rows reach past the bottom of the view: less than nothing when they end above it. The outline
+        // is drawn as tall as the view at least, so its own height doesn't say where the rows end.
+        let rowsEnd = outline.numberOfRows > 0 ? Double(outline.rect(ofRow: outline.numberOfRows - 1).maxY) : 0
+        let reach = rowsEnd - Double(scroll.contentView.bounds.height)
         scrollTop = wanted
         if wanted < -0.5 { return .short(top: -wanted, bottom: 0) }
-        if wanted > maximum + 0.5 { return .short(top: 0, bottom: wanted - maximum) }
+        if wanted > max(0, reach) + 0.5 { return .short(top: 0, bottom: wanted - reach) }
         return .fits
     }
 

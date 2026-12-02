@@ -54,12 +54,14 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
 
     // MARK: Views
 
-    private let root = SidebarRootView()
+    let root = SidebarRootView()
     let sections = SidebarListView(subview: .favorites)
     private let foldersTitle = SidebarLabelField()
     private let foldersHeader = SidebarPlainView()
     /// Whether the "Folders" label is out (the integrated layout has none).
     var foldersHeaderHiddenForTests: Bool { foldersHeader.isHidden }
+    var foldersHeaderShown: Bool { !foldersHeader.isHidden }
+    var foldersHeaderHeightNow: CGFloat { foldersHeader.frame.height }
     let tree = SidebarListView(subview: .tree)
     /// The strip at the foot of the tree: its top, Fold and Shorten, and its options.
     let optionsBar = SidebarOptionsBar()
@@ -88,15 +90,30 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     private var loadingTimers: [SidebarModel.ExactKeyBox: () -> Void] = [:]
     /// The row of the tree just clicked, and where it was on screen: it stays there while the pointer is over the tree.
     var clickedRow: (id: TreeItemID, offset: Double)?
+    /// The "Folders" label's height when the row was clicked (separate layout), with the sidebar's height then: the
+    /// label narrows as the tree grows, which would move the tree and the clicked row with it, so it keeps this height
+    /// while a row is held or room is left, and while the pointer is on the tree, or until the sidebar's height changes.
+    var heldFoldersHeader: (height: Double, sidebarHeight: Double)?
+    /// The sidebar's height when its parts were last laid out: a new one (the window resized) lets go of the clicked
+    /// row and the room left for it, at once.
+    private var laidOutHeight: Double?
+    /// The tree is being laid out, and scrolled with it, by the sidebar itself: not a scroll to answer.
+    var layingOutTree = false
+    /// The pointer is over the tree.
+    var pointerOnTree = false
+
     /// Room added above and below the rows where the tree can't scroll far enough to keep the clicked row in place
-    /// (near its top or its foot); it goes once the pointer leaves the tree. Never more than two rows' height on
-    /// either side (`maximumSlackRows`): a taller empty band would read as a fault, so past it the row moves.
-    private var slack = (top: 0.0, bottom: 0.0)
-    static let maximumSlackRows = 2.0
+    /// (near its top or its foot), as much as that takes, so the row never moves under the pointer; it goes once the
+    /// pointer leaves the tree.
+    var slack = (top: 0.0, bottom: 0.0)
     var hasSlack: Bool { slack.top > 0 || slack.bottom > 0 }
-    func clearSlack() { slack = (0, 0) }
-    /// Where the tree was scrolled when it was last drawn, or its row clicked: scrolled since by anything else (its
-    /// scroll bar, a mark, the button back), the clicked row is let go.
+    /// Room is left above the rows (not only after the last one).
+    var hasRoomAbove: Bool { slack.top > 0 }
+    /// The space left after the last row, for the tests.
+    var roomAfterTheLastRow: Double { slack.bottom }
+    func clearSlack(keepingTheEnd: Bool = false) { slack = (0, keepingTheEnd ? slack.bottom : 0) }
+    /// Where the tree was scrolled when it was last drawn, or its row clicked: scrolled since by anything else (a wheel,
+    /// its scroll bar, a mark, the button back), the clicked row is let go (`sidebarListScrolled`).
     var drawnScrollTop: Double?
     private var loadingShown: Set<SidebarModel.ExactKeyBox> = []
 
@@ -216,7 +233,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     /// A tab put away (another tab, a closed window) lets go of what waited for its pointer, and of its options panel.
     override func viewWillDisappear() {
         super.viewWillDisappear()
-        letGoOfClickedRow()
+        letGoOfClickedRow(animated: false)
         closeOptionsPanel()
     }
 
@@ -234,6 +251,9 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         // Whether a selection is in the accent is in the row's state, so the rows are worked out again, not just redrawn.
         // The disks are read again when the window comes to the front, not when it goes to the back.
         activity.onChange = { [weak self] active in
+            // Another tab, window or app in front: the clicked row and the room left for it go at once, as for a tab
+            // put away.
+            if !active { self?.letGoOfClickedRow(animated: false) }
             self?.refresh()
             if active { SidebarVolumes.shared.refresh() }
         }
@@ -323,7 +343,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     }
 
     /// The rows of the folder tree (with Favorites and Locations ahead of it when integrated).
-    private func treeRows(_ presentation: TreePresentation) -> [SidebarListRow] {
+    func treeRows(_ presentation: TreePresentation) -> [SidebarListRow] {
         let layout = self.layout
         var rows: [SidebarListRow] = [
             .spacer(
@@ -347,27 +367,28 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
 
     func refresh() {
         guard isViewLoaded else { return }
+        let wasLayingOut = layingOutTree
+        layingOutTree = true
+        defer { layingOutTree = wasLayingOut }
         trackLoading()
         let showsSections = separate
         // The selected row isn't brought back from where it was scrolled to, and doesn't get pushed out of view either.
         let leavesSelection = model.isApplyingBranches && !selectionIsInView
         // Made once: it walks every open folder of the tree.
         let presentation = model.treePresentation
-        if clickedRow != nil, let drawn = drawnScrollTop, abs(tree.scrollTop - drawn) > 0.5 {
-            clickedRow = nil
-            clearSlack()
-        }
         let fit = tree.apply(treeRows(presentation), keepingRowsInPlace: model.isApplyingBranches, pinned: clickedRow)
-        // The tree can't scroll far enough to keep the clicked row where it was: room is left above or below the rows
-        // for it, until the pointer leaves the tree.
+        // A click tidies in full and never moves the clicked row: where the tree can't scroll far enough to keep it in
+        // place, room is left above the rows (until the pointer leaves the tree or it scrolls) or after the last one
+        // (until the next click or scroll), as much as that takes.
         if case .short(let top, let bottom) = fit {
-            let most = Self.maximumSlackRows * layout.rowHeight
-            let grown = (top: min(most, slack.top + top), bottom: min(most, slack.bottom + bottom))
-            if grown != slack {
-                slack = grown
-                tree.apply(treeRows(presentation), pinned: clickedRow)
-            }
+            slack.top += top
+            slack.bottom += bottom
+            tree.apply(treeRows(presentation), pinned: clickedRow)
         }
+        // Nothing held and no room left: the label over the tree follows the tree's height again.
+        // Nothing held, no room left and the pointer off the tree: the label over the tree follows the tree's height
+        // again. Not with the pointer on it, where it would move the rows under it.
+        if clickedRow == nil, !hasSlack, !pointerOnTree, heldFoldersHeader != nil { heldFoldersHeader = nil }
         sections.apply(showsSections ? sectionRows() : [])
         let hadSections = !sections.isHidden
         sections.isHidden = !showsSections || sections.rowCount == 0
@@ -382,10 +403,6 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         root.needsLayout = true
         layoutIfNeeded()
         revealSelectionIfNeeded(presentation, leavingSelection: leavesSelection)
-        // A clicked row the selection's reveal brought into view stays where it now is.
-        if let clicked = clickedRow, let offset = tree.offsetInView(ofItem: clicked.id) {
-            clickedRow = (clicked.id, offset)
-        }
         drawnScrollTop = tree.scrollTop
         wayFinder.update()
         selectionChanged()
@@ -478,7 +495,9 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         guard signature != revealSignature else { return }
         revealSignature = signature
         guard let selected = model.selected else { return }
-        if holdsScrollPosition || leavingSelection {
+        // A row held under the pointer by a click stays there: the tree isn't scrolled to the selection, which is
+        // either that row, in view, or one the click left where it is ("N more" shown above it).
+        if holdsScrollPosition || leavingSelection || clickedRow != nil {
             lastRevealed = selected
             return
         }
@@ -514,6 +533,11 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         let layout = self.layout
         let width = root.bounds.width
         let height = root.bounds.height
+        if let last = laidOutHeight, last != height, clickedRow != nil || hasSlack {
+            // Not while laying out: the rows are drawn again just after.
+            DispatchQueue.main.async { [weak self] in self?.letGoOfClickedRow(animated: false) }
+        }
+        laidOutHeight = height
         var y = layout.titlebarHeight
         let available = height - y
         if !sections.isHidden {
@@ -528,8 +552,11 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             let padding = layout.foldersTitlePadding
             // With a tree that overflows, the label box shrinks with it; the text, centered in it, spills over the first
             // rows of the tree.
-            let content = FoldersLabelBox.contentHeight(
+            var content = FoldersLabelBox.contentHeight(
                 line: line, treeHeight: tree.contentHeight, room: height - y - padding.top - padding.bottom)
+            if let held = heldFoldersHeader, held.sidebarHeight == height {
+                content = max(0, held.height - padding.top - padding.bottom)
+            }
             let headerHeight = padding.top + content + padding.bottom
             foldersHeader.frame = NSRect(x: 0, y: y, width: width, height: headerHeight)
             foldersTitle.frame = NSRect(
@@ -580,6 +607,14 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     /// The root pop-up: the places in Locations, each opened as a click on its row opens it, the tree's top checked; a
     /// top that is none of them (Use as Tree Root) is first. Then the folder on screen as the tree's top.
     private func showRootMenu(from button: SidebarBarButton) {
+        let menu = rootMenu()
+        button.isOpen = true
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.isFlipped ? -4 : button.bounds.height + 4), in: button)
+        button.isOpen = false
+    }
+
+    /// The root pop-up's menu, as it opens now.
+    func rootMenu() -> NSMenu {
         let menu = NSMenu(title: "Tree Root")
         menu.autoenablesItems = false
         let root = model.rootPath
@@ -616,9 +651,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             useHere.isEnabled = !inTrash && !TreePaths.same(current, root)
             menu.addItem(useHere)
         }
-        button.isOpen = true
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.isFlipped ? -4 : button.bounds.height + 4), in: button)
-        button.isOpen = false
+        return menu
     }
 
     /// The options button opens the panel of the tree's options over the bar, and closes it.

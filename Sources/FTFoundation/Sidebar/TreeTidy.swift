@@ -51,10 +51,10 @@ public struct TreeTidy: Equatable, Sendable {
 
     /// The way now goes to `path`: each long folder on it (`children` gives a folder's subfolders, nil for one not
     /// listed) has its run made again, two on each side of the folder the way goes through, as a click shows the
-    /// folders around it. A step of the keyboard (`keyStep`) keeps the run instead while that folder is among those
-    /// shown, the run taking it in.
+    /// folders around it. Reached otherwise (`keepingShown`: a step of the keyboard, a name typed, the pane, Go), the
+    /// run is kept while that folder is among those shown, the run taking it in.
     public mutating func enterRuns(
-        toward path: String, keyStep: Bool, children: (String) -> [String]?, otherPane: String?,
+        toward path: String, keepingShown: Bool, children: (String) -> [String]?, otherPane: String?,
         isOpen: (String) -> Bool
     ) {
         for folder in Self.ancestors(of: path) {
@@ -67,7 +67,7 @@ public struct TreeTidy: Equatable, Sendable {
                 folders.firstIndex { TreePaths.isWithinRoot(inside, $0) }
             }
             let kept = run(of: folder, children: folders) ?? last.map { window(around: $0, count: folders.count) }
-            if keyStep, let kept,
+            if keepingShown, let kept,
                 shownRange(children: folders, base: kept, through: nil, otherPane: otherPane, isOpen: isOpen)
                     .contains(way)
             {

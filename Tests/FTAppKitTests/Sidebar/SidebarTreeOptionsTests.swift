@@ -53,9 +53,9 @@ private final class TreeRig {
         await settle()
     }
 
-    /// Selects a row, as a click or a key does, and lets the window open its folder.
+    /// Selects a row, as a click on it does, and lets the window open its folder.
     func select(_ id: TreeItemID) async {
-        model.selectItem(id)
+        model.selectItem(id, byClick: true)
         if let (path, open) = opened.last { await go(path, open) }
     }
 

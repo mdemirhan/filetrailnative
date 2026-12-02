@@ -6,8 +6,12 @@ extension SidebarViewController {
 
     func sidebarList(_ list: SidebarListView, pointerDown state: SidebarRowState, event: NSEvent) {
         model.setSubview(state.subview)
-        // A heading is never selected, nor a long folder's "N more".
-        if state.item.id.isHeading || state.item.id.isMore { return }
+        // A heading is never selected, nor a long folder's "N more"; either stays under the pointer as what it opens
+        // or shows comes in below it.
+        if state.item.id.isHeading || state.item.id.isMore {
+            keepUnderPointer(state, in: list)
+            return
+        }
         let meta = event.modifierFlags.contains(.command)
         let isCurrent = state.selection != .none
         if meta, isCurrent {
@@ -20,34 +24,93 @@ extension SidebarViewController {
         keepUnderPointer(state, in: list)
     }
 
-    /// A folder's row pressed in the tree stays under the pointer as the tree changes around it.
+    /// A row pressed in the tree stays under the pointer as the tree changes around it. One pressed in the separate
+    /// Favorites list holds nothing in the tree, which keeps the room it has until the pointer comes and goes.
     private func keepUnderPointer(_ state: SidebarRowState, in list: SidebarListView) {
-        guard list === tree, state.item.kind == .filesystem, let offset = tree.offsetInView(ofItem: state.item.id)
-        else {
-            letGoOfClickedRow()
-            return
+        guard list === tree else { return }
+        if !holdInPlace(state.item.id) { clickedRow = nil }
+    }
+
+    /// Holds the tree's row `id` where it is on screen, as a click on it does, until the next click, a scroll by hand
+    /// or the pointer leaving. False when the row isn't in the tree.
+    @discardableResult
+    func holdInPlace(_ id: TreeItemID) -> Bool {
+        guard let offset = tree.offsetInView(ofItem: id) else { return false }
+        // A "N more" gives way to the folders it stands for, the first of them where it was: that row is held.
+        if case .more(let parent, let first) = id, let children = model.nodes[parent]?.childPaths,
+            children.indices.contains(first)
+        {
+            clickedRow = (.filesystem(children[first]), offset)
+        } else {
+            clickedRow = (id, offset)
         }
-        clickedRow = (state.item.id, offset)
         drawnScrollTop = tree.scrollTop
+        // The click lays the tree out again around this row: room kept for the last one is made again as needed, and
+        // the label over the tree keeps the height it has now.
+        clearSlack()
+        heldFoldersHeader = foldersHeaderShown ? (Double(foldersHeaderHeightNow), Double(view.bounds.height)) : nil
+        return true
     }
 
     func sidebarList(_ list: SidebarListView, pointerInside: Bool) {
-        guard list === tree, !pointerInside else { return }
-        letGoOfClickedRow()
+        guard list === tree else { return }
+        pointerOnTree = pointerInside
+        guard !pointerInside else { return }
+        // Room above the rows closes; the space after the last row stays, as closing it would scroll every row.
+        letGoOfClickedRow(keepingTheEnd: true)
     }
 
+    /// A scroll by hand lets go of the clicked row, even one that went nowhere (the tree already at its end).
     func sidebarListScrolledByHand(_ list: SidebarListView) {
         guard list === tree else { return }
-        letGoOfClickedRow()
+        clickedRow = nil
     }
 
-    /// The clicked row no longer needs to stay where it is: the room left around the rows for it goes, the rows
-    /// sliding into it rather than jumping.
-    func letGoOfClickedRow() {
+    /// The tree scrolled, by a wheel, a trackpad's momentum, its scroll bar or a jump to a row: not as the tree laid
+    /// itself out. The clicked row is let go, and the room left for it shrinks only by what has scrolled out of view,
+    /// so the rows move exactly as far as the scroll does.
+    func sidebarListScrolled(_ list: SidebarListView) {
+        guard list === tree, !layingOutTree, let drawn = drawnScrollTop, abs(tree.scrollTop - drawn) > 0.5 else {
+            return
+        }
         clickedRow = nil
-        guard hasSlack else { return }
-        clearSlack()
-        guard view.window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+        fitSlackToScroll()
+    }
+
+    /// The room above the rows that has scrolled out of view, and the room after the last row that the tree no longer
+    /// needs to stay where it is scrolled, go, without moving a row on screen.
+    func fitSlackToScroll() {
+        let wasLayingOut = layingOutTree
+        layingOutTree = true
+        defer { layingOutTree = wasLayingOut }
+        let top = tree.scrollTop
+        let cut = max(0, min(slack.top, top))
+        // Where the rows end, the room after the last one aside, and how much room the place scrolled to still needs.
+        // At the top of the tree, none: there it doesn't scroll.
+        let rowsEnd = tree.contentHeight - slack.bottom
+        let needed = top - cut > 0.5 ? max(0, top - cut + tree.visibleHeight - rowsEnd) : 0
+        let bottom = min(slack.bottom, needed)
+        if cut > 0 || bottom != slack.bottom {
+            slack = (slack.top - cut, bottom)
+            tree.apply(treeRows(model.treePresentation))
+            // Only when room above went: otherwise where it is scrolled stays, a bounce at the top included.
+            if cut > 0 { tree.scrollTop = top - cut }
+        }
+        drawnScrollTop = tree.scrollTop
+    }
+
+    /// The clicked row no longer needs to stay where it is: the room left above the rows for it goes, the rows sliding
+    /// into it rather than jumping, and the space after the last row too unless `keepingTheEnd` (the pointer left the
+    /// tree: it stays until the next click or scroll).
+    /// `animated` false: at once, as for a tab put away.
+    func letGoOfClickedRow(keepingTheEnd: Bool = false, animated: Bool = true) {
+        clickedRow = nil
+        // The label over the tree keeps its height while the pointer only left: the tree doesn't move for that. It
+        // follows the tree again once nothing needs it (`refresh`).
+        if !keepingTheEnd { heldFoldersHeader = nil }
+        guard keepingTheEnd ? hasRoomAbove : hasSlack else { return }
+        clearSlack(keepingTheEnd: keepingTheEnd)
+        guard animated, view.window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             refresh()
             return
         }
@@ -112,7 +175,7 @@ extension SidebarViewController {
         let item = state.item
         guard let path = item.path else { return }
         if expandFirst, item.kind == .filesystem, item.canExpand { model.toggleByHand(path) }
-        model.selectItem(item.id)
+        model.selectItem(item.id, byClick: true)
     }
 
     private func toggleHeading(_ id: TreeItemID) {
@@ -209,8 +272,9 @@ extension SidebarViewController {
     // MARK: Keys
 
     func sidebarList(_ list: SidebarListView, keyDown event: NSEvent) -> Bool {
-        // The keyboard keeps the selection in view, not a clicked row in place.
-        letGoOfClickedRow()
+        // The keyboard keeps the selection in view, not a clicked row in place. The room left for the click stays:
+        // keys tidy nothing, so they need none of their own, and it shrinks as the selection scrolls it away.
+        clickedRow = nil
         let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
         let plain = flags.subtracting(.shift).isEmpty
         let key = TreeKey.from(event)

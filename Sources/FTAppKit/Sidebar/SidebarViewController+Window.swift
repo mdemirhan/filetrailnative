@@ -64,6 +64,9 @@ extension SidebarViewController {
     /// Another pane of the tab became the active one (`SidebarModel.activePaneChanged`), with where the tree started
     /// while it was last active. Hidden Files is the tab's, so the tree's hidden folders stay as they are.
     func activePaneChanged(to path: String, root: String? = nil) {
+        // The tree follows another pane, maybe from another top: a row held for a click, and the room left for it, go at
+        // once.
+        letGoOfClickedRow(animated: false)
         Task { await model.activePaneChanged(to: path, root: root) }
     }
 

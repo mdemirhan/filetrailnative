@@ -66,7 +66,7 @@ extension HelpContent {
                         HelpRow(
                             label: "The folder you click stays put",
                             description:
-                                "When you click a folder in the tree, it stays under the pointer while the tree folds, shortens or moves around it. Near the top or the foot of the tree, where it can’t scroll far enough, the tree leaves a little room instead, which goes once the pointer leaves the tree or you scroll it."
+                                "When you click a folder in the tree, it stays under the pointer while the tree folds, shortens or moves around it. Near the top of the tree, where it can’t scroll far enough, it leaves empty room above the folders, which goes once the pointer leaves the tree or as you scroll it."
                         ),
                     ]),
                 HelpSection(

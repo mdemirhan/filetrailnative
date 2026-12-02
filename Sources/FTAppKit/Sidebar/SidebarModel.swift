@@ -28,6 +28,10 @@ struct SidebarOpen: Equatable {
     var selectingRow: String?
     /// A step of the arrow keys (or Page Up/Down) through the tree: looking around, not a move, so nothing folds.
     var isArrowStep = false
+    /// A click on the folder's row (or Space, which does what a click does): the long folders on the way make their
+    /// runs again around it, even when it is among the folders they show. Reached any other way (typed, the pane, Go,
+    /// a key), a folder shown keeps the runs as they are.
+    var byClick = false
 
     static let other = SidebarOpen()
 }
@@ -587,7 +591,7 @@ final class SidebarModel {
         // walking past Macintosh HD doesn't root the tree at the disk. A click roots it as before.
         let stepToShortcut = request.isArrowStep && (request.origin.isFavorite || request.origin.isLocation)
         let syncsTree = request.origin != .alias && (!inTrash || request.rerootTree) && !stepToShortcut
-        noteMove(to: path, from: previous, isArrowStep: request.isArrowStep)
+        noteMove(to: path, from: previous, isArrowStep: request.isArrowStep, byClick: request.byClick)
         if request.rerootTree { initializeTree(path) }
         var reveal = path
         if isLocation, !inTrash, !stepToShortcut {
@@ -724,10 +728,11 @@ final class SidebarModel {
     }
 
     /// Selects a row and opens its folder: headings are never selected.
-    /// `isArrowStep`: an arrow key's step, which folds nothing (`SidebarOpen.isArrowStep`).
+    /// `isArrowStep`: an arrow key's step, which folds nothing (`SidebarOpen.isArrowStep`). `byClick`: a click on the
+    /// row, which makes the long folders' runs again around it (`SidebarOpen.byClick`).
     func selectItem(
         _ id: TreeItemID, subview newSubview: SidebarSubview? = nil, replacingFolderOnScreen: Bool = false,
-        isArrowStep: Bool = false
+        isArrowStep: Bool = false, byClick: Bool = false
     ) {
         if id.isHeading { return }
         if let newSubview { setSubview(newSubview) }
@@ -744,7 +749,7 @@ final class SidebarModel {
                 path,
                 SidebarOpen(
                     origin: alias ? .alias : .folder, replacesFolderOnScreen: replacingFolderOnScreen,
-                    isArrowStep: isArrowStep))
+                    isArrowStep: isArrowStep, byClick: byClick))
         } else if id.isMore {
             // "N more" is a row the keyboard stops on: it opens nothing.
             select(id, subview: .tree)
@@ -762,7 +767,7 @@ final class SidebarModel {
     }
 
     private func open(_ path: String, _ request: SidebarOpen) {
-        enterRuns(toward: path, keyStep: request.isArrowStep)
+        enterRuns(toward: path, keepingShown: !request.byClick)
         keepsItsListing(path, onScreen: shapedOnScreen)
         // The folder on screen opened again (read again, or its row clicked) is no folder to wait for.
         opening = TreePaths.same(path, currentPath) ? nil : path
@@ -880,14 +885,15 @@ final class SidebarModel {
 
     /// A folder was opened in the pane: a move, unless it is the folder already on screen. The folder's own row stays
     /// as it was drawn: one drawn open counts as used, one closed or folded stays so.
-    private func noteMove(to path: String, from previous: String, isArrowStep: Bool = false) {
+    private func noteMove(to path: String, from previous: String, isArrowStep: Bool = false, byClick: Bool = false) {
         guard !path.isEmpty else { return }
         let moves = !TreePaths.same(path, previous)
         // The matches of one typed name are one move: each starts again from the tree as it was before the first, so
         // what an earlier letter's match opened is taken back.
         if moves, let typeaheadStart { tidy = typeaheadStart }
-        // The long folders on the way show the folders around it, or, for a step of the keyboard, keep their runs.
-        enterRuns(toward: path, keyStep: isArrowStep)
+        // The long folders on the way show the folders around it for a click; reached otherwise, a folder they show
+        // keeps their runs.
+        enterRuns(toward: path, keepingShown: !byClick)
 
         // However it was opened, the folder's subfolders stay listed as they were drawn.
         if moves { keepsItsListing(path, onScreen: previous) }
@@ -903,13 +909,14 @@ final class SidebarModel {
         }
     }
 
-    /// The way goes to `path`: the long folders on it have their runs made again around it, or, for a step of the
-    /// keyboard (`keyStep`), keep them (`TreeTidy.enterRuns`).
-    private func enterRuns(toward path: String, keyStep: Bool) {
+    /// The way goes to `path`: the long folders on it have their runs made again around it, or, reached other than by
+    /// a click (`keepingShown`), keep them while they show it (`TreeTidy.enterRuns`).
+    private func enterRuns(toward path: String, keepingShown: Bool) {
         guard !path.isEmpty else { return }
         let nodes = nodes
         tidy.enterRuns(
-            toward: path, keyStep: keyStep, children: { nodes[$0].flatMap { $0.loaded ? $0.childPaths : nil } },
+            toward: path, keepingShown: keepingShown,
+            children: { nodes[$0].flatMap { $0.loaded ? $0.childPaths : nil } },
             otherPane: otherPanePath, isOpen: { nodes[$0]?.expanded == true })
     }
 

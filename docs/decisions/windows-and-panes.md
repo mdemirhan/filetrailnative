@@ -219,15 +219,47 @@ The plan they were built from, with the reasons for each and what was dropped, i
 - **A long folder is one of more than 9 subfolders; on the path it shows one unbroken run of two on each side**, stretched for the folders open in it (folded ones too), those shown by hand and the other pane's way, with one "N more" above and one below; one folder left out is shown rather than counted.
   A click on "N more" shows its own folders only, until the folder is closed.
   "N more" is a row the arrow keys stop on (the owner, 2026-12-02): it opens nothing; → or Return shows its folders and goes on to the first, ← goes to its folder.
-  A long folder has a run of its own: made two on each side of the way in when the way enters it, kept while the keyboard steps among the folders it shows, so nothing slides under the selection and the arrows reach "N more", and made again around the folder for a click (which shows the folders around the one clicked, the clicked row staying under the pointer) and for a folder it doesn't show (typed, from the pane, Go). Opening a folder in a long folder shown whole (the one on screen) shortens it around that folder (the owner, 2026-12-02, after the run re-centred on each arrow step, after keeping rows as drawn left lists whole, and after a click near the run's edge stopped showing the folders around it).
+  A long folder has a run of its own: made two on each side of the way in when the way enters it, kept while the keyboard steps among the folders it shows, so nothing slides under the selection and the arrows reach "N more", and made again around the folder for a click (which shows the folders around the one clicked, the clicked row staying under the pointer) and for a folder it doesn't show (typed, from the pane, Go); a folder it shows, reached any way but a click, keeps it. Opening a folder in a long folder shown whole (the one on screen) shortens it around that folder (the owner, 2026-12-02, after the run re-centred on each arrow step, after keeping rows as drawn left lists whole, and after a click near the run's edge stopped showing the folders around it).
   The top of the tree, the home folder (the owner, 2026-12-02) and a folder never been in list everything; so does the folder on screen, unless it was drawn short as it was opened: opening a folder doesn't change how its subfolders are listed, as it doesn't open or close its row (the owner, 2026-12-02, after the first click of a double-click that closed a long folder listed it whole first). A folded row draws none of its subfolders, so it isn't drawn short: a folded long folder unfolded by a double-click lists everything (the owner, 2026-12-02).
-- **The row clicked stays under the pointer.** What folds or shortens above it is made up for by scrolling; near the top, where scrolling can't, room is left above the tree, which closes, animated, once the pointer leaves the tree, the tree is scrolled by hand or a key is pressed.
-  The room is two rows' height at most (the owner, 2026-12-02): a taller empty band reads as a fault, so past it the row moves.
+- **A click tidies in full, and the row clicked stays under the pointer** (the owner, 2026-12-02). The click folds and shortens above and below it as any move does; what goes above it is made up for by scrolling, and where the tree can't scroll that far (near its top) room is left above the rows, as much as the row needs.
+  The room above closes, the rows sliding up into it, once the pointer leaves the tree; a scroll takes it away as it goes by, the rows moving just as far as the scroll; the next click works it out again for its own row. Nothing moves while the pointer is on the tree.
+  Where the click brings rows in above the row and the tree can't scroll down for them (a list shorter than the tree, a run made again higher up), room is left after the last row instead, which stays until the next click or scroll: closing it would move every row.
+  The keys tidy nothing and leave the room as it is; another tab, window or pane in front, or a new window size, lets go of it at once.
+  While a click holds a row the tree isn't scrolled to the selection: "N more" clicked shows its folders where it was, the rows above it in place, and a row cut off by the tree's foot stays as it is.
+  Tidying above the click only as far as the tree could scroll, and filling the room with folders hidden by "N more", were tried and dropped (the owner, 2026-12-02): near the top a click then seldom folded or shortened anything, which confused more than the room did. A cap of two rows on the room was tried before, and let the row move.
 - **The button back to your folder is at the tree's right edge**, at most half its width, past where most names end (the owner, 2026-12-02).
 - **Type to select looks from the row after the selected one down, then round from the top** (the owner, 2026-12-02): the nearest match first, and the same letter again goes on to the next; a longer name stays on its row while it matches.
   The Favorites and Locations headings and "N more" are no matches, as the arrows pass them by (the owner, 2026-12-02).
   Then it looks at the folders behind "N more" and in folded rows, without reading the disk; a reveal is taken back when the next letter moves the match, and one typed name is one move.
 - **Favorites and Locations in their own section look as they do in the tree** (the owner, 2026-12-02): the same headings, chevrons and indents; only the list they are in is their own.
+
+### How the folder tree behaves
+
+The owner's list (2026-12-02), each line a test in `Tests/FTAppKitTests/Sidebar/FolderTreeBehaviourTests.swift`, numbered as here:
+
+1. A click opens the folder and leaves its row as it is; a double-click also opens or closes its branch; with "Expand with a single click" a click does that too.
+2. ↑ ↓ move one row and open it, past the Favorites and Locations headings, and stop on "N more", which opens nothing.
+3. → opens a closed branch, goes into an open one, unfolds a folded row, and on "N more" shows its folders and goes to the first.
+4. ← closes an open folder, even an empty one; on a closed one goes to its parent; on a folded row closes it, and also goes to the parent when it looks closed (no trail); on "N more" goes to its folder.
+5. Return opens or closes the branch, and on "N more" shows its folders; ⌘↓ does the same, but on a folded row with a trail goes to the trail's folder.
+6. Space on "N more" does what → does, on a folder what a click does; Page Up/Down move a page, ⌘↑ goes to the parent.
+7. Typing looks from the row after the selection, round from the top; it skips the headings and "N more", and finds folders behind "N more" when nothing shown matches.
+8. An arrow onto a favorite or a place in Locations opens it and leaves the tree's top; a click on Home or a disk roots the tree there, and so does Home kept as a favorite.
+9. An open folder folds after two moves away; steps of the keyboard aren't moves.
+10. Folders above your folder, and above the other pane's, never fold.
+11. A folded row: a closed row's chevron and a trail to where you last were, which a click (or ⌘↓) opens; →, its chevron or a double-click unfolds it with what was open; opening its folder keeps it folded, and its trail.
+12. A long folder you pass through shows two on each side of the way, one "N more" above and one below; a single folder left out is shown, not counted.
+13. A click in the list makes it again around the folder clicked, two on each side.
+14. Steps of the keyboard keep the list as it is, so ↓ reaches the "N more" below.
+15. A folder the list doesn't show, reached another way (typed, the pane, Go), makes the list again around it; one it shows keeps the list.
+16. "N more" shows its folders by a click, →, Return or Space, until the folder is closed.
+17. The list stretches for open subfolders, the other pane's way and folders shown from "N more".
+18. Your folder lists all its subfolders, unless its list was short when you opened it; a folded row is no list, so a folded long folder double-clicked lists everything.
+19. Home, the tree's top, and a folder never been in list everything.
+20. A long folder you've left, while still open, shows the run around where you last were.
+21. The clicked row stays under the pointer: a click tidies in full, and room is left where the tree can't scroll for it, until the pointer leaves, a scroll or the next click.
+22. Each pane has its own tree top, and each tab its own tree.
+23. The bar names the tree's top, or the Trash while it is on screen; its menu lists the places in Locations and "Use … as Tree Root", dimmed where it would do nothing.
 
 ## The Info panel in a window of its own
 

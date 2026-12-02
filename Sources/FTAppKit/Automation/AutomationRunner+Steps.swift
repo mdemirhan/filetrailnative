@@ -12,6 +12,38 @@
             window: NSWindow
         ) async -> Outcome {
             let list = sidebar.tree
+            var path = path
+            // "<folder>@beforeMore": the row just above the folder's last "N more"; "<folder>@afterMore": just below its
+            // first.
+            // "@random:<n>": a row in full view picked by `n`, a folder's or a "N more", as a hand clicks about.
+            if let range = path.range(of: "@random:"), let seed = UInt64(path[range.upperBound...]) {
+                let ids = sidebar.model.treePresentation.visibleItemIDs.filter { id in
+                    guard id.filesystemPath != nil || id.isMore, let index = list.index(ofItem: id) else {
+                        return false
+                    }
+                    return list.isFullyVisible(index)
+                }
+                guard !ids.isEmpty else { return Outcome(.failed, "no row in view") }
+                // A plain mix of the number: the same scenario clicks the same rows.
+                var mixed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                mixed ^= mixed >> 33
+                let id = ids[Int(mixed % UInt64(ids.count))]
+                if case .more(let parent, let first) = id {
+                    return await clickTreeRow(
+                        parent, part: part, count: 1, more: first, still: still, sidebar: sidebar, window: window)
+                }
+                path = id.filesystemPath ?? path
+            }
+            if let at = path.range(of: "@") {
+                let parent = String(path[..<at.lowerBound])
+                let ids = sidebar.model.treePresentation.visibleItemIDs
+                let mores = ids.indices.filter { if case .more(parent, _) = ids[$0] { true } else { false } }
+                let pick = path.hasSuffix("@beforeMore") ? mores.last.map { $0 - 1 } : mores.first.map { $0 + 1 }
+                guard let pick, ids.indices.contains(pick), let found = ids[pick].filesystemPath else {
+                    return Outcome(.failed, "no row by the \"N more\" of \(parent)")
+                }
+                path = found
+            }
             let id: TreeItemID = more.map { .more(parent: path, first: $0) } ?? .filesystem(path)
             guard let index = list.index(ofItem: id) else {
                 return Outcome(.failed, "no row of \(id.rawValue) in the tree")
@@ -19,10 +51,25 @@
             // Brought into view first, as a person scrolls to a row before clicking it.
             if !list.isFullyVisible(index) {
                 list.reveal(index)
-                sidebar.letGoOfClickedRow()
+                sidebar.sidebarListScrolledByHand(list)
                 try? await Task.sleep(for: .milliseconds(100))
             }
-            guard let before = list.offsetInView(ofItem: id) else { return Outcome(.failed, "no row of \(path)") }
+            // The row watched: the one clicked, or for a "N more", which gives way to its folders, the row above it.
+            let watch = (more != nil ? list.item(at: index - 1)?.row.itemID : nil) ?? id
+            func onScreen() -> Double? {
+                guard let index = list.index(ofItem: watch) else { return nil }
+                return Double(list.outline.convert(list.outline.rect(ofRow: index), to: nil).maxY)
+            }
+            guard let before = list.offsetInView(ofItem: watch), let start = onScreen() else {
+                return Outcome(.failed, "no row of \(path)")
+            }
+            // Where the tree's own view and the label over it are: they move the rows with them.
+            func frames() -> String {
+                String(
+                    format: "tree at %.1f, label %.1f, sections %.1f", list.frame.minY, sidebar.foldersHeaderHeightNow,
+                    sidebar.sections.frame.height)
+            }
+            let framesBefore = frames()
             let rect = list.frame(ofRow: index)
             var point = NSPoint(x: rect.minX + 0.6 * rect.width, y: rect.minY + rect.height / 2)
             // On the folder's name, as a person clicks a row.
@@ -53,15 +100,57 @@
             guard await MouseEvents.click(at: inWindow, in: window, count: count, modifiers: []) else {
                 return Outcome(.failed, "the click on \(path) wasn't sent")
             }
-            // The folder opens, the tree reads and redraws: wait for it to settle.
-            try? await Task.sleep(for: .milliseconds(700))
-            guard more == nil else { return Outcome(.ok) }
-            guard let after = list.offsetInView(ofItem: id) else {
+            // The folder opens, the tree reads and redraws: watched on screen, every frame, until it settles.
+            var worst = onScreen().map { abs($0 - start) } ?? 0
+            // The number of rows each time it changes: a fold undone straight away shows as a count that comes back.
+            var counts = [list.rowCount]
+            for _ in 0..<45 {
+                try? await Task.sleep(for: .milliseconds(16))
+                if let now = onScreen() { worst = max(worst, abs(now - start)) }
+                if counts.last != list.rowCount { counts.append(list.rowCount) }
+            }
+            guard let after = list.offsetInView(ofItem: watch), let end = onScreen() else {
                 return Outcome(still ? .failed : .ok, "the row of \(path) is gone from the tree")
             }
             let moved = after - before
-            let message = String(format: "moved %.1f pt", moved)
-            return Outcome(still && abs(moved) > 0.5 ? .failed : .ok, message)
+            let message =
+                String(
+                    format: "%@ moved %.1f pt in the tree, %.1f on screen, at worst %.1f; rows %@",
+                    more.map { "\((path as NSString).lastPathComponent)'s \($0) more: the row above" }
+                        ?? (path as NSString).lastPathComponent, moved, end - start, worst,
+                    counts.map(String.init).joined(separator: "→"))
+                + (framesBefore == frames() ? "" : "; \(framesBefore) → \(frames())")
+            return Outcome(still && max(abs(moved), worst) > 0.5 ? .failed : .ok, message)
+        }
+
+        /// Turns the wheel over the tree, as a trackpad does, by `by` points (down when positive): the event goes to the
+        /// tree's scroll view, no real event is posted. Says how far the rows moved, which should be just that.
+        func wheelTree(by: Double, sidebar: SidebarViewController) async -> Outcome {
+            let list = sidebar.tree
+            // A folder's row in the middle of the view: the spacers at the ends change height with the room.
+            let bounds = list.scroll.contentView.bounds
+            let middle = list.outline.row(at: NSPoint(x: bounds.midX, y: bounds.midY))
+            let id = list.item(at: middle)?.row.itemID
+            func onScreen() -> Double {
+                guard let id, let index = list.index(ofItem: id) else { return 0 }
+                return Double(list.outline.convert(list.outline.rect(ofRow: index), to: nil).maxY)
+            }
+            let before = onScreen()
+            let room = sidebar.slack
+            guard
+                let cgEvent = CGEvent(
+                    scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(-by), wheel2: 0,
+                    wheel3: 0),
+                let event = NSEvent(cgEvent: cgEvent)
+            else { return Outcome(.failed, "no wheel event") }
+            list.scroll.scrollWheel(with: event)
+            try? await Task.sleep(for: .milliseconds(120))
+            // Up the screen is up in window coordinates: rows going up move by +by there.
+            let moved = onScreen() - before
+            let message = String(
+                format: "rows moved %.1f for %.0f; room above %.0f→%.0f, after %.0f→%.0f", moved, by, room.top,
+                sidebar.slack.top, room.bottom, sidebar.slack.bottom)
+            return Outcome(.ok, message)
         }
 
         func click(

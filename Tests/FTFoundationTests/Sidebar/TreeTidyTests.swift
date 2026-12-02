@@ -204,9 +204,10 @@ struct TreeTidyTests {
     }
 
     /// Has the way go to `relative` (in `big`, whose folders are `children`), as a move does.
-    private static func enter(_ tidy: inout TreeTidy, _ relative: String, keyStep: Bool = true) {
+    private static func enter(_ tidy: inout TreeTidy, _ relative: String, keepingShown: Bool = true) {
         tidy.enterRuns(
-            toward: path(relative), keyStep: keyStep, children: { $0 == path("big") ? children : nil }, otherPane: nil,
+            toward: path(relative), keepingShown: keepingShown, children: { $0 == path("big") ? children : nil },
+            otherPane: nil,
             isOpen: { _ in false })
     }
 
@@ -232,7 +233,7 @@ struct TreeTidyTests {
     @Test func aClickMakesTheRunAgainAroundTheFolder() {
         var tidy = TreeTidy()
         Self.enter(&tidy, "big/f10")
-        Self.enter(&tidy, "big/f12", keyStep: false)
+        Self.enter(&tidy, "big/f12", keepingShown: false)
         #expect(Self.rows(tidy, onScreen: Self.path("big/f12")) == Self.run(9...13))
     }
 
