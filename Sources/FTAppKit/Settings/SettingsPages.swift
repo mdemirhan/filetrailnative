@@ -121,7 +121,8 @@ final class SettingsPageView: NSView {
     // MARK: General
 
     private func buildGeneral() {
-        let restore = SystemButton(title: "Restore Defaults", theme: theme)
+        // Named for what it resets, the theme and the accent, as it sits under the Appearance box.
+        let restore = SystemButton(title: "Restore Default Appearance", theme: theme)
         restore.setAccessibilityLabel("Restore the default appearance")
         let appearance = section("Appearance", footer: restore)
         restore.target = self

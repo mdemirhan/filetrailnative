@@ -60,11 +60,37 @@ struct GoToBoxStateTests {
         #expect(state.click(1) == .submit("/Users/demo/Desktop"))
         _ = state.setText("zzz")
         #expect(state.rows.isEmpty)
-        #expect(state.emptyText == "No folder you have opened has that name. Start with / or ~ to type a path.")
+        #expect(
+            state.emptyText
+                == "No folder you have opened, or in this folder, has that name. Start with / or ~ to type a path.")
         #expect(!state.canSubmit)
         #expect(state.pressReturn() == .none)
         _ = state.setText("downloads")
         #expect(state.label == "1 match")
+    }
+
+    // The folders in the folder on screen are found by name after the places, each once, said to be in this folder,
+    // and can't be forgotten; none is listed before something is typed, and the folder they are in matches none.
+    @Test func findsTheFoldersOfTheFolderOnScreenAfterThePlaces() {
+        let here = "/Users/demo/src/filetrail"
+        var state = GoToBoxState(
+            places: Self.places,
+            subfolders: [
+                GoToCompletion(path: "\(here)/Docs", name: "Docs"),
+                GoToCompletion(path: "\(here)/Sources", name: "Sources"),
+                GoToCompletion(path: "/Users/demo/Downloads", name: "Downloads"),
+            ])
+        #expect(names(state) == ["filetrail", "Downloads", "render-farm", "Desktop"])
+        _ = state.setText("do")
+        #expect(names(state) == ["Downloads", "Desktop", "Docs"])
+        #expect(state.rows.last?.detail == GoToBoxState.inThisFolder)
+        #expect(state.rows.last?.nameRanges == [0..<2])
+        #expect(state.rows.last?.canForget == false)
+        state.moveSelection(1)
+        state.moveSelection(1)
+        #expect(state.submitValue == "\(here)/Docs")
+        _ = state.setText("filetrail")
+        #expect(names(state) == ["filetrail"])
     }
 
     // ⌘⌫ forgets an opened folder, never a favorite that was never opened.

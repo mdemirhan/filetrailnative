@@ -132,6 +132,8 @@ final class ViewerPictures {
         if modified == nil { candidate.confirmWithDisk() }
         main.panel.caption.isHidden = false
         candidate.panel.caption.isHidden = false
+        main.panel.needsLayout = true
+        candidate.panel.needsLayout = true
         loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
         onChange()
     }
@@ -153,6 +155,8 @@ final class ViewerPictures {
         candidate.clear()
         main.panel.caption.isHidden = true
         candidate.panel.caption.isHidden = true
+        main.panel.needsLayout = true
+        candidate.panel.needsLayout = true
         loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
         onChange()
     }

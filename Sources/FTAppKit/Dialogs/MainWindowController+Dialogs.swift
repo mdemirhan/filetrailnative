@@ -101,7 +101,7 @@ extension MainWindowController {
     @discardableResult
     func presentGoToBox(_ options: GoToBoxOptions, in window: NSWindow) -> GoToFolderBox {
         let box = GoToFolderBox(
-            places: placesNow(options.purpose), options: options, timers: Self.dialogTimers,
+            places: placesNow(options.purpose), subfolders: subfoldersNow, options: options, timers: Self.dialogTimers,
             requestCompletions: { [weak self] input in await self?.pathCompletions(input) })
         let scrim = DialogScrim(panel: box, placement: .sheet)
         scrim.onScrimPress = { [weak box] in box?.onClose() }
@@ -114,6 +114,16 @@ extension MainWindowController {
         scrim.present(in: window)
         box.opened(in: window)
         return box
+    }
+
+    /// The folders the folder on screen lists now, as the box finds them by name: from the list already read, so
+    /// nothing is asked of the disk; none over search results, whose folders are anywhere.
+    private var subfoldersNow: [GoToCompletion] {
+        guard searchRootPath == nil else { return [] }
+        return content.entries.compactMap { entry in
+            entry.kind == .directory || entry.kind == .symlinkDirectory
+                ? GoToCompletion(path: entry.path, name: entry.name) : nil
+        }
     }
 
     /// The `places` memo: the opened folders and the favorites, ranked as of now. A box choosing a folder for items

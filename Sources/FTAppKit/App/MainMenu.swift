@@ -106,6 +106,13 @@ public final class MainMenu {
             let canTag = tab.tagKeyCanRun
             let slots = Set(TagKeys.slotCommands.map(\.rawValue))
             for index in entries.indices where slots.contains(entries[index].id) { entries[index].enabled = canTag }
+            // A viewer's command is on where a viewer would act on it now: J over a RAW, Save with edits.
+            for index in entries.indices {
+                guard case .windowKey(let id) = entries[index].run, let can = tab.paletteKeyCommandCanRun(id) else {
+                    continue
+                }
+                entries[index].enabled = can
+            }
         }
         return entries
     }

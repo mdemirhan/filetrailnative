@@ -210,12 +210,14 @@ import Testing
             notes.notes == [
                 "JPEG has no transparency: transparent parts become white.",
                 "Of an animation, or a file of several pages, only the first is converted.",
+                ConvertImagesSheet.whereTheyGo,
             ])
         notes.choose(format: .png)
         #expect(
             notes.notes == [
                 "PNG keeps no HDR: HDR photos are saved in standard range.",
                 "Of an animation, or a file of several pages, only the first is converted.",
+                ConvertImagesSheet.whereTheyGo,
             ])
     }
 

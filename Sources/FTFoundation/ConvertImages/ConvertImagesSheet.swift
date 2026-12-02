@@ -306,7 +306,12 @@ public struct ConvertImagesSheet: Equatable, Sendable {
         return lines
     }
 
-    /// What the format does to these pictures.
+    /// Where the new images go and what they are made from, said under the notes whatever the format.
+    public static let whereTheyGo =
+        "Each new image is saved beside its original, with the new extension. Edits kept in sidecar files (.xmp) "
+        + "aren\u{2019}t applied."
+
+    /// What the format does to these pictures, then where the new images go.
     public var notes: [String] {
         let infos = (infos ?? []).compactMap { $0 }
         var lines: [String] = []
@@ -320,6 +325,7 @@ public struct ConvertImagesSheet: Equatable, Sendable {
         if infos.contains(where: { $0.frameCount > 1 }) {
             lines.append("Of an animation, or a file of several pages, only the first is converted.")
         }
+        lines.append(Self.whereTheyGo)
         return lines
     }
 

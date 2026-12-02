@@ -25,6 +25,23 @@ struct ViewerHeaderLayoutTests {
         try #require(header.subviews.first { $0.accessibilityIdentifier() == "textViewer.close" } as? NSButton)
     }
 
+    // Markdown's Source and Preview are in the ⋯ menu, checked as shown, so a bar too narrow for the switch still has
+    // them; not while editing, nor for a file with no preview.
+    @Test func theMenuHasSourceAndPreviewWhereTheBarCanLeaveThemOut() {
+        let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 320, height: ViewerHeaderView.height))
+        var markdown = state("notes.md", 0, of: 1)
+        markdown.hasPreview = true
+        markdown.showsPreview = true
+        header.update(markdown)
+        header.layoutSubtreeIfNeeded()
+        #expect(header.menuTitles.contains("Source") && header.menuTitles.contains("Preview"))
+        markdown.isEditing = true
+        header.update(markdown)
+        #expect(!header.menuTitles.contains("Preview"))
+        header.update(state("notes.txt", 0, of: 1))
+        #expect(!header.menuTitles.contains("Preview"))
+    }
+
     // Previous and Next come first, before the count and the name, and stay where they are from file to file: a
     // longer name or a count of more digits moved them when they came after the name, so the next click missed.
     @Test func thePreviousAndNextButtonsStayPutFromFileToFile() throws {

@@ -28,33 +28,12 @@ final class CompactNameLabel: PictureLabel {
         let font = font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
         let color = textColor ?? .labelColor
         let height = lineHeight
-        if !marks.isEmpty {
-            MarkedName.drawSplitName(
-                stem: parts.stem, suffix: parts.extensionSuffix, ranges: marks, in: bounds, of: self,
-                lineHeight: height,
-                font: font, color: color, suffixColor: extensionColor ?? color, underlined: marksUnderlined)
-            return
-        }
-        let y = (bounds.height - height) / 2
-        let plain: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
-        var suffix = plain
-        suffix[.foregroundColor] = extensionColor ?? color
-        let suffixWidth = ceil((parts.extensionSuffix as NSString).size(withAttributes: plain).width)
-        let stemRoom = max(0, bounds.width - suffixWidth)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineBreakMode = .byTruncatingTail
-        var stemAttributes = plain
-        stemAttributes[.paragraphStyle] = paragraph
-        let stemWidth = ceil((parts.stem as NSString).size(withAttributes: plain).width)
-        let drawn = min(stemWidth, stemRoom)
-        (parts.stem as NSString).draw(
-            with: NSRect(x: 0, y: y, width: drawn, height: height),
-            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: stemAttributes)
-        if !parts.extensionSuffix.isEmpty {
-            (parts.extensionSuffix as NSString).draw(
-                with: NSRect(x: drawn, y: y, width: suffixWidth, height: height), options: [.usesLineFragmentOrigin],
-                attributes: suffix)
-        }
+        // Cut by `MarkedName`, marked or not, so the extension follows the ellipsis with no gap: text cut by the
+        // drawing is narrower than its box.
+        MarkedName.drawSplitName(
+            stem: parts.stem, suffix: parts.extensionSuffix, ranges: marks, in: bounds, of: self,
+            lineHeight: height,
+            font: font, color: color, suffixColor: extensionColor ?? color, underlined: marksUnderlined)
     }
 }
 

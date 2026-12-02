@@ -272,7 +272,7 @@ import Testing
         let (controller, recorder) = Kit.make(preferences: preferences)
         let restore = try #require(
             Kit.button("Restore the default appearance", in: controller.settingsView) as? SystemButton)
-        #expect(restore.title == "Restore Defaults")
+        #expect(restore.title == "Restore Default Appearance")
         Kit.click(restore)
         #expect(recorder.patches == [["theme": .string("auto"), "accent": .string("system")]])
     }

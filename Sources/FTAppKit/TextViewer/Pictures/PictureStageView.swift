@@ -37,11 +37,14 @@ final class PicturePanel: NSView {
         info.frame = bounds
         let size = PictureHistogramView.size
         let margin = Self.margin
-        histogram.frame = NSRect(
-            x: bounds.width - size.width - margin, y: margin, width: size.width, height: size.height)
         caption.frame = NSRect(
             x: margin, y: margin, width: min(caption.fittingWidth, bounds.width - 2 * margin),
             height: Self.captionHeight)
+        // At the top right; under Compare's caption where a half is too narrow for both side by side.
+        let left = bounds.width - size.width - margin
+        let crowded = !caption.isHidden && caption.frame.maxX + margin > left
+        histogram.frame = NSRect(
+            x: left, y: crowded ? caption.frame.maxY + 8 : margin, width: size.width, height: size.height)
         // Under the caption Compare shows, or where it would be, at the panel's size now.
         if let shown = navigatorShown, !navigator.isHidden, !placeNavigator(shown: shown) { navigator.clear() }
     }

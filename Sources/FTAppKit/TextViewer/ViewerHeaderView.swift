@@ -126,6 +126,8 @@ final class ViewerHeaderView: NSView {
     private let editSwitch = NSSegmentedControl(
         labels: ["Read", "Edit"], trackingMode: .selectOne, target: nil, action: nil)
     private let menuButton = ViewerMenuButton(frame: .zero, pullsDown: true)
+    /// The ⋯ menu's items' titles, for a test.
+    var menuTitles: [String] { menuButton.menu?.items.map(\.title) ?? [] }
     private let closeButton = NSButton()
     /// Zoom Out, the zoom (100% or Fit, as Z), Zoom In: for a picture, a PDF or a document that zooms.
     private let zoomOutButton = NSButton()
@@ -385,6 +387,12 @@ final class ViewerHeaderView: NSView {
         if state.isText {
             add("Save", .save, key: state.keys.save, enabled: state.isDirty)
             add("Revert to Saved", .revert, enabled: state.isDirty)
+        }
+        // Markdown's Source or Preview, which a narrow bar leaves out.
+        if state.hasPreview, !state.isEditing {
+            separate()
+            add("Source", .preview(false), on: !state.showsPreview)
+            add("Preview", .preview(true), on: state.showsPreview)
         }
         if state.mode == .inPlace {
             separate()

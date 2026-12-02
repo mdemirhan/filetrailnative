@@ -748,8 +748,10 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
                         ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
                 }
             } else {
-                // Under the room, on the line of its row's captions, as wide as the place, the name in its middle.
-                frame = NSRect(x: room.minX, y: pictureRoom.maxY + gap, width: room.width, height: frame.height)
+                // Under the room, on the line of its row's captions, as wide as the place, the name in its middle: in
+                // Grid a portrait picture is narrower than its square, and its caption still has the square's width.
+                frame = NSRect(
+                    x: look.place.minX, y: pictureRoom.maxY + gap, width: look.place.width, height: frame.height)
             }
             caption.frame = PictureLabel.onWholePixels(frame, scale: scale)
         }

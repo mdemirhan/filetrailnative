@@ -101,7 +101,7 @@ extension ExplorerWindowlessTests {
             let box = try openBox(tab)
             #expect(box.titleLabel == nil)
             #expect(box.field.stringValue.isEmpty)
-            #expect(box.field.placeholderString == "Folder name, or a path starting with / or ~")
+            #expect(box.field.placeholderString == "Folder name, or a path: /, ~ or ./")
             #expect(box.field.accessibilityLabel() == "Folder name or path")
             #expect(box.shell.holdsKeyboard)
             #expect(tab.focusedPane == nil)
@@ -123,6 +123,20 @@ extension ExplorerWindowlessTests {
             await close(harness)
         }
 
+        // A folder of the folder on screen that was never opened is found by its name, from the list already read,
+        // and Return goes into it.
+        @Test func aFolderOfTheFolderOnScreenIsFoundByName() async throws {
+            let (harness, tab, _) = try await open()
+            #expect(await waitUntil { tab.content.listedEntry(at: path(harness, "Gamma")) != nil })
+            let box = try openBox(tab)
+            DialogKeys.type("gam", into: box)
+            #expect(names(box) == ["Gamma"])
+            #expect(box.rowViews.first?.row.detail == GoToBoxState.inThisFolder)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Gamma" })
+            await close(harness)
+        }
+
         // Tab goes round the box and stays in it, the rows included, and Return on a row opens that folder. In the
         // field, with a place selected, Tab completes it instead (see `tabInTheFieldCompletesThePlace`).
         @Test func tabGoesRoundTheBoxAndReturnOnARowOpensIt() async throws {
@@ -130,7 +144,8 @@ extension ExplorerWindowlessTests {
             for name in ["Alpha", "Beta"] { harness.store.recordFolderVisit(path(harness, name), kind: .stay) }
             let box = try openBox(tab)
             DialogKeys.type("a", into: box)
-            #expect(names(box) == ["Alpha", "Beta"])
+            // The opened folders, then the folders of the folder on screen that match.
+            #expect(Array(names(box).prefix(2)) == ["Alpha", "Beta"])
             let window = try #require(tab.window)
             let scrim = try #require(tab.dialogs.first)
             func hasKeyboard(_ view: NSView) -> Bool {
@@ -203,7 +218,8 @@ extension ExplorerWindowlessTests {
             let before = tab.folderPath
             let box = try openBox(tab)
             try DialogKeys.compose("a", in: box.field)
-            #expect(names(box) == ["Alpha", "Beta"])
+            // The opened folders, then the folders of the folder on screen that match.
+            #expect(Array(names(box).prefix(2)) == ["Alpha", "Beta"])
             #expect(selected(box) == "Alpha")
             DialogKeys.press(KeyCode.down, in: tab.window)
             #expect(selected(box) == "Alpha")

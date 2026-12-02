@@ -22,7 +22,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Go to Folder",
                             description:
-                                "{openLocationSheet} finds a folder you have opened before, or a favorite, from a few letters of its name; the folders you use most come first. Start with `/` or `~` to type a path instead, or `./` and `../` for one from the folder you are in. ↑ and ↓ put a folder’s path in the field, and what you type next goes on from it; Esc puts back what you typed. Tab completes the folder selected, and the list moves on to the folders inside it. ⌘⌫ removes the selected folder from the list, if it is one you opened."
+                                "{openLocationSheet} finds a folder you have opened before, or a favorite, from a few letters of its name; the folders you use most come first, then the folders in the folder you are in. Start with `/` or `~` to type a path instead, or `./` and `../` for one from the folder you are in. ↑ and ↓ put a folder’s path in the field, and what you type next goes on from it; Esc puts back what you typed. Tab completes the folder selected, and the list moves on to the folders inside it. ⌘⌫ removes the selected folder from the list, if it is one you opened."
                         ),
                         HelpRow(
                             label: "Favorites",

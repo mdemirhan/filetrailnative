@@ -35,7 +35,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
 
 ### Jumping and history
 
-- **Go To (`⌘K`)** lists the folders you visit most frequently alongside your Favorites, matching from a few letters.
+- **Go To (`⌘K`)** lists the folders you visit most frequently alongside your Favorites, matching from a few letters, and finds the folders inside the one you're in by name too.
   Start with `/` or `~` to enter a path directly, with Tab completion.
 - **The path bar**: click any segment to jump there, click a `›` separator to list sibling folders at that level, or double-click the bar to type a path with live suggestions like Go To.
 - **Back and Forward** keep multi-step history: press and hold either button to pick from the folders it leads to.

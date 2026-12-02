@@ -134,6 +134,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var fileMenu: (_ path: String, _ own: NSMenu?) -> NSMenu? = { $1 }
     /// The colors and the names of a file's tags, as its folder's listing has them.
     var tagsOf: (String) -> (colors: [FinderTagColor], names: [String]) = { _ in ([], []) }
+    /// A file's size, as its folder's listing has it: Compare's candidate's, for the bottom bar.
+    var sizeOf: (String) -> Int64? = { _ in nil }
     /// Nil until the first is told: even an empty one hides the folder's path.
     private var lastStatus: String?
 
@@ -1854,11 +1856,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             if isEditing || textView.selectedRange().length > 0 || location > 0 {
                 parts.append("Ln \(line + 1), Col \(column)")
             }
-            let lines = coloring.lineStarts.count
+            // Counted as Info counts them: a line break ends a line, and a last line with no break counts, so a file
+            // that ends with a break has no empty line after it, and an empty file has none.
+            var lines = coloring.lineStarts.count
+            if text.length == 0 || text.character(at: text.length - 1) == 10 { lines -= 1 }
             parts.append(lines == 1 ? "1 line" : "\(FormatLocale.count(lines)) lines")
             parts.append(language.name)
             parts.append(format.encodingName)
-            parts.append(format.lineEnding.rawValue)
+            if lines > 0 { parts.append(format.lineEnding.rawValue) }
             if let indentation { parts.append(indentation.label) }
             if !coloring.colorsOn, language.grammar.colors { parts.append("Colors off for a file this large") }
         } else if let file, case .other = file.content {
@@ -1866,12 +1871,19 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 let noun = showsSlides ? "Slide" : "Page"
                 parts.append("\(noun) \(FormatLocale.count(index + 1)) of \(FormatLocale.count(pageCount))")
             }
-            if shownBody == .image, imageView.image != nil {
-                let size = imageView.pixelSize
+            // In Compare, of the candidate, whose name the bar says, as its tags are.
+            let candidate = comparePath
+            let picture = candidate == nil ? imageView : pictures.candidate.imageView
+            if shownBody == .image, picture.image != nil {
+                let size = picture.pixelSize
                 parts.append("\(FormatLocale.count(Int(size.width))) × \(FormatLocale.count(Int(size.height)))")
             }
             if let percent = zoomPercent { parts.append("\(percent)%") }
-            parts.append(SizeText.size(file.size))
+            if let candidate {
+                if let size = sizeOf(candidate) { parts.append(SizeText.size(size)) }
+            } else {
+                parts.append(SizeText.size(file.size))
+            }
         } else if let file, case .card = file.content, let size = file.cardFacts?.size {
             parts.append(SizeText.size(size))
         }

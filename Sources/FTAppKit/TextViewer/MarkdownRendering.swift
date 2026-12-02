@@ -40,6 +40,49 @@ enum MarkdownRendering {
         /// The picture the run before showed, and its block.
         var previousImage: (url: URL, block: Int?)?
         var tables: [Int: NSTextTable] = [:]
+        /// The cell the run before was in, to give the cells a row leaves empty blocks of their own.
+        var lastCell: TablePlace?
+        /// Puts `paragraph` in the cell at `row` and `column` of `table`, bordered, the header row shaded, aligned as
+        /// its column says.
+        func tableCell(
+            _ row: Int, _ column: Int, of table: NSTextTable, columns: [PresentationIntent.TableColumn],
+            in paragraph: NSMutableParagraphStyle
+        ) {
+            let block = NSTextTableBlock(
+                table: table, startingRow: row, rowSpan: 1, startingColumn: column, columnSpan: 1)
+            block.setWidth(0.5, type: .absoluteValueType, for: .border)
+            block.setBorderColor(NSColor(theme.gutterText).withAlphaComponent(0.5))
+            block.setWidth(5, type: .absoluteValueType, for: .padding)
+            if row == 0 { block.backgroundColor = codeBackground }
+            paragraph.textBlocks = [block]
+            paragraph.paragraphSpacing = 0
+            paragraph.alignment =
+                switch columns.indices.contains(column) ? columns[column].alignment : .left {
+                case .center: .center
+                case .right: .right
+                default: .natural
+                }
+        }
+        /// An empty cell has no run of its own, and with no block TextKit puts the next cell in its place: each cell
+        /// between the one before (`from`) and the next (`to`) is an empty paragraph in its own block. The rest of the
+        /// row `from` ends, then the start of the row `to` begins.
+        func emptyCells(from previous: TablePlace?, to next: TablePlace?) {
+            func empty(_ place: TablePlace, row: Int, column: Int) {
+                let paragraph = NSMutableParagraphStyle()
+                tableCell(row, column, of: place.table, columns: place.columns, in: paragraph)
+                result.append(
+                    NSAttributedString(
+                        string: "\n", attributes: [.font: body, .foregroundColor: text, .paragraphStyle: paragraph]))
+            }
+            if let previous, previous.id != next?.id || previous.row != next?.row {
+                for column in (previous.column + 1)..<max(previous.column + 1, previous.table.numberOfColumns) {
+                    empty(previous, row: previous.row, column: column)
+                }
+            }
+            guard let next else { return }
+            let first = previous.map { $0.id == next.id && $0.row == next.row ? $0.column + 1 : 0 } ?? 0
+            for column in first..<max(first, next.column) { empty(next, row: next.row, column: column) }
+        }
         var runNumber = 0
 
         for run in parsed.runs {
@@ -109,6 +152,7 @@ enum MarkdownRendering {
                 paragraph.firstLineHeadIndent = indent - 18
                 paragraph.tabStops = [NSTextTab(textAlignment: .left, location: indent)]
             }
+            var place: TablePlace?
             if let cell {
                 let table =
                     tables[cell.table]
@@ -119,23 +163,10 @@ enum MarkdownRendering {
                         tables[cell.table] = table
                         return table
                     }()
-                let place = NSTextTableBlock(
-                    table: table, startingRow: cell.row, rowSpan: 1, startingColumn: cell.column, columnSpan: 1)
-                place.setWidth(0.5, type: .absoluteValueType, for: .border)
-                place.setBorderColor(NSColor(theme.gutterText).withAlphaComponent(0.5))
-                place.setWidth(5, type: .absoluteValueType, for: .padding)
-                if cell.row == 0 {
-                    place.backgroundColor = codeBackground
-                    attributes[.font] = ThemeFonts.sans(fontSize + 1, .bold)
-                }
-                paragraph.textBlocks = [place]
-                paragraph.paragraphSpacing = 0
-                paragraph.alignment =
-                    switch cell.columns.indices.contains(cell.column) ? cell.columns[cell.column].alignment : .left {
-                    case .center: .center
-                    case .right: .right
-                    default: .natural
-                    }
+                place = TablePlace(
+                    id: cell.table, table: table, columns: cell.columns, row: cell.row, column: cell.column)
+                if cell.row == 0 { attributes[.font] = ThemeFonts.sans(fontSize + 1, .bold) }
+                tableCell(cell.row, cell.column, of: table, columns: cell.columns, in: paragraph)
             }
             attributes[.paragraphStyle] = paragraph
             if let line = run.markdownSourcePosition?.startLine { attributes[Self.sourceLine] = line }
@@ -175,6 +206,10 @@ enum MarkdownRendering {
                     lineBreak[key] = nil
                 }
                 result.append(NSAttributedString(string: "\n", attributes: lineBreak))
+            }
+            if block != previousBlock {
+                emptyCells(from: lastCell, to: place)
+                lastCell = place
             }
             previousBlock = block
             previousWasCell = cell != nil
@@ -238,6 +273,14 @@ enum MarkdownRendering {
                 ? String(repeating: "─", count: 24) : piece
             result.append(NSAttributedString(string: prefix + shown, attributes: attributes))
         }
+        if let lastCell, lastCell.column + 1 < lastCell.table.numberOfColumns {
+            var lineBreak = previousAttributes
+            for key in [NSAttributedString.Key.backgroundColor, .link, .strikethroughStyle, Self.sourceLine] {
+                lineBreak[key] = nil
+            }
+            result.append(NSAttributedString(string: "\n", attributes: lineBreak))
+            emptyCells(from: lastCell, to: nil)
+        }
         return (result, untried)
     }
 
@@ -268,4 +311,13 @@ enum MarkdownRendering {
         }
         return found
     }
+}
+
+/// A cell of a Markdown table: which table, and where in it.
+private struct TablePlace {
+    let id: Int
+    let table: NSTextTable
+    let columns: [PresentationIntent.TableColumn]
+    let row: Int
+    let column: Int
 }

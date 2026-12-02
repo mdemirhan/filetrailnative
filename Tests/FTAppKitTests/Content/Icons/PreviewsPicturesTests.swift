@@ -757,6 +757,21 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // In Grid a portrait picture is narrower than its square; its caption below still has the square's width, so
+        // its name and facts aren't cut to the picture's.
+        @Test func aPortraitPicturesCaptionInGridIsAsWideAsItsSquare() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (_, probe, _) = try await openPictures(
+                harness, ["portrait.png"], width: 100, height: 300, layout: .grid)
+            let item = try #require(probe.previewItems["portrait.png"])
+            item.view.layoutSubtreeIfNeeded()
+            let place = item.view.bounds
+            #expect(item.pictureFrame.width < place.width * 0.5)
+            #expect(abs(item.caption.frame.width - place.width) <= 1)
+            #expect(abs(item.caption.frame.minX - place.minX) <= 1)
+            await harness.close()
+        }
+
         // A picture that comes soon after its place showed shows at once; one that comes late fades in.
         @Test func onlyALatePictureFadesIn() async throws {
             let reduces = PreviewPictureView.reducesMotion

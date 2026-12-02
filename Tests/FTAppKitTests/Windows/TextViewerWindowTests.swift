@@ -170,6 +170,30 @@ extension ExplorerWindowlessTests {
             #expect(viewer.path == a)
         }
 
+        // The bottom bar counts lines as Info does: a file ending with a line break has no empty line after it, and an
+        // empty file has none, and no line ending.
+        @Test func theBottomBarCountsLinesAsInfoDoes() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "".write(to: harness.folder.appending("empty.csv"), atomically: true, encoding: .utf8)
+            try "one\ntwo".write(to: harness.folder.appending("open.txt"), atomically: true, encoding: .utf8)
+            let tab = try await tabWithFiles(harness)
+            select(real(harness, "a.swift"), in: tab)
+            tab.perform(.openSelectionInOtherPane)
+            let viewerPane = try #require(tab.otherPane)
+            let viewer = try #require(viewerPane.viewer)
+            let bar = viewerPane.content.contentShell.pathBarRow
+            #expect(await waitUntil { viewer.path == real(harness, "a.swift") && viewer.isText })
+            #expect(bar.fileStatus?.hasPrefix("1 line · ") == true, "\(bar.fileStatus ?? "none")")
+            select(real(harness, "open.txt"), in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "open.txt") && viewer.isText })
+            #expect(bar.fileStatus?.hasPrefix("2 lines · ") == true, "\(bar.fileStatus ?? "none")")
+            select(real(harness, "empty.csv"), in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "empty.csv") && viewer.isText })
+            #expect(bar.fileStatus?.hasPrefix("0 lines · ") == true, "\(bar.fileStatus ?? "none")")
+            #expect(bar.fileStatus?.hasSuffix(" · LF") == false)
+        }
+
         @Test func openInOtherPaneShowsAFileThereAndFollowsTheList() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

@@ -39,4 +39,30 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         #expect(viewer.path == pictures[0])
         await harness.close()
     }
+
+    // The bottom bar tells of the candidate in Compare, whose name the bar says and whose tags it shows: its pixels and
+    // its size, not the select's.
+    @Test func theBottomBarTellsOfTheCandidateInCompare() async throws {
+        let harness = try ExplorerHarness.windowless()
+        try TestPictures.writeJPEG(width: 400, height: 300, color: .red, to: harness.folder.appending("1.jpg"))
+        try TestPictures.writeJPEG(width: 640, height: 480, color: .green, to: harness.folder.appending("2.jpg"))
+        let tab = try await opened(harness)
+        let pictures = tab.content.entries.map(\.path).filter { $0.hasSuffix(".jpg") }.sorted()
+        try #require(pictures.count == 2)
+        let pane = tab.activePane
+        tab.content.select(paths: [pictures[0]])
+        tab.perform(.viewFile)
+        let viewer = try #require(pane.viewer)
+        let bar = pane.content.contentShell.pathBarRow
+        #expect(await waitUntil { viewer.path == pictures[0] && viewer.pictures.main.drawn != nil })
+        #expect(await waitUntil { bar.fileStatus?.hasPrefix("400 × 300") == true }, "\(bar.fileStatus ?? "none")")
+        viewer.beginCompare(candidate: pictures[1])
+        let size = try #require(tab.content.listedEntry(at: pictures[1])?.sizeBytes)
+        #expect(
+            await waitUntil {
+                bar.fileStatus?.hasPrefix("640 × 480") == true
+                    && bar.fileStatus?.hasSuffix(SizeText.size(size)) == true
+            }, "\(bar.fileStatus ?? "none")")
+        await harness.close()
+    }
 }

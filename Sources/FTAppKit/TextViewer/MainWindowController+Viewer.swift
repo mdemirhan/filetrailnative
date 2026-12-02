@@ -772,6 +772,7 @@ extension MainWindowController {
             guard let self, let pane else { return ([], []) }
             return self.tags(of: path, in: pane)
         }
+        viewer.sizeOf = { [weak pane] path in pane?.content.listedEntry(at: path)?.sizeBytes }
         viewer.keyLabel = { [weak self] id in
             guard let self else { return nil }
             return self.windowShortcuts.display.label(id)

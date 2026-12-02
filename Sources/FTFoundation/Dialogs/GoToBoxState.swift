@@ -57,12 +57,15 @@ public enum GoToPurpose: Equatable, Sendable {
 }
 
 /// The Go To box (⌘K, ⇧⌘G), the Move To box and the Extract To box: what is typed, what is listed and selected, and
-/// what the keys do. A few letters find a folder that has been opened before, or a favorite; text starting with "/",
-/// "~", "./" or "../" is a path and is completed folder by folder. ↑ and ↓ show the selected folder's path in the
+/// what the keys do. A few letters find a folder that has been opened before, or a favorite, and then a folder in the
+/// folder on screen; text starting with "/", "~", "./" or "../" is a path and is completed folder by folder. ↑ and ↓ show the selected folder's path in the
 /// field, and typing goes on from it.
 public struct GoToBoxState: Equatable, Sendable {
     /// The opened folders and favorites to find by name, as the box opened.
     public private(set) var places: [Place]
+    /// The folders in the folder on screen, as its list has them: found by name after the places, not listed before
+    /// something is typed.
+    public let subfolders: [GoToCompletion]
     public let purpose: GoToPurpose
     /// Whether ⌘⌫ forgets a folder.
     public let canForgetPlaces: Bool
@@ -88,10 +91,11 @@ public struct GoToBoxState: Equatable, Sendable {
     public var lastPointer: CGPoint?
 
     public init(
-        places: [Place], purpose: GoToPurpose = .goTo, canForgetPlaces: Bool = true, homePath: String = "",
-        text: String = ""
+        places: [Place], subfolders: [GoToCompletion] = [], purpose: GoToPurpose = .goTo, canForgetPlaces: Bool = true,
+        homePath: String = "", text: String = ""
     ) {
         self.places = places
+        self.subfolders = subfolders
         self.purpose = purpose
         self.canForgetPlaces = canForgetPlaces
         self.homePath = homePath
@@ -101,7 +105,8 @@ public struct GoToBoxState: Equatable, Sendable {
     }
 
     public static func == (lhs: GoToBoxState, rhs: GoToBoxState) -> Bool {
-        lhs.places == rhs.places && lhs.purpose == rhs.purpose && lhs.canForgetPlaces == rhs.canForgetPlaces
+        lhs.places == rhs.places && lhs.subfolders == rhs.subfolders && lhs.purpose == rhs.purpose
+            && lhs.canForgetPlaces == rhs.canForgetPlaces
             && lhs.homePath == rhs.homePath && lhs.text == rhs.text && lhs.listText == rhs.listText
             && lhs.isShowingRow == rhs.isShowingRow && lhs.completions == rhs.completions && lhs.rows == rhs.rows
             && lhs.selectedIndex == rhs.selectedIndex && lhs.submitting == rhs.submitting && lhs.error == rhs.error
@@ -147,7 +152,7 @@ public struct GoToBoxState: Equatable, Sendable {
                 ? "No folders in this folder" : "No folders match this path"
         }
         return hasQuery
-            ? "No folder you have opened has that name. Start with / or ~ to type a path."
+            ? "No folder you have opened, or in this folder, has that name. Start with / or ~ to type a path."
             : "Folders you open are listed here. Start with / or ~ to type a path."
     }
 
@@ -246,6 +251,7 @@ public struct GoToBoxState: Equatable, Sendable {
                     nameRanges: match.nameRanges, isFavorite: match.place.isFavorite,
                     canForget: match.place.canForget)
             }
+            rows += subfolderRows(skipping: Set(rows.map(\.path)))
         }
         // What is typed decides what is selected: the best place while a name is typed (and before, for Go To),
         // nothing while a path is typed until ↓ picks a completion. Re-evaluated when the text, the mode or the
@@ -253,6 +259,23 @@ public struct GoToBoxState: Equatable, Sendable {
         guard reselect || rows.count != before else { return }
         selectedIndex = defaultSelection
     }
+
+    /// The folders in the folder on screen whose names match what is typed, after the places and none of them again:
+    /// by name alone, as the folder they are in would match them all.
+    private func subfolderRows(skipping listed: Set<String>) -> [GoToRow] {
+        guard hasQuery, !subfolders.isEmpty else { return [] }
+        let candidates = subfolders.filter { !listed.contains($0.path) }.map {
+            Place(path: $0.path, name: $0.name, displayPath: $0.name, isFavorite: false, isVisited: false, score: 0)
+        }
+        return Places.rank(candidates, query: listText).map { match in
+            GoToRow(
+                path: match.place.path, name: match.place.name, detail: Self.inThisFolder,
+                nameRanges: match.nameRanges, isFavorite: false, canForget: false)
+        }
+    }
+
+    /// What a folder of the folder on screen says beside its name.
+    public static let inThisFolder = "In this folder"
 
     private var defaultSelection: Int {
         if rows.isEmpty || isPathMode { return -1 }

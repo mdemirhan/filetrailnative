@@ -49,6 +49,25 @@ struct MarkdownRenderingTests {
         #expect(bold(found[5].font) == false, "a body cell isn't")
     }
 
+    // A cell left empty is a cell of its own, so the cells after it stay in their columns: first, in the middle and
+    // last in a row, in the header row, and in the table's last row.
+    @Test func anEmptyCellKeepsTheCellsAfterItInTheirColumns() throws {
+        let markdown =
+            "| | Spice | Note |\n|---|---|---|\n| | salt, black pepper | |\n| egg | | to taste |\n| a | b | |"
+        let rendered = MarkdownRendering.render(markdown, theme: TextViewerTheme.light[0], fontSize: 13)
+        let found = paragraphs(rendered)
+        #expect(
+            found.map(\.text) == [
+                "", "Spice", "Note", "", "salt, black pepper", "", "egg", "", "to taste", "a", "b", "",
+            ])
+        let cells = try found.map { paragraph in
+            try #require(paragraph.style?.textBlocks.first as? NSTextTableBlock, "\(paragraph.text) is in a table")
+        }
+        #expect(Set(cells.map { ObjectIdentifier($0.table) }).count == 1, "one table")
+        #expect(cells.map(\.startingRow) == [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3])
+        #expect(cells.map(\.startingColumn) == [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2])
+    }
+
     // A line break between paragraphs carries no code background, link or strikethrough, which TextKit would paint
     // to the end of the line: after a paragraph ending in code, a cell in code, a link, and before a code block.
     @Test func noLineBreakCarriesAnInlineBackground() {

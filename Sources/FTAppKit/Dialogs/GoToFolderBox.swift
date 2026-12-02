@@ -63,7 +63,7 @@ struct GoToBoxOptions {
 /// folders that match and the footer's buttons.
 @MainActor
 final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
-    static let placeholder = "Folder name, or a path starting with / or ~"
+    static let placeholder = "Folder name, or a path: /, ~ or ./"
     /// Where the pointer last was over a box's list, by window: kept across opens, and let go of with the window.
     private static let lastPointers = NSMapTable<NSWindow, NSValue>.weakToStrongObjects()
 
@@ -105,12 +105,13 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     private static let titleFont = ThemeFonts.sans(DesignTokens.typeScale.body, .bold)
 
     init(
-        places: [Place], options: GoToBoxOptions, timers: any TimerScheduling,
+        places: [Place], subfolders: [GoToCompletion] = [], options: GoToBoxOptions, timers: any TimerScheduling,
         requestCompletions: @escaping @MainActor (String) async -> [GoToCompletion]?
     ) {
         self.options = options
         state = GoToBoxState(
-            places: places, purpose: options.purpose, canForgetPlaces: true, homePath: options.homePath,
+            places: places, subfolders: subfolders, purpose: options.purpose, canForgetPlaces: true,
+            homePath: options.homePath,
             text: options.initialText)
         requests = PathCompletionRequests(timers: timers, request: requestCompletions)
         shell = GoToFieldShell(label: options.fieldLabel)

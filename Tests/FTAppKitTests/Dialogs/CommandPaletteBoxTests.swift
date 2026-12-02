@@ -221,6 +221,21 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // A viewer's command, which no menu item has, is dimmed where no viewer would act on it, as a dimmed menu
+        // item's row is: J and Save with the folder on screen.
+        @Test func aViewersCommandIsDimmedWithNoViewerToActOnIt() async throws {
+            let (harness, tab, menu) = try await open()
+            defer { NSApp.mainMenu = nil }
+            let entries = menu.commandPaletteEntries(
+                for: ExplorerCommandTarget(handle: tab, focused: true), ShortcutCommands.defaultBindings)
+            for id in [ShortcutCommandID.viewerRawPreview, .viewerHistogram, .saveViewerFile, .nextViewerFile] {
+                let entry = try #require(entries.first { $0.id == id.rawValue }, "\(id.rawValue)")
+                #expect(!entry.enabled, "\(id.rawValue)")
+            }
+            #expect(entries.first { $0.id == "viewAsList" }?.enabled == true)
+            await harness.close()
+        }
+
         // A key of the palette's that the menu doesn't listen for (one with no ⌘ or ⌃) opens it from the window.
         @Test func aKeyOfThePalettesTheMenuDoesntHearOpensIt() async throws {
             let (harness, tab, menu) = try await open()

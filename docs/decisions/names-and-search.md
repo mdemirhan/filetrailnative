@@ -309,6 +309,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 
 - **Go To, Move To and Extract To are one box with two purposes.**
   They share the field, the completions, the ranking and the keys, so a fix to the field is made once.
+  - A few letters find the folders opened before and the favorites, then the folders of the folder on screen, each said to be "In this folder" (the owner, 2026-12-02: a folder right under the one shown, never opened, couldn't be found by its name, only by typing "./" first). They come from the list already read, so nothing is asked of the disk; they match by name alone, as the folder they are in would match them all; none is listed before something is typed, and none over search results. The field's placeholder names "./" beside "/" and "~". Replaced: only the folders opened before and the favorites. Dropped: the folders beside the one shown, which would need its parent read at every open, and which "../" lists.
   - Go To (⌘K, ⇧⌘G) opens empty with the best place selected, and Return or a click on a row goes there at once: going somewhere is quick and Back undoes it.
   - Move To and Extract To choose where items go, so they open on the folder shown with nothing in the list selected;
     a click only puts a folder in the field, the pointer over a row selects nothing, and Return or a double click sends the items where the field says.

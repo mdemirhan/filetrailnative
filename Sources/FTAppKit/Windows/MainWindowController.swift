@@ -1245,6 +1245,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         return true
     }
 
+    /// Whether a viewer's command, which no menu item has, would act now if chosen in the command palette, so its row
+    /// is dimmed where it can't, as a dimmed menu item's is; nil for the window's other keys, which act wherever the
+    /// keyboard is.
+    func paletteKeyCommandCanRun(_ id: ShortcutCommandID) -> Bool? {
+        switch id {
+        case .saveViewerFile: commandViewer?.isDirty == true
+        case .nextViewerFile, .previousViewerFile: activePane.viewer?.mode == .inPlace
+        case _ where TextViewerController.pictureCommands.contains(id):
+            commandViewer?.pictureCommandApplies(id) ?? false
+        default: nil
+        }
+    }
+
     /// A command of the window's keys run from the command palette, which no menu item has: Open Selected Item and
     /// the page moves, in the pane that has the keyboard. Whether it did anything.
     @discardableResult
