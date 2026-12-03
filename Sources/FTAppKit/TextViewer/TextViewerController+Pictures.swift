@@ -43,6 +43,10 @@ extension TextViewerController {
             onSettingsChange(next)
         case .viewerCompare:
             if pictures.isComparing { endCompare() } else { onCompare(true) }
+        case .viewerMakeSelect:
+            onCompareMove(.makeSelect)
+        case .viewerSwapCompare:
+            onCompareMove(.swap)
         default:
             pictures.run(command)
         }
@@ -73,6 +77,14 @@ extension TextViewerController {
         pictures.stepCandidate(to: path)
         labelPicture()
         refreshChrome()
+    }
+
+    /// Make Select and Swap: Compare goes on with `path` as the select, at the zoom, place and turn shown, and
+    /// `candidate` on the right; the pictures each was made as are taken again, so nothing is read twice.
+    func showComparing(select path: String, candidate: String) {
+        guard isComparing else { return }
+        show(path, focus: true, keepsCompare: true)
+        stepCompare(to: candidate)
     }
 
     /// Esc or C: Compare ends, and the picture shown, the select, is alone again.

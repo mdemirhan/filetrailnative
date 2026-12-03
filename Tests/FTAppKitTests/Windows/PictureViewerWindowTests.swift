@@ -408,6 +408,132 @@ extension ExplorerWindowlessTests {
             }
         }
 
+        // S makes the candidate the select and the picture after it the candidate, the old select leaving Compare;
+        // ⇧S swaps the two. The list selects the candidate, Back lands on the select, and the turn, zoom and place go
+        // on as they were. From the last picture the candidate is the one before; with no other left Compare ends.
+        @Test func makeSelectAndSwapMoveComparesPictures() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "4.jpg") {
+                for (index, color) in [TestPictures.Color.red, .green, .blue, .grey].enumerated() {
+                    try TestPictures.writeJPEG(
+                        width: 1600, height: 1200, color: color, to: harness.folder.appending("\(index + 1).jpg"))
+                }
+            }
+            let name = { (path: String?) in path.map { ($0 as NSString).lastPathComponent } ?? "" }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let (main, candidate) = (viewer.pictures.main, viewer.pictures.candidate)
+            #expect(await waitUntil { main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            // Outside Compare they don't apply, and beep.
+            #expect(!viewer.pictureCommandApplies(.viewerMakeSelect))
+            #expect(!viewer.pictureCommandApplies(.viewerSwapCompare))
+            try press("s", 1, in: tab)
+            #expect(viewer.path == real(harness, "1.jpg") && !viewer.isComparing)
+
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { candidate.drawn != nil })
+            #expect(viewer.pictureCommandApplies(.viewerMakeSelect) && viewer.pictureCommandApplies(.viewerSwapCompare))
+            // Turned and zoomed in on a place before the move.
+            try press("r", 15, in: tab)
+            try press("z", 6, in: tab)
+            main.imageView.show(place: (1, CGPoint(x: 0.3, y: 0.6)))
+            let place = main.imageView.place.middle
+
+            try press("s", 1, in: tab)
+            #expect(viewer.isComparing)
+            #expect(name(viewer.path) == "2.jpg" && name(viewer.comparePath) == "3.jpg")
+            #expect(tab.activePane.content.selection.paths == [real(harness, "3.jpg")])
+            #expect(await waitUntil { main.drawn != nil && candidate.drawn != nil && main.path == viewer.path })
+            #expect(main.panel.caption.stringValue == "Select: 2.jpg")
+            #expect(candidate.panel.caption.stringValue == "Candidate: 3.jpg")
+            #expect(main.imageView.rotation.quarters == 1 && candidate.imageView.rotation.quarters == 1)
+            #expect(main.imageView.isActualSize && candidate.imageView.isActualSize)
+            #expect(abs(main.imageView.place.middle.x - place.x) < 0.02, "\(main.imageView.place.middle)")
+            #expect(abs(main.imageView.place.middle.y - place.y) < 0.02, "\(main.imageView.place.middle)")
+            #expect(abs(candidate.imageView.place.middle.x - place.x) < 0.02)
+
+            // ⇧S: the two change round.
+            try press("S", 1, [.shift], in: tab)
+            #expect(name(viewer.path) == "3.jpg" && name(viewer.comparePath) == "2.jpg")
+            #expect(tab.activePane.content.selection.paths == [real(harness, "2.jpg")])
+            #expect(await waitUntil { main.path == viewer.path && main.drawn != nil && candidate.drawn != nil })
+            #expect(main.imageView.rotation.quarters == 1 && candidate.imageView.rotation.quarters == 1)
+
+            // The candidate stepped to the last picture: S takes the one before it, past the old select.
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { name(viewer.comparePath) == "4.jpg" })
+            try press("s", 1, in: tab)
+            #expect(name(viewer.path) == "4.jpg" && name(viewer.comparePath) == "2.jpg")
+
+            // Back lands on the select shown in place, not on a select left behind.
+            #expect(tab.activePane.navigationHistory.current == real(harness, "4.jpg"))
+
+            // Escape ends Compare with the new select alone.
+            try press("\u{1b}", 53, in: tab)
+            #expect(!viewer.isComparing && viewer.path == real(harness, "4.jpg"))
+            #expect(tab.activePane.content.selection.paths == [real(harness, "4.jpg")])
+        }
+
+        // With two pictures, Make Select leaves no other: Compare ends on the new select. Swap keeps both.
+        @Test func makeSelectWithTwoPicturesEndsCompareOnTheNewSelect() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "2.jpg") {
+                try TestPictures.writeJPEG(width: 400, height: 300, color: .red, to: harness.folder.appending("1.jpg"))
+                try TestPictures.writeJPEG(width: 400, height: 300, color: .blue, to: harness.folder.appending("2.jpg"))
+            }
+            let (one, two) = (real(harness, "1.jpg"), real(harness, "2.jpg"))
+            let viewer = try open(one, in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try press("c", 8, in: tab)
+            try press("S", 1, [.shift], in: tab)
+            #expect(viewer.isComparing && viewer.path == two && viewer.comparePath == one)
+            try press("s", 1, in: tab)
+            #expect(!viewer.isComparing && viewer.path == one)
+            #expect(tab.activePane.content.selection.paths == [one])
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil && viewer.pictures.main.path == one })
+        }
+
+        // A right-click in Compare has Make Select on the candidate and Swap on either picture, with their keys.
+        @Test func compareRightClickHasMakeSelectAndSwap() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "3.jpg") {
+                for (index, color) in [TestPictures.Color.red, .green, .blue].enumerated() {
+                    try TestPictures.writeJPEG(
+                        width: 400, height: 300, color: color, to: harness.folder.appending("\(index + 1).jpg"))
+                }
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try press("c", 8, in: tab)
+            try #require(tab.window).layoutIfNeeded()
+            func titles(over panel: NSView) -> [NSMenuItem] {
+                let point = panel.convert(NSPoint(x: panel.bounds.midX, y: panel.bounds.midY), to: nil)
+                return viewer.fileContextMenu(at: point)?.items.filter { !$0.isSeparatorItem } ?? []
+            }
+            let overCandidate = titles(over: viewer.pictures.candidate.panel)
+            let make = try #require(overCandidate.first { $0.title == "Make Select" })
+            #expect(make.keyEquivalent == "s" && make.keyEquivalentModifierMask == [])
+            let swap = try #require(overCandidate.first { $0.title == "Swap Select and Candidate" })
+            #expect(swap.keyEquivalent.lowercased() == "s" && swap.keyEquivalentModifierMask.contains(.shift))
+            // Above the file's own items.
+            let titlesOnly = overCandidate.map(\.title)
+            if let firstFileItem = titlesOnly.firstIndex(of: "Open With") ?? titlesOnly.firstIndex(of: "Open") {
+                #expect(try #require(titlesOnly.firstIndex(of: "Make Select")) < firstFileItem)
+            }
+            let overSelect = titles(over: viewer.pictures.main.panel).map(\.title)
+            #expect(!overSelect.contains("Make Select") && overSelect.contains("Swap Select and Candidate"))
+            // Chosen, Make Select acts as S does.
+            let item = try #require(overCandidate.first { $0.title == "Make Select" })
+            _ = item.target?.perform(item.action)
+            #expect(viewer.path == real(harness, "2.jpg") && viewer.comparePath == real(harness, "3.jpg"))
+            // Outside Compare the right-click has neither.
+            try press("\u{1b}", 53, in: tab)
+            #expect(!titles(over: viewer.pictures.main.panel).contains { $0.title.contains("Select") })
+        }
+
         // In full screen the bar and the filmstrip hide over a picture, and come back once a step shows a file that
         // isn't one.
         @Test func inFullScreenTheBarsComeBackForAFileThatIsntAPicture() async throws {
@@ -660,7 +786,8 @@ extension ExplorerWindowlessTests {
             }
             let pictureItems = titles()
             for title in [
-                "Histogram", "Compare", "Rotate Right", "RAW Files Show", "RAW Only", "Filmstrip", "Close Viewer",
+                "Histogram", "Compare", "Make Select", "Swap Select and Candidate", "Rotate Right", "RAW Files Show",
+                "RAW Only", "Filmstrip", "Close Viewer",
             ] {
                 #expect(pictureItems.contains(title), "\(title) in \(pictureItems)")
             }

@@ -553,6 +553,7 @@ struct ShortcutsTests {
             (.viewerZoom, ["Z"]), (.viewerRawPreview, ["J"]),
             (.viewerHistogram, ["H"]), (.viewerExposureWarnings, ["E"]), (.viewerInfo, ["I"]), (.viewerNavigator, []),
             (.viewerCompare, ["C"]),
+            (.viewerMakeSelect, ["S"]), (.viewerSwapCompare, ["Shift+S"]),
             (.viewerFilmstrip, ["F"]), (.viewerRotateRight, ["R"]), (.viewerRotateLeft, ["Shift+R"]),
             // The viewer's rows of the tag keys and of Remove All Tags start with no key too.
             (.viewerTagKey1, []), (.viewerTagKey2, []), (.viewerTagKey3, []), (.viewerTagKey4, []),

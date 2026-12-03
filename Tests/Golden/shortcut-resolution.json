@@ -213,6 +213,8 @@
           "viewerInfo": ["I"],
           "viewerNavigator": [],
           "viewerCompare": ["C"],
+          "viewerMakeSelect": ["S"],
+          "viewerSwapCompare": ["Shift+S"],
           "viewerFilmstrip": ["F"],
           "viewerRotateRight": ["R"],
           "viewerRotateLeft": ["Shift+R"],
@@ -326,6 +328,8 @@
           ["E", "viewerExposureWarnings"],
           ["I", "viewerInfo"],
           ["C", "viewerCompare"],
+          ["S", "viewerMakeSelect"],
+          ["Shift+S", "viewerSwapCompare"],
           ["F", "viewerFilmstrip"],
           ["R", "viewerRotateRight"],
           ["Shift+R", "viewerRotateLeft"]

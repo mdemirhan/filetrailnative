@@ -108,8 +108,9 @@ public enum ShortcutSettingsText {
         case .duplicatePane: "Opens a copy of this pane beside it, in place of the other pane if there is one."
         case .nextViewerFile, .previousViewerFile: "Text being edited keeps the arrows for its caret."
         case .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerNavigator,
-            .viewerCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft, .firstViewerFile, .lastViewerFile,
-            .closeViewer, .viewerEditing, .viewerFollow, .viewerZoom50, .viewerZoom200:
+            .viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerFilmstrip, .viewerRotateRight,
+            .viewerRotateLeft, .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing, .viewerFollow,
+            .viewerZoom50, .viewerZoom200:
             "A letter on its own is the viewer’s only while it has the keyboard; the list still filters by it."
         default: nil
         }

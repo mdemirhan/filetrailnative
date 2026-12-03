@@ -19,6 +19,16 @@ final class ViewerPictures {
     private(set) var ahead: [String] = []
     /// A picture's zoom and place moving the other's, so the second move doesn't move the first again.
     private var linking = false
+    /// The select's turn, zoom and place as Make Select or Swap found them, for the picture that becomes the select
+    /// once it is drawn: the two go on as they were shown.
+    private var selectView: SelectView?
+
+    /// How the select is shown: its turn, how it is sized, and its scale and middle.
+    private struct SelectView {
+        var rotation: PictureRotation
+        var fit: ViewerImageView.Fit
+        var place: (scale: CGFloat, middle: CGPoint)
+    }
 
     var settings = TextViewerSettings() {
         didSet {
@@ -44,6 +54,7 @@ final class ViewerPictures {
             guard let self, self.isComparing else { return }
             self.link(from: self.main, to: self.candidate)
         }
+        main.onFirstDrawn = { [weak self] in self?.selectDrawn() }
     }
 
     isolated deinit {
@@ -64,11 +75,18 @@ final class ViewerPictures {
     /// Shows the picture at `path`, opening at `fit` and `scale`, with the middle of what shows at `middle` (a share of
     /// the picture's width and height) when it opens zoomed in; `again`: the same file changed on disk, its zoom kept.
     /// Compare ends with another file.
+    /// `keepsCompare`: Compare goes on with `path` as its select, the candidate stepped to after (Make Select, Swap).
     func show(
         _ path: String, modified: Date?, fit: ViewerImageView.Fit, scale: CGFloat, middle: CGPoint? = nil,
-        again: Bool = false
+        again: Bool = false, keepsCompare: Bool = false
     ) {
-        if !again, isComparing { endCompare() }
+        if !again, !keepsCompare, isComparing { endCompare() }
+        // Taken before the slot shows the new select, which may come at once from what is kept of it.
+        selectView = nil
+        if keepsCompare, isComparing {
+            let view = main.imageView
+            selectView = SelectView(rotation: view.rotation, fit: view.fit, place: view.place)
+        }
         main.show(
             path, modified: modified, rawFiles: settings.rawFiles, fit: fit, scale: scale, middle: middle, again: again)
         loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
@@ -151,6 +169,7 @@ final class ViewerPictures {
     func endCompare() {
         guard isComparing else { return }
         isComparing = false
+        selectView = nil
         stage.comparing = false
         candidate.clear()
         main.panel.caption.isHidden = true
@@ -167,6 +186,17 @@ final class ViewerPictures {
         candidate.panel.caption.stringValue = "Candidate: \(name)"
         main.panel.needsLayout = true
         candidate.panel.needsLayout = true
+    }
+
+    /// The new select drawn after Make Select or Swap: it takes the turn, zoom and place the select had, in that order
+    /// (a turn fits a fitted picture again), and the candidate follows it.
+    private func selectDrawn() {
+        guard let kept = selectView else { return }
+        selectView = nil
+        guard isComparing else { return }
+        if main.imageView.rotation != kept.rotation { main.imageView.rotation = kept.rotation }
+        if kept.fit == .none { main.imageView.show(place: kept.place) }
+        link(from: main, to: candidate)
     }
 
     /// The other picture shows the part `from` shows, at its scale and turned as it is.
@@ -195,6 +225,7 @@ final class ViewerPictures {
             showsPicture
         case .viewerRawPreview: showsPicture && slots.contains { $0.switchesRaw }
         case .viewerCompare: isComparing || (showsPicture && canCompare)
+        case .viewerMakeSelect, .viewerSwapCompare: isComparing
         default: false
         }
     }

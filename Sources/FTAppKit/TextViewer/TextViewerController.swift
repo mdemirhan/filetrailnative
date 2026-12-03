@@ -127,6 +127,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onCompare: (_ begins: Bool) -> Void = { _ in }
     /// Whether there is another picture to compare the one shown with.
     var canCompare: () -> Bool = { false }
+    /// Make Select or Swap asked for in Compare: the window finds the pictures, and shows them
+    /// (`showComparing(select:candidate:)`).
+    var onCompareMove: (CompareMove) -> Void = { _ in }
     /// A file clicked in the filmstrip, by its place in it.
     var onFilmstripChoice: (Int) -> Void = { _ in }
     /// A file right-clicked in the filmstrip, by its place in it: the window's menu for it.
@@ -725,7 +728,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// about first (`confirmLeave`).
     /// `editing`: Read or Edit; nil for the pane's. `heading`: the heading of a Markdown file its Preview opens at, by
     /// its name (`MarkdownLink.headingLine`).
-    func show(_ path: String?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil) {
+    /// `keepsCompare`: Compare goes on with `path` as its select (Make Select, Swap), the candidate given after.
+    func show(
+        _ path: String?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil, keepsCompare: Bool = false
+    ) {
         let editing = editing ?? opensForEditing
         textView.stopGliding()
         previewView.stopGliding()
@@ -756,7 +762,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // waits for the picture only. The read then finds it begun (a link's original is shown once it is found).
         if shownBody == .image, PictureReader.isPicture(path: path) {
             let (fit, scale) = pictureZoom
-            pictures.show(path, modified: nil, fit: fit, scale: scale, middle: keptMiddle)
+            pictures.show(path, modified: nil, fit: fit, scale: scale, middle: keptMiddle, keepsCompare: keepsCompare)
             labelPicture()
         }
         refreshChrome()
@@ -1385,7 +1391,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// The commands of the picture's tools, taken while the viewer has the keyboard.
     static let pictureCommands: Set<ShortcutCommandID> = [
         .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerNavigator,
-        .viewerCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
+        .viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
     ]
 
     /// What the viewer's bar does with a click, and Esc, which keys can be given in Settings → Shortcuts (none has one

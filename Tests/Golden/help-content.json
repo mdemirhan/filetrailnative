@@ -235,6 +235,16 @@
           },
           {
             "group": "files",
+            "shortcut": "S",
+            "description": "Make Compare’s candidate the select, and the picture after it the candidate"
+          },
+          {
+            "group": "files",
+            "shortcut": "Shift+S",
+            "description": "Swap Compare’s select and candidate, left and right"
+          },
+          {
+            "group": "files",
             "shortcut": "F",
             "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
           },
@@ -1702,6 +1712,16 @@
             "group": "files",
             "shortcut": "C",
             "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+          },
+          {
+            "group": "files",
+            "shortcut": "S",
+            "description": "Make Compare’s candidate the select, and the picture after it the candidate"
+          },
+          {
+            "group": "files",
+            "shortcut": "Shift+S",
+            "description": "Swap Compare’s select and candidate, left and right"
           },
           {
             "group": "files",

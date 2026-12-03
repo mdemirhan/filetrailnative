@@ -252,6 +252,27 @@ extension MainWindowController {
         updatePosition(of: viewer, in: pane)
     }
 
+    /// S and ⇧S: Make Select makes the candidate the select, and the picture after it the candidate (the one before it
+    /// from the last), the old select leaving Compare, which ends on the new select where no other picture is left;
+    /// Swap changes the two round. The list selects the candidate, as a step does, and Back lands on the new select,
+    /// the file shown in place.
+    private func moveCompare(_ move: CompareMove, in viewer: TextViewerController, of pane: BrowserPane) {
+        guard viewer.isComparing, let select = viewer.path, let candidate = viewer.comparePath,
+            let moved = move.apply(
+                select: select, candidate: candidate, pictures: folderFiles(of: pane).pictures, same: samePath)
+        else { return NSSound.beep() }
+        pane.navigationHistory.record(moved.select, mode: .replace)
+        if let next = moved.candidate {
+            viewer.showComparing(select: moved.select, candidate: next)
+            if viewer.selectionSet == nil { pane.content.select(paths: [next]) }
+        } else {
+            viewer.show(moved.select, focus: true)
+            if viewer.selectionSet == nil { pane.content.select(paths: [moved.select]) }
+        }
+        updatePosition(of: viewer, in: pane)
+        paneChanged(.history, in: pane)
+    }
+
     /// The file Move to Trash takes while the active pane shows one in place: Compare's candidate, or the file shown,
     /// while it is among the folder's files; nil beside the list, and for a file that went.
     var fileInPlaceToTrash: String? {
@@ -777,6 +798,10 @@ extension MainWindowController {
         viewer.onCompare = { [weak self, weak pane, weak viewer] begins in
             guard let self, let pane, let viewer, pane.viewer === viewer else { return }
             self.compare(begins, in: viewer, of: pane)
+        }
+        viewer.onCompareMove = { [weak self, weak pane, weak viewer] move in
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return }
+            self.moveCompare(move, in: viewer, of: pane)
         }
         viewer.canCompare = { [weak self, weak pane] in
             guard let self, let pane else { return false }

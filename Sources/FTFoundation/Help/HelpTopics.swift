@@ -266,7 +266,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Pictures in the viewer",
                             description:
-                                "A picture shows on the background the preview views use, fitted to the pane; {viewerZoom} shows it at 100% from its middle, and fits it again. A RAW shows the JPEG the camera put in it at once, then the RAW itself, and {viewerRawPreview} switches between them; a RAW from a camera macOS can’t read yet shows its JPEG. {viewerHistogram} shows the histogram, {viewerExposureWarnings} marks blown highlights in red and blocked shadows in blue, {viewerInfo} shows the camera, lens, exposure and time over the picture, and {viewerRotateRight} and {viewerRotateLeft} turn it on screen only. Zoomed past the pane, a small view of the whole picture at its top left marks the part on screen: drag the mark to move it, or turn it off with Navigator in the ⋯ menu. {viewerFilmstrip} shows the folder’s files in a strip under the picture, with the list’s right-click menu. {viewerCompare} keeps the picture shown at the left and steps through the others at the right, zoomed, moved and turned together, to choose between them. These keys act while the viewer has the keyboard, and Settings → Shortcuts changes them. Each pane keeps its tools on or off, and a tab view can keep them too."
+                                "A picture shows on the background the preview views use, fitted to the pane; {viewerZoom} shows it at 100% from its middle, and fits it again. A RAW shows the JPEG the camera put in it at once, then the RAW itself, and {viewerRawPreview} switches between them; a RAW from a camera macOS can’t read yet shows its JPEG. {viewerHistogram} shows the histogram, {viewerExposureWarnings} marks blown highlights in red and blocked shadows in blue, {viewerInfo} shows the camera, lens, exposure and time over the picture, and {viewerRotateRight} and {viewerRotateLeft} turn it on screen only. Zoomed past the pane, a small view of the whole picture at its top left marks the part on screen: drag the mark to move it, or turn it off with Navigator in the ⋯ menu. {viewerFilmstrip} shows the folder’s files in a strip under the picture, with the list’s right-click menu. {viewerCompare} keeps the picture shown at the left and steps through the others at the right, zoomed, moved and turned together, to choose between them. {viewerMakeSelect} makes the one at the right the select and goes on to the next, and {viewerSwapCompare} swaps the two. These keys act while the viewer has the keyboard, and Settings → Shortcuts changes them. Each pane keeps its tools on or off, and a tab view can keep them too."
                         ),
                         HelpRow(
                             label: "Open in Terminal",
@@ -1028,6 +1028,11 @@ extension HelpContent {
         HelpShortcutItem(
             group: .files, .command(.viewerCompare),
             "Compare the picture shown with the folder’s others, side by side in the viewer"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerMakeSelect),
+            "Make Compare’s candidate the select, and the picture after it the candidate"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerSwapCompare), "Swap Compare’s select and candidate, left and right"),
         HelpShortcutItem(
             group: .files, .command(.viewerFilmstrip),
             "Show or hide the folder’s files in a strip under the file shown in the viewer"),

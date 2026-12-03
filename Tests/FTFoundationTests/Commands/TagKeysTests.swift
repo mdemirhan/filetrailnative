@@ -80,8 +80,9 @@ struct TagKeysTests {
         // The viewer's letters are taken, by the command that has them.
         let taken: [(String, ShortcutCommandID)] = [
             ("Z", .viewerZoom), ("J", .viewerRawPreview), ("H", .viewerHistogram), ("E", .viewerExposureWarnings),
-            ("I", .viewerInfo), ("C", .viewerCompare), ("F", .viewerFilmstrip), ("R", .viewerRotateRight),
-            ("Shift+R", .viewerRotateLeft), ("Right", .nextViewerFile),
+            ("I", .viewerInfo), ("C", .viewerCompare), ("S", .viewerMakeSelect), ("Shift+S", .viewerSwapCompare),
+            ("F", .viewerFilmstrip), ("R", .viewerRotateRight), ("Shift+R", .viewerRotateLeft),
+            ("Right", .nextViewerFile),
         ]
         for (key, other) in taken {
             #expect(ShortcutCommands.checkAssignment(none, .viewerTagKey1, key) == .conflict(other), "\(key)")

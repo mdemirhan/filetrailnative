@@ -339,7 +339,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
       The tag is the slot's, chosen once by the row's picker, so the two keys never disagree.
       Replaced: rows of their own under Viewer, "Tag Key 1 (Green) in Viewer", dimmed while the slot had no tag (2026-11-30 to 2026-12-03).
     - Its keys are the Viewer group's: a letter or a digit on its own, with ⇧ or not, which is the viewer's only while it has the keyboard, so the list still filters by it, or a key with ⌘, ⌥ or ⌃.
-      A letter the viewer uses already (Z, J, H, E, I, C, F, R, ⇧R) is another command's, named, and moved only on Reassign; what the Tags rows refuse beyond a letter (Space, the arrows ↑ and ↓, Return, macOS's and the fixed keys) the viewer's rows refuse too.
+      A letter the viewer uses already (Z, J, H, E, I, C, S, ⇧S, F, R, ⇧R) is another command's, named, and moved only on Reassign; what the Tags rows refuse beyond a letter (Space, the arrows ↑ and ↓, Return, macOS's and the fixed keys) the viewer's rows refuse too.
       Text being edited in the viewer and the find bar type the letter.
     - It acts as the slot's own key does, on the file the viewer shows: adding its tag, one Undo, Compare's candidate, Show Next File After a Tag Key, and the filters' rule for what they come to hide.
       Outside the viewer it does nothing: a letter types the filter, and a key with ⌥ is kept by the window, as every command's key is.

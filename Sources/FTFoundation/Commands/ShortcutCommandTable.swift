@@ -235,6 +235,8 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerInfo
     case viewerNavigator
     case viewerCompare
+    case viewerMakeSelect
+    case viewerSwapCompare
     case viewerFilmstrip
     case viewerRotateRight
     case viewerRotateLeft
@@ -831,6 +833,10 @@ extension ShortcutCommands {
         // No key: N, the free letter its name gives, is Lightroom's Survey, which the viewer is to have.
         ShortcutCommandDefinition(id: .viewerNavigator, label: "Navigator", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerCompare, label: "Compare", group: .viewer, defaults: ["C"]),
+        // Compare's moves, Lightroom's Make Select and Swap: S for Select, and ⇧S beside it.
+        ShortcutCommandDefinition(id: .viewerMakeSelect, label: "Make Select", group: .viewer, defaults: ["S"]),
+        ShortcutCommandDefinition(
+            id: .viewerSwapCompare, label: "Swap Select and Candidate", group: .viewer, defaults: ["Shift+S"]),
         ShortcutCommandDefinition(id: .viewerFilmstrip, label: "Filmstrip", group: .viewer, defaults: ["F"]),
         // ⌘R is Refresh, so Preview's rotate keys can't be used.
         ShortcutCommandDefinition(id: .viewerRotateRight, label: "Rotate Right", group: .viewer, defaults: ["R"]),
