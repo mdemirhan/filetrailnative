@@ -109,6 +109,9 @@ final class PathBarRowView: NSView {
         var calculateTooltip = "Calculate Size"
         /// The room left on the disk ("1.3 TB available"), after the size: the first of the details to give way.
         var available: String?
+        /// Whose size the place says (a key of the folder on screen, or of the items selected): what stood there stays
+        /// through a measurement's first moment only for the same.
+        var sizeOf = 0
     }
 
     /// The status text; it shows whole, its first part, or not at all, as the room allows. The size's place has its
@@ -116,11 +119,20 @@ final class PathBarRowView: NSView {
     var statusLine = StatusLine(text: "") {
         didSet {
             guard statusLine != oldValue else { return }
+            switch statusLine.size {
+            case .calculating?:
+                // What stood there stays for the same items only.
+                if settled?.sizeOf != statusLine.sizeOf { settled = nil }
+            case let size?:
+                settled = (statusLine.sizeOf, size)
+            case nil:
+                settled = nil
+            }
             var measuring = false
             if case .calculating? = statusLine.size { measuring = true }
             calculatingShown.update(active: measuring, delay: InfoMetrics.calculatingDelay)
             // Whole at once; the layout shortens it where the room is short.
-            status.stringValue = Self.statusForms(statusLine.text, size: shownSize).full
+            status.stringValue = Self.statusForms(statusLine.text, sizePlace: shownSize?.place).full
             availableField.stringValue = statusLine.available.map { " · " + $0 } ?? ""
             if case .calculating(let waiting)? = statusLine.size {
                 stopButton.toolTip = waiting ? "Stop Waiting" : "Stop Calculating"
@@ -166,28 +178,39 @@ final class PathBarRowView: NSView {
     /// The slider gave way in a narrow pane: the size it would show doesn't show either.
     private(set) var sliderGaveWay = false
 
-    /// The status text whole, with what its size's place says ("3 of 12 selected · 2.4 MB", "12 items ·" before
+    /// The status text whole, with what its size's place says after it (`sizePlace`: " · 2.4 MB", or " ·" before
     /// Calculate size), and its first part ("3 of 12 selected").
-    static func statusForms(_ text: String, size: StatusSizeSlot? = nil) -> (full: String, short: String) {
+    static func statusForms(_ text: String, sizePlace: String? = nil) -> (full: String, short: String) {
         let short = text.components(separatedBy: " · ").first ?? text
-        guard let size else { return (text, short) }
-        return (text + " ·" + (size.text.map { " " + $0 } ?? ""), short)
+        return (text + (sizePlace ?? ""), short)
     }
 
     private enum SizeControl { case calculate, refresh, stop }
 
-    /// What the size's place shows now: a measurement only once it has run `InfoMetrics.calculatingDelay`.
-    private var shownSize: StatusSizeSlot? {
-        if case .calculating? = statusLine.size, !calculatingShown.value { return nil }
-        return statusLine.size
+    /// What the size's place shows: its text after the count's dot, and the control after it.
+    private struct ShownSize {
+        var text: String?
+        var control: SizeControl?
+
+        var place: String { text.map { " · " + $0 } ?? " ·" }
     }
 
-    private var shownSizeControl: SizeControl? {
-        switch shownSize {
-        case .calculate?: .calculate
-        case .size(_, true)?: .refresh
-        case .calculating?: .stop
-        case .size(_, false)?, nil: nil
+    /// What stood in the size's place last, other than a measurement, and for whose size.
+    private var settled: (sizeOf: Int, slot: StatusSizeSlot)?
+
+    /// What the size's place shows now. A measurement shows once it has run `InfoMetrics.calculatingDelay`; until then
+    /// what stood there for the same items stays (the owner, 2026-12-03: the line kept still), without its control,
+    /// which would act on a size being measured: the size, or Calculate size as plain text.
+    private var shownSize: ShownSize? {
+        guard let size = statusLine.size else { return nil }
+        if case .calculating = size, !calculatingShown.value {
+            guard let held = settled?.slot else { return nil }
+            return ShownSize(text: held.text ?? calculateLink.text, control: nil)
+        }
+        switch size {
+        case .size(_, let canRefresh): return ShownSize(text: size.text, control: canRefresh ? .refresh : nil)
+        case .calculate: return ShownSize(text: nil, control: .calculate)
+        case .calculating: return ShownSize(text: size.text, control: .stop)
         }
     }
 
@@ -564,8 +587,9 @@ final class PathBarRowView: NSView {
         let room = max(0, right - left)
         let pathKeeps = min(room, max(Self.pathKeeps, room * Self.pathKeepsShare))
         // The size's place and its control go with the status text's details.
-        let sizeControl = shownSizeControl
-        let statusForms = Self.statusForms(statusLine.text, size: shownSize)
+        let shown = shownSize
+        let sizeControl = shown?.control
+        let statusForms = Self.statusForms(statusLine.text, sizePlace: shown?.place)
         let statusSpacing = InfoMetrics.pathRowGap + InfoMetrics.statusMarginLeft
         let available = availableField.stringValue
         func statusWidth(_ text: String, available withAvailable: Bool) -> Double {

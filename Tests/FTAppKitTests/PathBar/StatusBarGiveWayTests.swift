@@ -140,7 +140,8 @@ struct StatusBarGiveWayTests {
         let bar = bar(width: 1400)
         var asked: [String] = []
         bar.onStopSize = { asked.append("stop") }
-        bar.statusLine = .init(text: "120 items", size: .calculating(waiting: false))
+        // Other items than the size shown before (`sizeOf`): nothing of theirs stood there, so nothing stays.
+        bar.statusLine = .init(text: "120 items", size: .calculating(waiting: false), sizeOf: 1)
         bar.layoutSubtreeIfNeeded()
         #expect(bar.status.stringValue == "120 items" && bar.stopButton.isHidden)
         #expect(
@@ -158,6 +159,38 @@ struct StatusBarGiveWayTests {
         bar.statusLine = .init(text: "120 items", size: .size(sizeBytes: 3000, canRefresh: true))
         bar.layoutSubtreeIfNeeded()
         #expect(bar.stopButton.isHidden && !bar.refreshButton.isHidden)
+    }
+
+    // Measured again, the same items keep what stood in the size's place until the measurement shows, so the line
+    // stays still: the size without its refresh button, or Calculate size as plain text, neither of which can be
+    // clicked meanwhile.
+    @Test func whatStoodThereStaysUntilTheMeasurementShows() async {
+        let bar = bar(width: 1400)
+        bar.statusLine = .init(text: "120 items", size: .size(sizeBytes: 3000, canRefresh: true), sizeOf: 7)
+        bar.layoutSubtreeIfNeeded()
+        #expect(bar.status.stringValue == "120 items · 3.0 KB" && !bar.refreshButton.isHidden)
+        bar.statusLine = .init(text: "120 items", size: .calculating(waiting: false), sizeOf: 7)
+        bar.layoutSubtreeIfNeeded()
+        #expect(bar.status.stringValue == "120 items · 3.0 KB")
+        #expect(bar.refreshButton.isHidden && bar.stopButton.isHidden)
+        #expect(
+            await waitUntil {
+                bar.layoutSubtreeIfNeeded()
+                return bar.status.stringValue == "120 items · Calculating…" && !bar.stopButton.isHidden
+            })
+        // A folder not measured yet: Calculate size stays, as text, until the measurement shows.
+        bar.statusLine = .init(text: "4 items", size: .calculate(failure: nil), sizeOf: 8)
+        bar.layoutSubtreeIfNeeded()
+        #expect(!bar.calculateLink.isHidden)
+        bar.statusLine = .init(text: "4 items", size: .calculating(waiting: false), sizeOf: 8)
+        bar.layoutSubtreeIfNeeded()
+        #expect(bar.status.stringValue == "4 items · Calculate size")
+        #expect(bar.calculateLink.isHidden && bar.stopButton.isHidden)
+        #expect(
+            await waitUntil {
+                bar.layoutSubtreeIfNeeded()
+                return bar.status.stringValue == "4 items · Calculating…"
+            })
     }
 
     // One menu: the view's captions and how it shows sidecars, under headings as the toolbar's view menu has them,

@@ -2489,7 +2489,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                     StatusSummary.folderSlot(
                         folderSizes.entry($0), offersCalculate: !VolumePaths.isVolumeRootPath($0))
                 }
-                line = .init(text: text, size: size, calculateTooltip: "Calculate the Size of This Folder")
+                line = .init(
+                    text: text, size: size, calculateTooltip: "Calculate the Size of This Folder",
+                    sizeOf: folderPath.hashValue)
             } else {
                 let summary = selectionSize()
                 var size = StatusSummary.selectionSlot(
@@ -2505,7 +2507,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 line = .init(
                     text: text, size: size,
                     calculateTooltip: summary.folderPaths.count == 1
-                        ? "Calculate the Size of the Selected Folder" : "Calculate the Size of the Selected Folders")
+                        ? "Calculate the Size of the Selected Folder" : "Calculate the Size of the Selected Folders",
+                    sizeOf: Set(selection.paths).hashValue)
             }
         }
         if let space = availableSpacePath {

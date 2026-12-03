@@ -136,6 +136,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   Where a size isn't known, "Calculate size" in the accent stands where the size will be ("17 items · Calculate size"), so the line is no wider than once it is measured: it measures what is missing, the folder on screen with nothing selected, else the selected folders.
   A size with a measured folder in it has a small grey refresh button after it ("Calculate Size Again"), which measures them all again.
   While one is measured or waits, "Calculating…" or "Waiting…" with Stop, for every measurement, whoever started it; they show once it has run 0.3 s (`InfoMetrics.calculatingDelay`), so a quick one shows only its size.
+  Until then, what stood there for the same folder or selection stays, so the line doesn't shrink and grow back (the owner, 2026-12-03): the size without its refresh button, or Calculate size as plain text, as neither should act on a size being measured.
   Stop ends it as any Stop does ("Stop means stop", below).
   A size that failed offers Calculate size again, why in its tooltip.
   A disk's top folder, and a disk selected, have neither Calculate size nor the refresh button: either would walk the whole disk, and the Info panel says how much of it is used.
