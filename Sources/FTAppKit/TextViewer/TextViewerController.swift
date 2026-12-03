@@ -78,6 +78,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onChromeLookChange: (Bool) -> Void = { _ in }
     /// The look the bars were last given: dark, the theme's, or none yet.
     private var chromeDark: Bool?
+    /// Z pressed over a picture: how it was sized before, and when, so a Z held past the key's repeat delay gives that
+    /// back when let go (the owner, 2026-12-03); a tap toggles as it always has.
+    private var zoomPress: ZoomPress?
+
+    private struct ZoomPress {
+        var time: TimeInterval
+        var keyCode: UInt16
+        var fit: ViewerImageView.Fit
+        var place: (scale: CGFloat, middle: CGPoint)
+    }
     /// In full screen, the bar and the filmstrip hidden until the pointer nears them (`updateFullScreenBars`).
     private(set) var barsHidden = false
     /// Whether a window is in full screen; a test says so of a window it never shows.
@@ -748,6 +758,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         conflictBar.isHidden = true
         gone = nil
         keepMiddleOfPicture()
+        // A Z held on the file before has nothing to give back to on this one.
+        zoomPress = nil
         self.path = path
         // Nothing is known of the new file until it is read: the old one's kind isn't kept meanwhile.
         file = nil
@@ -1314,7 +1326,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         // The picture's tools, for every file: a tool that doesn't apply beeps.
         if let command, Self.pictureCommands.contains(command), hasKeyboard, !keyStaysWithText(event) {
-            if !event.isARepeat, !runPictureCommand(command) { NSSound.beep() }
+            guard !event.isARepeat else { return true }
+            let before = (fit: imageView.fit, place: imageView.place)
+            if runPictureCommand(command) {
+                if command == .viewerZoom, showsPicture {
+                    zoomPress = ZoomPress(
+                        time: event.timestamp, keyCode: event.keyCode, fit: before.fit, place: before.place)
+                }
+            } else {
+                NSSound.beep()
+            }
             return true
         }
         // What the bar does with a click, given a key: as the picture's tools, for every file.
@@ -1458,6 +1479,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// A key let go: an arrow held down in a PDF or a picture eases to a stop.
     func arrowKeyUp(_ event: NSEvent) {
+        if let press = zoomPress, event.keyCode == press.keyCode { releaseZoom(at: event.timestamp) }
         pdfView.arrowKeyUp(event)
         imageView.arrowKeyUp(event)
         pictures.candidate.imageView.arrowKeyUp(event)
@@ -2069,6 +2091,22 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         guard let window = notification.object as? NSWindow, window === view.window else { return }
         updateFullScreenBars()
         updateChromeLook()
+    }
+
+    /// Z let go at `time`: held past the key's repeat delay, the picture is sized again as before it was pressed; a
+    /// tap leaves it zoomed (or fitted) as Z made it.
+    private func releaseZoom(at time: TimeInterval) {
+        guard let press = zoomPress else { return }
+        zoomPress = nil
+        guard time - press.time >= NSEvent.keyRepeatDelay, showsPicture else { return }
+        imageView.restore(fit: press.fit, place: press.place)
+    }
+
+    /// The window lost the keyboard: a Z held, and the mouse held on a picture, let go, as if released now.
+    func letGoOfHolds() {
+        if zoomPress != nil { releaseZoom(at: ProcessInfo.processInfo.systemUptime) }
+        imageView.letGoOfHold()
+        pictures.candidate.imageView.letGoOfHold()
     }
 
     /// Whether the bars take the dark look (the owner, 2026-12-03): over a picture, or the card of a file without one,

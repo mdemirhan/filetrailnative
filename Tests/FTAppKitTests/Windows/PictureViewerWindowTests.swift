@@ -582,6 +582,97 @@ extension ExplorerWindowlessTests {
             #expect(status.appearance == nil)
         }
 
+        // Z held past the key's repeat delay shows 100% until let go, then the picture as it was; a tap toggles as it
+        // always has. Held from 100%, the picture fits while held and is back at its place after.
+        @Test func zHeldSpringsBackAndATapToggles() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "p.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 3000, height: 2000, color: .blue, to: harness.folder.appending("p.jpg"))
+            }
+            let viewer = try open(real(harness, "p.jpg"), in: tab)
+            let image = viewer.imageView
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            let window = try #require(tab.window)
+            func key(_ type: NSEvent.EventType, at time: TimeInterval) throws -> NSEvent {
+                try #require(
+                    NSEvent.keyEvent(
+                        with: type, location: .zero, modifierFlags: [], timestamp: time,
+                        windowNumber: window.windowNumber, context: nil, characters: "z",
+                        charactersIgnoringModifiers: "z", isARepeat: false, keyCode: 6))
+            }
+            #expect(!image.isActualSize)
+            // A tap: zoomed, and it stays.
+            window.sendEvent(try key(.keyDown, at: 100))
+            #expect(image.isActualSize)
+            tab.viewerKeyUp(try key(.keyUp, at: 100.05))
+            #expect(image.isActualSize)
+            image.show(place: (1, CGPoint(x: 0.3, y: 0.4)))
+            let place = image.place.middle
+            // Held from 100%: fitted while held, back at the place after.
+            window.sendEvent(try key(.keyDown, at: 200))
+            #expect(!image.isActualSize)
+            tab.viewerKeyUp(try key(.keyUp, at: 200 + NSEvent.keyRepeatDelay + 0.2))
+            #expect(image.isActualSize)
+            #expect(abs(image.place.middle.x - place.x) < 0.02 && abs(image.place.middle.y - place.y) < 0.02)
+            // A tap back to fit, then held from fit: 100% while held, fitted after.
+            window.sendEvent(try key(.keyDown, at: 300))
+            tab.viewerKeyUp(try key(.keyUp, at: 300.05))
+            #expect(!image.isActualSize)
+            window.sendEvent(try key(.keyDown, at: 400))
+            #expect(image.isActualSize)
+            tab.viewerKeyUp(try key(.keyUp, at: 400 + NSEvent.keyRepeatDelay + 0.2))
+            #expect(!image.isActualSize && image.fit != .none)
+            // The window losing the keyboard while Z is held lets go.
+            window.sendEvent(try key(.keyDown, at: ProcessInfo.processInfo.systemUptime - 5))
+            #expect(image.isActualSize)
+            viewer.letGoOfHolds()
+            #expect(!image.isActualSize)
+        }
+
+        // The mouse held on a fitted picture shows 100% at the point pressed, following the pointer, and fits again
+        // when let go; a click zooms and stays, as always.
+        @Test func theMouseHeldOnAFittedPictureShowsItAtActualSizeWhileHeld() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "p.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 3000, height: 2000, color: .blue, to: harness.folder.appending("p.jpg"))
+            }
+            let viewer = try open(real(harness, "p.jpg"), in: tab)
+            let image = viewer.imageView
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            let window = try #require(tab.window)
+            window.layoutIfNeeded()
+            let canvas = try #require(image.documentView)
+            let fitted = canvas.convert(canvas.bounds, to: nil)
+            func mouse(_ type: NSEvent.EventType, _ point: NSPoint) throws -> NSEvent {
+                try #require(
+                    NSEvent.mouseEvent(
+                        with: type, location: point, modifierFlags: [], timestamp: 0,
+                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            }
+            let left = NSPoint(x: fitted.minX + fitted.width * 0.25, y: fitted.midY)
+            canvas.mouseDown(with: try mouse(.leftMouseDown, left))
+            #expect(await waitUntil { image.isHeld })
+            #expect(image.isActualSize)
+            #expect(image.place.middle.x < 0.5)
+            // The pointer moving to the right shows the right of the picture.
+            let right = NSPoint(x: fitted.minX + fitted.width * 0.75, y: fitted.midY)
+            canvas.mouseDragged(with: try mouse(.leftMouseDragged, right))
+            #expect(image.place.middle.x > 0.5)
+            canvas.mouseUp(with: try mouse(.leftMouseUp, right))
+            #expect(!image.isHeld && !image.isActualSize && image.fit != .none)
+            // A click: 100% at the point, and it stays.
+            canvas.mouseDown(with: try mouse(.leftMouseDown, left))
+            canvas.mouseUp(with: try mouse(.leftMouseUp, left))
+            #expect(image.isActualSize && !image.isHeld)
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(image.isActualSize && !image.isHeld)
+        }
+
         // In full screen the bar and the filmstrip hide over a picture, and come back once a step shows a file that
         // isn't one.
         @Test func inFullScreenTheBarsComeBackForAFileThatIsntAPicture() async throws {

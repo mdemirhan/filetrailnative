@@ -529,6 +529,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       ↑ and ↓, and ⌥→ and ⌥←, move one larger than the pane, Space and Shift-Space a page, a drag moves it, and the bottom bar gives its size in pixels and its scale.
     - **A picture's tools are plain letters while the viewer has the keyboard** (the owner, 2026-11-29), as the viewer never filters; text being edited and the find bar type them.
       Z shows 100% at the middle and goes back to fit, and a click zooms to 100% at the point clicked and back;
+      **held, they spring back** (the owner, 2026-12-03, to check sharpness without losing the place): Z held past the key's repeat delay gives back, when let go, how the picture was sized before it was pressed (fitted again, or at 100% at its place), Z tapped toggling as before; it zooms where a tap does, as the zoom is made on the press, before a hold can be told from a tap. The mouse held 0.3 s without moving on a picture shown fitted shows 100% at the point pressed, the part shown following the pointer while held, and fits again when let go; a click zooms as before. In Compare both pictures, linked. The window losing the keyboard, or another picture shown, lets go.
       J switches a RAW between its embedded JPEG and the RAW rendered;
       H the histogram, E the exposure warnings, I the info over the picture, C Compare;
       R and ⇧R turn the picture right and left (⌘R is Refresh, so Preview's keys can't be used).

@@ -64,6 +64,8 @@ final class ViewerImageView: NSScrollView {
         canvas.onClick = { [weak self] point in self?.zoomToggle(at: point) }
         canvas.onDrag = { [weak self] delta in self?.drag(by: delta) }
         canvas.canDrag = { [weak self] in self?.isLargerThanPane ?? false }
+        canvas.canHold = { [weak self] in self.map { $0.image != nil && $0.fit != .none && !$0.isActualSize } ?? false }
+        canvas.onHold = { [weak self] phase in self?.hold(phase) }
         let center = NotificationCenter.default
         center.addObserver(
             self, selector: #selector(pinched), name: NSScrollView.didEndLiveMagnifyNotification, object: self)
@@ -85,6 +87,8 @@ final class ViewerImageView: NSScrollView {
     /// Shows `picture`, `pixelSize` pixels upright, as it opens, or at `kept`, the zoom the picture before it had; the
     /// rotation goes back upright.
     func show(_ picture: DecodedPicture?, pixelSize: NSSize, kept: Fit, scale: CGFloat) {
+        // Another picture: a hold on the one before lets go.
+        canvas.endHold()
         keyScroller.stop()
         canvas.stopAnimating()
         canvas.picture = picture
@@ -183,6 +187,76 @@ final class ViewerImageView: NSScrollView {
         fit = .none
         setMagnification(1, centeredAt: point ?? NSPoint(x: visible.midX, y: visible.midY))
         onChange()
+    }
+
+    // MARK: Held
+
+    /// The mouse held on a picture shown fitted (the owner, 2026-12-03, Lightroom's loupe): 100% at the point pressed,
+    /// following the pointer while held, and fitted again as it was when let go. A click zooms as it always has.
+    private struct Loupe {
+        /// How the picture was sized before, given back when the mouse is let go.
+        var fit: Fit
+        /// The picture fitted, in the window: where the pointer is on it, as a share, is the point shown at 100%.
+        var fitted: NSRect
+    }
+
+    private var loupe: Loupe?
+
+    private func hold(_ phase: PictureCanvas.HoldPhase) {
+        switch phase {
+        case .began(let window):
+            guard loupe == nil, image != nil, fit != .none else { return }
+            loupe = Loupe(fit: fit, fitted: canvas.convert(canvas.bounds, to: nil))
+            fit = .none
+            setMagnification(1, centeredAt: loupePoint(window))
+            onChange()
+        case .moved(let window):
+            guard loupe != nil else { return }
+            // At 100% already: the part shown moves, the scale staying.
+            let point = loupePoint(window)
+            let visible = contentView.bounds
+            let origin = NSPoint(x: point.x - visible.width / 2, y: point.y - visible.height / 2)
+            let next = contentView.constrainBoundsRect(NSRect(origin: origin, size: visible.size)).origin
+            guard next != visible.origin else { return }
+            contentView.scroll(to: next)
+            reflectScrolledClipView(contentView)
+        case .ended:
+            guard let held = loupe else { return }
+            loupe = nil
+            fit = held.fit
+            refit()
+            onChange()
+        }
+    }
+
+    /// Whether the picture is shown at 100% while the mouse is held on it.
+    var isHeld: Bool { loupe != nil }
+
+    /// A mouse held on the picture lets go: it fits again as before (the window lost the keyboard).
+    func letGoOfHold() { canvas.endHold() }
+
+    /// Sizes the picture as `fit` says, or at `place` where it was zoomed: what it showed before a Z held.
+    func restore(fit kept: Fit, place shown: (scale: CGFloat, middle: CGPoint)) {
+        guard image != nil else { return }
+        if kept == .none {
+            show(place: shown)
+        } else {
+            fit = kept
+            refit()
+        }
+        onChange()
+    }
+
+    /// The point of the picture shown at 100% for the pointer at `window`: where it is on the picture as it was fitted,
+    /// as a share of it, kept within the picture.
+    private func loupePoint(_ window: NSPoint) -> NSPoint {
+        guard let held = loupe, held.fitted.width > 0, held.fitted.height > 0 else {
+            return NSPoint(x: canvas.bounds.midX, y: canvas.bounds.midY)
+        }
+        let x = min(max((window.x - held.fitted.minX) / held.fitted.width, 0), 1)
+        let fromBottom = min(max((window.y - held.fitted.minY) / held.fitted.height, 0), 1)
+        let size = canvas.bounds.size
+        return NSPoint(x: x * size.width, y: (canvas.isFlipped ? 1 - fromBottom : fromBottom) * size.height)
     }
 
     private func setChosen(_ scale: CGFloat) {
@@ -350,6 +424,21 @@ private final class PictureCanvas: NSView {
     var onClick: (NSPoint) -> Void = { _ in }
     var onDrag: (NSSize) -> Void = { _ in }
     var canDrag: () -> Bool = { false }
+    /// Whether the mouse held shows 100% while held: on a picture shown fitted.
+    var canHold: () -> Bool = { false }
+    var onHold: (HoldPhase) -> Void = { _ in }
+
+    /// The mouse held without moving, the pointer moving while held, and let go; points in the window.
+    enum HoldPhase {
+        case began(NSPoint)
+        case moved(NSPoint)
+        case ended
+    }
+
+    /// How long the mouse is held, without moving, before the picture shows at 100%: past a click's length.
+    static let holdDelay: TimeInterval = 0.3
+    private var holdWork: DispatchWorkItem?
+    private var holding = false
     /// The picture upright, turned as the picture is; its contents are the picture at the screen's size.
     private let pictureLayer = CALayer()
     /// The part at its own pixels, over the picture.
@@ -477,12 +566,34 @@ private final class PictureCanvas: NSView {
         window?.makeFirstResponder(self)
         pressedAt = event.locationInWindow
         dragged = false
+        endHold()
+        // Held past a click's length without moving, on a picture fitted: 100% there while held.
+        guard canHold() else { return }
+        let at = event.locationInWindow
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.pressedAt != nil, !self.dragged else { return }
+            self.holding = true
+            self.onHold(.began(at))
+        }
+        holdWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.holdDelay, execute: work)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let pressedAt, canDrag() else { return }
         let now = event.locationInWindow
-        if !dragged, hypot(now.x - pressedAt.x, now.y - pressedAt.y) < 3 { return }
+        if holding {
+            onHold(.moved(now))
+            return
+        }
+        guard let pressedAt else { return }
+        let moved = hypot(now.x - pressedAt.x, now.y - pressedAt.y) >= 3
+        // Moved before the hold began: no hold, as for a drag.
+        if moved {
+            holdWork?.cancel()
+            holdWork = nil
+        }
+        guard canDrag() else { return }
+        if !dragged, !moved { return }
         dragged = true
         NSCursor.closedHand.set()
         onDrag(NSSize(width: now.x - pressedAt.x, height: now.y - pressedAt.y))
@@ -490,13 +601,30 @@ private final class PictureCanvas: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        let wasHeld = holding
         defer {
             pressedAt = nil
             dragged = false
+            endHold()
             window?.invalidateCursorRects(for: self)
         }
-        guard pressedAt != nil, !dragged else { return }
+        // Let go after a hold: fitted again, and no click.
+        guard !wasHeld, pressedAt != nil, !dragged else { return }
         onClick(convert(event.locationInWindow, from: nil))
+    }
+
+    /// The hold waited for, or under way, ends: a picture shown at 100% while held fits again.
+    func endHold() {
+        holdWork?.cancel()
+        holdWork = nil
+        guard holding else { return }
+        holding = false
+        onHold(.ended)
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil { endHold() }
     }
 
     override func resetCursorRects() {

@@ -2046,6 +2046,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         onClose?()
     }
 
+    func windowDidResignKey(_ notification: Notification) {
+        // Its key-ups and mouse-ups go to another window now: a Z or a mouse held in a viewer lets go.
+        for pane in panes { pane.viewer?.letGoOfHolds() }
+    }
+
     func windowDidBecomeKey(_ notification: Notification) {
         guard group?.acceptsKey(self) != false else { return }
         ensureLoaded()
