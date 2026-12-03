@@ -132,6 +132,16 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   A folder being measured or waiting is left to finish.
   The Info panel's Calculate, shown only while a size is missing, measures only what is missing;
   its refresh button measures all again.
+- **The status bar measures folders only when asked, from the size's place** (the owner, 2026-12-03).
+  Where a size isn't known, "Calculate size" in the accent stands where the size will be ("17 items · Calculate size"), so the line is no wider than once it is measured: it measures what is missing, the folder on screen with nothing selected, else the selected folders.
+  A size with a measured folder in it has a small grey refresh button after it ("Calculate Size Again"), which measures them all again.
+  While one is measured or waits, "Calculating…" or "Waiting…" with Stop, for every measurement, whoever started it; they show once it has run 0.3 s (`InfoMetrics.calculatingDelay`), so a quick one shows only its size.
+  Stop ends it as any Stop does ("Stop means stop", below).
+  A size that failed offers Calculate size again, why in its tooltip.
+  A disk's top folder, and a disk selected, have neither Calculate size nor the refresh button: either would walk the whole disk, and the Info panel says how much of it is used.
+  Search results and a Trash that lists other disks' items have no size, so nothing there.
+  The status bar, always on screen, starts no measurement by itself; only the Info panel does.
+  Replaced: nothing in the size's place until the size was known, Calculate being in the Info panel and the Info Row only.
 - **Folder sizes the app measures by itself give way** (2026-11-16).
   An automatic walk (the Info panel's) of a window not in front stops for any size asked for and for the front window's automatic one, and waits again while its window still describes that folder;
   a tab behind another or a minimized window drops its walk, and a request whose view moved on or closed leaves the queue: a window not looked at shouldn't make the one that is wait.

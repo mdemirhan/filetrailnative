@@ -28,25 +28,24 @@ func laidOut<V: NSView>(_ view: V, width: Double, height: Double) -> V {
 
 @MainActor
 struct FolderSizeCellTests {
-    func cell(_ style: FolderSizeCellView.Style) -> FolderSizeCellView {
-        FolderSizeCellView(style: style, identifier: "test.cell")
+    func cell() -> FolderSizeCellView {
+        FolderSizeCellView(identifier: "test.cell")
     }
 
     // Unknown sizes offer Calculate.
     @Test func anUnknownSizeOffersCalculate() throws {
-        let panel = cell(.panel)
+        let panel = cell()
         var calculated = 0
         panel.onCalculate = { calculated += 1 }
         let link = try #require(panel.subviews.compactMap { $0 as? TextLinkView }.first)
         #expect(link.text == "Calculate")
         link.onClick?()
         #expect(calculated == 1)
-        #expect(cell(.row).subviews.compactMap { $0 as? TextLinkView }.first?.text == "Calculate size")
     }
 
     // A size that couldn't be calculated says so, why as its tooltip, and offers to try again; gone once it is known.
     @Test func aFailedSizeSaysSoAndOffersToTryAgain() throws {
-        let panel = cell(.panel)
+        let panel = cell()
         var calculated = 0
         panel.onCalculate = { calculated += 1 }
         panel.update(.error(message: "EIO: Input/output error"))
@@ -65,14 +64,11 @@ struct FolderSizeCellTests {
         panel.update(.idle)
         panel.layout()
         #expect(failed.isHidden && link.text == "Calculate")
-        let row = cell(.row)
-        row.update(.error(message: "x"))
-        #expect(row.subviews.compactMap { $0 as? TextLinkView }.first?.text == "Try again")
     }
 
     // A size waiting for another folder shows its spinner dimmed, saying so, with Stop.
     @Test func aWaitingSizeShowsItsSpinnerDimmed() async throws {
-        let view = cell(.panel)
+        let view = cell()
         view.update(.calculating(jobID: "j", waiting: true))
         #expect(await waitUntil { Double(view.naturalSize.width) == 34.0 })
         let spinner = try #require(view.subviews.compactMap { $0 as? InfoSpinnerView }.first)
@@ -110,7 +106,7 @@ struct FolderSizeCellTests {
 
     // Nothing shows for the first 300 ms, then a spinner and Stop.
     @Test func aCalculationShowsASpinnerOnlyOnceItTakesAMoment() async throws {
-        let view = cell(.panel)
+        let view = cell()
         var cancelled = 0
         view.onCancel = { cancelled += 1 }
         view.update(.calculating(jobID: "j"))
@@ -127,18 +123,6 @@ struct FolderSizeCellTests {
         let spinners = view.subviews.compactMap { $0 as? InfoSpinnerView }
         #expect(spinners.allSatisfy { $0.isHidden })
         #expect(view.subviews.compactMap { $0 as? TextLinkView }.first?.isHidden == false)
-    }
-
-    // The one-line style keeps the size and the counts on one line.
-    @Test func aReadySizeInTheRowShowsTheSizeAndTheCounts() throws {
-        let entry = FolderSizeEntry.ready(
-            sizeBytes: 1_200_000_000, diskBytes: 1_300_000_000, fileCount: 1, folderCount: 0)
-        let row = cell(.row)
-        row.update(entry)
-        _ = laidOut(row, width: 400, height: row.naturalSize.height)
-        #expect(
-            fieldText(try #require(findViews("test.cell.size", in: row).first)) == "1.2 GB (1.3 GB on disk) · 1 file")
-        #expect(findViews("test.cell.items", in: row).isEmpty)
     }
 }
 

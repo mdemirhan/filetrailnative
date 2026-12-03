@@ -23,6 +23,7 @@ final class PathBarRowView: NSView {
             let showsFile = fileStatus != nil
             pathBar.isHidden = showsFile || isEditing
             status.isHidden = showsFile || isEditing
+            if showsFile { for control in sizeControls { control.isHidden = true } }
             sizeSlider.isHidden = showsFile || !showsSizeSlider || isEditing
             previewOptions.isHidden = showsFile || previewLook == nil || isEditing
             sizeLabel.isHidden = showsFile || sizeLabel.isHidden
@@ -99,21 +100,89 @@ final class PathBarRowView: NSView {
     /// room, whichever is more.
     static let pathKeeps = 160.0
     static let pathKeepsShare = 0.3
-    /// The status text as the pane gives it; it shows whole, its first part, or not at all, as the room allows.
-    var statusText = "" {
+    /// The status text as the pane gives it: the count, and what stands in the size's place.
+    struct StatusLine: Equatable {
+        /// The count, and what is said with it ("7 items · 6 with sidecars").
+        var text: String
+        var size: StatusSizeSlot?
+        /// What Calculate size measures, said in its tooltip.
+        var calculateTooltip = "Calculate Size"
+    }
+
+    /// The status text; it shows whole, its first part, or not at all, as the room allows. The size's place has its
+    /// control after it (Calculate size, the refresh button, Stop) while the text shows whole.
+    var statusLine = StatusLine(text: "") {
         didSet {
-            guard statusText != oldValue else { return }
-            status.stringValue = statusText
+            guard statusLine != oldValue else { return }
+            var measuring = false
+            if case .calculating? = statusLine.size { measuring = true }
+            calculatingShown.update(active: measuring, delay: InfoMetrics.calculatingDelay)
+            // Whole at once; the layout shortens it where the room is short.
+            status.stringValue = Self.statusForms(statusLine.text, size: shownSize).full
+            if case .calculating(let waiting)? = statusLine.size {
+                stopButton.toolTip = waiting ? "Stop Waiting" : "Stop Calculating"
+                stopButton.setAccessibilityLabel(
+                    waiting ? "Stop waiting to calculate folder size" : "Cancel folder size calculation")
+            }
+            if case .calculate(let failure)? = statusLine.size {
+                calculateLink.toolTip =
+                    failure.map { "Couldn\u{2019}t calculate: \($0)" } ?? statusLine.calculateTooltip
+            }
             needsLayout = true
         }
     }
+    /// Calculate size, the refresh button and Stop: what the size's place offers.
+    var onCalculateSize: () -> Void = {}
+    var onRecalculateSize: () -> Void = {}
+    var onStopSize: () -> Void = {}
+    let calculateLink = TextLinkView(identifier: "statusBar.calculate")
+    let refreshButton = InfoIconButton(
+        glyph: .refresh, iconSize: FolderSizeCellView.refreshSize, cornerRadius: 0, identifier: "statusBar.refresh",
+        label: "Recalculate folder size")
+    let stopButton = ClearButton()
+    private var sizeControls: [NSView] { [calculateLink, refreshButton, stopButton] }
+    /// A measurement shows ("Calculating…" and Stop) once it has run `InfoMetrics.calculatingDelay`, so a quick one
+    /// shows only its size.
+    private let calculatingShown = DelayedFlag()
+    /// The refresh button's box, and the gap before it and Stop.
+    static let refreshWidth = 14.0
+    static let sizeControlGap = 4.0
     /// The slider gave way in a narrow pane: the size it would show doesn't show either.
     private(set) var sliderGaveWay = false
 
-    /// The status text whole, and its first part ("3 of 12 selected" of "3 of 12 selected · 2.4 MB").
-    static func statusForms(_ text: String) -> (full: String, short: String) {
+    /// The status text whole, with what its size's place says ("3 of 12 selected · 2.4 MB", "12 items ·" before
+    /// Calculate size), and its first part ("3 of 12 selected").
+    static func statusForms(_ text: String, size: StatusSizeSlot? = nil) -> (full: String, short: String) {
         let short = text.components(separatedBy: " · ").first ?? text
-        return (text, short)
+        guard let size else { return (text, short) }
+        return (text + " ·" + (size.text.map { " " + $0 } ?? ""), short)
+    }
+
+    private enum SizeControl { case calculate, refresh, stop }
+
+    /// What the size's place shows now: a measurement only once it has run `InfoMetrics.calculatingDelay`.
+    private var shownSize: StatusSizeSlot? {
+        if case .calculating? = statusLine.size, !calculatingShown.value { return nil }
+        return statusLine.size
+    }
+
+    private var shownSizeControl: SizeControl? {
+        switch shownSize {
+        case .calculate?: .calculate
+        case .size(_, true)?: .refresh
+        case .calculating?: .stop
+        case .size(_, false)?, nil: nil
+        }
+    }
+
+    /// The room a control takes after the status text, its gap included.
+    private func sizeControlWidth(_ control: SizeControl?) -> Double {
+        switch control {
+        case .calculate?: textExtent(" ", calculateLink.font) + calculateLink.naturalWidth
+        case .refresh?: Self.sizeControlGap + Self.refreshWidth
+        case .stop?: Self.sizeControlGap + ClearButton.size
+        case nil: 0
+        }
     }
 
     /// The widths of what gives way, nil once it has (or isn't there), and the room they take together.
@@ -132,7 +201,7 @@ final class PathBarRowView: NSView {
         sizeValueHide?.cancel()
         sizeLabel.isHidden = false
         sizeLabel.alphaValue = 1
-        status.alphaValue = 0
+        for view in [status] + sizeControls { view.alphaValue = 0 }
         sizeValueHide = timers.schedule(after: Self.sizeValueLinger) { [weak self] in
             self?.hideSizeValue(animated: true)
         }
@@ -142,18 +211,18 @@ final class PathBarRowView: NSView {
         sizeValueHide?.cancel()
         sizeValueHide = nil
         guard !sizeLabel.isHidden else {
-            status.alphaValue = 1
+            for view in [status] + sizeControls { view.alphaValue = 1 }
             return
         }
         guard animated else {
             sizeLabel.isHidden = true
-            status.alphaValue = 1
+            for view in [status] + sizeControls { view.alphaValue = 1 }
             return
         }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.2
             sizeLabel.animator().alphaValue = 0
-            status.animator().alphaValue = 1
+            for view in [status] + sizeControls { view.animator().alphaValue = 1 }
         } completionHandler: { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, self.sizeValueHide == nil else { return }
@@ -249,6 +318,28 @@ final class PathBarRowView: NSView {
         sizeLabel.setAccessibilityIdentifier("statusBar.sizeValue")
         addSubview(pathBar)
         addSubview(status)
+        calculateLink.text = "Calculate size"
+        calculateLink.font = status.font ?? tabularFont(DesignTokens.typeScale.small)
+        calculateLink.onClick = { [weak self] in
+            self?.onCalculateSize()
+            self?.onFocusContent()
+        }
+        refreshButton.tooltip = "Calculate Size Again"
+        refreshButton.normalColor = { $0.palette.textDim }
+        refreshButton.hoverColor = { $0.accent.solid }
+        refreshButton.onClick = { [weak self] in
+            self?.onRecalculateSize()
+            self?.onFocusContent()
+        }
+        stopButton.toolTip = "Stop Calculating"
+        stopButton.setAccessibilityIdentifier("statusBar.stop")
+        stopButton.target = self
+        stopButton.action = #selector(stopSizeClicked(_:))
+        for control in sizeControls {
+            control.isHidden = true
+            addSubview(control)
+        }
+        calculatingShown.onChange = { [weak self] in self?.needsLayout = true }
         fileStatusLabel.font = tabularFont(DesignTokens.typeScale.small)
         fileStatusLabel.lineBreakMode = .byTruncatingTail
         fileStatusLabel.isHidden = true
@@ -261,7 +352,7 @@ final class PathBarRowView: NSView {
         // list's arrows would then move the slider), and using one gives it to the pane's list, as a click on the
         // bar does: the list keeps the keyboard.
         for control in [
-            sizeSlider, previewOptions.button, folderViewButton,
+            sizeSlider, previewOptions.button, folderViewButton, stopButton,
         ] as [NSControl] {
             control.refusesFirstResponder = true
         }
@@ -327,6 +418,11 @@ final class PathBarRowView: NSView {
         needsLayout = true
     }
 
+    @objc private func stopSizeClicked(_ sender: NSControl) {
+        onStopSize()
+        onFocusContent()
+    }
+
     @objc private func folderViewClicked(_ sender: NSButton) {
         onFolderViewClick(sender)
     }
@@ -347,6 +443,7 @@ final class PathBarRowView: NSView {
         folderMenu.close()
         pathBar.isHidden = true
         status.isHidden = true
+        for control in sizeControls { control.isHidden = true }
         sizeSlider.isHidden = true
         previewOptions.isHidden = true
         folderViewButton.isHidden = true
@@ -413,7 +510,7 @@ final class PathBarRowView: NSView {
             // Whatever showed them again meanwhile, the folder's path and its controls stay hidden under a file.
             for view in [
                 pathBar, status, sizeSlider, sizeLabel, previewOptions, folderViewButton, editor,
-            ]
+            ] + sizeControls
                 as [NSView]
             {
                 view.isHidden = true
@@ -446,10 +543,14 @@ final class PathBarRowView: NSView {
         let gap = InfoMetrics.pathRowGap
         let room = max(0, right - left)
         let pathKeeps = min(room, max(Self.pathKeeps, room * Self.pathKeepsShare))
-        let statusForms = Self.statusForms(statusText)
+        // The size's place and its control go with the status text's details.
+        let sizeControl = shownSizeControl
+        let statusForms = Self.statusForms(statusLine.text, size: shownSize)
         let statusSpacing = InfoMetrics.pathRowGap + InfoMetrics.statusMarginLeft
         func statusWidth(_ text: String) -> Double {
-            text.isEmpty ? 0 : statusSpacing + textExtent(text, status.font)
+            guard !text.isEmpty else { return 0 }
+            let control = text == statusForms.full ? sizeControlWidth(sizeControl) : 0
+            return statusSpacing + textExtent(text, status.font) + control
         }
         var giveWay = GiveWay(
             options: previewLook != nil && !isEditing ? Double(previewOptions.fittingWidth) : nil,
@@ -503,6 +604,10 @@ final class PathBarRowView: NSView {
                 height: labelHeight)
         }
         let width = max(0, right - left)
+        let control = !isEditing && !shownStatus.isEmpty && shownStatus == statusForms.full ? sizeControl : nil
+        calculateLink.isHidden = control != .calculate
+        refreshButton.isHidden = control != .refresh
+        stopButton.isHidden = control != .stop
         if isEditing {
             // Where the segments were, short of the right end by its focus ring, which stays in the bar.
             editor.frame = NSRect(
@@ -510,13 +615,34 @@ final class PathBarRowView: NSView {
         } else {
             let size = NSSize(width: 0, height: lineBox(status.font))
             let text: Double? = status.stringValue.isEmpty ? nil : textExtent(status.stringValue, status.font)
-            let split = PathBarModel.rowLayout(contentWidth: width, statusWidth: text)
+            let controlWidth = sizeControlWidth(control)
+            let split = PathBarModel.rowLayout(contentWidth: width, statusWidth: text.map { $0 + controlWidth })
             pathBar.frame = NSRect(x: left, y: contentTop, width: split.path, height: contentHeight)
             let spacing = InfoMetrics.pathRowGap + InfoMetrics.statusMarginLeft
             status.isHidden = text == nil
             status.frame = NSRect(
                 x: left + split.path + spacing, y: contentTop + ((contentHeight - size.height) / 2),
-                width: split.status, height: size.height)
+                width: max(0, split.status - controlWidth), height: size.height)
+            // The control right after the text: Calculate size a space after its dot, a button its gap after the
+            // size or "Calculating…".
+            let after = status.frame.maxX
+            func centered(_ side: Double) -> Double { contentTop + ((contentHeight - side) / 2) }
+            switch control {
+            case .calculate?:
+                calculateLink.frame = NSRect(
+                    x: after + textExtent(" ", calculateLink.font), y: status.frame.minY,
+                    width: calculateLink.naturalWidth, height: size.height)
+            case .refresh?:
+                refreshButton.frame = NSRect(
+                    x: after + Self.sizeControlGap, y: centered(Self.refreshWidth), width: Self.refreshWidth,
+                    height: Self.refreshWidth)
+            case .stop?:
+                stopButton.frame = NSRect(
+                    x: after + Self.sizeControlGap, y: centered(ClearButton.size), width: ClearButton.size,
+                    height: ClearButton.size)
+            case nil:
+                break
+            }
         }
         let theme = infoTheme
         status.textColor = ChromeColors.color(theme.palette.textSecondary)

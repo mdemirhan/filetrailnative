@@ -355,6 +355,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         shell.pathBarRow.onSizeSlide = { [weak self] value, done in self?.sizeSlid(to: value, save: done) }
         shell.pathBarRow.onPreviewLook = { [weak self] look in self?.previewLookChanged(look) }
         shell.pathBarRow.onSidecarMode = { [weak self] mode in self?.sidecarModeChanged(mode) }
+        shell.pathBarRow.onCalculateSize = { [weak self] in self?.measureStatusSize(.calculate) }
+        shell.pathBarRow.onRecalculateSize = { [weak self] in self?.measureStatusSize(.recalculate) }
+        shell.pathBarRow.onStopSize = { [weak self] in self?.measureStatusSize(.stop) }
         // The date formatters take a few milliseconds to make: they are made off the main thread, before a row needs them.
         Task.detached(priority: .utility) {
             _ = DateText.shared
@@ -2455,56 +2458,91 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     // MARK: Status
 
-    /// "240 items", "3 of 240 items" while the typed name or the bar's filters hide some, "2 of 240 selected", then " · size".
+    /// "240 items", "3 of 240 items" while the typed name or the bar's filters hide some, "2 of 240 selected", then
+    /// what stands in the size's place: the size, Calculate size, or "Calculating…" with Stop.
     func updateStatus() {
-        let size: StatusSize?
-        if selection.isEmpty, searchDisplay != nil {
-            size = nil
-        } else if selection.isEmpty {
-            // A folder's size says nothing of a Trash that also lists what is on other disks.
-            let folder = DiskPath(folderPath)
-            let listsOtherFolders =
-                Paths.isTrashFolder(folderPath, homePath: loaders.homePath)
-                && listed.contains { DiskPath($0.path).parent != folder }
-            size =
-                folderPath.isEmpty || listsOtherFolders ? nil : StatusSummary.folderSize(folderSizes.entry(folderPath))
-        } else {
-            let items = selectedEntries.map {
-                SelectionItem(path: $0.path, isFolderSizeEligible: $0.isFolderSizeEligible)
-            }
-            // Only the List reads the details of what is on screen: a selected file whose size no read gave yet, in
-            // another view or off screen, is read for the status text.
-            var unread: [String] = []
-            let summary = SelectionSizing.summarize(
-                items,
-                fileSize: { [weak self] path in
-                    guard let self else { return nil }
-                    let size = self.details[path]?.sizeBytes ?? self.rowsByPath[DiskPath(path)]?.sizeBytes
-                    if size == nil { unread.append(path) }
-                    return size
-                },
-                folderSize: { [folderSizes] in folderSizes.entry($0) })
-            size = StatusSummary.selectionSize(summary)
-            if !unread.isEmpty { requestMetadata(for: unread) }
-        }
+        let line: PathBarRowView.StatusLine
         if let searchDisplay {
-            shell.pathBarRow.statusText = StatusSummary.search(
-                isSearching: searchDisplay.isRunning, shown: entries.count, totalCount: listed.count,
-                selectedCount: selection.paths.count, selectionSize: size,
-                itemsRead: searchDisplay.itemsRead)
+            line = .init(
+                text: StatusSummary.search(
+                    isSearching: searchDisplay.isRunning, shown: entries.count, totalCount: listed.count,
+                    selectedCount: selection.paths.count,
+                    selectionSize: selection.isEmpty ? nil : StatusSummary.selectionSize(selectionSize()),
+                    itemsRead: searchDisplay.itemsRead))
         } else {
-            shell.pathBarRow.statusText = StatusSummary.content(
+            let text = StatusSummary.content(
                 itemCount: listed.count,
-                shownCount: filter.isEmpty && !(paneFilters.isFiltering && searchDisplay == nil) ? nil : entries.count,
-                selectedCount: selection.paths.count,
-                size: size, withSidecars: sidecarPicturesShown)
+                shownCount: filter.isEmpty && !paneFilters.isFiltering ? nil : entries.count,
+                selectedCount: selection.paths.count, withSidecars: sidecarPicturesShown)
+            if selection.isEmpty {
+                let size = statusFolderPath.flatMap {
+                    StatusSummary.folderSlot(
+                        folderSizes.entry($0), offersCalculate: !VolumePaths.isVolumeRootPath($0))
+                }
+                line = .init(text: text, size: size, calculateTooltip: "Calculate the Size of This Folder")
+            } else {
+                let summary = selectionSize()
+                let size = StatusSummary.selectionSlot(
+                    summary, offersCalculate: !summary.folderPaths.contains(where: VolumePaths.isVolumeRootPath))
+                line = .init(
+                    text: text, size: size,
+                    calculateTooltip: summary.folderPaths.count == 1
+                        ? "Calculate the Size of the Selected Folder" : "Calculate the Size of the Selected Folders")
+            }
         }
+        shell.pathBarRow.statusLine = line
         // The status bar's options offer the choice of how sidecars show, sidecars or not, but over search results, as
         // the toolbar's view menu does.
         shell.pathBarRow.sidecarMode = columnState.previewSidecars[shownLayout]
         shell.pathBarRow.sidecarsOffered = searchDisplay == nil
         shell.pathBarRow.needsLayout = true
         onDetailsChanged?()
+    }
+
+    /// The folder on screen, when its size is the status bar's with nothing selected: not a Trash that also lists what
+    /// is on other disks, which a folder's size says nothing of.
+    private var statusFolderPath: String? {
+        guard !folderPath.isEmpty else { return nil }
+        let folder = DiskPath(folderPath)
+        let listsOtherFolders =
+            Paths.isTrashFolder(folderPath, homePath: loaders.homePath)
+            && listed.contains { DiskPath($0.path).parent != folder }
+        return listsOtherFolders ? nil : folderPath
+    }
+
+    /// The selection's size: known once every item's is. Only the List reads the details of what is on screen: a
+    /// selected file whose size no read gave yet, in another view or off screen, is read for the status text.
+    private func selectionSize() -> SelectionSize {
+        let items = selectedEntries.map { SelectionItem(path: $0.path, isFolderSizeEligible: $0.isFolderSizeEligible) }
+        var unread: [String] = []
+        let summary = SelectionSizing.summarize(
+            items,
+            fileSize: { [weak self] path in
+                guard let self else { return nil }
+                let size = self.details[path]?.sizeBytes ?? self.rowsByPath[DiskPath(path)]?.sizeBytes
+                if size == nil { unread.append(path) }
+                return size
+            },
+            folderSize: { [folderSizes] in folderSizes.entry($0) })
+        if !unread.isEmpty { requestMetadata(for: unread) }
+        return summary
+    }
+
+    enum StatusSizeAction { case calculate, recalculate, stop }
+
+    /// What the status bar's size place asks of the folders it sums: the folder on screen with nothing selected, else
+    /// the selected folders. Calculate size measures those not measured; the refresh button measures them all again.
+    func measureStatusSize(_ action: StatusSizeAction) {
+        let paths =
+            selection.isEmpty
+            ? statusFolderPath.map { [$0] } ?? [] : selectedEntries.filter(\.isFolderSizeEligible).map(\.path)
+        guard let first = paths.first else { return }
+        let one = paths.count == 1
+        switch action {
+        case .calculate: one ? folderSizes.calculate(first) : folderSizes.calculate(paths)
+        case .recalculate: one ? folderSizes.recalculate(first) : folderSizes.calculate(paths, recalculate: true)
+        case .stop: one ? folderSizes.cancel(first) : folderSizes.cancel(paths)
+        }
     }
 }
 

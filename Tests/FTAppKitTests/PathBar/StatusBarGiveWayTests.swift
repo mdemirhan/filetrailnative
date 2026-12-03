@@ -15,7 +15,7 @@ struct StatusBarGiveWayTests {
         bar.previewLook = PreviewLooks.defaults.grid
         bar.sidecarMode = .fold
         bar.sidecarsOffered = true
-        bar.statusText = "3 of 120 selected · 24.6 MB"
+        bar.statusLine = .init(text: "3 of 120 selected", size: .size(sizeBytes: 2_400_000, canRefresh: true))
         bar.layoutSubtreeIfNeeded()
         return bar
     }
@@ -25,14 +25,16 @@ struct StatusBarGiveWayTests {
         if !bar.previewOptions.isHidden { parts.append("options") }
         if !bar.sizeSlider.isHidden { parts.append("slider") }
         if !bar.status.isHidden, !bar.status.stringValue.isEmpty { parts.append(bar.status.stringValue) }
+        if !bar.refreshButton.isHidden { parts.append("refresh") }
         return parts
     }
 
-    // Wide, everything shows; narrower, the options go first, then the slider, then the status text's details, then the status text; the path keeps its room throughout, and nothing
+    // Wide, everything shows; narrower, the options go first, then the slider, then the status text's details (the size
+    // and its refresh button among them), then the status text; the path keeps its room throughout, and nothing
     // overlaps it.
     @Test func controlsGiveWayInOrderBeforeThePathAndTheCount() {
-        let full = "3 of 120 selected · 24.6 MB"
-        let all = ["options", "slider", full]
+        let full = "3 of 120 selected · 2.4 MB"
+        let all = ["options", "slider", full, "refresh"]
         #expect(shown(bar(width: 1400)) == all)
         var seen: [[String]] = []
         for width in stride(from: 1400.0, through: 120, by: -10) {
@@ -40,13 +42,20 @@ struct StatusBarGiveWayTests {
             let now = shown(bar)
             if seen.last != now { seen.append(now) }
             // Nothing is drawn over the path.
-            for view in [bar.sizeSlider, bar.previewOptions] as [NSView] where !view.isHidden {
+            for view in [bar.sizeSlider, bar.previewOptions, bar.refreshButton] as [NSView] where !view.isHidden {
                 #expect(view.frame.minX >= bar.pathBar.frame.maxX, "\(width)")
+            }
+            // The refresh button is right after the size, short of the controls at the right.
+            if !bar.refreshButton.isHidden {
+                #expect(bar.refreshButton.frame.minX >= bar.status.frame.maxX, "\(width)")
+                for view in [bar.sizeSlider, bar.previewOptions] as [NSView] where !view.isHidden {
+                    #expect(bar.refreshButton.frame.maxX <= view.frame.minX, "\(width)")
+                }
             }
         }
         #expect(
             seen == [
-                all, ["slider", full], [full], ["3 of 120 selected"], [],
+                all, ["slider", full, "refresh"], [full, "refresh"], ["3 of 120 selected"], [],
             ])
     }
 
@@ -59,10 +68,69 @@ struct StatusBarGiveWayTests {
         #expect(bar.sizeLabel.isHidden)
         bar.setFrameSize(NSSize(width: 1400, height: 28))
         bar.layoutSubtreeIfNeeded()
-        #expect(bar.status.stringValue == "3 of 120 selected · 24.6 MB" && !bar.sizeSlider.isHidden)
-        bar.statusText = "120 items"
+        #expect(bar.status.stringValue == "3 of 120 selected · 2.4 MB" && !bar.sizeSlider.isHidden)
+        bar.statusLine = .init(text: "120 items")
         bar.layoutSubtreeIfNeeded()
-        #expect(bar.status.stringValue == "120 items")
+        #expect(bar.status.stringValue == "120 items" && bar.refreshButton.isHidden)
+    }
+
+    // The size's place: Calculate size after the count's dot, the refresh button after a size a folder in it was
+    // measured for, none after one that wasn't; each runs its action and gives the keyboard back to the list.
+    @Test func theSizePlaceOffersCalculateAndRefresh() {
+        let bar = bar(width: 1400)
+        var asked: [String] = []
+        bar.onCalculateSize = { asked.append("calculate") }
+        bar.onRecalculateSize = { asked.append("recalculate") }
+        bar.onStopSize = { asked.append("stop") }
+        bar.onFocusContent = { asked.append("focus") }
+        bar.statusLine = .init(
+            text: "120 items", size: .calculate(failure: nil), calculateTooltip: "Calculate the Size")
+        bar.layoutSubtreeIfNeeded()
+        #expect(bar.status.stringValue == "120 items ·")
+        #expect(!bar.calculateLink.isHidden && bar.calculateLink.text == "Calculate size")
+        #expect(bar.calculateLink.frame.minX > bar.status.frame.maxX)
+        #expect(bar.calculateLink.toolTip == "Calculate the Size")
+        #expect(bar.refreshButton.isHidden && bar.stopButton.isHidden)
+        bar.calculateLink.onClick?()
+        bar.statusLine = .init(text: "120 items", size: .calculate(failure: "EIO"))
+        #expect(bar.calculateLink.toolTip == "Couldn\u{2019}t calculate: EIO")
+        bar.statusLine = .init(text: "120 items", size: .size(sizeBytes: 3000, canRefresh: true))
+        bar.layoutSubtreeIfNeeded()
+        #expect(bar.status.stringValue == "120 items · 3.0 KB" && bar.calculateLink.isHidden)
+        #expect(!bar.refreshButton.isHidden && bar.refreshButton.frame.minX >= bar.status.frame.maxX)
+        bar.refreshButton.onClick?()
+        bar.statusLine = .init(text: "120 items", size: .size(sizeBytes: 3000, canRefresh: false))
+        bar.layoutSubtreeIfNeeded()
+        #expect(bar.status.stringValue == "120 items · 3.0 KB" && bar.refreshButton.isHidden)
+        #expect(asked == ["calculate", "focus", "recalculate", "focus"])
+        // The bar's controls never take the keyboard.
+        #expect(bar.stopButton.refusesFirstResponder && !bar.stopButton.acceptsFirstResponder)
+    }
+
+    // A measurement shows, "Calculating…" with Stop, only once it has run a moment, so a quick one shows only its
+    // size; Stop runs its action, and says what it stops.
+    @Test func aMeasurementShowsWithStopAfterAMoment() async {
+        let bar = bar(width: 1400)
+        var asked: [String] = []
+        bar.onStopSize = { asked.append("stop") }
+        bar.statusLine = .init(text: "120 items", size: .calculating(waiting: false))
+        bar.layoutSubtreeIfNeeded()
+        #expect(bar.status.stringValue == "120 items" && bar.stopButton.isHidden)
+        #expect(
+            await waitUntil {
+                bar.layoutSubtreeIfNeeded()
+                return bar.status.stringValue == "120 items · Calculating…" && !bar.stopButton.isHidden
+            })
+        #expect(bar.stopButton.frame.minX >= bar.status.frame.maxX)
+        #expect(bar.stopButton.toolTip == "Stop Calculating")
+        bar.stopButton.sendAction(bar.stopButton.action, to: bar.stopButton.target)
+        #expect(asked == ["stop"])
+        bar.statusLine = .init(text: "120 items", size: .calculating(waiting: true))
+        bar.layoutSubtreeIfNeeded()
+        #expect(bar.status.stringValue == "120 items · Waiting…" && bar.stopButton.toolTip == "Stop Waiting")
+        bar.statusLine = .init(text: "120 items", size: .size(sizeBytes: 3000, canRefresh: true))
+        bar.layoutSubtreeIfNeeded()
+        #expect(bar.stopButton.isHidden && !bar.refreshButton.isHidden)
     }
 
     // One menu: the view's captions and how it shows sidecars, under headings as the toolbar's view menu has them,

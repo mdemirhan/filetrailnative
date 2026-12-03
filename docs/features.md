@@ -306,6 +306,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
 ## Sizes and information
 
 - **On-demand folder sizes**: request a folder's size and File Trail measures it — along with every subfolder inside it — in a single pass.
+  Where a size isn't known, the status bar offers *Calculate size* in its place; a measured size has a refresh button beside it, and one being measured has *Stop*.
   Sorted by Size in List view, each row displays a proportional bar.
   Manual size requests queue ahead of automatic reads without canceling each other, and measured sizes update across all open windows.
 - **Honest measurements**: folders that change mid-read are skipped, unreadable folders count as empty (matching Finder), external edits wait until you click Calculate Size or refresh, and queued folders display "Waiting…".

@@ -52,7 +52,8 @@ struct SelectionStatusTests {
             [folder("/x"), folder("/y")],
             folders: ["/x": .calculating(jobID: "1", waiting: true), "/y": .calculating(jobID: "2")])
         #expect(mixed.folderSizeEntry == .calculating(jobID: ""))
-        #expect(StatusSummary.folderSize(.calculating(jobID: "1", waiting: true)) == .waiting)
+        #expect(StatusSummary.selectionSlot(waiting, offersCalculate: true) == .calculating(waiting: true))
+        #expect(StatusSummary.selectionSlot(mixed, offersCalculate: true) == .calculating(waiting: false))
     }
 
     @Test func sumsEverythingUpOnceEverySizeIsKnown() {
@@ -95,28 +96,37 @@ struct SelectionStatusTests {
     }
 
     @Test func showsTheItemCountWhenNothingIsSelected() {
-        #expect(StatusSummary.content(itemCount: 4, selectedCount: 0, size: nil) == "4 items")
-    }
-
-    @Test func addsTheFoldersSizeWhenNothingIsSelectedAndItIsKnown() {
-        #expect(
-            StatusSummary.content(itemCount: 4, selectedCount: 0, size: .ready(sizeBytes: 3000)) == "4 items · 3.0 KB")
-    }
-
-    @Test func addsTheSelectionsSizeWhenItIsKnown() {
-        #expect(
-            StatusSummary.content(itemCount: 4, selectedCount: 2, size: .ready(sizeBytes: 3000))
-                == "2 of 4 selected · 3.0 KB")
-    }
-
-    @Test func saysWhenTheSizeIsBeingCalculated() {
-        #expect(
-            StatusSummary.content(itemCount: 1, selectedCount: 1, size: .calculating)
-                == "1 of 1 selected · Calculating…")
+        #expect(StatusSummary.content(itemCount: 4, selectedCount: 0) == "4 items")
+        #expect(StatusSummary.content(itemCount: 4, selectedCount: 2) == "2 of 4 selected")
     }
 
     @Test func saysHowManyItemsShowWhenTypingHasNarrowedTheList() {
-        #expect(StatusSummary.content(itemCount: 240, shownCount: 3, selectedCount: 0, size: nil) == "3 of 240 items")
+        #expect(StatusSummary.content(itemCount: 240, shownCount: 3, selectedCount: 0) == "3 of 240 items")
+    }
+
+    // The folder on screen's size: known, with its refresh; Calculate size, with why it failed; measured, with Stop.
+    // A disk's top folder offers neither Calculate size nor the refresh, as they would walk the whole disk.
+    @Test func theFolderOnScreenOffersWhatItsSizeNeeds() {
+        let ready = FolderSizeEntry.ready(sizeBytes: 3000, diskBytes: 4096, fileCount: 2, folderCount: 0)
+        #expect(StatusSummary.folderSlot(ready, offersCalculate: true) == .size(sizeBytes: 3000, canRefresh: true))
+        #expect(StatusSummary.folderSlot(ready, offersCalculate: false) == .size(sizeBytes: 3000, canRefresh: false))
+        #expect(StatusSummary.folderSlot(.idle, offersCalculate: true) == .calculate(failure: nil))
+        #expect(StatusSummary.folderSlot(.idle, offersCalculate: false) == nil)
+        #expect(
+            StatusSummary.folderSlot(.error(message: "denied"), offersCalculate: true) == .calculate(failure: "denied"))
+        #expect(StatusSummary.folderSlot(.error(message: "denied"), offersCalculate: false) == nil)
+        #expect(
+            StatusSummary.folderSlot(.calculating(jobID: "1"), offersCalculate: false) == .calculating(waiting: false))
+        #expect(
+            StatusSummary.folderSlot(.calculating(jobID: "1", waiting: true), offersCalculate: true)
+                == .calculating(waiting: true))
+    }
+
+    @Test func theSizePlaceSaysTheSizeOrTheMeasurement() {
+        #expect(StatusSizeSlot.size(sizeBytes: 3000, canRefresh: true).text == "3.0 KB")
+        #expect(StatusSizeSlot.calculating(waiting: false).text == "Calculating…")
+        #expect(StatusSizeSlot.calculating(waiting: true).text == "Waiting…")
+        #expect(StatusSizeSlot.calculate(failure: nil).text == nil)
     }
 
     @Test func searchStatus() {
@@ -141,11 +151,9 @@ struct SelectionStatusTests {
 
     // Counts are grouped as the region groups digits, as Finder writes "1,234 items" (US English in a test process).
     @Test func countsAreGrouped() {
-        #expect(StatusSummary.content(itemCount: 1234, selectedCount: 0, size: nil) == "1,234 items")
-        #expect(
-            StatusSummary.content(itemCount: 12_345, shownCount: 1500, selectedCount: 0, size: nil)
-                == "1,500 of 12,345 items")
-        #expect(StatusSummary.content(itemCount: 12_345, selectedCount: 1001, size: nil) == "1,001 of 12,345 selected")
+        #expect(StatusSummary.content(itemCount: 1234, selectedCount: 0) == "1,234 items")
+        #expect(StatusSummary.content(itemCount: 12_345, shownCount: 1500, selectedCount: 0) == "1,500 of 12,345 items")
+        #expect(StatusSummary.content(itemCount: 12_345, selectedCount: 1001) == "1,001 of 12,345 selected")
         #expect(
             StatusSummary.search(isSearching: true, shown: 2000, totalCount: 10_000, selectedCount: 1500)
                 == "Searching… 2,000 of 10,000 results · 1,500 selected")
@@ -172,12 +180,20 @@ struct SelectionStatusTests {
         #expect(StatusSummary.selectionSize(selection()) == nil)
     }
 
-    @Test func folderSizeIsReadyOrCalculatingOrUnknown() {
+    // The selection's size: the total, with a refresh only where a folder in it was measured; Calculate size while a
+    // folder isn't measured; nothing while only a file's size is unknown, or for a disk selected (`offersCalculate`).
+    @Test func theSelectionOffersWhatItsSizeNeeds() {
         #expect(
-            StatusSummary.folderSize(.ready(sizeBytes: 5, diskBytes: 8, fileCount: 1, folderCount: 0))
-                == .ready(sizeBytes: 5))
-        #expect(StatusSummary.folderSize(.calculating(jobID: "1")) == .calculating)
-        #expect(StatusSummary.folderSize(.error(message: "denied")) == nil)
-        #expect(StatusSummary.folderSize(.idle) == nil)
+            StatusSummary.selectionSlot(selection(totalBytes: 10), offersCalculate: true)
+                == .size(sizeBytes: 10, canRefresh: true))
+        let files = SelectionSize(totalBytes: 10, folderPaths: [], folderSizeEntry: nil)
+        #expect(StatusSummary.selectionSlot(files, offersCalculate: true) == .size(sizeBytes: 10, canRefresh: false))
+        #expect(
+            StatusSummary.selectionSlot(selection(totalBytes: 10), offersCalculate: false)
+                == .size(sizeBytes: 10, canRefresh: false))
+        #expect(StatusSummary.selectionSlot(selection(), offersCalculate: true) == .calculate(failure: nil))
+        #expect(StatusSummary.selectionSlot(selection(), offersCalculate: false) == nil)
+        let unread = SelectionSize(totalBytes: nil, folderPaths: [], folderSizeEntry: nil)
+        #expect(StatusSummary.selectionSlot(unread, offersCalculate: true) == nil)
     }
 }

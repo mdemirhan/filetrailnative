@@ -27,7 +27,7 @@ final class InfoPanelSizeView: NSView {
     var onSizeChange: (() -> Void)?
 
     init(identifier: String) {
-        cell = FolderSizeCellView(style: .panel, identifier: identifier)
+        cell = FolderSizeCellView(identifier: identifier)
         refresh = InfoIconButton(
             glyph: .refresh, iconSize: FolderSizeCellView.refreshSize, cornerRadius: 0,
             identifier: identifier + ".refresh", label: "Recalculate folder size")

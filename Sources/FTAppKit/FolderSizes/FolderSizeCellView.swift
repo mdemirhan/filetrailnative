@@ -88,13 +88,10 @@ final class TextLinkView: NSView, TextStyleSource {
     }
 }
 
-/// A folder's size, in the Info panel (`panel`) or on one line (`row`): Calculate, then a spinner and Stop (dimmed while
-/// it waits for another folder), then the size over the counts (one line in a row) with a refresh button; a size that
-/// couldn't be calculated says so, with why as its tooltip, and offers to try again.
+/// A folder's size in the Info panel: Calculate, then a spinner and Stop (dimmed while it waits for another folder),
+/// then the size over the counts with a refresh button; a size that couldn't be calculated says so, with why as its
+/// tooltip, and offers to try again.
 final class FolderSizeCellView: NSView {
-    enum Style { case panel, row }
-
-    let style: Style
     private(set) var entry = FolderSizeEntry.idle
     var onCalculate: () -> Void = {}
     var onRecalculate: () -> Void = {}
@@ -113,27 +110,24 @@ final class FolderSizeCellView: NSView {
     static let gap = 6.0
     static let refreshSize = 11.0
 
-    init(style: Style, identifier: String) {
-        self.style = style
+    init(identifier: String) {
         calculate = TextLinkView(identifier: identifier + ".calculate")
         refresh = InfoIconButton(
             glyph: .refresh, iconSize: Self.refreshSize, cornerRadius: 0,
             identifier: identifier + ".refresh", label: "Recalculate folder size")
         super.init(frame: .zero)
         setAccessibilityIdentifier(identifier)
-        calculate.text = calculateText
-        calculate.font = tabularFont(DesignTokens.typeScale.callout, weight: style == .panel ? 600 : 400)
-        failedLine.stringValue = style == .panel ? "Couldn\u{2019}t Calculate" : "Couldn\u{2019}t calculate"
+        calculate.text = "Calculate"
+        calculate.font = tabularFont(DesignTokens.typeScale.callout, weight: 600)
+        failedLine.stringValue = "Couldn\u{2019}t Calculate"
         failedLine.font = ThemeFonts.sans(DesignTokens.typeScale.callout)
         failedLine.lineBreakMode = .byTruncatingTail
         failedLine.setAccessibilityIdentifier(identifier + ".failed")
         for field in [sizeLine, itemsLine] {
             field.lineBreakMode = .byTruncatingTail
-            field.alignment = style == .panel ? .right : .left
+            field.alignment = .right
         }
-        sizeLine.font =
-            style == .row
-            ? tabularFont(DesignTokens.typeScale.callout) : ThemeFonts.sans(DesignTokens.typeScale.callout)
+        sizeLine.font = ThemeFonts.sans(DesignTokens.typeScale.callout)
         itemsLine.font = ThemeFonts.sans(DesignTokens.typeScale.small)
         sizeLine.setAccessibilityIdentifier(identifier + ".size")
         itemsLine.setAccessibilityIdentifier(identifier + ".items")
@@ -171,9 +165,6 @@ final class FolderSizeCellView: NSView {
         onSizeChange?()
     }
 
-    private var calculateText: String { style == .panel ? "Calculate" : "Calculate size" }
-    private var tryAgainText: String { style == .panel ? "Try Again" : "Try again" }
-
     private func apply() {
         var calculating = false
         var waiting = false
@@ -187,22 +178,18 @@ final class FolderSizeCellView: NSView {
         stop.toolTip = waiting ? "Stop Waiting" : "Stop Calculating"
         stop.setAccessibilityLabel(waiting ? "Stop waiting to calculate folder size" : "Cancel folder size calculation")
         if case .error(let message) = entry {
-            calculate.text = tryAgainText
+            calculate.text = "Try Again"
             failedLine.toolTip = message
         } else {
-            calculate.text = calculateText
+            calculate.text = "Calculate"
             failedLine.toolTip = nil
         }
         switch entry {
         case .ready(let size, let disk, let files, let folders):
             let lines = InfoPanelModel.folderSizeLines(
                 sizeBytes: size, diskBytes: disk, fileCount: files, folderCount: folders)
-            if style == .panel {
-                sizeLine.stringValue = lines.top
-                itemsLine.stringValue = lines.items
-            } else {
-                sizeLine.stringValue = "\(lines.top) · \(lines.items)"
-            }
+            sizeLine.stringValue = lines.top
+            itemsLine.stringValue = lines.items
         default: break
         }
         relayout()
@@ -231,11 +218,8 @@ final class FolderSizeCellView: NSView {
             return NSSize(width: 12 + Self.gap + ClearButton.size, height: ClearButton.size)
         case .ready:
             let heights = lineHeight
-            if style == .panel {
-                let text = max(width(sizeLine), width(itemsLine))
-                return NSSize(width: text + Self.gap + Self.refreshSize, height: heights.size + 1 + heights.items)
-            }
-            return NSSize(width: width(sizeLine) + Self.gap + Self.refreshSize, height: heights.size)
+            let text = max(width(sizeLine), width(itemsLine))
+            return NSSize(width: text + Self.gap + Self.refreshSize, height: heights.size + 1 + heights.items)
         }
     }
 
@@ -246,7 +230,7 @@ final class FolderSizeCellView: NSView {
 
     private func applyColors() {
         let theme = infoTheme
-        sizeLine.textColor = NSColor(style == .panel ? theme.palette.textPrimary : theme.palette.textSecondary)
+        sizeLine.textColor = NSColor(theme.palette.textPrimary)
         itemsLine.textColor = NSColor(theme.palette.textSecondary)
         failedLine.textColor = NSColor(theme.palette.textSecondary)
     }
@@ -288,17 +272,12 @@ final class FolderSizeCellView: NSView {
                 height: Self.refreshSize)
             let textWidth = max(0, bounds.width - Self.refreshSize - Self.gap)
             let heights = lineHeight
-            if style == .panel {
-                itemsLine.isHidden = false
-                // Right-aligned, each line as wide as its text.
-                let top = min(textWidth, width(sizeLine))
-                let below = min(textWidth, width(itemsLine))
-                sizeLine.frame = NSRect(x: textWidth - top, y: 0, width: top, height: heights.size)
-                itemsLine.frame = NSRect(x: textWidth - below, y: heights.size + 1, width: below, height: heights.items)
-            } else {
-                sizeLine.frame = NSRect(
-                    x: 0, y: (bounds.height - heights.size) / 2, width: textWidth, height: heights.size)
-            }
+            itemsLine.isHidden = false
+            // Right-aligned, each line as wide as its text.
+            let top = min(textWidth, width(sizeLine))
+            let below = min(textWidth, width(itemsLine))
+            sizeLine.frame = NSRect(x: textWidth - top, y: 0, width: top, height: heights.size)
+            itemsLine.frame = NSRect(x: textWidth - below, y: heights.size + 1, width: below, height: heights.items)
         }
     }
 

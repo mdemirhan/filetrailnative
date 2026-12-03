@@ -121,10 +121,10 @@ struct SidecarsTests {
 
     @Test func theStatusCountsThePicturesWithSidecars() {
         #expect(
-            StatusSummary.content(itemCount: 7, selectedCount: 0, size: nil, withSidecars: 6)
+            StatusSummary.content(itemCount: 7, selectedCount: 0, withSidecars: 6)
                 == "7 items · 6 with sidecars")
-        #expect(StatusSummary.content(itemCount: 7, selectedCount: 2, size: nil, withSidecars: 6) == "2 of 7 selected")
-        #expect(StatusSummary.content(itemCount: 13, selectedCount: 0, size: nil) == "13 items")
+        #expect(StatusSummary.content(itemCount: 7, selectedCount: 2, withSidecars: 6) == "2 of 7 selected")
+        #expect(StatusSummary.content(itemCount: 13, selectedCount: 0) == "13 items")
     }
 
     // A write's report counts every file it did, the sidecars carried among them, as a paste of them from the
