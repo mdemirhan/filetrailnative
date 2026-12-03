@@ -62,6 +62,17 @@ public enum SidebarKeyboard {
         case up, down, left, right, home, end
     }
 
+    /// What opens the branch of the tree's row `id`, as → does on a row drawn closed: a folded row opens with what it
+    /// kept open, a folder never read is read and opened, a closed one with subfolders opens. Nil for a row with no
+    /// branch to open (a favorite, a place, a link, a folder with no subfolders) or one open already.
+    public static func openBranch(of id: TreeItemID, _ context: SidebarKeyContext) -> SidebarKeyAction? {
+        guard let path = id.filesystemPath, let node = context.nodes[path], !node.isSymlink else { return nil }
+        if context.presentation.items[id]?.folded == true { return .toggle(path: path) }
+        if !node.loaded { return .load(path: path) }
+        if !node.expanded, !node.childPaths.isEmpty { return .toggle(path: path) }
+        return nil
+    }
+
     public static func decide(_ key: SidebarKeyboard.Key, _ context: SidebarKeyContext) -> SidebarKeyAction {
         if context.favoritesListActive {
             return decideInFavorites(key, context)
@@ -96,15 +107,10 @@ public enum SidebarKeyboard {
             return .select(visible[next], subview: nil)
         case .right:
             if safeCurrent.isMore { return .showMore(safeCurrent) }
-            if safeCurrent.favoritePath != nil || safeCurrent.locationPath != nil { return .none }
+            if let open = openBranch(of: safeCurrent, context) { return open }
             guard let path = safeCurrent.filesystemPath, let node = context.nodes[path], !node.isSymlink else {
                 return .none
             }
-            // A folded row is drawn closed: → opens it, with what it kept open.
-            let item = context.presentation.items[safeCurrent]
-            if item?.folded == true { return .toggle(path: path) }
-            if !node.loaded { return .load(path: path) }
-            if !node.expanded, !node.childPaths.isEmpty { return .toggle(path: path) }
             // Into the branch: its first row as drawn (a long folder may leave its first folders out).
             if node.expanded, let index = visible.firstIndex(of: safeCurrent), index + 1 < visible.count,
                 context.presentation.items[visible[index + 1]]?.parentID == safeCurrent

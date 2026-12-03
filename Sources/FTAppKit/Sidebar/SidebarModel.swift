@@ -1527,7 +1527,7 @@ final class SidebarModel {
         case .home: filterSelection = steps[0]
         case .end: filterSelection = steps[steps.count - 1]
         case .left: return true
-        case .right: return goToFilterSelection()
+        case .right: return goToFilterSelection(openingBranch: true)
         }
         // The keyboard's row is the one drawn selected now, not a row pressed whose folder has yet to open.
         optimistic = nil
@@ -1547,15 +1547,19 @@ final class SidebarModel {
     }
 
     /// Return, → or ⌘↓ on a row of the filtered tree: the filter ends and the row's folder opens, a move that waits
-    /// with the tree as a key's does. A favorite or a place in Locations opens as Return opens it.
+    /// with the tree as a key's does. A favorite or a place in Locations opens as Return opens it. `openingBranch` (→):
+    /// the row's branch opens too, as → opens a row drawn closed, so the folder's subfolders are there to go on into.
     @discardableResult
-    func goToFilterSelection() -> Bool {
+    func goToFilterSelection(openingBranch: Bool = false) -> Bool {
         guard let id = shownFilterSelection else { return isFiltering }
         endFilter()
-        if id.filesystemPath != nil {
-            selectItem(id, byKey: true)
-        } else {
+        guard id.filesystemPath != nil else {
             selectItem(id)
+            return true
+        }
+        selectItem(id, byKey: true)
+        if openingBranch, let open = SidebarKeyboard.openBranch(of: id, keyContext) {
+            perform(open, isArrowStep: true)
         }
         return true
     }

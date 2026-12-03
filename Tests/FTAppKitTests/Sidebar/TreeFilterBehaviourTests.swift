@@ -123,8 +123,61 @@ struct TreeFilterBehaviourTests {
             #expect(rig.asked.last?.1.byKey == true)
             #expect(rig.isSelected("Documents/Taxes"))
             #expect(rig.model.holdsTidy)
-            // The row's own branch stays as it was: a second → opens it, as anywhere in the tree.
-            #expect(rig.item("Documents/Taxes")?.expanded == false)
+            // Return and ⌘↓ leave the row's branch as it was (→ opening it: b24RightAlsoOpensTheRowsBranch).
+            if go > 0 { #expect(rig.item("Documents/Taxes")?.expanded == false) }
+        }
+    }
+
+    /// 24. → goes to the row and opens its branch too, as → opens a row drawn closed, so its subfolders are there to go
+    /// on into: a folder read and closed, one never read, and a folded row with what it kept open. Return and ⌘↓ go
+    /// there alone.
+    @Test func b24RightAlsoOpensTheRowsBranch() async {
+        // A folder read and closed.
+        for key in 0..<3 {
+            let rig = await rig()
+            rig.model.toggleByHand(BehaviourRig.path("Documents"))
+            await rig.settle()
+            #expect(rig.item("Documents")?.expanded == false)
+            await rig.type("docu")
+            #expect(rig.model.filterSelection == id("Documents"))
+            switch key {
+            case 0: await rig.right()
+            case 1: await rig.returnKey()
+            default:
+                #expect(rig.controller.openSelectedItem())
+                await rig.deliver()
+            }
+            #expect(!rig.model.isFiltering)
+            #expect(rig.isSelected("Documents"))
+            #expect(rig.lastOpened == BehaviourRig.path("Documents"))
+            #expect(rig.item("Documents")?.expanded == (key == 0))
+            #expect(rig.shows("Documents/Taxes") == (key == 0))
+            #expect(rig.model.holdsTidy)
+        }
+        // A folder never read: read, then opened.
+        do {
+            let rig = await rig()
+            #expect(rig.model.nodes[BehaviourRig.path("src")]?.loaded == false)
+            await rig.type("src")
+            #expect(rig.model.filterSelection == id("src"))
+            await rig.right()
+            #expect(rig.isSelected("src"))
+            #expect(rig.item("src")?.expanded == true)
+            #expect(rig.shows("src/app"))
+            #expect(rig.shows("src/lib"))
+        }
+        // A folded row opens with what it kept open.
+        do {
+            let rig = await rig(folds: true)
+            await rig.srcFolded()
+            #expect(rig.item("src")?.folded == true)
+            await rig.type("src")
+            #expect(rig.model.filterSelection == id("src"))
+            await rig.right()
+            #expect(rig.isSelected("src"))
+            #expect(rig.item("src")?.folded == false)
+            #expect(rig.item("src")?.expanded == true)
+            #expect(rig.shows("src/app"))
         }
     }
 
