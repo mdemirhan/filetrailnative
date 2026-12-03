@@ -721,6 +721,10 @@ extension MainWindowController {
             guard let self, let pane else { return }
             Task { await self.closeViewer(in: pane) }
         }
+        viewer.onChromeLookChange = { [weak pane, weak viewer] dark in
+            guard let pane, let viewer, pane.viewer === viewer else { return }
+            pane.content.viewerChromeIsDark(dark)
+        }
         viewer.onPrevious = { [weak self] in self?.stepFile(by: -1) }
         viewer.onNext = { [weak self] in self?.stepFile(by: 1) }
         viewer.onStepToEnd = { [weak self] last in self?.stepFile(by: last ? 1 : -1, toEnd: true) }
@@ -832,6 +836,8 @@ extension MainWindowController {
         }
         pane.viewer = viewer
         pane.content.showViewer(viewer.view) { [weak viewer] in viewer?.keyboardView }
+        // The bars' look was told before the pane had the viewer: the status bar takes it now.
+        pane.content.viewerChromeIsDark(viewer.chromeIsDark)
         commandsChanged()
         return viewer
     }

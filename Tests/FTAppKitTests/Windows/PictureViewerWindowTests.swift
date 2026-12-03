@@ -534,6 +534,54 @@ extension ExplorerWindowlessTests {
             #expect(!titles(over: viewer.pictures.main.panel).contains { $0.title.contains("Select") })
         }
 
+        // Over Neutral Grey and Black the viewer's bar, its filmstrip and find bar, and the pane's status bar take the
+        // dark look, so a picture isn't framed by light bars; over Window, and for text, the theme's. In full screen a
+        // picture has them dark whatever the background.
+        @Test func theBarsAreDarkOverGreyAndBlack() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "t.txt") {
+                try TestPictures.writeJPEG(width: 400, height: 300, color: .blue, to: harness.folder.appending("p.jpg"))
+                try "abc\n".write(to: harness.folder.appending("t.txt"), atomically: true, encoding: .utf8)
+            }
+            let pane = tab.activePane
+            let viewer = try open(real(harness, "p.jpg"), in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            let status = pane.content.contentShell.pathBarRow
+            func dark() -> Bool {
+                viewer.filmstrip.appearance?.name == .darkAqua && viewer.findBar.appearance?.name == .darkAqua
+                    && status.appearance?.name == .darkAqua
+            }
+            func theThemes() -> Bool {
+                viewer.filmstrip.appearance == nil && viewer.findBar.appearance == nil && status.appearance == nil
+            }
+            #expect(!viewer.chromeIsDark && theThemes())
+            viewer.pictureBackground = .black
+            #expect(viewer.chromeIsDark && dark())
+            viewer.pictureBackground = .neutralGrey
+            #expect(dark())
+            // Text keeps the theme's look, whatever the background; a picture again has them dark.
+            viewer.show(real(harness, "t.txt"), focus: true)
+            #expect(await waitUntil { viewer.isText })
+            #expect(!viewer.chromeIsDark && theThemes())
+            viewer.show(real(harness, "p.jpg"), focus: true)
+            #expect(await waitUntil { viewer.chromeIsDark && dark() })
+            viewer.pictureBackground = .window
+            #expect(theThemes())
+            // In full screen, dark over Window too.
+            viewer.isInFullScreen = { _ in true }
+            viewer.updateChromeLook()
+            #expect(dark())
+            viewer.isInFullScreen = { _ in false }
+            viewer.updateChromeLook()
+            #expect(theThemes())
+            // Closed over Black: the status bar has the theme's look back.
+            viewer.pictureBackground = .black
+            #expect(dark())
+            #expect(await tab.closeViewer(in: pane))
+            #expect(status.appearance == nil)
+        }
+
         // In full screen the bar and the filmstrip hide over a picture, and come back once a step shows a file that
         // isn't one.
         @Test func inFullScreenTheBarsComeBackForAFileThatIsntAPicture() async throws {

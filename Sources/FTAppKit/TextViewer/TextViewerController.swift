@@ -74,6 +74,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var pictureBackground = PictureBackground.window {
         didSet { if pictureBackground != oldValue { applyLook() } }
     }
+    /// The bars took the dark look, or the theme's again: the pane's status bar under them follows.
+    var onChromeLookChange: (Bool) -> Void = { _ in }
+    /// The look the bars were last given: dark, the theme's, or none yet.
+    private var chromeDark: Bool?
     /// In full screen, the bar and the filmstrip hidden until the pointer nears them (`updateFullScreenBars`).
     private(set) var barsHidden = false
     /// Whether a window is in full screen; a test says so of a window it never shows.
@@ -969,6 +973,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         view.needsLayout = true
         // In full screen the bars hide over a picture only: another file shown has them back.
         updateFullScreenBars()
+        updateChromeLook()
     }
 
     /// A picture's version came, or its tools changed: a picture neither ImageIO nor AppKit reads is Quick Look's to
@@ -1918,6 +1923,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         pictures.stage.background = pictureBackground.color
         card.background = pictureBackground
         updateFilmstripShown()
+        updateChromeLook()
         coloring.theme = theme
         if !previewScroll.isHidden { renderPreview() }
         refreshChrome()
@@ -2062,6 +2068,28 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     @objc private func fullScreenChanged(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, window === view.window else { return }
         updateFullScreenBars()
+        updateChromeLook()
+    }
+
+    /// Whether the bars take the dark look (the owner, 2026-12-03): over a picture, or the card of a file without one,
+    /// on Neutral Grey or Black, and over a picture in full screen, so the picture isn't framed by light bars; the
+    /// theme's over text, a PDF, a document and on Window.
+    var chromeIsDark: Bool {
+        guard isViewLoaded else { return false }
+        if shownBody == .image || shownBody == .card, pictureBackground.wantsLightText { return true }
+        guard shownBody == .image, mode == .inPlace, let window = view.window else { return false }
+        return isInFullScreen(window)
+    }
+
+    /// The bar, the filmstrip and the find bar take the look `chromeIsDark` says, and the pane's status bar is told.
+    func updateChromeLook() {
+        guard isViewLoaded else { return }
+        let dark = chromeIsDark
+        guard dark != chromeDark else { return }
+        chromeDark = dark
+        let look = dark ? NSAppearance(named: .darkAqua) : nil
+        for bar in [header, filmstrip, findBar] as [NSView] { bar.appearance = look }
+        onChromeLookChange(dark)
     }
 
     override func viewDidDisappear() {

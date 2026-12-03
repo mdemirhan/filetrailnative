@@ -1688,7 +1688,18 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func showViewer(_ viewer: NSView?, focus: (() -> NSView?)? = nil) {
         shell.viewer = viewer
         viewerFocus = viewer == nil ? nil : focus
-        if viewer == nil { shell.pathBarRow.fileStatus = nil }
+        if viewer == nil {
+            shell.pathBarRow.fileStatus = nil
+            viewerChromeIsDark(false)
+        }
+    }
+
+    /// The status bar under a viewer whose bars take the dark look (a picture over Neutral Grey or Black) takes it too,
+    /// so the picture isn't framed by a light bar; the theme's again otherwise.
+    func viewerChromeIsDark(_ dark: Bool) {
+        let look = dark ? NSAppearance(named: .darkAqua) : nil
+        guard shell.pathBarRow.appearance?.name != look?.name else { return }
+        shell.pathBarRow.appearance = look
     }
 
     var showsViewer: Bool { shell.viewer != nil }
