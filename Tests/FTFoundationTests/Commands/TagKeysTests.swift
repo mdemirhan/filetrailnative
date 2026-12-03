@@ -54,10 +54,14 @@ struct TagKeysTests {
         #expect(TagKeys.tag(of: .viewerTagKey2, in: tags) == green)
         #expect(TagKeys.tag(of: .viewerTagKey1, in: tags) == nil)
         #expect(TagKeys.tag(of: .viewerRemoveAllTags, in: tags) == nil)
-        #expect(TagKeys.viewerLabel(of: .viewerTagKey2, in: tags) == "Tag Key 2 (Green) in Viewer")
-        #expect(TagKeys.viewerLabel(of: .viewerTagKey1, in: tags) == "Tag Key 1 in Viewer")
-        #expect(TagKeys.viewerLabel(of: .viewerRemoveAllTags, in: tags) == nil)
-        #expect(TagKeys.viewerLabel(of: .tagKey2, in: tags) == nil)
+        // Each tag key's viewer's key, and Remove All Tags', is on its command's row in Settings, not a row of its own.
+        #expect(TagKeys.slotCommands.map(TagKeys.viewerCommand) == TagKeys.viewerCommands)
+        #expect(TagKeys.viewerCommand(of: .removeAllTags) == .viewerRemoveAllTags)
+        #expect(TagKeys.viewerCommand(of: .editTags) == nil && TagKeys.viewerCommand(of: .viewerTagKey1) == nil)
+        for command in TagKeys.viewerCommands + [.viewerRemoveAllTags] {
+            #expect(TagKeys.isShownOnItsCommandsRow(command))
+        }
+        #expect(!TagKeys.isShownOnItsCommandsRow(.tagKey1) && !TagKeys.isShownOnItsCommandsRow(.viewerZoom))
         #expect(TagKeys.names(tags) == [.tagKey2: "Green", .viewerTagKey2: "Green"])
     }
 
@@ -165,22 +169,31 @@ struct TagKeysTests {
         #expect(ShortcutSettingsText.groupNote(.files) == nil)
     }
 
-    // The search of Settings → Shortcuts finds a tag key by its tag, and its row in the viewer.
+    // The search of Settings → Shortcuts finds a tag key by its tag, on one row with its key in the viewer: the
+    // viewer's keys of the tag keys and Remove All Tags are no rows of their own, and are found on their command's.
     @Test func settingsFindsATagKeyByItsTag() {
-        var model = ShortcutSettingsModel(overrides: [:])
+        var model = ShortcutSettingsModel(overrides: ["viewerTagKey2": ["P"], "viewerRemoveAllTags": ["0"]])
         model.tagNames = TagKeys.names(["tagKey4": TagKeyTag(name: "Portfolio", color: 0)])
         model.query = "portf"
-        #expect(model.groups.map(\.group) == [.tags, .viewer])
-        #expect(model.groups.map { $0.commands.map(\.id) } == [[.tagKey4], [.viewerTagKey4]])
+        #expect(model.groups.map(\.group) == [.tags])
+        #expect(model.groups.map { $0.commands.map(\.id) } == [[.tagKey4]])
         model.query = "tag key"
-        #expect(model.groups.map(\.group) == [.tags, .viewer])
-        #expect(model.groups.map(\.commands.count) == [5, 5])
-        // The viewer's rows say where their tag is chosen, and how a letter on its own acts.
-        #expect(ShortcutSettingsText.viewerNoTag(.tagKey3) == "No tag: choose one for Tag Key 3 under Tags.")
-        for command in TagKeys.viewerCommands + [.viewerRemoveAllTags] {
-            #expect(
-                ShortcutSettingsText.hint(command) == ShortcutSettingsText.hint(.viewerZoom))
-        }
+        #expect(model.groups.map(\.group) == [.tags])
+        #expect(model.groups.map(\.commands.count) == [5])
+        model.query = "in viewer"
+        #expect(
+            model.groups.first { $0.group == .tags }?.commands.map(\.id) == [.removeAllTags] + TagKeys.slotCommands)
+        model.query = ""
+        let all = model.groups.flatMap { $0.commands.map(\.id) }
+        #expect(!all.contains { TagKeys.isShownOnItsCommandsRow($0) })
+        #expect(
+            model.groups.first { $0.group == .tags }?.commands.map(\.id) == [.editTags, .removeAllTags]
+                + TagKeys.slotCommands)
+        // A viewer's key is found by its keys on its command's row.
+        model.keyQuery = .shortcut("P")
+        #expect(model.groups.map { $0.commands.map(\.id) } == [[.tagKey2]])
+        model.keyQuery = .shortcut("0")
+        #expect(model.groups.map { $0.commands.map(\.id) } == [[.removeAllTags]])
     }
 
     // A tag key is kept by its command with its name and color; what isn't a tag key (a sixth to ninth, as there are
@@ -268,8 +281,13 @@ struct TagKeysTests {
             #expect(CommandPalette.excludedCommands.contains(command))
             #expect(!withViewerKeys.contains { $0.id == command.rawValue })
         }
-        #expect(withViewerKeys.filter { $0.group == .tags }.map(\.id) == ["tagKey2", "tagKey5"])
-        #expect(CommandPalette.entries(bindings: bindings, states: states).allSatisfy { $0.group != .tags })
+        // Tags… and Remove All Tags are under Tags too, as in Settings.
+        #expect(
+            withViewerKeys.filter { $0.group == .tags }.map(\.id)
+                == ["editTags", "removeAllTags", "tagKey2", "tagKey5"])
+        #expect(
+            CommandPalette.entries(bindings: bindings, states: states).filter { $0.group == .tags }.map(\.id)
+                == ["editTags", "removeAllTags"])
         // Dimmed where Remove All Tags is; on where only Tags… is dimmed (a file the viewer shows in place).
         var locked = ApplicationMenuState.initial
         locked.disabledCommands = [.removeAllTags]
@@ -303,6 +321,6 @@ struct TagKeysTests {
         let rows = HelpContent.topic(.files).sections.flatMap(\.rows)
         #expect(
             rows.contains { $0.label == "Tag keys" && $0.description.contains("Settings → Shortcuts → Tags has five") })
-        #expect(rows.contains { $0.label == "Tag keys" && $0.description.contains("Under Viewer") })
+        #expect(rows.contains { $0.label == "Tag keys" && $0.description.contains("on the same row after Viewer") })
     }
 }

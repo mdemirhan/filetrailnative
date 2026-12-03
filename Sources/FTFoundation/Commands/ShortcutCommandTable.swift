@@ -533,10 +533,10 @@ extension ShortcutCommands {
             id: .toggleFavorite, label: "Add to Favorites", group: .files, defaults: ["Ctrl+Cmd+T"],
             menuPath: "File > Add to Favorites"),
         ShortcutCommandDefinition(
-            id: .editTags, label: "Tags\u{2026}", group: .files, defaults: [], menuPath: "File > Tags\u{2026}"),
+            id: .editTags, label: "Tags\u{2026}", group: .tags, defaults: [], menuPath: "File > Tags\u{2026}"),
         // No key to begin with; ⌥ with a letter is enough, as for the tag keys beside it.
         ShortcutCommandDefinition(
-            id: .removeAllTags, label: "Remove All Tags", group: .files, defaults: [],
+            id: .removeAllTags, label: "Remove All Tags", group: .tags, defaults: [],
             menuPath: "File > Remove All Tags",
             optionIsEnough: true),
         // Five places for the user's own tags, each put on and taken off by its key (Settings → Shortcuts → Tags): no

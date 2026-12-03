@@ -3,15 +3,14 @@ import FTFileSystem
 import FTFoundation
 
 /// A key of a command in Settings › Shortcuts, which is also its recorder: a click starts recording, and while it records
-/// every key but a plain Tab is its answer, before the menu or the window sees it (`performKeyEquivalent`). A place
-/// with no key shows a dashed "+" while the pointer is on its row.
+/// every key but a plain Tab is its answer, before the menu or the window sees it (`performKeyEquivalent`). Each
+/// command has two, Key 1 and Key 2, always shown and as wide as each other on every row; an empty one is dashed and
+/// named, Key 2 fainter.
 final class ShortcutSlotView: TextControl {
     let slot: ShortcutSlot
     let commandLabel: String
     private(set) var shortcut: String?
     private(set) var isRecording = false
-    /// The pointer is on the row: an empty place shows.
-    var rowHovered = false { didSet { needsDisplay = true } }
     /// Whether the focus ring shows: the last thing that reached this key was the keyboard, not a press.
     private(set) var focusIsVisible = false { didSet { needsDisplay = true } }
     /// The keyboard is on this key. The window names its new first responder only after these calls
@@ -43,7 +42,8 @@ final class ShortcutSlotView: TextControl {
     func configure(shortcut: String?, recording: Bool) {
         self.shortcut = shortcut
         isRecording = recording
-        stringValue = recording ? "Press keys…" : shortcut.map(ShortcutLabels.format) ?? "+"
+        stringValue =
+            recording ? "Press keys…" : shortcut.map(ShortcutLabels.format) ?? Self.emptyTitle(slot.index)
         let place = slot.index == 0 ? "shortcut" : "alternate shortcut"
         setAccessibilityLabel(
             recording
@@ -56,31 +56,27 @@ final class ShortcutSlotView: TextControl {
 
     var isEmpty: Bool { shortcut == nil }
 
-    var preferredWidth: CGFloat {
-        max(
-            SettingsMetrics.slotMinWidth,
-            SettingsGlyph.textWidth(stringValue, Self.font) + 2 * SettingsMetrics.slotPadding
-                + 2 * SettingsMetrics.slotBorder)
-    }
+    /// An empty place: "Key 1", "Key 2".
+    static func emptyTitle(_ index: Int) -> String { "Key \(index + 1)" }
+
+    /// Every place is as wide, room for the longest keys (⌃⌥⇧⌘Space), so none moves.
+    static let width = SettingsMetrics.slotWidth
+
+    /// An empty Key 2 is fainter than an empty Key 1: most commands have one key or none.
+    private var isFaint: Bool { isEmpty && !isRecording && slot.index > 0 }
 
     private func applyColors() {
         let palette = theme.palette
-        textColor = NSColor(isEmpty && !isRecording ? palette.textTertiary : palette.textPrimary)
+        let empty = palette.textTertiary
+        textColor = NSColor(
+            isEmpty && !isRecording
+                ? (isFaint ? empty.withAlpha(empty.alpha * SettingsMetrics.faintSlotPercent) : empty)
+                : palette.textPrimary)
     }
 
     override func applyTheme(_ theme: Theme) {
         super.applyTheme(theme)
         applyColors()
-    }
-
-    /// An empty place shows only for the row under the pointer, when the keyboard reaches it, or while recording.
-    var isShown: Bool {
-        !isEmpty || isRecording || rowHovered || (focusIsVisible && window?.firstResponder === self)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard isShown else { return }
-        super.draw(dirtyRect)
     }
 
     override func drawChrome() {
@@ -102,7 +98,11 @@ final class ShortcutSlotView: TextControl {
                     .setFill()
                 NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
             }
-            NSColor(palette.border).setStroke()
+            NSColor(
+                isFaint
+                    ? palette.border.withAlpha(palette.border.alpha * SettingsMetrics.faintSlotPercent) : palette.border
+            )
+            .setStroke()
             shape.setLineDash(SettingsMetrics.slotDash, count: SettingsMetrics.slotDash.count, phase: 0)
             shape.stroke()
         } else {
@@ -192,20 +192,49 @@ final class ShortcutSlotView: TextControl {
     }
 }
 
-/// A command's row: its label (and hint), Restore Default when it differs from the default, its keys, and the note
+/// Restore Default on a row whose keys differ from the default: ↺ before its keys, named by its tooltip, and hidden on
+/// a row with its default keys.
+final class RestoreDefaultButton: NSButton, ThemeApplying {
+    static let size: CGFloat = 20
+
+    init(theme: Theme) {
+        super.init(frame: NSRect(x: 0, y: 0, width: Self.size, height: Self.size))
+        image = NSImage(systemSymbolName: "arrow.uturn.backward", accessibilityDescription: "Restore Default")?
+            .withSymbolConfiguration(.init(pointSize: 12, weight: .medium))
+        imagePosition = .imageOnly
+        title = ""
+        isBordered = false
+        toolTip = "Restore Default"
+        setAccessibilityIdentifier("settings.shortcuts.restore")
+        applyTheme(theme)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func applyTheme(_ theme: Theme) {
+        contentTintColor = NSColor(theme.palette.textSecondary)
+    }
+}
+
+/// A command's row: its label (and hint), Restore Default (↺) when it differs from the default, its keys, and the note
 /// under it. A tag key's row has its tag's picker after the label, and says under it when no item has that tag. A
-/// viewer's row of a tag key names its slot's tag in its label, and is dimmed, saying where to choose one, while the
-/// slot has none.
+/// command with a key of the viewer's too (`TagKeys.viewerCommand`) has two lines of keys, "App" and "Viewer".
 final class ShortcutRowView: ThemedView {
     let command: ShortcutCommandDefinition
+    /// The command whose keys are this row's in the viewer.
+    let viewerCommand: ShortcutCommandDefinition?
     let labelText: ThemedText
     private(set) var hintText: ThemedText?
     /// A tag key's tag (`TagKeys`).
     let tagPicker: TagKeyPicker?
     private(set) var slots: [ShortcutSlotView] = []
+    private(set) var viewerSlots: [ShortcutSlotView] = []
     private(set) var fixedKeys: [ShortcutFixedKey] = []
     private(set) var clearButtons: [ClearButton] = []
-    let restoreButton: SystemButton
+    /// "App" and "Viewer" before the two lines of keys, on a row with a viewer's command.
+    let appCaption: ThemedText?
+    let viewerCaption: ThemedText?
+    let restoreButton: RestoreDefaultButton
     private(set) var noteText: ThemedText?
     private(set) var reassignButton: SystemButton?
     private(set) var cancelButton: SystemButton?
@@ -216,7 +245,6 @@ final class ShortcutRowView: ThemedView {
     private var trackingArea: NSTrackingArea?
     private var hovered = false {
         didSet {
-            for slot in slots { slot.rowHovered = hovered }
             syncClearButtons()
         }
     }
@@ -224,6 +252,7 @@ final class ShortcutRowView: ThemedView {
     init(command: ShortcutCommandDefinition, hint: String?, owner: ShortcutSettingsView, theme: Theme) {
         self.command = command
         self.owner = owner
+        viewerCommand = TagKeys.viewerCommand(of: command.id).map(ShortcutCommands.definition)
         let label = ShortcutSettingsText.withoutEllipsis(command.label)
         labelText = ThemedText(
             label,
@@ -232,10 +261,21 @@ final class ShortcutRowView: ThemedView {
             })
         hintText = hint.map { ThemedText($0, style: ShortcutSettingsView.hintStyle, wrapping: true) }
         tagPicker = TagKeys.slot(of: command.id) != nil ? TagKeyPicker(label: "Tag for \(label)") : nil
-        restoreButton = SystemButton.small("Restore Default", theme: theme)
+        if viewerCommand != nil {
+            var style = ShortcutSettingsView.hintStyle
+            style.alignment = .right
+            appCaption = ThemedText(ShortcutSettingsText.appKeysCaption, style: style)
+            viewerCaption = ThemedText(ShortcutSettingsText.viewerKeysCaption, style: style)
+        } else {
+            appCaption = nil
+            viewerCaption = nil
+        }
+        restoreButton = RestoreDefaultButton(theme: theme)
         super.init(theme: theme)
         labelText.setAccessibilityIdentifier("settings.shortcuts.label")
         hintText?.setAccessibilityIdentifier("settings.shortcuts.hint")
+        appCaption?.setAccessibilityIdentifier("settings.shortcuts.caption")
+        viewerCaption?.setAccessibilityIdentifier("settings.shortcuts.caption")
         restoreButton.setAccessibilityLabel("Restore Default for \(label)")
         restoreButton.target = self
         restoreButton.action = #selector(restorePressed(_:))
@@ -250,12 +290,19 @@ final class ShortcutRowView: ThemedView {
             }
             addSubview(tagPicker)
         }
+        for caption in [appCaption, viewerCaption].compactMap({ $0 }) { addSubview(caption) }
         addSubview(restoreButton)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     var label: String { ShortcutSettingsText.withoutEllipsis(command.label) }
+
+    /// The keys of the row: the command's, then the viewer's.
+    var allSlots: [ShortcutSlotView] { slots + viewerSlots }
+
+    /// Whether `id` is this row's command or its viewer's.
+    func shows(_ id: ShortcutCommandID) -> Bool { id == command.id || id == viewerCommand?.id }
 
     /// The text under the label: a tag key's "Not in use", which comes and goes with its tag.
     func setHint(_ text: String?) {
@@ -266,25 +313,12 @@ final class ShortcutRowView: ThemedView {
         if let hintText { addSubview(hintText) }
     }
 
-    /// The label is dimmed: a viewer's row of a tag key whose slot has no tag.
-    private(set) var labelDimmed = false
-
-    /// A viewer's row of a tag key: its label as `TagKeys.viewerLabel` gives it, dimmed while the slot has no tag.
-    func showSlotTag(label text: String, dimmed: Bool) {
-        guard text != labelText.stringValue || dimmed != labelDimmed else { return }
-        let style = SettingsStyle.style(DesignTokens.typeScale.body) {
-            dimmed ? $0.palette.textTertiary : $0.palette.textPrimary
-        }
-        labelDimmed = dimmed
-        labelText.content = { style.string(text, $0) }
-    }
-
     /// The width of a tag key's label, the same for each so their pickers line up.
     private static var tagLabelColumn: CGFloat {
         ceil(SettingsGlyph.textWidth("Tag Key 5", ThemeFonts.sans(DesignTokens.typeScale.body)))
     }
 
-    /// Only a customized row has the button, and hidden it is no stop for Tab.
+    /// Only a changed row shows ↺, and hidden it is no stop for Tab; its column stays, so the keys don't move.
     private func showRestoreButton(_ shows: Bool) {
         restoreButton.isHidden = !shows
         restoreButton.refusesFirstResponder = !shows
@@ -293,48 +327,62 @@ final class ShortcutRowView: ThemedView {
     /// The keys, the place recorded and the note as they are now. The key views are kept where they can be, so the one
     /// recording keeps the keyboard.
     func update(model: ShortcutSettingsModel) {
-        let shortcuts = model.shortcuts(command.id)
         if command.fixed {
             for key in fixedKeys { key.removeFromSuperview() }
-            fixedKeys = shortcuts.map { ShortcutFixedKey(shortcut: $0, theme: theme) }
+            fixedKeys = model.shortcuts(command.id).map { ShortcutFixedKey(shortcut: $0, theme: theme) }
+            restoreButton.isHidden = true
             for key in fixedKeys { addSubview(key) }
             setNote(nil)
             return
         }
-        customized = model.isCustomized(command.id)
+        customized = model.isCustomized(command.id) || viewerCommand.map { model.isCustomized($0.id) } ?? false
         showRestoreButton(customized)
-        let count = model.slotCount(command.id)
-        while slots.count > count { slots.removeLast().removeFromSuperview() }
-        while slots.count < count {
-            let slot = ShortcutSlotView(
-                slot: ShortcutSlot(id: command.id, index: slots.count), commandLabel: label, theme: theme)
-            slot.owner = owner
-            slot.rowHovered = hovered
-            slot.onKeyboardChange = { [weak self] in self?.syncClearButtons() }
-            slots.append(slot)
-            addSubview(slot)
-        }
+        slots = syncSlots(slots, of: command, model: model)
+        if let viewerCommand { viewerSlots = syncSlots(viewerSlots, of: viewerCommand, model: model) }
         for clear in clearButtons { clear.removeFromSuperview() }
-        clearButtons = []
-        for (index, slot) in slots.enumerated() {
-            let recording = model.recording == slot.slot
-            slot.configure(shortcut: shortcuts.indices.contains(index) ? shortcuts[index] : nil, recording: recording)
+        clearButtons = allSlots.enumerated().map { index, slot in
             let clear = ClearButton(theme: theme)
             clear.setAccessibilityLabel(
-                "Remove \(slot.shortcut.map(ShortcutLabels.format) ?? "") from \(label)")
+                "Remove \(slot.shortcut.map(ShortcutLabels.format) ?? "") from \(slot.commandLabel)")
             clear.setAccessibilityIdentifier("settings.shortcuts.clear")
             clear.toolTip = nil
             clear.target = self
             clear.action = #selector(clearPressed(_:))
             clear.tag = index
-            clearButtons.append(clear)
             addSubview(clear)
+            return clear
         }
         syncClearButtons()
-        setNote(model.note?.commandID == command.id ? model.note : nil)
+        setNote(model.note.flatMap { shows($0.commandID) ? $0 : nil })
+    }
+
+    /// The places of `definition`'s keys: one for each key it has, and one more while there is room.
+    private func syncSlots(
+        _ current: [ShortcutSlotView], of definition: ShortcutCommandDefinition, model: ShortcutSettingsModel
+    ) -> [ShortcutSlotView] {
+        var views = current
+        let shortcuts = model.shortcuts(definition.id)
+        let count = ShortcutCommands.perCommand
+        while views.count > count { views.removeLast().removeFromSuperview() }
+        let label = ShortcutSettingsText.withoutEllipsis(definition.label)
+        while views.count < count {
+            let slot = ShortcutSlotView(
+                slot: ShortcutSlot(id: definition.id, index: views.count), commandLabel: label, theme: theme)
+            slot.owner = owner
+            slot.onKeyboardChange = { [weak self] in self?.syncClearButtons() }
+            views.append(slot)
+            addSubview(slot)
+        }
+        for (index, slot) in views.enumerated() {
+            slot.configure(
+                shortcut: shortcuts.indices.contains(index) ? shortcuts[index] : nil,
+                recording: model.recording == slot.slot)
+        }
+        return views
     }
 
     private func syncClearButtons() {
+        let slots = allSlots
         for (index, clear) in clearButtons.enumerated() {
             let slot = slots[index]
             clear.isHidden = slot.shortcut == nil || slot.isRecording || !(hovered || slot.holdsKeyboard)
@@ -381,6 +429,7 @@ final class ShortcutRowView: ThemedView {
     }
     @objc private func cancelPressed(_ sender: Any?) { owner?.dismissNote() }
     @objc private func clearPressed(_ sender: ClearButton) {
+        let slots = allSlots
         guard slots.indices.contains(sender.tag) else { return }
         owner?.removeKey(slots[sender.tag].slot)
     }
@@ -390,17 +439,18 @@ final class ShortcutRowView: ThemedView {
     func arrange(width: CGFloat) -> CGFloat {
         let border: CGFloat = drawsTopLine ? SettingsMetrics.separatorWidth : 0
         let padding = SettingsMetrics.shortcutRowPadding
-        // The keys at the right: Restore Default, then the places.
-        var keysWidth: CGFloat = 0
-        var parts: [(NSView, CGFloat, CGFloat)] = []
-        if !restoreButton.isHidden {
-            parts.append((restoreButton, restoreButton.smallWidth, CGFloat(DesignTokens.controlHeights.small)))
-        }
-        for slot in slots { parts.append((slot, slot.preferredWidth, SettingsMetrics.slotHeight)) }
-        for key in fixedKeys { parts.append((key, key.preferredWidth, SettingsMetrics.slotHeight)) }
-        keysWidth =
-            parts.reduce(0) { $0 + $1.1 } + CGFloat(max(0, parts.count - 1)) * SettingsMetrics.slotGap
-        var textWidth = max(0, width - keysWidth - SettingsMetrics.shortcutLineGap)
+        // Fixed columns at the right, the same on every row so nothing moves: ↺ (shown on a changed row), Key 1, Key 2. A row with a viewer's
+        // command has a second line of keys for the viewer, "App" and "Viewer" before the two lines, and ↺ for both.
+        let gap = SettingsMetrics.slotGap
+        let line = SettingsMetrics.slotHeight
+        let key = ShortcutSlotView.width
+        let restoreX = width - 2 * key - 2 * gap - RestoreDefaultButton.size
+        var lines: [[NSView]] = [command.fixed ? fixedKeys : slots]
+        if viewerCommand != nil { lines.append(viewerSlots) }
+        let captionWidth = [appCaption, viewerCaption].compactMap { $0?.naturalWidth }.max().map(ceil) ?? 0
+        let keysLeft = restoreX - (captionWidth > 0 ? captionWidth + gap : 0)
+        let keysHeight = CGFloat(lines.count) * line + CGFloat(lines.count - 1) * gap
+        var textWidth = max(0, keysLeft - SettingsMetrics.shortcutLineGap)
         // A tag key's picker comes after its label, as wide as every other's where the keys leave room.
         var pickerSize = NSSize.zero
         if let tagPicker {
@@ -412,30 +462,43 @@ final class ShortcutRowView: ThemedView {
         }
         let labelHeight = labelText.height(forWidth: textWidth)
         let hintHeight = hintText?.height(forWidth: textWidth) ?? 0
-        let keysHeight = parts.map(\.2).max() ?? 0
-        let lineHeight = max(
+        let rowHeight = max(
             SettingsMetrics.shortcutLineMinHeight, labelHeight + hintHeight, keysHeight, pickerSize.height)
         let top = border + padding
+        let keysTop = top + ((rowHeight - keysHeight) / 2).rounded()
         tagPicker?.frame = NSRect(
-            x: textWidth + SettingsMetrics.shortcutLineGap, y: top + ((lineHeight - pickerSize.height) / 2).rounded(),
+            x: textWidth + SettingsMetrics.shortcutLineGap, y: top + ((rowHeight - pickerSize.height) / 2).rounded(),
             width: pickerSize.width, height: pickerSize.height)
-        let textTop = top + ((lineHeight - labelHeight - hintHeight) / 2).rounded()
+        let textTop = top + ((rowHeight - labelHeight - hintHeight) / 2).rounded()
         labelText.frame = NSRect(x: 0, y: textTop, width: min(textWidth, labelText.naturalWidth), height: labelHeight)
         hintText?.frame = NSRect(x: 0, y: textTop + labelHeight, width: textWidth, height: hintHeight)
-        var x = width - keysWidth
-        for (view, partWidth, partHeight) in parts {
-            view.frame = NSRect(
-                x: x, y: top + ((lineHeight - partHeight) / 2).rounded(), width: partWidth, height: partHeight)
-            x += partWidth + SettingsMetrics.slotGap
+        // ↺ in the middle of the keys, one for both lines.
+        let restoreSize = RestoreDefaultButton.size
+        restoreButton.frame = NSRect(
+            x: restoreX, y: keysTop + ((keysHeight - restoreSize) / 2).rounded(), width: restoreSize,
+            height: restoreSize)
+        for (index, views) in lines.enumerated() {
+            let lineTop = keysTop + CGFloat(index) * (line + gap)
+            for (place, view) in views.prefix(ShortcutCommands.perCommand).enumerated() {
+                view.frame = NSRect(
+                    x: width - CGFloat(2 - place) * key - CGFloat(1 - place) * gap, y: lineTop, width: key,
+                    height: line)
+            }
+            if let caption = index == 0 ? appCaption : viewerCaption {
+                let height = caption.height(forWidth: captionWidth)
+                caption.frame = NSRect(
+                    x: restoreX - gap - captionWidth, y: lineTop + ((line - height) / 2).rounded(),
+                    width: captionWidth, height: height)
+            }
         }
         for (index, clear) in clearButtons.enumerated() {
-            let slot = slots[index].frame
+            let slot = allSlots[index].frame
             let size = CGFloat(ClearButton.size)
             clear.frame = NSRect(
                 x: slot.maxX + SettingsMetrics.slotClearOffset - size, y: slot.minY - SettingsMetrics.slotClearOffset,
                 width: size, height: size)
         }
-        var height = top + lineHeight
+        var height = top + rowHeight
         if let noteText {
             height += SettingsMetrics.noteMarginTop
             var actionsWidth: CGFloat = 0
@@ -449,20 +512,20 @@ final class ShortcutRowView: ThemedView {
             let textWidth = min(textRoom, noteText.naturalWidth)
             let textHeight = noteText.height(forWidth: textWidth)
             let buttonHeight = CGFloat(DesignTokens.controlHeights.small)
-            let rowHeight = max(textHeight, buttons.isEmpty ? 0 : buttonHeight)
+            let noteHeight = max(textHeight, buttons.isEmpty ? 0 : buttonHeight)
             var x = width - actionsWidth
             for button in buttons {
                 button.frame = NSRect(
-                    x: x, y: height + ((rowHeight - buttonHeight) / 2).rounded(), width: button.smallWidth,
+                    x: x, y: height + ((noteHeight - buttonHeight) / 2).rounded(), width: button.smallWidth,
                     height: buttonHeight)
                 x += button.smallWidth + SettingsMetrics.noteButtonGap
             }
             let textRight = width - (actionsWidth > 0 ? actionsWidth + SettingsMetrics.noteGap : 0)
             // Centred on the buttons, unrounded (15.4 on 22 is 3.3 down).
             noteText.frame = NSRect(
-                x: textRight - textWidth, y: height + (rowHeight - textHeight) / 2, width: textWidth,
+                x: textRight - textWidth, y: height + (noteHeight - textHeight) / 2, width: textWidth,
                 height: textHeight)
-            height += rowHeight
+            height += noteHeight
         }
         return height + padding
     }
@@ -500,14 +563,14 @@ final class ShortcutRowView: ThemedView {
             return view.bounds.contains(view.convert(point, from: nil))
         }
         hovered = contains(self)
-        for slot in slots { slot.isHovering = hovered && contains(slot) }
+        for slot in allSlots { slot.isHovering = hovered && contains(slot) }
     }
 
     /// Leaves the row: another row has the pointer.
     func unhover() {
         guard hovered else { return }
         hovered = false
-        for slot in slots { slot.isHovering = false }
+        for slot in allSlots { slot.isHovering = false }
     }
 }
 
@@ -526,13 +589,6 @@ final class ShortcutFixedKey: TextControl {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    var preferredWidth: CGFloat {
-        max(
-            SettingsMetrics.slotMinWidth,
-            SettingsGlyph.textWidth(stringValue, Self.font) + 2 * SettingsMetrics.slotPadding
-                + 2 * SettingsMetrics.slotBorder)
-    }
 
     override func applyTheme(_ theme: Theme) {
         super.applyTheme(theme)
@@ -604,6 +660,88 @@ final class ShortcutGroupView: ThemedView, SettingsBlock {
     }
 }
 
+/// The button beside the shortcuts' search that searches by keys instead of words: pressed, it takes the keys pressed
+/// next, before the menu or the window sees them, and the list shows the command that has them, or with modifiers
+/// alone every key with just those. Esc, the button again, or the keyboard going elsewhere stops it.
+final class KeySearchButton: NSButton {
+    /// Told what to do; set by the tab.
+    weak var owner: ShortcutSettingsView?
+    /// Taking the keys pressed.
+    private(set) var isListening = false
+
+    init() {
+        super.init(frame: .zero)
+        let image = NSImage(
+            systemSymbolName: "keyboard", accessibilityDescription: ShortcutSettingsText.keySearchButton)
+        self.image = image
+        imagePosition = .imageOnly
+        title = ""
+        bezelStyle = .accessoryBarAction
+        setButtonType(.pushOnPushOff)
+        toolTip = ShortcutSettingsText.keySearchButton
+        setAccessibilityLabel(ShortcutSettingsText.keySearchButton)
+        setAccessibilityIdentifier("settings.shortcuts.keySearch")
+        target = self
+        action = #selector(pressed(_:))
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override var acceptsFirstResponder: Bool { true }
+
+    func setListening(_ listening: Bool) {
+        isListening = listening
+        state = listening ? .on : .off
+    }
+
+    @objc private func pressed(_ sender: Any?) {
+        // The button's own push turned it on or off; the page says which it is.
+        state = isListening ? .on : .off
+        owner?.keySearchPressed()
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard isListening, window?.firstResponder === self else { return super.performKeyEquivalent(with: event) }
+        return keyPressed(event)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if isListening, keyPressed(event) { return }
+        super.keyDown(with: event)
+    }
+
+    override func flagsChanged(with event: NSEvent) {
+        guard isListening else { return super.flagsChanged(with: event) }
+        let flags = event.modifierFlags
+        owner?.keySearchModifiers(
+            control: flags.contains(.control), option: flags.contains(.option), shift: flags.contains(.shift),
+            command: flags.contains(.command))
+    }
+
+    override func resignFirstResponder() -> Bool {
+        if isListening { owner?.keySearchLeft() }
+        return true
+    }
+
+    /// A key while listening: false only for a plain Tab, which moves on as in any control.
+    private func keyPressed(_ event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if event.keyCode == 48, modifiers.isEmpty { return false }
+        if event.isARepeat { return true }
+        if event.keyCode == 53, modifiers.isEmpty {
+            owner?.endKeySearch()
+            return true
+        }
+        // ⌘⇧= is ⌘+, as the recorder takes it.
+        if let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)).map(
+            Shortcuts.plusForShiftEquals)
+        {
+            owner?.keySearchPressed(pressed)
+        }
+        return true
+    }
+}
+
 /// Settings › Shortcuts: every command with its keys. Click a key and press the new one; Esc cancels and ⌫ removes the
 /// key. Each change is saved as it is made.
 final class ShortcutSettingsView: ThemedView, SettingsBlock {
@@ -616,6 +754,9 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     /// Spotlight has answered: before, no tag is said to be not in use.
     private(set) var tagsInUseKnown = false
     let searchField: ThemedSearchField
+    let keySearchButton = KeySearchButton()
+    /// The keys pressed since the last time every key was let go: modifiers let go after them don't search again.
+    private var keysHeld = false
     private let intro: ThemedText
     private var empty: ThemedText?
     private(set) var groups: [ShortcutGroupView] = []
@@ -659,6 +800,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         searchField.setAccessibilityIdentifier("settings.shortcuts.search")
         searchField.input.setAccessibilityLabel("Search shortcuts")
         searchField.onChange = { [weak self] text in self?.search(text) }
+        keySearchButton.owner = self
         intro.setAccessibilityIdentifier("settings.shortcuts.intro")
         restoreAllButton.setAccessibilityLabel("Restore Default Shortcuts")
         restoreAllButton.target = self
@@ -695,7 +837,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         shownCommands = found.flatMap { $0.commands.map(\.id) }
         if found.isEmpty {
             let text = ThemedText(
-                ShortcutSettingsText.noMatch(model.query),
+                model.keyQuery.map(ShortcutSettingsText.noMatch) ?? ShortcutSettingsText.noMatch(model.query),
                 style: SettingsStyle.style(DesignTokens.typeScale.callout) { $0.palette.textSecondary }, wrapping: true)
             text.setAccessibilityIdentifier("settings.shortcuts.empty")
             addSubview(text)
@@ -711,10 +853,6 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         for group in groups {
             for row in group.rows {
                 row.update(model: model)
-                if let label = TagKeys.viewerLabel(of: row.command.id, in: tagKeys) {
-                    showSlotTag(on: row, label: label)
-                    continue
-                }
                 guard let picker = row.tagPicker else { continue }
                 let tag = TagKeys.tag(of: row.command.id, in: tagKeys)
                 picker.update(choices: choices, tag: tag)
@@ -737,10 +875,11 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
 
     var rows: [ShortcutRowView] { groups.flatMap(\.rows) }
 
-    func row(_ id: ShortcutCommandID) -> ShortcutRowView? { rows.first { $0.command.id == id } }
+    /// The row of `id`: its own, or for a key of the viewer's the row of the command it is shown with.
+    func row(_ id: ShortcutCommandID) -> ShortcutRowView? { rows.first { $0.shows(id) } }
 
     func slotView(_ slot: ShortcutSlot) -> ShortcutSlotView? {
-        row(slot.id)?.slots.first { $0.slot == slot }
+        row(slot.id)?.allSlots.first { $0.slot == slot }
     }
 
     /// The keys, the Return key setting or the tag keys' tags changed elsewhere.
@@ -767,23 +906,6 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
 
     private static func tagNames(_ tags: TagKeyTags) -> [ShortcutCommandID: String] {
         TagKeys.names(tags)
-    }
-
-    /// A viewer's row of a tag key: its slot's tag in its label, and under it "Not in use" as under the slot's own
-    /// row; with no tag, dimmed, and where to choose one.
-    private func showSlotTag(on row: ShortcutRowView, label: String) {
-        let id = row.command.id
-        let tag = TagKeys.tag(of: id, in: tagKeys)
-        row.showSlotTag(label: label, dimmed: tag == nil)
-        let hint: String?
-        if tag == nil, let slot = TagKeys.slotCommand(of: id) {
-            hint = ShortcutSettingsText.viewerNoTag(slot)
-        } else if let tag, tagsInUseKnown, !TagKeyChoices.isInUse(tag, inUse: tagsInUse) {
-            hint = ShortcutSettingsText.tagNotInUse
-        } else {
-            hint = ShortcutSettingsText.hint(id, returnRenamesIn: returnRenamesIn)
-        }
-        row.setHint(hint)
     }
 
     // MARK: What the rows ask
@@ -832,7 +954,15 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         for row in rows where row !== entered { row.unhover() }
     }
 
-    func resetCommand(_ id: ShortcutCommandID) { save(model.reset(id)) }
+    /// Restore Default: the row's keys, and its keys in the viewer.
+    func resetCommand(_ id: ShortcutCommandID) {
+        guard let viewer = TagKeys.viewerCommand(of: id) else { return save(model.reset(id)) }
+        _ = model.reset(id)
+        let note = model.note
+        let saved = model.reset(viewer)
+        if model.note == nil { model.note = note }
+        save(saved)
+    }
 
     func reassign(_ slot: ShortcutSlot, _ shortcut: String) { save(model.give(slot, shortcut)) }
 
@@ -846,8 +976,72 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     // MARK: Search
 
     private func search(_ text: String) {
+        // Typing, or clearing the field, leaves a search by keys.
+        if model.keyQuery != nil || keySearchButton.isListening {
+            model.keyQuery = nil
+            keySearchButton.setListening(false)
+            searchField.placeholder = ShortcutSettingsText.searchPlaceholder
+            searchField.input.isEditable = true
+        }
         model.query = text
         rebuild()
+    }
+
+    // MARK: Search by keys
+
+    /// The keyboard button: starts taking keys, or stops and goes back to the words searched before.
+    func keySearchPressed() {
+        if keySearchButton.isListening {
+            endKeySearch()
+        } else {
+            keySearchButton.setListening(true)
+            keysHeld = false
+            searchField.placeholder = ShortcutSettingsText.keySearchPlaceholder
+            searchField.input.isEditable = false
+            if model.keyQuery == nil { searchField.text = "" }
+            window?.makeFirstResponder(keySearchButton)
+        }
+    }
+
+    /// A key pressed while the button listens: the list shows what has it.
+    func keySearchPressed(_ shortcut: String) {
+        keysHeld = true
+        showKeySearch(.shortcut(shortcut))
+    }
+
+    /// Modifiers held while the button listens, before any key: the list shows every key with just those.
+    func keySearchModifiers(control: Bool, option: Bool, shift: Bool, command: Bool) {
+        guard control || option || shift || command else {
+            keysHeld = false
+            return
+        }
+        guard !keysHeld else { return }
+        showKeySearch(.modifiers(control: control, option: option, shift: shift, command: command))
+    }
+
+    private func showKeySearch(_ keys: ShortcutKeyQuery) {
+        guard keys != model.keyQuery else { return }
+        model.keyQuery = keys
+        searchField.text = keys.label
+        rebuild()
+    }
+
+    /// The keyboard went elsewhere: the keys found stay in the field, which takes typing again.
+    func keySearchLeft() {
+        keySearchButton.setListening(false)
+        searchField.placeholder = ShortcutSettingsText.searchPlaceholder
+        searchField.input.isEditable = true
+    }
+
+    /// Esc or the button: back to every command, or the words searched before.
+    func endKeySearch() {
+        keySearchButton.setListening(false)
+        searchField.placeholder = ShortcutSettingsText.searchPlaceholder
+        searchField.input.isEditable = true
+        let wasSearching = model.keyQuery != nil
+        model.keyQuery = nil
+        searchField.text = model.query
+        if wasSearching { rebuild() }
     }
 
     /// Types into the search field, as typing does.

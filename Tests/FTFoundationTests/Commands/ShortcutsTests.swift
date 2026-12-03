@@ -544,6 +544,39 @@ struct ShortcutsTests {
     // There is no zoom of the whole window. ⌘+, ⌘- and ⌘0 change the size of the icons or the columns, or zoom a file a
     // pane shows; ⌘+ is pressed
     // as ⌘= on most keyboards, which is its other key.
+    // Settings → Shortcuts searched by keys pressed: a whole shortcut finds the command that has it, however it is
+    // written; modifiers alone find every key with just those; a key no command has says so.
+    @Test func settingsFindsTheCommandThatHasTheKeysPressed() {
+        var model = ShortcutSettingsModel(overrides: ["tagKey1": ["Alt+1"]])
+        model.query = "nothing like this"
+        model.keyQuery = .shortcut("Cmd+Shift+H")
+        #expect(model.groups.map { $0.commands.map(\.id) } == [[.goHomeRootTree]])
+        #expect(ShortcutKeyQuery.shortcut("Shift+Cmd+H").matches("Cmd+Shift+H"))
+        model.keyQuery = .shortcut("Option+1")
+        #expect(model.groups.map { $0.commands.map(\.id) } == [[.tagKey1]])
+        model.keyQuery = .modifiers(control: false, option: true, shift: false, command: false)
+        let withOption = model.groups.flatMap { $0.commands.map(\.id) }
+        #expect(withOption.contains(.tagKey1))
+        #expect(!withOption.contains(.goHomeRootTree))
+        for id in withOption {
+            #expect(
+                model.shortcuts(id).contains { ShortcutKeyQuery.modifiers(of: $0) == model.keyQuery }, "\(id)")
+        }
+        #expect(model.keyQuery?.label == "⌥")
+        #expect(ShortcutKeyQuery.modifiers(control: true, option: false, shift: true, command: true).label == "⌃⇧⌘")
+        model.keyQuery = .shortcut("Option+9")
+        #expect(model.groups.isEmpty)
+        #expect(ShortcutSettingsText.noMatch(.shortcut("Option+9")) == "No command has ⌥9.")
+        #expect(
+            ShortcutSettingsText.noMatch(.modifiers(control: true, option: true, shift: true, command: true))
+                == "No command has a key with ⌃⌥⇧⌘.")
+        // Back to the words searched before.
+        model.keyQuery = nil
+        #expect(model.groups.isEmpty)
+        model.query = ""
+        #expect(!model.groups.isEmpty)
+    }
+
     @Test func zoomHasNoCommandsAndItsKeysSizeTheView() {
         #expect(ShortcutCommandID(rawValue: "zoomIn") == nil)
         #expect(ShortcutCommandID(rawValue: "zoomOut") == nil)

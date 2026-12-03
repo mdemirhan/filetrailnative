@@ -133,6 +133,7 @@
     "accent swatch": {"swift": "settings.accent", "labelled": true},
     "settings switch": {"swift": "settings.switch", "labelled": true},
     "shortcut search field": {"swift": "settings.shortcuts.search"},
+    "shortcut key search": {"swift": "settings.shortcuts.keySearch"},
     "shortcut row label": {"swift": "settings.shortcuts.label"},
     "shortcut key": {"swift": "settings.shortcuts.key"},
     "shortcut note": {"swift": "settings.shortcuts.note"},

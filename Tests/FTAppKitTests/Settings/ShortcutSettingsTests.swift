@@ -39,7 +39,12 @@ import Testing
                 "Navigation", "Windows, Tabs and Panes", "Files", "Tags", "Search", "View", "Viewer",
                 "Standard Shortcuts",
             ])
-        #expect(view.rows.count == ShortcutCommands.all.count)
+        // Every command has a row, but the viewer's keys of the tag keys and Remove All Tags, which are on theirs.
+        #expect(
+            view.rows.count == ShortcutCommands.all.filter { !TagKeys.isShownOnItsCommandsRow($0.id) }.count)
+        #expect(
+            view.rows.flatMap { [$0.command.id] + ($0.viewerCommand.map { [$0.id] } ?? []) }.count
+                == ShortcutCommands.all.count)
         #expect(texts("settings.shortcuts.intro", in: view) == [ShortcutSettingsText.intro])
         let standard = try #require(view.groups.last)
         #expect(
@@ -49,7 +54,7 @@ import Testing
         #expect(views("settings.shortcuts.fixedKey", in: standard).count > 0)
         // A command with one key has a second, empty place; the keys are written ⌃⌥⇧⌘ then the key.
         let newFolder = try #require(view.row(.newFolder))
-        #expect(newFolder.slots.map(\.stringValue) == ["⇧⌘N", "+"])
+        #expect(newFolder.slots.map(\.stringValue) == ["⇧⌘N", "Key 2"])
         #expect(newFolder.slots[1].accessibilityLabel() == "Add an alternate shortcut for New Folder")
         #expect(newFolder.slots.allSatisfy { $0.frame.width >= 52 && $0.frame.height == 20 })
         #expect(view.row(.renameSelection)?.hintText?.stringValue == "Return renames too: Settings → Files.")
@@ -93,7 +98,7 @@ import Testing
         // Esc is the answer, and doesn't reach the window: recording ends with nothing saved.
         #expect(press(Kit.key(Kit.escape.0, code: Kit.escape.1, window: controller.window), in: controller))
         #expect(!place.isRecording)
-        #expect(place.stringValue == "+")
+        #expect(place.stringValue == "Key 2")
         // Clicking it again while recording stops recording.
         place.perform()
         place.perform()
@@ -135,7 +140,7 @@ import Testing
         let viewer = try slot(.viewFile, 1, in: view)
         controller.window?.makeFirstResponder(viewer)
         viewer.keyDown(with: Kit.key(Kit.backspace.0, code: Kit.backspace.1, window: controller.window))
-        #expect(try slot(.viewFile, 1, in: view).stringValue == "+")
+        #expect(try slot(.viewFile, 1, in: view).stringValue == "Key 2")
         try slot(.quickLookSelection, 1, in: view).perform()
         press(Kit.key(Kit.space.0, code: Kit.space.1, window: controller.window), in: controller)
         #expect(try slot(.quickLookSelection, 1, in: view).stringValue == "Space")
@@ -145,7 +150,7 @@ import Testing
         #expect(notes(view) == ["Space is already used by Quick Look."])
         Kit.click(view.row(.viewFile)?.reassignButton)
         #expect(try slot(.viewFile, 1, in: view).stringValue == "Space")
-        #expect(try slot(.quickLookSelection, 1, in: view).stringValue == "+")
+        #expect(try slot(.quickLookSelection, 1, in: view).stringValue == "Key 2")
     }
 
     // A key the command has already, in either place, ends the recording with no change and no note.
@@ -158,7 +163,7 @@ import Testing
         press(Kit.letter("n", [.command, .shift], window: controller.window), in: controller)
         #expect(try !slot(.newFolder, 1, in: view).isRecording)
         #expect(notes(view).isEmpty)
-        #expect(try slot(.newFolder, 1, in: view).stringValue == "+")
+        #expect(try slot(.newFolder, 1, in: view).stringValue == "Key 2")
         // And a note a refused key left goes with it.
         let again = try slot(.newFolder, 1, in: view)
         again.perform()
@@ -217,7 +222,7 @@ import Testing
         Kit.layout(controller)
         let row = try #require(view.row(.trashSelection))
         let width = row.frame.width
-        #expect(width == 460)
+        #expect(width == 540)
         #expect(row.arrange(width: width) == 60)
         let note = try #require(row.noteText)
         let reassign = try #require(row.reassignButton)
@@ -234,29 +239,38 @@ import Testing
         #expect(view.row(.trashSelection)?.arrange(width: width) == 32)
     }
 
-    // An empty key place is hidden unless its row is hovered, it records or its focus is visible: a click's focus
-    // doesn't lift it, nor does a key with ⌘; a plain key's does.
-    @Test func aClickedEmptyPlaceHidesOffTheRowUntilAKeyMakesItsFocusVisible() throws {
-        let (controller, _, view) = try make()
-        let window = try #require(controller.window)
-        let place = try slot(.newFolder, 1, in: view)
-        window.makeFirstResponder(place)
-        place.perform()
-        #expect(!place.focusIsVisible)
-        press(Kit.letter("d", .command, window: window), in: controller)
-        #expect(notes(view) == ["⌘D is already used by Duplicate."])
-        #expect(window.firstResponder === place)
-        #expect(!place.isRecording)
-        #expect(!place.focusIsVisible)
-        #expect(!place.rowHovered)
-        #expect(!place.isShown)
-        place.rowHovered = true
-        #expect(place.isShown)
-        place.rowHovered = false
-        #expect(!place.isShown)
-        press(Kit.letter("n", window: window), in: controller)
-        #expect(place.focusIsVisible)
-        #expect(place.isShown)
+    // Every row has the same fixed columns, so nothing moves: ↺ (only on a changed row), Key 1 and Key 2, each key as
+    // wide on every row. An empty key is named; an empty Key 2 is fainter. A click on an empty Key 2 of a command
+    // with no key records Key 1, where its key goes.
+    @Test func everyRowHasKeyOneAndKeyTwoInFixedColumns() throws {
+        let preferences = AppPreferences.defaults(theme: .light).with {
+            $0.shortcutOverrides = ["openLocationSheet": ["Cmd+K", "Ctrl+Option+Shift+Cmd+Space"]]
+        }
+        let (controller, _, view) = try make(preferences)
+        Kit.layout(controller)
+        let rows = try [.goBack, .goHomeRootTree, .goDocuments, .openLocationSheet].map {
+            try #require(view.row($0))
+        }
+        #expect(
+            rows.map { $0.slots.map(\.stringValue) } == [
+                ["⌘[", "⌘←"], ["⇧⌘H", "Key 2"], ["Key 1", "Key 2"], ["⌘K", "⌃⌥⇧⌘Space"],
+            ])
+        for index in 0..<2 {
+            #expect(Set(rows.map { $0.slots[index].frame.minX }).count == 1)
+            #expect(rows.allSatisfy { $0.slots[index].frame.width == ShortcutSlotView.width })
+        }
+        #expect(rows.map(\.restoreButton.isHidden) == [true, true, true, false])
+        let restore = rows[3].restoreButton
+        #expect(restore.toolTip == "Restore Default")
+        #expect(restore.frame.maxX < rows[3].slots[0].frame.minX)
+        let emptyKey1 = rows[2].slots[0].textColor?.alphaComponent ?? 0
+        let emptyKey2 = rows[2].slots[1].textColor?.alphaComponent ?? 0
+        #expect(emptyKey2 < emptyKey1)
+        // A click on Documents' Key 2 records its Key 1.
+        rows[2].slots[1].perform()
+        #expect(view.model.recording == ShortcutSlot(id: .goDocuments, index: 0))
+        #expect(try slot(.goDocuments, 0, in: view).stringValue == "Press keys…")
+        #expect(controller.window?.firstResponder === (try slot(.goDocuments, 0, in: view)))
     }
 
     // The conflict's "+" and the key's badge under the pointer, left where it clicked: the slot under it is filled
@@ -384,11 +398,11 @@ import Testing
         let main = try slot(.newFolder, 0, in: view)
         controller.window?.makeFirstResponder(main)
         main.keyDown(with: Kit.key(Kit.backspace.0, code: Kit.backspace.1, window: controller.window))
-        #expect(view.row(.newFolder)?.slots.map(\.stringValue) == ["⌥⌘J", "+"])
+        #expect(view.row(.newFolder)?.slots.map(\.stringValue) == ["⌥⌘J", "Key 2"])
         let row = try #require(view.row(.newFolder))
         #expect(row.clearButtons.first?.accessibilityLabel() == "Remove ⌥⌘J from New Folder")
         row.clearButtons.first?.perform()
-        #expect(view.row(.newFolder)?.slots.map(\.stringValue) == ["+"])
+        #expect(view.row(.newFolder)?.slots.map(\.stringValue) == ["Key 1", "Key 2"])
         // ⌫ while recording an empty place cancels.
         let empty = try slot(.newFolder, 0, in: view)
         empty.perform()
@@ -472,6 +486,57 @@ import Testing
         )
         _ = controller
     }
+
+    // The button beside the search takes the keys pressed next: a shortcut finds what has it, or says none does;
+    // modifiers alone find every key with just those, and letting go after a key keeps what it found. Esc goes back
+    // to the words searched, and typing leaves the keys for words.
+    @Test func searchesByTheKeysPressed() throws {
+        let (controller, _, view) = try make()
+        let window = try #require(controller.window)
+        let button = view.keySearchButton
+        #expect(button.accessibilityLabel() == "Search by Keys")
+        view.setQuery("home")
+        button.performClick(nil)
+        #expect(button.isListening && button.state == .on && window.firstResponder === button)
+        #expect(view.searchField.placeholder == "Press keys…" && !view.searchField.input.isEditable)
+        #expect(press(Kit.letter("h", [.command, .shift], window: window), in: controller))
+        #expect(view.searchField.text == "⇧⌘H")
+        #expect(texts("settings.shortcuts.label", in: view) == ["Home"])
+        // Letting go of the modifiers doesn't search again; holding them before a key does.
+        view.keySearchModifiers(control: false, option: false, shift: false, command: true)
+        #expect(view.searchField.text == "⇧⌘H")
+        view.keySearchModifiers(control: false, option: false, shift: false, command: false)
+        view.keySearchModifiers(control: true, option: false, shift: false, command: false)
+        #expect(view.searchField.text == "⌃")
+        #expect(texts("settings.shortcuts.label", in: view).contains("Move Half a Page Down"))
+        #expect(!texts("settings.shortcuts.label", in: view).contains("Home"))
+        #expect(press(Kit.letter("j", [.command, .option], window: window), in: controller))
+        #expect(texts("settings.shortcuts.empty", in: view) == ["No command has ⌥⌘J."])
+        // Esc: back to the words searched before, and the window isn't closed.
+        let closed = Flag()
+        let observer = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: window, queue: nil
+        ) { _ in closed.isSet = true }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        _ = press(Kit.key(Kit.escape.0, code: Kit.escape.1, window: window), in: controller)
+        #expect(!button.isListening && button.state == .off && !closed.isSet)
+        #expect(view.searchField.text == "home" && view.searchField.input.isEditable)
+        #expect(texts("settings.shortcuts.label", in: view) == ["Home"])
+        // Keys found stay when the keyboard goes elsewhere; typing then searches words.
+        button.performClick(nil)
+        _ = press(Kit.letter("k", .command, window: window), in: controller)
+        window.makeFirstResponder(nil)
+        #expect(!button.isListening && view.searchField.text == "⌘K" && view.searchField.input.isEditable)
+        #expect(texts("settings.shortcuts.label", in: view) == ["Go to Folder"])
+        view.setQuery("trash")
+        #expect(view.model.keyQuery == nil)
+        #expect(texts("settings.shortcuts.label", in: view).contains("Move to Trash"))
+    }
+}
+
+/// Set from a notification's block.
+private final class Flag: @unchecked Sendable {
+    var isSet = false
 }
 
 extension NSEvent {

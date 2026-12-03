@@ -30,6 +30,18 @@ public enum TagKeys {
         .viewerTagKey1, .viewerTagKey2, .viewerTagKey3, .viewerTagKey4, .viewerTagKey5,
     ]
 
+    /// The key a command has in the viewer, which Settings → Shortcuts shows on the command's own row under Tags: each
+    /// tag key's and Remove All Tags'. Nil for any other command.
+    public static func viewerCommand(of command: ShortcutCommandID) -> ShortcutCommandID? {
+        if command == .removeAllTags { return .viewerRemoveAllTags }
+        return slot(of: command).map { viewerCommands[$0] }
+    }
+
+    /// The viewer's keys shown on another command's row (`viewerCommand`), and not as rows of their own.
+    public static func isShownOnItsCommandsRow(_ command: ShortcutCommandID) -> Bool {
+        command == .viewerRemoveAllTags || viewerSlot(of: command) != nil
+    }
+
     /// Which tag key a command is, from 0; nil for any other command, the viewer's rows too.
     public static func slot(of command: ShortcutCommandID) -> Int? {
         slotCommands.firstIndex(of: command)
@@ -59,14 +71,6 @@ public enum TagKeys {
             if let tag = tag(of: command, in: tags) { names[command] = tag.name }
         }
         return names
-    }
-
-    /// How Settings → Shortcuts labels a viewer's row of a tag key: by its slot's tag, "Tag Key 1 (Green) in Viewer",
-    /// or as the table does while the slot has none. Nil for any other command.
-    public static func viewerLabel(of command: ShortcutCommandID, in tags: TagKeyTags) -> String? {
-        guard let index = viewerSlot(of: command) else { return nil }
-        guard let tag = tag(of: command, in: tags) else { return ShortcutCommands.definition(command).label }
-        return "Tag Key \(index + 1) (\(tag.name)) in Viewer"
     }
 
     /// How the command palette names a tag key that has a tag.

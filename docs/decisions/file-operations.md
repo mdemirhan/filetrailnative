@@ -328,13 +328,16 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   Replaced: nine tag keys, Tag Key 1 to 9 (2026-11-29 to 2026-11-30).
   - **Every tag key is empty at first**, no tag and no key, as Finder has no tag keys (the owner, 2026-11-29).
   - **They are set in Settings → Shortcuts → Tags only** (the owner, 2026-11-29: setting them from the main window is unexpected): each row a tag picker and the usual key recorder, and a note over them.
+    Tags… and Remove All Tags are rows of that group too, before the tag keys (the owner, 2026-12-03: what tags items is found in one place); the command palette lists them under Tags with the tag keys.
+    Replaced: both under Files, as the File menu has them.
     The picker lists the tags Spotlight knows on this Mac and the seven colors, as Tags… lists them.
     Tags… and the filter bar's Tags show each tag's key on its row, and no line about Settings (the owner, 2026-11-29: help text there made the menus large and odd).
   - **A key needs ⌥, ⌃ or ⌘** (`ShortcutCommandDefinition.optionIsEnough`): a letter or a digit on its own is refused while recording, saying why, as typing it filters the list.
     ⌥ and a letter is enough for a tag key, where every other command needs ⌘ or ⌃: nothing types ⌥ and a letter into the list, and only the viewer's ⌥← and ⌥→ had ⌥ without ⌘.
-  - **Each tag key has a row of the viewer's too, with a key of its own** (the owner, 2026-11-30): under Viewer in Settings → Shortcuts, Tag Key 1 in Viewer to Tag Key 5 in Viewer, and Remove All Tags in Viewer, each a command of the table, so culling in the viewer can be a letter a picture.
-    - The tag is the slot's, chosen only under Tags: the viewer's row names it, "Tag Key 1 (Green) in Viewer", and has no picker, so the two never disagree.
-      A slot with no tag dims its viewer's row, which says where to choose one; a tag no item has says "Not in use" there as on the slot's row.
+  - **Each tag key has a key of the viewer's too** (the owner, 2026-11-30): Tag Key 1 in Viewer to Tag Key 5 in Viewer, and Remove All Tags in Viewer, each a command of the table, so culling in the viewer can be a letter a picture.
+    - **They are on their command's row under Tags, as a second line of keys** (the owner, 2026-12-03: with the app's keys under Tags and the viewer's under Viewer, a tag key given only a viewer key looked as if the app had none): "App" before the row's keys and "Viewer" before the viewer's, in the page's fixed columns of keys ([windows-and-panes.md](windows-and-panes.md), "Settings → Shortcuts has fixed columns"); one ↺ restores both.
+      The tag is the slot's, chosen once by the row's picker, so the two keys never disagree.
+      Replaced: rows of their own under Viewer, "Tag Key 1 (Green) in Viewer", dimmed while the slot had no tag (2026-11-30 to 2026-12-03).
     - Its keys are the Viewer group's: a letter or a digit on its own, with ⇧ or not, which is the viewer's only while it has the keyboard, so the list still filters by it, or a key with ⌘, ⌥ or ⌃.
       A letter the viewer uses already (Z, J, H, E, I, C, F, R, ⇧R) is another command's, named, and moved only on Reassign; what the Tags rows refuse beyond a letter (Space, the arrows ↑ and ↓, Return, macOS's and the fixed keys) the viewer's rows refuse too.
       Text being edited in the viewer and the find bar type the letter.

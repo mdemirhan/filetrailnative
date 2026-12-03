@@ -34,15 +34,53 @@ public enum ShortcutRowNote: Equatable, Sendable {
     }
 }
 
+/// Keys pressed to search Settings › Shortcuts by: a whole shortcut, which finds the command that has it, or modifiers
+/// alone, which find every key with just those modifiers.
+public enum ShortcutKeyQuery: Equatable, Sendable {
+    case shortcut(String)
+    case modifiers(control: Bool, option: Bool, shift: Bool, command: Bool)
+
+    /// Whether `shortcut`, as the table writes it, is what was pressed.
+    public func matches(_ shortcut: String) -> Bool {
+        let written = Shortcuts.normalize(shortcut) ?? shortcut
+        switch self {
+        case .shortcut(let pressed): return written == (Shortcuts.normalize(pressed) ?? pressed)
+        case .modifiers:
+            guard let modifiers = Self.modifiers(of: written) else { return false }
+            return modifiers == self
+        }
+    }
+
+    /// Just the modifiers of `shortcut`.
+    public static func modifiers(of shortcut: String) -> ShortcutKeyQuery? {
+        guard let parsed = Shortcuts.parse(shortcut) else { return nil }
+        return .modifiers(control: parsed.ctrl, option: parsed.option, shift: parsed.shift, command: parsed.cmd)
+    }
+
+    /// As the search field shows it: "⌥1", or "⌥⌘" for modifiers alone.
+    public var label: String {
+        switch self {
+        case .shortcut(let shortcut): return ShortcutLabels.format(shortcut)
+        case .modifiers(let control, let option, let shift, let command):
+            return (control ? "⌃" : "") + (option ? "⌥" : "") + (shift ? "⇧" : "") + (command ? "⌘" : "")
+        }
+    }
+}
+
 /// The texts of Settings › Shortcuts.
 public enum ShortcutSettingsText {
-    public static let intro = "Click a shortcut or +, then press the new keys. Esc cancels, and ⌫ removes the shortcut."
+    public static let intro =
+        "Click a key, or Key 1 or Key 2, then press the new keys. Esc cancels, and ⌫ removes the key."
     public static let standardGroupNote =
         "These are the same in every Mac app or shared with text fields, so they can’t be changed."
     public static let tagsGroupNote =
-        "Each tag key puts its tag on the selected items that don’t have it; Remove All Tags takes tags off. A key needs ⌥, ⌃ "
-        + "or ⌘: plain letters start the filter. The tags listed are those in use on this Mac and the seven colors. "
-        + "Under Viewer, each can have a key of its own for the file the viewer shows."
+        "Choose a tag for each tag key, then give it a key for the whole app, a key for the viewer, or both. In the app "
+        + "a key needs ⌥, ⌃ or ⌘, as plain letters start the filter; in the viewer a letter on its own is enough while "
+        + "the viewer has the keyboard. A tag key puts its tag on the items that don’t have it; Remove All Tags takes "
+        + "every tag off. The tags listed are those in use on this Mac and the seven colors."
+    /// Before the keys of a row that has a key of the viewer's too: those that act everywhere, and the viewer's.
+    public static let appKeysCaption = "App"
+    public static let viewerKeysCaption = "Viewer"
     /// The setting under the tag keys, and what it does.
     /// Under a tag key whose tag no item on this Mac has any more: its key still puts it on, in the color it was
     /// chosen in.
@@ -50,12 +88,10 @@ public enum ShortcutSettingsText {
     /// The tag picker's choice of none.
     public static let noTag = "None"
 
-    /// Under a viewer's row of a tag key whose slot has no tag: where it is chosen.
-    public static func viewerNoTag(_ slotCommand: ShortcutCommandID) -> String {
-        "No tag: choose one for \(label(slotCommand)) under Tags."
-    }
-
     public static let searchPlaceholder = "Search commands or keys"
+    /// The search field while it takes the keys pressed (`ShortcutKeyQuery`).
+    public static let keySearchPlaceholder = "Press keys…"
+    public static let keySearchButton = "Search by Keys"
 
     /// And Rename's while Return renames, in the views `returnRenamesIn` names (Settings → Files → Opening Files).
     public static func hint(_ id: ShortcutCommandID, returnRenamesIn views: [OpeningViews] = OpeningViews.allCases)
@@ -72,8 +108,7 @@ public enum ShortcutSettingsText {
         case .duplicatePane: "Opens a copy of this pane beside it, in place of the other pane if there is one."
         case .nextViewerFile, .previousViewerFile: "Text being edited keeps the arrows for its caret."
         case .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerNavigator,
-            .viewerCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft, .viewerTagKey1, .viewerTagKey2,
-            .viewerTagKey3, .viewerTagKey4, .viewerTagKey5, .viewerRemoveAllTags:
+            .viewerCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft:
             "A letter on its own is the viewer’s only while it has the keyboard; the list still filters by it."
         default: nil
         }
@@ -151,6 +186,14 @@ public enum ShortcutSettingsText {
     public static func noMatch(_ query: String) -> String {
         "No command or key matches “\(JSString.trimmed(query))”."
     }
+
+    /// No command has the keys pressed: they are free to give one.
+    public static func noMatch(_ keys: ShortcutKeyQuery) -> String {
+        switch keys {
+        case .shortcut(let shortcut): "No command has \(ShortcutLabels.format(shortcut))."
+        case .modifiers: "No command has a key with \(keys.label)."
+        }
+    }
 }
 
 /// Settings › Shortcuts as it stands: the keys, the place being recorded, the note and the search. Each change returns
@@ -160,6 +203,8 @@ public struct ShortcutSettingsModel: Equatable, Sendable {
     public var recording: ShortcutSlot?
     public var note: ShortcutRowNote?
     public var query = ""
+    /// Keys pressed to search by, in place of `query`.
+    public var keyQuery: ShortcutKeyQuery?
     /// The tag of each tag key that has one, which the search finds it by too.
     public var tagNames: [ShortcutCommandID: String] = [:]
 
@@ -178,23 +223,24 @@ public struct ShortcutSettingsModel: Equatable, Sendable {
 
     public var anyCustomized: Bool { ShortcutCommands.all.contains { isCustomized($0.id) } }
 
-    /// The keys the command has, then one empty place while there is room for another.
-    public func slotCount(_ id: ShortcutCommandID) -> Int {
-        min(shortcuts(id).count + 1, ShortcutCommands.perCommand)
-    }
-
     // MARK: Search
 
-    /// The groups with the commands whose label, group name, keys (as written or as shown) or tag contain the text.
+    /// The groups with the commands whose label, group name, keys (as written or as shown) or tag contain the text, or
+    /// that have the keys pressed (`keyQuery`). A command's key in the viewer (`TagKeys.viewerCommand`) is on its row,
+    /// and found with it.
     public var groups: [(group: ShortcutGroup, commands: [ShortcutCommandDefinition])] {
         let needle = JSString.trimmed(query).lowercased()
         return ShortcutGroup.allCases.compactMap { group in
             let commands = ShortcutCommands.all.filter { command in
-                guard command.group == group else { return false }
+                guard command.group == group, !TagKeys.isShownOnItsCommandsRow(command.id) else { return false }
+                let viewer = TagKeys.viewerCommand(of: command.id)
+                let keys = shortcuts(command.id) + (viewer.map(shortcuts) ?? [])
+                if let keyQuery { return keys.contains(where: keyQuery.matches) }
                 guard !needle.isEmpty else { return true }
                 let texts =
-                    [command.label, group.label] + (tagNames[command.id].map { [$0] } ?? [])
-                    + shortcuts(command.id).flatMap { [$0, ShortcutLabels.format($0)] }
+                    [command.label, group.label] + (viewer.map { [ShortcutCommands.definition($0).label] } ?? [])
+                    + (tagNames[command.id].map { [$0] } ?? [])
+                    + keys.flatMap { [$0, ShortcutLabels.format($0)] }
                 return texts.contains { $0.lowercased().contains(needle) }
             }
             return commands.isEmpty ? nil : (group, commands)
@@ -203,9 +249,10 @@ public struct ShortcutSettingsModel: Equatable, Sendable {
 
     // MARK: Recording
 
-    /// Starts recording on `slot`, or stops with nil; the row's note goes.
+    /// Starts recording on `slot`, or stops with nil; the row's note goes. An empty Key 2 of a command with no key
+    /// records Key 1, where its key goes.
     public mutating func record(_ slot: ShortcutSlot?) {
-        recording = slot
+        recording = slot.map { ShortcutSlot(id: $0.id, index: min($0.index, shortcuts($0.id).count)) }
         note = nil
     }
 

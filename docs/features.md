@@ -246,10 +246,10 @@ How to use each command is in File Trail's built-in Help, which also lists every
 - **Locale-aware names and dates**: names sort naturally according to your language (`file2` before `file10`), macOS document packages (such as Keynote files) appear as single items, and recent dates read naturally ("24 min ago", "Yesterday, 6:03 PM").
 - **Finder tags**: shown as colored dots, by name in the Tags column, in tooltips, and in the Info panel.
   Assign tag colors from the File or right-click menu, or open **Tags…** to apply or remove any named tag on your Mac (with mixed-state dashes across multi-selections).
-- **Tag keys**: assign shortcuts to up to five tags or colors in Settings → Shortcuts → Tags (for example `⌥` plus a key).
+- **Tag keys**: assign shortcuts to up to five tags or colors in Settings → Shortcuts → Tags (for example `⌥` plus a key), where *Tags…* and *Remove All Tags* take their keys too.
   Pressing a tag key adds that tag to any selected item that lacks it (never un-tagging) in one Undo step, across all views and inside the viewer.
   *Remove All Tags* in the File menu clears tags the same way with its own shortcut.
-  Under Settings → Shortcuts → Viewer, each tag key and *Remove All Tags* can also take a viewer-only plain letter key, and *Show Next File After a Tag Key* advances automatically after each press.
+  Each tag key and *Remove All Tags* can also take a viewer-only key on the same row, a plain letter too, and *Show Next File After a Tag Key* advances automatically after each press.
 
 ## In-place viewer
 
@@ -334,6 +334,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
 - **Full keyboard navigation**: `Tab` switches between tree and panes, `⌘↑` goes up a folder, `⌘↓` opens the selection, and `⌃D` / `⌃U` scroll half a page.
 - **Command Palette (`⇧⌘P`)**: lists every command with its menu location, active shortcut, and a short description, ranking recently used commands first.
 - **Two custom shortcuts per command**: assign up to two shortcuts to any command in Settings → Shortcuts, with conflict warnings before reassigning an existing key.
+  Search the page by name, or click the keyboard button and press keys to see which command has them, or that they're free.
   Only core system shortcuts (`⌘C`, `⌘V`, `⌘Z`, `⌘Q`, and the like) stay fixed.
 - **Live searchable Help**: built-in Help reflects every custom shortcut you set and filters as you type.
 

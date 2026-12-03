@@ -244,9 +244,10 @@ final class SettingsView: ThemedView {
         if let page {
             document.addSubview(page)
             page.applyTheme(theme, throughSubviews: true)
-            if let field = page.shortcuts?.searchField {
-                field.applyTheme(theme)
-                accessory.addSubview(field)
+            if let shortcuts = page.shortcuts {
+                shortcuts.searchField.applyTheme(theme)
+                accessory.addSubview(shortcuts.keySearchButton)
+                accessory.addSubview(shortcuts.searchField)
             }
         }
         isScrolled = false
@@ -306,13 +307,17 @@ final class SettingsView: ThemedView {
         let paneWidth = max(0, bounds.width - sidebarWidth)
         header.frame = NSRect(x: sidebarWidth, y: 0, width: paneWidth, height: SettingsMetrics.headerHeight)
         let padding = SettingsMetrics.headerPadding
-        let field = accessory.subviews.first
-        let accessoryWidth: CGFloat = field == nil ? 0 : SettingsMetrics.headerSearchWidth
+        // The shortcuts' search, with the button that searches by keys before it.
+        let field = accessory.subviews.first { $0 is ThemedSearchField }
+        let keys = accessory.subviews.first { $0 is KeySearchButton }
         let fieldHeight = CGFloat(ThemedSearchField.height)
+        let keysWidth = keys == nil ? 0 : fieldHeight + SettingsMetrics.headerSearchButtonGap
+        let accessoryWidth: CGFloat = field == nil ? 0 : SettingsMetrics.headerSearchWidth + keysWidth
         accessory.frame = NSRect(
             x: paneWidth - padding - accessoryWidth, y: ((SettingsMetrics.headerHeight - fieldHeight) / 2).rounded(),
             width: accessoryWidth, height: fieldHeight)
-        field?.frame = accessory.bounds
+        keys?.frame = NSRect(x: 0, y: 0, width: fieldHeight, height: fieldHeight)
+        field?.frame = NSRect(x: keysWidth, y: 0, width: SettingsMetrics.headerSearchWidth, height: fieldHeight)
         let titleWidth = max(
             0, paneWidth - 2 * padding - (field == nil ? 0 : accessoryWidth + SettingsMetrics.headerGap))
         let titleHeight = titleText.height(forWidth: titleWidth)
@@ -343,7 +348,7 @@ final class SettingsView: ThemedView {
         arrangePage()
     }
 
-    /// The page: at most 560 wide, centered in the room the padding and the scroll bar's gutter leave.
+    /// The page: at most 600 wide, centered in the room the padding and the scroll bar's gutter leave.
     func arrangePage() {
         let viewWidth = scroll.contentSize.width
         let room = max(

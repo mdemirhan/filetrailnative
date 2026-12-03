@@ -6,7 +6,7 @@ import FTFoundation
 enum SettingsMetrics {
     // MARK: Window
 
-    static let windowSize = NSSize(width: 720, height: 540)
+    static let windowSize = NSSize(width: 800, height: 600)
     static let windowMinSize = NSSize(width: 680, height: 420)
     static let trafficLights = NSPoint(x: 14, y: 16)
 
@@ -42,6 +42,8 @@ enum SettingsMetrics {
     static let headerGap: CGFloat = 12
     /// The Shortcuts search field beside the title.
     static let headerSearchWidth: CGFloat = 200
+    /// Between the button that searches by keys and the search field.
+    static let headerSearchButtonGap: CGFloat = 6
     /// The window's notice: 8 above and below, 20 each side, 12 between its parts.
     static let noticePaddingVertical: CGFloat = 8
     static let noticePaddingHorizontal: CGFloat = 20
@@ -58,8 +60,8 @@ enum SettingsMetrics {
     static let pagePaddingRight: CGFloat = 12
     static let pagePaddingBottom: CGFloat = 20
     static let pagePaddingLeft: CGFloat = 20
-    /// The page is at most 560 wide, centered.
-    static let pageMaxWidth: CGFloat = 560
+    /// The page is at most 600 wide, centered.
+    static let pageMaxWidth: CGFloat = 600
     /// The room under a section.
     static let sectionGap: CGFloat = 20
     /// A section's header: at least 22 tall, 2 each side and 5 below.
@@ -185,8 +187,8 @@ enum SettingsMetrics {
     static let groupNoteMargin: CGFloat = 8
     /// The gap between a row's keys.
     static let slotGap: CGFloat = 6
-    /// A shortcut key: at least 52 by 20, 8 of padding each side, radius 5, a 1 pt border.
-    static let slotMinWidth: CGFloat = 52
+    /// A shortcut key: 96 by 20 (room for ⌃⌥⇧⌘Space), 8 of padding each side, radius 5, a 1 pt border.
+    static let slotWidth: CGFloat = 96
     static let slotHeight: CGFloat = 20
     static let slotPadding: CGFloat = 8
     static let slotRadius: CGFloat = 5
@@ -194,6 +196,8 @@ enum SettingsMetrics {
     /// The key's hover fill: text at 10%.
     static let slotHoverPercent = 0.10
     static let slotDash: [CGFloat] = [3, 2]
+    /// An empty Key 2's text and border, of an empty Key 1's.
+    static let faintSlotPercent = 0.55
     /// A key's clear button sits on its corner, 6 out.
     static let slotClearOffset: CGFloat = 6
     /// A row's note: 10 between its parts, 6 above it; its buttons 6 apart.

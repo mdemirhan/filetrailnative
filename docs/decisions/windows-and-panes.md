@@ -422,6 +422,18 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
 - **Settings keeps its own row and card layout.**
   Its controls are the system's, but the page layout is not a control, and a dozen layout tests pin its frames, so `SettingsMetrics` keeps its layout constants;
   moving it onto `NSGridView` and `NSStackView` is not worth that.
+- **Settings opens at 800 by 600, its page at most 600 wide** (the owner, 2026-12-03: 720 by 540 was too small, and Shortcuts' rows had little room; 860 by 640, tried the same day, too big).
+  It can be made as small as 680 by 420, and opens at the same size each time.
+  Replaced: 720 by 540, the page at most 560 wide.
+- **Settings → Shortcuts has fixed columns: ↺, Key 1 and Key 2** (the owner, 2026-12-03: a tag key's place for a key showed only under the pointer, and was missed; keys that moved as they were given were hard to scan).
+  Every row has them at the same place, each key as wide as the longest (⌃⌥⇧⌘Space), so nothing moves: an empty key is dashed and named "Key 1" or "Key 2", an empty Key 2 fainter, as most commands have one key or none.
+  A click on an empty Key 2 of a command with no key records Key 1, where its key goes.
+  ↺ is Restore Default, named by its tooltip, shown only on a row whose keys differ from the default; its column stays, so the keys don't move.
+  A row with keys of the viewer's too has a second line of them, "App" and "Viewer" before the lines, and one ↺ for both.
+  Replaced: a key place shown only for the row under the pointer, the keys at the row's end wherever they fell, and a Restore Default button in words.
+- **Settings → Shortcuts can be searched by the keys pressed** (the owner, 2026-12-03).
+  The keyboard button before the search field takes the keys pressed next, before the menu or the window: a shortcut lists the command that has it, or "No command has ⌥9."; modifiers alone, every key with just those.
+  Esc or the button again goes back to the words searched; the keys found stay when the keyboard goes elsewhere, and typing searches words again.
 - **The app's own files are written at most twice a minute** (2026-11-19).
   `app-state.json`, `folder-views.json` and the files beside them share one limit: a deliberate change (a size, a column, a setting, a folder's view saved) is written about 1 s later, and after that no sooner than 30 s after the last write.
   Where the user goes (the folder, the view, the tabs, the window) waits up to 5 minutes.

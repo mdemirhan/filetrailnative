@@ -1,7 +1,7 @@
 import AppKit
 import FTFoundation
 
-/// The Settings window (720 by 540, at least 680 by 420, not full-screenable): a sidebar of sections and the section on
+/// The Settings window (800 by 600, at least 680 by 420, not full-screenable): a sidebar of sections and the section on
 /// screen. Every edit is saved as it is made and reaches the explorer windows; edits made elsewhere are shown here. Esc
 /// closes it, once an open pop-up, the recorder or the search field has had it.
 @MainActor

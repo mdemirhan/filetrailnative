@@ -1,5 +1,5 @@
-// Settings → Shortcuts → Tags: each tag key's tag picker and key, the note over them, "Not in use", the setting under
-// them, Settings opened at them, and each tag key's row under Viewer, which names its slot's tag
+// Settings → Shortcuts → Tags: Tags… and Remove All Tags, each tag key's tag picker and keys, the note over them, "Not in
+// use", Settings opened at them, and each row's second line of keys for the viewer
 import AppKit
 import FTFileSystem
 import FTFoundation
@@ -31,15 +31,18 @@ import Testing
         picker.itemArray.map { $0.isSeparatorItem ? "—" : $0.title }
     }
 
-    // The group: its note, then Tag Key 1 to 5, each with a picker on None and an empty key. The picker lists None,
-    // the tags in use by name, then the seven colors.
+    // The group: its note, Tags… and Remove All Tags, then Tag Key 1 to 5, each with a picker on None and no key. The
+    // picker lists None, the tags in use by name, then the seven colors.
     @Test func theTagsGroupHasFiveTagKeys() async throws {
         let (controller, recorder, view) = try make()
         let tags = try group(view)
         #expect(tags.titleText.stringValue == "Tags")
         #expect(tags.groupNote?.stringValue == ShortcutSettingsText.tagsGroupNote)
-        #expect(tags.rows.map(\.label) == (1...5).map { "Tag Key \($0)" })
-        #expect(tags.rows.allSatisfy { $0.tagPicker?.chosenTag == nil && $0.slots.map(\.stringValue) == ["+"] })
+        #expect(tags.rows.map(\.label) == ["Tags", "Remove All Tags"] + (1...5).map { "Tag Key \($0)" })
+        #expect(view.groups.first { $0.group == .files }?.rows.contains { $0.command.id == .editTags } == false)
+        let keys = tags.rows.filter { $0.tagPicker != nil }
+        #expect(
+            keys.allSatisfy { $0.tagPicker?.chosenTag == nil && $0.slots.map(\.stringValue) == ["Key 1", "Key 2"] })
         #expect(view.rows.filter { $0.tagPicker != nil }.count == 5)
         let first = try picker(.tagKey1, view)
         let colors = FinderTagColor.menuOrder.map(\.systemName)
@@ -52,7 +55,7 @@ import Testing
         #expect(titles(first) == [ShortcutSettingsText.noTag, "—", "Family", "Print", "—"] + colors)
         // The pickers line up after their labels, before the keys.
         Kit.layout(controller)
-        let rows = tags.rows
+        let rows = keys
         #expect(Set(rows.compactMap { $0.tagPicker?.frame.minX }).count == 1)
         #expect(Set(rows.compactMap { $0.tagPicker?.frame.width }) == [TagKeyPicker.width])
         for row in rows {
@@ -74,10 +77,10 @@ import Testing
         #expect(recorder.current.tagKeys["tagKey5"] == TagKeyTag(name: green, color: FinderTagColor.green.rawValue))
         first.choose(nil)
         #expect(recorder.current.tagKeys == ["tagKey5": TagKeyTag(name: green, color: FinderTagColor.green.rawValue)])
-        // The search finds a tag key by its tag, and its row under Viewer.
+        // The search finds a tag key by its tag.
         view.setQuery(green)
-        #expect(view.groups.map(\.group) == [.tags, .viewer])
-        #expect(view.rows.map(\.command.id) == [.tagKey5, .viewerTagKey5])
+        #expect(view.groups.map(\.group) == [.tags])
+        #expect(view.rows.map(\.command.id) == [.tagKey5])
     }
 
     // A tag key takes ⌥ and a letter; a letter on its own is refused, saying why, and recording goes on.
@@ -116,47 +119,62 @@ import Testing
         #expect(view.row(.tagKey1)?.hintText == nil)
     }
 
-    // Under Viewer, each tag key's row names its slot's tag, which only the Tags group chooses: no picker of its own.
-    // A slot with no tag dims its row and says where to choose one; a tag no item has says "Not in use" on both rows.
-    // A tag chosen under Tags shows at once; Remove All Tags in Viewer is a row beside them.
-    @Test func theViewerRowsShowTheirSlotsTags() async throws {
+    // Each tag key, and Remove All Tags, has a second line of keys for the viewer, under its own: "App" and "Viewer"
+    // before them, the keys of both lines in one column, the same on every such row. The Viewer group has no rows of
+    // them. Restore Default restores both lines.
+    @Test func eachRowHasItsViewerKeysOnASecondLine() async throws {
         var preferences = AppPreferences.defaults(theme: .light)
-        let gone = TagKeyTag(name: "Old Project", color: FinderTagColor.purple.rawValue)
-        let green = TagKeyTag(name: FinderTagColor.green.systemName, color: FinderTagColor.green.rawValue)
-        preferences.tagKeys = ["tagKey1": green, "tagKey3": gone]
-        let (controller, _, view) = try make(preferences)
+        preferences.tagKeys = ["tagKey1": TagKeyTag(name: "Green", color: FinderTagColor.green.rawValue)]
+        preferences.shortcutOverrides = ["tagKey1": ["Option+1"], "viewerTagKey1": ["P"], "viewerRemoveAllTags": ["0"]]
+        let (controller, recorder, view) = try make(preferences)
         let viewer = try #require(view.groups.first { $0.group == .viewer })
-        let ids = viewer.rows.map(\.command.id)
-        #expect(Array(ids.suffix(6)) == TagKeys.viewerCommands + [.viewerRemoveAllTags])
-        for id in TagKeys.viewerCommands + [.viewerRemoveAllTags] {
-            #expect(view.row(id)?.tagPicker == nil, "\(id)")
+        #expect(!viewer.rows.contains { TagKeys.isShownOnItsCommandsRow($0.command.id) })
+        let tags = try group(view)
+        for row in tags.rows {
+            let hasViewer = row.command.id == .removeAllTags || row.tagPicker != nil
+            #expect((row.viewerCommand != nil) == hasViewer, "\(row.label)")
+            #expect(
+                (row.appCaption?.stringValue, row.viewerCaption?.stringValue) == (
+                    hasViewer ? "App" : nil, hasViewer ? "Viewer" : nil
+                ))
         }
-        let first = try #require(view.row(.viewerTagKey1))
-        #expect(first.labelText.stringValue == "Tag Key 1 (\(green.name)) in Viewer")
-        #expect(!first.labelDimmed)
-        #expect(first.hintText?.stringValue == ShortcutSettingsText.hint(.viewerZoom))
-        let second = try #require(view.row(.viewerTagKey2))
-        #expect(second.labelText.stringValue == "Tag Key 2 in Viewer")
-        #expect(second.labelDimmed)
-        #expect(second.hintText?.stringValue == "No tag: choose one for Tag Key 2 under Tags.")
-        let remove = try #require(view.row(.viewerRemoveAllTags))
-        #expect(remove.labelText.stringValue == "Remove All Tags in Viewer" && !remove.labelDimmed)
+        let first = try #require(view.row(.tagKey1))
+        #expect(view.row(.viewerTagKey1) === first)
+        #expect(first.slots.map(\.stringValue) == ["⌥1", "Key 2"])
+        #expect(first.viewerSlots.map(\.stringValue) == ["P", "Key 2"])
+        #expect(view.row(.removeAllTags)?.viewerSlots.map(\.stringValue) == ["0", "Key 2"])
+        #expect(view.row(.tagKey2)?.viewerSlots.map(\.stringValue) == ["Key 1", "Key 2"])
 
-        // Not in use, once Spotlight has answered, as on the slot's own row.
-        #expect(view.row(.viewerTagKey3)?.labelText.stringValue == "Tag Key 3 (Old Project) in Viewer")
-        view.tagsInUseRead([FinderTag(name: "Print", color: nil)])
-        #expect(view.row(.viewerTagKey3)?.hintText?.stringValue == ShortcutSettingsText.tagNotInUse)
-        #expect(view.row(.tagKey3)?.hintText?.stringValue == ShortcutSettingsText.tagNotInUse)
-
-        // A tag chosen for the slot names it on the viewer's row at once; None dims it again.
-        try picker(.tagKey2, view).choose("Print")
-        #expect(view.row(.viewerTagKey2)?.labelText.stringValue == "Tag Key 2 (Print) in Viewer")
-        #expect(view.row(.viewerTagKey2)?.labelDimmed == false)
-        try picker(.tagKey2, view).choose(nil)
-        #expect(view.row(.viewerTagKey2)?.labelText.stringValue == "Tag Key 2 in Viewer")
-        #expect(view.row(.viewerTagKey2)?.labelDimmed == true)
         Kit.layout(controller)
-        #expect(first.labelText.frame.width > 0 && first.labelText.frame.maxX <= first.slots[0].frame.minX)
+        let second = try #require(view.row(.tagKey2))
+        for row in [first, second] {
+            let app = try #require(row.appCaption)
+            let inViewer = try #require(row.viewerCaption)
+            #expect(app.frame.maxX == inViewer.frame.maxX)
+            #expect(row.slots[0].frame.minX == row.viewerSlots[0].frame.minX)
+            #expect(row.viewerSlots[0].frame.minY > row.slots[0].frame.maxY)
+            #expect(row.slots[0].frame.minX > app.frame.maxX)
+            #expect(row.labelText.frame.maxX <= (row.tagPicker?.frame.minX ?? .infinity))
+        }
+        #expect(first.slots[0].frame.minX == second.slots[0].frame.minX)
+        // One ↺ for both lines, between the captions and the keys, in the middle of the two lines; the picker keeps its
+        // width; Tag Key 2, at its defaults, has none.
+        let picker = try #require(first.tagPicker)
+        #expect(picker.frame.width == TagKeyPicker.width)
+        let restore = first.restoreButton.frame
+        #expect(first.restoreButton.toolTip == "Restore Default")
+        #expect(restore.minX > (first.appCaption?.frame.maxX ?? .infinity))
+        #expect(restore.maxX < first.slots[0].frame.minX)
+        #expect(abs(restore.midY - (first.slots[0].frame.minY + first.viewerSlots[0].frame.maxY) / 2) <= 1)
+        #expect(second.restoreButton.isHidden)
+        #expect(first.slots[0].frame.minX == view.row(.editTags)?.slots[0].frame.minX)
+
+        // Restore Default takes both lines back to none.
+        #expect(!first.restoreButton.isHidden)
+        Kit.click(first.restoreButton)
+        #expect(view.row(.tagKey1)?.slots.map(\.stringValue) == ["Key 1", "Key 2"])
+        #expect(view.row(.tagKey1)?.viewerSlots.map(\.stringValue) == ["Key 1", "Key 2"])
+        #expect(recorder.saved["shortcutOverrides"] == .object(["viewerRemoveAllTags": .array([.string("0")])]))
     }
 
     // A viewer's row takes a letter on its own, which the Tags rows refuse; a letter the viewer uses is another

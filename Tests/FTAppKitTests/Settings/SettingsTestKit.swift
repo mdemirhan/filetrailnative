@@ -145,6 +145,7 @@ enum SettingsTestKit {
         if let settingsSwitch = view as? SettingsSwitch { settingsSwitch.press() }
         if let button = view as? SystemButton { button.perform() }
         if let text = view as? TextControl { text.perform() }
+        if let restore = view as? RestoreDefaultButton { restore.performClick(nil) }
     }
 
     static func names(_ list: SettingsListView) -> [String] { list.rows.map(\.spec.name) }

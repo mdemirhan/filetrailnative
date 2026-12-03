@@ -10,11 +10,11 @@ import Testing
 
     // MARK: The window
 
-    @Test func isAWindowOf720By540ThatIsOpaqueAndNotFullScreenable() throws {
+    @Test func isAWindowOf800By600ThatIsOpaqueAndNotFullScreenable() throws {
         let (controller, _) = Kit.make()
         let window = try #require(controller.window)
         #expect(window.title == "Settings")
-        #expect(window.contentRect(forFrameRect: window.frame).size == NSSize(width: 720, height: 540))
+        #expect(window.contentRect(forFrameRect: window.frame).size == NSSize(width: 800, height: 600))
         #expect(window.contentMinSize == NSSize(width: 680, height: 420))
         #expect(window.collectionBehavior.contains(.fullScreenNone))
         #expect(controller.spec.trafficLights == NSPoint(x: 14, y: 16))
@@ -92,12 +92,12 @@ import Testing
         #expect(!view.headerShowsLine)
     }
 
-    // The page is at most 560 wide, 20 in from the sidebar and 4 under the header; groups are cards
+    // The page is at most 600 wide, 20 in from the sidebar and 4 under the header; groups are cards
     @Test func laysOutThePageAndItsGroups() throws {
         let (controller, _) = Kit.make()
         let page = try Kit.page(controller)
-        // 720 - 196 = 524 for the pane; the scroll bar's 8, then 20 and 12 of padding: 484.
-        #expect(page.frame == NSRect(x: 20, y: 4, width: 484, height: page.frame.height))
+        // 800 - 196 = 604 for the pane; the scroll bar's 8, then 20 and 12 of padding: 564.
+        #expect(page.frame == NSRect(x: 20, y: 4, width: 564, height: page.frame.height))
         let groups = views("settings.group", in: page).compactMap { $0 as? SettingsSectionView }
         #expect(groups.map { $0.titleText?.stringValue } == ["Appearance", "Behavior"])
         let behavior = try #require(groups.last)
