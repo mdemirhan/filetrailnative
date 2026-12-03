@@ -1024,19 +1024,19 @@ extension HelpContent {
             "Turn the picture in the viewer a quarter left, on screen only"),
         HelpShortcutItem(
             group: .files, .command(.viewerTagKey1),
-            "Put the first tag key’s tag on the file the viewer shows, or take it off"),
+            "Add the first tag key’s tag to the file the viewer shows"),
         HelpShortcutItem(
             group: .files, .command(.viewerTagKey2),
-            "Put the second tag key’s tag on the file the viewer shows, or take it off"),
+            "Add the second tag key’s tag to the file the viewer shows"),
         HelpShortcutItem(
             group: .files, .command(.viewerTagKey3),
-            "Put the third tag key’s tag on the file the viewer shows, or take it off"),
+            "Add the third tag key’s tag to the file the viewer shows"),
         HelpShortcutItem(
             group: .files, .command(.viewerTagKey4),
-            "Put the fourth tag key’s tag on the file the viewer shows, or take it off"),
+            "Add the fourth tag key’s tag to the file the viewer shows"),
         HelpShortcutItem(
             group: .files, .command(.viewerTagKey5),
-            "Put the fifth tag key’s tag on the file the viewer shows, or take it off"),
+            "Add the fifth tag key’s tag to the file the viewer shows"),
         HelpShortcutItem(
             group: .files, .command(.viewerRemoveAllTags), "Take every tag off the file the viewer shows"),
         HelpShortcutItem(
@@ -1120,15 +1120,15 @@ extension HelpContent {
             group: .files, .command(.removeAllTags),
             "Take every tag off the selected items, or off the file the viewer shows"),
         HelpShortcutItem(
-            group: .files, .command(.tagKey1), "Put the first tag key’s tag on the selected items, or take it off"),
+            group: .files, .command(.tagKey1), "Add the first tag key’s tag to the selected items"),
         HelpShortcutItem(
-            group: .files, .command(.tagKey2), "Put the second tag key’s tag on the selected items, or take it off"),
+            group: .files, .command(.tagKey2), "Add the second tag key’s tag to the selected items"),
         HelpShortcutItem(
-            group: .files, .command(.tagKey3), "Put the third tag key’s tag on the selected items, or take it off"),
+            group: .files, .command(.tagKey3), "Add the third tag key’s tag to the selected items"),
         HelpShortcutItem(
-            group: .files, .command(.tagKey4), "Put the fourth tag key’s tag on the selected items, or take it off"),
+            group: .files, .command(.tagKey4), "Add the fourth tag key’s tag to the selected items"),
         HelpShortcutItem(
-            group: .files, .command(.tagKey5), "Put the fifth tag key’s tag on the selected items, or take it off"),
+            group: .files, .command(.tagKey5), "Add the fifth tag key’s tag to the selected items"),
         HelpShortcutItem(group: .files, .fixed("Esc"), "Cancel a dialog (Cmd+. also works)"),
         HelpShortcutItem(
             group: .search, .command(.focusFileSearch), "Search the folder you are in, and the folders inside it"),

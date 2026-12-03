@@ -309,7 +309,7 @@ struct TagKeysTests {
         }
         #expect(
             HelpContent.line(of: .viewerTagKey2)
-                == "Put the second tag key’s tag on the file the viewer shows, or take it off")
+                == "Add the second tag key’s tag to the file the viewer shows")
         #expect(HelpContent.line(of: .viewerRemoveAllTags) == "Take every tag off the file the viewer shows")
         var bindings = ShortcutCommands.defaultBindings
         bindings[.tagKey1] = ["Option+1"]
