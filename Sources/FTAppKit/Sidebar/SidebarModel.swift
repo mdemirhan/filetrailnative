@@ -1489,6 +1489,8 @@ final class SidebarModel {
         {
             filterSelection = picked
         }
+        // The keyboard's row is the one drawn selected now, not a row pressed whose folder has yet to open.
+        optimistic = nil
     }
 
     /// Fuzzy or Contains, from the filter's bar: the tab's mode, and the one new tabs start with. A text typed is
@@ -1527,6 +1529,8 @@ final class SidebarModel {
         case .left: return true
         case .right: return goToFilterSelection()
         }
+        // The keyboard's row is the one drawn selected now, not a row pressed whose folder has yet to open.
+        optimistic = nil
         onChange()
         return true
     }
@@ -1538,6 +1542,7 @@ final class SidebarModel {
         let from = filterSelection.flatMap { steps.firstIndex(of: $0) } ?? 0
         let step = max(1, lines)
         filterSelection = steps[min(max(0, forward ? from + step : from - step), steps.count - 1)]
+        optimistic = nil
         onChange()
     }
 

@@ -54,6 +54,56 @@ struct TreeFilterBehaviourTests {
         #expect(rig.isSelected("Desktop"))
     }
 
+    /// 24. The row drawn selected is the one the keys move to, after a double-click too: its second press opens
+    /// nothing, and leaves no pressed row drawn in place of the keyboard's.
+    @Test func b24TheRowDrawnSelectedFollowsTheKeysAfterADoubleClick() async {
+        let rig = await rig()
+        await rig.doubleClick("src")
+        #expect(rig.model.optimistic == nil)
+        #expect(rig.isSelected("src"))
+        await rig.type("o")
+        let steps = TreeFilter.steps(in: rig.model.shownPresentation)
+        #expect(steps.count > 2)
+        for _ in 0..<3 {
+            await rig.down()
+            let row = rig.model.filterSelection
+            #expect(row != id("src"))
+            #expect(row.flatMap { rig.state($0)?.selection } != SidebarRowState.Selection.none)
+        }
+        await rig.type("c")
+        #expect(rig.model.filterSelection.flatMap { rig.state($0)?.selection } != SidebarRowState.Selection.none)
+    }
+
+    /// 24. A press marks its row selected until its folder opens; a key in the filter moves the keyboard's row, drawn
+    /// selected at once, with the folder still to open.
+    @Test func b24AKeyTakesTheSelectionFromARowPressedStillOpening() async {
+        let rig = await rig()
+        await rig.type("o")
+        let pressed = id("Documents")
+        guard let state = rig.state(pressed) else {
+            Issue.record("no row of Documents")
+            return
+        }
+        let event = NSEvent.mouseEvent(
+            with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+            eventNumber: 0, clickCount: 1, pressure: 1)!
+        rig.controller.sidebarList(rig.tree, pointerDown: state, event: event)
+        rig.controller.sidebarList(rig.tree, click: state, event: event, clickCount: 1)
+        #expect(rig.model.optimistic == pressed)
+        // The folder hasn't opened yet when ↓ goes.
+        let down = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+            characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 125)!
+        _ = rig.controller.sidebarList(rig.tree, keyDown: down)
+        rig.controller.refresh()
+        let row = rig.model.filterSelection
+        #expect(row != pressed)
+        #expect(rig.model.optimistic == nil)
+        #expect(row.flatMap { rig.state($0)?.selection } != SidebarRowState.Selection.none)
+        await rig.deliver()
+        #expect(rig.model.isFiltering)
+    }
+
     /// 24. → and Return, and ⌘↓, go to the row the keyboard is on: the filter ends and its folder opens, a move that
     /// waits to tidy as a key does.
     @Test func b24RightReturnAndCommandDownGoToTheRow() async {

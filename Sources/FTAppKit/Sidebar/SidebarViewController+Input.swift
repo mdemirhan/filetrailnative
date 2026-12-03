@@ -23,6 +23,9 @@ extension SidebarViewController {
         }
         // ⌘-click on a folder that is not on screen opens it in a new tab and selects nothing.
         if meta, state.item.path != nil { return }
+        // The second press of a double-click opens nothing (its click only opens or closes the branch): the first
+        // has selected the row, and a mark now would stay with no folder opening to take it away.
+        guard event.clickCount <= 1 else { return }
         model.markPressed(state.item.id)
     }
 
