@@ -1,16 +1,20 @@
 import AppKit
 import FTFoundation
 
-/// The Convert Images sheet: the format, its quality, the size and the metadata, with what the size does to the
-/// pictures said under it. Nothing is made larger.
+/// The Convert Images sheet: the format, its quality, the size, the metadata and where the new images go, with what
+/// the size does to the pictures said under it. Nothing is made larger.
 @MainActor
 final class ConvertImagesSheetView: DialogPanelView {
     private(set) var sheet: ConvertImagesSheet
     /// Cancel, Escape and ⌘.
     var onCancel: () -> Void = {}
-    /// Convert, with what was chosen.
-    /// Convert was pressed: the settings to convert with, and those to remember for the next time.
-    var onConvert: (ConvertImagesSettings, ConvertImagesSettings) -> Void = { _, _ in }
+    /// Convert was pressed: the settings to convert with, those to remember for the next time, and the folder the new
+    /// images go into (nil: beside their originals).
+    var onConvert: (ConvertImagesSettings, ConvertImagesSettings, String?) -> Void = { _, _, _ in }
+    /// Asks for the folder to save into; nil for Cancel.
+    var chooseFolder: @MainActor () async -> String? = { nil }
+    /// Looks at a folder chosen: what keeps it from taking the new images, or nil.
+    var checkFolder: @Sendable (String) async -> ConvertImagesSheet.DestinationProblem? = { _ in nil }
 
     let titleLabel: ThemedText
     let formatPopUp = ConvertImagesPopUp(label: "Format", identifier: "convertImages.format")
@@ -27,6 +31,10 @@ final class ConvertImagesSheetView: DialogPanelView {
     let summaryLabel = ThemedText(wrapping: true) { _ in NSAttributedString() }
     let keepMetadataCheck = BatchRenameCheckbox(title: "Keep metadata")
     let removeLocationCheck = BatchRenameCheckbox(title: "Remove location")
+    let besideRadio = ConvertImagesRadio(title: "Beside the originals", identifier: "convertImages.beside")
+    let elsewhereRadio = ConvertImagesRadio(title: "In another folder", identifier: "convertImages.elsewhere")
+    let folderName = ThemedText(wrapping: false) { _ in NSAttributedString() }
+    let chooseButton = SystemButton(title: "Choose\u{2026}")
     let footerLine = DialogFooterLine(thickness: BatchRenameSheetLayout.Footer.border)
     let cancelButton = SystemButton(title: "Cancel")
     let convertButton = SystemButton(title: "Convert")
@@ -42,6 +50,8 @@ final class ConvertImagesSheetView: DialogPanelView {
         static let rowGap: CGFloat = 10
         static let fieldWidth: CGFloat = 76
         static let smallLine: CGFloat = 16
+        /// How far a text field draws its text in from its frame.
+        static let textInset: CGFloat = 2
         static var control: CGFloat { CGFloat(BatchRenameSheetLayout.controlHeight) }
     }
 
@@ -90,6 +100,10 @@ final class ConvertImagesSheetView: DialogPanelView {
         summaryLabel.setAccessibilityRole(.staticText)
         keepMetadataCheck.setAccessibilityIdentifier("convertImages.keepMetadata")
         removeLocationCheck.setAccessibilityIdentifier("convertImages.removeLocation")
+        folderName.setAccessibilityIdentifier("convertImages.folderName")
+        chooseButton.setAccessibilityIdentifier("convertImages.choose")
+        chooseButton.target = self
+        chooseButton.action = #selector(choosePressed(_:))
         cancelButton.setAccessibilityIdentifier("convertImages.cancel")
         convertButton.setAccessibilityIdentifier("convertImages.convert")
         convertButton.isDefault = true
@@ -99,12 +113,12 @@ final class ConvertImagesSheetView: DialogPanelView {
         convertButton.action = #selector(convertPressed(_:))
         for view: NSView in [
             titleLabel, formatPopUp, qualitySlider, qualityValue, sizePopUp, widthField, heightField, unitPopUp,
-            proportionalCheck, customNote, summaryLabel, keepMetadataCheck, removeLocationCheck, footerLine,
-            cancelButton, convertButton,
+            proportionalCheck, customNote, summaryLabel, keepMetadataCheck, removeLocationCheck, besideRadio,
+            elsewhereRadio, folderName, chooseButton, footerLine, cancelButton, convertButton,
         ] {
             addSubview(view)
         }
-        for text in ["Format", "Quality", "Size", "Width", "Height", "Metadata"] { _ = label(text) }
+        for text in ["Format", "Quality", "Size", "Width", "Height", "Metadata", "Location"] { _ = label(text) }
         formatPopUp.onChoose = { [weak self] index in
             self?.change { sheet in
                 guard sheet.formats.indices.contains(index) else { return }
@@ -131,6 +145,43 @@ final class ConvertImagesSheetView: DialogPanelView {
         proportionalCheck.onToggle = { [weak self] on in self?.change { $0.set(proportional: on) } }
         keepMetadataCheck.onToggle = { [weak self] on in self?.change { $0.set(keepMetadata: on) } }
         removeLocationCheck.onToggle = { [weak self] on in self?.change { $0.set(removeLocation: on) } }
+        besideRadio.onPick = { [weak self] in self?.saveElsewhere(false) }
+        elsewhereRadio.onPick = { [weak self] in self?.saveElsewhere(true) }
+    }
+
+    // MARK: Where they go
+
+    /// In another folder: the folder chosen last, looked at again, or with none yet the panel to choose one, Cancel
+    /// leaving the images beside their originals. Beside the originals: that.
+    private func saveElsewhere(_ on: Bool) {
+        guard on else { return change { $0.set(savesElsewhere: false) } }
+        guard let folder = sheet.destination else {
+            render()
+            return askForFolder()
+        }
+        change { $0.set(savesElsewhere: true) }
+        look(at: folder)
+    }
+
+    @objc private func choosePressed(_ sender: Any?) { askForFolder() }
+
+    /// The folder panel; a folder chosen is remembered, saved into, and looked at.
+    private func askForFolder() {
+        let choose = chooseFolder
+        Task { [weak self] in
+            guard let folder = await choose(), let self else { return }
+            self.change { $0.choose(destination: folder) }
+            self.look(at: folder)
+        }
+    }
+
+    /// Looks at the folder off the main thread; Convert waits for the answer.
+    private func look(at folder: String) {
+        let check = checkFolder
+        Task { [weak self] in
+            let problem = await check(folder)
+            self?.change { $0.destinationLooked(problem, at: folder) }
+        }
     }
 
     private func change(_ edit: (inout ConvertImagesSheet) -> Void) {
@@ -160,7 +211,7 @@ final class ConvertImagesSheetView: DialogPanelView {
     func submit() {
         settleCustom()
         guard sheet.canConvert else { return }
-        onConvert(sheet.settings, sheet.settingsToRemember)
+        onConvert(sheet.settings, sheet.settingsToRemember, sheet.destinationForConversion)
     }
 
     // MARK: Showing
@@ -202,6 +253,15 @@ final class ConvertImagesSheetView: DialogPanelView {
         keepMetadataCheck.setChecked(settings.keepMetadata)
         removeLocationCheck.setChecked(sheet.removesLocation)
         removeLocationCheck.isEnabled = settings.keepMetadata
+        let elsewhere = sheet.savesElsewhere
+        besideRadio.state = elsewhere ? .off : .on
+        elsewhereRadio.state = elsewhere ? .on : .off
+        // The folder chosen last sits under the choice that saves into it, in italics; dimmed while the images go
+        // beside their originals. With none chosen yet there is no line for it.
+        let name = sheet.destinationName
+        folderName.isHidden = name == nil
+        folderName.content = { theme in Self.folderNameText(name ?? "", dimmed: !elsewhere, theme) }
+        folderName.toolTip = sheet.destination
         setWarnings(sheet.warnings)
         setNotes(sheet.notes)
         convertButton.isEnabled = sheet.canConvert
@@ -289,6 +349,26 @@ final class ConvertImagesSheetView: DialogPanelView {
         return true
     }
 
+    /// The folder's name as the sheet shows it: in italics, on a line of its own under its choice, a long one
+    /// shortened in the middle.
+    private static func folderNameText(_ name: String, dimmed: Bool, _ theme: Theme) -> NSAttributedString {
+        let plain = batchRenameStyle(
+            BatchRenameSheetLayout.Fonts.body, { dimmed ? $0.palette.textSecondary : $0.palette.textPrimary })
+        let italic = TextStyle(
+            font: NSFontManager.shared.convert(plain.font, toHaveTrait: .italicFontMask), color: plain.color,
+            lineHeight: plain.lineHeight)
+        let text = NSMutableAttributedString(attributedString: italic.string(name, theme))
+        let whole = NSRange(location: 0, length: text.length)
+        if text.length > 0,
+            let paragraph = text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle,
+            let shortened = paragraph.mutableCopy() as? NSMutableParagraphStyle
+        {
+            shortened.lineBreakMode = .byTruncatingMiddle
+            text.addAttribute(.paragraphStyle, value: shortened, range: whole)
+        }
+        return text
+    }
+
     /// The control of the sheet that has the keyboard: a field's whole box, for its field editor or its text.
     override var focusedControl: NSView? {
         if let field = super.focusedControl as? BatchRenameEditField { return field.superview }
@@ -302,6 +382,9 @@ final class ConvertImagesSheetView: DialogPanelView {
         if showsCustom { chain += [widthField, heightField, unitPopUp, proportionalCheck] }
         chain.append(keepMetadataCheck)
         if removeLocationCheck.isEnabled { chain.append(removeLocationCheck) }
+        // The choice made, as the system's radio buttons are reached.
+        chain.append(sheet.savesElsewhere ? elsewhereRadio : besideRadio)
+        chain.append(chooseButton)
         chain.append(cancelButton)
         if convertButton.isEnabled { chain.append(convertButton) }
         return chain
@@ -408,6 +491,32 @@ final class ConvertImagesSheetView: DialogPanelView {
         y += control + 2
         place(removeLocationCheck, NSRect(x: controlsX, y: y, width: controlsWidth, height: control))
         y += control + Metrics.rowGap
+
+        // Where they go: beside the originals, or in another folder with Choose… on its line, the folder's name under
+        // it, starting where the choice's title does.
+        labelled("Location", y: y)
+        place(
+            besideRadio,
+            NSRect(x: controlsX, y: y, width: min(controlsWidth, besideRadio.preferredWidth), height: control))
+        y += control + 2
+        let radioWidth = min(controlsWidth, elsewhereRadio.preferredWidth)
+        place(elsewhereRadio, NSRect(x: controlsX, y: y, width: radioWidth, height: control))
+        let chooseWidth = ceil(chooseButton.intrinsicContentSize.width)
+        place(
+            chooseButton,
+            NSRect(x: controlsX + radioWidth + Metrics.gap, y: y, width: chooseWidth, height: control))
+        y += control
+        if !folderName.isHidden {
+            let titleX =
+                elsewhereRadio.cell?.titleRect(forBounds: NSRect(x: 0, y: 0, width: radioWidth, height: control)).minX
+                ?? 0
+            // The text field draws its text a little in from its frame, as the button draws its title.
+            let nameX = controlsX + titleX - Metrics.textInset
+            let line = batchRenameLine(BatchRenameSheetLayout.Fonts.body)
+            place(folderName, NSRect(x: nameX, y: y, width: max(0, controlsX + controlsWidth - nameX), height: line))
+            y += line
+        }
+        y += Metrics.rowGap
         for note in noteLabels {
             let height = textHeight(note, width: controlsWidth)
             place(note, NSRect(x: controlsX, y: y, width: controlsWidth, height: height))
@@ -492,6 +601,46 @@ final class ConvertImagesPopUp: NSPopUpButton {
     override var acceptsFirstResponder: Bool { isEnabled }
     override var canBecomeKeyView: Bool { acceptsFirstResponder }
 
+    override func becomeFirstResponder() -> Bool {
+        focusRingType = NSApp.currentEvent?.type == .leftMouseDown ? .none : .default
+        return super.becomeFirstResponder()
+    }
+}
+
+/// One of the sheet's radio buttons: the system's, its title beside it. A click or Space picks it.
+@MainActor
+final class ConvertImagesRadio: NSButton {
+    var onPick: () -> Void = {}
+
+    init(title: String, identifier: String) {
+        super.init(frame: .zero)
+        setButtonType(.radio)
+        self.title = title
+        font = ThemeFonts.sans(BatchRenameSheetLayout.Fonts.body)
+        target = self
+        action = #selector(picked(_:))
+        setAccessibilityIdentifier(identifier)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    var isPicked: Bool { state == .on }
+
+    /// Picks it, as a click does (tests).
+    func pick() {
+        state = .on
+        onPick()
+    }
+
+    @objc private func picked(_ sender: Any?) { onPick() }
+
+    var preferredWidth: CGFloat { ceil(fittingSize.width) }
+
+    /// Tab comes here whatever the system's keyboard navigation setting says.
+    override var acceptsFirstResponder: Bool { isEnabled }
+    override var canBecomeKeyView: Bool { acceptsFirstResponder }
+
+    /// A click shows no focus ring; the keyboard does.
     override func becomeFirstResponder() -> Bool {
         focusRingType = NSApp.currentEvent?.type == .leftMouseDown ? .none : .default
         return super.becomeFirstResponder()

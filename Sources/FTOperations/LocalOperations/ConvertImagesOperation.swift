@@ -14,21 +14,33 @@ extension WriteCoordinator {
     /// What makes a picture's new bytes: ImageIO's, unless a test gives its own.
     public typealias ImageEncoder = @Sendable (String, ImageConversionOptions) throws -> Data
 
-    /// Makes a converted copy of each picture beside it, under its name with the new format's extension, numbered
-    /// when that is taken; nothing is replaced and the originals are left as they are. One picture that can't be
-    /// converted doesn't keep the others from it; only stopping stops the rest. One Undo moves the new files to the
-    /// Trash.
+    /// Makes a converted copy of each picture beside it, or in `destination` where one is given, under its name with
+    /// the new format's extension, numbered when that is taken; nothing is replaced and the originals are left as they
+    /// are. One picture that can't be converted doesn't keep the others from it; only stopping stops the rest. One
+    /// Undo moves the new files to the Trash.
     @discardableResult
     public func convertImages(
-        paths requested: [String], options: ImageConversionOptions, window: any WriteOperationWindow,
+        paths requested: [String], options: ImageConversionOptions, destination requestedDestination: String? = nil,
+        window: any WriteOperationWindow,
         encode: @escaping ImageEncoder = { path, options in try ImageConverter.convert(path, options) }
     ) async throws -> WriteOperationHandle {
         let paths = requested.map(NodePath.resolve)
         guard !paths.isEmpty else { throw WriteCoordinatorError("There are no images to convert.") }
+        let destination = requestedDestination.map(NodePath.resolve)
         var folders: [String] = []
-        for folder in paths.map(NodePath.dirname) where !folders.contains(folder) {
+        for folder in destination.map({ [$0] }) ?? paths.map(NodePath.dirname) where !folders.contains(folder) {
             try WriteGuards.assertNotIntoTrash(folder, verb: "made in", homePath: homePath)
             folders.append(folder)
+        }
+        // A folder chosen that takes no new file is said before anything starts, not once for each picture.
+        if let destination {
+            let fileSystem = self.fileSystem
+            do {
+                try await LocalOperations.onDisk { try fileSystem.canModifyFolder(destination) }
+            } catch {
+                throw WriteCoordinatorError(
+                    LocalOperations.describeWriteError(error, missing: NodePath.basename(destination)))
+            }
         }
         // The folder the new files are selected in once they are made, when they are all in one.
         let targetPath = folders.count == 1 ? folders[0] : nil
@@ -43,13 +55,15 @@ extension WriteCoordinator {
             return try queueLocalWriteOperation(action: .convertImages, window: window, reservation: reservation) {
                 local in
                 await Self.executeConvertImages(
-                    paths, options, targetPath: targetPath, local, fileSystem, encode: encode, undoable: undoable)
+                    paths, options, destination: destination, targetPath: targetPath, local, fileSystem,
+                    encode: encode, undoable: undoable)
             }
         }
     }
 
     static func executeConvertImages(
-        _ paths: [String], _ options: ImageConversionOptions, targetPath: String?, _ operation: LocalWriteOperation,
+        _ paths: [String], _ options: ImageConversionOptions, destination: String? = nil, targetPath: String?,
+        _ operation: LocalWriteOperation,
         _ fileSystem: any LocalWriteFileSystem, encode: @escaping ImageEncoder, undoable: @MainActor () -> Bool
     ) async {
         let startedAt = Date()
@@ -71,7 +85,10 @@ extension WriteCoordinator {
             // On a queue of its own, never on Swift's cooperative threads: ImageIO's AV1 encoder (AVIF) does its work on
             // those, so holding one while it waits could leave it none.
             let signal = operation.signal
-            let outcome = await LocalOperations.onDisk { convertOne(path, options, fileSystem, encode, signal) }
+            let folder = destination ?? NodePath.dirname(path)
+            let outcome = await LocalOperations.onDisk {
+                convertOne(path, into: folder, options, fileSystem, encode, signal)
+            }
             if case .stopped = outcome {
                 cancelled = true
                 items += LocalWriteResults.notStartedItems(Array(paths[index...]))
@@ -114,15 +131,15 @@ extension WriteCoordinator {
             undoLog: undoLog)
     }
 
-    /// One picture converted, on the disk: filled under a hidden name, then given the first free one of its own. A
-    /// folder that takes no new file says so before the picture is encoded, which can take long for a large one.
+    /// One picture converted, on the disk, into `folder`: filled under a hidden name, then given the first free one of
+    /// its own. A folder that takes no new file says so before the picture is encoded, which can take long for a large
+    /// one.
     /// Encoding can't be ended part way, so a Stop pressed meanwhile is seen as it ends, before anything is written:
     /// the last picture of a run, or the only one, can be stopped too.
     private nonisolated static func convertOne(
-        _ path: String, _ options: ImageConversionOptions, _ fileSystem: any LocalWriteFileSystem,
+        _ path: String, into folder: String, _ options: ImageConversionOptions, _ fileSystem: any LocalWriteFileSystem,
         _ encode: ImageEncoder, _ signal: StopSignal
     ) -> ConvertedImage {
-        let folder = NodePath.dirname(path)
         do {
             try fileSystem.canModifyFolder(folder)
         } catch {

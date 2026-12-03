@@ -193,7 +193,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
   Single-item archives extract that item directly;
   multi-item archives extract into a folder named after the archive.
 - **Encodings and security**: non-UTF-8 zip filenames (such as Windows zips from Japanese, Chinese, Korean, or Western European systems) are decoded automatically, internet quarantine attributes are preserved on everything extracted, and password-protected archives notify you and name Archive Utility.
-- **Convert Images**: batch-convert selected images to JPEG, HEIC, PNG, TIFF, or AVIF, at Actual Size or scaled down (longest side, percentage, or custom width and height — never upscaled), with options to keep or strip metadata and GPS location.
+- **Convert Images**: batch-convert selected images to JPEG, HEIC, PNG, TIFF, or AVIF, at Actual Size or scaled down (longest side, percentage, or custom width and height — never upscaled), with options to keep or strip metadata and GPS location, saved beside the originals or into another folder you choose.
   Converted copies are saved beside the originals (numbered if needed) without modifying originals;
   transparent images converted to JPEG receive a white background, and animated images export their first frame.
 - **Cancelable and undoable**: compression, extraction, and image conversion can all be stopped mid-way and reversed with a single `⌘Z`.

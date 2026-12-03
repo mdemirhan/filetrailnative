@@ -43,7 +43,7 @@ What it leaves out, said in Help:
 - **Search results in Preview Grid and Rows show ratings on their pictures as a folder does, and fold sidecars when their own choice says so** (10).
 - **Lightroom Classic's `.acr` is a sidecar** (Done, 2026-12-03, not yet built or tested): `SidecarIndex.extensions` has `acr`, so Lightroom 15's file of heavy edits folds into its picture and goes with it, as its `.xmp` does.
 - Swap is ⇧S (1); Survey is ⇧⌘Y, takes the pane's Previews captions and zooms linked, with Z toggling and a navigator on each picture (8); more than 6 selected shows the first 6 and says so; Zoom to Next Face is ⇧Z (9); Focus Peaking is ⌃P, as P is left for a Pick (11).
-- **Convert Images can save to another folder**, by a checkbox off at first (6); this replaces "A choice of where the files go … was turned down for now". Presets stay out.
+- **Convert Images can save to another folder**, by a Location choice beside the originals at first (6); this replaces "A choice of where the files go … was turned down for now". Presets stay out.
 - **Set aside for now**: ratings written to sidecars; a RAW and its JPEG as one item; Group by burst; movies stepped a frame at a time with the mute kept.
 - **Dropped**: Undo and Redo showing again the file a viewer's key changed (the owner, 2026-12-03, after it was built: "it has too many edge conditions … not restore the viewer at all"; Undo stays the files' history alone, and ← goes back); Copy and Move to Other Pane from the viewer, going on; Convert Images' presets; Preview Grid's selection around what is drawn (stays as decided); Save Rotation; labels edited; sorting, grouping and searching by rating, and anything by label.
 
@@ -154,16 +154,15 @@ Each line of features.md and the decisions in `decisions/views.md`, `decisions/n
 
 **Why**: 40 RAWs converted to JPEG land beside the RAWs, and must be filtered and moved again (the owner, 2026-12-03, replacing "A choice of where the files go (the other pane, any folder) was turned down for now").
 
-- A line under the sheet's choices, before its buttons: **a checkbox "Save to another folder", off at first**, with the folder chosen beside it as a path (its icon and name, the whole path in its tooltip) and a **Choose…** button, both dimmed while the box is off.
-- **Off**, the line under it says "Saves beside the originals", as now.
-- **Checked with no folder chosen yet**, the folder panel opens at once, at the other pane's folder where there is one, else the first original's; Cancel there leaves the box off.
-- **The folder is remembered, the box isn't**: each time the sheet opens the box is off, and checking it brings back the last folder, so files never go somewhere chosen weeks ago without its being seen. (The sheet remembers its other choices, as now.)
+- A **Location** row under Metadata, two radio buttons: **Beside the originals**, picked at first, and **In another folder** with **Choose…** beside it, and under it, on a line of its own starting where the choice's title does, the folder chosen last, its name in italics with no icon (the whole path in its tooltip, dimmed while the images go beside the originals; the owner, 2026-12-03, so a long name has room), there whichever is picked; a folder chosen with it is saved into (the owner, 2026-12-03, replacing a checkbox "Save to another folder" under a "Folder" label). The note at the bottom says what the new images are named; the choices say where.
+- **In another folder with no folder chosen yet** has no line for a name, and picking it opens the folder panel at once, at the other pane's folder where there is one, else the first original's; Cancel there stays beside the originals.
+- **The folder is remembered, the choice isn't**: each time the sheet opens it is beside the originals, and In another folder brings back the last folder, so files never go somewhere chosen weeks ago without its being seen. (The sheet remembers its other choices, as now.)
 - **Nothing is replaced, as now**: a name taken in the folder is numbered; originals from several folders (search results) go into the one folder, two of the same name numbered.
-- **Refused before it starts**, Convert dimmed and the line saying why: a folder that is gone or on a disk not connected, one that can't be written, one in the Trash.
-- A folder that is an original's own is the same as the box off.
+- **Refused before it starts**, Convert dimmed and the sheet saying why: a folder that is gone or on a disk not connected, one that can't be written, one in the Trash.
+- A folder that is an original's own is the same as beside the originals.
 - Undo moves the new files to the Trash, wherever they are, as now; the operation's progress and failures as now.
 - The App Store's sandbox keeps the folder as a security-scoped bookmark ([app-store.md](app-store.md)).
-- **Tests**: where each file goes, numbered names in the folder chosen and across originals of several folders; the refusals; the box off on each opening and the folder remembered; Undo.
+- **Tests**: where each file goes, numbered names in the folder chosen and across originals of several folders; the refusals; beside the originals on each opening and the folder remembered; Undo.
 
 ## 7. XMP read: ratings on the pictures and in the filter bar, labels and keywords in Info, the turn applied
 

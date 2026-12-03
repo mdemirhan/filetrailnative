@@ -20,13 +20,16 @@ public struct ConvertImagesSettings: Hashable, Sendable, Codable {
     public var proportional: Bool
     public var keepMetadata: Bool
     public var removeLocation: Bool
+    /// The folder chosen last to save into, offered again by "In another folder"; the sheet itself starts beside the
+    /// originals each time it opens, so files never go to a folder chosen long ago without its being seen.
+    public var destinationFolder: String?
 
     public init(
         format: ImageFormat = .jpeg, quality: Double = ImageConversion.defaultQuality,
         sizeMode: ImageSizeMode = .actual,
         fitWithin: Int = 1920, scale: Int = 50, customWidth: Int = 1920, customHeight: Int = 1080,
         customUnit: ImageSizeUnit = .pixels, proportional: Bool = true, keepMetadata: Bool = true,
-        removeLocation: Bool = false
+        removeLocation: Bool = false, destinationFolder: String? = nil
     ) {
         self.format = format
         self.quality = quality
@@ -39,6 +42,7 @@ public struct ConvertImagesSettings: Hashable, Sendable, Codable {
         self.proportional = proportional
         self.keepMetadata = keepMetadata
         self.removeLocation = removeLocation
+        self.destinationFolder = destinationFolder
     }
 
     public static let defaults = ConvertImagesSettings()
@@ -91,6 +95,7 @@ public struct ConvertImagesSettings: Hashable, Sendable, Codable {
             customHeight: whole("customHeight", heightFallback, customRange), customUnit: unit,
             proportional: record["proportional"]?.bool ?? d.proportional,
             keepMetadata: record["keepMetadata"]?.bool ?? d.keepMetadata,
-            removeLocation: record["removeLocation"]?.bool ?? d.removeLocation)
+            removeLocation: record["removeLocation"]?.bool ?? d.removeLocation,
+            destinationFolder: record["destinationFolder"]?.string.flatMap { $0.hasPrefix("/") ? $0 : nil })
     }
 }

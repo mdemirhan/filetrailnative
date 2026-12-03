@@ -185,6 +185,54 @@ private final class Encoded: @unchecked Sendable {
         }
     }
 
+    // A folder chosen takes every new image, two of one name numbered, the originals left where they are; it is
+    // where the new files are selected, and one Undo takes them all to the Trash.
+    @Test func picturesAreSavedInAFolderChosen() async throws {
+        try await withUndoFolder { root, trashDir in
+            for folder in ["one", "two", "out"] {
+                try FileManager.default.createDirectory(atPath: "\(root)/\(folder)", withIntermediateDirectories: false)
+            }
+            try Self.picture("\(root)/one/a.png")
+            try Self.picture("\(root)/two/a.png")
+            let t = UndoTest(root: root, trashDir: trashDir)
+            let end = try await t.finish(
+                t.coordinator.convertImages(
+                    paths: ["\(root)/one/a.png", "\(root)/two/a.png"], options: ImageConversionOptions(format: .heic),
+                    destination: "\(root)/out", window: t.window))
+            #expect(end.status == .completed)
+            #expect(end.result?.targetPath?.hasSuffix("/out") == true)
+            #expect(try Self.names("\(root)/out") == ["a 2.heic", "a.heic"])
+            #expect(try Self.names("\(root)/one") == ["a.png"])
+            #expect(try Self.names("\(root)/two") == ["a.png"])
+            #expect(Self.type("\(root)/out/a.heic") == "public.heic")
+            try await t.undo()
+            #expect(try Self.names("\(root)/out").isEmpty)
+            await t.shutDown()
+        }
+    }
+
+    // A folder chosen that takes no new file is refused before anything starts; one in the Trash too.
+    @Test func aFolderChosenThatTakesNoFileIsRefusedFirst() async throws {
+        let fileSystem = TestLocalFileSystem.stub()
+        fileSystem.canModifyFolderImpl = { path in
+            if path == "/Volumes/Card/out" { throw NativeError.errno(EACCES, syscall: "access", path: path) }
+        }
+        let coordinator = WriteCoordinator.local(fileSystem)
+        let window = TestWindow()
+        let encoded = Encoded()
+        await #expect(throws: WriteCoordinatorError.self) {
+            try await coordinator.convertImages(
+                paths: ["/Users/demo/a.png"], options: ImageConversionOptions(), destination: "/Volumes/Card/out",
+                window: window,
+                encode: { path, _ in
+                    encoded.add(path)
+                    return Data([1, 2, 3])
+                })
+        }
+        #expect(encoded.paths.isEmpty && fileSystem.calls.writeNewFile.isEmpty)
+        await coordinator.shutDown(maxWaitMs: 0)
+    }
+
     @Test func nothingIsMadeInTheTrash() async throws {
         try await withUndoFolder { root, trashDir in
             let trash = "\(root)/.Trash"

@@ -15,6 +15,13 @@ public struct ConvertImagesSheet: Equatable, Sendable {
     private var customAsRemembered: PixelSize?
     /// The formats offered: those this Mac can write.
     public let formats: [ImageFormat]
+    /// "In another folder" is picked: the new images go into `destination`. Beside the originals each time the sheet
+    /// opens.
+    public private(set) var savesElsewhere = false
+    /// What keeps the folder chosen from taking the new images, once it was looked at; nil when it can.
+    public private(set) var destinationProblem: DestinationProblem?
+    /// Whether the folder chosen was looked at since it was chosen or In another folder picked: Convert waits for it.
+    public private(set) var destinationChecked = false
 
     /// `formats` are the ones the Mac can write; a format chosen last time that isn't among them gives way to the
     /// first that is.
@@ -297,6 +304,9 @@ public struct ConvertImagesSheet: Equatable, Sendable {
         if case .custom(_, _, .pixels, false) = settings.size, count > 1, ImageConversion.shapesDiffer(sizes) {
             lines.append("The images aren\u{2019}t all the same shape, so one exact size stretches them differently")
         }
+        if savesElsewhere, let problem = destinationProblem, let name = destinationName {
+            lines.append(problem.text(folder: name))
+        }
         if unreadableCount > 0, !sizes.isEmpty {
             lines.append(
                 unreadableCount == 1
@@ -306,10 +316,11 @@ public struct ConvertImagesSheet: Equatable, Sendable {
         return lines
     }
 
-    /// Where the new images go and what they are made from, said under the notes whatever the format.
+    /// What the new images are named and made from, said under the notes whatever the format and wherever they go
+    /// (the Location choices say where).
     public static let whereTheyGo =
-        "Each new image is saved beside its original, with the new extension. Edits kept in sidecar files (.xmp) "
-        + "aren\u{2019}t applied."
+        "Each new image keeps its original\u{2019}s name, with the new extension; a name already taken is numbered. "
+        + "Edits kept in sidecar files (.xmp) aren\u{2019}t applied."
 
     /// What the format does to these pictures, then where the new images go.
     public var notes: [String] {
@@ -333,10 +344,68 @@ public struct ConvertImagesSheet: Equatable, Sendable {
     /// known for any size but the actual one, and once they are read at least one must be a picture.
     public var canConvert: Bool {
         guard count > 0 else { return false }
+        // A folder chosen must be looked at, and take the files.
+        if savesElsewhere, !destinationChecked || destinationProblem != nil { return false }
         if infos != nil, sizes.isEmpty { return false }
         if settings.sizeMode == .actual { return true }
         return infos != nil && outcome.tooSmall == 0
     }
 
     public var options: ImageConversionOptions { settings.options }
+
+    // MARK: Where they go
+
+    /// What keeps a folder from taking the new images.
+    public enum DestinationProblem: Equatable, Sendable {
+        /// Not there any more, or on a disk not connected.
+        case gone
+        case notWritable
+        case inTrash
+
+        /// What the sheet says of it, for the folder named `name`.
+        public func text(folder name: String) -> String {
+            switch self {
+            case .gone: "The folder \u{201C}\(name)\u{201D} isn\u{2019}t there, or its disk isn\u{2019}t connected"
+            case .notWritable: "Files can\u{2019}t be saved in \u{201C}\(name)\u{201D}"
+            case .inTrash: "Files can\u{2019}t be saved in the Trash"
+            }
+        }
+    }
+
+    /// The folder chosen last, offered by In another folder.
+    public var destination: String? { settings.destinationFolder }
+
+    /// Where the new images go when Convert is pressed: the folder chosen while In another folder is, else beside their
+    /// originals (nil).
+    public var destinationForConversion: String? { savesElsewhere ? destination : nil }
+
+    /// In another folder or beside the originals. In another folder with none chosen yet stays beside them: the sheet
+    /// asks for one first.
+    public mutating func set(savesElsewhere on: Bool) {
+        guard on != savesElsewhere else { return }
+        savesElsewhere = on && destination != nil
+        destinationChecked = false
+        destinationProblem = nil
+    }
+
+    /// A folder chosen in the panel: it is remembered, saved into, and waits to be looked at.
+    public mutating func choose(destination path: String) {
+        settings.destinationFolder = path
+        savesElsewhere = true
+        destinationChecked = false
+        destinationProblem = nil
+    }
+
+    /// The folder at `path` was looked at: `problem` keeps it from taking the new images, or nil. A look at a folder
+    /// chosen before another is passed over.
+    public mutating func destinationLooked(_ problem: DestinationProblem?, at path: String) {
+        guard savesElsewhere, destination == path else { return }
+        destinationChecked = true
+        destinationProblem = problem
+    }
+
+    /// The folder's name, as the sheet shows it.
+    public var destinationName: String? {
+        destination.map { ($0 as NSString).lastPathComponent.isEmpty ? $0 : ($0 as NSString).lastPathComponent }
+    }
 }

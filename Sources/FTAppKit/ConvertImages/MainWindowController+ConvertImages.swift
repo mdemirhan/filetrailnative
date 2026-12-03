@@ -4,9 +4,24 @@ import FTFoundation
 
 extension MainWindowController {
     /// Starts the conversion the sheet settled; tests swap it to see what was asked.
-    static var runConvertImages: @MainActor (WindowWriteActions, [String], ImageConversionOptions) async -> Void = {
-        actions, paths, options in
-        _ = await actions.convertImages(paths, options: options)
+    static var runConvertImages:
+        @MainActor (WindowWriteActions, [String], ImageConversionOptions, String?) async -> Void = {
+            actions, paths, options, destination in
+            _ = await actions.convertImages(paths, options: options, destination: destination)
+        }
+
+    /// Whether a folder takes the new images: there, writable, and not in the Trash. Read off the main thread, as a
+    /// share or a slow disk may take a while to answer. Tests swap it.
+    static var checkConvertDestination: @Sendable (String, String) async -> ConvertImagesSheet.DestinationProblem? = {
+        folder, home in
+        if Paths.isInsideTrash(folder, homePath: home) { return .inTrash }
+        return await BlockingWork.run(qos: .userInitiated) {
+            var isFolder: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: folder, isDirectory: &isFolder), isFolder.boolValue else {
+                return .gone
+            }
+            return FileManager.default.isWritableFile(atPath: folder) ? nil : .notWritable
+        }
     }
 
     /// The formats the sheet offers: those this Mac can write. Tests swap it.
@@ -40,11 +55,17 @@ extension MainWindowController {
         let scrim = DialogScrim(panel: sheetView, placement: .sheet)
         scrim.setAccessibilityIdentifier("convertImages.scrim")
         sheetView.onCancel = { [weak scrim] in scrim?.dismiss() }
-        sheetView.onConvert = { [weak self, weak scrim] settings, remembered in
+        sheetView.onConvert = { [weak self, weak scrim] settings, remembered, destination in
             scrim?.dismiss()
             self?.updatePreferences { $0.convertImagesSettings = remembered }
-            self?.startConvertImages(paths, options: settings.options)
+            self?.startConvertImages(paths, options: settings.options, destination: destination)
         }
+        // The folder panel opens at the other pane's folder, where one shows, else the first picture's.
+        let start = otherPaneFolderForConvert ?? paths.first.map(NodePath.dirname)
+        sheetView.chooseFolder = { [weak window] in await Self.pickDirectory(start, window) }
+        let home = trashHomePath
+        let check = Self.checkConvertDestination
+        sheetView.checkFolder = { folder in await check(folder, home) }
         scrim.present(in: window)
         sheetView.takeKeyboard()
         let read = Self.readImageInfos
@@ -55,10 +76,17 @@ extension MainWindowController {
     }
 
     /// A write started meanwhile is said, and the sheet stays closed.
-    func startConvertImages(_ paths: [String], options: ImageConversionOptions) {
+    func startConvertImages(_ paths: [String], options: ImageConversionOptions, destination: String? = nil) {
         guard let actions = writeActions else { return }
         if actions.refuseWhileBusy(.operation(.convertImages)) { return }
         let run = Self.runConvertImages
-        Task { await run(actions, paths, options) }
+        Task { await run(actions, paths, options, destination) }
+    }
+
+    /// The folder the other pane shows, where there are two and it shows one (not search results).
+    private var otherPaneFolderForConvert: String? {
+        guard showsTwoPanes, let other = panes.first(where: { $0 !== activePane }), other.searchRootPath == nil
+        else { return nil }
+        return other.shownFolderPath
     }
 }

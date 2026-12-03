@@ -963,10 +963,13 @@ final class WindowWriteActions {
     // MARK: Convert Images
 
     /// Converts the pictures the Convert Images sheet was opened for, each beside its original.
-    func convertImages(_ paths: [String], options: ImageConversionOptions) async -> CopyLikeOutcome {
+    /// `destination`: the folder the new images go into; nil beside their originals.
+    func convertImages(_ paths: [String], options: ImageConversionOptions, destination: String? = nil) async
+        -> CopyLikeOutcome
+    {
         let first = paths.first
         if refuseWhileBusy(.operation(.convertImages)) { return .cancelled }
-        let folders = Set(paths.map(NodePath.dirname))
+        let folders = destination.map { Set([$0]) } ?? Set(paths.map(NodePath.dirname))
         return await startLocal(
             .convertImages,
             card: WriteOperationCardState(
@@ -974,7 +977,8 @@ final class WindowWriteActions {
                 totalItemCount: paths.count, currentSourcePath: first),
             showsRefusal: true
         ) { [coordinator, session] in
-            try await coordinator.convertImages(paths: paths, options: options, window: session)
+            try await coordinator.convertImages(
+                paths: paths, options: options, destination: destination, window: session)
         }
     }
 

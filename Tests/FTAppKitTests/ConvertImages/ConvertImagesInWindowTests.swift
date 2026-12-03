@@ -14,6 +14,8 @@ extension ExplorerWindowlessTests {
         /// What the sheet asked to convert, in order.
         final class Requests {
             var all: [(paths: [String], options: ImageConversionOptions)] = []
+            /// The folder each was saved into, nil beside the originals.
+            var destinations: [String?] = []
         }
 
         struct Opened {
@@ -37,7 +39,10 @@ extension ExplorerWindowlessTests {
                 userData: harness.folder.url, directoryService: harness.services.directoryService,
                 windows: harness.windows, trash: .standIn, emptyTrash: { (true, nil) }, log: { _ in })
             let requests = Requests()
-            MainWindowController.runConvertImages = { _, paths, options in requests.all.append((paths, options)) }
+            MainWindowController.runConvertImages = { _, paths, options, destination in
+                requests.all.append((paths, options))
+                requests.destinations.append(destination)
+            }
             MainWindowController.readImageInfos = { paths in
                 paths.map { _ in ImageInfo(size: PixelSize(width: 2400, height: 1600)) }
             }
@@ -90,6 +95,85 @@ extension ExplorerWindowlessTests {
             #expect(opened.requests.all.first?.options.format == .heic)
             #expect(opened.requests.all.first?.options.size == .fitWithin(1280))
             #expect(opened.tab.preferences.convertImagesSettings.format == .heic)
+            await close(opened)
+        }
+
+        // Location: beside the originals at first. In another folder with none chosen, the panel asks for one, at
+        // the first picture's folder (one pane), Cancel staying beside them; a folder chosen is looked at, Convert
+        // waiting, and the images are saved there. The folder is remembered and the sheet starts beside the originals
+        // again when it opens next. Choose… is there whichever is picked, and a folder chosen with it is saved into.
+        @Test func theImagesCanBeSavedToAnotherFolder() async throws {
+            let opened = try await open()
+            let panel = FolderPanelStandIn()
+            MainWindowController.pickDirectory = { start, _ in panel.ask(from: start) }
+            let gate = ConvertCheckGate()
+            MainWindowController.checkConvertDestination = { folder, _ in await gate.answer(for: folder) }
+            select(opened, ["a.jpg", "b.png"])
+            opened.tab.perform(.convertImages)
+            let first = try await sheet(opened.tab)
+            #expect(!first.sheet.savesElsewhere && first.besideRadio.isPicked && !first.elsewhereRadio.isPicked)
+            #expect(first.noteTexts.last == ConvertImagesSheet.whereTheyGo)
+            #expect(first.chooseButton.isEnabled)
+            // No folder chosen yet: no line for its name.
+            #expect(first.elsewhereRadio.title == "In another folder" && first.folderName.isHidden)
+            // In another folder with none: the panel, then Cancel stays beside the originals.
+            first.elsewhereRadio.pick()
+            #expect(await waitUntil { panel.asked.count == 1 })
+            #expect(panel.asked.first == opened.folder)
+            #expect(await waitUntil { first.besideRadio.isPicked && !first.elsewhereRadio.isPicked })
+            #expect(!first.sheet.savesElsewhere)
+            // A folder chosen: saved into, its name under the choice in italics, Convert waiting for the look.
+            let target = opened.folder + "/Converted"
+            panel.answer = target
+            first.elsewhereRadio.pick()
+            #expect(await waitUntil { first.sheet.savesElsewhere })
+            #expect(first.elsewhereRadio.isPicked && !first.besideRadio.isPicked)
+            // Laid out as the next pass would, before its places are read.
+            opened.tab.window?.contentView?.layoutSubtreeIfNeeded()
+            #expect(first.folderName.frame.minY >= first.elsewhereRadio.frame.maxY)
+            #expect(first.chooseButton.frame.midY == first.elsewhereRadio.frame.midY)
+            #expect(!first.folderName.isHidden && first.folderName.stringValue == "Converted")
+            #expect(first.folderName.font.map { NSFontManager.shared.traits(of: $0).contains(.italicFontMask) } == true)
+            #expect(first.folderName.toolTip == target)
+            #expect(!first.convertButton.isEnabled)
+            await gate.release(nil)
+            #expect(await waitUntil { first.convertButton.isEnabled })
+            #expect(first.noteTexts.last == ConvertImagesSheet.whereTheyGo)
+            first.convertButton.perform()
+            #expect(await waitUntil { opened.requests.destinations == [target] })
+            #expect(opened.tab.preferences.convertImagesSettings.destinationFolder == target)
+
+            // Opened again: the folder remembered, beside the originals; In another folder looks at it again.
+            opened.tab.perform(.convertImages)
+            let again = try await sheet(opened.tab)
+            #expect(!again.sheet.savesElsewhere && again.besideRadio.isPicked)
+            #expect(!again.folderName.isHidden && again.folderName.stringValue == "Converted")
+            again.elsewhereRadio.pick()
+            #expect(await waitUntil { again.sheet.savesElsewhere })
+            #expect(panel.asked.count == 2, "no panel: the folder remembered is looked at")
+            // A folder that can't be written: said, and Convert dimmed.
+            await gate.release(.notWritable)
+            #expect(
+                await waitUntil {
+                    again.warningTexts.contains("Files can\u{2019}t be saved in \u{201C}Converted\u{201D}")
+                })
+            #expect(!again.convertButton.isEnabled)
+            // Beside the originals: Convert back.
+            again.besideRadio.pick()
+            #expect(!again.sheet.savesElsewhere && again.convertButton.isEnabled)
+            // Choose… from there: the folder chosen is saved into, and looked at.
+            let other = opened.folder + "/Other"
+            panel.answer = other
+            again.chooseButton.performClick(nil)
+            #expect(await waitUntil { again.sheet.savesElsewhere && again.elsewhereRadio.isPicked })
+            #expect(panel.asked.count == 3 && again.folderName.stringValue == "Other")
+            #expect(!again.convertButton.isEnabled)
+            await gate.release(nil)
+            #expect(await waitUntil { again.convertButton.isEnabled })
+            again.besideRadio.pick()
+            again.convertButton.perform()
+            #expect(await waitUntil { opened.requests.destinations == [target, nil] })
+            #expect(opened.tab.preferences.convertImagesSettings.destinationFolder == other)
             await close(opened)
         }
 
@@ -186,6 +270,38 @@ extension ExplorerWindowlessTests {
             }
             #expect(opened.tab.convertImagesSheet == nil)
             await close(opened)
+        }
+    }
+}
+
+/// The folder panel: where each opening started, and the folder it answers (nil for Cancel).
+@MainActor
+final class FolderPanelStandIn {
+    private(set) var asked: [String?] = []
+    var answer: String?
+
+    func ask(from start: String?) -> String? {
+        asked.append(start)
+        return answer
+    }
+}
+
+/// Holds the look at a folder until the test answers it, so a test sees Convert wait for it.
+actor ConvertCheckGate {
+    private var waiting: [CheckedContinuation<ConvertImagesSheet.DestinationProblem?, Never>] = []
+    private var answers: [ConvertImagesSheet.DestinationProblem?] = []
+
+    func answer(for folder: String) async -> ConvertImagesSheet.DestinationProblem? {
+        if !answers.isEmpty { return answers.removeFirst() }
+        return await withCheckedContinuation { waiting.append($0) }
+    }
+
+    /// Answers the look waiting, or the next one asked.
+    func release(_ problem: ConvertImagesSheet.DestinationProblem?) {
+        if waiting.isEmpty {
+            answers.append(problem)
+        } else {
+            waiting.removeFirst().resume(returning: problem)
         }
     }
 }

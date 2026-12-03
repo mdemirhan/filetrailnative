@@ -17,7 +17,8 @@ enum WindowSeams {
         var dialogTimers: any TimerScheduling
         var pickDirectory: @MainActor (_ defaultPath: String?, _ window: NSWindow?) async -> String?
         var runBatchRename: @MainActor (WindowWriteActions, BatchRenameRequest) async -> Void
-        var runConvertImages: @MainActor (WindowWriteActions, [String], ImageConversionOptions) async -> Void
+        var runConvertImages: @MainActor (WindowWriteActions, [String], ImageConversionOptions, String?) async -> Void
+        var checkConvertDestination: @Sendable (String, String) async -> ConvertImagesSheet.DestinationProblem?
         var readImageInfos: @Sendable ([String]) async -> [ImageInfo?]
         var templatesFolderPath: String?
         var templatesFolderOpened: (@MainActor () -> Void)?
@@ -32,6 +33,7 @@ enum WindowSeams {
             visitStore: MainWindowController.visitStore, dialogTimers: MainWindowController.dialogTimers,
             pickDirectory: MainWindowController.pickDirectory, runBatchRename: MainWindowController.runBatchRename,
             runConvertImages: MainWindowController.runConvertImages,
+            checkConvertDestination: MainWindowController.checkConvertDestination,
             readImageInfos: MainWindowController.readImageInfos,
             templatesFolderPath: MainWindowController.templatesFolderPath,
             templatesFolderOpened: MainWindowController.templatesFolderOpened)
@@ -45,6 +47,7 @@ enum WindowSeams {
         MainWindowController.pickDirectory = seams.pickDirectory
         MainWindowController.runBatchRename = seams.runBatchRename
         MainWindowController.runConvertImages = seams.runConvertImages
+        MainWindowController.checkConvertDestination = seams.checkConvertDestination
         MainWindowController.readImageInfos = seams.readImageInfos
         MainWindowController.templatesFolderPath = seams.templatesFolderPath
         MainWindowController.templatesFolderOpened = seams.templatesFolderOpened
