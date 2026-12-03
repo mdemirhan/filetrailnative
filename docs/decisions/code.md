@@ -69,7 +69,7 @@ this file keeps why.
 
 ## Reading in the background
 
-- **Every read of the Info panel and the Info Row goes through one `LatestRead`** (the owner, 2026-11-26: one way, not one per read).
+- **Every read of the Info panel goes through one `LatestRead`** (the owner, 2026-11-26: one way, not one per read).
   The item's properties, its tags, its details, an app's signing, its disk's space and the apps it opens with are each asked through one: asking again replaces what waits and tells a read already running that its answer is no longer wanted (`ReadCancel`, checked between its steps);
   only the answer to the latest ask is shown, so at most one read of each kind waits or runs for the item on screen.
   When it starts is the ask's: the quick reads of another item at once, as the panel waits for them ("It changes once, whole, and in place" in views.md);

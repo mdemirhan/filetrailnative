@@ -7,7 +7,6 @@ public struct ToolbarTooltipState: Equatable, Sendable {
     public var hiddenFilesShown: Bool?
     public var folderTreeOpen: Bool?
     public var infoPanelOpen: Bool?
-    public var infoRowOpen: Bool?
     public var textEditorName: String?
     /// What the Edit menu's Undo and Redo say: "Undo Move of “a.txt”", "Can’t Undo".
     public var undoLabel: String?
@@ -17,14 +16,13 @@ public struct ToolbarTooltipState: Equatable, Sendable {
 
     public init(
         foldersFirst: Bool? = nil, hiddenFilesShown: Bool? = nil, folderTreeOpen: Bool? = nil,
-        infoPanelOpen: Bool? = nil, infoRowOpen: Bool? = nil, textEditorName: String? = nil, undoLabel: String? = nil,
+        infoPanelOpen: Bool? = nil, textEditorName: String? = nil, undoLabel: String? = nil,
         redoLabel: String? = nil, filterBarShown: Bool? = nil
     ) {
         self.foldersFirst = foldersFirst
         self.hiddenFilesShown = hiddenFilesShown
         self.folderTreeOpen = folderTreeOpen
         self.infoPanelOpen = infoPanelOpen
-        self.infoRowOpen = infoRowOpen
         self.textEditorName = textEditorName
         self.undoLabel = undoLabel
         self.redoLabel = redoLabel
@@ -83,8 +81,6 @@ public enum Tooltips {
             return state.folderTreeOpen == false ? "Show Folder Tree" : "Hide Folder Tree"
         case .infoPanel:
             return state.infoPanelOpen == true ? "Hide Info Panel" : "Show Info Panel"
-        case .infoRow:
-            return state.infoRowOpen == true ? "Hide Info Row" : "Show Info Row"
         case .filters:
             return state.filterBarShown == true ? "Hide Filters" : "Show Filters"
         case .editSelection:

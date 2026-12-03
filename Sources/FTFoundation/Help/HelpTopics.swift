@@ -151,7 +151,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Each window",
                             description:
-                                "Has its own tabs, Info panel and Info Row, and whether the folder tree shows and how wide it is. A new window opens with one tab, on the folder you were in, and takes the rest from the window it was opened from. Settings, favorites, the columns shown and the folders’ views are the same in every window."
+                                "Has its own tabs and Info panel, and whether the folder tree shows and how wide it is. A new window opens with one tab, on the folder you were in, and takes the rest from the window it was opened from. Settings, favorites, the columns shown and the folders’ views are the same in every window."
                         ),
                         HelpRow(
                             label: "Moving tabs",
@@ -836,14 +836,9 @@ extension HelpContent {
                                 "Everything the selected item has, at the right, in sections: General, Dates, then what it is (a picture’s size, camera, lens and exposure, a movie’s length, a document’s pages, an app’s version and who signed it, a disk image’s format and file system), Sharing & Permissions, where a download came from, and More. Click a section’s title to fold it; it stays folded for every item, also the next time you open File Trail. Right-click a row’s title to copy its value. All Metadata… under a picture lists every field its file keeps, EXIF, GPS and IPTC among them; right-click one to copy it. Click Edit… beside Sharing & Permissions to change Read, Write and Run (Open for a folder) for the owner, the group and everyone, type a mode such as 644, or set Locked and the Hidden flag, for the item or every selected item: each change is written as you make it, and one Undo puts back all you changed. Only items that are yours can be changed. The button beside its close button puts the panel in a window of its own, which follows the window in front; {toggleInfoPanel} then shows it there."
                         ),
                         HelpRow(
-                            label: "Info row",
-                            description:
-                                "What the selected item is, in a strip under the list: its kind, the one fact that matters for it (a picture’s size, a song’s length, a document’s pages, what a folder holds) and when it changed. Its size is in the path bar’s right end."
-                        ),
-                        HelpRow(
                             label: "Folder sizes",
                             description:
-                                "With the Info panel or the Info Row open, the folder they show (the one you select, or with nothing selected the folder on screen) is measured by itself when it is your home folder, a folder in it, or an app; Calculate folder sizes automatically in Settings → General turns this off. Other folders show no size until you ask: click Calculate in the Info panel, or choose Calculate Size from the right-click menu or {calculateSize}. This sizes the folders among the selected items, or, from a right-click on empty space, the folder on screen, and every folder inside them. Sizes you ask for are measured one at a time, the front window’s first and then in the order you asked, ahead of those measured by themselves; one waiting its turn says Waiting…. Once every size in it is known, the right end of the path bar shows the size of the selection, or of the folder on screen. A size leaves out what changes or can’t be read while it is measured. While something runs in the background, a ring at the end of the toolbar’s title shows it, filling as a copy, move or delete goes on, with a count when more than one runs or waits; click it for the list, each with Stop."
+                                "With the Info panel open, the folder it shows (the one you select, or with nothing selected the folder on screen) is measured by itself when it is your home folder, a folder in it, or an app; Calculate folder sizes automatically in Settings → General turns this off. Other folders show no size until you ask: click Calculate in the Info panel, or choose Calculate Size from the right-click menu or {calculateSize}. This sizes the folders among the selected items, or, from a right-click on empty space, the folder on screen, and every folder inside them. Sizes you ask for are measured one at a time, the front window’s first and then in the order you asked, ahead of those measured by themselves; one waiting its turn says Waiting…. Once every size in it is known, the right end of the path bar shows the size of the selection, or of the folder on screen. A size leaves out what changes or can’t be read while it is measured. While something runs in the background, a ring at the end of the toolbar’s title shows it, filling as a copy, move or delete goes on, with a count when more than one runs or waits; click it for the list, each with Stop."
                         ),
                         HelpRow(
                             label: "What takes the space",
@@ -1168,9 +1163,6 @@ extension HelpContent {
             "Show Favorites and Locations in their own list above the tree, or at its top"),
         HelpShortcutItem(
             group: .views, .command(.toggleInfoPanel), "Show or hide the details of the selected item, at the right"),
-        HelpShortcutItem(
-            group: .views, .command(.toggleInfoRow),
-            "Show or hide a strip of the selected item’s details under the list"),
         HelpShortcutItem(
             group: .views, .command(.toggleHiddenFiles),
             "Show or hide files whose names start with a dot, and other hidden items"),

@@ -203,21 +203,14 @@ extension MainWindowController {
         closeOtherPane()
     }
 
-    /// The panes changed: the window's watches, title and saved state follow, the Info Row goes to the active pane, and
-    /// the tab's magnifier to the searches still there.
+    /// The panes changed: the window's watches, title and saved state follow, and the tab's magnifier goes to the
+    /// searches still there.
     private func panesChanged() {
         window?.minSize = minimumWindowSize
         workspace.activePane = activePaneIndex
-        showInfoRow(animated: false)
         updateSearchTabAccessory()
         group?.tabChanged(self)
         notify(.panels)
-    }
-
-    /// The Info Row shows in the active pane only, as it describes that pane's selection: the other pane has none.
-    func showInfoRow(animated: Bool) {
-        let open = panels.detailRowOpen
-        for pane in panes { pane.content.setInfoRowOpen(open && pane === activePane, animated: animated) }
     }
 
     /// The window is widened, as far as its screen allows, to the width two panes need.
@@ -362,7 +355,7 @@ extension MainWindowController {
         activePaneChanged()
     }
 
-    /// What follows the active pane: the search field, the Info panel and Info Row, the tree's selection, the title and
+    /// What follows the active pane: the search field, the Info panel, the tree's selection, the title and
     /// everything that reads the tab. Hidden Files is the tab's, so the tree shows what it showed. `saving`: the tab is
     /// saved with its new active pane; off when what comes next saves it anyway.
     func activePaneChanged(saving: Bool = true) {
@@ -371,8 +364,7 @@ extension MainWindowController {
         // The other pane's list of what its search's word can be goes with the field, which is this pane's now.
         for other in panes where other !== pane { other.searchStore?.paneBecameInactive() }
         pane.search.connect(searchField)
-        infoController?.follow(row: pane.content.contentShell.infoRow)
-        showInfoRow(animated: false)
+        infoController?.followActivePane()
         // The pane left keeps where the tree started for it; the pane now active gets back where it had it.
         let root = sidebarController.treeRootPath
         for other in panes where other !== pane { other.treeRootPath = root }

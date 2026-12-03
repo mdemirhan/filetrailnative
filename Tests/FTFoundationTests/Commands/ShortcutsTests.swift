@@ -497,7 +497,7 @@ struct ShortcutsTests {
             (.togglePinFilter, []), (.toggleFilterBar, ["Cmd+Shift+F"]),
             (.clearFilters, []), (.toggleFolderTree, ["Ctrl+Cmd+S"]),
             (.toggleInfoPanel, ["Cmd+I"]),
-            (.toggleInfoRow, ["Cmd+Shift+I"]), (.openHelp, ["?"]),
+            (.openHelp, ["?"]),
             // Group By's items have no keys, as Sort By's: Finder's ⌃⌘ keys are the window views' here.
             (.groupByNone, []), (.groupByName, []), (.groupByModified, []), (.groupByCreated, []),
             (.groupByLastOpened, []), (.groupByAdded, []), (.groupByDateTaken, []), (.groupBySize, []),

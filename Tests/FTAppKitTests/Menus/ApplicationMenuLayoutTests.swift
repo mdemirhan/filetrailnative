@@ -58,7 +58,7 @@ import Testing
                 "Default Size", "Zoom to Fit", "-", "Group By", "Sort By", "Folders First", "Hidden Files",
                 "Sidecar Files", "Columns", "-",
                 "Show Filters", "Add Name to Filters", "Clear Filters", "Refresh",
-                "-", "Hide Folder Tree", "Folder Tree", "Info Panel", "Info Row", "-", "Two Panes", "Duplicate Pane",
+                "-", "Hide Folder Tree", "Folder Tree", "Info Panel", "-", "Two Panes", "Duplicate Pane",
                 "Swap Panes",
                 "Close Other Pane", "Make Panes Equal Width", "-", "Customize Toolbar…", "Command Palette…",
             ])
@@ -353,7 +353,6 @@ import Testing
             ("View", "Add Name to Filters", nil, .togglePinFilter),
             ("View", "Clear Filters", nil, .clearFilters),
             ("View", "Info Panel", "Command+I", .toggleInfoPanel),
-            ("View", "Info Row", "Command+Shift+I", .toggleInfoRow),
             ("View", "Refresh", "Command+R", .refreshOrApplySearchSort),
             ("Go", "Back", "Command+[", .goBack),
             ("Go", "Forward", "Command+]", .goForward),

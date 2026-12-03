@@ -16,7 +16,7 @@ extension MainWindowController {
             in: workspace,
             bars: { [weak self] in
                 guard let shell = self?.content.contentShell else { return [] }
-                return [shell.pathBarRow] + (shell.infoRow.isOpen ? [shell.infoRow] : [])
+                return [shell.pathBarRow]
             },
             isEnabled: { [weak self] in self?.preferences.notificationsEnabled ?? true })
         notifications?.progress.currentPath = { [weak self] in self?.folderPath ?? "" }

@@ -78,7 +78,6 @@ struct ApplicationMenuTests {
         state.foldersFirst = false
         state.hiddenFilesShown = true
         state.infoPanelOpen = true
-        state.infoRowOpen = false
         var checked: [String: Bool] = [:]
         for item in ApplicationMenu.itemStates(state, window: Self.explorerWindow) {
             if let flag = item.checked { checked[item.id] = flag }
@@ -97,7 +96,7 @@ struct ApplicationMenuTests {
                 "sortByKind": false, "sortByCategory": false, "sortByTags": false,
                 "toggleFoldersFirst": false,
                 "toggleHiddenFiles": true, "sidecarsAsFiles": true, "sidecarsFolded": false, "toggleInfoPanel": true,
-                "toggleInfoRow": false, "toggleTwoPanes": false,
+                "toggleTwoPanes": false,
                 // The folder tree's options, at their defaults.
                 "toggleTreeFolding": false, "toggleTreeShortening": false,
                 "toggleTreePinnedParents": false, "toggleTreeBackButton": false,
@@ -314,7 +313,7 @@ struct ApplicationMenuTests {
     @Test func buildsTheMenuStateFromWhatTheWindowCanRun() {
         let state = ApplicationMenuState.build(
             viewMode: .icons, sortBy: .kind, foldersFirst: false, hiddenFilesShown: true, folderTreeOpen: false,
-            infoPanelOpen: true, infoRowOpen: true, favoriteIsSet: true, textEditing: true,
+            infoPanelOpen: true, favoriteIsSet: true, textEditing: true,
             canRun: { $0 == .newTab })
         #expect(!state.disabledCommands.contains(.newTab))
         #expect(state.disabledCommands.contains(.goBack))
@@ -326,7 +325,7 @@ struct ApplicationMenuTests {
         #expect(state.favoriteIsSet)
         let notEditing = ApplicationMenuState.build(
             viewMode: .list, sortBy: .name, foldersFirst: true, hiddenFilesShown: false, folderTreeOpen: true,
-            infoPanelOpen: false, infoRowOpen: false, favoriteIsSet: false, textEditing: false, canRun: { _ in false })
+            infoPanelOpen: false, favoriteIsSet: false, textEditing: false, canRun: { _ in false })
         #expect(notEditing.disabledCommands == AppCommand.allCases)
     }
 }

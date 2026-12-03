@@ -1,5 +1,5 @@
-// Checks that what a tab shares between its two panes (the toolbar, the tree, the Info Row, a write's end, the saved
-// tab) follows the right pane, on windows that are never shown
+// Checks that what a tab shares between its two panes (the toolbar, the tree, the Info panel, a write's end, the
+// saved tab) follows the right pane, on windows that are never shown
 import AppKit
 import FTFileSystem
 import FTFoundation
@@ -158,37 +158,27 @@ extension ExplorerWindowlessTests {
 
         // MARK: What follows the active pane
 
-        @Test func theInfoRowShowsInTheActivePaneOnly() async throws {
+        // The Info panel describes the active pane's selection, and follows the pane made active.
+        @Test func theInfoPanelFollowsTheActivePane() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, left, right) = try await twoPanes(harness, right: "Beta")
-            func open(_ pane: BrowserPane) -> Bool { pane.content.contentShell.infoRow.isOpen }
-            tab.updatePanels { $0.detailRowOpen = false }
-            #expect(!open(left) && !open(right))
+            func shown() -> [String] {
+                guard let root = tab.window?.contentView?.superview else { return [] }
+                return findViews("infoPanel.name", in: root).map(fieldText)
+            }
+            tab.perform(.toggleInfoPanel)
+            harness.layout(tab)
+            #expect(tab.activePane === left)
+            left.content.select(paths: [try #require(left.content.listed.first { $0.name == "note.txt" }?.path)])
+            #expect(await waitUntil { shown() == ["note.txt"] })
 
-            tab.updatePanels { $0.detailRowOpen = true }
-            #expect(open(left))
-            #expect(!open(right))
-
+            // Nothing selected there: the folder it shows.
             tab.focusPane(right)
-            #expect(open(right))
-            #expect(!open(left))
+            #expect(await waitUntil { shown() == ["Beta"] })
 
-            tab.perform(.swapPanes)
-            #expect(open(right))
-            #expect(!open(left))
-
-            // The pane that isn't active closes; the one left keeps its row, and a pane opened beside it has none.
-            tab.perform(.toggleTwoPanes)
-            #expect(tab.panes.count == 1)
-            #expect(open(right))
-            tab.perform(.toggleTwoPanes)
-            let other = try #require(tab.otherPane)
-            #expect(open(right))
-            #expect(!open(other))
-
-            tab.updatePanels { $0.detailRowOpen = false }
-            #expect(!open(right) && !open(other))
+            tab.focusPane(left)
+            #expect(await waitUntil { shown() == ["note.txt"] })
         }
 
         // Hidden Files is the tab's: turned on or off from either pane, both panes and the tree follow, a pane switch

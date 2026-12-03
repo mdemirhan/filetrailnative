@@ -347,7 +347,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     lazy var activityUI = TabActivity(tab: self)
     lazy var dragDrop = TabDragDrop(tab: self)
     private let infoPanel = InfoPanelView()
-    /// What the Info panel and the Info Row describe.
+    /// What the Info panel describes.
     private(set) var infoController: InfoController?
     /// The system's Customize Toolbar sheet is up.
     var isCustomizingToolbar: Bool { explorerToolbar.isCustomizing }
@@ -501,7 +501,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         installMenusAndNotifications()
         installClipboardAndDrags()
         wirePathBar(activePane)
-        infoController = InfoController(host: self, panel: infoPanel, row: activePane.content.contentShell.infoRow)
+        infoController = InfoController(host: self, panel: infoPanel)
         explorerToolbar.attach(self)
         connectSearchField()
         installBatchRename()
@@ -1852,7 +1852,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             foldersFirst: activePane.shownFoldersFirst,
             hiddenFilesShown: includeHidden,
             folderTreeOpen: panels?.folderTreeOpen ?? true, infoPanelOpen: infoPanelShown,
-            infoRowOpen: panels?.detailRowOpen ?? false, twoPanesShown: showsTwoPanes,
+            twoPanesShown: showsTwoPanes,
             filterBarShown: content.filterBarShows,
             favoriteIsSet: favoriteTargetPath.map { sidebar.isFavorite($0) } ?? false,
             textEditing: isTextFieldEditing,
@@ -2428,7 +2428,6 @@ extension MainWindowController: ExplorerWindowHandle {
         case .equalizePanes: equalizePanes()
         case .toggleFolderTree: updatePanels { $0.folderTreeOpen.toggle() }
         case .toggleInfoPanel: toggleInfoPanel()
-        case .toggleInfoRow: updatePanels { $0.detailRowOpen.toggle() }
         case .toggleTreeFolding, .toggleTreeShortening, .toggleTreePinnedParents,
             .toggleTreeBackButton, .toggleTreeSingleClickExpand, .toggleTreeFavoritesApart:
             if let option = FolderTreeOption(command: command) { sidebar.toggleOption(option) }
@@ -2534,7 +2533,6 @@ extension MainWindowController: ExplorerWindowHandle {
         let treeLosesKeyboard = !panels.folderTreeOpen && focusedPane == .tree
         workspace.show(folderTree: panels.folderTreeOpen, infoPanel: panels.propertiesOpen)
         if treeLosesKeyboard { content.focusList() }
-        showInfoRow(animated: workspace.isReady)
         if !workspace.isReady { workspace.becomeReady() }
         notify(.panels)
     }

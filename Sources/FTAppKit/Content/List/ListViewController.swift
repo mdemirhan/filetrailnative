@@ -32,7 +32,7 @@ final class ListTableView: NSTableView {
     override var isFlipped: Bool { true }
 
     /// As high as its rows, or the pane when they are fewer. A table in a clip view follows it by autoresizing, so each
-    /// time the pane grew (its first layout, the Info Row shutting, a window resize) its growth was added below the rows
+    /// time the pane grew (its first layout, a window resize) its growth was added below the rows
     /// and the list scrolled past its end.
     override func setFrameSize(_ newSize: NSSize) {
         let rows = pane?.groupedRowsHeight ?? CGFloat(numberOfRows) * (rowHeight + intercellSpacing.height)

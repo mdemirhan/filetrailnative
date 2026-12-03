@@ -23,7 +23,7 @@ struct CommandIconTests {
     @Test func commandsSideBySideHaveSymbolsOfTheirOwn() {
         let groups: [[CommandIcon]] = [
             [.back, .forward, .up], [.icons, .details, .list], [.cut, .copy, .paste, .copyPath],
-            [.edit, .rename], [.folderTree, .twoPanes, .duplicatePane, .infoPanel, .infoRow],
+            [.edit, .rename], [.folderTree, .twoPanes, .duplicatePane, .infoPanel],
             [.trash, .deleteImmediately],
             [.open, .openInNewTab, .openInNewWindow, .openWith], [.move, .newFolder, .duplicate],
             // Both can be in the toolbar at once, and Hidden Files keeps its symbol when on.

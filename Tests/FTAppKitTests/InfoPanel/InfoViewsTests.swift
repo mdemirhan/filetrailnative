@@ -129,7 +129,7 @@ struct FolderSizeCellTests {
         #expect(view.subviews.compactMap { $0 as? TextLinkView }.first?.isHidden == false)
     }
 
-    // The Info Row keeps the size and the counts on one line.
+    // The one-line style keeps the size and the counts on one line.
     @Test func aReadySizeInTheRowShowsTheSizeAndTheCounts() throws {
         let entry = FolderSizeEntry.ready(
             sizeBytes: 1_200_000_000, diskBytes: 1_300_000_000, fileCount: 1, folderCount: 0)
@@ -535,114 +535,6 @@ struct OpensWithPopupViewTests {
         row.app = InfoOpenApp(path: "/Applications/Zed.app", name: "Zed")
         #expect(findViews("infoPanel.opensWith.name", in: row).map(fieldText) == ["Zed"])
         #expect(row.accessibilityLabel() == "Opens with Zed: change the app for every Plain Text")
-    }
-}
-
-@MainActor
-struct InfoRowViewTests {
-    func row(_ display: InfoRowDisplay?) -> InfoRowView {
-        let view = InfoRowView()
-        view.setOpen(true, animated: false)
-        view.show(display)
-        return laidOut(view, width: 600, height: 30)
-    }
-
-    // The icon, the name, then the facts with dots, and nothing for what is not known.
-    @Test func theFactsAreListedWithoutLabels() throws {
-        let view = row(
-            InfoRowDisplay(
-                name: "notes.md", nameTooltip: "notes.md", icon: nil,
-                facts: [
-                    .init(content: .text("Markdown document"), tooltip: "Markdown document"),
-                    .init(content: .text("2.0 KB"), tooltip: nil),
-                    .init(content: .text("Modified Today, 9:12 AM"), tooltip: "Tuesday"),
-                ]))
-        #expect(fieldText(try #require(findViews("infoRow.name", in: view).first)) == "notes.md")
-        #expect(findViews("infoRow.name", in: view).first?.toolTip == "notes.md")
-        #expect(
-            findViews("infoRow.fact", in: view).map(fieldText) == [
-                "Markdown document", "2.0 KB", "Modified Today, 9:12 AM",
-            ])
-        #expect(findViews("infoRow.dot", in: view).count == 2)
-        #expect(findViews("infoRow.icon", in: view).first?.frame.size == NSSize(width: 16, height: 16))
-        #expect(view.height == 30)
-    }
-
-    // A row that goes away while it slides (its window closed) stops its timer, which would otherwise fire 60 times a
-    // second until the app quits.
-    @Test func aRowGoneWhileItSlidesStopsItsTimer() async throws {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 600, height: 100), styleMask: [.borderless], backing: .buffered,
-            defer: true)
-        window.isReleasedWhenClosed = false
-        var view: InfoRowView? = InfoRowView()
-        window.contentView?.addSubview(try #require(view))
-        // It slides whatever the system's Reduce Motion setting, which would open it at once, with no timer.
-        view?.reducesMotion = { false }
-        view?.setOpen(true, animated: true)
-        let timer = try #require(view?.slideTimer)
-        weak let gone = view
-        autoreleasepool {
-            view?.removeFromSuperview()
-            view = nil
-        }
-        #expect(await waitUntil { gone == nil })
-        #expect(await waitUntil { !timer.isValid })
-    }
-
-    // Closed it keeps its line, out of sight and reach.
-    @Test func aClosedRowIsOutOfReach() {
-        let view = InfoRowView()
-        #expect(view.height == 1)
-        #expect(view.alphaValue == 0)
-        #expect(view.hitTest(NSPoint(x: 5, y: 0)) == nil)
-        view.setOpen(true, animated: false)
-        #expect(view.height == 30 && view.alphaValue == 1)
-    }
-
-    // Another selection that reads the same ("2 items") shows its own lead's icon.
-    @Test func anotherSelectionOfTheSameShapeShowsItsOwnIcon() throws {
-        func display(_ icon: IconEntry) -> InfoRowDisplay {
-            InfoRowDisplay(
-                name: "2 items", nameTooltip: nil, icon: icon, facts: [.init(content: .text("4 KB"), tooltip: nil)])
-        }
-        let folder = IconEntry(path: "/f/Folder", name: "Folder", kind: .directory)
-        let file = IconEntry(path: "/f/notes.md", name: "notes.md", extension: "md")
-        let view = row(display(folder))
-        let icon = try #require(findViews("infoRow.icon", in: view).first as? InfoIconView)
-        #expect(icon.shown == IconRequest(entry: folder).cacheKey)
-
-        view.show(display(file))
-
-        #expect(icon.shown == IconRequest(entry: file).cacheKey)
-        #expect(IconRequest(entry: file).cacheKey != IconRequest(entry: folder).cacheKey)
-    }
-
-    // Several items show the count and the size cell.
-    @Test func severalItemsShowTheCountAndTheFolderSize() throws {
-        let view = row(
-            InfoRowDisplay(
-                name: "3 items", nameTooltip: nil, icon: nil, facts: [.init(content: .folderSize(.idle), tooltip: nil)])
-        )
-        #expect(fieldText(try #require(findViews("infoRow.name", in: view).first)) == "3 items")
-        #expect(findViews("infoRow.folderSize.calculate", in: view).count == 1)
-    }
-
-    // In a narrow row the facts give way before the name.
-    @Test func theFactsGiveWayBeforeTheName() throws {
-        let display = InfoRowDisplay(
-            name: "a-long-file-name.txt", nameTooltip: nil, icon: nil,
-            facts: [
-                .init(content: .text("Plain Text Document"), tooltip: nil),
-                .init(content: .text("Modified Yesterday, 6:03 PM"), tooltip: nil),
-            ])
-        let wide = row(display)
-        let narrow = laidOut(wide, width: 300, height: 30)
-        let name = try #require(findViews("infoRow.name", in: narrow).first)
-        let natural = textExtent("a-long-file-name.txt", (name as? NSTextField)?.font)
-        #expect(abs(name.frame.width - natural) < 8)
-        let facts = findViews("infoRow.fact", in: narrow)
-        #expect(facts.map(\.frame.maxX).max() ?? 0 <= 300)
     }
 }
 

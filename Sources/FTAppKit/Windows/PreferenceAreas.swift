@@ -70,7 +70,7 @@ extension PreferenceKey {
             // Nothing of the toolbar or the menus reads it.
             .previews
         case .theme, .accent, .viewMode, .searchViewMode, .sortBy, .sortDirection, .foldersFirst,
-            .autoCalculateFolderSizes, .folderTreeOpen, .propertiesOpen, .detailRowOpen, .infoPanelPoppedOut,
+            .autoCalculateFolderSizes, .folderTreeOpen, .propertiesOpen, .infoPanelPoppedOut,
             .infoPanelPopOutShown, .infoFoldedSections, .topToolbarItems,
             .terminalApp, .defaultTextEditor, .openWithApplications, .diskImageOpensIn, .returnKeyAction,
             .previewsReturnKeyAction, .doubleClickAction, .previewsDoubleClickAction,

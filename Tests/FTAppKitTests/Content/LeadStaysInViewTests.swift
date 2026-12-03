@@ -232,7 +232,7 @@ extension ExplorerWindowlessTests {
             #expect(content.selection.gapIndex == 3)
         }
 
-        // The pane is made smaller, by the window or a panel: the lead stays on screen.
+        // The list is made smaller, by the window or the filter bar: the lead stays on screen.
         @Test func theListKeepsTheLeadInViewOnAResize() async throws {
             let (harness, tab, _) = try await open(.viewAsDetails)
             tab.content.select(paths: [tab.content.entries[150].path])
@@ -240,7 +240,7 @@ extension ExplorerWindowlessTests {
             window.setContentSize(NSSize(width: window.frame.width, height: window.frame.height - 200))
             harness.layout(tab)
             #expect(try leadIsInView(tab))
-            tab.perform(.toggleInfoRow)
+            tab.perform(.toggleFilterBar)
             harness.layout(tab)
             #expect(try leadIsInView(tab))
             await harness.close()

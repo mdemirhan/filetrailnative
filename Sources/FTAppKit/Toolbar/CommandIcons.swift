@@ -33,7 +33,6 @@ extension CommandIcon {
         case .twoPanes: "rectangle.split.2x1"
         // The same pane twice, side by side.
         case .duplicatePane: "square.and.line.vertical.and.square"
-        case .infoRow: "rectangle.bottomthird.inset.filled"
         case .open, .openFile: "arrow.up.forward.app"
         case .openInNewWindow: "macwindow.badge.plus"
         case .openWith: "arrow.up.right.square"

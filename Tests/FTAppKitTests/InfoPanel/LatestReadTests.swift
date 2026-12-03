@@ -4,7 +4,7 @@ import Testing
 
 @testable import FTAppKit
 
-/// What every read of the Info panel and the Info Row does: waits, replaces what waits, drops what is late.
+/// What every read of the Info panel does: waits, replaces what waits, drops what is late.
 @MainActor
 @Suite("latest read")
 struct LatestReadTests {

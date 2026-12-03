@@ -101,22 +101,18 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // The panel and the row follow the selection.
-        @Test func thePanelAndTheRowDescribeTheSelection() async throws {
+        // The panel follows the selection.
+        @Test func thePanelDescribesTheSelection() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             tab.perform(.toggleInfoPanel)
-            tab.perform(.toggleInfoRow)
             harness.layout(tab)
             // Nothing selected: the folder on screen.
             let folderName = harness.folder.path.split(separator: "/").last.map(String.init) ?? ""
             #expect(await waitUntil { texts("infoPanel.name", in: tab) == [folderName] })
-            #expect(texts("infoRow.name", in: tab) == [folderName])
             select(["note.txt"], in: tab, harness: harness)
             #expect(await waitUntil { texts("infoPanel.name", in: tab) == ["note.txt"] })
-            #expect(texts("infoRow.name", in: tab) == ["note.txt"])
             #expect(await waitUntil { texts("infoPanel.row.label", in: tab).contains("Mode") })
-            #expect(await waitUntil { tab.content.contentShell.infoRow.height == 30 })
             await harness.close()
         }
 
@@ -168,23 +164,6 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { texts("infoPanel.name", in: tab) == ["Beta"] })
             select(["Gamma"], in: tab, harness: harness)
             #expect(await waitUntil { texts("infoPanel.name", in: tab) == ["Gamma"] })
-            await harness.close()
-        }
-
-        // The Info Row's buttons act on what the row shows, not on the item the panel is open on.
-        @Test func theRowsButtonsActOnWhatTheRowShows() async throws {
-            let harness = try ExplorerHarness.windowless()
-            let tab = try await harness.open()
-            let info = try #require(tab.infoController)
-            select(["Alpha"], in: tab, harness: harness)
-            let alpha = path("Alpha", in: tab)
-            info.showInfo(for: path("Beta", in: tab))
-            #expect(info.targetOverride == path("Beta", in: tab))
-            // The buttons act once the panel shows Get Info's item.
-            #expect(await waitUntil { texts("infoPanel.name", in: tab) == ["Beta"] })
-            #expect((tab.folderSizes.cachedEntry(alpha) ?? .idle) == .idle)
-            info.row.onCalculate()
-            #expect(await waitUntil { (tab.folderSizes.cachedEntry(alpha) ?? .idle) != .idle })
             await harness.close()
         }
 
@@ -292,28 +271,15 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // With only the Info Row open, the one app selected is measured.
-        @Test func theInfoRowAloneMeasuresTheSelectedApp() async throws {
-            let harness = try ExplorerHarness.windowless()
-            try FileManager.default.createDirectory(
-                at: harness.folder.appending("Tool.app/Contents"), withIntermediateDirectories: true)
-            let tab = try await harness.open()
-            tab.perform(.toggleInfoRow)
-            let app = path("Tool.app", in: tab)
-            select(["Tool.app"], in: tab, harness: harness)
-            #expect(await waitUntil { (tab.folderSizes.cachedEntry(app) ?? .idle) != .idle })
-            await harness.close()
-        }
-
-        // With nothing selected the panel and the row describe the folder on screen, and measure it however it was
-        // opened: here an app opened as a folder, and then gone up to from inside it.
+        // With nothing selected the panel describes the folder on screen, and measures it however it was opened: here
+        // an app opened as a folder, and then gone up to from inside it.
         @Test func theFolderOnScreenIsMeasuredWithNothingSelected() async throws {
             let harness = try ExplorerHarness.windowless()
             try FileManager.default.createDirectory(
                 at: harness.folder.appending("Tool.app/Contents"), withIntermediateDirectories: true)
             let app = harness.folder.appending("Tool.app").path
             let tab = try await harness.open(app)
-            tab.perform(.toggleInfoRow)
+            tab.perform(.toggleInfoPanel)
             #expect(tab.content.selection.paths.isEmpty)
             #expect(await waitUntil { (tab.folderSizes.cachedEntry(app) ?? .idle) != .idle })
             tab.folderSizes.cancel(app)
@@ -331,7 +297,6 @@ extension ExplorerWindowlessTests {
         @Test func calculateSizeMeasuresTheSelectedFolders() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
-            tab.perform(.toggleInfoRow)
             let alpha = path("Alpha", in: tab)
             let beta = path("Beta", in: tab)
             select(["Alpha", "Beta", "note.txt"], in: tab, harness: harness)
@@ -343,8 +308,6 @@ extension ExplorerWindowlessTests {
             tab.content.select(paths: [])
             tab.perform(.calculateSize)
             #expect(await waitUntil { tab.folderSizes.readySize(tab.folderPath) != nil })
-            // Measured, the row says what the folder holds; its size is the status text's.
-            #expect(await waitUntil { texts("infoRow.fact", in: tab).contains { $0.contains("folder") } })
             await harness.close()
         }
 

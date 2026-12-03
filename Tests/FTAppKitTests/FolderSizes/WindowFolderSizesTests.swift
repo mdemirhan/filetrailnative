@@ -211,7 +211,7 @@ struct WindowFolderSizesTests {
     }
 
     // The window's two panes share its sizes: a second pane opened and closed leaves the first one told of each
-    // repaint, which keeps its status, its list and the Info panel and Info Row showing a calculation under way.
+    // repaint, which keeps its status, its list and the Info panel showing a calculation under way.
     @Test func eachPaneIsToldOfRepaintsWhenASecondPaneComesAndGoes() {
         let first = ContentPaneController(mode: .details, folderSizes: sizes, loaders: .placeholder)
         var firstHeard = 0

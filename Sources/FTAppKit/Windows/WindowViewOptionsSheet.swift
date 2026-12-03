@@ -151,10 +151,10 @@ final class WindowViewOptionsSheet: SavedViewSheet {
             $0.keepsInfoPanel = true
         }
     }
-    private lazy var infoRow = keepRow("Info Panel", infoPopUp) { [weak self] on in
+    private lazy var infoPanelRow = keepRow("Info Panel", infoPopUp) { [weak self] on in
         self?.change { $0.keepsInfoPanel = on }
     }
-    private lazy var windowCard = card([sizeRow.view, rangeRow, treeRow.view, infoRow.view])
+    private lazy var windowCard = card([sizeRow.view, rangeRow, treeRow.view, infoPanelRow.view])
 
     // MARK: Made once
 
@@ -230,7 +230,7 @@ final class WindowViewOptionsSheet: SavedViewSheet {
         treePopUp.selectItem(at: draft.folderTreeOpen ? 0 : 1)
         treeRow.show(kept: draft.keepsFolderTree)
         infoPopUp.selectItem(at: draft.propertiesOpen ? 0 : 1)
-        infoRow.show(kept: draft.keepsInfoPanel)
+        infoPanelRow.show(kept: draft.keepsInfoPanel)
         sidebar.show(
             [
                 .item(id: Part.tabs.rawValue, title: "Tabs", symbol: "square.stack"),

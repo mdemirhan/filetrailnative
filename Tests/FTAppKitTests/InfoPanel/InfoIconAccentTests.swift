@@ -20,8 +20,8 @@ private final class CountingIcons: IconSource, @unchecked Sendable {
     }
 }
 
-// The icon of the Info panel and the Info Row asks again for a folder's icon once the store dropped it as System
-// Settings' colors changed, and leaves an icon no accent colors alone.
+// The icon of the Info panel asks again for a folder's icon once the store dropped it as System Settings' colors
+// changed, and leaves an icon no accent colors alone.
 @MainActor @Suite struct InfoIconAccentTests {
     @Test func aFoldersIconIsAskedForAgainOnceDropped() async throws {
         try await withTemporaryDirectory { directory in

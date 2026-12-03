@@ -21,15 +21,13 @@ struct TooltipsTests {
     }
 
     @Test func saysWhatAClickOnAnOnOffButtonWillDo() {
-        let off = ToolbarTooltipState(
-            foldersFirst: false, hiddenFilesShown: false, infoPanelOpen: false, infoRowOpen: false)
-        let on = ToolbarTooltipState(foldersFirst: true, hiddenFilesShown: true, infoPanelOpen: true, infoRowOpen: true)
+        let off = ToolbarTooltipState(foldersFirst: false, hiddenFilesShown: false, infoPanelOpen: false)
+        let on = ToolbarTooltipState(foldersFirst: true, hiddenFilesShown: true, infoPanelOpen: true)
         func both(_ id: ToolbarItemID) -> [String] {
             [Tooltips.toolbarItemTooltip(itemID: id, state: off), Tooltips.toolbarItemTooltip(itemID: id, state: on)]
         }
         #expect(both(.hidden) == ["Show Hidden Files (⇧⌘.)", "Hide Hidden Files (⇧⌘.)"])
         #expect(both(.infoPanel) == ["Show Info Panel (⌘I)", "Hide Info Panel (⌘I)"])
-        #expect(both(.infoRow) == ["Show Info Row (⇧⌘I)", "Hide Info Row (⇧⌘I)"])
         #expect(both(.foldersFirst) == ["List Folders First", "Mix Files and Folders"])
         // The folder tree is open unless it is said to be closed.
         #expect(Tooltips.toolbarItemLabel(itemID: .folderTree) == "Hide Folder Tree")
@@ -95,7 +93,7 @@ struct TooltipsTests {
             "refreshOrApplySearchSort", "renameSelection", "reopenClosedTab", "revealInFolder", "rootTreeAtSelection",
             "selectAll", "selectNextTab", "selectPreviousTab", "settings", "showClipboard", "showInFinder",
             "showLastSearchResults", "sortByKind", "sortByModified", "sortByName", "sortBySize", "toggleFavorite",
-            "toggleFolderTree", "toggleFoldersFirst", "toggleHiddenFiles", "toggleInfoPanel", "toggleInfoRow",
+            "toggleFolderTree", "toggleFoldersFirst", "toggleHiddenFiles", "toggleInfoPanel",
             "toggleTwoPanes", "duplicatePane", "folderViewOptions", "toggleFilterBar",
             "trashSelection", "undo", "viewAsDetails", "viewAsIcons", "viewAsList",
         ]

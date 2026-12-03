@@ -208,7 +208,6 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case clearFilters
     case toggleFolderTree
     case toggleInfoPanel
-    case toggleInfoRow
     case toggleTreeFolding
     case toggleTreeShortening
     case toggleTreePinnedParents
@@ -761,8 +760,6 @@ extension ShortcutCommands {
             menuPath: "View > Hide Folder Tree"),
         ShortcutCommandDefinition(
             id: .toggleInfoPanel, label: "Info Panel", group: .view, defaults: ["Cmd+I"], menuPath: "View > Info Panel"),
-        ShortcutCommandDefinition(
-            id: .toggleInfoRow, label: "Info Row", group: .view, defaults: ["Cmd+Shift+I"], menuPath: "View > Info Row"),
         ShortcutCommandDefinition(
             id: .toggleTreeFolding, label: "Fold Folders You’ve Left", group: .view, defaults: [],
             menuPath: "View > Folder Tree > Fold Folders You’ve Left"),

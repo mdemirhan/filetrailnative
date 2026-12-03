@@ -77,10 +77,4 @@ struct FadesAndShadowsTests {
         #expect(view.layer?.shadowOffset.height == CGFloat(shadow.y))
         #expect(view.layer?.shadowRadius == CGFloat(shadow.blur / 2))
     }
-
-    // MARK: The Info Row
-
-    @Test func theClosedInfoRowCutsOffWhatIsInIt() {
-        #expect(ContentPaneView().infoRow.clipsToBounds)
-    }
 }

@@ -75,7 +75,6 @@ struct AppPreferencesTests {
         #expect(defaults.markClipboardItems)
         #expect(defaults.autoCalculateFolderSizes)
         #expect(!defaults.propertiesOpen)
-        #expect(!defaults.detailRowOpen)
         #expect(defaults.folderTreeOpen)
         #expect(defaults.topToolbarItems == ToolbarItems.defaultTopItems)
         #expect(
@@ -151,8 +150,8 @@ struct AppPreferencesTests {
         }
     }
 
-    @Test func aWindowKeepsTwentySessionKeysOfItsOwn() {
-        #expect(WindowSession.keys.count == 20)
+    @Test func aWindowKeepsNineteenSessionKeysOfItsOwn() {
+        #expect(WindowSession.keys.count == 19)
         #expect(PreferenceKey.openTabs.isWindowSessionKey)
         // The List's column widths are each pane's, kept in its tab, not the window's.
         #expect(!PreferenceKey.detailColumnWidths.isWindowSessionKey)

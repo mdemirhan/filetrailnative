@@ -13,7 +13,7 @@
             "deleteImmediately", "ejectVolume", "copySelection", "cutSelection", "pasteSelection", "copyPath",
             "showClipboard",
             "addToCopied", "addToCut", "moveItemsHere", "removeFromClipboard",
-            "clearClipboard", "refreshOrApplySearchSort", "toggleFolderTree", "toggleInfoPanel", "toggleInfoRow",
+            "clearClipboard", "refreshOrApplySearchSort", "toggleFolderTree", "toggleInfoPanel",
             "toggleTreeFolding", "toggleTreeShortening", "toggleTreePinnedParents",
             "toggleTreeBackButton", "toggleTreeSingleClickExpand", "toggleTreeFavoritesApart",
             "customizeToolbar", "goHomeRootTree", "goDocuments", "goDesktop", "goDownloads", "goLibrary",

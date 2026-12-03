@@ -9,14 +9,12 @@ public final class TabGroupSession {
     public struct Panels: Equatable, Sendable {
         public var folderTreeOpen: Bool
         public var propertiesOpen: Bool
-        public var detailRowOpen: Bool
         public var treeWidth: Int
         public var inspectorWidth: Int
 
         public init(_ session: WindowSession) {
             folderTreeOpen = session.folderTreeOpen
             propertiesOpen = session.propertiesOpen
-            detailRowOpen = session.detailRowOpen
             treeWidth = session.treeWidth
             inspectorWidth = session.inspectorWidth
         }
@@ -25,7 +23,6 @@ public final class TabGroupSession {
         public func write(to preferences: inout EditedPreferences) {
             preferences.folderTreeOpen = folderTreeOpen
             preferences.propertiesOpen = propertiesOpen
-            preferences.detailRowOpen = detailRowOpen
             preferences.treeWidth = treeWidth
             preferences.inspectorWidth = inspectorWidth
         }

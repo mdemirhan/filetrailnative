@@ -31,7 +31,6 @@ public enum ToolbarItemID: String, Codable, CaseIterable, Sendable, Hashable {
     case twoPanes
     case duplicatePane
     case infoPanel
-    case infoRow
     case newTab
     case openSelection
     case quickLook
@@ -111,9 +110,6 @@ extension ToolbarItems {
         ToolbarItemDefinition(
             id: .infoPanel, label: "Info Panel", icon: .infoPanel, commandType: .toggleInfoPanel,
             shortcutCommand: .toggleInfoPanel),
-        ToolbarItemDefinition(
-            id: .infoRow, label: "Info Row", icon: .infoRow, commandType: .toggleInfoRow,
-            shortcutCommand: .toggleInfoRow),
         ToolbarItemDefinition(
             id: .newTab, label: "New Tab", icon: .newTab, commandType: .newTab, shortcutCommand: .newTab),
         ToolbarItemDefinition(
@@ -216,7 +212,7 @@ extension ToolbarItems {
         .title,
         .view, .viewMenu, .sort, .groupBy, .foldersFirst, .hidden, .viewOptions, .folderView,
         .search, .compactSearch, .filters,
-        .folderTree, .folderTreeOptions, .twoPanes, .duplicatePane, .infoPanel, .infoRow,
+        .folderTree, .folderTreeOptions, .twoPanes, .duplicatePane, .infoPanel,
         .openSelection, .quickLook, .editSelection, .share,
         .newFolder, .renameSelection, .duplicateSelection, .moveSelection, .trashSelection,
         .copySelection, .cutSelection, .pasteSelection, .pasteAsFile, .clipboard,

@@ -73,7 +73,6 @@ extension ExplorerWindowlessTests {
                 }
             }
             let labels = fullWidthLabels(in: tab)
-            #expect(labels.contains { $0.2 == "note.txt" })
             // The sidebar's rows (the tree's labels among them) are text boxes too.
             #expect(labels.contains { $0.0.controlView is SidebarLabelField })
             for (cell, frame, text) in labels {

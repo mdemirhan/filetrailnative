@@ -12,7 +12,7 @@ extension ShortcutPolicy {
         case .undo, .redo, .editCut, .editCopy, .editPaste, .editSelectAll, .focusFileSearch, .openLocationSheet,
             .openSettings, .emptyTrash, .ejectVolume, .pasteAsFile, .newTextFile, .openTemplatesFolder, .showClipboard,
             .clearClipboard, .addToCopied, .addToCut, .moveItemsHere, .removeFromClipboard,
-            .refreshOrApplySearchSort, .toggleFolderTree, .toggleInfoPanel, .toggleInfoRow,
+            .refreshOrApplySearchSort, .toggleFolderTree, .toggleInfoPanel,
             .toggleTreeFolding, .toggleTreeShortening, .toggleTreePinnedParents, .toggleTreeBackButton,
             .toggleTreeSingleClickExpand, .toggleTreeFavoritesApart, .customizeToolbar,
             .goHomeRootTree, .goDocuments,

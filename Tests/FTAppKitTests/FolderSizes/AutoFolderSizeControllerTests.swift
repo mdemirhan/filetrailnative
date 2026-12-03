@@ -53,24 +53,6 @@ struct AutoFolderSizeControllerTests {
         #expect(jobs.starts.isEmpty)
     }
 
-    // The Info Row's folder waits the same moment as the panel's.
-    @Test func waitsTheSameMomentForTheInfoRowsFolderAsForThePanels() {
-        func path(_ selected: String) -> String? {
-            AutoFolderSize.path(
-                infoPanelOpen: false, infoRowOpen: true, selectedPaths: [selected],
-                selected: (selected, FTFoundation.EntryKind.directory), homePath: "/Users/demo")
-        }
-        auto.setPath(path("/Users/demo/a"))
-        for name in ["b", "c", "d"] {
-            aMomentLater()
-            auto.setPath(path("/Users/demo/\(name)"))
-        }
-        #expect(jobs.starts.isEmpty)
-        wait()
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/d"])
-        #expect(jobs.starts.first?.automatic == true)
-    }
-
     // A known size is left alone; another folder being measured is neither waited for nor stopped: the jobs run
     // what was asked for first.
     @Test func knownSizesAreLeftAloneAndOtherCalculationsAreNotStopped() {

@@ -8,8 +8,6 @@ import FTFoundation
 final class PathBarRowView: NSView {
     /// The row's height: a large control's, 28.
     static var height: Double { WindowMetrics.standard.controlHeights.large }
-    /// How far the Info Row reaches into the divider.
-    static var reach: Double { WindowMetrics.standard.explorer.resizerWidth / 2 }
     /// Padding: 10 on each side.
     static let paddingInline = InfoMetrics.pathRowPaddingInline
 

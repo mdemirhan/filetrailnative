@@ -126,7 +126,7 @@ public struct ThemePalette: Equatable, Sendable {
     /// The sidebar of Help and of Settings.
     public let sidebarBg: RGBA
 
-    /// The faintest text: the Info Row's separating dot, a folder size's refresh button.
+    /// The faintest text: a folder size's refresh button.
     public let textDim: RGBA
 
     /// Placeholder text in Go To's field.

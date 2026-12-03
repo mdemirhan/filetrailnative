@@ -532,106 +532,6 @@ struct InfoPanelModelTests {
                 == "A, B")
     }
 
-    @Test func theInfoRowSaysWhatTheStatusBarDoesNot() {
-        let entry = InfoEntry(path: "/Users/demo/notes.md", name: "notes.md", fileExtension: "md", kind: .file)
-        let now = ISODateForTests.date("2026-03-02T11:00:00Z")
-        func facts(
-            _ entry: InfoEntry, metadata: InfoMetadata? = nil, item: InfoItem? = nil,
-            folderSize: FolderSizeEntry? = nil,
-            details: InfoDetails? = nil, shown: Bool = false, available: Int64? = nil
-        ) -> InfoPanelModel.RowFacts {
-            InfoPanelModel.rowFacts(
-                entry: entry, metadata: metadata, item: item, folderSize: folderSize, details: details,
-                isShownFolder: shown, availableBytes: available, now: now, dates: Self.dates, homePath: "/Users/demo")
-        }
-        let bare = facts(entry)
-        #expect(bare.kind == "MD File" && bare.fact == nil && bare.modified == nil)
-        let listed = InfoMetadata(
-            kindLabel: "Markdown document", modifiedAt: ISODateForTests.date("2026-03-02T10:30:00.000Z"),
-            sizeBytes: 2000, sizeStatus: .ready)
-        // No size: the status bar has it.
-        let known = facts(entry, metadata: listed)
-        #expect(known.kind == "Markdown document" && known.fact == nil)
-        #expect(known.modified == "Modified 30 min ago")
-        #expect(known.modifiedTooltip?.contains("2026") == true)
-        var text = InfoDetails()
-        text.text = .init(lines: 320, encoding: "UTF-8", lineEnding: "LF")
-        #expect(facts(entry, metadata: listed, details: text).fact == "320 lines")
-        // A folder: the size control until measured, then what it holds.
-        let folder = InfoEntry(path: "/Users/demo/Projects", name: "Projects", kind: .directory)
-        let waiting = facts(folder, metadata: listed, folderSize: .idle)
-        #expect(waiting.showsFolderSize && waiting.fact == nil)
-        let measured = facts(folder, folderSize: .ready(sizeBytes: 9, diskBytes: 9, fileCount: 45, folderCount: 20))
-        #expect(!measured.showsFolderSize && measured.fact == "45 files, 20 folders")
-        // The folder on screen: no "Folder", and the room left on its disk.
-        let shown = facts(folder, metadata: listed, shown: true, available: 212_000_000_000)
-        #expect(shown.kind == nil && shown.available == "212 GB available")
-        // A disk selected: a volume, not the folder its listing calls it.
-        let disk = InfoEntry(path: "/Volumes/Backup", name: "Backup", kind: .directory)
-        let folderKind = InfoMetadata(kindLabel: "Folder", modifiedAt: nil, sizeBytes: nil, sizeStatus: .ready)
-        #expect(facts(disk, metadata: folderKind).kind == "Volume")
-        // An alias or a link: where it leads.
-        var alias = Self.file()
-        alias.path = "/Users/demo/Projects"
-        alias.original = .found("/Users/demo/src/projects")
-        #expect(
-            facts(InfoEntry(path: alias.path, name: "Projects", kind: .alias), item: alias).fact == "→ ~/src/projects")
-        // Properties of another item are never used.
-        let foreign = facts(
-            InfoEntry(path: "/Users/demo/other.md", name: "other.md", fileExtension: "md", kind: .file),
-            item: Self.file())
-        #expect(foreign.kind == "MD File")
-    }
-
-    @Test func theFactOfEachKind() {
-        func fact(_ fill: (inout InfoDetails) -> Void) -> String? {
-            var details = InfoDetails()
-            fill(&details)
-            return InfoPanelModel.kindFact(details, item: nil, homePath: "")
-        }
-        #expect(
-            fact {
-                $0.image = {
-                    var i = InfoDetails.Image()
-                    i.width = 4032
-                    i.height = 3024
-                    return i
-                }()
-            } == "4032 × 3024")
-        #expect(
-            fact {
-                var media = InfoDetails.Media()
-                media.seconds = 151
-                media.width = 3840
-                media.height = 2160
-                $0.media = media
-            } == "2:31 · 3840 × 2160")
-        #expect(
-            fact {
-                var media = InfoDetails.Media()
-                media.seconds = 252
-                media.artist = "The Long Hours"
-                $0.media = media
-            } == "4:12 · The Long Hours")
-        #expect(
-            fact {
-                $0.document = {
-                    var d = InfoDetails.Document()
-                    d.pages = 1
-                    return d
-                }()
-            } == "1 page")
-        #expect(
-            fact {
-                $0.app = {
-                    var a = InfoDetails.App()
-                    a.version = "3.7.1"
-                    return a
-                }()
-            } == "Version 3.7.1")
-        #expect(fact { _ in } == nil)
-    }
-
     @Test func theWordsOfTheValues() {
         #expect(InfoText.duration(151) == "2:31")
         #expect(InfoText.duration(3723) == "1:02:03")
@@ -704,21 +604,18 @@ struct InfoPanelModelTests {
             ("/Users/demo/Music", .directory),
         ]
         let selected = selection.map(\.path)
-        func paths(
-            panel: Bool = true, row: Bool = false, showInfo: String? = nil,
-            item: (path: String, kind: EntryKind)? = nil
-        ) -> [String] {
+        func paths(panel: Bool = true, showInfo: String? = nil, item: (path: String, kind: EntryKind)? = nil)
+            -> [String]
+        {
             AutoFolderSize.paths(
-                infoPanelOpen: panel, infoRowOpen: row, selectedPaths: selected, selected: nil, selection: selection,
+                infoPanelOpen: panel, selectedPaths: selected, selected: nil, selection: selection,
                 showInfoPath: showInfo, infoItem: item, homePath: home)
         }
         #expect(paths() == ["/Users/demo/Projects", "/Applications/Keynote.app", "/Users/demo/Music"])
-        #expect(paths(panel: false, row: true) == paths())
         #expect(paths(panel: false) == [])
-        // Get Info's item in the panel goes first; the row still measures the selection.
+        // Get Info's item in the panel goes first.
         let shown = (path: "/Users/demo/Pictures", kind: EntryKind.directory)
         #expect(paths(showInfo: shown.path, item: shown) == [shown.path])
-        #expect(paths(panel: false, row: true, showInfo: shown.path, item: shown) == paths())
         // One item selected, or none, is what `path` names.
         let one = (path: "/Users/demo/Projects", kind: EntryKind.directory)
         #expect(
@@ -733,40 +630,20 @@ struct InfoPanelModelTests {
     private let autoHome = "/Users/demo"
     private let autoFolder = (path: "/Users/demo/Projects", kind: EntryKind.directory)
 
-    @Test func measuresTheOneFolderSelectedWithOnlyTheInfoRowOpen() {
-        func path(
-            panel: Bool = false, row: Bool = true, selected: [String]? = nil, showInfo: String? = nil,
-            item: (path: String, kind: EntryKind)? = nil
-        ) -> String? {
-            AutoFolderSize.path(
-                infoPanelOpen: panel, infoRowOpen: row, selectedPaths: selected ?? [autoFolder.path],
-                selected: autoFolder, showInfoPath: showInfo, infoItem: item, homePath: autoHome)
-        }
-        #expect(path() == autoFolder.path)
-        #expect(path(selected: [autoFolder.path, "/Users/demo/Music"]) == nil)
-        // The row shows the selection, whatever Get Info put in the closed panel.
-        let shown = (path: "/Users/demo/Music", kind: EntryKind.directory)
-        #expect(path(showInfo: shown.path, item: shown) == autoFolder.path)
-        // With both open, the panel's item.
-        #expect(path(panel: true, showInfo: shown.path, item: shown) == shown.path)
-        #expect(path(row: false) == nil)
-    }
-
     // With nothing selected, the folder on screen, however it was opened (the tree, Go Up, Back, a path).
     @Test func measuresTheFolderOnScreenWithNothingSelected() {
         func path(
-            panel: Bool = true, row: Bool = false, selected: [String] = [], folder: String = "/Users/demo",
-            kind: EntryKind = .directory, showInfo: String? = nil, item: (path: String, kind: EntryKind)? = nil
+            panel: Bool = true, selected: [String] = [], folder: String = "/Users/demo", kind: EntryKind = .directory,
+            showInfo: String? = nil, item: (path: String, kind: EntryKind)? = nil
         ) -> String? {
             AutoFolderSize.path(
-                infoPanelOpen: panel, infoRowOpen: row, selectedPaths: selected,
+                infoPanelOpen: panel, selectedPaths: selected,
                 selected: selected.first.map { ($0, .directory) }, shownFolder: (folder, kind), showInfoPath: showInfo,
                 infoItem: item, homePath: autoHome)
         }
         #expect(path() == "/Users/demo")
         #expect(path(folder: autoFolder.path) == autoFolder.path)
-        #expect(path(panel: false, row: true, folder: autoFolder.path) == autoFolder.path)
-        #expect(path(panel: false, row: false) == nil)
+        #expect(path(panel: false) == nil)
         #expect(path(folder: "/Applications") == nil)
         #expect(path(folder: "/Applications/Keynote.app", kind: .bundle) == "/Applications/Keynote.app")
         // A selection, or Get Info's item in the panel, goes first.
@@ -774,8 +651,6 @@ struct InfoPanelModelTests {
         #expect(path(selected: ["/Users/demo/Music", "/Users/demo/Movies"]) == nil)
         let shown = (path: "/Users/demo/Music", kind: EntryKind.directory)
         #expect(path(showInfo: shown.path, item: shown) == shown.path)
-        // The row alone shows the folder on screen, whatever Get Info put in the closed panel.
-        #expect(path(panel: false, row: true, showInfo: shown.path, item: shown) == "/Users/demo")
     }
 
     @Test func measuresAnAppOutsideTheHomeFolder() {

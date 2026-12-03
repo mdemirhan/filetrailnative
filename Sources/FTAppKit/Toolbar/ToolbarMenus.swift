@@ -210,7 +210,6 @@ extension ExplorerToolbar {
     func viewOptionsMenu(anchor: ToolbarButton) {
         guard let context else { return }
         let view = context.viewState
-        let panels = context.panels
         let shortcuts = shortcuts
         func key(_ shortcut: ShortcutCommandID) -> MenuKeyEquivalent? {
             shortcuts.written(shortcut).flatMap(MenuKeyEquivalent.parse)
@@ -231,7 +230,6 @@ extension ExplorerToolbar {
             AppMenuItem(title: "Folder View", submenu: folderViewRows()),
             .separator,
             toggle("Info Panel", .toggleInfoPanel, context.infoPanelShown, .toggleInfoPanel),
-            toggle("Info Row", .toggleInfoRow, panels.detailRowOpen, .toggleInfoRow),
             .separator,
             AppMenuItem(
                 title: "Customize Toolbar…", key: key(.customizeToolbar),
@@ -405,7 +403,6 @@ extension ExplorerToolbar {
                         run: run(.toggleFoldersFirst)),
                     overflowItem("Hidden Files", checked: view.includeHidden, run: run(.toggleHiddenFiles)),
                     overflowItem("Info Panel", checked: context.infoPanelShown, run: run(.toggleInfoPanel)),
-                    overflowItem("Info Row", checked: panels.detailRowOpen, run: run(.toggleInfoRow)),
                     overflowItem("Customize Toolbar…", run: run(.customizeToolbar)),
                 ])
         case .foldersFirst:
@@ -422,8 +419,6 @@ extension ExplorerToolbar {
         case .twoPanes:
             let shown = (context as? MainWindowController)?.showsTwoPanes == true
             return overflowItem("Two Panes", checked: shown, run: run(.toggleTwoPanes))
-        case .infoRow:
-            return overflowItem("Info Row", checked: panels.detailRowOpen, run: run(.toggleInfoRow))
         case .theme:
             let theme = context.preferences.theme
             return submenu(

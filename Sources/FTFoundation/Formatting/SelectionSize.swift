@@ -22,7 +22,7 @@ public struct SelectionItem: Equatable, Sendable {
     }
 }
 
-/// The size of several selected items, for the Info Row and the Info panel: known only once the size
+/// The size of several selected items, for the status bar and the Info panel: known only once the size
 /// of every one of them is, files from the list and folders from the folder size cache.
 public struct SelectionSize: Equatable, Sendable {
     /// The total, when the size of every item is known.

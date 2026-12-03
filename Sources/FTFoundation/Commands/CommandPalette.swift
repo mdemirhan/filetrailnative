@@ -499,7 +499,6 @@ public enum CommandPalette {
         case .toggleHiddenFiles: .hidden
         case .toggleFolderTree: .folderTree
         case .toggleInfoPanel: .infoPanel
-        case .toggleInfoRow: .infoRow
         case .openHelp, .openKeyboardShortcuts: .help
         case .undo: .undo
         case .redo: .redo

@@ -29,9 +29,9 @@ struct ToastsTests {
         #expect(BottomStack.offsetAboveBars(windowHeight: 760, barTops: []) == 12)
         // The path bar's top is 33 up from the bottom: 33 + 10.
         #expect(BottomStack.offsetAboveBars(windowHeight: 760, barTops: [727]) == 43)
-        // The Info Row is above the path bar: the higher of the two counts.
+        // Another bar above the path bar: the higher of the two counts.
         #expect(BottomStack.offsetAboveBars(windowHeight: 760, barTops: [727, 697]) == 73)
-        // A 28 pt path bar under a 30 pt Info Row: 58 up from the bottom, plus 10.
+        // A 28 pt path bar under a 30 pt bar: 58 up from the bottom, plus 10.
         #expect(BottomStack.offsetAboveBars(windowHeight: 760, barTops: [760 - 28, 760 - 58]) == 68)
         // A bar nearly at the edge never takes the stack below the edge offset.
         #expect(BottomStack.offsetAboveBars(windowHeight: 760, barTops: [759]) == 12)

@@ -707,7 +707,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   Where Quick Look has a preview (a photo, a PDF's first page) the panel's large icon is that preview, in its own proportions;
   the icon shows until it comes, and stays for a file with none, for folders and for several items.
   It is read for the one item shown, from the Icons view's store.
-  The List's rows and the Info Row keep the icon.
+  The List's rows keep the icon.
 - **The Info panel shows all an item has, in sections that keep their places** (the owner, 2026-11-26, from the page "File Trail Info Proposals").
   General (Kind; in one place, Opens with for a file, Contains for a folder, Original for a link or an alias; Size, with its size on disk where there is room and its exact bytes in its tooltip and its Copy, an alias's own; Tags; Where), Dates (Created, Modified, Last opened, Added; a disk's only Created and Modified), a section for what the item is (Image, Movie, Sound, Document, Text, Application, Volume or Disk Image), Sharing & Permissions (Owner and Group, each who it is and what it may do on one line; Everyone; Mode as `644 · rw-r--r--`; Locked, Hidden and a hidden extension when set), Downloaded for a file that says where it came from, and More (the path, its type, iCloud, its Disk, its file ID and links, its extended attributes, Finder's comments).
   Original takes the second row of a link or an alias, where a file has Opens with and a folder Contains, so every item but a disk has the same five rows in General in the same places;
@@ -762,7 +762,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   From the site, the whole address in its tooltip and its Copy.
   A disk's Sharing & Permissions has no Edit…: it says whether the disk respects ownership, and only where it does Owner, Group and Everyone (the owner, 2026-11-26: the startup disk is the system's, owned by root on a disk that can only be read, so Edit… led to a popover that changes nothing and looked dangerous; a disk that ignores ownership gives its owner and mode no say).
   Its Ownership row is there, not in Volume.
-  A disk's Kind is Volume, in the panel and the Info Row, where its listing calls it a folder (the owner, 2026-11-26).
+  A disk's Kind is Volume in the panel, where its listing calls it a folder (the owner, 2026-11-26).
   A disk image (a .dmg, .sparseimage, .sparsebundle, .iso and the rest DiskImageMounter opens) has Disk Image: Format (`Compressed (LZFSE)`, `Read-only`, `Read/write`, `DVD/CD master`, `Sparse`, `Sparse bundle`), File system (as Disk Utility names it, each one once, in the order of the partitions, the EFI System Partition left out), Capacity (what it holds once mounted) and Encrypted.
   They are read from the image's own bytes, never by attaching it or asking hdiutil or diskutil (the owner, 2026-11-26: hdiutil's imageinfo took 30 to 400 ms, is deprecated, named no file system for ExFAT or UDF, failed on an ISO with UDF, and waited for a password on an encrypted image; diskutil can't read a sparse image).
   What is read: UDIF stored as it is or compressed with zlib, bzip2, LZFSE or LZMA, sparse images and bundles, raw images;
@@ -777,10 +777,10 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   The panel has no quick actions (the owner, 2026-11-26): what they did is in the menus, the right-click menus and the toolbar.
   Replaced one Information section of seven to nine rows, the owner's access alone of the permissions, and a row of eleven quick actions (Quick Look, Edit, Copy Path, Copy Name, Copy Contents, Share, Convert, Terminal, Finder, Favorites, Tree Root).
   - **It changes once, whole, and in place** (the owner, 2026-11-26).
-    Another item is read at once, and the panel and the Info Row keep the item they show until its quick answers are in (its properties, its details, its apps, its tags), then show it in one change: 20 to 40 ms on a local disk.
-    Past 100 ms (`InfoMetrics.holdGrace`, under the tenth of a second within which a change still reads as immediate) they show it with what the list knows of it and a dash for the rest, and each answer fills its value where it is;
+    Another item is read at once, and the panel keeps the item it shows until its quick answers are in (its properties, its details, its apps, its tags), then show it in one change: 20 to 40 ms on a local disk.
+    Past 100 ms (`InfoMetrics.holdGrace`, under the tenth of a second within which a change still reads as immediate) it shows it with what the list knows of it and a dash for the rest, and each answer fills its value where it is;
     the 100 ms run from the first change not yet shown, so an arrow key held down shows an item every tenth of a second at least.
-    While they keep the item before, what their buttons and links act on is that item: Tags… and Edit… stay with it, and Open, Open With and the size controls do nothing for that moment.
+    While it keeps the item before, what its buttons and links act on is that item: Tags… and Edit… stay with it, and Open, Open With and the size controls do nothing for that moment.
     Answers that come within a frame of each other are shown in one change, and the panel is built anew only when its rows are others.
     The apps a kind of file opens with are kept by its extension, so the next file of a kind shows them at once while macOS is asked again.
     A folder read again waits 80 ms before it is read, as before.
@@ -813,12 +813,12 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   A link is left as it is.
   Items that aren't yours, in the Trash or on a disk that can only be read show their permissions with nothing to change, and a line that says why.
   Left out: changing the owner or the group, asking for an administrator's password, and applying the change to the items inside a folder.
-- **The Info Row says what the item is, not what the status bar says** (the owner, 2026-11-26).
-  Its name, its kind, the one fact of its kind (a picture's size in pixels, a movie's length and size, a song's length and artist, a document's pages, a text file's lines, an app's version, what a folder holds, where a link or an alias leads) and when it changed.
-  Its size is left out: the status bar has it.
-  A folder not measured yet keeps the size control, which the status bar doesn't have.
-  Several items: their kinds on one line, or how many kinds, and the days they were changed, where it said "12 items · 34.2 MB" over the status bar's "12 of 214 selected · 34.2 MB".
-  Nothing selected: what the folder on screen holds, when it changed, and the room left on its disk, which Finder's status bar shows and this one doesn't.
+- **There is no Info Row** (the owner, 2026-12-03: its value was small).
+  Almost all it said is said elsewhere: its name and icon by the list, its kind and when it changed by the List's columns and the Info panel, the one fact of its kind (a picture's size in pixels, a song's length, a document's pages) by the Info panel.
+  What was its own moves to the status bar: Calculate for a folder not measured yet, and the room left on the disk.
+  With it went View ▸ Info Row and its toolbar button; ⇧⌘I has no command.
+  Folders are measured by themselves only while the Info panel is open; the status bar, always on screen, starts no measurement.
+  Replaced: a strip under the list (2026-11-26) with the item's icon, name, kind, the one fact of its kind and when it changed, which left out what the status bar said.
 - **The folders drawn by the system are the real special folders, by path:** the startup disk's `/Applications`, `/Developer`, `/Library`, `/System` and `/Users`, and the home folder's Applications, Desktop, Documents, Downloads, Library, Movies, Music, Pictures and Public.
   A folder of one of these names elsewhere is someone's own and an ordinary folder, tag color and all (inferred).
 - **A folder is one item when the system says it is a package** (2026-11-21).

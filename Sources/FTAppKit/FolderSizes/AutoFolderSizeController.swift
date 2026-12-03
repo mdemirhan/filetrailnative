@@ -1,7 +1,7 @@
 import FTFoundation
 import Foundation
 
-/// Measures the folders the Info panel or the Info Row points at once they have stayed the same for a moment, one
+/// Measures the folders the Info panel points at once they have stayed the same for a moment, one
 /// after another, leaving those whose size is known, being measured or failed. Another folder being measured is
 /// never stopped for them: the jobs run what was asked for first. Only one measurement of its own runs or waits at a
 /// time, so the window keeps one automatic request.

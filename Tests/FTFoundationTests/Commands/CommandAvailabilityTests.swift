@@ -487,7 +487,7 @@ struct CommandAvailabilityTests {
         let (state, elapsed) = CPUTime.measureThread {
             ApplicationMenuState.build(
                 viewMode: .list, sortBy: .name, foldersFirst: true, hiddenFilesShown: false, folderTreeOpen: true,
-                infoPanelOpen: false, infoRowOpen: false, favoriteIsSet: false, textEditing: false,
+                infoPanelOpen: false, favoriteIsSet: false, textEditing: false,
                 canRun: { CommandAvailability.canRun($0, context) })
         }
         #expect(state.disabledCommands.contains(.editSelection))

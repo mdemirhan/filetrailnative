@@ -424,7 +424,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open(harness.folder.appending("Alpha").path)
             setItems(
-                tab, ToolbarItems.defaultTopItems + [.foldersFirst, .hidden, .infoRow, .up, .openSelection], harness)
+                tab, ToolbarItems.defaultTopItems + [.foldersFirst, .hidden, .up, .openSelection], harness)
             let tree = try #require(button(tab, .folderTree))
             #expect(tree.isOn && tree.isHighlighted && tree.state == .off)
             #expect(tree.tooltip.hasPrefix("Hide Folder Tree"))
@@ -737,8 +737,7 @@ extension ExplorerWindowlessTests {
             _ = button(tab, .viewOptions)?.accessibilityPerformPress()
             #expect(
                 titles(menu) == [
-                    "Folders First", "Hidden Files", "Folder View", "-", "Info Panel", "Info Row", "-",
-                    "Customize Toolbar…",
+                    "Folders First", "Hidden Files", "Folder View", "-", "Info Panel", "-", "Customize Toolbar…",
                 ])
             #expect(
                 menu?.items.first?.key
@@ -755,9 +754,10 @@ extension ExplorerWindowlessTests {
             // Escape closes it.
             key(53, "\u{1b}", in: tab.window)
             #expect(menu == nil)
+            let infoPanelOpen = tab.panels.propertiesOpen
             _ = button(tab, .viewOptions)?.accessibilityPerformPress()
-            choose("Info Row")
-            #expect(await waitUntil { tab.panels.detailRowOpen })
+            choose("Info Panel")
+            #expect(await waitUntil { tab.panels.propertiesOpen != infoPanelOpen })
 
             let sort = try #require(button(tab, .sort))
             #expect(sort.tooltip == "Sort By: Name, Ascending")

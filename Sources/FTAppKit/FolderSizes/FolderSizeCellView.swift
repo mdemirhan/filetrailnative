@@ -88,8 +88,8 @@ final class TextLinkView: NSView, TextStyleSource {
     }
 }
 
-/// The folder size as the Info panel and the Info Row show it: Calculate, then a spinner and Stop (dimmed while it
-/// waits for another folder), then the size over the counts (one line in the row) with a refresh button; a size that
+/// A folder's size, in the Info panel (`panel`) or on one line (`row`): Calculate, then a spinner and Stop (dimmed while
+/// it waits for another folder), then the size over the counts (one line in a row) with a refresh button; a size that
 /// couldn't be calculated says so, with why as its tooltip, and offers to try again.
 final class FolderSizeCellView: NSView {
     enum Style { case panel, row }

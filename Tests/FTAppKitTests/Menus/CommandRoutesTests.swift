@@ -399,12 +399,12 @@ extension ExplorerWindowlessTests {
         @Test func aPlainKeyChosenInSettingsRunsFromTheTree() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, _) = try await harness.openList()
-            tab.updatePreferences { $0.shortcutOverrides = ["toggleInfoRow": ["F6"]] }
-            #expect(tab.preferences.shortcutOverrides["toggleInfoRow"] == ["F6"])
+            tab.updatePreferences { $0.shortcutOverrides = ["toggleInfoPanel": ["F6"]] }
+            #expect(tab.preferences.shortcutOverrides["toggleInfoPanel"] == ["F6"])
             tab.perform(.focusTreePane)
-            let row = tab.panels.detailRowOpen
+            let open = tab.panels.propertiesOpen
             tab.window?.firstResponder?.keyDown(with: try key("F6", in: tab))
-            #expect(tab.panels.detailRowOpen != row)
+            #expect(tab.panels.propertiesOpen != open)
             #expect(tab.sidebarController.model.typeaheadQuery.isEmpty)
             await harness.close()
         }

@@ -94,8 +94,8 @@ struct TextBoxFieldTests {
         #expect(box < 40 + 2)
     }
 
-    // The other labels laid out at their text's width are text boxes too: FlushTextField (the Info Row, folder
-    // sizes, menus, the toolbar's title) and ListLabel's ThemedTextCell, with its leading inset.
+    // The other labels laid out at their text's width are text boxes too: FlushTextField (folder sizes, menus, the
+    // toolbar's title) and ListLabel's ThemedTextCell, with its leading inset.
     @Test func flushAndListLabelsDrawTheirWholeText() throws {
         #expect(FlushTextField(labelWithString: "x").cell is TextBoxCell)
         #expect(ListLabel().cell is TextBoxCell)

@@ -373,11 +373,6 @@
           },
           {
             "group": "views",
-            "shortcut": "Cmd+Shift+I",
-            "description": "Show or hide a strip of the selected item’s details under the list"
-          },
-          {
-            "group": "views",
             "shortcut": "Cmd+Shift+.",
             "description": "Show or hide files whose names start with a dot, and other hidden items"
           },
@@ -1022,7 +1017,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -1313,18 +1307,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Cmd+Shift+I",
-                  "description": "Show or hide a strip of the selected item’s details under the list"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -1391,7 +1379,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -1860,11 +1848,6 @@
             "group": "views",
             "shortcut": "Cmd+I",
             "description": "Show or hide the details of the selected item, at the right"
-          },
-          {
-            "group": "views",
-            "shortcut": "Cmd+Shift+I",
-            "description": "Show or hide a strip of the selected item’s details under the list"
           },
           {
             "group": "views",
@@ -2515,7 +2498,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -2805,18 +2787,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Cmd+Shift+I",
-                  "description": "Show or hide a strip of the selected item’s details under the list"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -2877,7 +2853,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -3638,7 +3614,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -3923,18 +3898,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Cmd+Shift+I",
-                  "description": "Show or hide a strip of the selected item’s details under the list"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -4001,7 +3970,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -4790,7 +4759,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -5080,18 +5048,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Cmd+Shift+I",
-                  "description": "Show or hide a strip of the selected item’s details under the list"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -5158,7 +5120,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -5918,7 +5880,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -6202,18 +6163,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Cmd+Shift+I",
-                  "description": "Show or hide a strip of the selected item’s details under the list"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -6278,7 +6233,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -6638,11 +6593,6 @@
               "group": "views",
               "shortcut": "Cmd+I",
               "description": "Show or hide the details of the selected item, at the right"
-            },
-            {
-              "group": "views",
-              "shortcut": "Cmd+Shift+I",
-              "description": "Show or hide a strip of the selected item’s details under the list"
             },
             {
               "group": "views",
@@ -7108,7 +7058,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -7358,7 +7307,6 @@
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -7417,7 +7365,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -8183,7 +8131,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -8474,18 +8421,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Cmd+Shift+I",
-                  "description": "Show or hide a strip of the selected item’s details under the list"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -8546,7 +8487,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -9335,7 +9276,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -9620,18 +9560,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Cmd+Shift+I",
-                  "description": "Show or hide a strip of the selected item’s details under the list"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -9698,7 +9632,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -9884,14 +9818,7 @@
               "shortcut": "Return",
               "description": "Rename the selected item, or several at once in the Rename sheet (F2 also works)"
             },
-            {"group": "files", "shortcut": "Cmd+Shift+Backspace", "description": "Empty the Trash (asks first)"},
             {"group": "search", "shortcut": "Cmd+R", "description": "Run the search again"},
-            {"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"},
-            {
-              "group": "views",
-              "shortcut": "Cmd+Shift+I",
-              "description": "Show or hide a strip of the selected item’s details under the list"
-            },
             {
               "group": "views",
               "shortcut": "Cmd+Shift+.",
@@ -9934,29 +9861,15 @@
                 "shortcut": "F2",
                 "description": "Rename the selected item, or several at once in the Rename sheet"
               }
-            ],
-            [
-              {
-                "group": "views",
-                "shortcut": "Cmd+I",
-                "description": "Show or hide the details of the selected item, at the right"
-              },
-              {
-                "group": "views",
-                "shortcut": "Ctrl+Cmd+S",
-                "description": "Show or hide a strip of the selected item’s details under the list (Cmd+Shift+Backspace also works)"
-              }
             ]
           ]
         },
         "mentions": {
           "$remove": [
-            "⌘K finds a folder; File > Eject ejects; ↩ renames",
-            "File > Show in Finder ⌃⌘T ⇧⌘⌫ Window > Merge All Windows"
+            "⌘K finds a folder; File > Eject ejects; ↩ renames"
           ],
           "$insert": [
-            ["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; File > Eject ejects; F2 renames"],
-            ["", "File > Show in Finder ⌃⌘T File Trail > Empty Trash… Window > Merge All Windows"]
+            ["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; File > Eject ejects; F2 renames"]
           ]
         },
         "searches": [
@@ -9970,7 +9883,8 @@
                   "group": "files",
                   "shortcut": "Cmd+Option+Backspace",
                   "description": "Delete the items selected in the Trash for good, asking first"
-                }
+                },
+                {"group": "files", "shortcut": "Cmd+Shift+Backspace", "description": "Empty the Trash (asks first)"}
               ],
               "topic": "files",
               "rows": [
@@ -10004,7 +9918,8 @@
                   "group": "files",
                   "shortcut": "Cmd+Option+Backspace",
                   "description": "Delete the items selected in the Trash for good, asking first"
-                }
+                },
+                {"group": "files", "shortcut": "Cmd+Shift+Backspace", "description": "Empty the Trash (asks first)"}
               ],
               "topic": "files",
               "rows": [
@@ -10508,6 +10423,7 @@
             },
             {
               "shortcuts": [
+                {"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"},
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
@@ -10524,7 +10440,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -10563,7 +10478,12 @@
                 ["Keyboard", "Type in the folder tree"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Copying and moving", "From the folder tree"]]}
+            {"shortcuts": [], "topic": "files", "rows": [["Copying and moving", "From the folder tree"]]},
+            {
+              "shortcuts": [{"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}],
+              "topic": "views",
+              "rows": []
+            }
           ],
           [
             {
@@ -10802,18 +10722,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Ctrl+Cmd+S",
-                  "description": "Show or hide a strip of the selected item’s details under the list (Cmd+Shift+Backspace also works)"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -10872,7 +10786,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -11649,7 +11563,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -11934,18 +11847,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Cmd+Shift+I",
-                  "description": "Show or hide a strip of the selected item’s details under the list"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -12012,7 +11919,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -12831,7 +12738,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -13110,18 +13016,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Cmd+Shift+I",
-                  "description": "Show or hide a strip of the selected item’s details under the list"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -13188,7 +13088,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -13381,11 +13281,6 @@
             },
             {
               "group": "views",
-              "shortcut": "Cmd+Shift+I",
-              "description": "Show or hide a strip of the selected item’s details under the list"
-            },
-            {
-              "group": "views",
               "shortcut": "Cmd+Plus",
               "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
             }
@@ -13422,18 +13317,6 @@
             [
               {"group": "files", "shortcut": "Ctrl+Cmd+V", "description": "See what is waiting to be pasted"},
               {"group": "files", "shortcut": "Cmd+=", "description": "Forget the items waiting to be pasted"}
-            ],
-            [
-              {
-                "group": "views",
-                "shortcut": "Cmd+I",
-                "description": "Show or hide the details of the selected item, at the right"
-              },
-              {
-                "group": "views",
-                "shortcut": "Ctrl+Y",
-                "description": "Show or hide a strip of the selected item’s details under the list"
-              }
             ],
             [
               {
@@ -14013,7 +13896,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -14304,18 +14186,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Ctrl+Y",
-                  "description": "Show or hide a strip of the selected item’s details under the list"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -14382,7 +14258,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -15170,7 +15046,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -15455,18 +15330,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Cmd+Shift+I",
-                  "description": "Show or hide a strip of the selected item’s details under the list"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -15533,7 +15402,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -16326,7 +16195,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -16606,18 +16474,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Cmd+Shift+I",
-                  "description": "Show or hide a strip of the selected item’s details under the list"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -16690,7 +16552,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -17810,7 +17672,6 @@
                 ["The list", "Sidecar files"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -18099,18 +17960,12 @@
                   "group": "views",
                   "shortcut": "Cmd+I",
                   "description": "Show or hide the details of the selected item, at the right"
-                },
-                {
-                  "group": "views",
-                  "shortcut": "Cmd+Shift+I",
-                  "description": "Show or hide a strip of the selected item’s details under the list"
                 }
               ],
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
                 ["Information", "Info panel"],
-                ["Information", "Info row"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
               ]
@@ -18177,7 +18032,7 @@
                 ["Path bar", "Double-click the bar"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info row"], ["Information", "Folder sizes"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["Information", "Folder sizes"]]}
           ],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [

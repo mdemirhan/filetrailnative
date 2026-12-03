@@ -7,7 +7,7 @@ public struct FolderSizeActivity: Equatable, Sendable {
     public var path: String
     /// Measured now; false while it waits its turn.
     public var isRunning: Bool
-    /// Started by the app itself (the Info panel's or the Info Row's), not asked for.
+    /// Started by the app itself (the Info panel's), not asked for.
     public var isAutomatic: Bool
     /// The folders inside it measured so far.
     public var measuredFolderCount: Int
@@ -81,7 +81,7 @@ public struct ActivityItem: Equatable, Sendable, Identifiable {
     public var progress: Double?
     public var isWaiting: Bool
     /// A measurement the app started by itself. Its row goes when it is no longer listed, where the others stay to
-    /// say how they ended: the Info panel or the Info Row that started it shows how it goes.
+    /// say how they ended: the Info panel that started it shows how it goes.
     public var isAutomatic: Bool
 
     public init(

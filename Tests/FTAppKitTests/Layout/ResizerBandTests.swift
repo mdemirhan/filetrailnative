@@ -251,12 +251,8 @@ extension ExplorerWindowlessTests {
         // What lies over scrolling content holds the same material under its own views, so it is opaque and the same
         // color as the columns; the path bar is lifted as Finder's in dark mode, and nothing else is.
         @Test func thePanesOverTheContentHoldTheMaterial() throws {
-            let infoRow = InfoRowView()
-            infoRow.setOpen(true, animated: false)
             let pathBar = PathBarRowView()
-            let views: [NSView] = [
-                infoRow, SearchHeaderView(frame: .zero), TrashHeaderView(), pathBar, InfoPanelView(),
-            ]
+            let views: [NSView] = [SearchHeaderView(frame: .zero), TrashHeaderView(), pathBar, InfoPanelView()]
             for view in views {
                 view.frame = NSRect(x: 0, y: 0, width: 600, height: 40)
                 view.layout()

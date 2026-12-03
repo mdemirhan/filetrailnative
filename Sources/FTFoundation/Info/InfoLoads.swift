@@ -1,6 +1,6 @@
 import Foundation
 
-/// The properties the Info panel and the Info Row show for their item, read from disk a moment after the item changes.
+/// The properties the Info panel shows for its item, read from disk a moment after the item changes.
 /// What is shown stays until the next answer for the item comes; the last few answers are kept, so an item seen again
 /// shows at once while it is read again. An item asked for again while a read of it is still on its way (its folder
 /// changed) may be answered out of order: an answer to an older request than the one kept is dropped.

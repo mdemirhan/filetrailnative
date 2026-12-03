@@ -87,7 +87,6 @@
           "autoCalculateFolderSizes": true,
           "folderTreeOpen": true,
           "propertiesOpen": false,
-          "detailRowOpen": false,
           "infoPanelPoppedOut": false,
           "infoPanelPopOutShown": false,
           "infoFoldedSections": ["more"],
@@ -223,7 +222,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -348,7 +346,6 @@
           "autoCalculateFolderSizes": true,
           "folderTreeOpen": true,
           "propertiesOpen": false,
-          "detailRowOpen": false,
           "infoPanelPoppedOut": false,
           "infoPanelPopOutShown": false,
           "infoFoldedSections": ["more"],
@@ -483,7 +480,6 @@
             "locationsExpanded": true,
             "folderTreeOpen": true,
             "propertiesOpen": false,
-            "detailRowOpen": true,
             "treeWidth": 280,
             "inspectorWidth": 260,
             "detailColumnWidths": {
@@ -537,7 +533,6 @@
               "locationsExpanded": false,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": true,
               "treeWidth": 520,
               "inspectorWidth": 301,
               "detailColumnWidths": {
@@ -590,7 +585,6 @@
               "locationsExpanded": false,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 220,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -643,7 +637,6 @@
               "locationsExpanded": false,
               "folderTreeOpen": true,
               "propertiesOpen": true,
-              "detailRowOpen": true,
               "treeWidth": 520,
               "inspectorWidth": 260,
               "detailColumnWidths": {
@@ -696,7 +689,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": false,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -851,7 +843,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": false,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 300,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -931,7 +922,6 @@
             "activeTabIndex": 1,
             "lastVisitedFavoritePath": null,
             "sortBy": "name",
-            "detailRowOpen": false,
             "inspectorWidth": 320
           }
         },
@@ -983,7 +973,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1032,7 +1021,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1093,7 +1081,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1142,7 +1129,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1191,7 +1177,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1240,7 +1225,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1289,7 +1273,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1338,7 +1321,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1387,7 +1369,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1436,7 +1417,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1485,7 +1465,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1534,7 +1513,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1583,7 +1561,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1632,7 +1609,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1681,7 +1657,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1730,7 +1705,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1779,7 +1753,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1828,7 +1801,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1877,7 +1849,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1926,7 +1897,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -1975,7 +1945,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2024,7 +1993,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2073,7 +2041,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2122,7 +2089,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2171,7 +2137,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2220,7 +2185,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2269,7 +2233,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2318,7 +2281,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2367,7 +2329,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2416,7 +2377,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2465,7 +2425,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2514,7 +2473,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2563,7 +2521,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2612,7 +2569,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2661,7 +2617,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2710,7 +2665,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2759,7 +2713,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2808,7 +2761,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2857,7 +2809,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2906,7 +2857,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -2955,7 +2905,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -3004,7 +2953,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -3053,7 +3001,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -3102,7 +3049,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -3151,7 +3097,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -3200,7 +3145,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -3249,7 +3193,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -3298,7 +3241,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -3347,7 +3289,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -3396,7 +3337,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -3445,7 +3385,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -3494,7 +3433,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -4210,7 +4148,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -4332,7 +4269,6 @@
               "locationsExpanded": false,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -4399,7 +4335,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -4466,7 +4401,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 221,
               "inspectorWidth": 261,
               "detailColumnWidths": {
@@ -4638,7 +4572,6 @@
             "searchResultsSortDirection": "desc",
             "foldersFirst": false,
             "favoritesExpanded": false,
-            "detailRowOpen": false,
             "inspectorWidth": 480,
             "detailColumnWidths": {
               "name": 300,
@@ -4708,7 +4641,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 301,
               "inspectorWidth": 301,
               "detailColumnWidths": {
@@ -4756,7 +4688,6 @@
             "$remove": ["size", "kind", "permissions"],
             "$insert": [["modified", "size"], ["size", "kind"], ["kind", "permissions"]]
           },
-          "detailRowOpen": true,
           "topToolbarItems": {
             "$remove": [
               "folderTree",
@@ -4854,7 +4785,6 @@
               "locationsExpanded": false,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": true,
               "treeWidth": 280,
               "inspectorWidth": 480,
               "detailColumnWidths": {
@@ -4909,7 +4839,6 @@
           },
           "searchColumnWidths": {"name": 140, "folder": 80, "modified": 80, "size": 140, "kind": 60, "created": 80},
           "notificationsEnabled": false,
-          "detailRowOpen": true,
           "openWithApplications": [{"id": "zed", "appPath": "/Applications/Zed.app", "appName": "Zed"}],
           "fileActivationAction": "edit",
           "diskImageOpensIn": "tab",
@@ -4951,7 +4880,6 @@
             "sortDirection": "desc",
             "searchResultsSortBy": "name",
             "foldersFirst": false,
-            "detailRowOpen": false,
             "inspectorWidth": 301,
             "detailColumnWidths": {"name": 140, "size": 80, "kind": 320, "created": 80, "permissions": 60},
             "searchColumnWidths": {
@@ -5066,7 +4994,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": true,
               "treeWidth": 301,
               "inspectorWidth": 480,
               "detailColumnWidths": {
@@ -5181,7 +5108,6 @@
               "locationsExpanded": false,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 520,
               "inspectorWidth": 480,
               "detailColumnWidths": {
@@ -5230,7 +5156,6 @@
               "locationsExpanded": false,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": true,
               "treeWidth": 520,
               "inspectorWidth": 480,
               "detailColumnWidths": {
@@ -5285,7 +5210,6 @@
           "searchColumnWidths": {"name": 152, "kind": 60, "created": 280, "permissions": 36},
           "notificationsEnabled": false,
           "markClipboardItems": false,
-          "detailRowOpen": true,
           "topToolbarItems": [
             "foldersFirst",
             "view",
@@ -5337,7 +5261,6 @@
           "searchColumns": {"folder": false, "kind": true},
           "searchColumnOrder": {"$remove": ["size", "kind"], "$insert": [["modified", "size"], ["size", "kind"]]},
           "searchColumnWidths": {"name": 140, "folder": 80, "modified": 280, "permissions": 36},
-          "detailRowOpen": true,
           "topToolbarItems": {
             "$remove": [
               "folderTree",
@@ -5445,7 +5368,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": true,
               "treeWidth": 220,
               "inspectorWidth": 260,
               "detailColumnWidths": {
@@ -5509,7 +5431,6 @@
           },
           "topToolbarItems": [
             "duplicateSelection",
-            "infoRow",
             "refresh",
             "settings",
             "editSelection",
@@ -5646,7 +5567,6 @@
               "locationsExpanded": false,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 220,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -5708,7 +5628,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -5849,7 +5768,6 @@
             "sortDirection": "desc",
             "searchResultsSortBy": "name",
             "foldersFirst": false,
-            "detailRowOpen": false,
             "treeWidth": 220,
             "inspectorWidth": 480,
             "detailColumnWidths": {"name": 140, "size": 60, "kind": 152, "created": 140, "permissions": 201},
@@ -5885,7 +5803,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": true,
-              "detailRowOpen": true,
               "treeWidth": 220,
               "inspectorWidth": 320,
               "detailColumnWidths": {
@@ -5974,7 +5891,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 520,
               "inspectorWidth": 480,
               "detailColumnWidths": {
@@ -6050,7 +5966,6 @@
               "locationsExpanded": false,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 220,
               "inspectorWidth": 260,
               "detailColumnWidths": {
@@ -6198,7 +6113,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 301,
               "detailColumnWidths": {
@@ -6247,7 +6161,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": false,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 520,
               "inspectorWidth": 260,
               "detailColumnWidths": {
@@ -6461,7 +6374,6 @@
               "locationsExpanded": true,
               "folderTreeOpen": true,
               "propertiesOpen": false,
-              "detailRowOpen": false,
               "treeWidth": 280,
               "inspectorWidth": 320,
               "detailColumnWidths": {

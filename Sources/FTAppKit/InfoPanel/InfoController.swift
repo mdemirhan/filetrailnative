@@ -3,16 +3,16 @@ import AppKit
 import FTFileSystem
 import FTFoundation
 
-/// Keeps the Info panel and the Info Row describing what the window points at, and carries out what they offer.
+/// Keeps the Info panel describing what the window points at, and carries out what it offers.
 @MainActor
 final class InfoController {
     unowned let host: MainWindowController
     /// Whether `host` is still there: a timer or an answer can outlast the tab while something still holds this controller.
     private weak var liveHost: MainWindowController?
     let panel: InfoPanelView
-    /// The active pane's Info Row; the other pane's keeps what it last showed.
-    private(set) var row: InfoRowView
     let auto: AutoFolderSizeController
+    /// The pane the panel describes: the active one when it was last followed.
+    private weak var followedPane: ContentPaneController?
 
     // The target.
     /// "Get Info" on an item: the panel describes this path whatever the selection.
@@ -29,25 +29,20 @@ final class InfoController {
     private var volume: (path: String, value: InfoVolume)?
     private var volumeRequested: String?
     private let volumeRead = LatestRead<String, VolumeInfo.Sizes>()
-    // The room left on the disk of the folder on screen, for the Info Row: a read of its own, so the panel on a disk
-    // and the row on a folder don't take each other's place.
-    private var rowVolume: (path: String, available: Int64?)?
-    private var rowVolumeRequested: String?
-    private let rowVolumeRead = LatestRead<String, VolumeInfo.Sizes>()
     // Open With: what macOS is asked and answered (`OpenWithLookupLoad`), and the waits before asking and for it.
     private var lookup = OpenWithLookupLoad<OpenWithLookup>()
     private let lookupRead = LatestRead<String, OpenWithLookup?>()
     /// The last answer for each kind of file, by its extension: the apps a kind opens with are the same for every
     /// file of it, so the next file of a kind shows them at once while macOS is asked again.
     private var lookupByType: [String: OpenWithLookup] = [:]
-    // What the panel and the row were last painted for, and the item being waited for (`InfoMetrics.holdGrace`).
+    // What the panel was last painted for, and the item being waited for (`InfoMetrics.holdGrace`).
     private var paintedKey: String?
     /// The hold's deadline, set at the first change not yet shown and kept through the changes after it, so a key
     /// held down shows an item every `holdGrace` at least; and whether it has passed.
     private var holdDeadline: DispatchWorkItem?
     private var holdPassed = false
-    /// Whether the panel and the row are keeping the item before while another one's answers come: their buttons do
-    /// nothing meanwhile, as what they would act on isn't the item shown.
+    /// Whether the panel is keeping the item before while another one's answers come: its buttons do nothing
+    /// meanwhile, as what they would act on isn't the item shown.
     private var isHolding: Bool { holdDeadline != nil }
     /// How long another item is waited for before it shows with dashes (tests set it to 0).
     var holdGrace = InfoMetrics.holdGrace
@@ -91,15 +86,15 @@ final class InfoController {
     /// state, replaceable so a test doesn't go by the keys someone is holding.
     var optionHeld: @MainActor () -> Bool = { NSEvent.modifierFlags.contains(.option) }
 
-    init(host: MainWindowController, panel: InfoPanelView, row: InfoRowView) {
+    init(host: MainWindowController, panel: InfoPanelView) {
         self.host = host
         liveHost = host
         self.panel = panel
-        self.row = row
+        followedPane = host.content
         auto = AutoFolderSizeController(sizes: host.folderSizes)
         actions = InfoActions(host: host)
         actions.onLookupsForgotten = { [weak self] in self?.forgetLookups() }
-        wire()
+        wirePanel(panel)
         observation = host.observe { [weak self] change in
             guard let self else { return }
             switch change {
@@ -125,7 +120,6 @@ final class InfoController {
             guard let host, host.window?.isBehindAnotherTab != true else { return }
             // Free space changes with copies anywhere on the disk, which no folder change here tells of.
             self?.volumeRequested = nil
-            self?.rowVolumeRequested = nil
             self?.update()
         }
         update()
@@ -135,7 +129,7 @@ final class InfoController {
         relativeRelease?()
     }
 
-    /// A pane's list read more of its items' details: the panel and the row update when it is the active one. The
+    /// A pane's list read more of its items' details: the panel updates when it is the active one. The
     /// host is held weakly here: a read can end after its tab has gone, and `host` is unowned.
     func watchDetails(of content: ContentPaneController) {
         content.onDetailsChanged = { [weak self, weak content, weak host] in
@@ -148,20 +142,14 @@ final class InfoController {
         }
     }
 
-    /// Another pane became active: its Info Row is the one kept up to date, and the panel describes its selection.
-    func follow(row next: InfoRowView) {
-        guard next !== row else { return }
-        row = next
-        wireRow()
+    /// Another pane became active: the panel describes its selection.
+    func followActivePane() {
+        guard host.content !== followedPane else { return }
+        followedPane = host.content
         seenSelection = content.selection
         targetOverride = nil
         paintedKey = nil
         update()
-    }
-
-    private func wire() {
-        wireRow()
-        wirePanel(panel)
     }
 
     /// The panel this controller shows into: its window's, or the one in a window of its own while this tab drives it.
@@ -197,13 +185,6 @@ final class InfoController {
         panel.onCopyText = { [weak self] text, what in _ = self?.actions.copy(text, what: what) }
     }
 
-    private func wireRow() {
-        row.iconStore = host.services.iconStore
-        row.onCalculate = { [weak self] in self?.calculate(forced: false, targets: self?.rowSizeTargets) }
-        row.onRecalculate = { [weak self] in self?.calculate(forced: true, targets: self?.rowSizeTargets) }
-        row.onCancel = { [weak self] in self?.cancelCalculating(targets: self?.rowSizeTargets) }
-    }
-
     /// The item the panel describes.
     var resolvedItemPath: String? { resolved?.item.path }
     private var content: ContentPaneController { host.content }
@@ -216,7 +197,6 @@ final class InfoController {
     }
     /// The panel shown into.
     private var shownPanel: InfoPanelView { drivesPopOut ? InfoPopOut.shared.panel : panel }
-    private var rowOpen: Bool { host.panels.detailRowOpen }
     private var homePath: String { DiskPath.home.string }
     private var folderPath: String { host.shownFolderPath }
 
@@ -315,7 +295,6 @@ final class InfoController {
     private func folderChanged() {
         // The folder reloaded or another one opened: what is shown stays, and is asked for again.
         volumeRequested = nil
-        rowVolumeRequested = nil
         tagsStale = true
         detailsStale = true
         detailsWait = true
@@ -324,7 +303,7 @@ final class InfoController {
     }
 
     private func scheduleFetch(_ path: String, immediately: Bool) {
-        guard panelOpen || rowOpen, !folderPath.isEmpty else {
+        guard panelOpen, !folderPath.isEmpty else {
             propertiesRead.stop()
             propertiesLoad.stop()
             return
@@ -361,8 +340,8 @@ final class InfoController {
     }
 
     private func requestDetails(_ path: String) {
-        // The mark stays until the answer is in: a read that never runs (the panel and the row hidden while it
-        // waits) leaves the details to be read again when one shows.
+        // The mark stays until the answer is in: a read that never runs (the panel hidden while it waits) leaves the
+        // details to be read again when it shows.
         let asked = detailsChanges
         let reader = detailsReader
         // Another item's at once, as the panel waits for them, and the same item's after this window changed it, so
@@ -458,19 +437,6 @@ final class InfoController {
             })
     }
 
-    private func requestRowVolume(_ path: String) {
-        guard rowVolumeRequested != path else { return }
-        rowVolumeRequested = path
-        let read = Self.volumeSizes
-        rowVolumeRead.ask(
-            path, after: InfoMetrics.fetchDelay, qos: .utility, read: { _ in read(path) },
-            answered: { [weak self] sizes in
-                guard let self, self.rowVolumeRequested == path else { return }
-                self.rowVolume = (path, sizes.availableBytes)
-                self.updateNextFrame()
-            })
-    }
-
     // MARK: Open With
 
     /// The extension a file's Open With answer is kept by; nil for one whose answer is its own (no extension, an
@@ -554,17 +520,15 @@ final class InfoController {
             // does, instead of showing at once with dashes.
             if paintedKey == nil { paintedKey = "\u{0}another tab" }
         }
-        guard panelOpen || rowOpen else {
-            // Neither shows: nothing is described or asked for. Opening one updates them (`.panels`).
+        guard panelOpen else {
+            // It doesn't show: nothing is described or asked for. Opening it updates it (`.panels`).
             propertiesRead.stop()
             tagsLoad.stop()
             detailsRead.stop()
             signingRead.stop()
             volumeRead.stop()
-            rowVolumeRead.stop()
             propertiesLoad.stop()
             volumeRequested = nil
-            rowVolumeRequested = nil
             auto.setPath(nil)
             paintedKey = nil
             holdDeadline?.cancel()
@@ -577,34 +541,29 @@ final class InfoController {
         shownPanel.closeTooltip = Tooltips.format("Hide Info Panel", shortcutLabel: shortcuts.label(.toggleInfoPanel))
         let selection = selectionDetails()
         updateAutoSize(preferences)
-        if !panelOpen { volumeRequested = nil }
         // Another item: asked at once, as what it takes is under a millisecond and the panel waits for it
         // (`holdGrace`); a folder read again waits instead (`folderChanged`).
         if let path = targetPath, propertiesLoad.needsAsking(path) {
             scheduleFetch(path, immediately: true)
         }
-        // The row's fact of a kind comes from the details too, with the panel closed.
-        if !panelOpen, selection == nil, let path = targetPath, path != folderPath { _ = detailsState(path) }
         // What Tags…, Edit… and All Metadata… act on is what the panel shows: while it keeps the item before, they
         // keep it too.
         let shownTagPaths = tagPaths
         let shownPermissionPaths = permissionPaths
         let shownMetadataPath = metadataPath
-        let panelNext = panelOpen ? panelDisplay(preferences, shortcuts, selection) : nil
-        let rowNext = rowDisplay(selection)
+        let panelNext = panelDisplay(preferences, shortcuts, selection)
         guard paints(displayKey(selection), ready: answersReady(selection)) else {
             tagPaths = shownTagPaths
             permissionPaths = shownPermissionPaths
             metadataPath = shownMetadataPath
             return
         }
-        if let panelNext { shownPanel.show(panelNext) }
-        row.show(rowNext)
+        shownPanel.show(panelNext)
     }
 
     // MARK: Painting once
 
-    /// What the panel and the row describe: the item, the items, or nothing.
+    /// What the panel describes: the item, the items, or nothing.
     private func displayKey(_ selection: SelectionDetails?) -> String {
         guard let selection else { return "item\u{0}" + (targetPath ?? "") }
         let entries = selection.entries
@@ -621,17 +580,13 @@ final class InfoController {
     /// fills in where it is afterwards.
     private func answersReady(_ selection: SelectionDetails?) -> Bool {
         if let selection {
-            // Several items' tags are read only for the panel: the row has nothing more to wait for.
-            guard panelOpen, selection.entries.count <= TagColorsMenuRow.stateLimit else { return true }
+            guard selection.entries.count <= TagColorsMenuRow.stateLimit else { return true }
             let key = selection.entries.map { DiskPath($0.path) }
             return tagsRead?.key == key && !tagsStale
         }
         guard let path = targetPath else { return true }
         guard let resolved, resolved.item.path == path, !resolved.pending else { return false }
-        // The details are read for the panel, and for the row's one item; the folder on screen's, for the row alone,
-        // aren't.
-        if panelOpen || path != folderPath, details?.path != path { return false }
-        guard panelOpen else { return true }
+        if details?.path != path { return false }
         let item = resolved.item
         let isFile = item.kind == .file || item.kind == .symlinkFile
         if lookup.opensWith(for: path, isFile: isFile, canAlways: OpenWithMenu.canAlwaysOpenWith) == .pending {
@@ -641,8 +596,8 @@ final class InfoController {
         return tagsRead?.key == [DiskPath(path)]
     }
 
-    /// Whether to paint now: the same item again (its values change in place), the first item since the panel or the
-    /// row opened, or another item whose quick answers are in. Otherwise what is shown stays while they come, up to
+    /// Whether to paint now: the same item again (its values change in place), the first item since the panel
+    /// opened, or another item whose quick answers are in. Otherwise what is shown stays while they come, up to
     /// `holdGrace`; past it the other item shows with dashes, and its answers fill in where they are.
     private func paints(_ key: String, ready: Bool) -> Bool {
         if key == paintedKey || paintedKey == nil || ready || holdPassed {
@@ -688,7 +643,7 @@ final class InfoController {
     private struct SelectionDetails {
         var entries: [DirectoryEntry]
         var size: SelectionSize
-        /// Their kinds, dates and modes, summed up once for the panel and the row.
+        /// Their kinds, dates and modes, summed up once for the panel.
         var facts: InfoSelectionFacts
     }
 
@@ -796,7 +751,7 @@ final class InfoController {
             entries.map(\.path), editable: !entries.contains { Paths.isInsideTrash($0.path, homePath: homePath) })
     }
 
-    /// What the panel and the row sum up of several items, from the listing: their kinds, dates and modes.
+    /// What the panel sums up of several items, from the listing: their kinds, dates and modes.
     private func selectionFacts(_ entries: [DirectoryEntry]) -> InfoSelectionFacts {
         var facts = InfoSelectionFacts()
         for entry in entries {
@@ -813,93 +768,18 @@ final class InfoController {
         return facts
     }
 
-    /// The folder size control, while a folder's size isn't known: the status bar has the size once it is, and
-    /// nothing to click before.
-    private func sizeControl(_ entry: FolderSizeEntry) -> InfoRowDisplay.Fact? {
-        if case .ready = entry { return nil }
-        return .init(content: .folderSize(entry), tooltip: nil)
-    }
-
-    private func rowDisplay(_ selection: SelectionDetails?) -> InfoRowDisplay? {
-        if let selection {
-            // Several: what kinds they are and when they changed; their count and size are the status bar's.
-            let leadPath = content.selection.leadPath.map(DiskPath.init)
-            let lead = selection.entries.first { DiskPath($0.path) == leadPath } ?? selection.entries[0]
-            let summary = InfoPanelModel.selectionRowFacts(selection.facts)
-            var facts: [InfoRowDisplay.Fact] = []
-            if let entry = selection.size.folderSizeEntry, let control = sizeControl(entry) { facts.append(control) }
-            if let modified = summary.modified { facts.append(.init(content: .text(modified), tooltip: nil)) }
-            return InfoRowDisplay(
-                name: summary.kinds.full, nameShort: summary.kinds.short, nameTooltip: summary.kinds.full,
-                icon: lead.iconEntry, facts: facts)
-        }
-        let single = content.selectedEntries.first
-        let active: InfoEntry?
-        var iconEntry: IconEntry?
-        var isShownFolder = false
-        if let single, content.selection.paths.count == 1 {
-            active = infoEntry(single)
-            iconEntry = single.iconEntry
-        } else if !folderPath.isEmpty {
-            active = InfoPreview.folderEntry(folderPath, homePath: homePath, startupDiskName: startupDiskName)
-            iconEntry = IconEntry(path: folderPath, name: active?.name ?? "", kind: .directory)
-            isShownFolder = true
-            // The room left on its disk, which the status bar doesn't say.
-            if rowOpen { requestRowVolume(folderPath) }
-        } else {
-            return nil
-        }
-        guard let active else { return nil }
-        let folderSize = active.kind.isFolderSizeEligible ? host.folderSizes.entry(active.path) : nil
-        let facts = InfoPanelModel.rowFacts(
-            entry: active, metadata: infoMetadata(content.metadata(for: active.path)), item: properties,
-            folderSize: folderSize, details: details?.path == active.path ? details?.value : nil,
-            isShownFolder: isShownFolder,
-            availableBytes: rowVolume?.path == folderPath ? rowVolume?.available : nil,
-            now: RelativeClock.shared.relativeNow, dates: .shared, homePath: homePath)
-        var list: [InfoRowDisplay.Fact] = []
-        if let kind = facts.kind { list.append(.init(content: .text(kind), tooltip: kind)) }
-        if facts.showsFolderSize, let folderSize {
-            list.append(.init(content: .folderSize(folderSize), tooltip: nil))
-        } else if let fact = facts.fact {
-            var tooltip: String?
-            if case .ready(let size, let disk, let files, let folders)? = folderSize {
-                let lines = InfoPanelModel.folderSizeLines(
-                    sizeBytes: size, diskBytes: disk, fileCount: files, folderCount: folders)
-                tooltip = "\(lines.top) · \(lines.items)"
-            }
-            list.append(.init(content: .text(fact), tooltip: tooltip ?? fact))
-        }
-        if let modified = facts.modified {
-            list.append(.init(content: .text(modified), tooltip: facts.modifiedTooltip))
-        }
-        if let available = facts.available { list.append(.init(content: .text(available), tooltip: nil)) }
-        let name = InfoPreview.displayName(active.path, name: active.name, homePath: homePath)
-        return InfoRowDisplay(name: name, nameTooltip: name, icon: iconEntry, facts: list)
-    }
-
     // MARK: Folder sizes
 
     /// The folder paths the panel's size controls work on now: the selected folders, or the one folder it describes.
     private var sizeTargets: [String] {
-        if selectionDetails() == nil, panelOpen, let item = resolved?.item, item.kind.isFolderSizeEligible {
-            return [item.path]
-        }
-        return rowSizeTargets
-    }
-
-    /// The folder paths the Info Row's size controls work on: what the row shows, whatever item the panel is on.
-    private var rowSizeTargets: [String] {
         if let selection = selectionDetails() { return selection.size.folderPaths }
-        if let single = content.selectedEntries.first, content.selection.paths.count == 1 {
-            return single.isFolderSizeEligible ? [single.path] : []
-        }
-        return folderPath.isEmpty ? [] : [folderPath]
+        guard let item = resolved?.item, item.kind.isFolderSizeEligible else { return [] }
+        return [item.path]
     }
 
-    private func calculate(forced: Bool, targets chosen: [String]? = nil) {
+    private func calculate(forced: Bool) {
         guard !isHolding else { return }
-        let targets = chosen ?? sizeTargets
+        let targets = sizeTargets
         let sizes = host.folderSizes
         if targets.count == 1, let path = targets.first {
             forced ? sizes.recalculate(path) : sizes.calculate(path)
@@ -909,9 +789,9 @@ final class InfoController {
         update()
     }
 
-    private func cancelCalculating(targets chosen: [String]? = nil) {
+    private func cancelCalculating() {
         guard !isHolding else { return }
-        let targets = chosen ?? sizeTargets
+        let targets = sizeTargets
         if targets.count == 1, let path = targets.first {
             host.folderSizes.cancel(path)
         } else {
@@ -938,7 +818,7 @@ final class InfoController {
         if let entry = content.selectedEntries.first, content.selection.paths.count == 1 {
             selected = (entry.path, FTFoundation.EntryKind(rawValue: entry.kind.rawValue) ?? .other)
         }
-        // With nothing selected both describe the folder on screen, however it was opened: its kind is the one the
+        // With nothing selected it describes the folder on screen, however it was opened: its kind is the one the
         // panel has for it once its properties are in (a bundle opened as a folder), else a folder's.
         var folder: (path: String, kind: FTFoundation.EntryKind)?
         if content.selection.paths.isEmpty, !folderPath.isEmpty {
@@ -953,7 +833,7 @@ final class InfoController {
         let shown = targetOverride == nil ? nil : resolved?.item
         // Several selected: the folders among those shown, from the top of the list down.
         var several: [(path: String, kind: FTFoundation.EntryKind)] = []
-        if measures, panelOpen || rowOpen, content.selection.paths.count > 1 {
+        if measures, panelOpen, content.selection.paths.count > 1 {
             let placed = content.selectedEntries.filter(\.isFolderSizeEligible).compactMap { entry in
                 content.position(of: entry.path).map { (entry, $0) }
             }
@@ -963,7 +843,7 @@ final class InfoController {
         }
         auto.setPaths(
             AutoFolderSize.paths(
-                infoPanelOpen: measures && panelOpen, infoRowOpen: measures && rowOpen,
+                infoPanelOpen: measures && panelOpen,
                 selectedPaths: content.selection.paths, selected: selected, selection: several, shownFolder: folder,
                 showInfoPath: targetOverride, infoItem: shown.map { ($0.path, $0.kind) }, homePath: homePath))
     }

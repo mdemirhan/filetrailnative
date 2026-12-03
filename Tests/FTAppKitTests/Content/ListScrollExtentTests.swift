@@ -50,12 +50,12 @@ extension ExplorerWindowlessTests {
             timers.advance(0.4)
         }
 
-        // The panels, the tree and a resize change the pane's size, which must not add to the document.
+        // The panels, the tree, the filter bar and a resize change the list's size, which must not add to the document.
         @Test func thePanelsAndAResizeLeaveTheEndWhereItIs() async throws {
             let (harness, tab) = try await openLong()
             let rows = tab.content.entries.count
             let commands: [AppCommand] = [
-                .toggleInfoRow, .toggleInfoRow, .toggleInfoPanel, .toggleInfoPanel, .toggleFolderTree,
+                .toggleFilterBar, .toggleFilterBar, .toggleInfoPanel, .toggleInfoPanel, .toggleFolderTree,
                 .toggleFolderTree,
             ]
             for command in commands {
@@ -113,7 +113,7 @@ extension ExplorerWindowlessTests {
 extension ExplorerWindowGUITests {
     @MainActor
     @Suite struct ListScrollExtentGUITests: ListTesting {
-        // On screen the window's safe area and the title bar are real, and shutting the Info Row grows the pane.
+        // On screen the window's safe area and the title bar are real, and hiding the filter bar grows the list.
         @Test func aFolderOnScreenEndsAtItsLastRow() async throws {
             let harness = try ExplorerHarness()
             for index in 0..<300 {
@@ -125,10 +125,10 @@ extension ExplorerWindowGUITests {
             harness.layout(tab)
             let rows = tab.content.entries.count
             try expectEndsAtLastRow(tab, rows: rows)
-            tab.perform(.toggleInfoRow)
+            tab.perform(.toggleFilterBar)
             harness.layout(tab)
             try expectEndsAtLastRow(tab, rows: rows)
-            tab.perform(.toggleInfoRow)
+            tab.perform(.toggleFilterBar)
             harness.layout(tab)
             try expectEndsAtLastRow(tab, rows: rows)
             await harness.close()

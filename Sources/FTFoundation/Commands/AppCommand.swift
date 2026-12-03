@@ -52,7 +52,6 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case refreshOrApplySearchSort
     case toggleFolderTree
     case toggleInfoPanel
-    case toggleInfoRow
     case toggleTreeFolding
     case toggleTreeShortening
     case toggleTreePinnedParents

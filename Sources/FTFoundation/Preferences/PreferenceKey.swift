@@ -8,7 +8,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         searchPreviewSizes, searchPreviewLooks, previewSidecars
     case notificationsEnabled, markClipboardItems, iconPreviewKindsOff, autoCalculateFolderSizes, folderTreeOpen,
         propertiesOpen
-    case detailRowOpen, infoPanelPoppedOut, infoPanelPopOutShown, infoFoldedSections, topToolbarItems, terminalApp,
+    case infoPanelPoppedOut, infoPanelPopOutShown, infoFoldedSections, topToolbarItems, terminalApp,
         defaultTextEditor,
         openWithApplications
     case diskImageOpensIn, returnKeyAction, previewsReturnKeyAction, doubleClickAction, previewsDoubleClickAction,
@@ -29,11 +29,12 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     /// `compactListWidths`, `iconSizes`, `searchCompactListWidths` and `searchIconSizes` were a size for each of two sets
     /// of sizes, `density` the set shown and the four `compact…View` switches the set before it: the sizes are read once
     /// as the app's sizes today.
+    /// `detailRowOpen` was whether a window showed the Info Row.
     public static let retired: Set<String> = [
         "workspaces", "fileActivationAction", "previewSizes", "previewCounts", "searchPreviewCounts", "previewLook",
         "searchPreviewLook", "sidecars", "pictureBackground", "density", "compactListWidths", "iconSizes",
         "searchCompactListWidths", "searchIconSizes", "compactListView", "compactDetailsView", "compactIconView",
-        "compactTreeView",
+        "compactTreeView", "detailRowOpen",
     ]
 
     /// The field of `AppPreferences` this key names. Every key has one: the switch is the one place that pairs them.
@@ -67,7 +68,6 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .autoCalculateFolderSizes: .of(\.autoCalculateFolderSizes)
         case .folderTreeOpen: .of(\.folderTreeOpen)
         case .propertiesOpen: .of(\.propertiesOpen)
-        case .detailRowOpen: .of(\.detailRowOpen)
         case .infoPanelPoppedOut: .of(\.infoPanelPoppedOut)
         case .infoPanelPopOutShown: .of(\.infoPanelPopOutShown)
         case .infoFoldedSections: .of(\.infoFoldedSections)

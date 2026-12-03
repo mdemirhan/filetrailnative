@@ -133,10 +133,10 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   The Info panel's Calculate, shown only while a size is missing, measures only what is missing;
   its refresh button measures all again.
 - **Folder sizes the app measures by itself give way** (2026-11-16).
-  An automatic walk (the Info panel's or the Info Row's) of a window not in front stops for any size asked for and for the front window's automatic one, and waits again while its window still describes that folder;
+  An automatic walk (the Info panel's) of a window not in front stops for any size asked for and for the front window's automatic one, and waits again while its window still describes that folder;
   a tab behind another or a minimized window drops its walk, and a request whose view moved on or closed leaves the queue: a window not looked at shouldn't make the one that is wait.
 - **With several folders selected, the app measures each by itself** (the owner, 2026-11-25).
-  With Calculate folder sizes automatically on and the Info panel or the Info Row open, the selected folders in the home folder and the bundles anywhere are measured one after another, from the top of the list down, once the selection has stayed 0.5 s: the panel sums the selection, and a selection's size waiting on Calculate went against the setting.
+  With Calculate folder sizes automatically on and the Info panel open, the selected folders in the home folder and the bundles anywhere are measured one after another, from the top of the list down, once the selection has stayed 0.5 s: the panel sums the selection, and a selection's size waiting on Calculate went against the setting.
   One automatic walk at a time, so the window still has one automatic request and the rules above hold for each folder.
   A folder being measured stays measured while it stays selected.
   Stop on any of the selected folders, one the app measures by itself or one asked for with Calculate Size or the refresh button, ends the rest until the selection changes, and what was stopped isn't started again: Stop means stop (the owner, 2026-11-25, after a review; it was Stop on the app's own measurement only, so a size asked for and stopped was measured again by itself a moment later, with one folder selected too).
@@ -151,7 +151,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
 - **While the Activity list is open no row changes place** (2026-11-17).
   A row whose item ended stays where it was, dimmed, saying how it ended, with no Stop;
   what is new goes to the end;
-  only a measurement the app started by itself is taken out, as the Info panel or the Info Row shows its state already.
+  only a measurement the app started by itself is taken out, as the Info panel shows its state already.
   Opened again, the list shows only what runs.
   Rows moving up put the next row's Stop under a press aimed at the one that went.
   Dropped: ignoring Stop for a moment after a move (the list still jumped, and presses were dropped without a word).

@@ -21,7 +21,6 @@
             }
             panel(.folderTreeOpen) { $0.folderTreeOpen = $1 }
             panel(.propertiesOpen) { $0.propertiesOpen = $1 }
-            panel(.detailRowOpen) { $0.detailRowOpen = $1 }
             func width(_ key: PreferenceKey, _ apply: @escaping (inout TabGroupSession.Panels, Int) -> Void) {
                 AutomationPrefs.register(key) { value, context in
                     guard let number = value.number else { return .failed("\(key.rawValue) is not a number") }

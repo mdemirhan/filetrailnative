@@ -8,7 +8,8 @@ import Testing
 struct AppStateRoundTripTests {
     typealias Kit = StateTestKit
 
-    /// A hand-made `app-state.json` with a value for every preference key, two windows and a window closed last.
+    /// A hand-made `app-state.json` with a value for every preference key, one retired key (`detailRowOpen`), two
+    /// windows and a window closed last.
     static let everyKey = """
         {
           "preferences": {
@@ -111,13 +112,16 @@ struct AppStateRoundTripTests {
             #expect(second.explorerWindows() == first.explorerWindows())
             #expect(second.lastClosedWindow() == first.lastClosedWindow())
 
-            // Every key the file had is still there with the value it had.
+            // Every key the file had is still there with the value it had, but a retired one, which is dropped.
             let original = try #require(Kit.json(Self.everyKey)["preferences"]?.object)
             let rewritten = try #require(Kit.readFile(path)["preferences"]?.object)
-            for (key, value) in original where key != "batchRenameSettings" {
+            let kept = original.filter { !PreferenceKey.retired.contains($0.key) }
+            #expect(kept.count == original.count - 1)
+            for (key, value) in kept where key != "batchRenameSettings" {
                 #expect(rewritten[key] == value, "\(key)")
             }
-            #expect(Set(rewritten.keys).isSuperset(of: Set(original.keys)))
+            #expect(Set(rewritten.keys).isSuperset(of: Set(kept.keys)))
+            #expect(rewritten["detailRowOpen"] == nil)
             let windows = try #require(Kit.readFile(path)["windows"]?.array)
             #expect(
                 windows.first?["bounds"]

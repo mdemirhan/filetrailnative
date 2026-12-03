@@ -328,14 +328,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     // MARK: View
 
-    /// The rows of the content pane: the search header, the list, the Info Row and the path bar row.
+    /// The rows of the content pane: the search header, the list and the path bar row.
     var contentShell: ContentPaneView { shell }
-
-    /// The Info Row slides open or closed (220 ms) unless the window is only being restored.
-    func setInfoRowOpen(_ open: Bool, animated: Bool = false) {
-        shell.infoRow.setOpen(open, animated: animated && shell.window != nil)
-        shell.needsLayout = true
-    }
 
     override func loadView() {
         shell.list = container

@@ -153,7 +153,7 @@ final class SettingsPageView: NSView {
             \.markClipboardItems)
         toggle(
             behavior, "Calculate folder sizes automatically",
-            "In the Info panel and Info Row, for your home folder and any folder in it, and for apps anywhere.",
+            "In the Info panel, for your home folder and any folder in it, and for apps anywhere.",
             \.autoCalculateFolderSizes)
         popup(
             behavior, "Use more memory, disk and processor for speed",

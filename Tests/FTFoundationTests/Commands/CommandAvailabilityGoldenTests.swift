@@ -84,7 +84,7 @@ struct CommandAvailabilityGoldenTests {
             trashIsEmpty: input.trashIsEmpty, ejectTargetPath: input.ejectTargetPath)
         let state = ApplicationMenuState.build(
             viewMode: .list, sortBy: .name, foldersFirst: true, hiddenFilesShown: false, folderTreeOpen: true,
-            infoPanelOpen: false, infoRowOpen: false, favoriteIsSet: false, textEditing: input.textEditing,
+            infoPanelOpen: false, favoriteIsSet: false, textEditing: input.textEditing,
             canRun: { CommandAvailability.canRun($0, context) })
         let target = CommandAvailability.TargetContext(context)
         let selection = ShortcutTargets.Selection(

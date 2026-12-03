@@ -293,7 +293,6 @@ enum ApplicationMenuBuilder {
             tree.submenu = treeMenu
             menu.addItem(tree)
             menu.addItem(context.command(.toggleInfoPanel, "Info Panel"))
-            menu.addItem(context.command(.toggleInfoRow, "Info Row"))
             menu.addItem(.separator())
             menu.addItem(context.command(.toggleTwoPanes, "Two Panes"))
             menu.addItem(context.command(.duplicatePane, "Duplicate Pane"))

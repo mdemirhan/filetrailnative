@@ -7,7 +7,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 
 - **A tab can show two panes side by side.**
   Each pane has its own folder, history, view, order, Folders First, filter, search and selection;
-  the toolbar, the tree, the Info panel, the Info Row and the commands follow the active pane.
+  the toolbar, the tree, the Info panel and the commands follow the active pane.
   Panes are side by side only.
   - **The tab keeps one tree for both panes**: it follows the active pane, marks the folders both panes show, and each pane has it start where it had it: a pane switch takes the tree back to where it started for that pane while the pane's folder is inside it, and a new pane starts with the tab's (the owner, 2026-12-02, as the bar under the tree names the active pane's place). ⌥-click or ⌥Return in it opens a folder in the other pane, which stays inactive.
   - **Hidden Files is the tab's, not a pane's.**
@@ -386,7 +386,6 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   | ⇧⌘P | Show Preview | Command Palette | Sublime Text's and VS Code's key; the app has no preview column. |
   | ⇧⌘T | Show Tab Bar | Reopen Closed Tab | Safari's key; the tab bar shows whenever there are tabs (inferred). |
   | ⇧⌘F | Recents | Show Filters | The filter bar is shown and hidden far more often than the last results are brought back, and the key sits with ⌘F and ⌥⌘F; Show Last Search Results has no key until one is set (the owner, 2026-11-29) |
-  | ⇧⌘I | iCloud Drive | Info Row | (no reason recorded) |
   | ⇧⌘R | AirDrop | Use as Tree Root | (no reason recorded) |
   | ⌥⌘T | Hide Toolbar | Open in Terminal | (no reason recorded) |
   | ⌥⌘F | Go to the search field | Advanced Search… | ⌘F already goes to the field, results or none; the box is the field made larger (inferred, 2026-11-25). |

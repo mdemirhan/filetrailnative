@@ -1,5 +1,5 @@
-// The Info panel in a window of its own, and how the panel and the row keep an item while the next one's answers
-// come, on windows that are never shown
+// The Info panel in a window of its own, and how the panel keeps an item while the next one's answers come, on
+// windows that are never shown
 import AppKit
 import FTFileSystem
 import FTFoundation
@@ -95,9 +95,9 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // An item changed, and the Info Row hidden before its details were read again: they are read when it shows
+        // An item changed, and the Info panel hidden before its details were read again: they are read when it shows
         // again, where the mark that they were stale went at the ask and the read never ran.
-        @Test func detailsStaleWhenTheRowWasHiddenAreReadWhenItShows() async throws {
+        @Test func detailsStaleWhenThePanelWasHiddenAreReadWhenItShows() async throws {
             final class Reads: @unchecked Sendable {
                 private let lock = NSLock()
                 private var count = 0
@@ -112,16 +112,16 @@ extension ExplorerWindowlessTests {
                 reads.add()
                 return InfoDetailsReader.read(path, cancel: cancel)
             }
-            tab.perform(.toggleInfoRow)
+            tab.perform(.toggleInfoPanel)
             tab.content.select(paths: [harness.folder.appending("note.txt").path])
             #expect(await waitUntil { reads.value == 1 })
             try await Task.sleep(for: .milliseconds(100))
             #expect(reads.value == 1)
             info.itemsChanged()
-            tab.perform(.toggleInfoRow)
+            tab.perform(.toggleInfoPanel)
             try await Task.sleep(for: .milliseconds(200))
             #expect(reads.value == 1)
-            tab.perform(.toggleInfoRow)
+            tab.perform(.toggleInfoPanel)
             #expect(await waitUntil { reads.value == 2 })
             // And once: the answer cleared the mark.
             try await Task.sleep(for: .milliseconds(200))
@@ -156,29 +156,6 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { texts("infoPanel.name", in: tab) != [folderName] })
             // Shown about 0.3 s after the first change, not 0.3 s after the last one (0.54 s).
             #expect(ContinuousClock.now - started < .milliseconds(500))
-            await harness.close()
-        }
-
-        // With only the Info Row open, several items and the folder on screen show at once: what the panel waits
-        // for (their tags, the folder's details) isn't read for the row.
-        @Test func theRowAloneDoesntWaitForWhatOnlyThePanelReads() async throws {
-            let harness = try ExplorerHarness.windowless()
-            for name in ["a.txt", "b.txt"] {
-                try "x".write(to: harness.folder.appending(name), atomically: true, encoding: .utf8)
-            }
-            let tab = try await harness.open()
-            tab.perform(.toggleInfoRow)
-            harness.layout(tab)
-            let info = try #require(tab.infoController)
-            info.holdGrace = 30
-            let paths = ["a.txt", "b.txt"].map { harness.folder.appending($0).path }
-            tab.content.select(paths: paths)
-            #expect(
-                await waitUntil(timeout: .seconds(5)) { texts("infoRow.name", in: tab).first?.hasSuffix("(2)") == true }
-            )
-            tab.content.select(paths: [])
-            let folderName = harness.folder.path.split(separator: "/").last.map(String.init) ?? ""
-            #expect(await waitUntil(timeout: .seconds(5)) { texts("infoRow.name", in: tab) == [folderName] })
             await harness.close()
         }
     }

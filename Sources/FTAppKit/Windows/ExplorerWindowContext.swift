@@ -52,7 +52,7 @@ indirect enum ExplorerWindowChange: Equatable, Sendable {
     /// The active pane's folder opened or was read again in place.
     case folder
     /// A change of the pane that isn't active. What follows the active pane (the toolbar's folder, Back and Forward,
-    /// view and search field, the Info panel and Info Row) doesn't hear of it; the tree's marks, the Trash's bar and
+    /// view and search field, the Info panel) doesn't hear of it; the tree's marks, the Trash's bar and
     /// the commands that read the other pane do.
     case otherPane(ExplorerWindowChange)
     case history
@@ -115,7 +115,7 @@ final class ExplorerWindowObservation {
     }
 }
 
-/// What every pane of an explorer window (sidebar, content, path bar, Info Row, Info panel, toolbar) gets of the
+/// What every pane of an explorer window (sidebar, content, path bar, Info panel, toolbar) gets of the
 /// window: its folder and history, the selection and which pane has the keyboard, how the tab shows its folder, the
 /// window's panels and preferences, the app's services, and the commands. `MainWindowController` is it.
 @MainActor

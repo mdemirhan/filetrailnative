@@ -1,8 +1,8 @@
 import FTFoundation
 import Foundation
 
-/// One read in the background of what the Info panel and the Info Row show: the item's properties, its tags, its
-/// details and signing, its disk's space, the apps it opens with. Every read of theirs goes through one of these, so
+/// One read in the background of what the Info panel shows: the item's properties, its tags, its
+/// details and signing, its disk's space, the apps it opens with. Every read of its goes through one of these, so
 /// they all behave alike:
 /// - it starts after a short wait (`InfoMetrics.fetchDelay` unless told otherwise), so moving through items quickly
 ///   reads only where the selection stops;

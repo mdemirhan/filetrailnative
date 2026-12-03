@@ -1,14 +1,14 @@
 import AppKit
 import FTFoundation
 
-/// The bottom right of a window: a running operation's card above the path bar and the Info Row, and the
+/// The bottom right of a window: a running operation's card above the path bar, and the
 /// notifications above the card when there is one. It covers the window and takes no mouse events.
 @MainActor
 final class NotificationOverlay: NSView {
     let toasts = ToastCenter()
     let progress = ProgressCardModel()
 
-    /// The bars at the bottom of the window the stack rests above: the path bar row, and the Info Row while it's open.
+    /// The bars at the bottom of the window the stack rests above: the path bar row.
     var bars: () -> [NSView] = { [] }
     private var theme = AppearanceModel.shared.theme
     private var themeObservation: AppearanceModel.Observation?

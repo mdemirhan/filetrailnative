@@ -55,4 +55,4 @@ Other repeating timers run only while something is going on, and stop when it en
   When macOS says memory is short, one listener tells every cache of previews, icons and names, and each lets go of its oldest half; when very short, the pictures go whole.
 - **A copy** updates its progress while it runs;
   **an open menu** that changes with Option checks the key 20 times a second;
-  **animations** (a tree row's arrow turning, the Info Row sliding) run at 60 frames a second while they last.
+  **animations** (a tree row's arrow turning, the Info panel sliding) run at 60 frames a second while they last.

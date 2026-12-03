@@ -279,7 +279,7 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
         return ToolbarTooltipState(
             foldersFirst: view.foldersFirst, hiddenFilesShown: view.includeHidden,
             folderTreeOpen: panels.folderTreeOpen, infoPanelOpen: context.infoPanelShown,
-            infoRowOpen: panels.detailRowOpen, textEditorName: context.preferences.defaultTextEditor.appName,
+            textEditorName: context.preferences.defaultTextEditor.appName,
             undoLabel: labels?.undo, redoLabel: labels?.redo,
             filterBarShown: (context as? MainWindowController)?.content.filterBarShows)
     }
@@ -377,7 +377,6 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
             case .folderTree: button.isOn = panels.folderTreeOpen
             case .infoPanel: button.isOn = context.infoPanelShown
             case .twoPanes: button.isOn = (context as? MainWindowController)?.showsTwoPanes == true
-            case .infoRow: button.isOn = panels.detailRowOpen
             case .viewMenu:
                 // The view on screen, as the switch shows it: search results show in one of their own.
                 let mode = context.searchRootPath != nil ? view.searchViewMode : view.viewMode
@@ -1028,7 +1027,6 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
         case .folderTree: button.onClick = { [weak self] in self?.context?.perform(.toggleFolderTree) }
         case .infoPanel: button.onClick = { [weak self] in self?.context?.perform(.toggleInfoPanel) }
         case .twoPanes: button.onClick = { [weak self] in self?.context?.perform(.toggleTwoPanes) }
-        case .infoRow: button.onClick = { [weak self] in self?.context?.perform(.toggleInfoRow) }
         default:
             if let command = ToolbarItems.definition(id).commandType {
                 button.onClick = { [weak self] in self?.context?.perform(command) }
@@ -1068,7 +1066,6 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
         case .folderTree: "Folder Tree"
         case .infoPanel: "Info Panel"
         case .twoPanes: "Two Panes"
-        case .infoRow: "Info Row"
         case .theme: "Choose theme"
         default: ToolbarItems.definition(id).label
         }

@@ -50,7 +50,6 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// The folder tree on the left (View > Hide Folder Tree).
     public var folderTreeOpen: Bool
     public var propertiesOpen: Bool
-    public var detailRowOpen: Bool
     /// The Info panel is a window of its own beside the app's windows rather than a column of each: ⌘I shows it there.
     public var infoPanelPoppedOut: Bool
     /// Whether that window is shown.
@@ -141,7 +140,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             previewSidecars: .defaults,
             notificationsEnabled: true,
             markClipboardItems: true, iconPreviewKindsOff: [],
-            autoCalculateFolderSizes: true, folderTreeOpen: true, propertiesOpen: false, detailRowOpen: false,
+            autoCalculateFolderSizes: true, folderTreeOpen: true, propertiesOpen: false,
             infoPanelPoppedOut: false, infoPanelPopOutShown: false, infoFoldedSections: [.more],
             topToolbarItems: ToolbarItems.defaultTopItems, terminalApp: nil,
             defaultTextEditor: AppPreferenceLimits.defaultTextEditor, openWithApplications: [],
@@ -190,7 +189,7 @@ extension WindowSession {
     public static let keys: [PreferenceKey] = [
         .openTabs, .activeTabIndex, .treeRootPath, .lastVisitedPath, .lastVisitedFavoritePath, .viewMode,
         .searchViewMode, .sortBy, .sortDirection, .searchResultsSortBy, .searchResultsSortDirection, .includeHidden,
-        .foldersFirst, .favoritesExpanded, .locationsExpanded, .folderTreeOpen, .propertiesOpen, .detailRowOpen,
+        .foldersFirst, .favoritesExpanded, .locationsExpanded, .folderTreeOpen, .propertiesOpen,
         .treeWidth, .inspectorWidth,
     ]
 
@@ -222,7 +221,6 @@ public struct WindowSession: Codable, Equatable, Sendable {
     public var locationsExpanded: Bool
     public var folderTreeOpen: Bool
     public var propertiesOpen: Bool
-    public var detailRowOpen: Bool
     public var treeWidth: Int
     public var inspectorWidth: Int
 
@@ -245,7 +243,6 @@ public struct WindowSession: Codable, Equatable, Sendable {
         locationsExpanded = preferences.locationsExpanded
         folderTreeOpen = preferences.folderTreeOpen
         propertiesOpen = preferences.propertiesOpen
-        detailRowOpen = preferences.detailRowOpen
         treeWidth = preferences.treeWidth
         inspectorWidth = preferences.inspectorWidth
     }
@@ -270,7 +267,6 @@ public struct WindowSession: Codable, Equatable, Sendable {
         merged.locationsExpanded = locationsExpanded
         merged.folderTreeOpen = folderTreeOpen
         merged.propertiesOpen = propertiesOpen
-        merged.detailRowOpen = detailRowOpen
         merged.treeWidth = treeWidth
         merged.inspectorWidth = inspectorWidth
         return merged

@@ -44,7 +44,7 @@ public enum Toasts {
 }
 
 /// How the bottom right of the window is stacked: a running operation's card rests above the
-/// path bar and the Info Row, and notifications above the card when there is one.
+/// path bar, and notifications above the card when there is one.
 public enum BottomStack {
     /// The gap above a bar.
     public static let gapAbove = 10.0

@@ -126,12 +126,12 @@ extension ExplorerWindowlessTests {
             window.firstResponder?.keyDown(with: try systemKeyEvent(121, [.maskShift]))
             #expect(tab.sidebarController.selectedTreeItemID != moved)
             // A command's own keys stay its own.
-            tab.updatePreferences { $0.shortcutOverrides = ["toggleInfoRow": ["Shift+PageUp"]] }
+            tab.updatePreferences { $0.shortcutOverrides = ["toggleInfoPanel": ["Shift+PageUp"]] }
             let before = tab.sidebarController.selectedTreeItemID
-            let row = tab.preferences.detailRowOpen
+            let open = tab.panels.propertiesOpen
             window.firstResponder?.keyDown(with: try systemKeyEvent(116, [.maskShift]))
             #expect(tab.sidebarController.selectedTreeItemID == before)
-            #expect(tab.preferences.detailRowOpen != row)
+            #expect(tab.panels.propertiesOpen != open)
             await harness.close()
         }
 

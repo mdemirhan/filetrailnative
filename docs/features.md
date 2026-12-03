@@ -310,7 +310,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
   Manual size requests queue ahead of automatic reads without canceling each other, and measured sizes update across all open windows.
 - **Honest measurements**: folders that change mid-read are skipped, unreadable folders count as empty (matching Finder), external edits wait until you click Calculate Size or refresh, and queued folders display "Waiting…".
 - **Zero browsing overhead**: nothing is measured automatically while you browse so large folders open instantaneously.
-  When the Info panel or Info Row is visible, selected folders inside your Home directory measure automatically (configurable in Settings).
+  When the Info panel is visible, selected folders inside your Home directory measure automatically (configurable in Settings).
 - **Activity indicator**: a progress ring at the end of the toolbar title fills during copies, moves, deletes, or size calculations (with `+N` when additional tasks run or wait).
   Click it to inspect every active and queued task with a *Stop* button;
   finished rows stay dimmed in place while the popover is open so *Stop* never shifts under your pointer.
@@ -321,7 +321,6 @@ How to use each command is in File Trail's built-in Help, which also lists every
   - **Multi-item selection**: summarized cleanly on one line per section.
   - **Copy anything**: every value stays on one line, reveals in full on hover, and copies whole via right-click Copy (exact byte counts, full download URLs).
 - **Edit permissions in place**: click *Edit…* beside Sharing & Permissions to modify owner/group/others access, numeric mode, Locked, and Hidden flags for one or many items, applied immediately with a single Undo.
-- **Info Row**: an optional single-line summary bar along the bottom showing the selected item's kind, key detail, and last modified time.
 
 ## Keyboard and commands
 

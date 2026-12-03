@@ -410,7 +410,6 @@ public enum PreferencesSanitizer {
             autoCalculateFolderSizes: bool(record, "autoCalculateFolderSizes", defaults.autoCalculateFolderSizes),
             folderTreeOpen: bool(record, "folderTreeOpen", defaults.folderTreeOpen),
             propertiesOpen: bool(record, "propertiesOpen", defaults.propertiesOpen),
-            detailRowOpen: bool(record, "detailRowOpen", defaults.detailRowOpen),
             infoPanelPoppedOut: bool(record, "infoPanelPoppedOut", defaults.infoPanelPoppedOut),
             infoPanelPopOutShown: bool(record, "infoPanelPopOutShown", defaults.infoPanelPopOutShown),
             infoFoldedSections: choices(record["infoFoldedSections"], defaults.infoFoldedSections),

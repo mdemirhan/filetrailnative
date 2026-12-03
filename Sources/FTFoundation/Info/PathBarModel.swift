@@ -1,6 +1,6 @@
 import Foundation
 
-/// The metrics of the path bar row, the Info Row and the Info panel (the lines are named per group).
+/// The metrics of the path bar row and the Info panel (the lines are named per group).
 public enum InfoMetrics {
     // The path bar row
     public static let pathRowPaddingInline = 10.0
@@ -28,12 +28,8 @@ public enum InfoMetrics {
     public static let suggestionsMaxHeight = 360.0
     public static let suggestionsGap = 4.0
 
-    // The Info Row
-    public static let infoRowHeight = 30.0
-    public static let infoRowPaddingInline = 12.0
-    public static let infoRowGap = 8.0
-    public static let infoRowIcon = 16.0
-    public static let infoRowFactMargin = 6.0
+    // Folder sizes
+    /// How long a measurement runs before "Calculating…" and Stop show, so a quick one shows only its size.
     public static let calculatingDelay = 0.3
 
     // The Info panel

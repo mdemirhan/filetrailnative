@@ -22,7 +22,6 @@ public struct ApplicationMenuState: Equatable, Sendable {
     public var sidecarMode = SidecarMode.files
     public var folderTreeOpen: Bool
     public var infoPanelOpen: Bool
-    public var infoRowOpen: Bool
     /// The tab shows two panes.
     public var twoPanesShown: Bool
     /// The active pane shows its filter bar.
@@ -64,7 +63,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
         previewLook: PreviewLook = PreviewLooks.defaults.grid, pictureBackground: PictureBackground = .window,
         sortBy: SortByPreference = .name, foldersFirst: Bool = true, hiddenFilesShown: Bool = false,
         folderTreeOpen: Bool = true,
-        infoPanelOpen: Bool = false, infoRowOpen: Bool = false, twoPanesShown: Bool = false,
+        infoPanelOpen: Bool = false, twoPanesShown: Bool = false,
         filterBarShown: Bool = false, favoriteIsSet: Bool = false,
         textEditing: Bool = false, pasteAsFileKind: PasteAsFileKind? = nil, copyContentsGuess: CopyContentsGuess? = nil,
         compressTitle: String? = nil, convertImagesCount: Int = 0, folderViewRemembered: Bool = false,
@@ -81,7 +80,6 @@ public struct ApplicationMenuState: Equatable, Sendable {
         self.hiddenFilesShown = hiddenFilesShown
         self.folderTreeOpen = folderTreeOpen
         self.infoPanelOpen = infoPanelOpen
-        self.infoRowOpen = infoRowOpen
         self.twoPanesShown = twoPanesShown
         self.filterBarShown = filterBarShown
         self.favoriteIsSet = favoriteIsSet
@@ -104,7 +102,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
         pictureBackground: PictureBackground = .window, sortBy: SortByPreference,
         resultsSortBy: SearchResultsSortByPreference? = nil, groupBy: GroupByPreference = .none,
         groupReversed: Bool = false, foldersFirst: Bool, hiddenFilesShown: Bool,
-        folderTreeOpen: Bool, infoPanelOpen: Bool, infoRowOpen: Bool, twoPanesShown: Bool = false,
+        folderTreeOpen: Bool, infoPanelOpen: Bool, twoPanesShown: Bool = false,
         filterBarShown: Bool = false, favoriteIsSet: Bool, textEditing: Bool,
         pasteAsFileKind: PasteAsFileKind? = nil,
         copyContentsGuess: CopyContentsGuess? = nil, compressTitle: String? = nil, convertImagesCount: Int = 0,
@@ -123,7 +121,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
             disabledCommands: disabled, viewMode: viewMode, previewLook: previewLook,
             pictureBackground: pictureBackground, sortBy: sortBy, foldersFirst: foldersFirst,
             hiddenFilesShown: hiddenFilesShown, folderTreeOpen: folderTreeOpen, infoPanelOpen: infoPanelOpen,
-            infoRowOpen: infoRowOpen, twoPanesShown: twoPanesShown, filterBarShown: filterBarShown,
+            twoPanesShown: twoPanesShown, filterBarShown: filterBarShown,
             favoriteIsSet: favoriteIsSet,
             textEditing: textEditing, pasteAsFileKind: pasteAsFileKind, copyContentsGuess: copyContentsGuess,
             compressTitle: compressTitle, convertImagesCount: convertImagesCount,
@@ -308,7 +306,6 @@ public enum ApplicationMenu {
             case .sidecarsAsFiles: state.sidecarMode == .files
             case .sidecarsFolded: state.sidecarMode == .fold
             case .toggleInfoPanel: state.infoPanelOpen
-            case .toggleInfoRow: state.infoRowOpen
             case .toggleTreeFolding, .toggleTreeShortening, .toggleTreePinnedParents,
                 .toggleTreeBackButton, .toggleTreeSingleClickExpand, .toggleTreeFavoritesApart:
                 FolderTreeOption(command: type)?.isOn(
