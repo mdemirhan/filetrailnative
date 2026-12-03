@@ -18,10 +18,14 @@ public struct ShortcutCommandDefinition: Sendable, Equatable {
     /// ⌥ with a letter, a digit or punctuation is enough of a key for it, where every other command needs ⌘ or ⌃: the
     /// tag keys, as nothing types ⌥ and a letter into the list.
     public var optionIsEnough: Bool
+    /// Never given a key: a choice made once and left (a column, the captions, an option of the folder tree). Settings →
+    /// Shortcuts doesn't list it and a key saved for it is dropped; the menus and the command palette have it as any
+    /// other command.
+    public var keyless: Bool
 
     init(
         id: ShortcutCommandID, label: String, group: ShortcutGroup, defaults: [String], menuPath: String? = nil,
-        fixed: Bool = false, alsoAllowed: [String] = [], optionIsEnough: Bool = false
+        fixed: Bool = false, alsoAllowed: [String] = [], optionIsEnough: Bool = false, keyless: Bool = false
     ) {
         self.id = id
         self.label = label
@@ -31,6 +35,7 @@ public struct ShortcutCommandDefinition: Sendable, Equatable {
         self.fixed = fixed
         self.alsoAllowed = alsoAllowed
         self.optionIsEnough = optionIsEnough
+        self.keyless = keyless
     }
 
     /// The keys it may have that `refusal(for:)` refuses: its defaults and `alsoAllowed`.
@@ -188,8 +193,7 @@ public enum ShortcutCommands {
         macOSOptionalShortcuts.contains(shortcut)
     }
 
-    /// A command keeps a key of its own that could not be given out today (Space for Open in Viewer or Quick Look, ?
-    /// for Help).
+    /// A command keeps a key of its own that could not be given out today (Space for Open in Viewer or Quick Look).
     private static func isAllowed(_ command: ShortcutCommandDefinition, _ shortcut: String) -> Bool {
         if refusal(for: shortcut, in: command.group, optionIsEnough: command.optionIsEnough) == nil {
             return true
@@ -197,16 +201,15 @@ public enum ShortcutCommands {
         return has(normalizeAll(command.ownKeys), shortcut)
     }
 
-    /// The commands that may have a key `refusal(for:)` refuses to the rest: Quick Look and Open in Viewer for Space,
-    /// File Trail Help for ?.
+    /// The commands that may have a key `refusal(for:)` refuses to the rest: Quick Look and Open in Viewer for Space.
     public static func commandsKeeping(_ shortcut: String) -> [ShortcutCommandID] {
         all.filter { !$0.fixed && has(normalizeAll($0.ownKeys), shortcut) }.map(\.id)
     }
 
     // MARK: Resolution
 
-    /// The keys every command has, given what was saved. Saved keys are taken as far as they make
-    /// sense: an unknown command or an unusable key is dropped, and a key two commands claim goes to the one that was
+    /// The keys every command has, given what was saved. Saved keys are taken as far as they make sense: an unknown
+    /// command, a `keyless` one or an unusable key is dropped, and a key two commands claim goes to the one that was
     /// given it over the one that has it by default.
     public static func resolve(_ overrides: JSONNode?) -> ResolvedShortcuts {
         let saved = withEarlierIDs(overrides?.object ?? [:])
@@ -229,7 +232,7 @@ public enum ShortcutCommands {
             claim(command, defaultBindings[command.id] ?? [])
         }
         func customized(_ command: ShortcutCommandDefinition) -> [String]? {
-            guard !command.fixed, let value = saved[command.id.rawValue]?.array else { return nil }
+            guard !command.fixed, !command.keyless, let value = saved[command.id.rawValue]?.array else { return nil }
             return value.compactMap { candidate in
                 guard let text = candidate.string, let shortcut = Shortcuts.normalize(text),
                     isAllowed(command, shortcut)

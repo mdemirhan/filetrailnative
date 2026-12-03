@@ -67,11 +67,12 @@ struct TooltipsTests {
             "renameSelection": "Rename (↩)", "duplicateSelection": "Duplicate (⌘D)",
             "newFolder": "New Folder (⇧⌘N)", "trashSelection": "Move to Trash (⌘⌫)", "copySelection": "Copy (⌘C)",
             "cutSelection": "Cut (⌘X)", "pasteSelection": "Paste (⌘V)", "openInTerminal": "Open in Terminal (⌥⌘T)",
-            "duplicatePane": "Duplicate Pane (⌥⌘\\)",
+            "copyPath": "Copy Path (⌥⌘C)", "settings": "Settings (⌘,)",
             // No key until one is chosen in Settings.
             "showInFinder": "Show in Finder", "revealInFolder": "Reveal in Folder",
-            "calculateSize": "Calculate Size", "copyPath": "Copy Path (⌥⌘C)", "settings": "Settings (⌘,)",
-            "help": "File Trail Help (?)",
+            "calculateSize": "Calculate Size", "duplicatePane": "Duplicate Pane", "help": "File Trail Help",
+            // Never given a key.
+            "foldersFirst": "List Folders First",
         ]
         for (name, tooltip) in expected {
             let id = try #require(ToolbarItemID(rawValue: name))
@@ -110,13 +111,15 @@ struct TooltipsTests {
         let shortcuts = ShortcutDisplay(
             shortcuts: ShortcutCommands.resolve([
                 "trashSelection": ["Cmd+Delete"], "refreshOrApplySearchSort": [],
-                "toggleFoldersFirst": ["Cmd+Option+F"],
+                "calculateSize": ["Cmd+Option+F"], "toggleFoldersFirst": ["Cmd+Option+K"],
             ]),
             returnKeyAction: .viewer)
         func tooltip(_ id: ToolbarItemID) -> String { Tooltips.toolbarItemTooltip(itemID: id, shortcuts: shortcuts) }
         #expect(tooltip(.trashSelection) == "Move to Trash (⌘⌦)")
         #expect(tooltip(.refresh) == "Refresh")
-        #expect(tooltip(.foldersFirst) == "List Folders First (⌥⌘F)")
+        #expect(tooltip(.calculateSize) == "Calculate Size (⌥⌘F)")
+        // A key saved for a command that is never given one is dropped.
+        #expect(tooltip(.foldersFirst) == "List Folders First")
         // Return opens, so Rename is left with the key it was given.
         #expect(tooltip(.renameSelection) == "Rename (F2)")
         #expect(tooltip(.copySelection) == "Copy (⌘C)")

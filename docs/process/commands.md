@@ -17,8 +17,11 @@ Every command is a row of `ShortcutCommands.all` (`Sources/FTFoundation/Commands
   The palette shows it beside the name.
 - **`fixed`**: only for keys shared with text fields or macOS's own (⌘C, ⌘Q).
   A fixed command is listed in Settings but can't be changed there.
+- **`keyless`**: only for a choice made once and left (a column, the captions, an option of the folder tree), which no one would give a key.
+  It is left out of Settings → Shortcuts and a key saved for it is dropped; the menus and the palette have it as any other row.
+  The list of them is the owner's (`docs/decisions/windows-and-panes.md`, "Keys too rarely used…"), and `ShortcutsTests` names them.
 
-That row is what puts the command in **Settings → Shortcuts** (every row is listed, with a hint in `ShortcutSettingsText.hint` where the label needs one) and in **the command palette** (built from the table, see below).
+That row is what puts the command in **Settings → Shortcuts** (every row but the `keyless` ones is listed, with a hint in `ShortcutSettingsText.hint` where the label needs one) and in **the command palette** (built from the table, see below).
 Its keys reach the menu and the window's key handler from here too.
 
 ## Running it

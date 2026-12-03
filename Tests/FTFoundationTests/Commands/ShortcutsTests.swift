@@ -86,6 +86,29 @@ struct ShortcutsTests {
         #expect(fixed.allSatisfy { $0.group == .standard })
     }
 
+    // The choices made once and left are never given a key: none to begin with, and one saved for them is dropped, so
+    // the key stays with the command that has it.
+    @Test func neverGivesAKeyToTheChoicesMadeOnceAndLeft() {
+        let keyless = ShortcutCommands.all.filter(\.keyless)
+        #expect(
+            keyless.map(\.id) == [
+                .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
+                .previewCaptionsOver, .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack,
+                .toggleFoldersFirst, .sidecarsAsFiles, .sidecarsFolded, .showFolderColumn, .showModifiedColumn,
+                .showCreatedColumn, .showLastOpenedColumn, .showAddedColumn, .showDateTakenColumn, .showSizeColumn,
+                .showKindColumn, .showCategoryColumn, .showTagsColumn, .showPermissionsColumn, .updateFolderView,
+                .revertFolderView, .manageFolderViews, .toggleTreePinnedParents, .toggleTreeBackButton,
+                .toggleTreeSingleClickExpand, .toggleTreeFavoritesApart, .customizeToolbar, .openKeyboardShortcuts,
+            ])
+        #expect(keyless.allSatisfy { $0.defaults.isEmpty && !$0.fixed })
+        let resolved = ShortcutCommands.resolve(["showSizeColumn": ["Cmd+Shift+J"], "customizeToolbar": ["Cmd+K"]])
+        #expect(resolved.bindings[.showSizeColumn] == [])
+        #expect(resolved.commandByShortcut["Cmd+Shift+J"] == nil)
+        #expect(resolved.bindings[.openLocationSheet] == ["Cmd+K", "Cmd+Shift+G"])
+        #expect(
+            ShortcutCommands.sanitizeOverrides(.object(["showSizeColumn": .array([.string("Cmd+Shift+J")])])) == [:])
+    }
+
     @Test func coversEveryCommandTheMenusAndToolbarsCanSend() {
         // These have a fixed key of their own (⌘C, ⌘,) under another name.
         let fixedElsewhere: Set<AppCommand> = [
@@ -244,7 +267,7 @@ struct ShortcutsTests {
         #expect(resolved.commandByShortcut["Cmd+D"] == .duplicateSelection)
         #expect(resolved.commandByShortcut["Cmd+Left"] == .goBack)
         #expect(resolved.commandByShortcut["Space"] == .viewFile)
-        #expect(resolved.commandByShortcut["?"] == .openHelp)
+        #expect(resolved.commandByShortcut["Cmd+Shift+D"] == .goDesktop)
         // Fixed commands have handlers of their own.
         #expect(resolved.commandByShortcut["Cmd+C"] == nil)
     }
@@ -325,11 +348,12 @@ struct ShortcutsTests {
         #expect(
             ShortcutCommands.resolve(["viewFile": ["Space", "Cmd+Shift+E"]]).bindings[.viewFile]
                 == ["Space", "Cmd+Shift+E"])
-        #expect(ShortcutCommands.resolve(["openHelp": ["F1", "?"]]).bindings[.openHelp] == ["F1", "?"])
-        // Quick Look given Space has it, and Open in Viewer keeps ⇧⌘E.
+        // ? is no command's own now: Help, which had it, can't be given it back.
+        #expect(ShortcutCommands.resolve(["openHelp": ["F1", "?"]]).bindings[.openHelp] == ["F1"])
+        // Quick Look given Space has it, and Open in Viewer is left with no key.
         let quickLook = ShortcutCommands.resolve(["quickLookSelection": ["Cmd+Y", "Space"]])
         #expect(quickLook.bindings[.quickLookSelection] == ["Cmd+Y", "Space"])
-        #expect(quickLook.bindings[.viewFile] == ["Cmd+Shift+E"])
+        #expect(quickLook.bindings[.viewFile] == [])
         #expect(quickLook.commandByShortcut["Space"] == .quickLookSelection)
         // Space is Open in Viewer's or Quick Look's alone.
         #expect(ShortcutCommands.resolve(["newTab": ["Space"]]).bindings[.newTab] == [])
@@ -363,7 +387,7 @@ struct ShortcutsTests {
         #expect(ShortcutCommands.checkAssignment(bindings, .newFolder, "N") == .refused(.needsCommandOrControl))
         // Open in Viewer can have Space back, Quick Look can be given it, and nothing else can have it.
         #expect(ShortcutCommands.checkAssignment(bindings, .quickLookSelection, "Space") == .conflict(.viewFile))
-        let withoutSpace = ShortcutCommands.remove(bindings, .viewFile, slot: 1)
+        let withoutSpace = ShortcutCommands.remove(bindings, .viewFile, slot: 0)
         #expect(ShortcutCommands.checkAssignment(withoutSpace, .viewFile, "Space") == .ok)
         #expect(ShortcutCommands.checkAssignment(withoutSpace, .quickLookSelection, "Space") == .ok)
         let other = ShortcutCommands.checkAssignment(withoutSpace, .newTab, "Space")
@@ -446,8 +470,10 @@ struct ShortcutsTests {
             (.goHomeRootTree, ["Cmd+Shift+H"]), (.openLocationSheet, ["Cmd+K", "Cmd+Shift+G"]),
             (.goToPage, ["Cmd+Option+G"]),
             (.rootTreeAtSelection, ["Cmd+Shift+R"]), (.refreshOrApplySearchSort, ["Cmd+R"]),
-            (.goDocuments, []), (.goDesktop, []), (.goDownloads, []), (.goLibrary, []), (.goMacintoshHD, []),
-            (.goApplications, []), (.goTrash, []), (.focusTreePane, []), (.focusContentPane, []),
+            // Finder's keys for the places it has keys for.
+            (.goDocuments, ["Cmd+Shift+O"]), (.goDesktop, ["Cmd+Shift+D"]), (.goDownloads, ["Cmd+Option+L"]),
+            (.goLibrary, []), (.goMacintoshHD, []), (.goApplications, ["Cmd+Shift+A"]), (.goTrash, []),
+            (.focusTreePane, []), (.focusContentPane, []),
             (.newWindow, ["Cmd+N"]), (.newTab, ["Cmd+T"]), (.duplicateTab, []), (.closePane, ["Cmd+W"]),
             (.closeTab, ["Cmd+Option+W"]), (.reopenClosedTab, ["Cmd+Shift+T"]),
             (.selectNextTab, ["Ctrl+Tab", "Cmd+Shift+]"]), (.selectPreviousTab, ["Ctrl+Shift+Tab", "Cmd+Shift+["]),
@@ -455,17 +481,18 @@ struct ShortcutsTests {
             (.mergeAllWindows, []), (.saveTabView, []),
             (.applyTabView1, ["Cmd+Option+1"]), (.applyTabView2, ["Cmd+Option+2"]), (.applyTabView3, ["Cmd+Option+3"]),
             (.applyTabView4, ["Cmd+Option+4"]), (.applyTabView5, ["Cmd+Option+5"]), (.saveWindowView, []),
-            (.openWindowView1, ["Ctrl+Cmd+1"]), (.openWindowView2, ["Ctrl+Cmd+2"]), (.openWindowView3, ["Ctrl+Cmd+3"]),
-            (.openWindowView4, ["Ctrl+Cmd+4"]), (.openWindowView5, ["Ctrl+Cmd+5"]),
+            // The window views start with no keys, unlike the tab views.
+            (.openWindowView1, []), (.openWindowView2, []), (.openWindowView3, []), (.openWindowView4, []),
+            (.openWindowView5, []),
             (.openWindowView1InThisWindow, []), (.openWindowView2InThisWindow, []), (.openWindowView3InThisWindow, []),
             (.openWindowView4InThisWindow, []), (.openWindowView5InThisWindow, []),
-            (.toggleTwoPanes, ["Cmd+\\"]), (.duplicatePane, ["Cmd+Option+\\"]), (.switchToOtherPane, []),
-            (.openSelectionInOtherPane, ["Cmd+Option+Down", "Cmd+Option+E"]), (.copyToOtherPane, ["F5"]),
+            (.toggleTwoPanes, ["Cmd+\\"]), (.duplicatePane, []), (.switchToOtherPane, []),
+            (.openSelectionInOtherPane, ["Cmd+Option+Down"]), (.copyToOtherPane, ["F5"]),
             (.moveToOtherPane, ["F6"]), (.swapPanes, ["Cmd+U"]), (.closeOtherPane, []), (.showFolderInOtherPane, []),
             (.goToOtherPaneFolder, []), (.equalizePanes, []),
             (.openSelection, ["Cmd+O"]), (.openSelectedItem, ["Cmd+Down"]),
             (.editSelection, ["Cmd+E"]), (.quickLookSelection, ["Cmd+Y"]),
-            (.viewFile, ["Cmd+Shift+E", "Space"]),
+            (.viewFile, ["Space"]),
             (.deselectAll, ["Cmd+Option+A"]), (.invertSelection, []), (.renameSelection, ["F2"]),
             (.duplicateSelection, ["Cmd+D"]), (.makeAlias, ["Ctrl+Cmd+A"]), (.showOriginal, []), (.convertImages, []),
             (.moveSelection, ["Cmd+Shift+M"]),
@@ -479,7 +506,7 @@ struct ShortcutsTests {
             (.openInTerminal, ["Cmd+Option+T"]),
             (.calculateSize, []),
             (.addToCopied, ["Ctrl+Cmd+C"]), (.addToCut, ["Ctrl+Cmd+X"]), (.moveItemsHere, ["Cmd+Option+V"]),
-            (.removeFromClipboard, []), (.showClipboard, ["Ctrl+Cmd+V"]), (.clearClipboard, []), (.showInFinder, []),
+            (.removeFromClipboard, []), (.showClipboard, []), (.clearClipboard, []), (.showInFinder, []),
             (.toggleFavorite, ["Ctrl+Cmd+T"]), (.editTags, []), (.removeAllTags, []),
             // The tag keys start with no key, as with no tag.
             (.tagKey1, []), (.tagKey2, []), (.tagKey3, []), (.tagKey4, []), (.tagKey5, []),
@@ -497,8 +524,8 @@ struct ShortcutsTests {
             (.togglePinFilter, []), (.toggleFilterBar, ["Cmd+Shift+F"]),
             (.clearFilters, []), (.toggleFolderTree, ["Ctrl+Cmd+S"]),
             (.toggleInfoPanel, ["Cmd+I"]),
-            (.openHelp, ["?"]),
-            // Group By's items have no keys, as Sort By's: Finder's ⌃⌘ keys are the window views' here.
+            (.openHelp, []),
+            // Group By's items have no keys, as Sort By's.
             (.groupByNone, []), (.groupByName, []), (.groupByModified, []), (.groupByCreated, []),
             (.groupByLastOpened, []), (.groupByAdded, []), (.groupByDateTaken, []), (.groupBySize, []),
             (.groupByKind, []), (.groupByCategory, []),
@@ -518,7 +545,12 @@ struct ShortcutsTests {
             (.showCommandPalette, ["Cmd+Shift+P"]),
             (.openKeyboardShortcuts, []), (.saveViewerFile, ["Cmd+S"]),
             (.nextViewerFile, ["Right", "Cmd+Option+]"]),
-            (.previousViewerFile, ["Left", "Cmd+Option+["]), (.viewerZoom, ["Z"]), (.viewerRawPreview, ["J"]),
+            (.previousViewerFile, ["Left", "Cmd+Option+["]),
+            // What the viewer's bar does, and its two zooms, start with no key.
+            (.firstViewerFile, []), (.lastViewerFile, []), (.closeViewer, []), (.viewerEditing, []),
+            (.viewerFollow, []),
+            (.viewerZoom50, []), (.viewerZoom200, []),
+            (.viewerZoom, ["Z"]), (.viewerRawPreview, ["J"]),
             (.viewerHistogram, ["H"]), (.viewerExposureWarnings, ["E"]), (.viewerInfo, ["I"]), (.viewerNavigator, []),
             (.viewerCompare, ["C"]),
             (.viewerFilmstrip, ["F"]), (.viewerRotateRight, ["R"]), (.viewerRotateLeft, ["Shift+R"]),

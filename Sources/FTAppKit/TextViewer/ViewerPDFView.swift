@@ -99,9 +99,12 @@ final class ViewerPDFView: PDFView {
         fixedAfterZoom(on: page)
     }
 
-    func actualSize() {
+    func actualSize() { zoom(to: 1) }
+
+    /// The pages at `scale` of their size, on the page the pane shows most of: 100%, or Zoom to 50% or 200%.
+    func zoom(to scale: CGFloat) {
         let page = currentPage
-        setScale(1)
+        setScale(scale)
         fixedAfterZoom(on: page)
     }
 

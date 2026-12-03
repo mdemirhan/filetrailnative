@@ -138,16 +138,14 @@ import Testing
         #expect(Array(shown[start...]) == expected)
         let more = submenu(menu, "More Window Views")
         #expect(titles(more) == ["Work 6", "Work 6 in This Window"])
+        // Neither has a key to begin with, so ⌥ shows "in This Window" in the item's place.
         let first = item(menu, "Work 1")
-        #expect(first.keyEquivalent == "1")
-        #expect(first.keyEquivalentModifierMask == [.control, .command])
-        // "In This Window" has no key to begin with: it can't be the item ⌥ shows in place of one that has, so both
-        // show.
+        #expect(first.keyEquivalent == "")
         let here = item(menu, "Work 1 in This Window")
-        #expect(!here.isAlternate)
-        #expect(here.keyEquivalent == "")
-        #expect(item(menu, "Work 5").keyEquivalent == "5")
-        // With no key either, ⌥ shows it in the item's place.
+        #expect(here.isAlternate)
+        #expect(here.keyEquivalentModifierMask == [.option])
+        #expect(item(menu, "Work 5").keyEquivalent == "")
+        // Past the first five, the same.
         #expect(item(more, "Work 6").keyEquivalent == "")
         #expect(item(more, "Work 6 in This Window").isAlternate)
         #expect(item(more, "Work 6 in This Window").keyEquivalentModifierMask == [.option])
@@ -169,7 +167,7 @@ import Testing
     @Test func keysThatDontDifferByOptionAloneShowBothItemsEachWithItsKey() {
         let bindings = ShortcutCommands.resolve([
             "openWindowView1": ["Cmd+Option+F1"], "openWindowView1InThisWindow": ["Ctrl+Cmd+Option+F1"],
-            "openWindowView2InThisWindow": ["Ctrl+Cmd+F1"],
+            "openWindowView2": ["Ctrl+Cmd+2"], "openWindowView2InThisWindow": ["Ctrl+Cmd+F1"],
             "openWindowView3InThisWindow": ["Ctrl+Cmd+Option+Shift+3"],
         ]).bindings
         let entries = (1...3).map { SavedViewMenuEntry(id: "w\($0)", name: "Work \($0)") }
@@ -188,7 +186,9 @@ import Testing
     }
 
     @Test func aKeyGivenToInThisWindowPairsWhileTheyDifferByOptionAlone() {
-        let bindings = ShortcutCommands.resolve(["openWindowView1InThisWindow": ["Ctrl+Cmd+Option+1"]]).bindings
+        let bindings = ShortcutCommands.resolve([
+            "openWindowView1": ["Ctrl+Cmd+1"], "openWindowView1InThisWindow": ["Ctrl+Cmd+Option+1"],
+        ]).bindings
         let (built, _) = build(
             .init(shortcuts: bindings, windowViews: [SavedViewMenuEntry(id: "w1", name: "Work 1")]))
         let menu = submenu(built.menu, "Layout")
@@ -249,9 +249,9 @@ import Testing
         let duplicate = flatten(view).first { $0.identifier?.rawValue == "duplicatePane" }
         #expect(panes?.keyEquivalent == "\\")
         #expect(panes?.keyEquivalentModifierMask == [.command])
+        // No key to begin with: an item of its own, never the one ⌥ shows in Two Panes' place.
         #expect(duplicate?.isAlternate == false)
-        #expect(duplicate?.keyEquivalent == "\\")
-        #expect(duplicate?.keyEquivalentModifierMask == [.option, .command])
+        #expect(duplicate?.keyEquivalent == "")
         if let panes, let duplicate { #expect(view.index(of: duplicate) == view.index(of: panes) + 1) }
     }
 
@@ -302,7 +302,8 @@ import Testing
             ("File", "New Folder", "Command+Shift+N", .newFolder),
             ("File", "New Folder with Selection", "Control+Command+N", .newFolderWithSelection),
             ("File", "Open", "Command+O", .openSelection),
-            ("File", "Open in Viewer", "Command+Shift+E", .viewFile),
+            // Space, its only key, which the window handles: the item shows it, as Rename shows F2.
+            ("File", "Open in Viewer", "Space", .viewFile),
             ("File", "Open in New Tab", nil, .openSelectionInNewTab),
             ("File", "Open in New Window", nil, .openSelectionInNewWindow),
             ("File", "Quick Look", "Command+Y", .quickLookSelection),
@@ -357,13 +358,13 @@ import Testing
             ("Go", "Back", "Command+[", .goBack),
             ("Go", "Forward", "Command+]", .goForward),
             ("Go", "Enclosing Folder", "Command+Up", .goEnclosingFolder),
-            ("Go", "Documents", nil, .goDocuments),
-            ("Go", "Desktop", nil, .goDesktop),
-            ("Go", "Downloads", nil, .goDownloads),
+            ("Go", "Documents", "Command+Shift+O", .goDocuments),
+            ("Go", "Desktop", "Command+Shift+D", .goDesktop),
+            ("Go", "Downloads", "Command+Alt+L", .goDownloads),
             ("Go", "Home", "Command+Shift+H", .goHomeRootTree),
             ("Go", "Library", nil, .goLibrary),
             ("Go", "Macintosh HD", nil, .goMacintoshHD),
-            ("Go", "Applications", nil, .goApplications),
+            ("Go", "Applications", "Command+Shift+A", .goApplications),
             ("Go", "Trash", nil, .goTrash),
             ("Go", "Go to Folder…", "Command+K", .openLocationSheet),
             ("Go", "Go to Page…", "Command+Alt+G", .goToPage),

@@ -19,10 +19,10 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     A copy has the active pane's folder, view, order, Folders First, sizes, filter mode and Back and Forward, as Duplicate Tab copies a tab;
     what is typed and what is selected stay behind.
     Go ▸ Show This Folder in Other Pane opens the same copy while the tab has one pane.
-  - **Duplicate Pane (⌥⌘\\) always opens the copy** (2026-11-18), and with two panes puts it in place of the other one, on its side and at its width.
+  - **Duplicate Pane always opens the copy** (2026-11-18), and with two panes puts it in place of the other one, on its side and at its width.
     From one pane the copy opens with the room shared evenly, not where the divider was for the pane closed last;
     a list is copied, never a viewer: with the viewer beside the list active, the list is copied in the viewer's place, its edits asked about first (the owner, 2026-11-22).
-    The key stays ⌥⌘\\: ⇧⌘\\ is Show All Tabs in Finder and Safari.
+    It has no key to begin with (the owner, 2026-12-04: ⌥⌘\\ until then, used too rarely to keep a key a slip of ⌥ away from Two Panes'); Settings → Shortcuts can give it one.
     It is an item of its own, as an item that only ⌥ shows is hard to find.
     Its toolbar button is in Customize Toolbar only.
   - **Copy and Move to Other Pane are F5 and F6 only**, which the window handles;
@@ -125,9 +125,9 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     A place of the Go menu chosen with no window open brings that tab back as it was and goes to the place: a tab opened for a folder.
     Duplicate Tab, Reopen Closed Tab, Move Tab to New Window, a window view's tabs, windows at launch and a tab opened for a folder don't.
   - **Keys: ⌥⌘1 to ⌥⌘5 apply tab views 1 to 5;
-    ⌃⌘1 to ⌃⌘5 open window views 1 to 5.**
-    The keys go by the list's order.
-    "In This Window" has none to begin with (the owner, 2026-11-21): its item then shows beside each of the first five window views rather than in its place with ⌥, as AppKit pairs only keys that differ by ⌥ alone. ⇧⌘1 to ⇧⌘5 were considered and dropped: ⇧⌘3, ⇧⌘4 and ⇧⌘5 are macOS's screenshot keys.
+    the window views have none to begin with** (the owner, 2026-12-04: ⌃⌘1 to ⌃⌘5 until then, as a whole window is opened from a view far less often than a tab is given one).
+    The keys go by the list's order, and Settings → Shortcuts gives the first five window views theirs.
+    "In This Window" has none to begin with either (the owner, 2026-11-21): with no key on either, ⌥ shows it in the window view's place; given keys, it pairs with the window view's only while the two differ by ⌥ alone, as AppKit pairs only those, and otherwise both show. ⇧⌘1 to ⇧⌘5 were considered and dropped: ⇧⌘3, ⇧⌘4 and ⇧⌘5 are macOS's screenshot keys.
   - **The Views window** has Settings' layout: a toolbar of Folder Views, Tab Views and Window Views, its title the pane's.
     Folder Views is the Folder Views window as it was.
     Tab Views and Window Views list each by name with its key and what it keeps: drag to reorder (the first five can be given keys in Settings → Shortcuts), double-click to rename, Apply or Open, Edit…, Duplicate, Remove (which doesn't ask, but for a tab view in use) and Remove All… (which asks).
@@ -378,7 +378,7 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   | Key | In Finder | In File Trail | Why |
   |---|---|---|---|
   | ⌘K | Connect to Server | Go To | The app has no Connect to Server; ⇧⌘G, Finder's Go to Folder, does the same (inferred). |
-  | ⌘E | Eject | Edit in Text Editor | The owner's choice, 2026-11-23; Open in Viewer's from 2026-11-20 until then, now ⇧⌘E and Space. Eject has no default key. |
+  | ⌘E | Eject | Edit in Text Editor | The owner's choice, 2026-11-23; Open in Viewer's from 2026-11-20 until then, now Space alone (⇧⌘E as well until 2026-12-04). Eject has no default key. |
   | Space | Quick Look | Open in Viewer | The owner's choice, 2026-11-23: the viewer shows a file with the keyboard and Back. Quick Look keeps ⌘Y, and Settings can give it Space back (`views.md`). |
   | ⌘R | Show Original | Refresh | Show Original has no default key. |
   | ⌘3 | as Columns | as Compact List | There is no column view; ⌘4 is Previews, as Finder's is Gallery. |
@@ -391,12 +391,17 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   | ⌥⌘F | Go to the search field | Advanced Search… | ⌘F already goes to the field, results or none; the box is the field made larger (inferred, 2026-11-25). |
   | ⌥⌘W | Close All (Close Other Tabs in a window of tabs) | Close Tab | ⌘W closes the pane first ("⌘W closes the pane it is in first"). |
   | ⌥⌘⌫ | Delete Immediately, anywhere | Delete Immediately, in the Trash only, always asking Finder's question first | Outside the Trash the key does nothing, whichever way it arrives, so a slip can't delete for good. |
-  | ⌃⌘1–⌃⌘5 | Group By, Sort By | Open a window view | The window views' keys; Sort By and Group By have none. |
+  | ⌃⌘1–⌃⌘5 | Group By, Sort By | Nothing to begin with | Sort By and Group By have no keys here; the window views had these until 2026-12-04 (the owner), and Settings → Shortcuts can give them to either. |
   | ← → in the viewer | In Quick Look, the previous and next item | The previous and next file of a file shown in place, for every kind of file; ⌥← ⌥→ move the file sideways (a movie's five seconds, a picture or a PDF page wider than the pane) | Stepping through a folder of pictures is what the viewer is most used for, and it has the keyboard while it shows a file (the owner, 2026-11-29); replaced ⌥← ⌥→ for the files. |
   | Z, J, H, E, I, C, R, ⇧R in the viewer | Type to select | The picture's tools: 100% or fit, embedded JPEG or RAW, histogram, exposure warnings, info, Compare, rotate right and left | The viewer never filters, so its letters are free while it has the keyboard; Z and C are Lightroom's, and ⌘R is Refresh (the owner, 2026-11-29). |
 
-  Keys Finder has for the same command here too include ⌃⌘T (Add to Sidebar, here Add to Favorites), ⌃⌘A (Make Alias), ⌃⌘N (New Folder with Selection), ⌥⌘V (Move Items Here) and ⌘J (View Options).
-  Keys of the app's own that Finder doesn't use: ⌥⌘1 to ⌥⌘5 Tab View 1 to 5, ⇧⌘E Open in Viewer, ⇧⌘V Paste as File, ⌘U Swap Panes, ⌘\\ Two Panes, ⌃⌘C, ⌃⌘X and ⌃⌘V for the clipboard you add to, F2, F5 and F6, ⌘9 Zoom to Fit and ⌥⌘G Go to Page, Preview's keys.
+  Keys Finder has for the same command here too include ⌃⌘T (Add to Sidebar, here Add to Favorites), ⌃⌘A (Make Alias), ⌃⌘N (New Folder with Selection), ⌥⌘V (Move Items Here), ⌘J (View Options), and Go's ⇧⌘O Documents, ⇧⌘D Desktop, ⌥⌘L Downloads and ⇧⌘A Applications (the owner, 2026-12-04; none of the four had a key before).
+  Keys of the app's own that Finder doesn't use: ⌥⌘1 to ⌥⌘5 Tab View 1 to 5, ⇧⌘V Paste as File, ⌘U Swap Panes, ⌘\\ Two Panes, ⌃⌘C and ⌃⌘X for the clipboard you add to, F2, F5 and F6, ⌘9 Zoom to Fit and ⌥⌘G Go to Page, Preview's keys.
+- **Keys too rarely used are left for Settings to give, and choices made once are never given one** (the owner, 2026-12-04).
+  No key to begin with, each can be given one in Settings → Shortcuts: Window View 1 to 5 (⌃⌘1 to ⌃⌘5 until then), File Trail Help (?), Duplicate Pane (⌥⌘\\), Show Clipboard (⌃⌘V), and the second keys of Open in Other Pane (⌥⌘E) and Open in Viewer (⇧⌘E).
+  ? on its own is no command's now, so the list types it as it types any other character.
+  Never given a key, and not listed in Settings → Shortcuts (`keyless` in the shortcut table): the captions, the background behind pictures, the sidecar files, the List's column toggles, four of the folder tree's options (Pin Parent Folders While Scrolling, Button Back to Your Folder, Expand Folders with a Single Click, Favorites in Their Own Section), Customize Toolbar…, Manage Folder Views…, Keyboard Shortcuts, Revert to Saved View, Update Folder View and Folders First.
+  The menus and the command palette keep them, and a key saved for one before is dropped, so it goes back to the command that has it by default.
 
 - **The command palette lists every command.** ⇧⌘P, or View ▸ Command Palette…, lists every row of the shortcut table and the menu items that aren't in it, so a command with keys but no menu item can be found too.
   Each row has the command's name, where it is in the menus, its keys and a check for what is on, and the selected command's line from Help says what it does.

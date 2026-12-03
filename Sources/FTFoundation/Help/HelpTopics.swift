@@ -166,7 +166,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Window views",
                             description:
-                                "Layout > Save Window View… keeps a window by name: how many tabs it opens, the tab view each one opens with, which tab is in front, and, if checked, its size, folder tree and Info panel. Choose it in Layout to open it in a new window, or hold Option to open it in place of this one; the first five can have keys, {openWindowView1} to {openWindowView5} to begin with, and the rest are in More Window Views. Up to 20 are kept. Each tab starts as a new tab from the folder you are in, then takes its tab view, so a change to a tab view shows in every window view that uses it."
+                                "Layout > Save Window View… keeps a window by name: how many tabs it opens, the tab view each one opens with, which tab is in front, and, if checked, its size, folder tree and Info panel. Choose it in Layout to open it in a new window, or hold Option to open it in place of this one; the first five can be given keys in Settings → Shortcuts, and the rest are in More Window Views. Up to 20 are kept. Each tab starts as a new tab from the folder you are in, then takes its tab view, so a change to a tab view shows in every window view that uses it."
                         ),
                         HelpRow(
                             label: "The Views window",
@@ -223,7 +223,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Type in the list",
                             description:
-                                "Narrows the folder to the names with the letters you type in that order, marks them and selects the best match; a plain letter also finds its accented forms. The filter bar over the list shows what you typed and how it matches: choose Contains there to keep only the names with the letters side by side. Your choice stays for the next filters typed in this list, and panes and windows opened later start with it; those already open keep their own. Backspace takes a character back, and Option-Backspace a word. While there is a filter Space and {viewFile} still open the selected file in the viewer (Space is Quick Look instead if Settings → Shortcuts gave it Space), and Shift-Space types a space, as the filter bar says; with Space given to neither, Space types the space. Esc shows everything again and keeps the selection. The name typed is for this folder: going to another ends it. {focusFileSearch} looks for the same text in the subfolders."
+                                "Narrows the folder to the names with the letters you type in that order, marks them and selects the best match; a plain letter also finds its accented forms. The filter bar over the list shows what you typed and how it matches: choose Contains there to keep only the names with the letters side by side. Your choice stays for the next filters typed in this list, and panes and windows opened later start with it; those already open keep their own. Backspace takes a character back, and Option-Backspace a word. While there is a filter Space still opens the selected file in the viewer (it is Quick Look instead if Settings → Shortcuts gave it Space), and Shift-Space types a space, as the filter bar says; with Space given to neither, Space types the space. Esc shows everything again and keeps the selection. The name typed is for this folder: going to another ends it. {focusFileSearch} looks for the same text in the subfolders."
                         ),
                         HelpRow(
                             label: "Type in the folder tree",
@@ -256,7 +256,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Open in Viewer",
                             description:
-                                "Open in Viewer, Space or {viewFile}, shows the selected file in its pane: text with colors for code, to read or to edit and save, as you last chose in that pane; Back goes back to the list. Settings → Shortcuts can give Space to Quick Look instead. Open in Other Pane shows it in the other pane instead, which then follows the list’s selection unless Follow was turned off there, and asks to save edits before it moves on. What else it does is in its bar: Read or Edit, Save, Follow, and its ⋯ menu, which names its keys. The ✕ at the bar’s right end closes the viewer, as Esc does, and the pane shows its folder again. ← and → step through every file of the folder; one the viewer has nothing to show of (an app, an installer, a disk image, an archive, a web link) shows as a card with its icon, kind, size and date, and one button: Open, Extract, Mount, Show Original for an alias, or Open with its app. Open, at the top of the viewer’s right-click menu, and {openSelection} open the file shown, and Copy, Cut, Add to Copied Items, Move to Trash and the tag keys act on it rather than on the list’s selection. With several items selected, the viewer steps through the selected files alone: the bar says “3 of 12 selected”, the list keeps its selection, and Esc goes back to it with the last file shown leading."
+                                "Open in Viewer, Space, shows the selected file in its pane: text with colors for code, to read or to edit and save, as you last chose in that pane; Back goes back to the list. Settings → Shortcuts can give Space to Quick Look instead. Open in Other Pane shows it in the other pane instead, which then follows the list’s selection unless Follow was turned off there, and asks to save edits before it moves on. What else it does is in its bar: Read or Edit, Save, Follow, and its ⋯ menu, which names its keys. The ✕ at the bar’s right end closes the viewer, as Esc does, and the pane shows its folder again. ← and → step through every file of the folder; one the viewer has nothing to show of (an app, an installer, a disk image, an archive, a web link) shows as a card with its icon, kind, size and date, and one button: Open, Extract, Mount, Show Original for an alias, or Open with its app. Open, at the top of the viewer’s right-click menu, and {openSelection} open the file shown, and Copy, Cut, Add to Copied Items, Move to Trash and the tag keys act on it rather than on the list’s selection. With several items selected, the viewer steps through the selected files alone: the bar says “3 of 12 selected”, the list keeps its selection, and Esc goes back to it with the last file shown leading."
                         ),
                         HelpRow(
                             label: "PDFs, pictures and documents in the viewer",
@@ -994,8 +994,23 @@ extension HelpContent {
             group: .files, .command(.previousViewerFile),
             "Show the previous file of the folder, in a file shown in place"),
         HelpShortcutItem(
+            group: .files, .command(.firstViewerFile), "Show the first file of the folder, in a file shown in place"),
+        HelpShortcutItem(
+            group: .files, .command(.lastViewerFile), "Show the last file of the folder, in a file shown in place"),
+        HelpShortcutItem(
+            group: .files, .command(.closeViewer), "Close the viewer and show the pane’s folder again"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerEditing), "Switch the text the viewer shows between Read and Edit"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerFollow),
+            "Turn Follow on or off, for a viewer beside the other pane’s list"),
+        HelpShortcutItem(
             group: .files, .command(.viewerZoom),
             "Show the picture in the viewer at 100% from its middle, or fit it again"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerZoom50), "Show the picture, PDF or document in the viewer at 50%"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerZoom200), "Show the picture, PDF or document in the viewer at 200%"),
         HelpShortcutItem(
             group: .files, .command(.viewerRawPreview),
             "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"),

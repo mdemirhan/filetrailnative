@@ -39,12 +39,13 @@ import Testing
                 "Navigation", "Windows, Tabs and Panes", "Files", "Tags", "Search", "View", "Viewer",
                 "Standard Shortcuts",
             ])
-        // Every command has a row, but the viewer's keys of the tag keys and Remove All Tags, which are on theirs.
+        // Every command has a row, but the viewer's keys of the tag keys and Remove All Tags, which are on theirs, and
+        // the choices that are never given a key (the columns, the captions), which the menus and the palette have.
+        let listed = ShortcutCommands.all.filter { !$0.keyless }
+        #expect(view.rows.count == listed.filter { !TagKeys.isShownOnItsCommandsRow($0.id) }.count)
         #expect(
-            view.rows.count == ShortcutCommands.all.filter { !TagKeys.isShownOnItsCommandsRow($0.id) }.count)
-        #expect(
-            view.rows.flatMap { [$0.command.id] + ($0.viewerCommand.map { [$0.id] } ?? []) }.count
-                == ShortcutCommands.all.count)
+            view.rows.flatMap { [$0.command.id] + ($0.viewerCommand.map { [$0.id] } ?? []) }.count == listed.count)
+        #expect(view.row(.showSizeColumn) == nil && view.row(.customizeToolbar) == nil)
         #expect(texts("settings.shortcuts.intro", in: view) == [ShortcutSettingsText.intro])
         let standard = try #require(view.groups.last)
         #expect(
@@ -127,29 +128,29 @@ import Testing
         press(Kit.letter(".", .command, window: controller.window), in: controller)
         #expect(notes(view) == ["⌘. cancels dialogs, as Esc does. Choose another key."])
         press(Kit.key(Kit.space.0, code: Kit.space.1, window: controller.window), in: controller)
-        // Space and ? on their own are kept for the commands that may have them, and the note names those.
+        // Space on its own is kept for the commands that may have it, and the note names those.
         #expect(
             notes(view) == [
                 "Only Quick Look or Open in Viewer can have Space on its own. Add ⌘ or ⌃ to use it for New Folder."
             ])
         press(Kit.key("?", code: 44, modifiers: .shift, window: controller.window), in: controller)
-        #expect(notes(view) == ["Only File Trail Help can have ? on its own. Add ⌘ or ⌃ to use it for New Folder."])
+        #expect(notes(view) == ["Typing ? in the list filters it. Add ⌘ or ⌃ to use it as a shortcut."])
         #expect(place.isRecording)
-        // Open in Viewer has Space by default, its second key after ⇧⌘E, and can have it back; Quick Look can be
+        // Open in Viewer has Space by default, its only key, and can have it back; Quick Look can be
         // given it, though no other command can have it.
-        let viewer = try slot(.viewFile, 1, in: view)
+        let viewer = try slot(.viewFile, 0, in: view)
         controller.window?.makeFirstResponder(viewer)
         viewer.keyDown(with: Kit.key(Kit.backspace.0, code: Kit.backspace.1, window: controller.window))
-        #expect(try slot(.viewFile, 1, in: view).stringValue == "Key 2")
+        #expect(try slot(.viewFile, 0, in: view).stringValue == "Key 1")
         try slot(.quickLookSelection, 1, in: view).perform()
         press(Kit.key(Kit.space.0, code: Kit.space.1, window: controller.window), in: controller)
         #expect(try slot(.quickLookSelection, 1, in: view).stringValue == "Space")
         #expect(notes(view).isEmpty)
-        try slot(.viewFile, 1, in: view).perform()
+        try slot(.viewFile, 0, in: view).perform()
         press(Kit.key(Kit.space.0, code: Kit.space.1, window: controller.window), in: controller)
         #expect(notes(view) == ["Space is already used by Quick Look."])
         Kit.click(view.row(.viewFile)?.reassignButton)
-        #expect(try slot(.viewFile, 1, in: view).stringValue == "Space")
+        #expect(try slot(.viewFile, 0, in: view).stringValue == "Space")
         #expect(try slot(.quickLookSelection, 1, in: view).stringValue == "Key 2")
     }
 
@@ -248,7 +249,7 @@ import Testing
         }
         let (controller, _, view) = try make(preferences)
         Kit.layout(controller)
-        let rows = try [.goBack, .goHomeRootTree, .goDocuments, .openLocationSheet].map {
+        let rows = try [.goBack, .goHomeRootTree, .goLibrary, .openLocationSheet].map {
             try #require(view.row($0))
         }
         #expect(
@@ -266,11 +267,11 @@ import Testing
         let emptyKey1 = rows[2].slots[0].textColor?.alphaComponent ?? 0
         let emptyKey2 = rows[2].slots[1].textColor?.alphaComponent ?? 0
         #expect(emptyKey2 < emptyKey1)
-        // A click on Documents' Key 2 records its Key 1.
+        // A click on Library's Key 2 records its Key 1.
         rows[2].slots[1].perform()
-        #expect(view.model.recording == ShortcutSlot(id: .goDocuments, index: 0))
-        #expect(try slot(.goDocuments, 0, in: view).stringValue == "Press keys…")
-        #expect(controller.window?.firstResponder === (try slot(.goDocuments, 0, in: view)))
+        #expect(view.model.recording == ShortcutSlot(id: .goLibrary, index: 0))
+        #expect(try slot(.goLibrary, 0, in: view).stringValue == "Press keys…")
+        #expect(controller.window?.firstResponder === (try slot(.goLibrary, 0, in: view)))
     }
 
     // The conflict's "+" and the key's badge under the pointer, left where it clicked: the slot under it is filled

@@ -78,7 +78,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
   Any tab view can be set as the default for new tabs.
 - **Window views**: save a multi-tab window where each tab opens with a tab view, optionally keeping window size and panels.
   Layout opens a window view in a new window, or with `⌥` in place of the current window;
-  the first five open with `⌃⌘1` to `⌃⌘5`.
+  the first five can be given keys in Settings → Shortcuts.
   The Views window manages folder views, tab views, and window views in one place to reorder, rename, edit, or delete them.
 - **Restore on launch**: optionally reopen your windows, tabs, and panes right where you left off.
 
@@ -140,7 +140,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
 - **Gather across multiple folders**: *Add to Copied Items* (`⌃⌘C`) and *Add to Cut Items* (`⌃⌘X`) append to the clipboard instead of replacing it.
   One `⌘V` copies the copied items and moves the cut ones together in a single Undo step;
   *Move Items Here* (`⌥⌘V`) moves everything on the clipboard regardless of how it was added.
-  The clipboard popover (`⌃⌘V`) separates cuts from copies and switches any item's mode with a click.
+  The clipboard popover (the toolbar's Clipboard button) separates cuts from copies and switches any item's mode with a click.
   Name collisions are resolved as you add the second item (keep both under a distinct paste name, replace with the new item, or skip adding it), and a gathered clipboard replaced by a normal Copy or Cut can be restored.
 - **Clipboard hygiene**: a paste that moves items clears everything it pasted (copies included), leaving only skipped or failed items so you can retry.
   Items renamed or moved inside File Trail stay tracked on the clipboard;
@@ -259,12 +259,12 @@ How to use each command is in File Trail's built-in Help, which also lists every
   <img src="screenshots/markdown-pane.png" alt="A project folder on the left with README.md selected, and the right pane rendering the Markdown with headings, bullet points, a table, and numbered steps" width="900">
 </p>
 
-- **Open in Viewer (`Space` or `⇧⌘E`)** displays files right inside the pane;
+- **Open in Viewer (`Space`)** displays files right inside the pane;
   Quick Look stays on `⌘Y` (or rebind `Space` to Quick Look in Settings → Shortcuts).
   The viewer is part of Back and Forward history, returning to the folder with your file selected, and `→` / `←` step through files of every kind.
 - **Syntax-highlighted code and in-place editing**: highlights nearly 80 languages and formats, including embedded scripts/styles inside HTML, Vue, Svelte, and Markdown code blocks.
   Switch between Read and Edit (`⌘S` saves), with smooth arrow-key scrolling in Read mode and prompts before discarding unsaved edits.
-- **Follow mode in the other pane (`⌥⌘↓` or `⌥⌘E`)**: opens the selected file in the second pane and updates automatically as you move through the list — including while editing (asking before leaving unsaved changes).
+- **Follow mode in the other pane (`⌥⌘↓`)**: opens the selected file in the second pane and updates automatically as you move through the list — including while editing (asking before leaving unsaved changes).
   Persists in tab views and across relaunches.
 - **Rendered Markdown**: links jump directly to local files (and heading anchors), folders, or web pages in your browser, with Back returning to the document.
   Scroll with arrows, Space, or page keys;

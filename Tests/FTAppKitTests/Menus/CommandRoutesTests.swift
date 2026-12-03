@@ -96,8 +96,9 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // ? from the list and from the tree, and the Help command.
-        @Test func helpOpensFromTheQuestionMarkInEitherPaneAndFromItsCommand() async throws {
+        // Help opens from its commands. ? on its own is no command's key: in the list or the tree it is typed, as any
+        // other character is.
+        @Test func helpOpensFromItsCommandsAndQuestionMarkIsTyped() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, list) = try await harness.openList()
             var opened: [HelpTopicID?] = []
@@ -113,12 +114,10 @@ extension ExplorerWindowlessTests {
                     windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "?",
                     charactersIgnoringModifiers: "?", isARepeat: false, keyCode: 44))
             list.table?.keyDown(with: question)
-            #expect(opened.count == 3)
             tab.perform(.focusTreePane)
             #expect(tab.focusedPane == .tree)
             tab.window?.firstResponder?.keyDown(with: question)
-            #expect(opened.count == 4)
-            #expect(tab.sidebarController.model.typeaheadQuery.isEmpty)
+            #expect(opened.count == 2)
             await harness.close()
         }
 

@@ -402,8 +402,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   The plan, with what is built and what waits for the owner's word (the size limits, the themes, tree-sitter), is [plans/text-viewer.md](../plans/text-viewer.md).
   What was decided:
   - **Two ways in, and nothing else in the menu bar.**
-    File ▸ Open in Viewer (⇧⌘E, and Space), and a file's right-click menu after Open With, for one file.
-    Open in Other Pane (⌥⌘↓, and ⌥⌘E) takes a file as well as a folder: the file shows in the other pane's viewer, which follows the list.
+    File ▸ Open in Viewer (Space), and a file's right-click menu after Open With, for one file.
+    Open in Other Pane (⌥⌘↓) takes a file as well as a folder: the file shows in the other pane's viewer, which follows the list.
     Dropped: View File, a Viewer Pane toggle, Follow Selection, Next and Previous File, Edit Text and Save in the menus (dimmed items, and a toggle that could disagree with Two Panes).
   - **The viewer shows a file's content, or a card for a file it has nothing to show of** (the owner, 2026-11-30).
     Content is what a file is opened to be looked at: pictures (camera RAWs, DNG and HEIC among them), PDFs, text and source code, Markdown, movies and sound, fonts and 3D models, and the documents Quick Look draws (Word, Excel and PowerPoint, Pages, Numbers and Keynote, RTF), the kinds Settings → Previews names; a name it doesn't know is content when the file holds text (a README, a Makefile).
@@ -448,6 +448,9 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     The bar's buttons are ← and → arrows, which name their keys, and not chevrons, which the toolbar's Back and Forward are.
     Replaced ⌥→ and ⌥← for the files (2026-11-23 to 2026-11-29), which left plain → and ← to the file: stepping through a folder of pictures is the commonest use of the viewer, and ⌥ letters and digits are the tag keys'.
     Before that, ⌥⌘] and ⌥⌘[ alone, and ↑ and ↓ chevrons in the bar.
+  - **What the bar does, and two zooms, can be given keys, none to begin with** (the owner, 2026-12-04): First File and Last File (a file in place; in Compare, the candidate's first and last picture past the select), Close Viewer (as the ✕: no steps back from Edit or Compare first; Esc still closes the viewer as before), Read or Edit (text), Follow (where the bar shows it), and Zoom to 50% and Zoom to 200% (a picture, a PDF or Quick Look's document; 200% to look closer than Z's 100%, 50% to see more).
+    They are rows of Settings → Shortcuts' Viewer group and of the command palette, taken while the viewer has the keyboard, as the picture's tools are, and may be a letter on its own.
+    Left out: 25%, 75% and 150%, which ⌘+ and ⌘- step past (the owner, 2026-12-04).
     Its appearance and theme are its own, one for the app, in that menu.
   - **A file shown in place is a step of the pane's Back and Forward**, and while it shows, what acts on the folder or its items (views, sorting, groups, filters, file commands, the Go menu's places, the toolbar's search field) is dimmed or waits, as it would act out of sight.
     The pane's bottom bar tells of the file (its line, language and format) in place of the folder's path.
@@ -649,15 +652,15 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     - **What Quick Look's preview answers to beyond its headers is used, asked first**: the part of the preview it gives the keyboard to (`_previewFirstResponder`), its pages (`numberOfPages`, `currentPage`) and the moment it has loaded (`displayedDisplayBundle`), the calls Finder's own Quick Look uses.
       Each is asked whether it is there before it is called, so a macOS without one shows the preview as before, without what it gave.
       Quick Look's own setting to give the keyboard on as it loads was left out: it takes the keyboard from the list beside a viewer that follows it.
-  - **Space opens the selected file in the viewer, as ⇧⌘E does** (the owner, 2026-11-23), in place of the folder;
+  - **Space opens the selected file in the viewer** (the owner, 2026-11-23; ⇧⌘E did too until 2026-12-04), in place of the folder;
     ⌘Y is Quick Look.
     The viewer shows what Quick Look shows and more (it draws a Word document, a presentation or a movie the system can't play with Quick Look's own preview), with the keyboard, the page keys, zoom and Back;
-    Quick Look of a folder shows little more than its icon, so on folders alone Space beeps, as ⇧⌘E does, and Quick Look isn't its fallback (the owner).
+    Quick Look of a folder shows little more than its icon, so on folders alone Space beeps, and Quick Look isn't its fallback (the owner).
     Several items selected show in the viewer as a set (below).
     Settings → Shortcuts can give Space back to Quick Look, and no other command can have it.
     Replaced Space as Quick Look, as in Finder, which this app kept until then.
   - **The viewer on several items steps through them as a set** (the owner, 2026-11-30).
-    Space, ⇧⌘E, Return and a double-click set to Show in Viewer, on one of several selected items, open the viewer on the selected files, in place of the folder:
+    Space, Return and a double-click set to Show in Viewer, on one of several selected items, open the viewer on the selected files, in place of the folder:
     it opens on the first selected file in the list's order (for a double-click, the one double-clicked);
     → and ← step through the selected files only, the folders among them passed over and what the viewer doesn't show as cards, and stop at the ends;
     the bar says "3 of 12 selected" in place of "3 of 400", and the filmstrip shows the selection alone.
@@ -703,7 +706,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 
 - **Quick Look is ⌘Y**, as in Finder;
   Space, Finder's other key for it, opens the viewer (above).
-  The File menu, Help and the toolbar's tooltip name ⌘Y, and Open in Viewer's ⇧⌘E comes before its Space for the same reason (a menu can't show Space).
+  The File menu, Help and the toolbar's tooltip name ⌘Y; Open in Viewer's item shows Space, which the window handles, as Rename's shows F2.
   Quick Look's button is Finder's eye, and no other button shows an eye.
 - **The Info panel shows the file's own picture** (2026-11-20).
   Where Quick Look has a preview (a photo, a PDF's first page) the panel's large icon is that preview, in its own proportions;

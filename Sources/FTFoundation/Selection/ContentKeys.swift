@@ -54,7 +54,7 @@ public enum ContentKeys {
     ) -> ContentKeyAction? {
         let pressed = Shortcuts.fromKeyboardEvent(event)
         let command = pressed.flatMap { shortcuts.command(pressed: $0) }
-        // ? opens Help from anywhere.
+        // Help opens with its key from anywhere, while a filter is typed too.
         if command == .openHelp { return .command(.openHelp) }
         if let move = pageMove(command) { return .page(forward: move.forward, size: move.size, extend: false) }
         // Space never starts a filter. While one is typed Space runs the command it is given, as it does without one,

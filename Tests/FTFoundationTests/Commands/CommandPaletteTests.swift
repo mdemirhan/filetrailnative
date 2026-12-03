@@ -109,14 +109,17 @@ struct CommandPaletteTests {
         #expect(Self.entry("sortByName", in: entries)?.checked == false)
     }
 
-    // Every window view by its name, in a new window and in this one, the first five with their keys; "in This Window"
-    // has none to begin with.
+    // Every window view by its name, in a new window and in this one, the first five with the keys they are given in
+    // Settings: none to begin with.
     @Test func listsEachWindowViewByItsName() {
         let views = (1...6).map { CommandPaletteSavedView(id: "w\($0)", name: "Work \($0)") }
         let entries = Self.entries(windowViews: views)
         let first = Self.entry("windowView:w1", in: entries)
         #expect(first?.title == "Window View \u{201C}Work 1\u{201D}")
-        #expect(first?.keys == ["⌃", "⌘", "1"])
+        #expect(first?.keys == [])
+        let given = ShortcutCommands.assign(ShortcutCommands.defaultBindings, .openWindowView1, slot: 0, "Ctrl+Cmd+1")
+        let withKey = CommandPalette.entries(bindings: given, states: [:], windowViews: views)
+        #expect(Self.entry("windowView:w1", in: withKey)?.keys == ["⌃", "⌘", "1"])
         #expect(first?.place == "Layout > Window Views")
         let here = Self.entry("windowViewHere:w1", in: entries)
         #expect(here?.title == "Window View \u{201C}Work 1\u{201D} in This Window")

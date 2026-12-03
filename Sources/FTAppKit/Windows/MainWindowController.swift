@@ -1259,8 +1259,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         switch id {
         case .saveViewerFile: commandViewer?.isDirty == true
         case .nextViewerFile, .previousViewerFile: canStepFile(by: id == .nextViewerFile ? 1 : -1)
+        case .firstViewerFile, .lastViewerFile: canStepFile(by: id == .lastViewerFile ? 1 : -1, toEnd: true)
         case _ where TextViewerController.pictureCommands.contains(id):
             commandViewer?.pictureCommandApplies(id) ?? false
+        case _ where TextViewerController.barCommands.contains(id): commandViewer?.barCommandApplies(id) ?? false
         default: nil
         }
     }
@@ -1280,6 +1282,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             return true
         case _ where TextViewerController.pictureCommands.contains(id):
             return commandViewer?.runPictureCommand(id) ?? false
+        case _ where TextViewerController.barCommands.contains(id):
+            return commandViewer?.runBarCommand(id) ?? false
         default:
             break
         }

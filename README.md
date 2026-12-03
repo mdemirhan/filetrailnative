@@ -21,7 +21,7 @@
 | **Instant unindexed search** — walks the disk as you type with glob, regex, and structured conditions (`size:>10mb`, `modified:7d`, `skip:node_modules`). | **Fast RAW viewer & culling** — opens a RAW's embedded JPEG immediately, renders the full RAW in place, and gives you histogram (`H`), clipping (`E`), and Compare (`C`). |
 | **In-place code & Markdown viewer** — syntax highlighting for nearly 80 languages, rendered Markdown, PDFs, and Follow mode in the second pane. | **One-key culling & sidecar folding** — tag picks with one key and advance automatically, fold XMP/AAE sidecars into their photos, and group by Date Taken. |
 | **True cut & gather clipboard** — `⌘X` / `⌘V` moves files, `⌃⌘C` / `⌃⌘X` gathers items from many folders, and `⇧⌘V` pastes screenshots or text straight to disk. | **Batch rename & image conversion** — rename shoots with regex or Date Taken presets, and convert to JPEG, HEIC, PNG, TIFF, or AVIF without extra apps. |
-| **Per-folder, tab & window views** — save Folder Views (`⌘J`) with subfolder inheritance (no `.DS_Store` files written to disk), plus reusable Tab (`⌥⌘1`–`5`) and Window (`⌃⌘1`–`5`) layouts. | **Set your Photos tree once** — save Preview Grid + Date Taken on your root photos folder and every shoot subfolder inherits it automatically, while other folders stay in List view. |
+| **Per-folder, tab & window views** — save Folder Views (`⌘J`) with subfolder inheritance (no `.DS_Store` files written to disk), plus reusable Tab (`⌥⌘1`–`5`) and Window layouts. | **Set your Photos tree once** — save Preview Grid + Date Taken on your root photos folder and every shoot subfolder inherits it automatically, while other folders stay in List view. |
 
 If you know Finder, you already know File Trail: the familiar shortcuts, Quick Look, tabs, drag and drop, Finder tags, and sidebar Locations work the way you expect.
 
@@ -31,7 +31,7 @@ If you know Finder, you already know File Trail: the familiar shortcuts, Quick L
 |---|---|
 | **Search as you type** | Walks the disk directly — no index to build or fall out of sync. Plain text, glob, or regex, plus structured conditions by kind, size, date, tag, or permissions. |
 | **Real folder tree & dual panes** | Expand folders in place, split any tab into two independent panes (`⌘\`), and copy or move straight across with `F5` / `F6`. |
-| **Customizable folder, tab & window views** | Save per-folder layouts (`⌘J`) with optional subfolder inheritance — without writing `.DS_Store` or hidden files into your folders — plus reusable Tab Views (`⌥⌘1`–`5`) and Window Views (`⌃⌘1`–`5`). |
+| **Customizable folder, tab & window views** | Save per-folder layouts (`⌘J`) with optional subfolder inheritance — without writing `.DS_Store` or hidden files into your folders — plus reusable Tab Views (`⌥⌘1`–`5`) and Window Views. |
 | **Built-in photo browser & RAW viewer** | Grid and edge-to-edge Rows views, instant embedded JPEG to rendered RAW, RGB histogram, highlight/shadow clipping, side-by-side Compare, and tag-key culling. |
 | **Read and edit in place** | Highlighted code for nearly 80 languages, rendered Markdown, PDFs, Office documents, images, and media — right in the window or following your selection in the other pane. |
 | **True cut, gather & safe writes** | Collect cuts and copies across folders into one paste. Replaced items go to the Trash, cross-disk moves verify every copy, interrupted replaces resume, and Undo (`⌘Z`) takes it back. |
@@ -64,7 +64,7 @@ Make File Trail remember the exact layout each kind of work deserves — without
 </p>
 
 - **Tab Views (`⌥⌘1`–`⌥⌘5`).** Save a tab's full layout — single or dual panes, divider position, views, columns, filters, and Follow viewer — under a name and apply it to any tab in one shortcut, or set any Tab View as the default for new tabs. Unchecked attributes stay untouched on the target tab.
-- **Window Views (`⌃⌘1`–`⌃⌘5`).** Save a multi-tab workspace as a Window View to reopen an entire project setup (tabs, panes, optional window size, and panels) in a single keystroke, and manage Folder, Tab, and Window Views together from the Layout menu.
+- **Window Views.** Save a multi-tab workspace as a Window View to reopen an entire project setup (tabs, panes, optional window size, and panels) in one step, from the Layout menu or a key you give it in Settings, and manage Folder, Tab, and Window Views together there.
 
 ## Photo browsing and RAW culling
 
@@ -115,7 +115,7 @@ Start typing in the search field and results stream in immediately from the curr
   <img src="docs/screenshots/viewer.png" alt="A components folder on the left with TripCard.jsx selected, and the syntax-highlighted code viewer open on the right with Follow enabled" width="900">
 </p>
 
-Press `Space` or `⇧⌘E` to inspect files right inside the pane, or `⌥⌘↓` / `⌥⌘E` to open the viewer in the second pane with **Follow** enabled so it tracks your selection as you arrow through a folder.
+Press `Space` to inspect files right inside the pane, or `⌥⌘↓` to open the viewer in the second pane with **Follow** enabled so it tracks your selection as you arrow through a folder.
 
 - **Code and plain text.** Syntax highlighting for nearly 80 languages (including embedded code inside HTML, Vue, Svelte, and Markdown). Switch to **Edit** to make a quick fix and press `⌘S` to save, with unsaved-change protection before moving on.
 - **Rendered Markdown.** Renders headings, lists, tables, code blocks, and local images, with clickable links that jump to local files, sections, or folders. Remote images are never fetched from the web.
@@ -128,7 +128,7 @@ Press `Space` or `⇧⌘E` to inspect files right inside the pane, or `⌥⌘↓
   <img src="docs/screenshots/cut-paste.png" alt="Four JavaScript files cut with Command-X, marked with scissors, and the toolbar clipboard popover listing them" width="900">
 </p>
 
-- **Real cut and move (`⌘X` / `⌘V`).** Cut files stay marked with scissors until pasted, and a toolbar button opens the clipboard queue (`⌃⌘V`) so you can review, toggle between cut and copy, remove items, or clear it.
+- **Real cut and move (`⌘X` / `⌘V`).** Cut files stay marked with scissors until pasted, and a toolbar button opens the clipboard queue so you can review, toggle between cut and copy, remove items, or clear it.
 - **Gather from multiple folders.** Press `⌃⌘C` (*Add to Copied Items*) or `⌃⌘X` (*Add to Cut Items*) to append to the clipboard instead of replacing it. Walk across folders collecting what you need, then press `⌘V` once to copy the copied items and move the cut ones together — reversible with a single `⌘Z`. Name collisions are flagged as you gather, not halfway through the paste.
 - **Paste screenshots and text straight to disk.** `⇧⌘V` (*Paste as File*) saves a copied screenshot or text snippet as a new file in the current folder, or right-click any folder in the list, tree, or Favorites to paste directly into it. `⇧⌘C` (*Copy Contents*) copies a file's image or text onto the system clipboard for other apps.
 

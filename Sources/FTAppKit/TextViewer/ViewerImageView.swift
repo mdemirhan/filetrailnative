@@ -162,6 +162,8 @@ final class ViewerImageView: NSScrollView {
     func zoomInStep() { setChosen(scale * Self.step) }
     func zoomOutStep() { setChosen(scale / Self.step) }
     func actualSize() { setChosen(1) }
+    /// Zoom to 50% or 200%: `scale` of 100%, from the middle of what shows.
+    func zoom(to scale: CGFloat) { setChosen(scale) }
 
     func fitToPane() {
         fit = .fit

@@ -76,6 +76,40 @@ extension ExplorerWindowlessTests {
             #expect(pane.navigationHistory.current == a)
         }
 
+        // Read or Edit and Follow, given keys in Settings → Shortcuts, do what the bar's switch and button do, where the
+        // bar has them; Close Viewer closes as the ✕ does, from Edit too, where Esc goes back to Read first.
+        @Test func theBarsReadOrEditFollowAndCloseRunFromTheirCommands() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            select(real(harness, "a.swift"), in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { viewer.isText })
+            #expect(tab.paletteKeyCommandCanRun(.viewerEditing) == true)
+            #expect(tab.runPaletteKeyCommand(.viewerEditing))
+            #expect(viewer.isEditing)
+            #expect(viewer.runBarCommand(.viewerEditing))
+            #expect(!viewer.isEditing)
+            // One pane: no Follow, nor the zooms, which text has none of.
+            #expect(tab.paletteKeyCommandCanRun(.viewerFollow) == false)
+            #expect(!viewer.runBarCommand(.viewerFollow))
+            #expect(tab.paletteKeyCommandCanRun(.viewerZoom200) == false)
+
+            tab.perform(.toggleTwoPanes)
+            let right = try #require(tab.panes.count == 2 ? tab.panes[1] : nil)
+            #expect(await waitUntil { right.content.listedEntry(at: real(harness, "b.json")) != nil })
+            #expect(await waitUntil { viewer.barCommandApplies(.viewerFollow) })
+            #expect(viewer.runBarCommand(.viewerFollow))
+            #expect(viewer.mode == .following)
+            #expect(viewer.runBarCommand(.viewerFollow))
+            #expect(viewer.mode != .following)
+
+            viewer.setEditing(true)
+            #expect(viewer.runBarCommand(.closeViewer))
+            #expect(await waitUntil { tab.panes[0].viewer == nil })
+        }
+
         // With two panes a file shown in place offers Follow while the other pane shows a folder: on, it follows that
         // pane's selection as a viewer opened beside it does, the keyboard in that pane. Beside another file, or with
         // one pane, Follow isn't offered.

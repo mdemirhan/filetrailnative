@@ -221,7 +221,14 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case saveViewerFile
     case nextViewerFile
     case previousViewerFile
+    case firstViewerFile
+    case lastViewerFile
+    case closeViewer
+    case viewerEditing
+    case viewerFollow
     case viewerZoom
+    case viewerZoom50
+    case viewerZoom200
     case viewerRawPreview
     case viewerHistogram
     case viewerExposureWarnings
@@ -265,18 +272,23 @@ extension ShortcutCommands {
             menuPath: "Go > Enclosing Folder"),
         ShortcutCommandDefinition(
             id: .goHomeRootTree, label: "Home", group: .navigation, defaults: ["Cmd+Shift+H"], menuPath: "Go > Home"),
+        // Documents, Desktop, Downloads and Applications have Finder's keys; Library, Macintosh HD and Trash have none,
+        // as in Finder (its ⇧⌘L is Library's only while ⌥ is held, and ⇧⌘C is Copy Contents here).
         ShortcutCommandDefinition(
-            id: .goDocuments, label: "Documents", group: .navigation, defaults: [], menuPath: "Go > Documents"),
+            id: .goDocuments, label: "Documents", group: .navigation, defaults: ["Cmd+Shift+O"],
+            menuPath: "Go > Documents"),
         ShortcutCommandDefinition(
-            id: .goDesktop, label: "Desktop", group: .navigation, defaults: [], menuPath: "Go > Desktop"),
+            id: .goDesktop, label: "Desktop", group: .navigation, defaults: ["Cmd+Shift+D"], menuPath: "Go > Desktop"),
         ShortcutCommandDefinition(
-            id: .goDownloads, label: "Downloads", group: .navigation, defaults: [], menuPath: "Go > Downloads"),
+            id: .goDownloads, label: "Downloads", group: .navigation, defaults: ["Cmd+Option+L"],
+            menuPath: "Go > Downloads"),
         ShortcutCommandDefinition(
             id: .goLibrary, label: "Library", group: .navigation, defaults: [], menuPath: "Go > Library"),
         ShortcutCommandDefinition(
             id: .goMacintoshHD, label: "Macintosh HD", group: .navigation, defaults: [], menuPath: "Go > Macintosh HD"),
         ShortcutCommandDefinition(
-            id: .goApplications, label: "Applications", group: .navigation, defaults: [], menuPath: "Go > Applications"),
+            id: .goApplications, label: "Applications", group: .navigation, defaults: ["Cmd+Shift+A"],
+            menuPath: "Go > Applications"),
         ShortcutCommandDefinition(
             id: .goTrash, label: "Trash", group: .navigation, defaults: [], menuPath: "Go > Trash"),
         ShortcutCommandDefinition(
@@ -356,24 +368,25 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .saveWindowView, label: "Save Window View…", group: .tabs, defaults: [],
             menuPath: "Layout > Save Window View…"),
-        // The first five window views in the list, whatever they are called.
+        // The first five window views in the list, whatever they are called. No keys to begin with, as a whole window
+        // is opened from a view far less often than a tab is given one; each can be given one in Settings → Shortcuts.
         ShortcutCommandDefinition(
-            id: .openWindowView1, label: "Window View 1", group: .tabs, defaults: ["Ctrl+Cmd+1"],
+            id: .openWindowView1, label: "Window View 1", group: .tabs, defaults: [],
             menuPath: "Layout > Window Views"),
         ShortcutCommandDefinition(
-            id: .openWindowView2, label: "Window View 2", group: .tabs, defaults: ["Ctrl+Cmd+2"],
+            id: .openWindowView2, label: "Window View 2", group: .tabs, defaults: [],
             menuPath: "Layout > Window Views"),
         ShortcutCommandDefinition(
-            id: .openWindowView3, label: "Window View 3", group: .tabs, defaults: ["Ctrl+Cmd+3"],
+            id: .openWindowView3, label: "Window View 3", group: .tabs, defaults: [],
             menuPath: "Layout > Window Views"),
         ShortcutCommandDefinition(
-            id: .openWindowView4, label: "Window View 4", group: .tabs, defaults: ["Ctrl+Cmd+4"],
+            id: .openWindowView4, label: "Window View 4", group: .tabs, defaults: [],
             menuPath: "Layout > Window Views"),
         ShortcutCommandDefinition(
-            id: .openWindowView5, label: "Window View 5", group: .tabs, defaults: ["Ctrl+Cmd+5"],
+            id: .openWindowView5, label: "Window View 5", group: .tabs, defaults: [],
             menuPath: "Layout > Window Views"),
-        // The same five in place of the window the menu acts on: the items ⌥ shows in their place. No keys to begin
-        // with: each can be given one in Settings → Shortcuts.
+        // The same five in place of the window the menu acts on: the items ⌥ shows in their place, with no keys to
+        // begin with either.
         ShortcutCommandDefinition(
             id: .openWindowView1InThisWindow, label: "Window View 1 in This Window", group: .tabs, defaults: [],
             menuPath: "Layout > Window Views, with Option"),
@@ -393,14 +406,14 @@ extension ShortcutCommands {
             id: .toggleTwoPanes, label: "Two Panes", group: .tabs, defaults: ["Cmd+\\"],
             menuPath: "View > Two Panes"),
         ShortcutCommandDefinition(
-            id: .duplicatePane, label: "Duplicate Pane", group: .tabs, defaults: ["Cmd+Option+\\"],
+            id: .duplicatePane, label: "Duplicate Pane", group: .tabs, defaults: [],
             menuPath: "View > Duplicate Pane"),
         ShortcutCommandDefinition(
             id: .switchToOtherPane, label: "Switch to Other Pane", group: .tabs, defaults: [],
             menuPath: "Window > Switch to Other Pane"),
         ShortcutCommandDefinition(
             id: .openSelectionInOtherPane, label: "Open in Other Pane", group: .tabs,
-            defaults: ["Cmd+Option+Down", "Cmd+Option+E"],
+            defaults: ["Cmd+Option+Down"],
             menuPath: "File > Open in Other Pane"),
         ShortcutCommandDefinition(
             id: .copyToOtherPane, label: "Copy to Other Pane", group: .tabs, defaults: ["F5"],
@@ -433,7 +446,7 @@ extension ShortcutCommands {
             id: .quickLookSelection, label: "Quick Look", group: .files, defaults: ["Cmd+Y"],
             menuPath: "File > Quick Look", alsoAllowed: ["Space"]),
         ShortcutCommandDefinition(
-            id: .viewFile, label: "Open in Viewer", group: .files, defaults: ["Cmd+Shift+E", "Space"],
+            id: .viewFile, label: "Open in Viewer", group: .files, defaults: ["Space"],
             menuPath: "File > Open in Viewer"),
         ShortcutCommandDefinition(
             id: .deselectAll, label: "Deselect All", group: .files, defaults: ["Cmd+Option+A"],
@@ -519,7 +532,7 @@ extension ShortcutCommands {
             id: .removeFromClipboard, label: "Remove from Clipboard", group: .files, defaults: [],
             menuPath: "Edit > Remove from Clipboard"),
         ShortcutCommandDefinition(
-            id: .showClipboard, label: "Show Clipboard", group: .files, defaults: ["Ctrl+Cmd+V"],
+            id: .showClipboard, label: "Show Clipboard", group: .files, defaults: [],
             menuPath: "Edit > Show Clipboard"),
         ShortcutCommandDefinition(
             id: .clearClipboard, label: "Clear Clipboard", group: .files, defaults: [],
@@ -574,35 +587,35 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .viewAsPreviewRows, label: "View as Preview Rows", group: .view, defaults: ["Cmd+5"],
             menuPath: "View > as Preview Rows"),
-        // The preview views' captions, the one to the other, and what is behind their pictures and the viewer's: no
-        // keys until they are chosen.
+        // The one preview view to the other: no key until one is chosen. Their captions and what is behind their
+        // pictures and the viewer's are chosen once and left, so they are never given a key (`keyless`).
         ShortcutCommandDefinition(
             id: .togglePreviewLayout, label: "Switch Preview Grid and Rows", group: .view, defaults: [],
             menuPath: "View > Switch Preview Grid and Rows"),
         ShortcutCommandDefinition(
             id: .previewCaptionNone, label: "Captions: None", group: .view, defaults: [],
-            menuPath: "View > Captions > None"),
+            menuPath: "View > Captions > None", keyless: true),
         ShortcutCommandDefinition(
             id: .previewCaptionName, label: "Captions: Name", group: .view, defaults: [],
-            menuPath: "View > Captions > Name"),
+            menuPath: "View > Captions > Name", keyless: true),
         ShortcutCommandDefinition(
             id: .previewCaptionDetails, label: "Captions: Details", group: .view, defaults: [],
-            menuPath: "View > Captions > Details"),
+            menuPath: "View > Captions > Details", keyless: true),
         ShortcutCommandDefinition(
             id: .previewCaptionsUnder, label: "Captions Below", group: .view, defaults: [],
-            menuPath: "View > Captions > Below"),
+            menuPath: "View > Captions > Below", keyless: true),
         ShortcutCommandDefinition(
             id: .previewCaptionsOver, label: "Captions On Top", group: .view, defaults: [],
-            menuPath: "View > Captions > On Top"),
+            menuPath: "View > Captions > On Top", keyless: true),
         ShortcutCommandDefinition(
             id: .pictureBackgroundWindow, label: "Background Behind Pictures: Window", group: .view, defaults: [],
-            menuPath: "View > Background Behind Pictures > Window"),
+            menuPath: "View > Background Behind Pictures > Window", keyless: true),
         ShortcutCommandDefinition(
             id: .pictureBackgroundNeutralGrey, label: "Background Behind Pictures: Neutral Grey", group: .view,
-            defaults: [], menuPath: "View > Background Behind Pictures > Neutral Grey"),
+            defaults: [], menuPath: "View > Background Behind Pictures > Neutral Grey", keyless: true),
         ShortcutCommandDefinition(
             id: .pictureBackgroundBlack, label: "Background Behind Pictures: Black", group: .view, defaults: [],
-            menuPath: "View > Background Behind Pictures > Black"),
+            menuPath: "View > Background Behind Pictures > Black", keyless: true),
         // ⌘+ is pressed as ⌘= on most keyboards, so ⌘= is its other key.
         ShortcutCommandDefinition(
             id: .increaseSize, label: "Make Bigger", group: .view, defaults: ["Cmd+Plus", "Cmd+="],
@@ -684,59 +697,59 @@ extension ShortcutCommands {
             id: .sortByTags, label: "Sort by Tags", group: .view, defaults: [], menuPath: "View > Sort By > Tags"),
         ShortcutCommandDefinition(
             id: .toggleFoldersFirst, label: "Folders First", group: .view, defaults: [],
-            menuPath: "View > Folders First"),
+            menuPath: "View > Folders First", keyless: true),
         ShortcutCommandDefinition(
             id: .toggleHiddenFiles, label: "Hidden Files", group: .view, defaults: ["Cmd+Shift+."],
             menuPath: "View > Hidden Files"),
-        // How a pane shows a picture's sidecar files: no keys until they are chosen.
+        // How a pane shows a picture's sidecar files, and the List's columns: chosen once and left (`keyless`).
         ShortcutCommandDefinition(
             id: .sidecarsAsFiles, label: "Sidecar Files: Show as Files", group: .view, defaults: [],
-            menuPath: "View > Sidecar Files > Show as Files"),
+            menuPath: "View > Sidecar Files > Show as Files", keyless: true),
         ShortcutCommandDefinition(
             id: .sidecarsFolded, label: "Sidecar Files: Fold into Pictures", group: .view, defaults: [],
-            menuPath: "View > Sidecar Files > Fold into Pictures"),
+            menuPath: "View > Sidecar Files > Fold into Pictures", keyless: true),
         ShortcutCommandDefinition(
             id: .showFolderColumn, label: "Folder Column", group: .view, defaults: [],
-            menuPath: "View > Columns > Folder"),
+            menuPath: "View > Columns > Folder", keyless: true),
         ShortcutCommandDefinition(
             id: .showModifiedColumn, label: "Date Modified Column", group: .view, defaults: [],
-            menuPath: "View > Columns > Date Modified"),
+            menuPath: "View > Columns > Date Modified", keyless: true),
         ShortcutCommandDefinition(
             id: .showCreatedColumn, label: "Date Created Column", group: .view, defaults: [],
-            menuPath: "View > Columns > Date Created"),
+            menuPath: "View > Columns > Date Created", keyless: true),
         ShortcutCommandDefinition(
             id: .showLastOpenedColumn, label: "Date Last Opened Column", group: .view, defaults: [],
-            menuPath: "View > Columns > Date Last Opened"),
+            menuPath: "View > Columns > Date Last Opened", keyless: true),
         ShortcutCommandDefinition(
             id: .showAddedColumn, label: "Date Added Column", group: .view, defaults: [],
-            menuPath: "View > Columns > Date Added"),
+            menuPath: "View > Columns > Date Added", keyless: true),
         ShortcutCommandDefinition(
             id: .showDateTakenColumn, label: "Date Taken Column", group: .view, defaults: [],
-            menuPath: "View > Columns > Date Taken"),
+            menuPath: "View > Columns > Date Taken", keyless: true),
         ShortcutCommandDefinition(
             id: .showSizeColumn, label: "Size Column", group: .view, defaults: [],
-            menuPath: "View > Columns > Size"),
+            menuPath: "View > Columns > Size", keyless: true),
         ShortcutCommandDefinition(
             id: .showKindColumn, label: "Kind Column", group: .view, defaults: [],
-            menuPath: "View > Columns > Kind"),
+            menuPath: "View > Columns > Kind", keyless: true),
         ShortcutCommandDefinition(
             id: .showCategoryColumn, label: "Category Column", group: .view, defaults: [],
-            menuPath: "View > Columns > Category"),
+            menuPath: "View > Columns > Category", keyless: true),
         ShortcutCommandDefinition(
             id: .showTagsColumn, label: "Tags Column", group: .view, defaults: [],
-            menuPath: "View > Columns > Tags"),
+            menuPath: "View > Columns > Tags", keyless: true),
         ShortcutCommandDefinition(
             id: .showPermissionsColumn, label: "Permissions Column", group: .view, defaults: [],
-            menuPath: "View > Columns > Permissions"),
+            menuPath: "View > Columns > Permissions", keyless: true),
         ShortcutCommandDefinition(
             id: .rememberFolderView, label: "Remember View for This Folder", group: .view, defaults: [],
             menuPath: "Layout > Remember View for This Folder"),
         ShortcutCommandDefinition(
             id: .updateFolderView, label: "Update Folder View", group: .view, defaults: [],
-            menuPath: "Layout > Update Folder View"),
+            menuPath: "Layout > Update Folder View", keyless: true),
         ShortcutCommandDefinition(
             id: .revertFolderView, label: "Revert to Saved View", group: .view, defaults: [],
-            menuPath: "Layout > Revert to Saved View"),
+            menuPath: "Layout > Revert to Saved View", keyless: true),
         ShortcutCommandDefinition(
             id: .folderViewOptions, label: "Folder View Options…", group: .view, defaults: ["Cmd+J"],
             menuPath: "Layout > Folder View Options…"),
@@ -745,7 +758,7 @@ extension ShortcutCommands {
             menuPath: "Layout > Reset Folder View"),
         ShortcutCommandDefinition(
             id: .manageFolderViews, label: "Manage Folder Views…", group: .view, defaults: [],
-            menuPath: "Layout > Manage Folder Views…"),
+            menuPath: "Layout > Manage Folder Views…", keyless: true),
         // Pin Filter's row, under its new name, so a key set for it keeps working.
         ShortcutCommandDefinition(
             id: .togglePinFilter, label: "Add Name to Filters", group: .view, defaults: [],
@@ -768,27 +781,27 @@ extension ShortcutCommands {
             menuPath: "View > Folder Tree > Shorten Long Folders"),
         ShortcutCommandDefinition(
             id: .toggleTreePinnedParents, label: "Pin Parent Folders While Scrolling", group: .view, defaults: [],
-            menuPath: "View > Folder Tree > Pin Parent Folders While Scrolling"),
+            menuPath: "View > Folder Tree > Pin Parent Folders While Scrolling", keyless: true),
         ShortcutCommandDefinition(
             id: .toggleTreeBackButton, label: "Button Back to Your Folder", group: .view, defaults: [],
-            menuPath: "View > Folder Tree > Button Back to Your Folder"),
+            menuPath: "View > Folder Tree > Button Back to Your Folder", keyless: true),
         ShortcutCommandDefinition(
             id: .toggleTreeSingleClickExpand, label: "Expand Folders with a Single Click", group: .view, defaults: [],
-            menuPath: "View > Folder Tree > Expand Folders with a Single Click"),
+            menuPath: "View > Folder Tree > Expand Folders with a Single Click", keyless: true),
         ShortcutCommandDefinition(
             id: .toggleTreeFavoritesApart, label: "Favorites in Their Own Section", group: .view, defaults: [],
-            menuPath: "View > Folder Tree > Favorites in Their Own Section"),
+            menuPath: "View > Folder Tree > Favorites in Their Own Section", keyless: true),
         ShortcutCommandDefinition(
             id: .customizeToolbar, label: "Customize Toolbar…", group: .view, defaults: [],
-            menuPath: "View > Customize Toolbar…"),
+            menuPath: "View > Customize Toolbar…", keyless: true),
         ShortcutCommandDefinition(
             id: .showCommandPalette, label: "Command Palette…", group: .view, defaults: ["Cmd+Shift+P"],
             menuPath: "View > Command Palette…"),
         ShortcutCommandDefinition(
-            id: .openHelp, label: "File Trail Help", group: .view, defaults: ["?"], menuPath: "Help > File Trail Help"),
+            id: .openHelp, label: "File Trail Help", group: .view, defaults: [], menuPath: "Help > File Trail Help"),
         ShortcutCommandDefinition(
             id: .openKeyboardShortcuts, label: "Keyboard Shortcuts", group: .view, defaults: [],
-            menuPath: "Help > Keyboard Shortcuts"),
+            menuPath: "Help > Keyboard Shortcuts", keyless: true),
         // The viewer's own keys, taken while it has the keyboard; its ⋯ menu shows them. A letter on its own and ← →
         // are theirs only there (`ShortcutCommands.isViewerOnlyKey`), and text being edited keeps them.
         ShortcutCommandDefinition(id: .saveViewerFile, label: "Save File", group: .viewer, defaults: ["Cmd+S"]),
@@ -796,9 +809,19 @@ extension ShortcutCommands {
             id: .nextViewerFile, label: "Next File", group: .viewer, defaults: ["Right", "Cmd+Option+]"]),
         ShortcutCommandDefinition(
             id: .previousViewerFile, label: "Previous File", group: .viewer, defaults: ["Left", "Cmd+Option+["]),
+        // What the viewer's bar does with a click, and Esc, for a key of one's own: none to begin with (the owner,
+        // 2026-12-04). Esc still closes the viewer whatever Close Viewer is given.
+        ShortcutCommandDefinition(id: .firstViewerFile, label: "First File", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .lastViewerFile, label: "Last File", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .closeViewer, label: "Close Viewer", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerEditing, label: "Read or Edit", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerFollow, label: "Follow", group: .viewer, defaults: []),
         // The picture's tools: Z and C are Lightroom's keys for Zoom and Compare, the rest a letter of the tool's name
         // (J for the JPEG the camera put in a RAW).
         ShortcutCommandDefinition(id: .viewerZoom, label: "Zoom to 100% or to Fit", group: .viewer, defaults: ["Z"]),
+        // Two scales of their own, with no keys to begin with: 200% to look closer than 100%, 50% to see more.
+        ShortcutCommandDefinition(id: .viewerZoom50, label: "Zoom to 50%", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerZoom200, label: "Zoom to 200%", group: .viewer, defaults: []),
         ShortcutCommandDefinition(
             id: .viewerRawPreview, label: "Embedded Preview or RAW", group: .viewer, defaults: ["J"]),
         ShortcutCommandDefinition(id: .viewerHistogram, label: "Histogram", group: .viewer, defaults: ["H"]),

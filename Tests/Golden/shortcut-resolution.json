@@ -21,12 +21,12 @@
           "goForward": ["Cmd+]", "Cmd+Right"],
           "goEnclosingFolder": ["Cmd+Up"],
           "goHomeRootTree": ["Cmd+Shift+H"],
-          "goDocuments": [],
-          "goDesktop": [],
-          "goDownloads": [],
+          "goDocuments": ["Cmd+Shift+O"],
+          "goDesktop": ["Cmd+Shift+D"],
+          "goDownloads": ["Cmd+Option+L"],
           "goLibrary": [],
           "goMacintoshHD": [],
-          "goApplications": [],
+          "goApplications": ["Cmd+Shift+A"],
           "goTrash": [],
           "openLocationSheet": ["Cmd+K", "Cmd+Shift+G"],
           "goToPage": ["Cmd+Option+G"],
@@ -56,20 +56,20 @@
           "applyTabView4": ["Cmd+Option+4"],
           "applyTabView5": ["Cmd+Option+5"],
           "saveWindowView": [],
-          "openWindowView1": ["Ctrl+Cmd+1"],
-          "openWindowView2": ["Ctrl+Cmd+2"],
-          "openWindowView3": ["Ctrl+Cmd+3"],
-          "openWindowView4": ["Ctrl+Cmd+4"],
-          "openWindowView5": ["Ctrl+Cmd+5"],
+          "openWindowView1": [],
+          "openWindowView2": [],
+          "openWindowView3": [],
+          "openWindowView4": [],
+          "openWindowView5": [],
           "openWindowView1InThisWindow": [],
           "openWindowView2InThisWindow": [],
           "openWindowView3InThisWindow": [],
           "openWindowView4InThisWindow": [],
           "openWindowView5InThisWindow": [],
           "toggleTwoPanes": ["Cmd+\\"],
-          "duplicatePane": ["Cmd+Option+\\"],
+          "duplicatePane": [],
           "switchToOtherPane": [],
-          "openSelectionInOtherPane": ["Cmd+Option+Down", "Cmd+Option+E"],
+          "openSelectionInOtherPane": ["Cmd+Option+Down"],
           "copyToOtherPane": ["F5"],
           "moveToOtherPane": ["F6"],
           "swapPanes": ["Cmd+U"],
@@ -81,7 +81,7 @@
           "openSelectedItem": ["Cmd+Down"],
           "editSelection": ["Cmd+E"],
           "quickLookSelection": ["Cmd+Y"],
-          "viewFile": ["Cmd+Shift+E", "Space"],
+          "viewFile": ["Space"],
           "calculateSize": [],
           "renameSelection": ["F2"],
           "duplicateSelection": ["Cmd+D"],
@@ -105,7 +105,7 @@
           "addToCut": ["Ctrl+Cmd+X"],
           "moveItemsHere": ["Cmd+Option+V"],
           "removeFromClipboard": [],
-          "showClipboard": ["Ctrl+Cmd+V"],
+          "showClipboard": [],
           "clearClipboard": [],
           "openInTerminal": ["Cmd+Option+T"],
           "showInFinder": [],
@@ -194,11 +194,18 @@
           "toggleTreeFavoritesApart": [],
           "customizeToolbar": [],
           "showCommandPalette": ["Cmd+Shift+P"],
-          "openHelp": ["?"],
+          "openHelp": [],
           "openKeyboardShortcuts": [],
           "saveViewerFile": ["Cmd+S"],
           "nextViewerFile": ["Right", "Cmd+Option+]"],
           "previousViewerFile": ["Left", "Cmd+Option+["],
+          "firstViewerFile": [],
+          "lastViewerFile": [],
+          "closeViewer": [],
+          "viewerEditing": [],
+          "viewerFollow": [],
+          "viewerZoom50": [],
+          "viewerZoom200": [],
           "viewerZoom": ["Z"],
           "viewerRawPreview": ["J"],
           "viewerHistogram": ["H"],
@@ -233,6 +240,10 @@
           ["Cmd+Right", "goForward"],
           ["Cmd+Up", "goEnclosingFolder"],
           ["Cmd+Shift+H", "goHomeRootTree"],
+          ["Cmd+Shift+O", "goDocuments"],
+          ["Cmd+Shift+D", "goDesktop"],
+          ["Cmd+Option+L", "goDownloads"],
+          ["Cmd+Shift+A", "goApplications"],
           ["Cmd+K", "openLocationSheet"],
           ["Cmd+Shift+G", "openLocationSheet"],
           ["Cmd+Option+G", "goToPage"],
@@ -256,15 +267,8 @@
           ["Cmd+Option+3", "applyTabView3"],
           ["Cmd+Option+4", "applyTabView4"],
           ["Cmd+Option+5", "applyTabView5"],
-          ["Ctrl+Cmd+1", "openWindowView1"],
-          ["Ctrl+Cmd+2", "openWindowView2"],
-          ["Ctrl+Cmd+3", "openWindowView3"],
-          ["Ctrl+Cmd+4", "openWindowView4"],
-          ["Ctrl+Cmd+5", "openWindowView5"],
           ["Cmd+\\", "toggleTwoPanes"],
-          ["Cmd+Option+\\", "duplicatePane"],
           ["Cmd+Option+Down", "openSelectionInOtherPane"],
-          ["Cmd+Option+E", "openSelectionInOtherPane"],
           ["F5", "copyToOtherPane"],
           ["F6", "moveToOtherPane"],
           ["Cmd+U", "swapPanes"],
@@ -272,7 +276,6 @@
           ["Cmd+Down", "openSelectedItem"],
           ["Cmd+E", "editSelection"],
           ["Cmd+Y", "quickLookSelection"],
-          ["Cmd+Shift+E", "viewFile"],
           ["Space", "viewFile"],
           ["Cmd+Option+A", "deselectAll"],
           ["F2", "renameSelection"],
@@ -290,7 +293,6 @@
           ["Ctrl+Cmd+C", "addToCopied"],
           ["Ctrl+Cmd+X", "addToCut"],
           ["Cmd+Option+V", "moveItemsHere"],
-          ["Ctrl+Cmd+V", "showClipboard"],
           ["Cmd+Option+T", "openInTerminal"],
           ["Ctrl+Cmd+T", "toggleFavorite"],
           ["Cmd+F", "focusFileSearch"],
@@ -311,7 +313,6 @@
           ["Ctrl+Cmd+S", "toggleFolderTree"],
           ["Cmd+I", "toggleInfoPanel"],
           ["Cmd+Shift+P", "showCommandPalette"],
-          ["?", "openHelp"],
           ["Cmd+S", "saveViewerFile"],
           ["Cmd+Option+]", "nextViewerFile"],
           ["Cmd+Option+[", "previousViewerFile"]
@@ -2140,12 +2141,12 @@
         "events": []
       },
       "changes": {
-        "bindings": {"quickLookSelection": ["Space"], "viewFile": ["Cmd+Shift+E"]},
+        "bindings": {"quickLookSelection": ["Space"], "viewFile": []},
         "commandByShortcut": {
-          "$remove": [["Cmd+Y", "quickLookSelection"], ["Space", "viewFile"], ["?", "openHelp"]],
-          "$insert": [[null, ["Space", "quickLookSelection"]], [["Space", "quickLookSelection"], ["?", "openHelp"]]]
+          "$remove": [["Cmd+Y", "quickLookSelection"], ["Space", "viewFile"]],
+          "$insert": [[null, ["Space", "quickLookSelection"]]]
         },
-        "sanitized": {"quickLookSelection": ["Space"], "viewFile": ["Cmd+Shift+E"]}
+        "sanitized": {"quickLookSelection": ["Space"], "viewFile": []}
       }
     },
     {
@@ -2290,7 +2291,7 @@
           {"id": "newTab", "shortcut": "Up", "slot": 0},
           {"id": "newTab", "shortcut": "Ctrl+Up", "slot": 0},
           {"id": "quickLookSelection", "shortcut": "Space", "slot": 0},
-          {"id": "viewFile", "shortcut": "Space", "slot": 1},
+          {"id": "viewFile", "shortcut": "Space", "slot": 0},
           {"id": "goBack", "shortcut": "Cmd+Right", "slot": 0},
           {"id": "goBack", "shortcut": "Cmd+Left", "slot": 2},
           {"id": "openHelp", "shortcut": "?", "slot": 0},
@@ -2448,7 +2449,7 @@
             "refusal": null,
             "command": "viewFile",
             "customized": false,
-            "assigned": {"quickLookSelection": ["Space"], "viewFile": ["Cmd+Shift+E"]},
+            "assigned": {"quickLookSelection": ["Space"], "viewFile": []},
             "removed": {"quickLookSelection": []},
             "reset": {},
             "takenFrom": [],
@@ -2457,16 +2458,16 @@
           {
             "id": "viewFile",
             "shortcut": "Space",
-            "slot": 1,
+            "slot": 0,
             "status": "unchanged",
             "refusal": null,
             "command": null,
             "customized": false,
             "assigned": {},
-            "removed": {"viewFile": ["Cmd+Shift+E"]},
+            "removed": {"viewFile": []},
             "reset": {},
             "takenFrom": [],
-            "menuShortcut": "Cmd+Shift+E"
+            "menuShortcut": null
           },
           {
             "id": "goBack",
@@ -2500,12 +2501,12 @@
             "id": "openHelp",
             "shortcut": "?",
             "slot": 0,
-            "status": "unchanged",
-            "refusal": null,
+            "status": "refused",
+            "refusal": {"reason": "needsCommandOrControl", "command": null},
             "command": null,
             "customized": false,
-            "assigned": {},
-            "removed": {"openHelp": []},
+            "assigned": {"openHelp": ["?"]},
+            "removed": {},
             "reset": {},
             "takenFrom": [],
             "menuShortcut": null
@@ -2549,14 +2550,12 @@
           "halfPageDown": ["PageDown", "Cmd+0"],
           "ejectVolume": [],
           "sortBySize": ["Cmd+Shift+G", "Option+Left"],
-          "customizeToolbar": ["Cmd+K"],
-          "openLocationSheet": [],
+          "openLocationSheet": ["Cmd+K"],
           "pageDown": [],
           "resetSize": []
         },
         "commandByShortcut": {
           "$remove": [
-            ["Cmd+K", "openLocationSheet"],
             ["Cmd+Shift+G", "openLocationSheet"],
             ["PageDown", "pageDown"],
             ["Ctrl+U", "halfPageUp"],
@@ -2567,18 +2566,16 @@
             [null, ["PageDown", "halfPageDown"]],
             [["PageDown", "halfPageDown"], ["Cmd+0", "halfPageDown"]],
             [["Cmd+0", "halfPageDown"], ["Cmd+Shift+G", "sortBySize"]],
-            [["Cmd+Shift+G", "sortBySize"], ["Option+Left", "sortBySize"]],
-            [["Option+Left", "sortBySize"], ["Cmd+K", "customizeToolbar"]]
+            [["Cmd+Shift+G", "sortBySize"], ["Option+Left", "sortBySize"]]
           ]
         },
         "sanitized": {
-          "openLocationSheet": [],
+          "openLocationSheet": ["Cmd+K"],
           "pageDown": [],
           "halfPageUp": [],
           "halfPageDown": ["PageDown", "Cmd+0"],
           "resetSize": [],
-          "sortBySize": ["Cmd+Shift+G", "Option+Left"],
-          "customizeToolbar": ["Cmd+K"]
+          "sortBySize": ["Cmd+Shift+G", "Option+Left"]
         },
         "probes": [
           {
@@ -2638,6 +2635,7 @@
         "commandByShortcut": {
           "$remove": [
             ["Cmd+]", "goForward"],
+            ["Cmd+Shift+D", "goDesktop"],
             ["Cmd+Shift+R", "rootTreeAtSelection"],
             ["Cmd+Shift+T", "reopenClosedTab"],
             ["F2", "renameSelection"],
@@ -2794,10 +2792,15 @@
               "viewAsList": ["Cmd+K"],
               "quickLookSelection": []
             },
-            "removed": {"openLocationSheet": ["Cmd+Shift+G"], "focusFileSearch": ["Cmd+Home"], "viewAsList": ["Cmd+K"]},
+            "removed": {
+              "openLocationSheet": ["Cmd+Shift+G"],
+              "focusFileSearch": ["Cmd+Home"],
+              "viewAsList": ["Cmd+K"],
+              "goApplications": []
+            },
             "reset": {"openLocationSheet": ["Cmd+Shift+G"], "focusFileSearch": ["Cmd+Home"], "viewAsList": ["Cmd+K"]},
             "takenFrom": [],
-            "menuShortcut": null
+            "menuShortcut": "Cmd+Shift+A"
           }
         ],
         "events": ["End"]
@@ -3042,7 +3045,7 @@
             "removed": {"refreshOrApplySearchSort": [], "openInTerminal": [], "toggleFavorite": ["Cmd+R"]},
             "reset": {"refreshOrApplySearchSort": [], "openInTerminal": [], "toggleFavorite": ["Cmd+R"]},
             "takenFrom": [],
-            "menuShortcut": null
+            "menuShortcut": "Cmd+Shift+D"
           }
         ],
         "events": ["[", null, "F12"]
@@ -3083,10 +3086,11 @@
         "commandByShortcut": {
           "$remove": [
             ["Cmd+[", "goBack"],
+            ["Cmd+Shift+D", "goDesktop"],
+            ["Cmd+Shift+A", "goApplications"],
             ["Cmd+Plus", "increaseSize"],
             ["Cmd+Shift+.", "toggleHiddenFiles"],
-            ["Cmd+I", "toggleInfoPanel"],
-            ["?", "openHelp"]
+            ["Cmd+I", "toggleInfoPanel"]
           ],
           "$insert": [
             [null, ["Cmd+PageDown", "goDesktop"]],
@@ -3483,6 +3487,7 @@
       "changes": {
         "bindings": {
           "focusContentPane": ["F20"],
+          "goDesktop": [],
           "pageUp": ["F5", "Cmd+W"],
           "copyToOtherPane": [],
           "sortByName": ["Cmd+Option+T", "F2"],
@@ -3492,6 +3497,7 @@
         },
         "commandByShortcut": {
           "$remove": [
+            ["Cmd+Shift+D", "goDesktop"],
             ["PageUp", "pageUp"],
             ["Cmd+W", "closePane"],
             ["F5", "copyToOtherPane"],
@@ -3507,6 +3513,7 @@
           ]
         },
         "sanitized": {
+          "goDesktop": [],
           "focusContentPane": ["F20"],
           "pageUp": ["F5", "Cmd+W"],
           "closePane": [],
@@ -3565,8 +3572,7 @@
           "$remove": [
             ["Cmd+Shift+N", "newFolder"],
             ["Cmd+Shift+Backspace", "emptyTrash"],
-            ["Cmd+Option+C", "copyPath"],
-            ["Ctrl+Cmd+V", "showClipboard"]
+            ["Cmd+Option+C", "copyPath"]
           ],
           "$insert": [
             [null, ["Cmd+Shift+Backspace", "newFolder"]],
@@ -3847,7 +3853,7 @@
             "refusal": {"reason": "needsCommandOrControl", "command": null},
             "command": null,
             "customized": false,
-            "assigned": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"], "viewFile": ["Cmd+Shift+E"], "viewerTagKey3": ["Space"]},
+            "assigned": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"], "viewFile": [], "viewerTagKey3": ["Space"]},
             "removed": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
             "reset": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
             "takenFrom": [],

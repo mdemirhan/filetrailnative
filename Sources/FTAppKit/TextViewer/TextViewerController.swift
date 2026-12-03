@@ -83,6 +83,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onClose: () -> Void = {}
     var onPrevious: () -> Void = {}
     var onNext: () -> Void = {}
+    /// First File (false) or Last File (true), for a file in place.
+    var onStepToEnd: (_ last: Bool) -> Void = { _ in }
     /// Follow turned on or off, for a viewer beside the list.
     var onFollowChange: (Bool) -> Void = { _ in }
     /// Whether Follow applies now: two panes, the other showing a folder.
@@ -567,6 +569,31 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 }
             documentFitsWidth = zoom == .fit
             _ = quickLook.setZoom(wanted)
+        }
+        zoomChanged()
+        return true
+    }
+
+    /// Whether Zoom to 50% or 200% would change what shows: a picture, a PDF or Quick Look's document not at `scale`.
+    func canZoom(to scale: CGFloat) -> Bool {
+        switch shownBody {
+        case .pdf where pdfView.document != nil: abs(pdfView.scaleFactor - scale) > 0.005
+        case .image where imageView.image != nil: abs(imageView.scale - scale) > 0.001
+        case .quickLook: quickLook.zoom.map { abs($0 - scale) > 0.001 } ?? false
+        default: false
+        }
+    }
+
+    /// Zoom to 50% or 200%: what shows at `scale` of 100%; false where it doesn't zoom so, or is at it already.
+    @discardableResult
+    func zoom(to scale: CGFloat) -> Bool {
+        guard canZoom(to: scale) else { return false }
+        switch shownBody {
+        case .pdf: pdfView.zoom(to: scale)
+        case .image: imageView.zoom(to: scale)
+        default:
+            documentFitsWidth = false
+            _ = quickLook.setZoom(scale)
         }
         zoomChanged()
         return true
@@ -1275,6 +1302,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             if !event.isARepeat, !runPictureCommand(command) { NSSound.beep() }
             return true
         }
+        // What the bar does with a click, given a key: as the picture's tools, for every file.
+        if let command, Self.barCommands.contains(command), hasKeyboard, !keyStaysWithText(event) {
+            if !event.isARepeat, !runBarCommand(command) { NSSound.beep() }
+            return true
+        }
         // Next File and Previous File, ← and →, from whatever shows the file: before a movie or Quick Look's preview
         // can take the key for something else.
         if let step = fileStep(command, event), hasKeyboard {
@@ -1351,6 +1383,44 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerNavigator,
         .viewerCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
     ]
+
+    /// What the viewer's bar does with a click, and Esc, which keys can be given in Settings → Shortcuts (none has one
+    /// to begin with).
+    static let barCommands: Set<ShortcutCommandID> = [
+        .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing, .viewerFollow, .viewerZoom50, .viewerZoom200,
+    ]
+
+    /// Whether one of `barCommands` would act now: First File and Last File for a file in place, Read or Edit for
+    /// text, Follow where the bar has it, the zooms where they change what shows.
+    func barCommandApplies(_ command: ShortcutCommandID) -> Bool {
+        switch command {
+        case .closeViewer: true
+        case .firstViewerFile, .lastViewerFile: mode == .inPlace
+        case .viewerEditing: isText
+        case .viewerFollow: canFollow()
+        case .viewerZoom50: canZoom(to: 0.5)
+        case .viewerZoom200: canZoom(to: 2)
+        default: false
+        }
+    }
+
+    /// Runs one of `barCommands` as its click in the bar would: Close Viewer as the ✕ does, without Esc's steps back
+    /// from Edit or Compare first. False when it doesn't apply now, for the key to beep.
+    @discardableResult
+    func runBarCommand(_ command: ShortcutCommandID) -> Bool {
+        guard barCommandApplies(command) else { return false }
+        switch command {
+        case .closeViewer: perform(.close)
+        case .firstViewerFile: onStepToEnd(false)
+        case .lastViewerFile: onStepToEnd(true)
+        case .viewerEditing: perform(.editing(!isEditing))
+        case .viewerFollow: perform(.follow(mode != .following))
+        case .viewerZoom50: zoom(to: 0.5)
+        case .viewerZoom200: zoom(to: 2)
+        default: return false
+        }
+        return true
+    }
 
     /// Whether a key stays with the text that has the keyboard: one it types or moves the caret with, in text being
     /// edited or the find bar's field.

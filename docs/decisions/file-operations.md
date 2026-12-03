@@ -219,7 +219,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     Names compare as most Macs' disks compare them, whatever their case and however an accented letter is stored.
     Conflicts with what is already in the folder pasted into stay in the paste's review.
   - **An item switched in the open list stays on its row**, with its new mark, and the list is in its parts again the next time it opens, so a second click doesn't switch another item.
-  - Show Clipboard is ⌃⌘V.
+  - Show Clipboard has no key to begin with (⌃⌘V until 2026-12-04, the owner): the toolbar's button opens the list, and Settings → Shortcuts can give it one.
 - **Paste as File saves the image or text on the system's clipboard as a new file** (⇧⌘V) in the folder on screen, named "Pasted Image.png" or "Pasted Text.txt" and opened for naming;
   Undo moves it to the Trash.
   It is the only command that reads the system's clipboard.

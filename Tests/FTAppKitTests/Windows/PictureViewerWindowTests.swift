@@ -765,6 +765,50 @@ extension ExplorerWindowlessTests {
             }
         }
 
+        // First File and Last File go to the ends of the folder, from a key given in Settings → Shortcuts (a letter on
+        // its own is the viewer's) and from the palette, which dims the one that has nowhere to go; Zoom to 200% and
+        // Zoom to 50% show the picture at those scales, and are dimmed at them.
+        @Test func firstAndLastFileAndTheTwoZoomsRunFromTheirCommands() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "c.jpg") {
+                for (name, color) in [("a.jpg", TestPictures.Color.blue), ("b.jpg", .green), ("c.jpg", .red)] {
+                    try TestPictures.writeJPEG(
+                        width: 1200, height: 800, color: color, to: harness.folder.appending(name))
+                }
+            }
+            tab.updatePreferences { $0.shortcutOverrides = ["lastViewerFile": ["L"]] }
+            let b = real(harness, "b.jpg")
+            let viewer = try open(b, in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+
+            #expect(viewer.runBarCommand(.viewerZoom200))
+            #expect(abs(slot.imageView.scale - 2) < 0.001)
+            #expect(tab.paletteKeyCommandCanRun(.viewerZoom200) == false)
+            #expect(tab.runPaletteKeyCommand(.viewerZoom50))
+            #expect(abs(slot.imageView.scale - 0.5) < 0.001)
+            #expect(!viewer.runBarCommand(.viewerZoom50))
+
+            // The folder's files, the harness's own among them, as the viewer steps through them.
+            let files = tab.viewableFiles(of: tab.activePane)
+            let (first, last) = (try #require(files.first), try #require(files.last))
+            #expect(first != b && last != b)
+            // L, given to Last File, as the window hands a key to the viewer (`sendEvent`), never sent through it.
+            let l = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                    windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "l",
+                    charactersIgnoringModifiers: "l", isARepeat: false, keyCode: 37))
+            #expect(tab.viewerPagesKey(l))
+            #expect(await waitUntil { viewer.path == last })
+            #expect(tab.paletteKeyCommandCanRun(.lastViewerFile) == false)
+            #expect(tab.paletteKeyCommandCanRun(.firstViewerFile) == true)
+            #expect(tab.runPaletteKeyCommand(.firstViewerFile))
+            #expect(await waitUntil { viewer.path == first })
+            #expect(tab.activePane.content.selection.paths == [first])
+        }
+
         // The navigator shows while the picture is zoomed past the pane, from the picture drawn already, its mark
         // following the place and the turn; it goes when the picture fits again, and the ⋯ menu's Navigator, which
         // Settings keeps, turns it off. Stepping at 100% keeps it, with the next picture; in Compare each picture has

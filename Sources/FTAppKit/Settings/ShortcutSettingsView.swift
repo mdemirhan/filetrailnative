@@ -742,8 +742,8 @@ final class KeySearchButton: NSButton {
     }
 }
 
-/// Settings › Shortcuts: every command with its keys. Click a key and press the new one; Esc cancels and ⌫ removes the
-/// key. Each change is saved as it is made.
+/// Settings › Shortcuts: every command that can have keys, with them. Click a key and press the new one; Esc cancels and
+/// ⌫ removes the key. Each change is saved as it is made.
 final class ShortcutSettingsView: ThemedView, SettingsBlock {
     private(set) var model: ShortcutSettingsModel
     /// The views where Return renames (Settings → Files), which Rename's hint names.

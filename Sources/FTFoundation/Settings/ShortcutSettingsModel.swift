@@ -108,7 +108,8 @@ public enum ShortcutSettingsText {
         case .duplicatePane: "Opens a copy of this pane beside it, in place of the other pane if there is one."
         case .nextViewerFile, .previousViewerFile: "Text being edited keeps the arrows for its caret."
         case .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerNavigator,
-            .viewerCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft:
+            .viewerCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft, .firstViewerFile, .lastViewerFile,
+            .closeViewer, .viewerEditing, .viewerFollow, .viewerZoom50, .viewerZoom200:
             "A letter on its own is the viewer’s only while it has the keyboard; the list still filters by it."
         default: nil
         }
@@ -226,13 +227,15 @@ public struct ShortcutSettingsModel: Equatable, Sendable {
     // MARK: Search
 
     /// The groups with the commands whose label, group name, keys (as written or as shown) or tag contain the text, or
-    /// that have the keys pressed (`keyQuery`). A command's key in the viewer (`TagKeys.viewerCommand`) is on its row,
-    /// and found with it.
+    /// that have the keys pressed (`keyQuery`), but the `keyless` ones. A command's key in the viewer
+    /// (`TagKeys.viewerCommand`) is on its row, and found with it.
     public var groups: [(group: ShortcutGroup, commands: [ShortcutCommandDefinition])] {
         let needle = JSString.trimmed(query).lowercased()
         return ShortcutGroup.allCases.compactMap { group in
             let commands = ShortcutCommands.all.filter { command in
-                guard command.group == group, !TagKeys.isShownOnItsCommandsRow(command.id) else { return false }
+                guard command.group == group, !command.keyless, !TagKeys.isShownOnItsCommandsRow(command.id) else {
+                    return false
+                }
                 let viewer = TagKeys.viewerCommand(of: command.id)
                 let keys = shortcuts(command.id) + (viewer.map(shortcuts) ?? [])
                 if let keyQuery { return keys.contains(where: keyQuery.matches) }

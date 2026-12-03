@@ -36,7 +36,7 @@ public struct ShortcutContext: Equatable, Sendable {
     }
 }
 
-/// Which commands and keys act where. Keys the app handles itself, such as `?` and `Cmd+,`, are not decided here: this
+/// Which commands and keys act where. Keys the app handles itself, such as `Cmd+,`, are not decided here: this
 /// sorts only the window's commands (`AppCommand`) and the window's own keys that go through the shortcut table.
 /// The tables of what works while the tree has the keyboard are in TreeFocusBuckets.swift.
 public enum ShortcutPolicy {

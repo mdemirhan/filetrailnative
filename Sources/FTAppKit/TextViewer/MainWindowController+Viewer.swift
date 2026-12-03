@@ -31,7 +31,7 @@ extension MainWindowController {
 
     // MARK: Open in Viewer
 
-    /// File ▸ Open in Viewer (⇧⌘E): the selected file in place of the active pane's folder, a step of its own in the
+    /// File ▸ Open in Viewer (Space): the selected file in place of the active pane's folder, a step of its own in the
     /// pane's Back and Forward. Back, Esc and ⌘W return to the folder with the file selected.
     /// Several items selected show as a set the viewer steps through (`viewSelection`). False when nothing could be
     /// shown: no file selected, or a viewer there already.
@@ -58,13 +58,14 @@ extension MainWindowController {
     /// at the first Previous does, as the list's arrows stop at its ends (the owner, 2026-11-30): the key beeps.
     /// False when it didn't step; `beeps` false for a step tried quietly, with another to try.
     @discardableResult
-    func stepFile(by step: Int, beeps: Bool = true) -> Bool {
+    /// `toEnd`: First File (`step` -1) or Last File (1), the folder's first or last file.
+    func stepFile(by step: Int, toEnd: Bool = false, beeps: Bool = true) -> Bool {
         guard let pane = panes.first(where: { $0.viewer?.mode == .inPlace && $0.viewer === commandViewer }),
             let viewer = pane.viewer
         else { return false }
         // Nowhere to go (an end of the files, the only file, or the file shown is gone from its folder): the key
         // beeps, as a key that can't act does.
-        guard let target = stepTarget(by: step, in: pane) else {
+        guard let target = stepTarget(by: step, toEnd: toEnd, in: pane) else {
             if beeps { NSSound.beep() }
             return false
         }
@@ -78,29 +79,37 @@ extension MainWindowController {
 
     /// Whether Next File (`step` 1) or Previous File (-1) would step now, as `stepFile` would: for the command palette,
     /// which dims it where it wouldn't.
-    func canStepFile(by step: Int) -> Bool {
+    func canStepFile(by step: Int, toEnd: Bool = false) -> Bool {
         guard let pane = panes.first(where: { $0.viewer?.mode == .inPlace && $0.viewer === commandViewer }) else {
             return false
         }
-        return stepTarget(by: step, in: pane) != nil
+        return stepTarget(by: step, toEnd: toEnd, in: pane) != nil
     }
 
     /// Where a step of `step` goes from the file `pane` shows in place: the folder's next or previous file, or in
     /// Compare the candidate's next or previous picture, past the select, which stays. Nil where there is none.
-    private func stepTarget(by step: Int, in pane: BrowserPane) -> (path: String, isCandidate: Bool)? {
+    /// `toEnd`: the first (`step` -1) or last (1) file instead, or in Compare picture; nil when it is shown already.
+    private func stepTarget(by step: Int, toEnd: Bool = false, in pane: BrowserPane) -> (
+        path: String, isCandidate: Bool
+    )? {
         guard let viewer = pane.viewer, let path = viewer.path else { return nil }
         let folder = folderFiles(of: pane)
         if let candidate = viewer.comparePath {
             let pictures = folder.pictures
             guard let index = folder.place(of: candidate, amongPictures: true) else { return nil }
-            var target = index + step
-            if pictures.indices.contains(target), samePath(pictures[target], path) { target += step.signum() }
+            var target = toEnd ? (step > 0 ? pictures.count - 1 : 0) : index + step
+            // The select stays, so the step goes past it: inward from an end.
+            if pictures.indices.contains(target), samePath(pictures[target], path) {
+                target += toEnd ? -step.signum() : step.signum()
+            }
             guard pictures.indices.contains(target), !samePath(pictures[target], candidate) else { return nil }
             return (pictures[target], true)
         }
         let files = folder.files
-        guard let index = folder.place(of: path), files.indices.contains(index + step) else { return nil }
-        return (files[index + step], false)
+        guard let index = folder.place(of: path) else { return nil }
+        let target = toEnd ? (step > 0 ? files.count - 1 : 0) : index + step
+        guard files.indices.contains(target), target != index else { return nil }
+        return (files[target], false)
     }
 
     /// The file in place shows `next`, of its folder, which the list selects under it so Back lands on it, after
@@ -693,6 +702,7 @@ extension MainWindowController {
         }
         viewer.onPrevious = { [weak self] in self?.stepFile(by: -1) }
         viewer.onNext = { [weak self] in self?.stepFile(by: 1) }
+        viewer.onStepToEnd = { [weak self] last in self?.stepFile(by: last ? 1 : -1, toEnd: true) }
         viewer.onFollowChange = { [weak self, weak viewer] on in
             guard let viewer else { return }
             self?.setFollow(on, viewer: viewer)

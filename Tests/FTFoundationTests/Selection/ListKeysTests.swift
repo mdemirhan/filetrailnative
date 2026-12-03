@@ -118,14 +118,14 @@ struct ContentKeysTests {
         #expect(result == .command(.focusTreePane))
     }
 
-    @Test func typingFiltersAndQuestionMarkIsHelp() {
+    @Test func typingFiltersAQuestionMarkToo() {
         #expect(action("t", code: "KeyT") == .filter(.type("t")))
         #expect(action("T", code: "KeyT", shift: true) == .filter(.type("T")))
         // ⌘, ⌃ and ⌥ with a letter are not typing: ⌘T is New Tab.
         #expect(action("t", code: "KeyT", meta: true) == .command(.newTab))
         #expect(action("z", code: "KeyZ", alt: true) == nil)
-        // ? opens Help, as the key of that command.
-        #expect(action("?", code: "Slash", shift: true) == .command(.openHelp))
+        // ? is no command's key: it is typed, as any other character.
+        #expect(action("?", code: "Slash", shift: true) == .filter(.type("?")))
     }
 
     @Test func optionBackspaceTakesTheFiltersLastWordBack() {
@@ -153,8 +153,8 @@ struct ContentKeysTests {
         #expect(action("Backspace", code: "Backspace", filter: filter) == .filter(.erase))
         #expect(action("Escape", code: "Escape", filter: filter) == .filter(.clear))
         #expect(action(" ", code: "Space", shift: true, filter: filter) == .filter(.type(" ")))
-        // ⇧⌘E is Open in Viewer, ⌘E Edit in Text Editor and ⌘Y Quick Look while the filter is there.
-        #expect(action("E", code: "KeyE", meta: true, shift: true, filter: filter) == .command(.viewFile))
+        // ⌘E is Edit in Text Editor and ⌘Y Quick Look while the filter is there; ⇧⌘E is no command's.
+        #expect(action("E", code: "KeyE", meta: true, shift: true, filter: filter) == nil)
         #expect(action("e", code: "KeyE", meta: true, filter: filter) == .command(.editSelection))
         #expect(action("y", code: "KeyY", meta: true, filter: filter) == .command(.quickLookSelection))
         // Space is Open in Viewer, with the filter and without it (Esc ended it).

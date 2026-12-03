@@ -373,6 +373,8 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences {
                 $0.tabViews = [TabView(id: "a", name: "Compare", keeps: TabViewKeeps(panes: 2))]
                 $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: ["a", nil], frontTab: 1)]
+                // Window views have no keys to begin with; the list shows the one given.
+                $0.shortcutOverrides = ["openWindowView1": ["Ctrl+Cmd+1"]]
             }
             let views = ViewsWindowController(views: SharedFolderViews(), open: { _ in })
             defer { views.close() }
@@ -425,7 +427,8 @@ extension ExplorerWindowlessTests {
             views.present(.windowViews, explorer: tab)
             let pane: SavedViewsPane = views.windowViewsPane
             pane.reload()
-            #expect(pane.rows.map(\.key) == ["\u{2303}\u{2318}1", "\u{2303}\u{2318}2", "\u{2303}\u{2318}3"])
+            // No keys to begin with.
+            #expect(pane.rows.map(\.key) == ["", "", ""])
             pane.move(from: 2, to: 0)
             #expect(tab.preferences.windowViews.map(\.id) == ["play", "work", "home"])
             pane.rename("work", to: "home")
