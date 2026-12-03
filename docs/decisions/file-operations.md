@@ -141,6 +141,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   Where there was no size (Calculate size, or other items), Calculate size stays as it was for that moment, then as plain text with the ring after it; there is no "Calculating…" or "Waiting…" in the status bar (search results' line still says it).
   The ring is the Stop of every measurement, whoever started it, and ends it as any Stop does ("Stop means stop", below).
   The Info panel's size row does the same for the item it shows, and its Calculate stays through that first moment too.
+  A folder's stored size is read for them at once (`WindowFolderSizes.entryNow`, in memory), not with the batch the lists ask in on their next turn: a subfolder of a folder just measured showed Calculate size for some 20 ms before its size on each click (the owner, 2026-12-03).
   Replaced: "Calculating…" or "Waiting…" with the search field's filled ⓧ as Stop, the line emptied for 0.3 s and then holding the size without its button (2026-12-03, the same day).
   A size that failed offers Calculate size again, why in its tooltip.
   A disk's top folder, and a disk selected, have neither Calculate size nor the refresh button: either would walk the whole disk, and the Info panel says how much of it is used.

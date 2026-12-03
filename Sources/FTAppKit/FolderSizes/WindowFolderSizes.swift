@@ -112,6 +112,8 @@ final class WindowFolderSizes {
     private var probeQueue: [DiskPath: ProbeKind] = [:]
     private var probeQueueOrder: [DiskPath] = []
     private var probeFlushQueued = false
+    /// A repaint for sizes `entryNow` found, on the next turn.
+    private var repaintQueued = false
 
     init(
         backend: any FolderSizeBackend, owner: Int, homePath: String = DiskPath.home.string,
@@ -235,6 +237,37 @@ final class WindowFolderSizes {
         noteProbeMiss(path)
         queueProbes([path], .ask)
         return .idle
+    }
+
+    /// As `entry`, but a folder this window hasn't asked about is looked up in the stored sizes at once (in memory),
+    /// not with the next batch of questions. For what describes a few chosen folders, the status bar and the Info
+    /// panel: a subfolder of a folder just measured would otherwise read as not measured for a moment, and Calculate
+    /// size flash before its size (the owner, 2026-12-03). The lists, which ask about every folder they draw, keep the
+    /// batch. The answer is kept as `entry` keeps one, and the views repaint with it on the next turn, not now: the
+    /// one asking is often in the middle of its own update.
+    func entryNow(_ path: String) -> FolderSizeEntry {
+        let key = DiskPath(path)
+        if let slot = cache[key] {
+            if slot.readAt != version { cache[key]?.readAt = version }
+            return slot.entry
+        }
+        guard let probe = backend.probeMany([path]).first else {
+            noteProbeMiss(key)
+            return .idle
+        }
+        probeMissedAt[key] = nil
+        let size = FolderSizeEntry.ready(
+            sizeBytes: probe.sizeBytes, diskBytes: probe.diskBytes, fileCount: probe.fileCount,
+            folderCount: probe.folderCount)
+        setEntry(key, size, partial: probe.partial)
+        if !repaintQueued {
+            repaintQueued = true
+            Task { @MainActor [weak self] in
+                self?.repaintQueued = false
+                self?.bumpVersion()
+            }
+        }
+        return size
     }
 
     /// The size of a folder once it is calculated.

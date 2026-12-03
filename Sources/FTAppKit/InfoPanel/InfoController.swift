@@ -670,7 +670,7 @@ final class InfoController {
                 }
                 return nil
             },
-            folderSize: { [folderSizes = host.folderSizes] in folderSizes.entry($0) })
+            folderSize: { [folderSizes = host.folderSizes] in folderSizes.entryNow($0) })
         return SelectionDetails(entries: entries, size: size, facts: selectionFacts(entries))
     }
 
@@ -711,7 +711,7 @@ final class InfoController {
         let isFile = item.kind == .file || item.kind == .symlinkFile
         let opens = lookup.opensWith(for: item.path, isFile: isFile, canAlways: OpenWithMenu.canAlwaysOpenWith)
         let folderPath = item.kind.isFolderSizeEligible ? item.path : nil
-        let folderSize = folderPath.map { host.folderSizes.entry($0) }
+        let folderSize = folderPath.map { host.folderSizes.entryNow($0) }
         // A disk's root and what is in the Trash show their tags; they aren't changed from here.
         let tags = tagsState(
             [item.path],

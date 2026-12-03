@@ -2487,7 +2487,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             if selection.isEmpty {
                 let size = statusFolderPath.flatMap {
                     StatusSummary.folderSlot(
-                        folderSizes.entry($0), offersCalculate: !VolumePaths.isVolumeRootPath($0))
+                        folderSizes.entryNow($0), offersCalculate: !VolumePaths.isVolumeRootPath($0))
                 }
                 line = .init(
                     text: text, size: size, calculateTooltip: "Calculate the Size of This Folder",
@@ -2499,7 +2499,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 // Why a selected folder couldn't be measured, which the selection's sum doesn't keep.
                 if case .calculate? = size {
                     let failure = summary.folderPaths.lazy.compactMap { [folderSizes] path -> String? in
-                        if case .error(let message) = folderSizes.entry(path) { return message }
+                        if case .error(let message) = folderSizes.entryNow(path) { return message }
                         return nil
                     }.first
                     size = .calculate(failure: failure)
@@ -2563,7 +2563,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 if size == nil { unread.append(path) }
                 return size
             },
-            folderSize: { [folderSizes] in folderSizes.entry($0) })
+            folderSize: { [folderSizes] in folderSizes.entryNow($0) })
         if !unread.isEmpty { requestMetadata(for: unread) }
         return summary
     }

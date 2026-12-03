@@ -120,6 +120,24 @@ struct WindowFolderSizesTests {
         #expect(repaints == 1)
     }
 
+    // What the status bar and the Info panel ask (`entryNow`) is looked up at once: a folder whose size is stored
+    // reads as its size, never as not measured for a moment; one not stored reads as idle, as it is. The views repaint
+    // once, on the next turn, with what it found; asked again, the size comes from the cache.
+    @Test func aStoredSizeIsReadAtOnceForTheStatusBar() async {
+        jobs.known = ["/a/sub": 10]
+        var repaints = 0
+        sizes.observe(jobs) { repaints += 1 }
+        #expect(sizes.entryNow("/a/sub") == .ready(sizeBytes: 10, diskBytes: 10, fileCount: 1, folderCount: 0))
+        #expect(sizes.entryNow("/a/other") == .idle)
+        #expect(jobs.probes == [["/a/sub"], ["/a/other"]])
+        #expect(repaints == 0)
+        await settle()
+        #expect(repaints == 1)
+        #expect(sizes.entry("/a/sub") == .ready(sizeBytes: 10, diskBytes: 10, fileCount: 1, folderCount: 0))
+        _ = sizes.entryNow("/a/sub")
+        #expect(jobs.probes.count == 2)
+    }
+
     // A size sort reads the size of every folder listed at each repaint. With more of them than the cache holds,
     // what is stored for the sort doesn't push out what the same sort reads: the folder settles with all of its
     // sizes known, instead of asking about some of them again at every repaint.
