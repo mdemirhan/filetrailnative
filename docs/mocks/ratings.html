@@ -1,0 +1,404 @@
+<title>File Trail Ratings</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column, as the other File Trail mocks. A live pane (filter bar, Preview Grid or Rows, status bar) whose controls change the size, layout, background, captions and where the stars sit; then the viewer's bar, Compare, the Info panel's section, and the questions. */
+:root{
+  --bg:#f4f5f7; --surface:#ffffff; --fg:#1b1d21; --muted:#5b616c; --line:#dcdfe5; --soft:#eceef2;
+  --accent:#0a63d6; --accent-soft:rgba(10,99,214,.13); --good:#278a3d; --bad:#cf3038; --warn:#a86400;
+  --win:#ffffff; --win-bar:#f2f3f5; --win-line:#d3d6dc; --win-fg:#1d1d1f; --win-muted:#6e6e73; --chip:rgba(60,60,67,.1);
+  --page:#ffffff; --page-line:#d9dbe0;
+  --shadow:0 18px 50px rgba(20,25,35,.16),0 2px 6px rgba(20,25,35,.08);
+  --sans:"IBM Plex Sans",-apple-system,"Helvetica Neue",Arial,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --mac:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.22); --good:#46b35c; --bad:#ef5a61; --warn:#e0a040;
+  --win:#1e1e20; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e; --chip:rgba(235,235,245,.14);
+  --page:#2c2c30; --page-line:#45454b;
+  --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.22); --good:#46b35c; --bad:#ef5a61; --warn:#e0a040;
+  --win:#1e1e20; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e; --chip:rgba(235,235,245,.14);
+  --page:#2c2c30; --page-line:#45454b;
+  --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--sans);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 80px;margin:0}
+.wrap{max-width:1060px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
+.col{max-width:760px}
+h1{font-size:34px;line-height:1.15;margin:0 0 10px;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:22px;line-height:1.25;margin:0 0 10px;font-weight:600;text-wrap:balance}
+h3{font-size:16px;margin:14px 0 6px;font-weight:600}
+p{margin:0 0 12px}
+.lede{font-size:17px;color:var(--muted)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+.kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--surface)}
+.small{font-size:13px;color:var(--muted)}
+
+/* Variant switch and controls */
+.switch{display:flex;flex-wrap:wrap;gap:8px}
+.switch button{font:500 14px/1.2 var(--sans);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;text-align:left;min-width:0;flex:1 1 200px}
+.switch button small{display:block;color:var(--muted);font-weight:400;font-size:12.5px;margin-top:2px}
+.switch button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.switch button:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tag{display:inline-block;font:600 11px/1 var(--mono);letter-spacing:.04em;padding:3px 6px;border-radius:5px;background:var(--soft);color:var(--muted);margin-right:6px;vertical-align:1px}
+.tag.rec{background:var(--accent-soft);color:var(--accent)}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:12px;align-items:center}
+.ctl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{font:500 12.5px/1 var(--sans);color:var(--fg);background:none;border:0;padding:7px 10px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+
+/* The window */
+.stage{overflow-x:auto;padding:6px 4px 18px}
+.win{width:980px;background:var(--win);border:1px solid var(--win-line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;font:13px/1.35 var(--mac);color:var(--win-fg)}
+.tb{height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--win-bar);border-bottom:1px solid var(--win-line)}
+.lights{display:flex;gap:7px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.tb b{font-weight:600;margin-left:8px}
+.sp{flex:1}
+.fbar{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--win-line);background:var(--win);position:relative}
+.field{width:220px;height:24px;border:1px solid var(--win-line);border-radius:6px;display:flex;align-items:center;padding:0 8px;color:var(--win-muted);font-size:12px;background:var(--win)}
+.mbtn{height:24px;border:1px solid var(--win-line);border-radius:6px;padding:0 9px;display:inline-flex;align-items:center;gap:5px;font:12px var(--mac);color:var(--win-fg);background:var(--win);cursor:pointer}
+.mbtn[aria-expanded="true"]{border-color:var(--accent)}
+.chipf{height:22px;border-radius:11px;padding:0 6px 0 10px;display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);color:var(--accent);font-size:12px}
+.chipf button{border:0;background:none;color:inherit;cursor:pointer;font-size:12px;padding:0 2px}
+.menu{position:absolute;top:34px;left:0;min-width:190px;background:var(--win);border:1px solid var(--win-line);border-radius:8px;box-shadow:var(--shadow);padding:5px;z-index:5;display:none}
+.menu.open{display:block}
+.menu button{display:flex;width:100%;gap:8px;align-items:center;border:0;background:none;color:var(--win-fg);font:13px var(--mac);padding:4px 8px;border-radius:5px;cursor:pointer;text-align:left}
+.menu button:hover,.menu button:focus-visible{background:var(--accent);color:#fff;outline:none}
+.menu .ck{width:12px;display:inline-block}
+.menu hr{border:0;border-top:1px solid var(--win-line);margin:4px 2px}
+.pane{height:520px;overflow:auto;position:relative;transition:background .15s}
+.pane.bg-window{background:var(--win)}
+.pane.bg-grey{background:#767676}
+.pane.bg-black{background:#000}
+.items{padding:14px 16px;display:flex;flex-wrap:wrap;align-content:flex-start}
+.status{display:flex;align-items:center;gap:12px;height:30px;padding:0 14px;border-top:1px solid var(--win-line);font-size:11.5px;color:var(--win-muted)}
+
+/* A place in Grid or Rows */
+.place{position:relative;display:flex;flex-direction:column;align-items:center;flex:none}
+.room{position:relative;display:flex;align-items:flex-end;justify-content:center}
+.pic{position:relative;border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.badge{position:absolute;font:700 9px/1 var(--mac);color:#fff;background:rgba(0,0,0,.58);padding:3px 4px;border-radius:4px;letter-spacing:.03em;white-space:nowrap}
+.fmt{left:5px;top:5px}
+.side{right:5px;bottom:5px}
+.stars{left:5px;bottom:5px;letter-spacing:.5px;font-size:10px;padding:3px 5px}
+.stars .off{opacity:.38}
+.stars.rej{font-size:10px;background:rgba(160,20,20,.78)}
+.stars.plain{background:none;text-shadow:0 0 2px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.8);font-size:11px}
+.dots{position:absolute;right:5px;top:5px;display:flex;gap:2px;background:rgba(0,0,0,.45);padding:3px;border-radius:7px}
+.dots i{width:8px;height:8px;border-radius:50%;display:block;box-shadow:0 0 0 1px rgba(255,255,255,.7)}
+.fade{position:absolute;left:0;right:0;bottom:0;height:42px;background:linear-gradient(transparent,rgba(0,0,0,.6));border-radius:0 0 2px 2px}
+.ontop{position:absolute;left:6px;right:6px;bottom:5px;color:#fff;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap{font-size:11.5px;margin-top:5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 5px;border-radius:4px;color:var(--win-fg)}
+.cap2{font-size:10.5px;color:var(--win-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.cap2 .cs{color:#e0a400;letter-spacing:.5px}
+.pane.bg-grey .cap,.pane.bg-black .cap{color:#fff}
+.pane.bg-grey .cap2{color:#fff}.pane.bg-black .cap2{color:#b8b8bd}
+.rejdim .pic{filter:saturate(.35) brightness(.7)}
+/* selection: Grid's backdrop, Rows' ring */
+.grid .place.sel .room::before{content:"";position:absolute;inset:-3px;border-radius:6px;background:var(--chip);z-index:0}
+.pane.bg-grey .grid .place.sel .room::before,.pane.bg-black .grid .place.sel .room::before{background:rgba(255,255,255,.22)}
+.grid .pic{z-index:1}
+.grid .place.sel .cap{background:var(--accent);color:#fff}
+.rows .place.sel .pic{outline:3px solid var(--accent);outline-offset:-3px}
+.rows .place.sel .pic::after{content:"";position:absolute;inset:3px;border:1px solid var(--win)}
+.empty{padding:60px 20px;text-align:center;color:var(--win-muted);width:100%}
+.pane.bg-grey .empty,.pane.bg-black .empty{color:#fff}
+
+/* Viewer and Compare */
+.vwin .vbar{height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--win-line);background:var(--win-bar);font-size:12.5px}
+.vwin.dark .vbar,.vwin.dark .vstatus{background:#2a2a2d;color:#ececee;border-color:#3a3a3e}
+.ib{width:24px;height:22px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:var(--win-muted);font-size:13px}
+.vwin.dark .ib{color:#a8a8ad}
+.vname{font-weight:600}
+.vpos{color:var(--win-muted)}
+.vwin.dark .vpos{color:#a8a8ad}
+.vdots{display:inline-flex;gap:3px}.vdots i{width:9px;height:9px;border-radius:50%;display:block}
+.vstars{color:#e0a400;letter-spacing:1px;font-size:12px}
+.vstars .off{opacity:.35}
+.vstars.rej{color:var(--bad);font-weight:700;letter-spacing:0}
+.vstage{height:330px;display:flex;align-items:center;justify-content:center;gap:2px;position:relative}
+.vstage.bg-window{background:var(--win)}.vstage.bg-grey{background:#767676}.vstage.bg-black{background:#000}
+.half{flex:1;height:100%;display:flex;align-items:center;justify-content:center;position:relative}
+.half+.half{border-left:1px solid rgba(128,128,128,.35)}
+.hcap{position:absolute;left:10px;top:8px;font-size:11.5px;color:#fff;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:5px;display:flex;gap:7px;align-items:center}
+.hcap .vstars{font-size:11px}
+.iov{position:absolute;left:14px;bottom:12px;color:#fff;font-size:11.5px;background:rgba(0,0,0,.55);padding:6px 9px;border-radius:6px;line-height:1.45}
+.vstatus{height:26px;display:flex;align-items:center;padding:0 12px;border-top:1px solid var(--win-line);font-size:11.5px;color:var(--win-muted);background:var(--win-bar)}
+
+/* Info panel */
+.info{width:300px;background:var(--win);border:1px solid var(--win-line);border-radius:12px;box-shadow:var(--shadow);font:12px/1.35 var(--mac);color:var(--win-fg);overflow:hidden}
+.isec{border-top:1px solid var(--win-line);padding:8px 12px 10px}
+.isec h4{margin:0 0 6px;font:600 12px var(--mac);display:flex;justify-content:space-between}
+.isec h4 span{color:var(--win-muted);font-weight:400}
+.irow{display:grid;grid-template-columns:86px 1fr;gap:8px;padding:2px 0}
+.irow .k{color:var(--win-muted);text-align:right}
+.irow .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbl{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.note{color:var(--warn);font-size:11px;padding:3px 0 0 94px}
+
+/* Notes */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;align-items:start}
+ul.tight{margin:0;padding-left:20px}ul.tight li{margin:3px 0}
+ol.qs{margin:0;padding-left:22px}ol.qs li{margin:0 0 10px}
+</style>
+
+<div class="wrap">
+  <header class="col">
+    <h1>Ratings on the pictures</h1>
+    <p class="lede">The stars Lightroom, Capture One or Bridge wrote in a picture's XMP, read and shown, never written: on the pictures in Preview Grid and Rows, in the viewer, Compare and Survey, in the Info panel, and narrowed by in the filter bar. Labels and keywords are in the Info panel only, so a picture's only colors are its Finder tags. Four places for the stars, to choose from; everything in the pane below is live.</p>
+  </header>
+
+  <section>
+    <div class="switch" role="group" aria-label="Where the stars sit">
+      <button data-v="a" aria-pressed="true"><span class="tag rec">A</span>Bottom left, in a dark box<small>As the format's box; "★4" where the picture is narrow</small></button>
+      <button data-v="b" aria-pressed="false"><span class="tag">B</span>Five stars, filled and empty<small>Lightroom's ★★★☆☆; "★3" where narrow</small></button>
+      <button data-v="c" aria-pressed="false"><span class="tag">C</span>In the caption<small>Below the name; on the picture when captions are None or On Top</small></button>
+      <button data-v="d" aria-pressed="false"><span class="tag">D</span>A count, always<small>"★4" at every size</small></button>
+    </div>
+    <div class="controls">
+      <span class="ctl">Layout <span class="seg" data-c="layout"><button data-o="grid">Grid</button><button data-o="rows">Rows</button></span></span>
+      <span class="ctl">Size <span class="seg" data-c="size"><button data-o="64">64</button><button data-o="96">96</button><button data-o="160">160</button><button data-o="256">256</button></span></span>
+      <span class="ctl">Background <span class="seg" data-c="bg"><button data-o="window">Window</button><button data-o="grey">Grey</button><button data-o="black">Black</button></span></span>
+      <span class="ctl">Captions <span class="seg" data-c="cap"><button data-o="none">None</button><button data-o="below">Name</button><button data-o="details">Details</button><button data-o="ontop">On Top</button></span></span>
+      <span class="ctl">Rejected <span class="seg" data-c="rej"><button data-o="x">✕</button><button data-o="dim">✕ and dimmed</button></span></span>
+      <span class="ctl">Theme <span class="seg" data-c="theme"><button data-o="system">System</button><button data-o="light">Light</button><button data-o="dark">Dark</button></span></span>
+    </div>
+  </section>
+
+  <section class="stage" aria-label="A pane in Preview Grid or Rows">
+    <div class="win">
+      <div class="tb"><span class="lights"><i></i><i></i><i></i></span><b>2026-08-13 Arrábida</b><span class="sp"></span></div>
+      <div class="fbar">
+        <span class="field">Filter by name</span>
+        <span class="mbtn">Tags ▾</span>
+        <span class="mbtn">Kind ▾</span>
+        <span style="position:relative"><button class="mbtn" id="rmenuBtn" aria-haspopup="true" aria-expanded="false">Rating ▾</button>
+          <div class="menu" id="rmenu" role="menu"></div></span>
+        <span id="chip"></span>
+        <span class="sp"></span>
+      </div>
+      <div class="pane bg-window" id="pane"><div class="items" id="items"></div></div>
+      <div class="status"><span id="count"></span><span class="sp"></span><span id="look"></span></div>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2 id="vt"></h2>
+    <div id="vbody"></div>
+  </section>
+
+  <section>
+    <h2>The viewer and Compare</h2>
+    <p class="small">The stars sit at the end of the bar's tags, so their coming moves nothing else in the bar; in Compare, in each half's caption beside its name. Over Grey and Black the bars take the dark look (item 5 of the plan). Info over the picture (I) has them on its first line.</p>
+    <div class="stage">
+      <div class="win vwin" id="vwin">
+        <div class="vbar"><span class="ib">‹</span><span class="ib">›</span><span class="vname">2026_08_13_153132.ARW</span><span class="vpos">12 of 40</span><span class="vdots"><i style="background:#ff453a"></i></span><span class="vstars">★★★★</span><span class="sp"></span><span class="ib">◐</span><span class="ib">◩</span><span class="ib">ⓘ</span><span class="ib">⧉</span><span class="ib">▭</span><span class="ib">−</span><span class="ib" style="width:42px">Fit</span><span class="ib">+</span><span class="ib">⋯</span><span class="ib">✕</span></div>
+        <div class="vstage bg-window" id="vstage1"><div class="pic" style="width:420px;height:280px" id="vpic1"></div><div class="iov"><b>2026_08_13_153132.ARW</b> &nbsp;<span class="vstars">★★★★</span><br>ILCE-7M4 · FE 24-70mm F2.8 GM II<br>1/640 s · f/4 · ISO 100 · 35 mm</div></div>
+        <div class="vstatus">7008 × 4672 · 100% of fit · 24.6 MB</div>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="win vwin" id="cwin">
+        <div class="vbar"><span class="ib">‹</span><span class="ib">›</span><span class="vname">Compare</span><span class="vpos">candidate 2026_08_13_153140.ARW · 14 of 40</span><span class="vstars">★★★★★</span><span class="sp"></span><span class="ib">⧉</span><span class="ib">⋯</span><span class="ib">✕</span></div>
+        <div class="vstage bg-window" id="vstage2">
+          <div class="half"><div class="pic" style="width:420px;height:280px" id="cpic1"></div><div class="hcap"><b>Select</b> 2026_08_13_153132.ARW <span class="vstars">★★★★</span></div></div>
+          <div class="half"><div class="pic" style="width:420px;height:280px" id="cpic2"></div><div class="hcap"><b>Candidate</b> 2026_08_13_153140.ARW <span class="vstars">★★★★★</span></div></div>
+        </div>
+        <div class="vstatus">Candidate · 7008 × 4672 · 100% of fit · 24.9 MB</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>The Info panel</h2>
+      <p class="small">A section after Image. The label shows here only, its color and its name; keywords, title, caption and the rest too. Where the values came from is its last row, and a line says when the sidecar and the file disagree.</p>
+      <div class="info">
+        <div class="isec"><h4>Image <span>⌄</span></h4>
+          <div class="irow"><span class="k">Dimensions</span><span class="v">4672 × 7008 (32.7 MP)</span></div>
+          <div class="irow"><span class="k">Orientation</span><span class="v">Turned by sidecar</span></div>
+          <div class="irow"><span class="k">Camera</span><span class="v">Sony ILCE-7M4</span></div>
+          <div class="irow"><span class="k">Exposure</span><span class="v">1/640 s · f/4 · ISO 100</span></div>
+        </div>
+        <div class="isec"><h4>Rating &amp; Keywords <span>⌄</span></h4>
+          <div class="irow"><span class="k">Rating</span><span class="v"><span class="vstars">★★★★<span class="off">★</span></span></span></div>
+          <div class="irow"><span class="k">Label</span><span class="v"><span class="lbl" style="background:#ff453a"></span>Red</span></div>
+          <div class="irow"><span class="k">Keywords</span><span class="v">Portugal › Arrábida, coast, sunset</span></div>
+          <div class="irow"><span class="k">Title</span><span class="v">Cliffs at dusk</span></div>
+          <div class="irow"><span class="k">Creator</span><span class="v">M. Demo</span></div>
+          <div class="irow"><span class="k">Copyright</span><span class="v">© 2026 M. Demo</span></div>
+          <div class="irow"><span class="k">Edited</span><span class="v">Lightroom Classic</span></div>
+          <div class="irow"><span class="k">From</span><span class="v">Sidecar 2026_08_13_153132.xmp</span></div>
+          <div class="note">The file itself says ★★★ (older)</div>
+        </div>
+        <div class="isec"><h4>Sharing &amp; Permissions <span>›</span></h4></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>What is on a picture, where</h3>
+      <ul class="tight">
+        <li><b>Top left</b>: the format (RAW, JPG), only where the folder has more than one.</li>
+        <li><b>Top right</b>: the Finder tags as dots: the culling marks.</li>
+        <li><b>Bottom left</b>: the stars (A, B, D), or ✕ for a picture another app rejected.</li>
+        <li><b>Bottom right</b>: XMP, where sidecars are folded.</li>
+        <li>With captions On Top, the bottom row moves above the caption, as the XMP badge does now.</li>
+        <li>No label, no keywords: those are in the Info panel.</li>
+      </ul>
+      <h3>The Rating filter</h3>
+      <ul class="tight">
+        <li>Offered only in a folder with pictures.</li>
+        <li>Chosen, the folder's ratings are read in the background; the list stays as it is with "Reading ratings…" in the status bar, then narrows in one change.</li>
+        <li>The chip says what it keeps, also in the List, which draws no stars.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2>Chosen: A</h2>
+    <p>Chosen by the owner, 2026-12-03. The stars where the format's box is, in the same dark box, so every badge on a picture is one kind of thing and reads over any photo and any background. Only the stars a picture has are drawn: four filled stars read faster than four filled and one empty, and the box stays narrow. Where the picture is too narrow for them beside the XMP badge (under about 100 points wide: a portrait at 96, everything at 64), the box says "★4". A rejected picture has a red ✕ in the same place; dimming it too is the question below. C reads well with captions below, but moves the stars between two places with the captions, and gives each row's caption line a second line to keep.</p>
+    <h3>To decide</h3>
+    <ol class="qs">
+            <li>The narrow form: "★4", or no stars at all on pictures that narrow.</li>
+      <li>Rejected: the red ✕ alone, or the picture dimmed as well.</li>
+      <li>The viewer's bar: the stars after the tags, as drawn, or before the file's name.</li>
+      <li>The Info panel's section: "Rating &amp; Keywords", or "XMP", or "Rating, Label &amp; Keywords".</li>
+      <li>The Rating menu's words: "★★★ or More" or "At Least ★★★".</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+(function(){
+  var root=document.documentElement;
+  // The shoot: shape (w/h), a drawn photo, rating (-1 rejected, 0 none), tags, format, sidecar.
+  var P=[
+    ["2026_08_13_152205.ARW",1.5,"sea",5,["#30d158"],"RAW",1,"1/800 s · f/5.6 · ISO 100"],
+    ["2026_08_13_152211.ARW",1.5,"sea2",3,[],"RAW",1,"1/800 s · f/5.6 · ISO 100"],
+    ["2026_08_13_153112_1.ARW",0.667,"cliff",0,[],"RAW",1,"1/320 s · f/8 · ISO 100"],
+    ["2026_08_13_153132.ARW",0.667,"cliff2",4,["#ff453a"],"RAW",1,"1/640 s · f/4 · ISO 100"],
+    ["2026_08_13_153140.ARW",0.667,"cliff3",-1,[],"RAW",1,"1/640 s · f/4 · ISO 100"],
+    ["2026_08_13_153140.JPG",0.667,"cliff3",2,[],"JPG",0,"1/640 s · f/4 · ISO 100"],
+    ["2026_08_13_164826.ARW",1.5,"dusk",1,[],"RAW",1,"1/160 s · f/2.8 · ISO 400"],
+    ["2026_08_13_171740.ARW",1.5,"dusk2",0,["#ff453a","#0a84ff"],"RAW",0,"1/60 s · f/2.8 · ISO 1600"],
+    ["2026_08_13_171813.ARW",1.778,"town",5,[],"RAW",1,"1/250 s · f/4 · ISO 200"],
+    ["2026_08_13_172002.ARW",1,"square",3,[],"RAW",1,"1/250 s · f/4 · ISO 200"],
+    ["2026_08_13_180410.ARW",0.667,"night",0,[],"RAW",1,"1/30 s · f/2 · ISO 3200"],
+    ["2026_08_13_180455.ARW",1.5,"night2",4,[],"RAW",1,"1/30 s · f/2 · ISO 3200"]
+  ];
+  var LOOKS={
+    sea:"linear-gradient(180deg,#7fb2d9 0%,#b9d6ea 45%,#2f6f8f 46%,#1d4f6e 75%,#d9c79f 76%,#c2ad84 100%)",
+    sea2:"linear-gradient(180deg,#86b8dc 0%,#c1dbec 42%,#2b6a8a 43%,#1b4a68 72%,#dccaa2 73%,#c4af86 100%)",
+    cliff:"linear-gradient(170deg,#9fb6c9 0%,#d8e2ea 30%,#a07a52 31%,#7d5b3a 62%,#2d6a85 63%,#1c4d66 100%)",
+    cliff2:"linear-gradient(168deg,#f2b07a 0%,#f7d2a8 28%,#a27650 29%,#6d4c31 60%,#2b5f7b 61%,#183f55 100%)",
+    cliff3:"linear-gradient(166deg,#f0a874 0%,#f5cda2 26%,#9d714c 27%,#68472e 59%,#29597a 60%,#173b52 100%)",
+    dusk:"linear-gradient(180deg,#3b3f73 0%,#c0627a 40%,#f3a35f 55%,#2e3448 56%,#1d2232 100%)",
+    dusk2:"linear-gradient(180deg,#2d3163 0%,#a9557a 38%,#e9935a 52%,#272c3e 53%,#171b28 100%)",
+    town:"linear-gradient(180deg,#a9c7e2 0%,#dfe9f2 40%,#e9dcc6 41%,#c7543a 55%,#e8d6bb 56%,#b9a38a 100%)",
+    square:"radial-gradient(circle at 50% 40%,#f6e7c8 0 18%,#c99a5b 19% 34%,#5f7b4a 35% 100%)",
+    night:"linear-gradient(180deg,#0e1430 0%,#1d2a5a 50%,#f1c25b 51%,#2a2330 54%,#0b0b12 100%)",
+    night2:"linear-gradient(180deg,#0c1230 0%,#1b2856 48%,#e9b94f 49%,#271f2c 53%,#09090f 100%)"
+  };
+  var S={v:"a",layout:"grid",size:"160",bg:"window",cap:"below",rej:"x",theme:"system",filter:0};
+  try{var saved=JSON.parse(localStorage.getItem("ratings-mock")||"null");if(saved)for(var k in saved)S[k]=saved[k]}catch(e){}
+  var items=document.getElementById("items"),pane=document.getElementById("pane");
+  var FILTERS=[["Any",0],null,["Unrated","u"],["★ or More",1],["★★ or More",2],["★★★ or More",3],["★★★★ or More",4],["★★★★★",5],null,["Rejected","r"]];
+  function keep(p){var f=S.filter,r=p[3];if(!f)return true;if(f==="u")return r===0;if(f==="r")return r===-1;return r>=f}
+  function stars(r,w,where){
+    if(r===0)return "";
+    if(r===-1)return '<span class="badge stars rej"'+where+'>✕</span>';
+    var narrow=w<100&&S.v!=="c";
+    if(S.v==="d"||narrow)return '<span class="badge stars"'+where+'>★'+r+'</span>';
+    if(S.v==="b")return '<span class="badge stars"'+where+'>'+"★".repeat(r)+'<span class="off">'+"★".repeat(5-r)+'</span></span>';
+    return '<span class="badge stars"'+where+'>'+"★".repeat(r)+'</span>';
+  }
+  function draw(){
+    root.removeAttribute("data-theme");if(S.theme!=="system")root.setAttribute("data-theme",S.theme);
+    pane.className="pane bg-"+S.bg;
+    var size=+S.size,W=940,gap=S.layout==="grid"?12:4,list=P.filter(keep);
+    var capH=S.cap==="below"?22:S.cap==="details"?36:0;
+    var html="";
+    if(!list.length){html='<div class="empty">No items match the filter.</div>'}
+    // Rows: fill each row to the pane's width by growing its height a little, as the view does; the last row keeps the height.
+    var rowsOf=[];
+    if(S.layout==="rows"){
+      var row=[],sum=0;
+      list.forEach(function(p){row.push(p);sum+=p[1]*size;if(sum+gap*(row.length-1)>=W){rowsOf.push({ps:row,h:size*(W-gap*(row.length-1))/(sum)});row=[];sum=0}});
+      if(row.length)rowsOf.push({ps:row,h:size});
+    }else{
+      var cols=Math.max(1,Math.floor((W+gap)/(size+gap)));
+      for(var i=0;i<list.length;i+=cols)rowsOf.push({ps:list.slice(i,i+cols),h:size});
+    }
+    rowsOf.forEach(function(rw){
+      rw.ps.forEach(function(p){
+        var ar=p[1],roomW,roomH,pw,ph;
+        if(S.layout==="rows"){ph=rw.h;pw=ar*ph;roomW=pw;roomH=ph}
+        else{roomW=roomH=size;if(ar>=1){pw=size;ph=size/ar}else{ph=size;pw=size*ar}}
+        var sel=p[0]==="2026_08_13_153132.ARW";
+        var multi=true;
+        var inner="";
+        if(multi&&pw>=52)inner+='<span class="badge fmt">'+p[5]+'</span>';
+        if(p[4].length)inner+='<span class="dots">'+p[4].map(function(c){return '<i style="background:'+c+'"></i>'}).join("")+'</span>';
+        var lift=S.cap==="ontop"?' style="bottom:22px"':"";
+        if(S.cap==="ontop")inner+='<span class="fade"></span><span class="ontop">'+p[0]+'</span>';
+        var onPic=!(S.v==="c"&&(S.cap==="below"||S.cap==="details"));
+        if(onPic)inner+=stars(p[3],pw,lift);
+        if(p[6]&&pw>=64)inner+='<span class="badge side"'+lift+'>XMP</span>';
+        var capHtml="";
+        if(S.cap==="below"||S.cap==="details"){
+          capHtml='<div class="cap" style="max-width:'+Math.max(roomW,60)+'px">'+p[0]+'</div>';
+          var second=S.cap==="details"?p[7]:"";
+          if(S.v==="c"&&p[3]!==0){second=(p[3]<0?'<span class="cs" style="color:var(--bad)">✕ Rejected</span>':'<span class="cs">'+"★".repeat(p[3])+'</span>')+(second?" · "+second:"")}
+          if(second)capHtml+='<div class="cap2" style="max-width:'+Math.max(roomW,60)+'px">'+second+'</div>';
+          else if(S.v==="c"&&S.cap==="below")capHtml+='<div class="cap2">&nbsp;</div>';
+        }
+        var cls="place"+(sel?" sel":"")+(p[3]===-1&&S.rej==="dim"?" rejdim":"");
+        var mx=S.layout==="grid"?gap/2:gap/2;
+        html+='<div class="'+cls+'" style="margin:'+(S.layout==="grid"?"6px "+mx+"px":"2px "+mx+"px")+';width:'+roomW+'px"><div class="room" style="width:'+roomW+'px;height:'+roomH+'px"><div class="pic" style="width:'+pw+'px;height:'+ph+'px;background:'+LOOKS[p[2]]+'">'+inner+'</div></div>'+capHtml+'</div>';
+      });
+    });
+    items.className="items "+S.layout;
+    items.innerHTML=html;
+    document.getElementById("count").textContent=S.filter?(list.length+" of "+P.length+" items"):(P.length+" items · 11 with sidecars");
+    document.getElementById("look").textContent=(S.layout==="grid"?"Preview Grid":"Preview Rows")+" · "+S.size+" pt";
+    var chip=document.getElementById("chip");
+    var fl=FILTERS.filter(function(f){return f&&f[1]===S.filter})[0];
+    chip.innerHTML=S.filter?'<span class="chipf">'+fl[0]+'<button aria-label="Remove the rating filter" id="chipx">✕</button></span>':"";
+    if(S.filter)document.getElementById("chipx").onclick=function(){S.filter=0;save();draw()};
+    var menu=document.getElementById("rmenu");
+    menu.innerHTML=FILTERS.map(function(f){return f?'<button role="menuitemradio" data-f="'+f[1]+'"><span class="ck">'+(f[1]===S.filter?"✓":"")+'</span>'+f[0]+'</button>':"<hr>"}).join("");
+    menu.querySelectorAll("button").forEach(function(b){b.onclick=function(){var f=b.dataset.f;S.filter=f==="0"?0:(f==="u"||f==="r")?f:+f;closeMenu();save();draw()}});
+    document.querySelectorAll(".switch button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.v===S.v?"true":"false")});
+    document.querySelectorAll(".seg").forEach(function(s){var c=s.dataset.c;s.querySelectorAll("button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.o===S[c]?"true":"false")})});
+    var T={
+      a:["A · Bottom left, in a dark box","<p>The stars a picture has, white on the format's dark box, at the picture's bottom left, opposite the XMP badge. Narrow pictures (under about 100 points wide) say <b>★4</b> in the same box. Nothing for an unrated picture. Try 64 and 96 in Rows, and On Top captions, where the bottom row lifts above the caption as the XMP badge does now.</p>"],
+      b:["B · Five stars, filled and empty","<p>Lightroom's way: ★★★☆☆, so three reads against five. The box is as wide for one star as for five, and wider than A's at every rating, so the narrow form comes sooner. Clearer for people who think in Lightroom's scale; heavier on every rated picture.</p>"],
+      c:["C · In the caption","<p>The stars begin the caption's second line, in gold, and a rejected picture says ✕ Rejected there. With captions None or On Top, they move onto the picture as in A. Quiet on the picture itself, but the stars are in two places by a setting, and with Name captions every row gains a second line.</p>"],
+      d:["D · A count, always","<p>★4 at every size: the smallest, always the same width, and never in the way. Reads as a number rather than a row of stars, which is less of a glance at 256 pt.</p>"]
+    };
+    document.getElementById("vt").textContent=T[S.v][0];document.getElementById("vbody").innerHTML=T[S.v][1];
+    // The viewer and Compare follow the background.
+    ["vstage1","vstage2"].forEach(function(id){document.getElementById(id).className="vstage bg-"+S.bg});
+    ["vwin","cwin"].forEach(function(id){document.getElementById(id).classList.toggle("dark",S.bg!=="window")});
+    document.getElementById("vpic1").style.background=LOOKS.cliff2.replace("168deg","100deg");
+    document.getElementById("cpic1").style.background=LOOKS.cliff2.replace("168deg","100deg");
+    document.getElementById("cpic2").style.background=LOOKS.cliff3.replace("166deg","98deg");
+  }
+  function save(){try{localStorage.setItem("ratings-mock",JSON.stringify(S))}catch(e){}}
+  var btn=document.getElementById("rmenuBtn"),menuEl=document.getElementById("rmenu");
+  function closeMenu(){menuEl.classList.remove("open");btn.setAttribute("aria-expanded","false")}
+  btn.onclick=function(e){e.stopPropagation();var o=!menuEl.classList.contains("open");menuEl.classList.toggle("open",o);btn.setAttribute("aria-expanded",o?"true":"false");if(o){var f=menuEl.querySelector("button");f&&f.focus()}};
+  document.addEventListener("click",function(e){if(!menuEl.contains(e.target))closeMenu()});
+  menuEl.addEventListener("keydown",function(e){if(e.key==="Escape"){closeMenu();btn.focus()}});
+  document.querySelectorAll(".switch button").forEach(function(b){b.onclick=function(){S.v=b.dataset.v;save();draw()}});
+  document.querySelectorAll(".seg").forEach(function(s){s.querySelectorAll("button").forEach(function(b){b.onclick=function(){S[s.dataset.c]=b.dataset.o;save();draw()}})});
+  draw();
+})();
+</script>

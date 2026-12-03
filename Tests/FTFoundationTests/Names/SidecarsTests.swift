@@ -26,10 +26,16 @@ struct SidecarsTests {
     }
 
     @Test func everySidecarExtensionIsOne() {
-        for ext in ["xmp", "aae", "thm", "dop", "pp3", "on1", "cos", "lrv"] {
+        for ext in ["xmp", "acr", "aae", "thm", "dop", "pp3", "on1", "cos", "lrv"] {
             #expect(pictures(["IMG_1.JPG", "IMG_1.\(ext)"]) == ["IMG_1.\(ext)": ["IMG_1.JPG"]], "\(ext)")
         }
-        #expect(SidecarIndex.extensions == ["xmp", "aae", "thm", "lrv", "dop", "pp3", "on1", "srt", "cos"])
+        #expect(SidecarIndex.extensions == ["xmp", "acr", "aae", "thm", "lrv", "dop", "pp3", "on1", "srt", "cos"])
+    }
+
+    @Test func lightroomsTwoSidecarsBothBelongToTheRaw() {
+        // Lightroom Classic 15 keeps heavy edits in an ACR beside the XMP.
+        let found = pictures(["IMG_0138.ARW", "IMG_0138.acr", "IMG_0138.xmp"])
+        #expect(found == ["IMG_0138.acr": ["IMG_0138.ARW"], "IMG_0138.xmp": ["IMG_0138.ARW"]])
     }
 
     @Test func aSidecarWithoutItsPictureIsAnItem() {

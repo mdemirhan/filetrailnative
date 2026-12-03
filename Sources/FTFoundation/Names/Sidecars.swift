@@ -43,10 +43,11 @@ public struct SidecarIndex: Equatable, Sendable {
     /// The pictures each sidecar belongs to, in order, by the sidecar's position.
     public private(set) var picturesOf: [Int: [Int]] = [:]
 
-    /// The extensions a sidecar can have, lowercased: XMP (Lightroom, Capture One, Bridge, darktable), AAE (Photos'
-    /// edits from an iPhone), THM (Canon and GoPro thumbnails), LRV (GoPro's low-resolution video), DOP (DxO), PP3
-    /// (RawTherapee), ON1, SRT (a drone's flight data, beside a video only) and COS (Capture One).
-    public static let extensions: Set<String> = ["xmp", "aae", "thm", "lrv", "dop", "pp3", "on1", "srt", "cos"]
+    /// The extensions a sidecar can have, lowercased: XMP (Lightroom, Capture One, Bridge, darktable), ACR (Lightroom
+    /// Classic's heavy edits, its masks and AI settings, beside the XMP since 15.0), AAE (Photos' edits from an iPhone),
+    /// THM (Canon and GoPro thumbnails), LRV (GoPro's low-resolution video), DOP (DxO), PP3 (RawTherapee), ON1, SRT (a
+    /// drone's flight data, beside a video only) and COS (Capture One).
+    public static let extensions: Set<String> = ["xmp", "acr", "aae", "thm", "lrv", "dop", "pp3", "on1", "srt", "cos"]
 
     /// The extensions whose sidecars belong to a movie only.
     static let movieOnlyExtensions: Set<String> = ["srt"]
