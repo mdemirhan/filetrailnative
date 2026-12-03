@@ -39,6 +39,6 @@ enum TagKeyLabel {
     /// The keys shown beside each tag, by its key (`FinderTag.key`), as Settings has them now.
     static func labels(_ preferences: AppPreferences) -> [String: String] {
         let bindings = ShortcutCommands.resolve(preferences.shortcutOverrides).bindings
-        return TagKeys.shortcuts(tags: preferences.tagKeys, bindings: bindings).mapValues(ShortcutLabels.format)
+        return TagKeys.shortcuts(tags: preferences.tagKeysInUse, bindings: bindings).mapValues(ShortcutLabels.format)
     }
 }

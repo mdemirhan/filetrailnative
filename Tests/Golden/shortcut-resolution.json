@@ -111,12 +111,12 @@
           "showInFinder": [],
           "toggleFavorite": ["Ctrl+Cmd+T"],
           "editTags": [],
-          "removeAllTags": [],
-          "tagKey1": [],
-          "tagKey2": [],
-          "tagKey3": [],
-          "tagKey4": [],
-          "tagKey5": [],
+          "removeAllTags": ["Option+0"],
+          "tagKey1": ["Option+1"],
+          "tagKey2": ["Option+2"],
+          "tagKey3": ["Option+3"],
+          "tagKey4": ["Option+4"],
+          "tagKey5": ["Option+5"],
           "focusFileSearch": ["Cmd+F"],
           "showLastSearchResults": [],
           "advancedSearch": ["Cmd+Option+F"],
@@ -297,6 +297,12 @@
           ["Cmd+Option+V", "moveItemsHere"],
           ["Cmd+Option+T", "openInTerminal"],
           ["Ctrl+Cmd+T", "toggleFavorite"],
+          ["Option+0", "removeAllTags"],
+          ["Option+1", "tagKey1"],
+          ["Option+2", "tagKey2"],
+          ["Option+3", "tagKey3"],
+          ["Option+4", "tagKey4"],
+          ["Option+5", "tagKey5"],
           ["Cmd+F", "focusFileSearch"],
           ["Cmd+Option+F", "advancedSearch"],
           ["Cmd+1", "viewAsIcons"],
@@ -3748,7 +3754,10 @@
       },
       "changes": {
         "bindings": {"tagKey1": ["Option+G"], "newTab": []},
-        "commandByShortcut": {"$remove": [["Cmd+T", "newTab"]], "$insert": [[null, ["Option+G", "tagKey1"]]]},
+        "commandByShortcut": {
+          "$remove": [["Cmd+T", "newTab"], ["Option+1", "tagKey1"]],
+          "$insert": [[null, ["Option+G", "tagKey1"]]]
+        },
         "sanitized": {"tagKey1": ["Option+G"], "newTab": []},
         "assignments": [
           {
@@ -3760,7 +3769,7 @@
             "command": null,
             "customized": false,
             "assigned": {"tagKey1": ["Option+G"], "newTab": [], "tagKey2": ["Option+1"]},
-            "removed": {"tagKey1": ["Option+G"], "newTab": []},
+            "removed": {"tagKey1": ["Option+G"], "newTab": [], "tagKey2": []},
             "reset": {"tagKey1": ["Option+G"], "newTab": []},
             "takenFrom": [],
             "menuShortcut": null
@@ -3774,7 +3783,7 @@
             "command": null,
             "customized": false,
             "assigned": {"tagKey1": ["Option+G"], "newTab": [], "tagKey2": ["G"]},
-            "removed": {"tagKey1": ["Option+G"], "newTab": []},
+            "removed": {"tagKey1": ["Option+G"], "newTab": [], "tagKey2": []},
             "reset": {"tagKey1": ["Option+G"], "newTab": []},
             "takenFrom": [],
             "menuShortcut": null
@@ -3900,7 +3909,9 @@
             "command": null,
             "customized": false,
             "assigned": {"viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"], "tagKey3": ["G"]},
-            "removed": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
+            "removed": {
+              "viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"], "tagKey3": []
+            },
             "reset": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
             "takenFrom": [],
             "menuShortcut": null

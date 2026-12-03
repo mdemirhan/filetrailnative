@@ -59,6 +59,42 @@ public enum TagKeys {
         return viewerSlot(of: command).map { slotCommands[$0] }
     }
 
+    /// The tags the slots start with, Finder's first five colors in its order, each named as Finder names it: a slot
+    /// never chosen nor set to None puts its own on (Finder's numbers: red 6, orange 7, yellow 5, green 2, blue 4).
+    public static let defaultTags: TagKeyTags = [
+        "tagKey1": TagKeyTag(name: "Red", color: 6), "tagKey2": TagKeyTag(name: "Orange", color: 7),
+        "tagKey3": TagKeyTag(name: "Yellow", color: 5), "tagKey4": TagKeyTag(name: "Green", color: 2),
+        "tagKey5": TagKeyTag(name: "Blue", color: 4),
+    ]
+
+    /// The tag each slot puts on: the one chosen for it, none for a slot set to None (`cleared`, by command id), and
+    /// its default for a slot never chosen nor cleared.
+    public static func inUse(chosen: TagKeyTags, cleared: [String]) -> TagKeyTags {
+        var tags: TagKeyTags = [:]
+        for command in slotCommands {
+            let id = command.rawValue
+            if let tag = chosen[id] {
+                tags[id] = tag
+            } else if !cleared.contains(id), let tag = defaultTags[id] {
+                tags[id] = tag
+            }
+        }
+        return tags
+    }
+
+    /// What Settings saves for the tags `inUse` would give: each slot's tag as chosen, and the slots that have none as
+    /// set to None, so a default never comes back to a slot someone emptied.
+    public static func saved(_ tags: TagKeyTags) -> (chosen: TagKeyTags, cleared: [String]) {
+        let ids = slotCommands.map(\.rawValue)
+        return (tags.filter { ids.contains($0.key) }, ids.filter { tags[$0] == nil })
+    }
+
+    /// The slots saved as set to None, as the app uses them: ids of tag keys there are, once each, in their order.
+    public static func sanitizeCleared(_ node: JSONNode?) -> [String] {
+        let saved = Set(node?.array?.compactMap(\.string) ?? [])
+        return slotCommands.map(\.rawValue).filter(saved.contains)
+    }
+
     /// The tag the key puts on, or nil while it has none: a viewer's row puts on its slot's.
     public static func tag(of command: ShortcutCommandID, in tags: TagKeyTags) -> TagKeyTag? {
         slotCommand(of: command).flatMap { tags[$0.rawValue] }

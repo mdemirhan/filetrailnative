@@ -428,6 +428,7 @@ public enum PreferencesSanitizer {
             previewsDoubleClickAction: choice(record, "previewsDoubleClickAction", defaults.previewsDoubleClickAction),
             shortcutOverrides: ShortcutCommands.sanitizeOverrides(record["shortcutOverrides"]),
             tagKeys: TagKeys.sanitize(record["tagKeys"]),
+            tagKeysCleared: TagKeys.sanitizeCleared(record["tagKeysCleared"]),
             selectNextAfterTagKey: bool(record, "selectNextAfterTagKey", defaults.selectNextAfterTagKey),
             openItemLimit: AppPreferenceLimits.clampOpenItemLimit(
                 record["openItemLimit"]?.number ?? Double(defaults.openItemLimit)),

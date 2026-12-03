@@ -549,18 +549,24 @@ extension ShortcutCommands {
             menuPath: "File > Add to Favorites"),
         ShortcutCommandDefinition(
             id: .editTags, label: "Tags\u{2026}", group: .tags, defaults: [], menuPath: "File > Tags\u{2026}"),
-        // No key to begin with; ⌥ with a letter is enough, as for the tag keys beside it.
+        // ⌥0 beside the tag keys' ⌥1 to ⌥5, which it undoes; ⌥ with a letter or a digit is enough, as for them.
         ShortcutCommandDefinition(
-            id: .removeAllTags, label: "Remove All Tags", group: .tags, defaults: [],
+            id: .removeAllTags, label: "Remove All Tags", group: .tags, defaults: ["Option+0"],
             menuPath: "File > Remove All Tags",
             optionIsEnough: true),
-        // Five places for the user's own tags, each put on and taken off by its key (Settings → Shortcuts → Tags): no
-        // tag and no key to begin with, as Finder has no tag keys. ⌥ with a letter is enough for them.
-        ShortcutCommandDefinition(id: .tagKey1, label: "Tag Key 1", group: .tags, defaults: [], optionIsEnough: true),
-        ShortcutCommandDefinition(id: .tagKey2, label: "Tag Key 2", group: .tags, defaults: [], optionIsEnough: true),
-        ShortcutCommandDefinition(id: .tagKey3, label: "Tag Key 3", group: .tags, defaults: [], optionIsEnough: true),
-        ShortcutCommandDefinition(id: .tagKey4, label: "Tag Key 4", group: .tags, defaults: [], optionIsEnough: true),
-        ShortcutCommandDefinition(id: .tagKey5, label: "Tag Key 5", group: .tags, defaults: [], optionIsEnough: true),
+        // Five places for the user's own tags, each put on by its key (Settings → Shortcuts → Tags): Finder's first five
+        // colors on ⌥1 to ⌥5 to begin with (`TagKeys.defaultTags`), so culling with them needs no visit to Settings.
+        // ⌥ with a letter or a digit is enough for them, as nothing types it into a list.
+        ShortcutCommandDefinition(
+            id: .tagKey1, label: "Tag Key 1", group: .tags, defaults: ["Option+1"], optionIsEnough: true),
+        ShortcutCommandDefinition(
+            id: .tagKey2, label: "Tag Key 2", group: .tags, defaults: ["Option+2"], optionIsEnough: true),
+        ShortcutCommandDefinition(
+            id: .tagKey3, label: "Tag Key 3", group: .tags, defaults: ["Option+3"], optionIsEnough: true),
+        ShortcutCommandDefinition(
+            id: .tagKey4, label: "Tag Key 4", group: .tags, defaults: ["Option+4"], optionIsEnough: true),
+        ShortcutCommandDefinition(
+            id: .tagKey5, label: "Tag Key 5", group: .tags, defaults: ["Option+5"], optionIsEnough: true),
         ShortcutCommandDefinition(
             id: .focusFileSearch, label: "Find Files…", group: .search, defaults: ["Cmd+F"],
             menuPath: "Edit > Find Files…"),

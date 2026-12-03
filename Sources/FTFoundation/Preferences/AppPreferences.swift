@@ -72,9 +72,11 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var previewsDoubleClickAction: DoubleClickAction
     /// The keyboard shortcuts that differ from their defaults, by command.
     public var shortcutOverrides: ShortcutOverrides
-    /// The tag each tag key puts on (Settings → Shortcuts → Tags), by its command; none at first, as Finder has no tag
-    /// keys.
+    /// The tag chosen for each tag key in Settings → Shortcuts → Tags, by its command. A slot never chosen puts on its
+    /// default (`TagKeys.defaultTags`); `tagKeysInUse` is what the keys put on.
     public var tagKeys: TagKeyTags
+    /// The tag keys set to None in Settings, by command: they put nothing on, their default never coming back.
+    public var tagKeysCleared: [String]
     /// After a tag key, the next item shown is selected, or the next file shown in a viewer; off at first.
     public var selectNextAfterTagKey: Bool
     public var openItemLimit: Int
@@ -149,7 +151,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             defaultTextEditor: AppPreferenceLimits.defaultTextEditor, openWithApplications: [],
             diskImageOpensIn: .window, returnKeyAction: .rename, previewsReturnKeyAction: .rename,
             doubleClickAction: .open, previewsDoubleClickAction: .viewer, shortcutOverrides: [:],
-            tagKeys: [:], selectNextAfterTagKey: false,
+            tagKeys: [:], tagKeysCleared: [], selectNextAfterTagKey: false,
             openItemLimit: 5, includeHidden: false, searchPatternMode: .text, searchMatchScope: .name,
             searchRecursive: true, searchSkipGitFolders: true,
             searchResultsSortBy: .path, searchResultsSortDirection: .asc, searchGroupBy: .none,
@@ -162,6 +164,9 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             windowViews: [],
             newTabViewID: nil, memoryForSpeed: .standard)
     }
+
+    /// The tag each tag key puts on: chosen, set to None, or its default.
+    public var tagKeysInUse: TagKeyTags { TagKeys.inUse(chosen: tagKeys, cleared: tagKeysCleared) }
 }
 
 extension AppPreferences {

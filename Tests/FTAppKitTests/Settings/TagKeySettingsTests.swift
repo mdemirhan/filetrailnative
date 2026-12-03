@@ -31,8 +31,8 @@ import Testing
         picker.itemArray.map { $0.isSeparatorItem ? "—" : $0.title }
     }
 
-    // The group: its note, Tags… and Remove All Tags, then Tag Key 1 to 5, each with a picker on None and no key. The
-    // picker lists None, the tags in use by name, then the seven colors.
+    // The group: its note, Tags… and Remove All Tags, then Tag Key 1 to 5, each with a picker on its default color
+    // and its default key, ⌥1 to ⌥5. The picker lists None, the tags in use by name, then the seven colors.
     @Test func theTagsGroupHasFiveTagKeys() async throws {
         let (controller, recorder, view) = try make()
         let tags = try group(view)
@@ -41,13 +41,13 @@ import Testing
         #expect(tags.rows.map(\.label) == ["Tags", "Remove All Tags"] + (1...5).map { "Tag Key \($0)" })
         #expect(view.groups.first { $0.group == .files }?.rows.contains { $0.command.id == .editTags } == false)
         let keys = tags.rows.filter { $0.tagPicker != nil }
-        #expect(
-            keys.allSatisfy { $0.tagPicker?.chosenTag == nil && $0.slots.map(\.stringValue) == ["Key 1", "Key 2"] })
+        #expect(keys.map { $0.tagPicker?.chosenTag?.name } == ["Red", "Orange", "Yellow", "Green", "Blue"])
+        #expect(keys.map { $0.slots.map(\.stringValue) } == (1...5).map { ["⌥\($0)", "Key 2"] })
         #expect(view.rows.filter { $0.tagPicker != nil }.count == 5)
         let first = try picker(.tagKey1, view)
         let colors = FinderTagColor.menuOrder.map(\.systemName)
         #expect(titles(first) == [ShortcutSettingsText.noTag, "—"] + colors)
-        #expect(first.titleOfSelectedItem == ShortcutSettingsText.noTag)
+        #expect(first.titleOfSelectedItem == FinderTagColor.red.systemName)
 
         // Spotlight answers: one's own tags come first, by name.
         recorder.tagsInUse = [FinderTag(name: "Print", color: nil), FinderTag(name: "Family", color: .orange)]
@@ -65,20 +65,25 @@ import Testing
         }
     }
 
-    // Choosing a tag saves it with its color, by its tag key; None takes it away.
+    // Choosing a tag saves it with its color, by its tag key, the others as they show; None saves the slot as set to
+    // None, so its default doesn't come back.
     @Test func aTagChosenIsSavedWithItsColor() async throws {
         let (_, recorder, view) = try make()
         view.tagsInUseRead([FinderTag(name: "Print", color: .blue)])
         let first = try picker(.tagKey1, view)
         first.choose("Print")
-        #expect(recorder.current.tagKeys == ["tagKey1": TagKeyTag(name: "Print", color: FinderTagColor.blue.rawValue)])
-        let green = FinderTagColor.green.systemName
-        try picker(.tagKey5, view).choose(green)
-        #expect(recorder.current.tagKeys["tagKey5"] == TagKeyTag(name: green, color: FinderTagColor.green.rawValue))
+        #expect(recorder.current.tagKeys["tagKey1"] == TagKeyTag(name: "Print", color: FinderTagColor.blue.rawValue))
+        #expect(recorder.current.tagKeys["tagKey2"] == TagKeyTag(name: "Orange", color: FinderTagColor.orange.rawValue))
+        #expect(recorder.current.tagKeysCleared.isEmpty)
+        let purple = FinderTagColor.purple.systemName
+        try picker(.tagKey5, view).choose(purple)
+        #expect(recorder.current.tagKeys["tagKey5"] == TagKeyTag(name: purple, color: FinderTagColor.purple.rawValue))
         first.choose(nil)
-        #expect(recorder.current.tagKeys == ["tagKey5": TagKeyTag(name: green, color: FinderTagColor.green.rawValue)])
+        #expect(recorder.current.tagKeys["tagKey1"] == nil && recorder.current.tagKeysCleared == ["tagKey1"])
+        #expect(recorder.current.tagKeysInUse["tagKey1"] == nil)
+        #expect(first.titleOfSelectedItem == ShortcutSettingsText.noTag)
         // The search finds a tag key by its tag.
-        view.setQuery(green)
+        view.setQuery(purple)
         #expect(view.groups.map(\.group) == [.tags])
         #expect(view.rows.map(\.command.id) == [.tagKey5])
     }
@@ -169,10 +174,10 @@ import Testing
         #expect(second.restoreButton.isHidden)
         #expect(first.slots[0].frame.minX == view.row(.editTags)?.slots[0].frame.minX)
 
-        // Restore Default takes both lines back to none.
+        // Restore Default takes both lines back to their defaults: ⌥1, and none on the viewer's.
         #expect(!first.restoreButton.isHidden)
         Kit.click(first.restoreButton)
-        #expect(view.row(.tagKey1)?.slots.map(\.stringValue) == ["Key 1", "Key 2"])
+        #expect(view.row(.tagKey1)?.slots.map(\.stringValue) == ["⌥1", "Key 2"])
         #expect(view.row(.tagKey1)?.viewerSlots.map(\.stringValue) == ["Key 1", "Key 2"])
         #expect(recorder.saved["shortcutOverrides"] == .object(["viewerRemoveAllTags": .array([.string("0")])]))
     }

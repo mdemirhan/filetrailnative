@@ -33,10 +33,13 @@ extension ExplorerWindowlessTests {
             tab.content.entries.filter { !$0.kind.isDirectoryKind }.map(\.path)
         }
 
-        /// Tag Key 1 puts on Green with ⌥1, Tag Key 2 the tag no item has with ⌥2, Tag Key 3 has a key and no tag.
+        /// Tag Key 1 puts on Green with ⌥1, Tag Key 2 the tag no item has with ⌥2, Tag Key 3 has a key and no tag, and 4 and
+        /// 5 have none.
         func setKeys(_ tab: MainWindowController, selectNext: Bool = false) {
             tab.updatePreferences {
                 $0.tagKeys = ["tagKey1": Self.green, "tagKey2": Self.gone]
+                // The others set to None, as Settings saves them: no default of theirs comes in.
+                $0.tagKeysCleared = ["tagKey3", "tagKey4", "tagKey5"]
                 $0.shortcutOverrides = ["tagKey1": ["Option+1"], "tagKey2": ["Option+2"], "tagKey3": ["Option+3"]]
                 $0.selectNextAfterTagKey = selectNext
             }

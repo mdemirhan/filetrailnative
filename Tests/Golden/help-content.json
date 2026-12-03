@@ -342,6 +342,36 @@
             "shortcut": "Ctrl+Cmd+T",
             "description": "Add the folder to Favorites, or remove it when it is one already"
           },
+          {
+            "group": "files",
+            "shortcut": "Option+0",
+            "description": "Take every tag off the selected items, or off the file the viewer shows"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+1",
+            "description": "Add the first tag key’s tag to the selected items"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+2",
+            "description": "Add the second tag key’s tag to the selected items"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+3",
+            "description": "Add the third tag key’s tag to the selected items"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+4",
+            "description": "Add the fourth tag key’s tag to the selected items"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+5",
+            "description": "Add the fifth tag key’s tag to the selected items"
+          },
           {"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"},
           {
             "group": "search",
@@ -1820,6 +1850,36 @@
             "group": "files",
             "shortcut": "Ctrl+Cmd+T",
             "description": "Add the folder to Favorites, or remove it when it is one already"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+0",
+            "description": "Take every tag off the selected items, or off the file the viewer shows"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+1",
+            "description": "Add the first tag key’s tag to the selected items"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+2",
+            "description": "Add the second tag key’s tag to the selected items"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+3",
+            "description": "Add the third tag key’s tag to the selected items"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+4",
+            "description": "Add the fourth tag key’s tag to the selected items"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+5",
+            "description": "Add the fifth tag key’s tag to the selected items"
           },
           {"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"},
           {

@@ -326,7 +326,9 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   Culling pictures is a key a picture, and it serves any folder.
   **Five, not nine** (the owner, 2026-11-30): a tag saved for a sixth to ninth, or a key, is ignored when read, with nothing moved over, as the version that had nine was never public.
   Replaced: nine tag keys, Tag Key 1 to 9 (2026-11-29 to 2026-11-30).
-  - **Every tag key is empty at first**, no tag and no key, as Finder has no tag keys (the owner, 2026-11-29).
+  - **The tag keys start with Finder's first five colors on ⌥1 to ⌥5, and Remove All Tags with ⌥0** (the owner, 2026-12-03: culling with them needed a visit to Settings first, which few find): Red, Orange, Yellow, Green and Blue, in Finder's order of its colors.
+    Only what was never set: a slot whose tag someone chose keeps it; one set to None stays empty, its default never coming back (`tagKeysCleared`, as preferences are written whole and an empty slot could otherwise not be told from one never chosen); a key someone gave another command stays that command's.
+    Replaced: every tag key empty at first, no tag and no key, as Finder has no tag keys (the owner, 2026-11-29).
   - **They are set in Settings → Shortcuts → Tags only** (the owner, 2026-11-29: setting them from the main window is unexpected): each row a tag picker and the usual key recorder, and a note over them.
     Tags… and Remove All Tags are rows of that group too, before the tag keys (the owner, 2026-12-03: what tags items is found in one place); the command palette lists them under Tags with the tag keys.
     Replaced: both under Files, as the File menu has them.
@@ -355,7 +357,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     With nothing to act on, or no tag, it beeps.
   - **"Show Next File After a Tag Key"** is the viewer's, in its ⋯ menu, off at first (the owner, 2026-11-29: it belongs to the viewer, not Settings, and a list keeps its selection): on, a viewer shows the next file at once, as the list shows them after the filter bar's choices.
     An item the key makes the filter bar hide is left, and the next one selected (the one before it at the end of the list), whatever the setting: the item would otherwise stay selected unseen.
-  - **Remove All Tags** (File ▸ Remove All Tags, beside Tags…) takes every tag off what a tag key would act on, the same way: one Undo, the file a viewer shows, and the next file after it where the viewer's setting says so (the owner, 2026-11-29). It has no key to begin with, and takes one with ⌥ as the tag keys do.
+  - **Remove All Tags** (File ▸ Remove All Tags, beside Tags…) takes every tag off what a tag key would act on, the same way: one Undo, the file a viewer shows, and the next file after it where the viewer's setting says so (the owner, 2026-11-29). Its key is ⌥0 to begin with, beside the tag keys' ⌥1 to ⌥5 (2026-12-03).
   - **A tag key keeps its tag's name and color.**
     A tag lives on the files that have it, and Finder's list of tags can't be read dependably, so a tag no item on this Mac has any more (renamed or removed in Finder) is still one a key may put on: its row says "Not in use", and its key puts it on in the color saved (the owner, 2026-11-29, an exception to "Tags aren't made here" for this case).
   - **The tags show their keys**: each tag's row in Tags… and in the filter bar's Tags, and each color of the File menu's row in its tooltip.

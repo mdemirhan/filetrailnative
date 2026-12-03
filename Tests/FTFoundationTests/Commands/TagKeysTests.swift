@@ -6,14 +6,14 @@ import Testing
 @testable import FTFoundation
 
 struct TagKeysTests {
-    // Five places, Tag Key 1 to 5, in the Tags group, with no key to begin with; a sixth to ninth is no command.
-    @Test func theTableHasFiveTagKeysWithoutKeys() {
+    // Five places, Tag Key 1 to 5, in the Tags group, with ⌥1 to ⌥5 to begin with; a sixth to ninth is no command.
+    @Test func theTableHasFiveTagKeysOnOptionAndADigit() {
         #expect(TagKeys.slotCommands.count == 5)
         for (index, command) in TagKeys.slotCommands.enumerated() {
             let definition = ShortcutCommands.definition(command)
             #expect(definition.label == "Tag Key \(index + 1)")
             #expect(definition.group == .tags)
-            #expect(definition.defaults.isEmpty)
+            #expect(definition.defaults == ["Option+\(index + 1)"])
             #expect(definition.menuPath == nil)
             #expect(definition.optionIsEnough)
             #expect(TagKeys.slot(of: command) == index)
@@ -128,7 +128,7 @@ struct TagKeysTests {
     // alone, is refused for both, as typing filters the list.
     @Test func aTagKeyTakesOptionWithALetterOrADigit() {
         let none = ShortcutCommands.defaultBindings
-        for key in ["Option+G", "Option+1", "Option+Shift+P", "Option+;", "Ctrl+G", "Cmd+Option+J"] {
+        for key in ["Option+G", "Option+7", "Option+Shift+P", "Option+;", "Ctrl+G", "Cmd+Option+J"] {
             #expect(ShortcutCommands.checkAssignment(none, .tagKey1, key) == .ok, "\(key)")
         }
         #expect(ShortcutCommands.checkAssignment(none, .newTab, "Option+G") == .refused(.needsCommandOrControl))
@@ -234,6 +234,7 @@ struct TagKeysTests {
         ]
         var bindings = ShortcutCommands.defaultBindings
         bindings[.tagKey1] = []
+        bindings[.tagKey4] = []
         bindings[.tagKey2] = ["Option+2", "Option+Shift+2"]
         bindings[.tagKey3] = ["Option+P"]
         bindings[.tagKey5] = ["Option+5"]
@@ -256,7 +257,9 @@ struct TagKeysTests {
     // Tags… can.
     @Test func thePaletteListsEachTagKeyByItsTag() throws {
         var bindings = ShortcutCommands.defaultBindings
+        bindings[.tagKey1] = []
         bindings[.tagKey2] = ["Option+1"]
+        bindings[.tagKey5] = []
         let tags: TagKeyTags = [
             "tagKey2": TagKeyTag(name: "Green", color: 2), "tagKey5": TagKeyTag(name: "Print", color: 0),
         ]
@@ -318,10 +321,53 @@ struct TagKeysTests {
             shortcuts: ResolvedShortcuts(
                 bindings: bindings, commandByShortcut: ["Option+1": .tagKey1], shortcutOrder: ["Option+1"]))
         #expect(HelpContent.listShortcuts(display).contains { $0.shortcut == "Option+1" })
-        #expect(!HelpContent.listShortcuts().contains { $0.description.contains("tag key") })
+        // The defaults have keys, so the list has them from the start.
+        #expect(
+            HelpContent.listShortcuts().contains { $0.shortcut == "Option+1" && $0.description.contains("tag key") })
         let rows = HelpContent.topic(.files).sections.flatMap(\.rows)
         #expect(
             rows.contains { $0.label == "Tag keys" && $0.description.contains("Settings → Shortcuts → Tags has five") })
         #expect(rows.contains { $0.label == "Tag keys" && $0.description.contains("on the same row after Viewer") })
+    }
+}
+
+struct TagKeyDefaultsTests {
+    private let red = TagKeyTag(name: "Red", color: 6)
+    private let picks = TagKeyTag(name: "Picks", color: 2)
+
+    // A slot never chosen nor cleared puts on Finder's color in its place: Red, Orange, Yellow, Green, Blue.
+    @Test func neverChosenSlotsPutOnFindersFirstFiveColors() {
+        let tags = TagKeys.inUse(chosen: [:], cleared: [])
+        #expect(TagKeys.slotCommands.map { tags[$0.rawValue]?.name } == ["Red", "Orange", "Yellow", "Green", "Blue"])
+        #expect(TagKeys.slotCommands.map { tags[$0.rawValue]?.color } == [6, 7, 5, 2, 4])
+        // The app's preferences at first.
+        #expect(AppPreferences.defaults().tagKeysInUse == tags)
+    }
+
+    // A slot chosen keeps its tag; one set to None stays empty; the others keep their defaults.
+    @Test func aChoiceOrNoneIsKeptAndTheRestKeepTheirDefaults() {
+        let tags = TagKeys.inUse(chosen: ["tagKey2": picks], cleared: ["tagKey3"])
+        #expect(tags["tagKey1"] == red)
+        #expect(tags["tagKey2"] == picks)
+        #expect(tags["tagKey3"] == nil)
+        #expect(tags["tagKey4"]?.name == "Green" && tags["tagKey5"]?.name == "Blue")
+    }
+
+    // What Settings saves gives back the same tags, a slot emptied there saved as None.
+    @Test func whatSettingsSavesGivesTheSameTagsBack() {
+        var tags = TagKeys.inUse(chosen: [:], cleared: [])
+        tags["tagKey1"] = picks
+        tags["tagKey4"] = nil
+        let saved = TagKeys.saved(tags)
+        #expect(saved.cleared == ["tagKey4"])
+        #expect(TagKeys.inUse(chosen: saved.chosen, cleared: saved.cleared) == tags)
+    }
+
+    // The slots saved as None, read: known slots only, once each, in their order.
+    @Test func theClearedSlotsAreReadAsTheAppUsesThem() {
+        let node = JSONNode.array([.string("tagKey3"), .string("tagKey9"), .string("tagKey1"), .string("tagKey3")])
+        #expect(TagKeys.sanitizeCleared(node) == ["tagKey1", "tagKey3"])
+        #expect(TagKeys.sanitizeCleared(.string("tagKey1")).isEmpty)
+        #expect(TagKeys.sanitizeCleared(nil).isEmpty)
     }
 }

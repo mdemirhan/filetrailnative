@@ -12,7 +12,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         defaultTextEditor,
         openWithApplications
     case diskImageOpensIn, returnKeyAction, previewsReturnKeyAction, doubleClickAction, previewsDoubleClickAction,
-        shortcutOverrides, tagKeys, selectNextAfterTagKey, openItemLimit,
+        shortcutOverrides, tagKeys, tagKeysCleared, selectNextAfterTagKey, openItemLimit,
         includeHidden, searchPatternMode
     case searchMatchScope, searchRecursive, searchSkipGitFolders, searchResultsSortBy
     case searchResultsSortDirection, searchGroupBy, searchGroupReversed, treeWidth, inspectorWidth
@@ -83,6 +83,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .previewsDoubleClickAction: .of(\.previewsDoubleClickAction)
         case .shortcutOverrides: .of(\.shortcutOverrides)
         case .tagKeys: .of(\.tagKeys)
+        case .tagKeysCleared: .of(\.tagKeysCleared)
         case .selectNextAfterTagKey: .of(\.selectNextAfterTagKey)
         case .openItemLimit: .of(\.openItemLimit)
         case .includeHidden: .of(\.includeHidden)

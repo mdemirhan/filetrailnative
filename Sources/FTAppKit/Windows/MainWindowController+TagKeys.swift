@@ -14,7 +14,7 @@ extension MainWindowController {
     @discardableResult
     func pressTagKey(_ command: ShortcutCommandID) -> Bool {
         guard TagKeys.slot(of: command) != nil else { return false }
-        guard let saved = TagKeys.tag(of: command, in: preferences.tagKeys) else {
+        guard let saved = TagKeys.tag(of: command, in: preferences.tagKeysInUse) else {
             NSSound.beep()
             return true
         }
