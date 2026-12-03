@@ -115,6 +115,8 @@ final class ExplorerTabWindow: NSWindow {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         // Save File's key saves the file with edits the active pane shows.
         if explorerTab?.saveViewerKey(event) == true { return true }
+        // Esc in the find bar over a viewer's source closes the bar only.
+        if explorerTab?.viewerFindEscape(event) == true { return true }
         if explorerTab?.textFieldKeepsKey(event) == true, let field = firstResponder {
             field.keyDown(with: event)
             return true

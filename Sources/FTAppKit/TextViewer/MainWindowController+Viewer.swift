@@ -947,6 +947,13 @@ extension MainWindowController {
         return true
     }
 
+    /// Esc with the keyboard in the find bar over a viewer's source: the bar closes, and the viewer stays in Edit, or
+    /// open in Read (`TextViewerController.closeTextFindOnEscape`).
+    func viewerFindEscape(_ event: NSEvent) -> Bool {
+        guard !isDialogOpen else { return false }
+        return panes.contains { $0.viewer?.closeTextFindOnEscape(event) == true }
+    }
+
     /// ⌘F from the menu while the viewer's text has the keyboard: the find bar over the text.
     func findInViewer() -> Bool {
         guard let viewer = commandViewer, viewer.findTakesKeyboard else { return false }

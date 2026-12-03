@@ -485,6 +485,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Esc in Edit goes to Read and Return in Read goes to Edit, for that file only;
     Esc in Read closes the viewer, in place and beside the list alike, and the pane shows its folder again.
     Replaced a different Esc beside the list, which confused.
+    With the keyboard in a find bar, Esc closes the bar only and gives the keyboard back to the text, in Edit and in Read; the next Esc is the viewer's (the owner, 2026-12-04: Esc in the source's find bar had gone on to leave Edit too).
+    With the bar open and the keyboard back in the text, Esc is the viewer's, as in TextEdit.
   - **A PDF, a Word document, a presentation or a spreadsheet takes the keyboard and the page keys** (2026-11-23, as the owner asked).
     A PDF is drawn by the viewer with PDFKit, as Preview draws one, so it can zoom and step its pages;
     one locked with a password stays Quick Look's, which asks for it.

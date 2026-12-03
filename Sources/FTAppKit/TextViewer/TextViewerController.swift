@@ -652,9 +652,34 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return false
     }
 
-    /// Esc. In Edit it goes to Read, keeping the keyboard. In Read it closes the viewer, in place and beside the list:
-    /// the pane shows its folder again.
+    /// Esc with the keyboard in the find bar over the source, in Read or Edit: the bar closes and the keyboard goes back
+    /// to the text, and that is all; the next Esc is the viewer's. The window takes it before the bar, the text or the
+    /// viewer can make more of it (`ExplorerTabWindow.performKeyEquivalent`). False for any other key, and with the
+    /// keyboard elsewhere.
+    func closeTextFindOnEscape(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
+        guard event.type == .keyDown, flags.isEmpty, event.charactersIgnoringModifiers == "\u{1B}" else {
+            return false
+        }
+        return closeTextFind()
+    }
+
+    /// The find bar over the source closed, if the keyboard is in it, and the keyboard back in the text.
+    private func closeTextFind() -> Bool {
+        guard scrollView.isFindBarVisible, let bar = scrollView.findBarView,
+            let responder = view.window?.firstResponder as? NSView, responder.isDescendant(of: bar)
+        else { return false }
+        let item = NSMenuItem()
+        item.tag = Int(NSTextFinder.Action.hideFindInterface.rawValue)
+        textView.performTextFinderAction(item)
+        view.window?.makeFirstResponder(textView)
+        return true
+    }
+
+    /// Esc. With the keyboard in the source's find bar it closes the bar only. In Edit it goes to Read, keeping the
+    /// keyboard. In Read it closes the viewer, in place and beside the list: the pane shows its folder again.
     private func cancel() -> Bool {
+        if closeTextFind() { return true }
         if pictures.isComparing {
             endCompare()
         } else if isEditing {

@@ -773,6 +773,61 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { widths() == [20, 40] }, "\(widths())")
         }
 
+        // Esc in the source's find bar closes the bar and nothing else: Edit stays, and in Read the viewer stays open.
+        // The window takes it before the bar, the text or the viewer could make more of it.
+        @Test func escInTheSourcesFindBarClosesOnlyTheBar() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            select(real(harness, "a.swift"), in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.isText })
+            tab.focusPane(pane)
+            let window = try #require(tab.window)
+            let escape = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, characters: "\u{1B}",
+                    charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53))
+            func findHasKeyboard() -> Bool {
+                guard let bar = viewer.scrollView.findBarView else { return false }
+                return (window.firstResponder as? NSView)?.isDescendant(of: bar) == true
+            }
+
+            viewer.setEditing(true)
+            viewer.showFind()
+            #expect(viewer.scrollView.isFindBarVisible)
+            #expect(findHasKeyboard())
+            (window.firstResponder as? NSTextView)?.insertText(
+                "a", replacementRange: NSRange(location: NSNotFound, length: 0))
+            #expect(window.performKeyEquivalent(with: escape))
+            #expect(!viewer.scrollView.isFindBarVisible)
+            #expect(viewer.isEditing)
+            #expect(window.firstResponder === viewer.textView)
+            // The next Esc is the viewer's again: Read.
+            #expect(!window.performKeyEquivalent(with: escape))
+            viewer.textView.cancelOperation(nil)
+            #expect(!viewer.isEditing)
+
+            // In Read the viewer stays open.
+            viewer.showFind()
+            #expect(findHasKeyboard())
+            #expect(window.performKeyEquivalent(with: escape))
+            #expect(!viewer.scrollView.isFindBarVisible)
+            #expect(pane.viewer === viewer)
+            #expect(window.firstResponder === viewer.textView)
+
+            // With the bar open and the keyboard back in the text, Esc is the viewer's: Edit goes to Read.
+            viewer.setEditing(true)
+            viewer.showFind()
+            window.makeFirstResponder(viewer.textView)
+            #expect(!window.performKeyEquivalent(with: escape))
+            viewer.textView.cancelOperation(nil)
+            #expect(!viewer.isEditing)
+        }
+
         @Test func escClosesAFileInPlaceThatIsNotTextAndTabGoesOnBesideTheList() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
