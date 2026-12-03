@@ -50,6 +50,28 @@ public struct ImageMetadata: Equatable, Sendable {
 
     public var fieldCount: Int { groups.reduce(0) { $0 + $1.fields.count } }
 
+    /// The fields `query` finds, in their groups and their order, a group with none found left out: every word of
+    /// `query` (split at white space) is in the field's name, its ImageIO name, its value or its group's name, case and
+    /// accents aside. A query of no words finds every field.
+    public func matching(_ query: String) -> ImageMetadata {
+        let words = query.split(whereSeparator: \.isWhitespace).map { Self.folded(String($0)) }
+        guard !words.isEmpty else { return self }
+        return ImageMetadata(
+            groups: groups.compactMap { group in
+                let groupName = Self.folded(group.name)
+                let fields = group.fields.filter { field in
+                    let text = [groupName, Self.folded(field.name), Self.folded(field.key), Self.folded(field.value)]
+                    return words.allSatisfy { word in text.contains { $0.contains(word) } }
+                }
+                return fields.isEmpty ? nil : Group(name: group.name, fields: fields)
+            })
+    }
+
+    /// A text as a filter compares it: case and accents aside, the same in every language.
+    private static func folded(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+    }
+
     /// The groups of `properties`, ImageIO's dictionary of a picture's properties: the plain values first, as Image,
     /// then EXIF, EXIF Aux, TIFF, GPS, IPTC and DNG, then any other A to Z. A maker's own notes (`{MakerCanon}`) are
     /// left out: their fields are the maker's and mostly numbers no one can read.

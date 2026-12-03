@@ -179,6 +179,49 @@ import Testing
         view.table.deselectAll(nil)
         #expect(!view.copySelection())
     }
+
+    // The filter narrows the table to the fields its words find, under their groups, the popover keeping its size;
+    // nothing found says so; a group's Copy copies what it shows.
+    @Test func theFilterNarrowsTheFields() throws {
+        let view = ImageMetadataView(title: "a.jpg", metadata: Self.metadata)
+        let size = view.frame.size
+        #expect(!view.filter.isHidden && view.filter.placeholderString == "Filter Fields")
+        view.filter.stringValue = "number"
+        view.applyFilter()
+        #expect(view.lines == [.group(0), .field(group: 0, field: 0)])
+        #expect(view.table.numberOfRows == 2)
+        func text(_ column: Int, _ row: Int) -> String? {
+            (view.tableView(view.table, viewFor: view.table.tableColumns[column], row: row) as? NSTableCellView)?
+                .textField?.stringValue
+        }
+        #expect(text(0, 1) == "F-Number")
+        #expect(view.copyText(rows: IndexSet(integer: 0))! == ("F-Number: f/8", "EXIF"))
+        #expect(view.frame.size == size)
+        #expect(!view.scroll.isHidden && view.noMatch.isHidden)
+
+        view.filter.stringValue = "nothing like this"
+        view.applyFilter()
+        #expect(view.lines.isEmpty && view.scroll.isHidden && !view.noMatch.isHidden)
+        #expect(view.noMatch.stringValue == "No Fields Match")
+        #expect(view.copyText(rows: IndexSet(integer: 0)) == nil)
+    }
+
+    // Esc empties the filter first, every field back; ↓ in the filter goes to the first field, selected.
+    @Test func escapeEmptiesTheFilterAndDownGoesToTheFields() throws {
+        let view = ImageMetadataView(title: "a.jpg", metadata: Self.metadata)
+        view.filter.stringValue = "model"
+        view.applyFilter()
+        #expect(view.lines.count == 2)
+        view.cancelOperation(nil)
+        #expect(view.filter.stringValue.isEmpty && view.lines.count == 5)
+        let window = NSWindow(contentRect: view.frame, styleMask: [], backing: .buffered, defer: true)
+        window.contentView = view
+        #expect(view.control(view.filter, textView: NSTextView(), doCommandBy: #selector(NSResponder.moveDown(_:))))
+        #expect(window.firstResponder === view.table)
+        #expect(view.table.selectedRowIndexes == IndexSet(integer: 1))
+        // Nothing read: no filter.
+        #expect(ImageMetadataView(title: "a.jpg", metadata: nil).filter.isHidden)
+    }
 }
 
 extension ExplorerWindowlessTests {

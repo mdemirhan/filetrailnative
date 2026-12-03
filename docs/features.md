@@ -320,7 +320,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
   finished rows stay dimmed in place while the popover is open so *Stop* never shifts under your pointer.
 - **The Info panel (`⌘I`)**: docked in the window or popped out as a floating window following the frontmost File Trail window, with foldable sections that remember their state.
   Shows kind, exact bytes and on-disk size, location (with a one-click path copy button), tags, dates, permissions, download origin, and format-specific details:
-  - **Photos**: dimensions, color profile, camera, lens, focal length (and 35 mm equivalent), exposure, compensation, mode, metering, white balance, flash, date taken, location, embedded RAW preview details, plus **All Metadata…** listing every EXIF, TIFF, GPS, and IPTC field with per-row Copy.
+  - **Photos**: dimensions, color profile, camera, lens, focal length (and 35 mm equivalent), exposure, compensation, mode, metering, white balance, flash, date taken, location, embedded RAW preview details, plus **All Metadata…** listing every EXIF, TIFF, GPS, and IPTC field with per-row Copy and a filter that finds a field by its name or value.
   - **Other files**: movie length, PDF page count, app version and code-signing identity, disk format, disk image format/file system/capacity/encryption without mounting, and alias or symlink targets.
   - **Multi-item selection**: summarized cleanly on one line per section.
   - **Copy anything**: every value stays on one line, reveals in full on hover, and copies whole via right-click Copy (exact byte counts, full download URLs).

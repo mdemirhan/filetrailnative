@@ -4,8 +4,9 @@ import AppKit
 import FTFileSystem
 import FTFoundation
 
-/// The popover of a picture's every field. A right-click copies a field's value, or a whole group's fields; ⌘C copies
-/// the fields selected. Esc, or a click outside, closes it.
+/// The popover of a picture's every field. A filter at its top narrows them to those its words find; a right-click
+/// copies a field's value, or a whole group's fields; ⌘C copies the fields selected. Esc empties the filter, then
+/// closes it, as does a click outside.
 @MainActor
 final class ImageMetadataPopover: NSObject, NSPopoverDelegate {
     /// The one shown: opening another closes it.
@@ -41,7 +42,8 @@ final class ImageMetadataPopover: NSObject, NSPopoverDelegate {
         guard anchor.window?.isVisible == true else { return }
         Self.shown = self
         popover.show(relativeTo: rect, of: anchor, preferredEdge: .minX)
-        view.window?.makeFirstResponder(view.table)
+        // The filter has the keyboard, to type a field's name at once; the table where there is nothing to filter.
+        view.window?.makeFirstResponder(view.filter.isHidden ? view.table : view.filter)
     }
 
     func close() {
@@ -67,9 +69,10 @@ final class ImageMetadataPopover: NSObject, NSPopoverDelegate {
     }
 }
 
-/// The popover's content: the picture's name, how many fields it has, and the fields under their groups' names.
+/// The popover's content: the picture's name, how many fields it has, the filter, and the fields it finds under their
+/// groups' names.
 @MainActor
-final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegate {
+final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
     weak var owner: ImageMetadataPopover?
     let title: NSTextField
     let subtitle = NSTextField(labelWithString: "")
@@ -77,7 +80,13 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
     let table = MetadataTableView()
     /// Said where nothing could be read.
     let empty = NSTextField(wrappingLabelWithString: "No metadata could be read from this picture.")
+    /// Narrows the fields to those its words find (`ImageMetadata.matching`); hidden where nothing could be read.
+    let filter = NSSearchField()
+    /// Said in the table's place where the filter finds no field.
+    let noMatch = NSTextField(labelWithString: "No Fields Match")
     let metadata: ImageMetadata?
+    /// The fields the table shows: those the filter finds, all of them while it is empty.
+    private(set) var shown: ImageMetadata?
     /// What the right-click Copy and ⌘C put on the clipboard: the text, and what it is.
     var onCopy: @MainActor (String, String) -> Void = { _, _ in }
 
@@ -95,6 +104,8 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
     static let rowHeight: CGFloat = 20
     /// The table's height at most: past it, it scrolls.
     static let tableLimit: CGFloat = 440
+    /// The filter's height and the room under it.
+    static let filterRow: CGFloat = 22 + 8
 
     init(title text: String, metadata: ImageMetadata?) {
         title = NSTextField(labelWithString: text)
@@ -113,10 +124,23 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
         empty.textColor = .secondaryLabelColor
         empty.alignment = .center
         empty.setAccessibilityIdentifier("metadataPopover.empty")
-        for (index, group) in (metadata?.groups ?? []).enumerated() {
-            lines.append(.group(index))
-            lines += group.fields.indices.map { .field(group: index, field: $0) }
-        }
+        filter.placeholderString = "Filter Fields"
+        filter.controlSize = .small
+        filter.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        filter.sendsSearchStringImmediately = true
+        filter.sendsWholeSearchString = false
+        filter.delegate = self
+        // Its ✕ empties it by an action, not by typing.
+        filter.target = self
+        filter.action = #selector(filterChanged)
+        filter.setAccessibilityIdentifier("metadataPopover.filter")
+        noMatch.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        noMatch.textColor = .secondaryLabelColor
+        noMatch.alignment = .center
+        noMatch.isHidden = true
+        noMatch.setAccessibilityIdentifier("metadataPopover.noMatch")
+        shown = metadata
+        lines = Self.lines(of: metadata)
         let count = metadata?.fieldCount ?? 0
         subtitle.stringValue = count == 0 ? "" : "\(FormatLocale.count(count)) \(count == 1 ? "field" : "fields")"
 
@@ -143,11 +167,67 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
-        for view in [title, subtitle, scroll, empty] as [NSView] { addSubview(view) }
+        for view in [title, subtitle, filter, scroll, empty, noMatch] as [NSView] { addSubview(view) }
         scroll.isHidden = lines.isEmpty
         empty.isHidden = !lines.isEmpty
+        filter.isHidden = lines.isEmpty
         table.reloadData()
+        // Sized once, by every field: the filter narrows the list in a popover that keeps its size, so nothing under
+        // the pointer moves while typing.
         frame = NSRect(x: 0, y: 0, width: Self.width, height: Self.height(lines: lines.count))
+    }
+
+    /// A group's name, then its fields, for each group of `metadata`.
+    private static func lines(of metadata: ImageMetadata?) -> [Line] {
+        var lines: [Line] = []
+        for (index, group) in (metadata?.groups ?? []).enumerated() {
+            lines.append(.group(index))
+            lines += group.fields.indices.map { .field(group: index, field: $0) }
+        }
+        return lines
+    }
+
+    // MARK: The filter
+
+    /// The filter's words now: the table shows the fields they find, from its top, nothing selected.
+    func applyFilter() {
+        guard let metadata else { return }
+        let query = filter.stringValue
+        shown = metadata.matching(query)
+        lines = Self.lines(of: shown)
+        table.deselectAll(nil)
+        table.reloadData()
+        table.scrollRowToVisible(0)
+        let found = !lines.isEmpty
+        scroll.isHidden = !found
+        noMatch.isHidden = found
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        applyFilter()
+    }
+
+    @objc private func filterChanged() {
+        applyFilter()
+    }
+
+    /// Esc in the filter empties it, then closes the popover; ↓ goes into the fields, the first one selected.
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        switch selector {
+        case #selector(NSResponder.cancelOperation(_:)):
+            cancelOperation(nil)
+            return true
+        case #selector(NSResponder.moveDown(_:)):
+            guard let first = lines.firstIndex(where: { if case .field = $0 { true } else { false } }) else {
+                return true
+            }
+            window?.makeFirstResponder(table)
+            table.selectRowIndexes(IndexSet(integer: first), byExtendingSelection: false)
+            table.scrollRowToVisible(first)
+            return true
+        default:
+            return false
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -157,7 +237,7 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
     /// The title and the count, then the table at the height of its lines, up to `tableLimit`; the note alone where
     /// there are none.
     static func height(lines: Int) -> CGFloat {
-        let table = lines == 0 ? 34 : min(tableLimit, CGFloat(lines) * rowHeight)
+        let table = lines == 0 ? 34 : min(tableLimit, CGFloat(lines) * rowHeight) + filterRow
         return inset + 18 + 16 + 10 + table + inset
     }
 
@@ -167,13 +247,24 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
         let width = bounds.width - 2 * inset
         title.frame = NSRect(x: inset, y: inset, width: width, height: 18)
         subtitle.frame = NSRect(x: inset, y: inset + 18, width: width, height: 16)
-        let top = inset + 18 + 16 + 10
+        var top = inset + 18 + 16 + 10
+        if !filter.isHidden {
+            filter.frame = NSRect(x: inset, y: top, width: width, height: 22)
+            top += Self.filterRow
+        }
         let rest = NSRect(x: inset, y: top, width: width, height: max(0, bounds.height - top - inset))
         scroll.frame = rest
         empty.frame = rest
+        noMatch.frame = NSRect(x: inset, y: top + 12, width: width, height: 16)
     }
 
+    /// Esc: a filter with words is emptied, all the fields back; an empty one closes the popover.
     override func cancelOperation(_ sender: Any?) {
+        guard filter.stringValue.isEmpty else {
+            filter.stringValue = ""
+            applyFilter()
+            return
+        }
         owner?.closeByKey()
     }
 
@@ -191,7 +282,7 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        guard let metadata else { return nil }
+        guard let metadata = shown, lines.indices.contains(row) else { return nil }
         switch lines[row] {
         case .group(let index):
             let cell = Self.cell(metadata.groups[index].name, in: tableView, id: "group")
@@ -248,9 +339,9 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
     // MARK: Copy
 
     /// What a Copy of the lines at `rows` copies: one field's value; a group's fields, or several fields, a
-    /// "Name: value" line each. And what it is, for a notice.
+    /// "Name: value" line each; of the fields the filter shows. And what it is, for a notice.
     func copyText(rows: IndexSet) -> (text: String, what: String)? {
-        guard let metadata else { return nil }
+        guard let metadata = shown else { return nil }
         let picked = rows.filter { lines.indices.contains($0) }.map { lines[$0] }
         if picked.count == 1, case .group(let index) = picked[0] {
             let group = metadata.groups[index]
