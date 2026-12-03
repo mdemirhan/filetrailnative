@@ -155,6 +155,10 @@ final class SettingsPageView: NSView {
             behavior, "Calculate folder sizes automatically",
             "In the Info panel, for your home folder and any folder in it, and for apps anywhere.",
             \.autoCalculateFolderSizes)
+        toggle(
+            behavior, "Show available space in every folder",
+            "Otherwise the status bar shows how much room is left on a disk at its top folder and when it is selected.",
+            \.showAvailableSpace)
         popup(
             behavior, "Use more memory, disk and processor for speed",
             "More makes pictures further ahead in the viewer and renders camera RAWs ahead, keeps more previews in "

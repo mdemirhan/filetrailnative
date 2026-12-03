@@ -22,8 +22,12 @@ struct PreferenceAreas: OptionSet, Sendable {
     /// How the views draw previews: the kinds of file whose previews the Icons view shows, what is behind the Previews
     /// view's pictures, and what its previews may keep and how far ahead they are read.
     static let previews = PreferenceAreas(rawValue: 1 << 5)
+    /// What the panes' status bars say: the room left on the disk.
+    static let statusBar = PreferenceAreas(rawValue: 1 << 6)
 
-    static let all: PreferenceAreas = [.sidebar, .columns, .notifications, .clipboardMarks, .commands, .previews]
+    static let all: PreferenceAreas = [
+        .sidebar, .columns, .notifications, .clipboardMarks, .commands, .previews, .statusBar,
+    ]
 
     /// What of a tab is done again for `change`. The tab of the window that made the change goes by every key it set,
     /// also one set to the value it had, as what it changed of its own (a pane's sizes) may show only now, and its
@@ -69,6 +73,9 @@ extension PreferenceKey {
         case .iconPreviewKindsOff:
             // Nothing of the toolbar or the menus reads it.
             .previews
+        case .showAvailableSpace:
+            // Settings shows it.
+            [.statusBar, .commands]
         case .theme, .accent, .viewMode, .searchViewMode, .sortBy, .sortDirection, .foldersFirst,
             .autoCalculateFolderSizes, .folderTreeOpen, .propertiesOpen, .infoPanelPoppedOut,
             .infoPanelPopOutShown, .infoFoldedSections, .topToolbarItems,

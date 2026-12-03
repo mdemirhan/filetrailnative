@@ -1495,6 +1495,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         content.tagKeyLabels = { [weak self] in self.map { TagKeyLabel.labels($0.preferences) } ?? [:] }
         content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
         content.memoryForSpeed = preferences.memoryForSpeed
+        content.showsAvailableSpace = preferences.showAvailableSpace
         // The list that has the keyboard is the one acted on: after a right-click in the other pane, which gives it
         // the keyboard without making it the active one, Return opens or renames what is selected there.
         content.onReturn = { [weak self, weak pane] in
@@ -2159,6 +2160,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 pane.content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
                 pane.content.memoryForSpeed = preferences.memoryForSpeed
             }
+        }
+        if areas.contains(.statusBar) {
+            for pane in panes { pane.content.showsAvailableSpace = preferences.showAvailableSpace }
         }
         if areas.contains(.commands) {
             viewerSettingsChanged()

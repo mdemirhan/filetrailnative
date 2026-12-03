@@ -85,6 +85,7 @@
           "markClipboardItems": true,
           "iconPreviewKindsOff": [],
           "autoCalculateFolderSizes": true,
+          "showAvailableSpace": false,
           "folderTreeOpen": true,
           "propertiesOpen": false,
           "infoPanelPoppedOut": false,
@@ -344,6 +345,7 @@
           "markClipboardItems": true,
           "iconPreviewKindsOff": [],
           "autoCalculateFolderSizes": true,
+          "showAvailableSpace": false,
           "folderTreeOpen": true,
           "propertiesOpen": false,
           "infoPanelPoppedOut": false,
@@ -6407,6 +6409,18 @@
           }
         ]
       }
+    },
+    {
+      "name": "315: available space in every folder is kept",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"showAvailableSpace\":true}}"},
+      "changes": {"preferences": {"showAvailableSpace": true}}
+    },
+    {
+      "name": "316: available space that isn't true or false is off",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"showAvailableSpace\":\"yes\"}}"},
+      "changes": {}
     }
   ]
 }

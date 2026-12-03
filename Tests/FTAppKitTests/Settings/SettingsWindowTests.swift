@@ -104,10 +104,10 @@ import Testing
         // A title row of 22, then the card; rows at least 40, 12 in from its sides.
         #expect(behavior.card.frame.minY == 22)
         let rows = behavior.card.rows.compactMap { $0 as? SettingsRowView }
-        #expect(rows.count == 5)
+        #expect(rows.count == 6)
         #expect(rows.allSatisfy { $0.frame.height >= 40 && $0.frame.minX == 12 })
         // No line under the last row of a group, whichever row that is.
-        #expect(rows.map(\.drawsSeparator) == [true, true, true, true, false])
+        #expect(rows.map(\.drawsSeparator) == [true, true, true, true, true, false])
     }
 
     // MARK: General
@@ -123,7 +123,7 @@ import Testing
             titles == [
                 "Theme", "Accent color", "Reopen the last folder and tabs", "Show notifications",
                 "Mark copied and cut items", "Calculate folder sizes automatically",
-                "Use more memory, disk and processor for speed",
+                "Show available space in every folder", "Use more memory, disk and processor for speed",
             ])
         Kit.click(options[2])
         #expect(recorder.saved["theme"] == .string("dark"))
@@ -263,15 +263,17 @@ import Testing
         #expect(
             switches.map { $0.accessibilityLabel() ?? "" } == [
                 "Reopen the last folder and tabs", "Show notifications", "Mark copied and cut items",
-                "Calculate folder sizes automatically",
+                "Calculate folder sizes automatically", "Show available space in every folder",
             ])
-        #expect(switches.allSatisfy { $0.isOn })
+        // On at first but the room left on the disk in every folder, which Finder too shows only when asked.
+        #expect(switches.map(\.isOn) == [true, true, true, true, false])
         #expect(switches.allSatisfy { $0.frame.size == SettingsMetrics.switchSize })
         for control in switches { Kit.click(control) }
         #expect(
             recorder.saved == [
                 "restoreSessionOnStartup": .bool(false), "notificationsEnabled": .bool(false),
                 "markClipboardItems": .bool(false), "autoCalculateFolderSizes": .bool(false),
+                "showAvailableSpace": .bool(true),
             ])
         // No duration to set for notifications.
         let notifications = try Kit.row("Show notifications", in: controller)

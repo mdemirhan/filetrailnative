@@ -408,6 +408,7 @@ public enum PreferencesSanitizer {
             markClipboardItems: bool(record, "markClipboardItems", defaults.markClipboardItems),
             iconPreviewKindsOff: choices(record["iconPreviewKindsOff"], defaults.iconPreviewKindsOff),
             autoCalculateFolderSizes: bool(record, "autoCalculateFolderSizes", defaults.autoCalculateFolderSizes),
+            showAvailableSpace: bool(record, "showAvailableSpace", defaults.showAvailableSpace),
             folderTreeOpen: bool(record, "folderTreeOpen", defaults.folderTreeOpen),
             propertiesOpen: bool(record, "propertiesOpen", defaults.propertiesOpen),
             infoPanelPoppedOut: bool(record, "infoPanelPoppedOut", defaults.infoPanelPoppedOut),

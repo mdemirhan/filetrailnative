@@ -324,6 +324,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         for observer in windowObservers { NotificationCenter.default.removeObserver(observer) }
         if let dayObserver { NotificationCenter.default.removeObserver(dayObserver) }
         loading?.timer?.cancel()
+        AvailableSpace.shared.watch(self, path: nil) {}
     }
 
     // MARK: View
@@ -551,6 +552,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             tags.startOver()
         } else {
             tags.markChanged(changedPaths)
+            // What the folder holds changed, and with it maybe the room on its disk.
+            AvailableSpace.shared.folderReadAgain(path)
         }
         listedWhole = whole
         sidecars = found
@@ -2168,6 +2171,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         onPictureBackgroundChanged?()
     }
 
+    /// Settings → General ▸ Show available space in every folder, from the preferences: off, the status bar says the
+    /// room left on the disk only at a disk's top folder and for a disk selected.
+    var showsAvailableSpace = false {
+        didSet { if showsAvailableSpace != oldValue { updateStatus() } }
+    }
+
     /// Settings → General ▸ Use more memory, disk and processor for speed, from the preferences: how far ahead the
     /// Previews view reads (`PreviewThumbnails.memory` is the app's, which the budgets follow).
     var memoryForSpeed = MemoryForSpeed.standard {
@@ -2461,7 +2470,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// "240 items", "3 of 240 items" while the typed name or the bar's filters hide some, "2 of 240 selected", then
     /// what stands in the size's place: the size, Calculate size, or "Calculating…" with Stop.
     func updateStatus() {
-        let line: PathBarRowView.StatusLine
+        var line: PathBarRowView.StatusLine
         if let searchDisplay {
             line = .init(
                 text: StatusSummary.search(
@@ -2490,6 +2499,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                         ? "Calculate the Size of the Selected Folder" : "Calculate the Size of the Selected Folders")
             }
         }
+        let space = availableSpacePath
+        AvailableSpace.shared.watch(self, path: space) { [weak self] in self?.updateStatus() }
+        line.available = space.flatMap { AvailableSpace.shared.bytes(for: $0) }.map { "\(SizeText.size($0)) available" }
         shell.pathBarRow.statusLine = line
         // The status bar's options offer the choice of how sidecars show, sidecars or not, but over search results, as
         // the toolbar's view menu does.
@@ -2508,6 +2520,19 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             Paths.isTrashFolder(folderPath, homePath: loaders.homePath)
             && listed.contains { DiskPath($0.path).parent != folder }
         return listsOtherFolders ? nil : folderPath
+    }
+
+    /// Whose room left on the disk the status bar says: a disk that is the one item selected; else, with Show available
+    /// space in every folder, the folder on screen's, or without it only a disk's top folder with nothing selected.
+    /// None over search results, or in a Trash that also lists what is on other disks.
+    private var availableSpacePath: String? {
+        guard searchDisplay == nil else { return nil }
+        if selection.paths.count == 1, let one = selectedEntries.first, VolumePaths.isVolumeRootPath(one.path) {
+            return one.path
+        }
+        guard let folder = statusFolderPath else { return nil }
+        if showsAvailableSpace { return folder }
+        return selection.isEmpty && VolumePaths.isVolumeRootPath(folder) ? folder : nil
     }
 
     /// The selection's size: known once every item's is. Only the List reads the details of what is on screen: a

@@ -1428,7 +1428,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -2902,7 +2906,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -4019,7 +4027,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -5169,7 +5181,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -6282,7 +6298,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -7414,7 +7434,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -8536,7 +8560,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -9681,7 +9709,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -10835,7 +10867,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -11968,7 +12004,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -13137,7 +13177,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -14307,7 +14351,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -15451,7 +15499,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -16601,7 +16653,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
@@ -18087,7 +18143,11 @@
                 ["Results", "Search elsewhere"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["Information", "Info panel"]]}
+            {
+              "shortcuts": [],
+              "topic": "views",
+              "rows": [["Information", "Info panel"], ["Information", "Folder sizes"]]
+            }
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},

@@ -47,6 +47,9 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var iconPreviewKindsOff: [PreviewKind]
     /// With the Info panel open, the one folder selected in the home folder is measured by itself.
     public var autoCalculateFolderSizes: Bool
+    /// The room left on the disk in every folder's status bar; off, only at a disk's top folder and for a disk
+    /// selected (Settings → General).
+    public var showAvailableSpace: Bool
     /// The folder tree on the left (View > Hide Folder Tree).
     public var folderTreeOpen: Bool
     public var propertiesOpen: Bool
@@ -140,7 +143,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             previewSidecars: .defaults,
             notificationsEnabled: true,
             markClipboardItems: true, iconPreviewKindsOff: [],
-            autoCalculateFolderSizes: true, folderTreeOpen: true, propertiesOpen: false,
+            autoCalculateFolderSizes: true, showAvailableSpace: false, folderTreeOpen: true, propertiesOpen: false,
             infoPanelPoppedOut: false, infoPanelPopOutShown: false, infoFoldedSections: [.more],
             topToolbarItems: ToolbarItems.defaultTopItems, terminalApp: nil,
             defaultTextEditor: AppPreferenceLimits.defaultTextEditor, openWithApplications: [],

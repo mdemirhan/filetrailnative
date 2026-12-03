@@ -80,7 +80,11 @@ final class AppWriteOperations {
                         FolderSizeWrites.forget(changedPaths: changed, removedItems: removed)
                     },
                     writeStarting: { FolderSizeWrites.noteWriteStarting() },
-                    writeEnded: { FolderSizeWrites.noteWriteEnded() }),
+                    writeEnded: {
+                        FolderSizeWrites.noteWriteEnded()
+                        // A write changes the room on the disks it wrote to.
+                        AvailableSpace.shared.readAllAgain()
+                    }),
                 logError: { message, error in log(error.map { "\(message): \(errorMessage($0))" } ?? message) }))
         weakSelf = self
         // The Edit menu names what Undo and Redo would do (`undoHistory.onChange` → `setUndoHistory`).

@@ -24,7 +24,7 @@ struct PreferenceKeyTests {
                  "searchCompactListWidth": 360, "searchIconSize": 80, "searchPreviewSizes": {"grid": 240, "rows": 240},
                  "searchPreviewLook": {"caption": "details"}, "pictureBackground": "black",
                  "notificationsEnabled": false, "markClipboardItems": false, "iconPreviewKindsOff": ["text", "sourceCode"],
-                 "autoCalculateFolderSizes": false,
+                 "autoCalculateFolderSizes": false, "showAvailableSpace": true,
                  "folderTreeOpen": false, "propertiesOpen": true, "detailRowOpen": true,
                  "infoPanelPoppedOut": true, "infoPanelPopOutShown": true, "infoFoldedSections": ["dates", "more"],
                  "topToolbarItems": ["search", "back", "title"],
