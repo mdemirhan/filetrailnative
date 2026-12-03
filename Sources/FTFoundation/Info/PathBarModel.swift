@@ -6,7 +6,6 @@ public enum InfoMetrics {
     public static let pathRowPaddingInline = 10.0
     public static let pathRowGap = 8.0
     public static let statusMarginLeft = 12.0
-    public static let pathMinShare = 0.45
     public static let segmentHeight = 20.0
     public static let segmentPaddingInline = 6.0
     public static let segmentMaxWidth = 220.0
@@ -220,11 +219,14 @@ public enum PathBarModel {
     }
 
     /// The path bar's and the status text's widths in the row: the path bar takes what the status text leaves, but
-    /// at least 45%, and the status text shrinks to fit.
-    public static func rowLayout(contentWidth: Double, statusWidth: Double?) -> (path: Double, status: Double) {
+    /// at least `pathKeeps` (what the bar's give-way kept for it, so a status text that was let stay whole fits), and
+    /// the status text shrinks to fit.
+    public static func rowLayout(contentWidth: Double, statusWidth: Double?, pathKeeps: Double) -> (
+        path: Double, status: Double
+    ) {
         guard let statusWidth, statusWidth > 0 else { return (contentWidth, 0) }
         let spacing = InfoMetrics.pathRowGap + InfoMetrics.statusMarginLeft
-        let path = max(InfoMetrics.pathMinShare * contentWidth, contentWidth - spacing - statusWidth)
+        let path = max(min(pathKeeps, contentWidth), contentWidth - spacing - statusWidth)
         let status = max(0, min(statusWidth, contentWidth - path - spacing))
         return (path, status)
     }

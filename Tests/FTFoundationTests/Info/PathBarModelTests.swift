@@ -118,13 +118,16 @@ struct PathBarModelTests {
 
     @Test func statusKeepsAtLeastAShareForThePath() {
         // Room for both.
-        let roomy = PathBarModel.rowLayout(contentWidth: 800, statusWidth: 100)
+        let roomy = PathBarModel.rowLayout(contentWidth: 800, statusWidth: 100, pathKeeps: 160)
         #expect(roomy.path == 680 && roomy.status == 100)
-        // Too narrow: the path keeps 45% and the status gives way.
-        let tight = PathBarModel.rowLayout(contentWidth: 400, statusWidth: 300)
+        // Too narrow: the path keeps what it was given and the status gives way.
+        let tight = PathBarModel.rowLayout(contentWidth: 400, statusWidth: 300, pathKeeps: 180)
         #expect(tight.path == 180)
         #expect(tight.status == 200)
-        #expect(PathBarModel.rowLayout(contentWidth: 400, statusWidth: nil).path == 400)
+        // What fits beside what the path keeps fits whole.
+        let fits = PathBarModel.rowLayout(contentWidth: 500, statusWidth: 290, pathKeeps: 160)
+        #expect(fits.path == 190 && fits.status == 290)
+        #expect(PathBarModel.rowLayout(contentWidth: 400, statusWidth: nil, pathKeeps: 160).path == 400)
     }
 
     // MARK: Folder menu

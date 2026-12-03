@@ -64,6 +64,7 @@
     "status bar calculate size": {"swift": "statusBar.calculate", "labelled": true},
     "status bar refresh size": {"swift": "statusBar.refresh"},
     "status bar stop size": {"swift": "statusBar.stop"},
+    "status bar available": {"swift": "statusBar.available"},
     "folder view symbol": {"swift": "statusBar.folderView"},
     "folder view popover": {"swift": "folderViewPopover"},
     "folder view keep view": {"swift": "folderViewPopover.keep.view"},

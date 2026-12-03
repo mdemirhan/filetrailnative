@@ -324,7 +324,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         for observer in windowObservers { NotificationCenter.default.removeObserver(observer) }
         if let dayObserver { NotificationCenter.default.removeObserver(dayObserver) }
         loading?.timer?.cancel()
-        AvailableSpace.shared.watch(self, path: nil) {}
+        AvailableSpace.shared.unwatch(self)
     }
 
     // MARK: View
@@ -356,9 +356,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         shell.pathBarRow.onSizeSlide = { [weak self] value, done in self?.sizeSlid(to: value, save: done) }
         shell.pathBarRow.onPreviewLook = { [weak self] look in self?.previewLookChanged(look) }
         shell.pathBarRow.onSidecarMode = { [weak self] mode in self?.sidecarModeChanged(mode) }
-        shell.pathBarRow.onCalculateSize = { [weak self] in self?.measureStatusSize(.calculate) }
-        shell.pathBarRow.onRecalculateSize = { [weak self] in self?.measureStatusSize(.recalculate) }
-        shell.pathBarRow.onStopSize = { [weak self] in self?.measureStatusSize(.stop) }
+        shell.pathBarRow.onCalculateSize = { [weak self] in self?.askStatusSize(.calculate) }
+        shell.pathBarRow.onRecalculateSize = { [weak self] in self?.askStatusSize(.recalculate) }
+        shell.pathBarRow.onStopSize = { [weak self] in self?.askStatusSize(.stop) }
         // The date formatters take a few milliseconds to make: they are made off the main thread, before a row needs them.
         Task.detached(priority: .utility) {
             _ = DateText.shared
@@ -2476,7 +2476,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 text: StatusSummary.search(
                     isSearching: searchDisplay.isRunning, shown: entries.count, totalCount: listed.count,
                     selectedCount: selection.paths.count,
-                    selectionSize: selection.isEmpty ? nil : StatusSummary.selectionSize(selectionSize()),
+                    selectionSize: selection.isEmpty
+                        ? nil : StatusSummary.selectionSlot(selectionSize(), offersCalculate: false),
                     itemsRead: searchDisplay.itemsRead))
         } else {
             let text = StatusSummary.content(
@@ -2491,17 +2492,28 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 line = .init(text: text, size: size, calculateTooltip: "Calculate the Size of This Folder")
             } else {
                 let summary = selectionSize()
-                let size = StatusSummary.selectionSlot(
+                var size = StatusSummary.selectionSlot(
                     summary, offersCalculate: !summary.folderPaths.contains(where: VolumePaths.isVolumeRootPath))
+                // Why a selected folder couldn't be measured, which the selection's sum doesn't keep.
+                if case .calculate? = size {
+                    let failure = summary.folderPaths.lazy.compactMap { [folderSizes] path -> String? in
+                        if case .error(let message) = folderSizes.entry(path) { return message }
+                        return nil
+                    }.first
+                    size = .calculate(failure: failure)
+                }
                 line = .init(
                     text: text, size: size,
                     calculateTooltip: summary.folderPaths.count == 1
                         ? "Calculate the Size of the Selected Folder" : "Calculate the Size of the Selected Folders")
             }
         }
-        let space = availableSpacePath
-        AvailableSpace.shared.watch(self, path: space) { [weak self] in self?.updateStatus() }
-        line.available = space.flatMap { AvailableSpace.shared.bytes(for: $0) }.map { "\(SizeText.size($0)) available" }
+        if let space = availableSpacePath {
+            AvailableSpace.shared.watch(self, path: space) { [weak self] in self?.updateStatus() }
+            line.available = AvailableSpace.shared.bytes(for: space).map { "\(SizeText.size($0)) available" }
+        } else {
+            AvailableSpace.shared.unwatch(self)
+        }
         shell.pathBarRow.statusLine = line
         // The status bar's options offer the choice of how sidecars show, sidecars or not, but over search results, as
         // the toolbar's view menu does.
@@ -2553,21 +2565,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return summary
     }
 
-    enum StatusSizeAction { case calculate, recalculate, stop }
-
     /// What the status bar's size place asks of the folders it sums: the folder on screen with nothing selected, else
     /// the selected folders. Calculate size measures those not measured; the refresh button measures them all again.
-    func measureStatusSize(_ action: StatusSizeAction) {
+    func askStatusSize(_ ask: WindowFolderSizes.Ask) {
         let paths =
             selection.isEmpty
             ? statusFolderPath.map { [$0] } ?? [] : selectedEntries.filter(\.isFolderSizeEligible).map(\.path)
-        guard let first = paths.first else { return }
-        let one = paths.count == 1
-        switch action {
-        case .calculate: one ? folderSizes.calculate(first) : folderSizes.calculate(paths)
-        case .recalculate: one ? folderSizes.recalculate(first) : folderSizes.calculate(paths, recalculate: true)
-        case .stop: one ? folderSizes.cancel(first) : folderSizes.cancel(paths)
-        }
+        folderSizes.ask(ask, of: paths)
     }
 }
 

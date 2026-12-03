@@ -825,7 +825,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   The setting is the app's, one value everywhere, and off at first (the owner, 2026-12-03: the line kept short; Finder too shows it only with its status bar, which is off at first).
   None over search results, or in a Trash that lists other disks' items.
   It is the file system's count of free blocks (`statfs`, a few microseconds), not Finder's, which adds what macOS can clear (snapshots, caches) and takes a system service some 6 ms; the two read the same ("1.3 TB") but on a nearly full disk, and the free blocks are what a copy can count on.
-  It is read off the main thread, at most once at a time for a disk, and again when the folder on screen is read again (at most every 2 s), when a write of the app's ends and when the app comes to the front.
+  It is read off the main thread, at most once at a time for a folder shown, and again when a pane comes back to that folder, when a folder shown is read again (every folder shown, so two panes on one disk agree, at most every 2 s), when a write of the app's ends and when the app comes to the front.
   No timer reads it (the owner, 2026-12-03: "we dont need a minute by minute timer"), so a change made elsewhere shows at the next of those.
   In a narrow pane it is the first of the status text's details to give way.
   Replaced: the Info Row's "212 GB available" with nothing selected.

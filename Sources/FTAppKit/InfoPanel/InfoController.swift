@@ -779,37 +779,20 @@ final class InfoController {
 
     private func calculate(forced: Bool) {
         guard !isHolding else { return }
-        let targets = sizeTargets
-        let sizes = host.folderSizes
-        if targets.count == 1, let path = targets.first {
-            forced ? sizes.recalculate(path) : sizes.calculate(path)
-        } else if targets.count > 1 {
-            sizes.calculate(targets, recalculate: forced)
-        }
+        host.folderSizes.ask(forced ? .recalculate : .calculate, of: sizeTargets)
         update()
     }
 
     private func cancelCalculating() {
         guard !isHolding else { return }
-        let targets = sizeTargets
-        if targets.count == 1, let path = targets.first {
-            host.folderSizes.cancel(path)
-        } else {
-            host.folderSizes.cancel(targets)
-        }
+        host.folderSizes.ask(.stop, of: sizeTargets)
         update()
     }
 
     /// The Calculate Size command: what `calculateSizePaths` names, measured again, one folder or several. Unlike
     /// the menus' item it never opens the panel.
     func calculateSizeCommand() {
-        let sizes = host.folderSizes
-        let targets = host.calculateSizePaths
-        if targets.count == 1, let path = targets.first {
-            sizes.recalculate(path)
-        } else if targets.count > 1 {
-            sizes.calculate(targets, recalculate: true)
-        }
+        host.folderSizes.ask(.recalculate, of: host.calculateSizePaths)
         update()
     }
 

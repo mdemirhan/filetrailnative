@@ -8,14 +8,15 @@ import Testing
 @MainActor
 struct StatusBarGiveWayTests {
     /// A status bar of Preview Grid in a folder with sidecars, at `width`, laid out.
-    private func bar(width: Double) -> PathBarRowView {
+    private func bar(width: Double, available: String? = nil) -> PathBarRowView {
         let bar = PathBarRowView(frame: NSRect(x: 0, y: 0, width: width, height: 28))
         bar.path = "/Users/someone/Pictures/2026 Shoot"
         bar.showsSizeSlider = true
         bar.previewLook = PreviewLooks.defaults.grid
         bar.sidecarMode = .fold
         bar.sidecarsOffered = true
-        bar.statusLine = .init(text: "3 of 120 selected", size: .size(sizeBytes: 2_400_000, canRefresh: true))
+        bar.statusLine = .init(
+            text: "3 of 120 selected", size: .size(sizeBytes: 2_400_000, canRefresh: true), available: available)
         bar.layoutSubtreeIfNeeded()
         return bar
     }
@@ -26,6 +27,7 @@ struct StatusBarGiveWayTests {
         if !bar.sizeSlider.isHidden { parts.append("slider") }
         if !bar.status.isHidden, !bar.status.stringValue.isEmpty { parts.append(bar.status.stringValue) }
         if !bar.refreshButton.isHidden { parts.append("refresh") }
+        if !bar.availableField.isHidden { parts.append("available") }
         return parts
     }
 
@@ -56,6 +58,30 @@ struct StatusBarGiveWayTests {
         #expect(
             seen == [
                 all, ["slider", full, "refresh"], [full, "refresh"], ["3 of 120 selected"], [],
+            ])
+    }
+
+    // The room left on the disk goes first of the details, before the size and its refresh button; whatever shows is
+    // never cut short: the text the give-way let stay whole has its whole width.
+    @Test func theRoomLeftGoesFirstAndWhatShowsIsWhole() {
+        let full = "3 of 120 selected · 2.4 MB"
+        var seen: [[String]] = []
+        for width in stride(from: 1400.0, through: 120, by: -5) {
+            let bar = bar(width: width, available: "1.3 TB available")
+            let now = shown(bar)
+            if seen.last != now { seen.append(now) }
+            if !bar.status.isHidden, !bar.status.stringValue.isEmpty {
+                let text = textExtent(bar.status.stringValue, bar.status.font)
+                #expect(bar.status.frame.width >= text - 0.5, "\(width): \(bar.status.stringValue)")
+            }
+            if !bar.availableField.isHidden {
+                #expect(bar.availableField.frame.minX >= bar.refreshButton.frame.maxX, "\(width)")
+            }
+        }
+        #expect(
+            seen == [
+                ["options", "slider", full, "refresh", "available"], ["slider", full, "refresh", "available"],
+                [full, "refresh", "available"], [full, "refresh"], ["3 of 120 selected"], [],
             ])
     }
 
@@ -105,6 +131,7 @@ struct StatusBarGiveWayTests {
         #expect(asked == ["calculate", "focus", "recalculate", "focus"])
         // The bar's controls never take the keyboard.
         #expect(bar.stopButton.refusesFirstResponder && !bar.stopButton.acceptsFirstResponder)
+        #expect(!bar.calculateLink.acceptsFirstResponder && !bar.refreshButton.acceptsFirstResponder)
     }
 
     // A measurement shows, "Calculating…" with Stop, only once it has run a moment, so a quick one shows only its

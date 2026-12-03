@@ -599,6 +599,20 @@ final class WindowFolderSizes {
 
     private func activityChanged() { onRunsChanged() }
 
+    /// What a size control asks of the folders it describes: to measure those not measured, to measure them all
+    /// again, or to stop. One folder is one request, several one run (`calculate(_:recalculate:)`).
+    enum Ask { case calculate, recalculate, stop }
+
+    func ask(_ ask: Ask, of paths: [String]) {
+        guard let first = paths.first else { return }
+        let one = paths.count == 1
+        switch ask {
+        case .calculate: one ? calculate(first) : calculate(paths)
+        case .recalculate: one ? recalculate(first) : calculate(paths, recalculate: true)
+        case .stop: one ? cancel(first) : cancel(paths)
+        }
+    }
+
     /// Stop: polling stops, the jobs are told to cancel, the entry returns to idle and the sizes of folders inside
     /// that were already measured stay shown. A folder waiting its turn in a run leaves the run.
     func cancel(_ path: String) {

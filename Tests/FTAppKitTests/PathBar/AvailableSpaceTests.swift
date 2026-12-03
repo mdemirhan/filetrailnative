@@ -38,7 +38,8 @@ struct AvailableSpaceTests {
     }
 
     private func space(_ reads: Reads) -> AvailableSpace {
-        let space = AvailableSpace()
+        // The app coming to the front, which a test process does while its tests run, would read again.
+        let space = AvailableSpace(readsOnActivation: false)
         space.read = { reads.read($0) }
         return space
     }
@@ -53,7 +54,12 @@ struct AvailableSpaceTests {
         #expect(space.bytes(for: "/a") == nil)
         #expect(await waitUntil { told == 1 })
         #expect(space.bytes(for: "/a") == 42)
-        #expect(reads.paths == ["/a"])
+        #expect(reads.paths == ["/a"], "\(reads.paths)")
+        // The app's own reader reads again when the app comes to the front; a test's doesn't, as a test process comes
+        // to the front while its tests run. (No activation is posted here: every part of the app in the test process
+        // would hear it.)
+        #expect(!space.readsOnActivation)
+        #expect(AvailableSpace().readsOnActivation)
     }
 
     // A read that hasn't ended isn't started again: asked again meanwhile, the path is read once more after it, so a
@@ -65,57 +71,73 @@ struct AvailableSpaceTests {
         reads.hold()
         space.watch(owner, path: "/a") {}
         _ = space.bytes(for: "/a")
-        #expect(await waitUntil { reads.paths.count == 1 })
+        #expect(await waitUntil { reads.paths.count == 1 }, "\(reads.paths)")
         space.readAllAgain()
         space.readAllAgain()
-        #expect(reads.paths.count == 1)
+        #expect(reads.paths.count == 1, "\(reads.paths)")
         reads.release()
-        #expect(await waitUntil { reads.paths.count == 2 })
+        #expect(await waitUntil { reads.paths.count == 2 }, "\(reads.paths)")
         try? await Task.sleep(for: .milliseconds(100))
-        #expect(reads.paths == ["/a", "/a"])
+        #expect(reads.paths == ["/a", "/a"], "\(reads.paths)")
     }
 
-    // A folder read again reads its disk's room again, at most every `readAgainGap`; a folder no status bar shows,
-    // not at all. A new value tells the watcher; the same value doesn't.
-    @Test func aFolderReadAgainReadsItsRoomAfterTheGap() async {
+    // A folder a status bar shows, read again, reads the room of every path shown again (two panes on one disk agree),
+    // at most every `readAgainGap`; a folder no status bar shows, not at all. A new value tells the watcher; the same
+    // value doesn't.
+    @Test func aFolderReadAgainReadsEveryRoomShownAfterTheGap() async {
         let reads = Reads()
         let space = space(reads)
         space.readAgainGap = 0.3
-        let owner = NSObject()
+        let left = NSObject()
+        let right = NSObject()
         var told = 0
-        space.watch(owner, path: "/a") { told += 1 }
+        space.watch(left, path: "/a") { told += 1 }
+        space.watch(right, path: "/b") {}
         _ = space.bytes(for: "/a")
-        #expect(await waitUntil { told == 1 })
+        _ = space.bytes(for: "/b")
+        #expect(await waitUntil { told == 1 && reads.paths.count == 2 })
         space.folderReadAgain("/elsewhere")
         reads.bytes = 7
+        // The first reads at once; those within the gap (asked in the same turn, so no load on the Mac can let the
+        // gap pass between them) read once more after it, however often asked.
         space.folderReadAgain("/a")
         space.folderReadAgain("/a")
-        #expect(reads.paths == ["/a"])
-        #expect(await waitUntil { told == 2 })
-        #expect(reads.paths == ["/a", "/a"] && space.bytes(for: "/a") == 7)
-        space.readAllAgain()
-        #expect(await waitUntil { reads.paths.count == 3 })
-        try? await Task.sleep(for: .milliseconds(100))
-        #expect(told == 2)
+        space.folderReadAgain("/b")
+        #expect(await waitUntil { reads.paths.count == 6 }, "\(reads.paths)")
+        #expect(Set(reads.paths[2..<4]) == ["/a", "/b"] && Set(reads.paths[4..<6]) == ["/a", "/b"])
+        #expect(await waitUntil { told == 2 && space.bytes(for: "/a") == 7 && space.bytes(for: "/b") == 7 })
+        // Nothing more is asked: nothing more is read, and the same value again tells no one.
+        try? await Task.sleep(for: .milliseconds(400))
+        #expect(reads.paths.count == 6 && told == 2, "\(reads.paths)")
     }
 
     // A status bar that comes back to a path (another folder opened, then this one) reads it again, as what was read
-    // then may be old; one that shows nothing any more isn't told.
+    // then may be old; a path no status bar shows is let go of, and one that shows nothing any more isn't told.
     @Test func comingBackToAPathReadsItAgain() async {
         let reads = Reads()
         let space = space(reads)
         let owner = NSObject()
+        let other = NSObject()
         var told = 0
         space.watch(owner, path: "/a") { told += 1 }
+        space.watch(other, path: "/a") {}
         _ = space.bytes(for: "/a")
         #expect(await waitUntil { told == 1 })
         space.watch(owner, path: "/b") { told += 1 }
+        // Another status bar still shows /a: coming back reads it again (a new value, so its answer says so).
+        reads.bytes = 5
         space.watch(owner, path: "/a") { told += 1 }
-        #expect(await waitUntil { reads.paths == ["/a", "/a"] })
-        space.watch(owner, path: nil) {}
+        #expect(await waitUntil { reads.paths == ["/a", "/a"] && told == 2 }, "\(reads.paths)")
+        // Shown by none, /a is let go of: the next status bar to show it reads it afresh.
+        space.unwatch(other)
+        space.watch(owner, path: "/b") { told += 1 }
+        space.watch(owner, path: "/a") { told += 1 }
+        #expect(space.bytes(for: "/a") == nil)
+        #expect(await waitUntil { reads.paths == ["/a", "/a", "/a"] && told == 3 }, "\(reads.paths)")
+        space.unwatch(owner)
         reads.bytes = 9
         space.readAllAgain()
         try? await Task.sleep(for: .milliseconds(100))
-        #expect(reads.paths == ["/a", "/a"] && told == 1)
+        #expect(reads.paths.count == 3 && told == 3, "\(reads.paths)")
     }
 }

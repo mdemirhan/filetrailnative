@@ -600,11 +600,9 @@
             first(NSTableView.self, in: window.contentView) { !($0 is NSOutlineView) }
         }
 
+        /// The status text as the bar shows it, with Calculate size and the room left where they show.
         static func statusText(in window: NSWindow) -> String? {
-            first(NSTextField.self, in: window.contentView) {
-                $0.accessibilityIdentifier() == AutomationTags.statusBar
-            }?
-            .stringValue
+            first(PathBarRowView.self, in: window.contentView)?.shownStatusText
         }
     }
 #endif

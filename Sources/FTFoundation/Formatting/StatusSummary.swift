@@ -1,36 +1,6 @@
 import Foundation
 
-/// The size of the selected search results, which their status line says as text.
-/// Nil (an absent `StatusSize?`) while it is neither known nor being calculated.
-public enum StatusSize: Equatable, Sendable {
-    case ready(sizeBytes: Int64)
-    case calculating
-    /// Waiting for another measurement to end first.
-    case waiting
-}
-
 public enum StatusSummary {
-    /// The selection's size once every size in it is known; while a folder in it is being
-    /// calculated, that it is.
-    public static func selectionSize(_ selection: SelectionSize) -> StatusSize? {
-        if let total = selection.totalBytes {
-            return .ready(sizeBytes: total)
-        }
-        if case .calculating(_, let waiting) = selection.folderSizeEntry {
-            return waiting ? .waiting : .calculating
-        }
-        return nil
-    }
-
-    public static func sizeText(_ size: StatusSize?) -> String? {
-        switch size {
-        case nil: nil
-        case .ready(let sizeBytes): SizeText.size(sizeBytes)
-        case .calculating: "Calculating…"
-        case .waiting: "Waiting…"
-        }
-    }
-
     /// The status bar's count, which replaces Finder's separate status bar: the items, or how many of them are
     /// selected. `shownCount` is how many of the items the list shows, when typing has narrowed it. `withSidecars`: how
     /// many of the items are pictures with their sidecars folded into them, said after the count while nothing is
@@ -59,7 +29,8 @@ public enum StatusSummary {
     }
 
     /// The size of the selection: known once every item's is, with the folders in it measured again by its refresh;
-    /// Calculate size while a folder in it isn't measured. Nothing while only a file's size is still unknown.
+    /// Calculate size while a folder in it isn't measured (the sum counts one that failed as not measured: the pane
+    /// says why). Nothing while only a file's size is still unknown.
     public static func selectionSlot(_ selection: SelectionSize, offersCalculate: Bool) -> StatusSizeSlot? {
         if let total = selection.totalBytes {
             return .size(sizeBytes: total, canRefresh: offersCalculate && !selection.folderPaths.isEmpty)
@@ -75,7 +46,7 @@ public enum StatusSummary {
     /// conditions that read items runs, how many it has looked at. That folders couldn't be read isn't said, as Finder
     /// doesn't say it.
     public static func search(
-        isSearching: Bool, shown: Int, totalCount: Int, selectedCount: Int, selectionSize: StatusSize? = nil,
+        isSearching: Bool, shown: Int, totalCount: Int, selectedCount: Int, selectionSize: StatusSizeSlot? = nil,
         itemsRead: Int = 0
     ) -> String {
         let noun = totalCount == 1 ? "result" : "results"
@@ -87,7 +58,7 @@ public enum StatusSummary {
         }
         if selectedCount > 0 {
             parts.append("\(FormatLocale.count(selectedCount)) selected")
-            if let text = sizeText(selectionSize) {
+            if let text = selectionSize?.text {
                 parts.append(text)
             }
         }

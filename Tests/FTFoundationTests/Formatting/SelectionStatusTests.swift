@@ -47,7 +47,6 @@ struct SelectionStatusTests {
             [folder("/x"), folder("/y")],
             folders: ["/x": .calculating(jobID: "1", waiting: true), "/y": .calculating(jobID: "2", waiting: true)])
         #expect(waiting.folderSizeEntry == .calculating(jobID: "", waiting: true))
-        #expect(StatusSummary.sizeText(StatusSummary.selectionSize(waiting)) == "Waiting…")
         let mixed = summarize(
             [folder("/x"), folder("/y")],
             folders: ["/x": .calculating(jobID: "1", waiting: true), "/y": .calculating(jobID: "2")])
@@ -133,12 +132,13 @@ struct SelectionStatusTests {
         #expect(
             StatusSummary.search(
                 isSearching: true, shown: 12, totalCount: 12, selectedCount: 2,
-                selectionSize: .ready(sizeBytes: 1_200_000))
+                selectionSize: .size(sizeBytes: 1_200_000, canRefresh: false))
                 == "Searching… 12 results · 2 selected · 1.2 MB")
         #expect(StatusSummary.search(isSearching: false, shown: 1, totalCount: 1, selectedCount: 0) == "1 result")
         #expect(
             StatusSummary.search(
-                isSearching: false, shown: 3, totalCount: 40, selectedCount: 1, selectionSize: .calculating)
+                isSearching: false, shown: 3, totalCount: 40, selectedCount: 1,
+                selectionSize: .calculating(waiting: false))
                 == "3 of 40 results · 1 selected · Calculating…")
         // The items a search's conditions have read, while it runs only.
         #expect(
@@ -168,18 +168,6 @@ struct SelectionStatusTests {
         SelectionSize(totalBytes: totalBytes, folderPaths: ["/folder"], folderSizeEntry: folderSizeEntry)
     }
 
-    @Test func selectionSizeIsTheTotalOnceEverySizeIsKnown() {
-        #expect(StatusSummary.selectionSize(selection(totalBytes: 10)) == .ready(sizeBytes: 10))
-    }
-
-    @Test func selectionSizeIsCalculatingWhileAFolderInTheSelectionIs() {
-        #expect(StatusSummary.selectionSize(selection(folderSizeEntry: .calculating(jobID: ""))) == .calculating)
-    }
-
-    @Test func selectionSizeIsUnknownWhileAFolderHasNotBeenCalculated() {
-        #expect(StatusSummary.selectionSize(selection()) == nil)
-    }
-
     // The selection's size: the total, with a refresh only where a folder in it was measured; Calculate size while a
     // folder isn't measured; nothing while only a file's size is unknown, or for a disk selected (`offersCalculate`).
     @Test func theSelectionOffersWhatItsSizeNeeds() {
@@ -192,6 +180,9 @@ struct SelectionStatusTests {
             StatusSummary.selectionSlot(selection(totalBytes: 10), offersCalculate: false)
                 == .size(sizeBytes: 10, canRefresh: false))
         #expect(StatusSummary.selectionSlot(selection(), offersCalculate: true) == .calculate(failure: nil))
+        #expect(
+            StatusSummary.selectionSlot(selection(folderSizeEntry: .calculating(jobID: "")), offersCalculate: false)
+                == .calculating(waiting: false))
         #expect(StatusSummary.selectionSlot(selection(), offersCalculate: false) == nil)
         let unread = SelectionSize(totalBytes: nil, folderPaths: [], folderSizeEntry: nil)
         #expect(StatusSummary.selectionSlot(unread, offersCalculate: true) == nil)

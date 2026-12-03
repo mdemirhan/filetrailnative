@@ -176,12 +176,12 @@ extension ExplorerWindowlessTests {
             let note = try #require(tab.content.listed.first { $0.name == "note.txt" })
             tab.content.select(paths: [note.path])
             let status = tab.content.contentShell.pathBarRow.status
-            let before = try #require(StatusSummary.sizeText(.ready(sizeBytes: 1)))
+            let before = SizeText.size(1)
             #expect(await waitUntil { status.stringValue.hasSuffix(before) })
 
             try String(repeating: "x", count: 5000).write(toFile: note.path, atomically: true, encoding: .utf8)
             changed(harness, tab, [note.path])
-            let after = try #require(StatusSummary.sizeText(.ready(sizeBytes: 5000)))
+            let after = SizeText.size(5000)
             #expect(await waitUntil { status.stringValue.hasSuffix(after) })
             #expect(tab.content.selection.paths == [note.path])
             await harness.close()

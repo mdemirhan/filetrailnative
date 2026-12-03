@@ -37,7 +37,7 @@ Reading the details of 20,000 selected files took under 0.9 s once, in a debug b
 | Date refresh timer | Ticks once a minute only while a window can be seen and its List shows a date under an hour old; otherwise only at midnight. | The pause logic already existed. |
 
 The Info panel on a volume reads its free space again at each tick of that timer, and when its window comes back to the front.
-The status bar's room left on the disk has no timer: it is read again when the folder on screen is read again (at most every 2 s), when a write of the app's ends and when the app comes to the front, each a `statfs` of a few microseconds off the main thread.
+The status bar's room left on the disk has no timer: it is read again, for every pane that shows it, when a folder on screen is read again (at most every 2 s), when a write of the app's ends and when the app comes to the front, each a `statfs` of a few microseconds off the main thread.
 
 Other repeating timers run only while something is going on, and stop when it ends:
 
