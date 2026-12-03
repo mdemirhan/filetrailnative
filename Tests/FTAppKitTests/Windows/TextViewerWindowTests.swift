@@ -862,6 +862,80 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.isEditing)
         }
 
+        // A match gone to with Return, then Esc in the find bar: the match stays selected and on screen, in the theme's
+        // color of a match until the selection moves, so where the text was left shows.
+        @Test func escAfterAMatchLeavesItSelectedInTheMatchColor() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let lines = (0..<300).map { $0 == 200 ? "let needle = 200" : "let line\($0) = \($0)" }
+            try (lines.joined(separator: "\n") + "\n").write(
+                to: harness.folder.appending("long.swift"), atomically: true, encoding: .utf8)
+            let tab = try await harness.open()
+            tab.perform(.refreshOrApplySearchSort)
+            let path = real(harness, "long.swift")
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: path) != nil })
+            let pane = tab.activePane
+            select(path, in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.isText })
+            tab.focusPane(pane)
+            let window = try #require(tab.window)
+            let text = viewer.textView
+            let needle = (text.string as NSString).range(of: "needle")
+            func key(_ characters: String, _ keyCode: UInt16) throws -> NSEvent {
+                try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                        windowNumber: window.windowNumber, context: nil, characters: characters,
+                        charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode))
+            }
+            func findMatch() async throws {
+                text.setSelectedRange(NSRange(location: 0, length: 0))
+                text.scrollRangeToVisible(NSRange(location: 0, length: 0))
+                viewer.showFind()
+                let field = try #require(window.firstResponder as? NSTextView)
+                field.selectAll(nil)
+                field.insertText("needle", replacementRange: NSRange(location: NSNotFound, length: 0))
+                // Return goes to the match once what was typed is looked for, which the find bar does in a moment: the
+                // only match, however often it is pressed.
+                let returnKey = try key("\r", 36)
+                #expect(
+                    await waitUntil {
+                        if text.selectedRange() != needle { field.keyDown(with: returnKey) }
+                        return text.selectedRange() == needle
+                    }, "\(text.selectedRange())")
+            }
+            func onScreen(_ range: NSRange) -> Bool {
+                guard let manager = text.layoutManager, let container = text.textContainer else { return false }
+                let glyphs = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+                var rect = manager.boundingRect(forGlyphRange: glyphs, in: container)
+                rect.origin.y += text.textContainerOrigin.y
+                return text.visibleRect.contains(rect)
+            }
+            func selectionColor() -> NSColor? { text.selectedTextAttributes[.backgroundColor] as? NSColor }
+
+            viewer.setEditing(true)
+            try await findMatch()
+            #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
+            #expect(viewer.isEditing)
+            #expect(window.firstResponder === text)
+            #expect(text.selectedRange() == needle)
+            #expect(onScreen(needle))
+            #expect(selectionColor() == text.foundMatchColor)
+            // The selection moved: the theme's color of a selection again.
+            text.moveRight(nil)
+            #expect(text.selectedRange() == NSRange(location: NSMaxRange(needle), length: 0))
+            #expect(selectionColor() == text.selectionColor)
+
+            // In Read too the match stays selected.
+            viewer.setEditing(false)
+            try await findMatch()
+            #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
+            #expect(text.selectedRange() == needle)
+            #expect(selectionColor() == text.foundMatchColor)
+        }
+
         @Test func escClosesAFileInPlaceThatIsNotTextAndTabGoesOnBesideTheList() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

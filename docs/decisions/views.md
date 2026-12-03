@@ -490,6 +490,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Replaced a different Esc beside the list, which confused.
     With the keyboard in a find bar, Esc closes the bar only and gives the keyboard back to the text, in Edit and in Read; the next Esc is the viewer's (the owner, 2026-12-04: Esc in the source's find bar had gone on to leave Edit too).
     With the bar open and the keyboard back in the text, Esc is the viewer's, as in TextEdit.
+    The match Return went to stays selected, so typing replaces it, drawn in the theme's color of a match until the selection moves, and in Edit its line is marked as the caret's line is: a selection within one line marks its line (the owner, 2026-12-04: after Esc the caret seemed lost, the match in the pale color of a selection with no caret and no line marked; chosen over a caret after the match).
   - **A PDF, a Word document, a presentation or a spreadsheet takes the keyboard and the page keys** (2026-11-23, as the owner asked).
     A PDF is drawn by the viewer with PDFKit, as Preview draws one, so it can zoom and step its pages;
     one locked with a password stays Quick Look's, which asks for it.

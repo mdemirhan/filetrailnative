@@ -251,6 +251,30 @@ final class ViewerTextView: NSTextView {
     var currentLineColor: NSColor = .clear {
         didSet { needsDisplay = true }
     }
+    /// The theme's color of what is selected.
+    var selectionColor: NSColor = .selectedTextBackgroundColor {
+        didSet { showSelectionColor() }
+    }
+    /// The theme's color of a match found, which the match the find bar leaves selected is drawn in until the
+    /// selection moves (`showFoundMatch`).
+    var foundMatchColor: NSColor = .findHighlightColor {
+        didSet { showSelectionColor() }
+    }
+    /// The match the find bar left selected, while it still is.
+    private var foundMatch: NSRange?
+
+    /// The selection, a match the find bar found, drawn in the theme's color of a match until it moves, so where the
+    /// text was left shows.
+    func showFoundMatch() {
+        let selection = selectedRange()
+        foundMatch = selection.length > 0 ? selection : nil
+        showSelectionColor()
+    }
+
+    private func showSelectionColor() {
+        selectedTextAttributes = [.backgroundColor: foundMatch == nil ? selectionColor : foundMatchColor]
+        needsDisplay = true
+    }
 
     override func cancelOperation(_ sender: Any?) {
         if onCancel?() == true { return }
@@ -274,18 +298,25 @@ final class ViewerTextView: NSTextView {
     ) {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: flag)
         if !movingByPage { pageColumn = nil }
+        if let foundMatch, selectedRange() != foundMatch {
+            self.foundMatch = nil
+            showSelectionColor()
+        }
         needsDisplay = true
     }
 
-    /// The caret's line under the text, while editing.
+    /// The caret's line under the text, while editing, and the line of a selection within one line.
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
-        guard isEditable, selectedRange().length == 0, let manager = layoutManager, let container = textContainer,
+        guard isEditable, let manager = layoutManager, let container = textContainer,
             currentLineColor.alphaComponent > 0
         else { return }
         let text = string as NSString
-        let location = min(selectedRange().location, text.length)
+        let selection = selectedRange()
+        let location = min(selection.location, text.length)
         let line = text.lineRange(for: NSRange(location: location, length: 0))
+        guard selection.length == 0 || NSMaxRange(selection) <= text.length && text.lineRange(for: selection) == line
+        else { return }
         let glyphs = manager.glyphRange(forCharacterRange: line, actualCharacterRange: nil)
         var bounds = manager.boundingRect(forGlyphRange: glyphs, in: container)
         if line.length == 0 || location == text.length && text.length > 0 && text.character(at: text.length - 1) == 10 {

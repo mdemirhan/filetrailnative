@@ -691,7 +691,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return closeTextFind()
     }
 
-    /// The find bar over the source closed, if the keyboard is in it, and the keyboard back in the text.
+    /// The find bar over the source closed, if the keyboard is in it, and the keyboard back in the text. The match found
+    /// stays selected, so typing replaces it, drawn in the theme's color of a match until the selection moves; in Edit
+    /// its line is marked as the caret's would be, so where the text was left shows.
     private func closeTextFind() -> Bool {
         guard scrollView.isFindBarVisible, let bar = scrollView.findBarView,
             let responder = view.window?.firstResponder as? NSView, responder.isDescendant(of: bar)
@@ -700,6 +702,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         item.tag = Int(NSTextFinder.Action.hideFindInterface.rawValue)
         textView.performTextFinderAction(item)
         view.window?.makeFirstResponder(textView)
+        textView.scrollRangeToVisible(textView.selectedRange())
+        textView.showFoundMatch()
         return true
     }
 
@@ -1888,7 +1892,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         textView.backgroundColor = NSColor(theme.background)
         scrollView.backgroundColor = NSColor(theme.background)
         textView.insertionPointColor = NSColor(theme.text)
-        textView.selectedTextAttributes = [.backgroundColor: NSColor(theme.selection)]
+        textView.selectionColor = NSColor(theme.selection)
+        textView.foundMatchColor = NSColor(theme.findMatch)
         textView.currentLineColor = NSColor(theme.currentLine)
         textView.typingAttributes = typingAttributes
         if let storage = textView.textStorage, storage.length > 0 {
