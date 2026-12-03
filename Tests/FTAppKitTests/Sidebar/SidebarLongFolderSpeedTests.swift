@@ -12,9 +12,11 @@ struct SidebarLongFolderSpeedTests {
     private static let names = (0..<3_000).map { String(format: "project-%04d", $0) }
 
     /// Each arrow opens the next folder of a folder of 3,000 and draws the tree again, the folders stepped on drawn as
-    /// the folder on screen is until the tree tidies. The time each step takes stays the same however many steps came
-    /// before it: it grew with each (0.4 s at first, over 1 s after thirty steps in a debug build), as every subfolder
-    /// was held against every folder stepped on. With long folders shortened and without.
+    /// the folder on screen is until the tree tidies. Timed here is the key's own work, with long folders shortened
+    /// and without: in a debug build it took 55 ms a step at first and 150 ms after forty (shortened), and 70 ms a step
+    /// (not), where it now takes 15 and 22 ms, the same at the fortieth step as at the first. Each subfolder was held
+    /// against every folder stepped on, and paths and row ids were compared as strings; how a long folder's run is
+    /// worked out with hundreds of folders shown is timed on its own in `TreeTidyTests`.
     @Test(arguments: [true, false])
     func walkingAFolderOf3000WithTheArrowsStaysQuick(shortens: Bool) async {
         let huge = BehaviourRig.path("huge")
@@ -39,10 +41,12 @@ struct SidebarLongFolderSpeedTests {
         }
         #expect((1_538...1_540).contains(reached ?? 0), "\(rig.model.selected?.rawValue ?? "none")")
         #expect(rig.model.holdsTidy)
-        let first = steps.prefix(10).reduce(0, +)
-        let last = steps.suffix(10).reduce(0, +)
-        // The last ten steps take about as long as the first ten, not three times as long or more.
-        #expect(last < first * 2 + 0.05, "first ten \(first) s, last ten \(last) s")
-        #expect(steps.reduce(0, +) < 2, "\(steps.reduce(0, +)) s")
+        func median(_ values: ArraySlice<Double>) -> Double { values.sorted()[values.count / 2] }
+        let early = median(steps[5..<15])
+        let late = median(steps.suffix(10))
+        // A step late in the walk takes about as long as one early on, not twice as long or more.
+        #expect(late < early * 2 + 0.005, "early \(early) s, late \(late) s a step")
+        // And each is quick: 15 to 22 ms here, where the strings compared took 55 to 150.
+        #expect(median(steps[...]) < 0.05, "\(median(steps[...])) s a step")
     }
 }

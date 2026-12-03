@@ -33,8 +33,10 @@ final class BehaviourRig {
         ]
         for (parent, names) in more {
             folders[parent] = names
-            if TreePaths.parent(of: parent) == Self.home, let name = parent.split(separator: "/").last {
-                folders[Self.home]?.append(String(name))
+            if TreePaths.parent(of: parent) == Self.home, let name = parent.split(separator: "/").last.map(String.init),
+                folders[Self.home]?.contains(name) == false
+            {
+                folders[Self.home]?.append(name)
             }
         }
         controller.model.homePath = Self.home

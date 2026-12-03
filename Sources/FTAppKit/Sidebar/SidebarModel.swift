@@ -169,7 +169,10 @@ final class SidebarModel {
     /// What a hold keeps to count once it lets go.
     private enum Step {
         case move(Move)
-        case byHand(HandUse)
+        /// `afterNextMove`: done as the keyboard went to a folder the window had yet to show (→ in the filtered tree
+        /// opens the row's branch as it goes), it counts after the move that comes next, as Return then → count; with
+        /// no move after it, at the end.
+        case byHand(HandUse, afterNextMove: Bool)
     }
 
     /// What a hand did to a folder of the tree, as tidying counts it: done at once, and done again in its place among
@@ -251,12 +254,20 @@ final class SidebarModel {
 
     /// The moves a hold kept, counted in order, with what a hand did among them done again in its place.
     private func replay(_ steps: [Step], in tidy: inout TreeTidy) {
+        var afterNextMove: [HandUse] = []
         for step in steps {
             switch step {
-            case .move(let move): count(move, in: &tidy)
-            case .byHand(let use): use.apply(to: &tidy)
+            case .move(let move):
+                count(move, in: &tidy)
+                for use in afterNextMove { use.apply(to: &tidy) }
+                afterNextMove = []
+            case .byHand(let use, afterNextMove: false):
+                use.apply(to: &tidy)
+            case .byHand(let use, afterNextMove: true):
+                afterNextMove.append(use)
             }
         }
+        for use in afterNextMove { use.apply(to: &tidy) }
     }
 
     /// A folder opened while the tree waits, drawn as the folder on screen is: listed once.
@@ -268,8 +279,11 @@ final class SidebarModel {
     /// A hand used a folder: counted now, and while the tree waits to tidy, again in its place among the moves.
     private func byHand(_ use: HandUse) {
         use.apply(to: &tidy)
-        hold?.steps.append(.byHand(use))
+        hold?.steps.append(.byHand(use, afterNextMove: handUsesAfterNextMove))
     }
+
+    /// While set, what a hand does to the tree counts after the move that comes next (`Step.byHand`).
+    private var handUsesAfterNextMove = false
 
     /// A hidden folder or a package listed only for the way to the folder the tree waited with, and no longer on the
     /// way to the folder on screen, goes from its folder's list, as reading it again would take it out.
@@ -1320,8 +1334,8 @@ final class SidebarModel {
                 case .move(var move):
                     move.path = place(move.path)
                     return .move(move)
-                case .byHand(let use):
-                    return .byHand(use.moved(place))
+                case .byHand(let use, let afterNextMove):
+                    return .byHand(use.moved(place), afterNextMove: afterNextMove)
                 }
             }
             hold = held
@@ -1515,7 +1529,7 @@ final class SidebarModel {
     }
 
     /// An arrow key while the tree is filtered: ↑ ↓ Home End move among the rows shown, headings aside, opening
-    /// nothing; → goes to the row, as Return does; ← does nothing. True: the key is taken.
+    /// nothing; → goes to the row, as Return does, and opens its branch; ← does nothing. True: the key is taken.
     @discardableResult
     func moveInFilter(_ key: SidebarKeyboard.Key) -> Bool {
         let steps = TreeFilter.steps(in: shownPresentation)
@@ -1552,6 +1566,9 @@ final class SidebarModel {
     @discardableResult
     func goToFilterSelection(openingBranch: Bool = false) -> Bool {
         guard let id = shownFilterSelection else { return isFiltering }
+        // → is a key in the tree, which waits to tidy (the window's key handler holds it already): the hold keeps the
+        // order of the move and the branch opened, below.
+        if openingBranch { holdTidy() }
         endFilter()
         guard id.filesystemPath != nil else {
             selectItem(id)
@@ -1559,7 +1576,11 @@ final class SidebarModel {
         }
         selectItem(id, byKey: true)
         if openingBranch, let open = SidebarKeyboard.openBranch(of: id, keyContext) {
+            // The branch opens and is drawn now; that a hand opened it counts after the move to its folder, which the
+            // window has yet to show.
+            handUsesAfterNextMove = true
             perform(open, isArrowStep: true)
+            handUsesAfterNextMove = false
         }
         return true
     }

@@ -181,6 +181,63 @@ struct TreeFilterBehaviourTests {
         }
     }
 
+    /// 24. → counts as Return then → do: the move to the folder, then its branch opened by hand, so the branch folds
+    /// after two moves away, not one, as anywhere in the tree. A folded row, with the folder kept open inside it, and a
+    /// folder never read, whose read may come after the window shows it.
+    @Test func b24RightCountsAsReturnThenRight() async {
+        func folding(srcFolded: Bool, returnFirst: Bool) async -> [Bool?] {
+            let rig = await rig(folds: true)
+            if srcFolded { await rig.srcFolded() }
+            await rig.type("src")
+            #expect(rig.model.filterSelection == id("src"))
+            if returnFirst { await rig.returnKey() }
+            await rig.right()
+            #expect(!rig.model.isFiltering)
+            #expect(rig.item("src")?.expanded == true)
+            #expect(rig.item("src")?.folded == false)
+            await rig.leave()
+            var seen: [Bool?] = []
+            for away in ["Desktop", "Documents"] {
+                await rig.show(away)
+                seen += [rig.item("src")?.folded, rig.item("src/app")?.folded]
+            }
+            return seen
+        }
+        for srcFolded in [true, false] {
+            let right = await folding(srcFolded: srcFolded, returnFirst: false)
+            let returnThenRight = await folding(srcFolded: srcFolded, returnFirst: true)
+            #expect(right == returnThenRight, "src folded first: \(srcFolded)")
+            // One move away, nothing has folded yet.
+            #expect(right[0] == false)
+            #expect(right[1] != true)
+        }
+    }
+
+    /// 24. The tree tidying before the window has shown the folder → went to (a folder slow to read) leaves the branch
+    /// → opened open, then and once the folder comes: the hand's opening counts with the moves the tree let go of.
+    @Test func b24RightsBranchStaysOpenWhenTheTreeTidiesBeforeTheFolderComes() async {
+        let rig = await rig(folds: true)
+        await rig.srcFolded()
+        await rig.click(id("Desktop"))
+        await rig.click(id("Documents"))
+        await rig.type("src")
+        #expect(rig.model.filterSelection == id("src"))
+        let right = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+            characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 124)!
+        #expect(rig.controller.sidebarList(rig.tree, keyDown: right))
+        #expect(rig.item("src")?.folded == false)
+        // The pointer leaves before the folder has come.
+        await rig.leave()
+        #expect(!rig.model.holdsTidy)
+        #expect(rig.item("src")?.folded == false)
+        #expect(rig.shows("src/app"))
+        await rig.deliver()
+        #expect(rig.isSelected("src"))
+        #expect(rig.item("src")?.folded == false)
+        #expect(rig.shows("src/app"))
+    }
+
     /// 24. Space opens the row's folder and keeps the filter: no move, as a step of the arrows.
     @Test func b24SpaceOpensAndKeepsTheFilter() async {
         let rig = await rig(folds: true)
