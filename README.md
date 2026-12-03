@@ -45,7 +45,7 @@ If you know Finder, you already know File Trail: the familiar shortcuts, Quick L
 
 Keep your place in deep directory hierarchies without juggling windows.
 
-- **A real folder tree.** Expand any folder in place beside the file list, or focus the tree on a single project folder while you work (`⇧⌘H` returns to Home). Optional tree controls automatically fold branches you have left, shorten crowded directories around your path, pin parent folders while scrolling, and wait to tidy until your pointer or keyboard leaves so nothing shifts mid-click.
+- **A real folder tree.** Expand any folder in place beside the file list, or focus the tree on a single project folder while you work (`⇧⌘H` returns to Home). Optional tree controls automatically fold branches you have left, shorten crowded directories around your path, pin parent folders while scrolling, and wait to tidy until your pointer or keyboard leaves so nothing shifts mid-click. Type in the tree to filter it, Fuzzy or Contains, as in a file list.
 - **Split any tab (`⌘\`).** Each pane keeps its own folder, history, view, filter, and search. Press `F5` to copy or `F6` to move the selection to the other pane, `⌥⌘↓` to open a folder there, `⌘U` to swap panes, or `⌥⌘\` to duplicate the current pane.
 - **Stay on the keyboard.** `Tab` cycles through the tree and both panes, and a subtle line along the top edge marks which pane has focus.
 

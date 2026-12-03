@@ -32,6 +32,8 @@ public struct StartupTab: Equatable, Sendable {
     public var viewer: ViewerPreference? = nil
     /// Its first pane's filter bar and what is chosen in it.
     public var filters: PaneFilters? = nil
+    /// How typing filters its folder tree; nil for a new tab, which starts with the mode chosen last in any tree.
+    public var treeFilterMode: NameMatchMode? = nil
 
     /// The tab as it is saved between launches.
     public var openTab: OpenTabPreference {
@@ -42,7 +44,8 @@ public struct StartupTab: Equatable, Sendable {
             favoritesExpanded: favoritesExpanded, locationsExpanded: locationsExpanded, secondPane: secondPane,
             activePane: activePane, paneSplit: paneSplit, viewSizes: viewSizes, filterMode: filterMode,
             groupBy: groupBy, searchGroupBy: searchGroupBy, groupReversed: groupReversed,
-            searchGroupReversed: searchGroupReversed, viewer: viewer, filters: filters)
+            searchGroupReversed: searchGroupReversed, viewer: viewer, filters: filters,
+            treeFilterMode: treeFilterMode)
     }
 }
 
@@ -82,6 +85,7 @@ public enum StartupTabs {
         start.searchGroupReversed = tab.searchGroupReversed == true
         start.viewer = tab.viewer
         start.filters = tab.filters
+        start.treeFilterMode = tab.treeFilterMode
         return start
     }
 

@@ -83,7 +83,7 @@ extension PreferenceKey {
             .searchGroupBy, .searchGroupReversed,
             .treeWidth, .inspectorWidth, .restoreSessionOnStartup, .openTabs, .activeTabIndex, .treeRootPath,
             .lastVisitedPath, .lastVisitedFavoritePath, .favoritesExpanded, .locationsExpanded,
-            .batchRenameSettings, .batchRenamePresets, .listFilterMatch, .convertImagesSettings,
+            .batchRenameSettings, .batchRenamePresets, .listFilterMatch, .treeFilterMatch, .convertImagesSettings,
             .textViewerSettings, .tabViews, .windowViews, .newTabViewID:
             .commands
         }

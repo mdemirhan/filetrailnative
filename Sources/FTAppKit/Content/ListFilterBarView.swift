@@ -112,7 +112,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
     static func shortTitle(_ group: FilterGroup) -> String { group == .fileExtension ? "Ext" : group.title }
 
     /// A button of the bar: the pane bars' 24 pt control, a symbol and a title, no arrow.
-    private static func button(_ id: String) -> NSButton {
+    static func button(_ id: String) -> NSButton {
         let button = NSButton()
         button.bezelStyle = .accessoryBarAction
         button.setButtonType(.pushOnPushOff)
@@ -453,13 +453,19 @@ final class ListFilterBarView: NSView, TextStyleSource {
 
     /// Fuzzy and Contains, the one in use checked.
     func modeMenu() -> NSMenu {
+        Self.modeMenu(current: state.mode, target: self, action: #selector(choseMode(_:)))
+    }
+
+    /// Fuzzy and Contains, `current` checked, each item's represented object its mode's raw value: the list's bar's
+    /// menu, and the folder tree's.
+    static func modeMenu(current: NameMatchMode, target: AnyObject, action: Selector) -> NSMenu {
         let menu = NSMenu(title: "Match Names By")
         menu.autoenablesItems = false
         for mode in NameMatchMode.allCases {
-            let item = NSMenuItem(title: mode.label, action: #selector(choseMode(_:)), keyEquivalent: "")
-            item.target = self
+            let item = NSMenuItem(title: mode.label, action: action, keyEquivalent: "")
+            item.target = target
             item.representedObject = mode.rawValue
-            item.state = mode == state.mode ? .on : .off
+            item.state = mode == current ? .on : .off
             item.toolTip =
                 mode == .fuzzy
                 ? "Names with the letters you type in that order" : "Names with the letters you type side by side"

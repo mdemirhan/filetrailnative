@@ -11,7 +11,7 @@ import Testing
 /// A sidebar on its own, in no window, over a home folder by hand, driven through its own click and key handlers:
 /// events are made and handed to it, never posted.
 @MainActor
-private final class BehaviourRig {
+final class BehaviourRig {
     let controller = SidebarViewController()
     var asked: [(String, SidebarOpen)] = []
     private var delivered = 0
@@ -96,9 +96,11 @@ private final class BehaviourRig {
     func right() async { await key(124) }
     func returnKey() async { await key(36, "\r") }
     func space() async { await key(49, " ") }
+    func escape() async { await key(53, "\u{1B}") }
+    func backspace(_ modifiers: NSEvent.ModifierFlags = []) async { await key(51, "\u{7F}", modifiers) }
     func type(_ text: String) async { for character in text { await key(0, String(character)) } }
 
-    private func state(_ id: TreeItemID) -> SidebarRowState? {
+    func state(_ id: TreeItemID) -> SidebarRowState? {
         guard let index = tree.index(ofItem: id), case .item(let state)? = tree.row(at: index) else { return nil }
         return state
     }
@@ -126,6 +128,11 @@ private final class BehaviourRig {
     }
 
     var rows: [String] { model.treePresentation.visibleItemIDs.map(\.rawValue) }
+    /// The rows drawn: while the tree is filtered, the rows the filter keeps.
+    var shownRows: [String] { model.shownPresentation.visibleItemIDs.map(\.rawValue) }
+    func shownItem(_ relative: String) -> TreePresentationItem? {
+        model.shownPresentation.items[.filesystem(Self.path(relative))]
+    }
     func shows(_ relative: String) -> Bool { rows.contains("fs:\(Self.path(relative))") }
     func item(_ relative: String) -> TreePresentationItem? {
         model.treePresentation.items[.filesystem(Self.path(relative))]
@@ -309,23 +316,35 @@ struct FolderTreeBehaviourTests {
         #expect(rig.isSelected("big"))
     }
 
-    /// 7. Typing looks from the row after the selection, round from the top; it skips the headings and "N more", and
-    /// finds folders behind "N more" when nothing shown matches.
-    @Test func b07Typing() async {
+    /// 7. Typing filters the tree: the rows that match, Fuzzy or Contains, each with the rows above it dimmed, and the
+    /// way to your folder; the keyboard goes to the best match, and nothing opens.
+    @Test func b07TypingFilters() async {
         let rig = BehaviourRig(shortens: true, integrated: true, favorites: [BehaviourRig.path("Desktop")])
         await rig.bigShortenedAroundF10()
-        rig.model.selectItem(.filesystem(BehaviourRig.path("Desktop")))
-        await rig.deliver()
-        await rig.type("d")
-        #expect(rig.isSelected("Documents"))
-        // "Favorites" and "Locations" are headings: no match.
-        rig.model.clearTypeahead()
-        await rig.type("loc")
-        #expect(rig.selected != .locationsRoot)
-        rig.model.clearTypeahead()
-        // f01 is behind "7 more": found there.
+        rig.model.toggleByHand(BehaviourRig.path("Documents"))
+        await rig.settle()
+        let opened = rig.asked.count
+        await rig.type("in")
+        #expect(rig.model.isFiltering)
+        // The tree's rows; "Macintosh HD" in Locations has the letters too.
+        #expect(
+            rig.shownRows.filter { $0.hasPrefix("fs:") }
+                == ["", "Desktop", "Documents", "Documents/Invoices"].map { "fs:" + BehaviourRig.path($0) })
+        #expect(rig.shownRows.contains(TreeItemID.location("/").rawValue))
+        #expect(rig.shownItem("Documents")?.isFilterContext == true)
+        #expect(rig.shownItem("Desktop")?.isFilterContext == true)
+        #expect(rig.shownItem("Documents/Invoices")?.marks.isEmpty == false)
+        #expect(rig.model.filterSelection == .filesystem(BehaviourRig.path("Documents/Invoices")))
+        // Nothing opened: the folder on screen is still Desktop.
+        #expect(rig.asked.count == opened)
+        #expect(rig.isSelected("Desktop"))
+        // A folder behind "N more" is found, and the headings never are.
+        await rig.escape()
         await rig.type("f01")
-        #expect(rig.lastOpened == BehaviourRig.path("big/f01"))
+        #expect(rig.model.filterSelection == .filesystem(BehaviourRig.path("big/f01")))
+        await rig.escape()
+        await rig.type("cations")
+        #expect(rig.shownRows.isEmpty)
     }
 
     /// 8. An arrow onto a favorite or a place in Locations opens it and leaves the tree's top; a click on Home or a
@@ -367,18 +386,21 @@ struct FolderTreeBehaviourTests {
         #expect(rig.item("src")?.folded == true)
     }
 
-    /// 9, typed: a name typed, with no click before it, waits to tidy as the arrows do, and its matches are one move
-    /// however many letters move it.
-    @Test func b09ATypedNameIsOneMoveAndWaits() async {
+    /// 9, filtered: going to a match (Return, →) is one move, which waits to tidy as a key does; typing and the
+    /// arrows before it are none.
+    @Test func b09GoingToAMatchIsOneMoveAndWaits() async {
         let rig = BehaviourRig(folds: true)
         await rig.show("src/app")
         rig.model.toggleByHand(BehaviourRig.path("src/app"))
         await rig.settle()
-        await rig.type("d")
-        let first = rig.selected
-        await rig.type("o")
-        #expect(rig.isSelected("Documents"))
-        #expect(first != rig.selected)
+        await rig.type("doc")
+        await rig.down()
+        await rig.up()
+        #expect(rig.model.filterSelection == .filesystem(BehaviourRig.path("Documents")))
+        await rig.returnKey()
+        #expect(!rig.model.isFiltering)
+        #expect(rig.lastOpened == BehaviourRig.path("Documents"))
+        #expect(rig.asked.last?.1.byKey == true)
         #expect(rig.model.holdsTidy)
         #expect(rig.item("src")?.folded == false)
         await rig.leave()
@@ -506,7 +528,9 @@ struct FolderTreeBehaviourTests {
         #expect(rig.bigShown == ["f08", "f09", "f10", "f11", "f12"])
         await rig.click("Desktop")
         await rig.type("f11")
+        await rig.returnKey()
         #expect(rig.isSelected("big/f11"))
+        await rig.leave()
         #expect(rig.bigShown == ["f08", "f09", "f10", "f11", "f12"])
         // A click does make it again.
         await rig.click("big/f12")

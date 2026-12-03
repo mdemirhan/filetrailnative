@@ -171,6 +171,7 @@
           },
           "batchRenamePresets": [],
           "listFilterMatch": "fuzzy",
+          "treeFilterMatch": "fuzzy",
           "workspaces": [],
           "convertImagesSettings": {
             "format": "jpeg",
@@ -432,6 +433,7 @@
           },
           "batchRenamePresets": [],
           "listFilterMatch": "fuzzy",
+          "treeFilterMatch": "fuzzy",
           "workspaces": [],
           "convertImagesSettings": {
             "format": "jpeg",
@@ -6341,6 +6343,146 @@
       "base": "0: empty object",
       "input": {"defaultTheme": null, "text": "{\"preferences\":{\"tagKeys\":{\"tagKey1\":{\"name\":\"Picks\",\"color\":1e19}}}}"},
       "changes": {"preferences": {"tagKeys": {"tagKey1": {"name": "Picks", "color": 0}}}}
+    },
+    {
+      "name": "312: treeFilterMatch contains is kept",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"treeFilterMatch\": \"contains\"}}"},
+      "changes": {"preferences": {"treeFilterMatch": "contains"}}
+    },
+    {
+      "name": "313: an unknown treeFilterMatch falls back to fuzzy",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"treeFilterMatch\": 1}}"},
+      "changes": {}
+    },
+    {
+      "name": "314: a tab's tree filter mode is kept; one this build doesn't know is none, and the tree starts with the mode chosen last",
+      "base": "0: empty object",
+      "input": {
+        "defaultTheme": null,
+        "text": "{\"preferences\":{\"openTabs\":[{\"path\":\"/a\",\"treeFilterMode\":\"contains\"},{\"path\":\"/b\",\"treeFilterMode\":\"regex\"}]}}"
+      },
+      "changes": {
+        "preferences": {
+          "openTabs": [
+            {
+              "path": "/a",
+              "treeRootPath": null,
+              "favoritePath": null,
+              "viewMode": "icons",
+              "searchViewMode": "details",
+              "sortBy": "name",
+              "sortDirection": "asc",
+              "includeHidden": false,
+              "foldersFirst": true,
+              "favoritesExpanded": true,
+              "locationsExpanded": true,
+              "treeFilterMode": "contains"
+            },
+            {
+              "path": "/b",
+              "treeRootPath": null,
+              "favoritePath": null,
+              "viewMode": "icons",
+              "searchViewMode": "details",
+              "sortBy": "name",
+              "sortDirection": "asc",
+              "includeHidden": false,
+              "foldersFirst": true,
+              "favoritesExpanded": true,
+              "locationsExpanded": true
+            }
+          ]
+        },
+        "windows": [
+          {
+            "id": "window-1",
+            "bounds": {
+              "width": 1200,
+              "height": 760,
+              "maximized": false
+            },
+            "session": {
+              "openTabs": [
+                {
+                  "path": "/a",
+                  "treeRootPath": null,
+                  "favoritePath": null,
+                  "viewMode": "icons",
+                  "searchViewMode": "details",
+                  "sortBy": "name",
+                  "sortDirection": "asc",
+                  "includeHidden": false,
+                  "foldersFirst": true,
+                  "favoritesExpanded": true,
+                  "locationsExpanded": true,
+                  "treeFilterMode": "contains"
+                },
+                {
+                  "path": "/b",
+                  "treeRootPath": null,
+                  "favoritePath": null,
+                  "viewMode": "icons",
+                  "searchViewMode": "details",
+                  "sortBy": "name",
+                  "sortDirection": "asc",
+                  "includeHidden": false,
+                  "foldersFirst": true,
+                  "favoritesExpanded": true,
+                  "locationsExpanded": true
+                }
+              ],
+              "activeTabIndex": 0,
+              "treeRootPath": null,
+              "lastVisitedPath": null,
+              "lastVisitedFavoritePath": null,
+              "viewMode": "icons",
+              "searchViewMode": "details",
+              "sortBy": "name",
+              "sortDirection": "asc",
+              "searchResultsSortBy": "path",
+              "searchResultsSortDirection": "asc",
+              "includeHidden": false,
+              "foldersFirst": true,
+              "favoritesExpanded": true,
+              "locationsExpanded": true,
+              "folderTreeOpen": true,
+              "propertiesOpen": false,
+              "detailRowOpen": false,
+              "treeWidth": 280,
+              "inspectorWidth": 320,
+              "detailColumnWidths": {
+                "name": 320,
+                "modified": 152,
+                "size": 108,
+                "kind": 148,
+                "category": 120,
+                "created": 152,
+                "added": 152,
+                "lastOpened": 152,
+                "dateTaken": 152,
+                "permissions": 108,
+                "tags": 190
+              },
+              "searchColumnWidths": {
+                "name": 300,
+                "folder": 240,
+                "modified": 152,
+                "size": 108,
+                "kind": 148,
+                "category": 120,
+                "created": 152,
+                "added": 152,
+                "lastOpened": 152,
+                "dateTaken": 152,
+                "permissions": 108,
+                "tags": 190
+              }
+            }
+          }
+        ]
+      }
     }
   ]
 }

@@ -190,25 +190,14 @@ public enum SidebarKeyboard {
 
     // MARK: Type to select
 
-    /// The first row whose label starts with what was typed, case aside, a plain letter standing for its accented
-    /// forms (`NameMatcher`). In the separate
-    /// layout's Favorites list the candidates are the favorites and the open Locations; otherwise the visible tree
-    /// rows but the Favorites and Locations headings and "N more", as the arrows pass them by, looked through from the row
-    /// after the selected one down and on round from the top: a folder near where you are is found before one of the
-    /// same name elsewhere in the tree, and the same letter typed again goes on to the next. A name typed further
-    /// stays on its row while it still matches. Nil when none matches.
+    /// In the separate layout's Favorites list, which hides nothing: the first favorite or open place in Locations whose
+    /// label starts with what was typed, case aside, a plain letter standing for its accented forms (`NameMatcher`).
+    /// Nil when none matches, and in the tree, where typing filters (`TreeFilter`).
     public static func typeaheadMatch(_ query: String, _ context: SidebarKeyContext) -> TreeItemID? {
-        guard let matcher = NameMatcher(JSString.trimmed(query), mode: .contains) else { return nil }
-        if context.favoritesListActive {
-            return context.favoriteList.first { matcher.isPrefix(of: $0.label) }?.id
+        guard context.favoritesListActive, let matcher = NameMatcher(JSString.trimmed(query), mode: .contains) else {
+            return nil
         }
-        let ids = context.presentation.visibleItemIDs
-        // A first letter starts after the selected row; a longer name from it, so it stays while it still matches.
-        let after = JSString.trimmed(query).count <= 1 ? 1 : 0
-        let start = context.selected.flatMap { ids.firstIndex(of: $0) }.map { ($0 + after) % max(1, ids.count) } ?? 0
-        return (ids[start...] + ids[..<start]).first { id in
-            !id.isMore && !id.isHeading && matcher.isPrefix(of: context.presentation.items[id]?.label ?? "")
-        }
+        return context.favoriteList.first { matcher.isPrefix(of: $0.label) }?.id
     }
 
     // MARK: Paging

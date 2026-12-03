@@ -566,72 +566,66 @@ struct SidebarTreeOptionsTests {
         #expect(rig.rows.filter { $0.hasPrefix("fs:\(TreeRig.path("big"))/") }.count == 20)
     }
 
-    // MARK: Type to select
+    // MARK: Typing filters
 
-    @Test @MainActor func typingFindsAFolderBehindMoreWhenNoRowShowsAMatch() async {
+    /// The text looks in what a long folder's "N more" stands for: the folders it hides are listed while filtering, and
+    /// one gone to with Return is shown when the filter ends.
+    @Test @MainActor func theFilterFindsAFolderBehindMore() async {
         let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
         await rig.go(TreeRig.path("big/f10/deep"))
         #expect(!rig.rows.contains("fs:\(TreeRig.path("big/f19"))"))
         rig.model.type("f")
         rig.model.type("1")
         rig.model.type("9")
-        #expect(rig.model.selected == .filesystem(TreeRig.path("big/f19")))
+        #expect(rig.model.filterSelection == .filesystem(TreeRig.path("big/f19")))
+        #expect(rig.model.selected == .filesystem(TreeRig.path("big/f10/deep")))
+        #expect(rig.model.goToFilterSelection())
         await rig.go(TreeRig.path("big/f19"), rig.opened.last?.1 ?? .other)
+        #expect(rig.model.selected == .filesystem(TreeRig.path("big/f19")))
         #expect(rig.rows.contains("fs:\(TreeRig.path("big/f19"))"))
     }
 
-    @Test @MainActor func oneTypedNameIsOneMove() async {
+    /// Typing and stepping among the rows filtered are no moves; going to one is one.
+    @Test @MainActor func goingToAMatchIsOneMoveAndTypingNone() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
         await rig.go(TreeRig.path("src/app"))
         let before = rig.model.tidy.moves
         rig.model.type("d")
-        await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
         rig.model.type("o")
+        #expect(rig.model.moveInFilter(.down))
+        #expect(rig.model.moveInFilter(.up))
+        #expect(rig.opened.count == 0 || rig.opened.allSatisfy { $0.0 == TreeRig.path("src/app") })
+        #expect(rig.model.goToFilterSelection())
         await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
+        rig.model.releaseTidy()
         #expect(rig.model.tidy.moves == before + 1)
-        // src, left as the typing began, is one move behind, not two: it hasn't folded for the letters.
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
     }
 
-    /// A folder opened another way while a name is still being typed (Go, Back, the pane) ends the name: the typed
-    /// match's move stays counted, and the new folder's is its own.
-    @Test @MainActor func aFolderOpenedOtherwiseEndsTheTypedName() async {
-        let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
-        await rig.go(TreeRig.path("src/app"))
-        let before = rig.model.tidy.moves
-        rig.model.type("d")
-        await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
-        #expect(rig.model.tidy.moves == before + 1)
-        await rig.go(TreeRig.path("src"))
-        #expect(rig.model.tidy.moves == before + 2)
-    }
-
-    /// ⌘↑ right after a name typed: a step of the keyboard, which takes back nothing the typed match did.
-    @Test @MainActor func goingUpRightAfterTypingKeepsTheTypedMove() async {
+    /// Space opens a row's folder while filtering: no move.
+    @Test @MainActor func spaceInTheFilterIsNoMove() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
         await rig.go(TreeRig.path("src/app"))
         let before = rig.model.tidy.moves
         rig.model.type("l")
+        rig.model.type("i")
+        rig.model.type("b")
+        #expect(rig.model.openFilterSelection())
         await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
-        let typed = rig.opened.last?.0
-        #expect(typed == TreeRig.path("src/lib"))
-        #expect(rig.model.tidy.moves == before + 1)
-        _ = rig.model.selectParent()
-        #expect(rig.opened.last?.0 != typed)
-        await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
-        #expect(rig.model.tidy.moves == before + 1)
+        rig.model.releaseTidy()
+        #expect(rig.opened.last?.0 == TreeRig.path("src/lib"))
+        #expect(rig.model.isFiltering)
+        #expect(rig.model.tidy.moves == before)
     }
 
-    @Test @MainActor func lettersThatKeepTheSameMatchStillMakeOneMove() async {
+    /// A folder opened another way while filtering (Go, Back, the pane) ends the filter, and its move is its own.
+    @Test @MainActor func aFolderOpenedOtherwiseEndsTheFilter() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
         await rig.go(TreeRig.path("src/app"))
         let before = rig.model.tidy.moves
         rig.model.type("d")
-        await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
-        let first = rig.opened.last?.0
-        rig.model.type("e")
-        #expect(rig.opened.last?.0 == first)
-        await rig.go(rig.opened.last?.0 ?? "", rig.opened.last?.1 ?? .other)
+        await rig.go(TreeRig.path("src"))
+        #expect(!rig.model.isFiltering)
         #expect(rig.model.tidy.moves == before + 1)
     }
 

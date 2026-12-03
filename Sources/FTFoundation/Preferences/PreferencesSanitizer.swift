@@ -104,7 +104,8 @@ public enum PreferencesSanitizer {
                     groupReversed: bool(record, "groupReversed", false),
                     searchGroupReversed: bool(record, "searchGroupReversed", false),
                     viewer: ViewerPreference.sanitize(record["viewer"]).flatMap { $0.mode == .inPlace ? $0 : nil },
-                    filters: PaneFilters.sanitize(record["filters"])))
+                    filters: PaneFilters.sanitize(record["filters"]),
+                    treeFilterMode: filterMode(record["treeFilterMode"])))
             if tabs.count == AppPreferenceLimits.openTabsLimit {
                 break
             }
@@ -483,6 +484,7 @@ public enum PreferencesSanitizer {
             batchRenameSettings: BatchRename.sanitizeSettings(record["batchRenameSettings"]),
             batchRenamePresets: BatchRename.sanitizePresets(record["batchRenamePresets"]),
             listFilterMatch: choice(record, "listFilterMatch", defaults.listFilterMatch),
+            treeFilterMatch: choice(record, "treeFilterMatch", defaults.treeFilterMatch),
             convertImagesSettings: ConvertImagesSettings.sanitize(record["convertImagesSettings"]),
             textViewerSettings: TextViewerSettings.sanitize(record["textViewerSettings"]),
             // A record that doesn't hold them (a window's session read over the app's) keeps the ones it has.

@@ -63,6 +63,8 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     var foldersHeaderShown: Bool { !foldersHeader.isHidden }
     var foldersHeaderHeightNow: CGFloat { foldersHeader.frame.height }
     let tree = SidebarListView(subview: .tree)
+    /// The bar across the top of the tree while a text typed in it filters it, in the place of the "Folders" label.
+    let filterBar = SidebarFilterBar()
     /// The strip at the foot of the tree: its top, Fold and Shorten, and its options.
     let optionsBar = SidebarOptionsBar()
     let optionsPanel = FolderTreeOptionsPanel()
@@ -143,7 +145,14 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         foldersHeader.setAccessibilityIdentifier("sidebar.foldersHeader")
         foldersTitle.setAccessibilityIdentifier("sidebar.foldersTitle")
         foldersHeader.addSubview(foldersTitle)
-        for subview in [sections, foldersHeader, tree, optionsBar] as [NSView] { root.addSubview(subview) }
+        for subview in [sections, foldersHeader, tree, filterBar, optionsBar] as [NSView] { root.addSubview(subview) }
+        filterBar.onFocusTree = { [weak self] in self?.focusTreeList() }
+        filterBar.onChooseMode = { [weak self] mode in self?.model.setFilterMode(mode) }
+        filterBar.onClose = { [weak self] in self?.model.endFilter() }
+        filterBar.onPointerLeft = { [weak self] in
+            guard let self else { return }
+            self.sidebarList(self.tree, pointerInside: false)
+        }
         optionsBar.rootButton.onClick = { [weak self] button in self?.showRootMenu(from: button) }
         optionsBar.foldButton.onClick = { [weak self] _ in self?.toggleOption(.foldsLeftFolders) }
         optionsBar.shortenButton.onClick = { [weak self] _ in self?.toggleOption(.shortensLongFolders) }
@@ -152,7 +161,8 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         // A row brought into view is brought below the parents that would be pinned over it: one a folder, or a
         // "N more", is in.
         tree.coveredTop = { [weak self] index in
-            guard let self, self.model.options.pinsParents, case .item(let state)? = self.tree.row(at: index),
+            guard let self, self.model.options.pinsParents, !self.model.isFiltering,
+                case .item(let state)? = self.tree.row(at: index),
                 state.item.kind == .filesystem || state.item.kind == .more
             else { return 0 }
             return self.wayFinder.topInset
@@ -223,6 +233,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     /// A tab put away (another tab, a closed window) tidies what its clicks left waiting, and closes its options panel.
     override func viewWillDisappear() {
         super.viewWillDisappear()
+        model.endFilter()
         tidyTree(animated: false)
         closeOptionsPanel()
     }
@@ -301,9 +312,20 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     private func state(
         _ item: TreePresentationItem, subview: SidebarSubview, hasDisclosure: Bool
     ) -> SidebarRowState {
-        let current = model.currentItemID == item.id
-        let selection: SidebarRowState.Selection =
-            !current ? .none : (isFocused && windowActive ? .focused : .inactive)
+        let selection: SidebarRowState.Selection
+        if model.isFiltering, subview == .tree {
+            // The row the keyboard is on is selected; the folder on screen, where it is another row, is drawn as an
+            // inactive selection, so where you are stays in sight.
+            let keyRow = model.optimistic ?? model.filterSelection
+            if keyRow == item.id {
+                selection = isFocused && windowActive ? .focused : .inactive
+            } else {
+                selection = model.selected == item.id ? .inactive : .none
+            }
+        } else {
+            let current = model.currentItemID == item.id
+            selection = !current ? .none : (isFocused && windowActive ? .focused : .inactive)
+        }
         let key = item.path.map(SidebarModel.ExactKeyBox.init)
         var menuTarget = false
         if let target = model.menuTarget, let path = item.path {
@@ -356,14 +378,20 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
 
     /// Draws the sidebar again from the model. `kept`: the tree's row that stays where it is on screen, as far as the
     /// tree can scroll for it, when rows come or go (`tidyTree`); `animated`, the rest slide into place.
-    func refresh(keeping kept: TreeItemID? = nil, animated: Bool = false) {
+    func refresh(keeping asked: TreeItemID? = nil, animated: Bool = false) {
         guard isViewLoaded else { return }
+        // The filter ending, however it ends, keeps the folder on screen's row where it was drawn among the rows
+        // filtered, as far as the tree can scroll for it: the whole tree comes back around it.
+        let filterEnded = drawnFiltered && !model.isFiltering
+        drawnFiltered = model.isFiltering
+        let kept = asked ?? (filterEnded ? model.selected : nil)
         trackLoading()
         let showsSections = separate
         // The selected row isn't brought back from where it was scrolled to, and doesn't get pushed out of view either.
         let leavesSelection = model.isApplyingBranches && !selectionIsInView
         // Made once: it walks every open folder of the tree.
-        let presentation = model.treePresentation
+        let shaped = model.treePresentation
+        let presentation = model.isFiltering ? model.filteredPresentation : shaped
         // Where the rows in view were, to slide from, and where the row kept was in the sidebar: the one asked for, or
         // while the tree waits, the one pressed.
         let drawn = animated ? tree.rowsOnScreen() : [:]
@@ -380,11 +408,26 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         sections.apply(showsSections ? sectionRows() : [])
         let hadSections = !sections.isHidden
         sections.isHidden = !showsSections || sections.rowCount == 0
-        foldersHeader.isHidden = !showsSections
+        foldersHeader.isHidden = !showsSections || model.isFiltering
         tree.fadesTop = showsSections
         optionsBar.apply(optionsBarState, theme: SidebarColors.theme(for: view))
-        wayFinder.options = model.options
-        wayFinder.currentRow = currentFolderRow
+        let wasFiltered = !filterBar.isHidden
+        filterBar.show(
+            model.isFiltering,
+            state: TreeFilterBarState(
+                query: model.filter.query, mode: model.filterMode, shown: TreeFilter.matches(in: presentation).count,
+                total: shaped.visibleItems.filter(TreeFilter.isCandidate).count),
+            theme: SidebarColors.theme(for: view))
+        if wasFiltered == filterBar.isHidden { root.needsLayout = true }
+        // While the tree is filtered the parents of each row are drawn over it, and the way to the folder on screen is
+        // kept: nothing is pinned, and there is no button back.
+        var shownOptions = model.options
+        if model.isFiltering {
+            shownOptions.pinsParents = false
+            shownOptions.showsBackButton = false
+        }
+        wayFinder.options = shownOptions
+        wayFinder.currentRow = model.isFiltering ? nil : currentFolderRow
         optionsPanel.update(model.options, singleClick: model.singleClickExpand)
         if hadSections != sections.isHidden { root.needsLayout = true }
         root.needsLayout = true
@@ -423,11 +466,24 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         return .filesystem(current)
     }
 
+    /// The row the keyboard is on: while the tree is filtered, the filter's, which the tree keeps in view as the arrows
+    /// move it; otherwise the selection.
+    private var shownSelection: TreeItemID? { model.isFiltering ? model.filterSelection : model.selected }
+
     private var selectionIsInView: Bool {
-        guard let selected = model.selected else { return false }
+        guard let selected = shownSelection else { return false }
         return [tree, sections].contains { list in
             !list.isHidden && list.index(ofItem: selected).map(list.isFullyVisible) == true
         }
+    }
+
+    /// The rows last drawn were the filter's.
+    private var drawnFiltered = false
+
+    /// The tree takes the keyboard: a press on its filter bar.
+    func focusTreeList() {
+        guard let window = view.window, window.firstResponder !== tree.outline else { return }
+        window.makeFirstResponder(tree.outline)
     }
 
     /// Draws every row again from its state (a new theme), the options bar and the pinned parents too.
@@ -436,6 +492,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         tree.reloadAll()
         sections.reloadAll()
         optionsBar.apply(optionsBarState, theme: SidebarColors.theme(for: view))
+        filterBar.show(model.isFiltering, state: filterBar.state, theme: SidebarColors.theme(for: view))
         wayFinder.parents.reloadAll()
         applyChrome()
     }
@@ -497,11 +554,11 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
                 model.placement.rawValue, model.favoritesExpanded ? "f" : "-", model.locationsExpanded ? "l" : "-",
                 model.favoriteRows.map(\.id.rawValue).joined(separator: "\0"),
                 presentation.visibleItemIDs.map(\.rawValue).joined(separator: "\0"),
-                model.selected?.rawValue ?? "",
+                shownSelection?.rawValue ?? "",
             ].joined(separator: "|"))
         guard signature != revealSignature else { return }
         revealSignature = signature
-        guard let selected = model.selected else { return }
+        guard let selected = shownSelection else { return }
         // While the tree waits to tidy, rows coming or going around the selection (a "N more" shown above it) don't
         // scroll it: only a new selection, an arrow key's step, is brought into view.
         if holdsScrollPosition || leavingSelection || (model.holdsTidy && lastRevealed == selected) {
@@ -548,7 +605,15 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             sections.frame = NSRect(x: 0, y: y, width: width, height: sectionHeight)
             y += sectionHeight
         }
-        if !foldersHeader.isHidden {
+        // While the tree is filtered its bar takes the place of the "Folders" label, or in the integrated layout sits
+        // over the list.
+        let filtering = !filterBar.isHidden
+        if filtering {
+            let barHeight = CGFloat(SidebarFilterBar.height)
+            filterBar.frame = NSRect(x: 0, y: y, width: width, height: barHeight)
+            y += barHeight
+        }
+        if !foldersHeader.isHidden, !filtering {
             let font = foldersTitle.font ?? ChromeColors.font(size: layout.headingFontSize, weight: 600)
             let line = SidebarText.lineHeight(font)
             let padding = layout.foldersTitlePadding
@@ -576,7 +641,8 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         }
         let barHeight = SidebarOptionsBar.height
         wayFinder.topInset =
-            foldersHeader.isHidden ? 0 : max(0, foldersHeader.frame.minY + foldersTitle.frame.maxY - y)
+            foldersHeader.isHidden || filtering
+            ? 0 : max(0, foldersHeader.frame.minY + foldersTitle.frame.maxY - y)
         tree.frame = NSRect(x: 0, y: y, width: width, height: max(0, height - y - barHeight))
         tree.updateFade(height: layout.treeFadeHeight)
         optionsBar.frame = NSRect(x: 0, y: max(y, height - barHeight), width: width, height: barHeight)

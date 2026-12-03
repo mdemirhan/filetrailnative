@@ -79,6 +79,8 @@ public struct TabSnapshot: Equatable, Sendable {
     public var viewer: ViewerPreference?
     /// How its tree was used: what folds.
     public var treeTidy: TreeTidy?
+    /// How typing filters its tree, Fuzzy or Contains.
+    public var treeFilterMode: NameMatchMode?
 
     public init(
         currentPath: String, historyPaths: [String], historyIndex: Int, viewMode: ExplorerViewMode = .icons,
@@ -304,8 +306,9 @@ public enum ExplorerTabs {
             // What the first pane had on screen isn't this folder's.
             new.view?.directoryError = nil
         }
-        // Its pane is a new one: it starts with the filter mode chosen last.
+        // Its pane is a new one: it starts with the filter mode chosen last, and so does its tree.
         new.filterMode = nil
+        new.treeFilterMode = nil
         new.viewer = nil
         new.secondPane = nil
         new.activePane = 0

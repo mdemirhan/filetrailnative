@@ -13,7 +13,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   they are then ordered by their text, byte by byte, in folders, the tree and search results, whatever order the disk gave them.
   A descending sort reverses it with the rest.
 - **Accents match one way, however a name is stored.**
-  Wherever a name is matched against what is typed (the filters, Plain Text search, the sidebar's type-to-select, Go To), a plain letter finds the letter with or without an accent, and a letter typed with its accent finds only that letter, whether the disk keeps it composed or decomposed.
+  Wherever a name is matched against what is typed (the filters, Plain Text search, the folder tree's filter, Go To), a plain letter finds the letter with or without an accent, and a letter typed with its accent finds only that letter, whether the disk keeps it composed or decomposed.
   One matcher (`NameMatcher`) holds the rule;
   a stored name is never changed.
   Everywhere else paths compare byte for byte (see must-stay.md).

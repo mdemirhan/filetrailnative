@@ -150,23 +150,10 @@ struct FolderTreeRulesTests {
         #expect(SidebarKeyboard.decide(.right, context) == .select(.filesystem("\(Self.home)/src"), subview: nil))
     }
 
-    /// Typing looks from the selected row down, then round from the top: the nearest match first. A first letter goes
-    /// on past the selected row; a longer name stays on it while it matches.
-    @Test func typingLooksFromTheSelectedRowDown() {
-        let tree = Self.folderTree()
-        let docs = TreeItemID.filesystem("\(Self.home)/docs")
-        let fromSrc = Self.context(
-            tree.ids, items: tree.items, nodes: tree.nodes, selected: .filesystem("\(Self.home)/src"))
-        #expect(SidebarKeyboard.typeaheadMatch("d", fromSrc) == docs)
-        let fromDocs = Self.context(tree.ids, items: tree.items, nodes: tree.nodes, selected: docs)
-        #expect(SidebarKeyboard.typeaheadMatch("d", fromDocs) == .filesystem(Self.home))
-        #expect(SidebarKeyboard.typeaheadMatch("do", fromDocs) == docs)
-    }
-
-    @Test func typingNeverLandsOnAMoreRow() {
+    /// Typing in the tree filters it (`TreeFilterTests`): the prefix match of the Favorites list finds nothing there.
+    @Test func typingInTheTreeSelectsNothingByPrefix() {
         let tree = Self.folderTree()
         let context = Self.context(tree.ids, items: tree.items, nodes: tree.nodes, selected: .filesystem(Self.home))
-        #expect(SidebarKeyboard.typeaheadMatch("1", context) == nil)
-        #expect(SidebarKeyboard.typeaheadMatch("do", context) == .filesystem("\(Self.home)/docs"))
+        #expect(SidebarKeyboard.typeaheadMatch("do", context) == nil)
     }
 }

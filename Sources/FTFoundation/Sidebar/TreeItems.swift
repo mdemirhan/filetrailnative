@@ -94,8 +94,10 @@ public enum TreeItemID: Hashable, Sendable {
         left.rawValue.utf8.elementsEqual(right.rawValue.utf8)
     }
 
+    /// By the raw form's bytes, given at once: two rows `==` calls one have the same bytes, and the same hash.
     public func hash(into hasher: inout Hasher) {
-        for byte in rawValue.utf8 { hasher.combine(byte) }
+        var raw = rawValue
+        raw.withUTF8 { hasher.combine(bytes: UnsafeRawBufferPointer($0)) }
     }
 }
 
@@ -231,6 +233,11 @@ public struct TreePresentationItem: Equatable, Sendable {
     public var trail: [String]?
     /// A "N more" row: how many folders it stands for.
     public var moreCount = 0
+    /// While the tree is filtered: the letters of the label the text matched, empty for a row that doesn't match.
+    public var marks: [HighlightRange] = []
+    /// While the tree is filtered: a row shown only for the rows under it, or as the way to the folder on screen,
+    /// drawn dimmed. A row that matches is not one.
+    public var isFilterContext = false
 
     public init(
         id: TreeItemID, kind: TreeItemKind, label: String, depth: Int, path: String?, parentID: TreeItemID?,

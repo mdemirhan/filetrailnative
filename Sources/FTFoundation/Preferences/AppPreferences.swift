@@ -110,6 +110,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var batchRenamePresets: [BatchRenamePreset]
     /// How typing in the file list, or over search results, finds names: letters in order, or the text as a run.
     public var listFilterMatch: NameMatchMode
+    /// How typing in the folder tree finds names, as chosen last in any tree: a new tab's tree starts with it.
+    public var treeFilterMatch: NameMatchMode
     /// The Convert Images sheet as last used.
     public var convertImagesSettings: ConvertImagesSettings
     /// The text viewer's own look: its appearance, themes, font size, wrapping and line numbers.
@@ -154,7 +156,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             lastVisitedFavoritePath: nil, favorites: [], favoritesPlacement: .integrated, favoritesExpanded: true,
             locationsExpanded: true, favoritesInitialized: false,
             batchRenameSettings: .defaults, batchRenamePresets: [], listFilterMatch: .fuzzy,
-            convertImagesSettings: .defaults, textViewerSettings: .defaults, tabViews: [],
+            treeFilterMatch: .fuzzy, convertImagesSettings: .defaults, textViewerSettings: .defaults, tabViews: [],
             windowViews: [],
             newTabViewID: nil, memoryForSpeed: .standard)
     }

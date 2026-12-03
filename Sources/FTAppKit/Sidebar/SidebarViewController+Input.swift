@@ -59,10 +59,12 @@ extension SidebarViewController {
     /// pointer (a drag, a menu) has let it go (`whenPointerIsFree`): a drag's pointer leaving the tree doesn't fold it
     /// under the drag, and a pointer back on the tree by then keeps it waiting.
     func sidebarList(_ list: SidebarListView, pointerInside: Bool) {
-        guard !pointerInside, model.holdsTidy else { return }
+        guard !pointerInside, model.waitsToTidy else { return }
         whenPointerIsFree { [weak self] in
-            guard let self, self.model.holdsTidy else { return }
+            guard let self, self.model.waitsToTidy else { return }
             if [self.tree, self.sections].contains(where: { !$0.isHidden && $0.isPointerInside }) { return }
+            // The filter's bar is part of the tree: the pointer on it, going to Fuzzy or Contains, hasn't left.
+            if !self.filterBar.isHidden, self.filterBar.isPointerInside { return }
             self.tidyTree()
         }
     }
@@ -74,6 +76,10 @@ extension SidebarViewController {
     func sidebarList(_ list: SidebarListView, click state: SidebarRowState, event: NSEvent, clickCount: Int) {
         model.setSubview(state.subview)
         let item = state.item
+        if list === tree, model.isFiltering {
+            clickInFilter(state, event: event, clickCount: clickCount)
+            return
+        }
         if item.id.isHeading {
             // A click on the Favorites or Locations heading opens or closes it; the folder on screen stays. The second
             // click of a double-click does not undo the first.
@@ -97,6 +103,8 @@ extension SidebarViewController {
         }
         // ⌥-click opens the folder in the tab's other pane, and the pane the tree drives stays as it is.
         if event.modifierFlags.contains(.option), let path = item.path, let openInOtherPane {
+            // The press showed the row selected: it isn't, the pane the tree drives stays as it is.
+            model.markPressed(nil)
             if clickCount <= 1 { openInOtherPane(path) }
             return
         }
@@ -106,6 +114,8 @@ extension SidebarViewController {
     }
 
     func sidebarList(_ list: SidebarListView, doubleClick state: SidebarRowState) {
+        // The filtered tree opens and closes no branch: its rows are the filter's.
+        if list === tree, model.isFiltering { return }
         model.setSubview(state.subview)
         let item = state.item
         // Its clicks have already opened or closed a heading. With single-click expand on, the first click has already
@@ -114,6 +124,24 @@ extension SidebarViewController {
             let path = item.path
         else { return }
         model.toggleByHand(path)
+    }
+
+    /// A click on a row of the filtered tree: its folder opens, and the filter stays while the pointer is on the tree
+    /// (`SidebarModel.clickInFilter`). A heading opens nothing; ⌘-click and ⌥-click do what they do elsewhere.
+    private func clickInFilter(_ state: SidebarRowState, event: NSEvent, clickCount: Int) {
+        let item = state.item
+        guard !item.id.isHeading, !item.id.isMore, clickCount <= 1 else { return }
+        if event.modifierFlags.contains(.command), let path = item.path {
+            openInNewTab(path)
+            return
+        }
+        if event.modifierFlags.contains(.option), let path = item.path, let openInOtherPane {
+            // The keyboard's row stays the filter's: the press that showed this one selected is taken back.
+            model.markPressed(nil)
+            openInOtherPane(path)
+            return
+        }
+        model.clickInFilter(item.id)
     }
 
     /// Opens the row's folder; a folder of the tree toggles first when asked to.
@@ -130,10 +158,14 @@ extension SidebarViewController {
 
     func sidebarList(_ list: SidebarListView, pressEmptySpaceIn subview: SidebarSubview) {
         model.setSubview(subview)
+        // The filtered tree is mostly empty space: a press there keeps the folder on screen, and the filter.
+        if list === tree, model.isFiltering { return }
         model.clearSelection()
     }
 
     func sidebarList(_ list: SidebarListView, toggle state: SidebarRowState) {
+        // The filtered tree's chevrons say which rows have rows kept under them; they open and close nothing.
+        if list === tree, model.isFiltering { return }
         model.setSubview(state.subview)
         // A chevron pressed in the tree holds its shape as a click on a row does: the branch it opens comes in below
         // it, the label over the tree keeping its height.
@@ -183,9 +215,14 @@ extension SidebarViewController {
     private func setFocused(_ focused: Bool) {
         guard isFocused != focused else { return }
         isFocused = focused
-        if !focused { model.clearTypeahead() }
-        // The keyboard left the sidebar: the tree tidies what clicks in it left waiting.
-        if !focused, model.holdsTidy {
+        if !focused {
+            model.clearTypeahead()
+            // The keyboard left the sidebar: the filter ends, and the tree tidies below as it does.
+            model.endFilter()
+        }
+        // The keyboard left the sidebar: the tree tidies what clicks in it left waiting, and the long folders a filter
+        // listed whole.
+        if !focused, model.waitsToTidy {
             tidyTree()
         } else {
             refresh()
@@ -229,6 +266,7 @@ extension SidebarViewController {
         let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
         let plain = flags.subtracting(.shift).isEmpty
         let key = TreeKey.from(event)
+        if list === tree, model.isFiltering, let taken = filterKeyDown(event, key: key, flags: flags) { return taken }
         switch key {
         case .arrow(let direction):
             guard plain else { break }
@@ -273,15 +311,62 @@ extension SidebarViewController {
         {
             return false
         }
-        // Typing selects the first row whose name starts with it.
+        // Typing filters the tree; in the separate Favorites list it selects the first row whose name starts with it.
         if flags.intersection([.command, .control, .option]).isEmpty, !event.modifierFlags.contains(.function),
-            let characters = event.characters, Typeahead.isCharacterKey(characters)
+            let characters = event.characters, Typeahead.isCharacterKey(characters),
+            !characters.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
         {
             if list === tree { holdTidy() }
             model.type(characters)
             return true
         }
         return false
+    }
+
+    /// A key while the tree is filtered: nil for one the filter leaves to the tree's other keys (Tab, the window's
+    /// commands, the text typed). The arrows move among the rows shown and open nothing, → and Return go to the row
+    /// and end the filter, Space opens its folder and keeps the filter, ⇧Space types a space, ⌫ and ⌥⌫ take a letter or
+    /// a word back, Esc ends the filter. Each is a key in the tree, which waits to tidy.
+    private func filterKeyDown(_ event: NSEvent, key: TreeKey, flags: NSEvent.ModifierFlags) -> Bool? {
+        switch key {
+        case .arrow(let direction):
+            guard flags.subtracting(.shift).isEmpty else { return nil }
+            holdTidy()
+            return model.moveInFilter(direction)
+        case .returnKey:
+            // ⌥Return opens the row in the other pane; with no row of the filter shown, nothing.
+            if flags == .option {
+                if let path = model.shownFilterSelection?.path, let openInOtherPane { openInOtherPane(path) }
+                return true
+            }
+            guard flags.isEmpty else { return nil }
+            holdTidy()
+            return model.goToFilterSelection()
+        case .space:
+            // ⇧Space types a space: no command can have it (Settings → Shortcuts wants ⌘ or ⌃ with a typing key).
+            if flags == .shift {
+                holdTidy()
+                model.typeInFilter(" ")
+                return true
+            }
+            guard flags.isEmpty else { return nil }
+            holdTidy()
+            return model.openFilterSelection()
+        case .escape:
+            guard flags.isEmpty else { return nil }
+            model.endFilter()
+            return true
+        case .tab:
+            return nil
+        case .other:
+            // ⌫ and ⌥⌫ (51).
+            if event.keyCode == 51, flags.isEmpty || flags == .option {
+                holdTidy()
+                model.eraseInFilter(word: flags == .option)
+                return true
+            }
+            return nil
+        }
     }
 
     /// The row the keyboard is on, as a state to click.
@@ -323,6 +408,10 @@ extension SidebarViewController {
         if list === tree { holdTidy() }
         let lines = SidebarKeyboard.pageStepLines(
             viewportHeight: Double(list.scroll.contentView.bounds.height), rowHeight: layout.rowHeight, size: size)
+        if list === tree, model.isFiltering {
+            model.pageInFilter(forward: forward, lines: lines)
+            return true
+        }
         guard let target = SidebarKeyboard.pageTarget(forward: forward, lines: lines, model.keyContext) else {
             return false
         }

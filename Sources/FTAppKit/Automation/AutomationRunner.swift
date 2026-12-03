@@ -393,7 +393,7 @@
                     return Outcome(.failed, "no folder tree")
                 }
                 let model = sidebar.model
-                let presentation = model.treePresentation
+                let presentation = model.shownPresentation
                 var lines = [
                     "root \(model.rootPath)", "bar \(sidebar.optionsBar.rootButton.title)",
                     String(
@@ -402,17 +402,32 @@
                         sidebar.tree.contentHeight, sidebar.tree.visibleHeight,
                         model.currentItemID.flatMap { sidebar.tree.offsetInView(ofItem: $0) } ?? -1),
                 ]
+                // While filtered: the bar's text, mode and count; each row kept, a dimmed one with "·", the row the
+                // keyboard is on with "[>]", and the folder on screen with "*"; favorites and places too.
+                if model.isFiltering {
+                    let bar = sidebar.filterBar.state
+                    lines.append(
+                        "filter \u{201C}\(bar.query)\u{201D} \(bar.mode.label) \(bar.shown) of \(bar.total)"
+                            + (model.longFoldersWhole ? "; long folders whole" : ""))
+                } else if model.longFoldersWhole {
+                    lines.append("long folders whole")
+                }
                 for id in presentation.visibleItemIDs {
-                    guard let item = presentation.items[id], item.kind == .filesystem || item.kind == .more else {
+                    guard let item = presentation.items[id] else { continue }
+                    let shortcut = item.kind == .favorite || item.kind == .location
+                    guard item.kind == .filesystem || item.kind == .more || (model.isFiltering && shortcut) else {
                         continue
                     }
                     let indent = String(repeating: "  ", count: item.depth)
                     let mark =
                         item.kind == .more
-                        ? "…" : item.folded ? "⊟" : item.expanded ? "▾" : (item.canExpand ? "▸" : " ")
+                        ? "…" : shortcut ? "☆" : item.folded ? "⊟" : item.expanded ? "▾" : (item.canExpand ? "▸" : " ")
                     let trail = item.trail.map { " › " + $0.joined(separator: " › ") } ?? ""
-                    let selected = model.currentItemID == id ? " *" : ""
-                    lines.append("\(indent)\(mark) \(item.label)\(trail)\(selected)")
+                    let dimmed = item.isFilterContext ? "· " : ""
+                    let keyRow = model.isFiltering && model.filterSelection == id ? " [>]" : ""
+                    let onScreen = model.isFiltering ? model.selected == id : model.currentItemID == id
+                    let selected = onScreen ? " *" : ""
+                    lines.append("\(indent)\(mark) \(dimmed)\(item.label)\(trail)\(keyRow)\(selected)")
                 }
                 return Outcome(.ok, lines.joined(separator: "\n"))
             case .pointerOffTree:

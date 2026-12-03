@@ -473,15 +473,20 @@ struct SidebarModelTests {
         #expect(rig.model.selected == .filesystem("/Users/demo/src"))
     }
 
-    @Test @MainActor func typingBuildsAPrefixForASecondAndSelectsTheFirstMatch() async {
+    @Test @MainActor func typingInTheFavoritesListBuildsAPrefixForASecondAndSelectsTheFirstMatch() async {
         let rig = Rig()
+        rig.model.placement = .separate
+        rig.model.favorites = ["/Users/demo/Documents", "/Users/demo/src"].map {
+            FavoritePreference(path: $0, icon: .folder)
+        }
         await rig.model.folderOpened("/Users/demo", .other)
-        // From the selected row down: Home's own Documents before the favorites above it.
+        rig.model.setSubview(.favorites)
         rig.model.type("d")
-        #expect(rig.model.selected == .filesystem("/Users/demo/Documents"))
+        #expect(rig.model.selected == .favorite("/Users/demo/Documents"))
         rig.model.type("o")
-        #expect(rig.model.selected == .filesystem("/Users/demo/Documents"))
+        #expect(rig.model.selected == .favorite("/Users/demo/Documents"))
         #expect(rig.model.typeaheadQuery == "do")
+        #expect(!rig.model.isFiltering)
         // The prefix is forgotten 1000 ms after the last key.
         rig.advance(999)
         #expect(rig.model.typeaheadQuery == "do")
@@ -495,6 +500,23 @@ struct SidebarModelTests {
         #expect(rig.model.typeaheadQuery == "sr")
         rig.advance(100)
         #expect(rig.model.typeaheadQuery.isEmpty)
+    }
+
+    /// In the tree the text filters it, and stays until it is ended: no timer.
+    @Test @MainActor func typingInTheTreeFiltersWithNoTimer() async {
+        let rig = Rig()
+        await rig.model.folderOpened("/Users/demo", .other)
+        rig.model.type("d")
+        rig.model.type("o")
+        #expect(rig.model.filter.query == "do")
+        #expect(rig.model.typeaheadQuery.isEmpty)
+        #expect(rig.model.filterSelection == .filesystem("/Users/demo/Documents"))
+        #expect(rig.model.selected == .filesystem("/Users/demo"))
+        rig.advance(5000)
+        #expect(rig.model.filter.query == "do")
+        rig.model.endFilter()
+        #expect(!rig.model.isFiltering)
+        #expect(rig.model.filterSelection == nil)
     }
 
     @Test @MainActor func clearingTheSelectionLetsGoOfTheFolderOnScreen() async {

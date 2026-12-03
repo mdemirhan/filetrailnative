@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folder Tree Filter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: a proposal to the owner, plain and exact, like the other File Trail mocks.
+   IDEA: the app window itself; the tree is the thing being changed.
+   PICTURE: a live window, today's type-to-select and the proposed filter switchable on the same tree.
+   COLOUR and TYPE: the system's look inside the window; IBM Plex around it, as docs/mocks do.
+   LAYOUT: one column; the window first, then how it behaves, tidying, cost, questions. */
+:root{
+  --bg:#f4f5f7; --surface:#fff; --fg:#1b1d21; --muted:#5b616c; --line:#dcdfe5; --soft:#eceef2;
+  --accent:#0a63d6; --accent-soft:rgba(10,99,214,.13); --good:#278a3d; --warn:#a86400;
+  --win:#fff; --win-side:#f0f1f4; --win-bar:#e9eaee; --win-line:#d3d6dc; --win-fg:#1d1d1f; --win-muted:#6e6e73; --win-hover:rgba(128,128,128,.13); --win-sel-grey:rgba(128,128,128,.22);
+  --hl:rgba(255,204,0,.45);
+  --kbd:#fff; --kbd-line:#c9ccd3; --shadow:0 18px 50px rgba(20,25,35,.16),0 2px 6px rgba(20,25,35,.08);
+  --sans:"IBM Plex Sans",-apple-system,"Helvetica Neue",Arial,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --mac:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.22); --good:#46b35c; --warn:#e0a040;
+  --win:#1e1e20; --win-side:#252528; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e; --win-hover:rgba(255,255,255,.07); --win-sel-grey:rgba(255,255,255,.14);
+  --hl:rgba(255,204,0,.32);
+  --kbd:#2a2c31; --kbd-line:#44474f; --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.22); --good:#46b35c; --warn:#e0a040;
+  --win:#1e1e20; --win-side:#252528; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e; --win-hover:rgba(255,255,255,.07); --win-sel-grey:rgba(255,255,255,.14);
+  --hl:rgba(255,204,0,.32);
+  --kbd:#2a2c31; --kbd-line:#44474f; --shadow:0 18px 50px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 var(--sans);padding:32px max(16px,env(safe-area-inset-left,0px)) 80px;overflow-x:clip}
+.wrap{max-width:1060px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
+.col{max-width:760px}
+h1{font-size:34px;line-height:1.15;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:22px;line-height:1.25;margin:0 0 10px;font-weight:600;text-wrap:balance}
+p{margin:0 0 12px}
+.lede{font-size:17px;color:var(--muted);margin-top:10px}
+.meta{font-size:13px;color:var(--muted)}
+kbd{font:500 12px/1 var(--mono);background:var(--kbd);border:1px solid var(--kbd-line);border-bottom-width:2px;border-radius:5px;padding:3px 6px;white-space:nowrap;color:var(--fg)}
+code{font:13px var(--mono);background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+section{border-top:1px solid var(--line);padding-top:26px}
+ul{margin:0 0 12px;padding-left:20px} li{margin:6px 0}
+.qs{display:grid;gap:10px;counter-reset:q;padding:0;list-style:none}
+.qs li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px 46px;position:relative;margin:0}
+.qs li::before{counter-increment:q;content:counter(q);position:absolute;left:14px;top:12px;font:600 13px/22px var(--mono);width:22px;height:22px;text-align:center;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
+.rec{color:var(--good);font-weight:600}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:13px;color:var(--muted);background:var(--soft)}
+tr:last-child td{border-bottom:0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px 3px 8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600;color:var(--muted)}}
+
+/* controls above the window */
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
+.seg button{all:unset;cursor:pointer;padding:0 14px;min-height:36px;display:flex;align-items:center;font-size:14px}
+.seg button.on{background:var(--accent);color:#fff}
+.seg button:focus-visible,.try:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.try{all:unset;cursor:pointer;min-height:36px;padding:0 12px;display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:14px}
+.try code{background:none;padding:0}
+.log{margin-top:8px;font-size:14px;color:var(--muted);min-height:46px}
+.log b{color:var(--fg);font-weight:600}
+
+/* window */
+.stage{overflow-x:auto;padding:6px 4px 12px;margin:0 -4px}
+.win{width:1000px;height:540px;background:var(--win);border:1px solid var(--win-line);border-radius:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;font:13px/1.35 var(--mac);color:var(--win-fg);user-select:none;outline:none}
+.win:focus-visible{box-shadow:var(--shadow),0 0 0 3px var(--accent-soft)}
+.tb{height:46px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--win-bar);border-bottom:1px solid var(--win-line);flex:none}
+.lights{display:flex;gap:8px;margin-right:8px}.lights i{width:12px;height:12px;border-radius:50%}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.ttl{font-weight:600}.grow{flex:1}
+.fsearch{width:160px;height:28px;border-radius:999px;background:var(--win);border:1px solid var(--win-line);color:var(--win-muted);display:flex;align-items:center;padding:0 10px;font-size:12px}
+.body{flex:1;display:flex;min-height:0}
+.side{width:260px;background:var(--win-side);border-right:1px solid var(--win-line);flex:none;display:flex;flex-direction:column}
+.sscroll{flex:1;overflow-y:auto;padding:6px 8px 8px}
+.sh{height:24px;display:flex;align-items:center;gap:6px;padding:0 6px;font:600 11px var(--mac);color:var(--win-muted)}
+.row{height:22px;display:flex;align-items:center;gap:4px;border-radius:6px;padding-right:6px;cursor:default;white-space:nowrap;position:relative}
+.row:hover{background:var(--win-hover)}
+.row.cur{background:var(--win-sel-grey)}
+.row.sel{background:var(--win-sel-grey)}
+.kb .row.sel{background:var(--accent);color:#fff}
+.kb .row.sel .tr,.kb .row.sel .chev{color:rgba(255,255,255,.8)}
+.kb .row.sel mark{background:rgba(255,255,255,.3);color:#fff}
+.row.ctx .nm{color:var(--win-muted)}
+.row.ctx .fi{opacity:.45}
+.chev{width:14px;height:14px;display:flex;align-items:center;justify-content:center;color:var(--win-muted);flex:none;cursor:pointer}
+.chev svg{width:8px;height:8px;transition:transform .12s}
+.chev.open svg{transform:rotate(90deg)}
+.fi{width:16px;height:13px;flex:none;color:#5aa7f0}
+.nm{overflow:hidden;text-overflow:ellipsis}
+.nm mark{background:var(--hl);color:inherit;border-radius:2px;padding:0 1px;margin:0 -1px}
+.tr{color:var(--win-muted);overflow:hidden;text-overflow:ellipsis;padding:0 4px;border-radius:999px;cursor:pointer}
+.tr:hover{background:var(--win-hover)}
+.more{height:22px;display:flex;align-items:center;cursor:pointer;border-radius:6px}
+.more span{font-size:11.5px;color:var(--win-muted);border:1px dashed var(--win-line);border-radius:999px;padding:0 8px;line-height:16px}
+.more.sel span{border-color:var(--accent);color:var(--accent)}
+.more:hover span{color:var(--win-fg)}
+/* the filter field takes the "Folders" label's place, at its height */
+.ff{height:24px;margin:2px 0;display:flex;align-items:center;gap:6px;padding:0 6px 0 7px;border:1px solid var(--accent);border-radius:6px;background:var(--win);font-size:12.5px}
+.ff svg{width:12px;height:12px;color:var(--win-muted);flex:none}
+.ff .t{overflow:hidden;text-overflow:ellipsis;white-space:pre}
+.ff .n{margin-left:auto;font:10.5px var(--mono);color:var(--win-muted);white-space:nowrap}
+.ff button{all:unset;cursor:pointer;width:14px;height:14px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--win-muted);font-size:11px}
+.ff button:hover{background:var(--win-hover)}
+.ff{position:relative}
+.ff .mm{width:auto;height:18px;padding:0 5px;border-radius:4px;font-size:11px;color:var(--win-muted);white-space:nowrap}
+.mpop{position:absolute;right:20px;top:24px;z-index:5;background:var(--win);border:1px solid var(--win-line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:4px;min-width:120px}
+.mr{display:flex;gap:6px;align-items:center;padding:3px 8px;border-radius:5px;cursor:pointer;font-size:12.5px}
+.mr:hover{background:var(--accent);color:#fff}
+.mr .ck{width:10px}
+.empty{margin:10px 6px;padding:12px;border:1px dashed var(--win-line);border-radius:8px;color:var(--win-muted);font-size:12px;line-height:1.45}
+.foot{margin:8px 6px 0;font-size:11.5px;color:var(--win-muted);line-height:1.4}
+.lnk{all:unset;cursor:pointer;color:var(--accent)}
+.obar{height:28px;border-top:1px solid var(--win-line);display:flex;align-items:center;gap:6px;padding:0 8px;flex:none;font-size:12px}
+.obar .rp{display:flex;align-items:center;gap:5px;padding:2px 6px;border-radius:5px}
+.obar .ob{width:24px;height:20px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--win-muted)}
+.obar .ob.on{background:var(--accent-soft);color:var(--accent)}
+.obar svg{width:13px;height:13px}
+.content{flex:1;display:flex;flex-direction:column;min-width:0}
+.pbar{height:30px;display:flex;align-items:center;gap:4px;padding:0 12px;border-bottom:1px solid var(--win-line);font-size:12px;color:var(--win-muted);white-space:nowrap;overflow:hidden}
+.pbar b{color:var(--win-fg);font-weight:500}
+.list{flex:1;overflow-y:auto}
+.lh,.li{display:grid;grid-template-columns:1fr 150px 80px;padding:0 14px;height:24px;align-items:center;font-size:12.5px}
+.lh{font-size:11.5px;color:var(--win-muted);border-bottom:1px solid var(--win-line)}
+.li:nth-child(odd){background:var(--win-hover)}
+.li span:first-child{display:flex;gap:7px;align-items:center;overflow:hidden}
+.li .d{color:var(--win-muted)}
+.li svg{width:15px;height:13px;flex:none}
+.status{height:28px;border-top:1px solid var(--win-line);display:flex;align-items:center;padding:0 12px;font-size:12px;color:var(--win-muted);flex:none}
+.flash{animation:fl .5s}
+@keyframes fl{from{background:var(--accent-soft)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}.chev svg{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="col">
+    <p class="meta">File Trail · proposal · 3 Dec 2026 · revision 2</p>
+    <h1>Type to filter in the folder tree</h1>
+    <p class="lede">Yes, I'd change it. Shorten Long Folders now hides folders the tree already knows, and today's jump gets to them one hidden match at a time. The filter opens every "N more", searches it, and shows each match with the folders above it, Fuzzy or Contains, as in the list. Folded rows stay folded, and nothing opens until you choose.</p>
+  </header>
+
+  <div>
+    <div class="ctl" role="group" aria-label="Mock controls">
+      <div class="seg" role="tablist">
+        <button id="mF" class="on" role="tab" aria-selected="true">Proposed: type to filter</button>
+        <button id="mT" role="tab" aria-selected="false">Today: type to select</button>
+      </div>
+      <button class="try" data-q="k8s">Type <code>&nbsp;k8s</code></button>
+      <button class="try" data-q="ter">Type <code>&nbsp;ter</code></button>
+      <button class="try" data-q="doc">Type <code>&nbsp;doc</code></button>
+      <button class="try" data-q="sdb">Type <code>&nbsp;sdb</code></button>
+      <button class="try" data-q="xyz">Type <code>&nbsp;xyz</code></button>
+      <button class="try" id="reset">Reset the tree</button>
+    </div>
+    <div class="stage"><div class="win" id="win" tabindex="0" aria-label="File Trail window mock. Click in the tree and type."></div></div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <p class="meta">A live mock with made-up folders. Fold Folders You've Left and Shorten Long Folders are on. <b>Documents</b> and <b>infra</b> are folded, and <b>src</b> is cut down to the folders near your path. Click in the tree and type. The menu in the field switches between Fuzzy and Contains. <kbd>↑</kbd> <kbd>↓</kbd> go through every row shown, <kbd>Space</kbd> opens the selected folder and keeps the filter, <kbd>Return</kbd> goes there and ends the filter, and <kbd>Esc</kbd> ends it where you are.</p>
+  </div>
+
+  <section class="col">
+    <h2>How it works</h2>
+    <ul>
+      <li><b>Typing starts it</b>, with the keyboard in the tree, as in the file list. You don't click a field first. The <b>Folders</b> label over the tree becomes the field, at the same height, so nothing below it moves. It shows what you typed, how many folders match, and how it matches, with no caret. <kbd>⌫</kbd> deletes a letter, <kbd>⌥⌫</kbd> a word, <kbd>⇧Space</kbd> types a space, and the ✕ clears it.</li>
+      <li><b>Fuzzy or Contains</b>, from a menu in the field, as in the list's filter bar, using the app's matcher, so accents work as everywhere else. Fuzzy is the default. The tree is the tab's (one per tab, its top following the active pane), so the choice is saved with the tab and comes back after a quit. A new tab starts with the mode chosen last in any tree. It is separate from the list's mode.</li>
+      <li><b>What it looks in:</b> the folders the tree lists. At the first letter every "N more" opens, and all its folders are searched. Folded rows stay folded: one matches by its own name, but what it keeps isn't searched. A closed folder's subfolders were never listed, so they aren't searched either. Nothing is read from the disk. The line under the matches says so, and <b>Go To “…”</b> (<kbd>⌘K</kbd>) takes the text there to look everywhere.</li>
+      <li><b>What it shows:</b> each match with the folders above it, dimmed, at their usual indents. The way to the folder on screen always stays, so you can't lose your place.</li>
+      <li><b>The selection</b> follows the list's rule. It goes to the nearest name from the selected row down that starts with the text, then to one that contains it, then to the best fit. Typing <kbd>D</kbd> still selects Documents. <kbd>↑</kbd> <kbd>↓</kbd> go through every row shown, the dimmed folders above the matches included.</li>
+      <li><b>Nothing opens while you type</b> or step with the arrows, so the pane doesn't change until you choose. <kbd>Space</kbd> opens the selected folder in the pane and keeps the filter, as <kbd>Space</kbd> keeps its command while the list is filtered. <kbd>Return</kbd> or <kbd>⌘↓</kbd> goes there and ends the filter. A click goes there too.</li>
+      <li><b>It ends</b> with <kbd>Esc</kbd>, with Return, when it's deleted back to empty, or when the keyboard leaves the tree. Unlike the list's filter, it isn't kept for a folder. The tree is for getting somewhere, and a filter left behind would hide where you'd go next.</li>
+    </ul>
+  </section>
+
+  <section class="col">
+    <h2>With the tidying options</h2>
+    <p>The filter folds nothing and unfolds nothing. Its one change to the tree is opening every "N more", which lasts until the tree next tidies.</p>
+    <div class="tablebox"><table class="stack">
+      <thead><tr><th>Feature</th><th>While you type</th><th>When the filter ends</th></tr></thead>
+      <tbody>
+        <tr><td>Fold Folders You've Left</td><td>A folded row is matched by its name only. It doesn't unfold, and what it keeps isn't searched.</td><td>Folded rows stay folded.</td></tr>
+        <tr><td>Shorten Long Folders</td><td>Every "N more" opens at the first letter, and its folders are filtered with the rest.</td><td><b>Esc</b>, or deleting back to empty: the long folders stay listed whole. They shorten at the next tidy: the next move, or the pointer leaving after a click. <b>Going to a match</b> is a move, so they shorten then, with the run built around the folder you went to.</td></tr>
+        <tr><td>Moves (what folding counts)</td><td>None. Typing, the arrows and <kbd>Space</kbd> are looking around, like the arrow keys today.</td><td>Going to a match with Return is one move, and the tree tidies at once. Esc counts no move.</td></tr>
+        <tr><td>A click waits to tidy</td><td>A click on a row opens it, and the filter stays on screen while the pointer is on the tree, so rows don't vanish under the pointer.</td><td>The filter ends and the tree tidies once the pointer or the keyboard leaves.</td></tr>
+        <tr><td>Pinned parents, button back</td><td>Not needed and hidden. The dimmed parents already say which branch a match is in, and your folder's way is always shown.</td><td>Come back as they were.</td></tr>
+      </tbody>
+    </table></div>
+    <p style="margin-top:14px">It's also simpler than today's jump. Its special rules go: the reset timer, revealing a hidden match and taking the reveal back at the next letter, and holding one typed name to one move.</p>
+  </section>
+
+  <section class="col">
+    <h2>What it costs</h2>
+    <ul>
+      <li><b>It reverses a standing decision.</b> <code>decisions/left-out.md</code> says the sidebar doesn't filter and shows nothing of what was typed, as in Finder. Its reasons were: the tree knows only expanded rows, a filter would have to keep parent folders, and it could hide where you are. The filter keeps parents as context, always keeps your folder's way, and says what it looks in, with Go To for the rest.</li>
+      <li><b>Folders inside a folded row can't be typed to.</b> Today's jump finds them (rule 7, and the "Type to select" decision in <code>windows-and-panes.md</code>), so that line changes. To reach one, you unfold the row, click its trail, or use Go To.</li>
+      <li><b>One more key for the quick jump.</b> Today <kbd>D</kbd> opens Documents. With the filter it takes <kbd>D</kbd> <kbd>Return</kbd>. In return, you see where you're going before the pane changes, and a wrong letter doesn't open a wrong folder.</li>
+      <li><b>Code:</b> a filtered presentation in <code>SidebarModel</code>, built from the tree's nodes, with no new reads. It also needs the field with its match menu in the label's place, and the keys in <code>SidebarKeyboard</code>. The tree's mode is saved with the tab, beside the pane's <code>filterMode</code>. Most of type-to-select's reveal code goes away, and behaviour rule 7 is rewritten for the filter.</li>
+    </ul>
+  </section>
+
+  <section class="col">
+    <h2>Questions for you</h2>
+    <ol class="qs">
+      <li><b>Replace type-to-select with the filter?</b> <span class="rec">Recommended: yes</span>. The other choice is to keep the jump and put the filter on a key, but then the tree has two typing behaviours.</li>
+      <li><b>The field in the Folders label's place, or in the options bar at the sidebar's foot?</b> <span class="rec">Recommended: the label</span>. It sits over the rows it filters, matching the list's bar at the top of its pane.</li>
+      <li><b>Should Go To “…” carry the text?</b> <span class="rec">Recommended: yes</span>. Today Go To always opens empty.</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+{
+const FOLDER='<svg class="fi" viewBox="0 0 16 13"><path fill="currentColor" d="M1 2.2C1 1.5 1.5 1 2.2 1h3.6l1.5 1.5h6.5c.7 0 1.2.5 1.2 1.2v7.1c0 .7-.5 1.2-1.2 1.2H2.2C1.5 12 1 11.5 1 10.8z"/></svg>';
+const FILE='<svg viewBox="0 0 15 13"><path fill="none" stroke="currentColor" stroke-width="1" opacity=".55" d="M3.5 .5h5l3 3v9h-8z"/></svg>';
+const CHEV='<svg viewBox="0 0 8 8"><path d="M2 1l4 3-4 3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+const MAG='<svg viewBox="0 0 12 12"><circle cx="5" cy="5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M7.8 7.8l3 3" stroke="currentColor" stroke-width="1.4"/></svg>';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+
+// N(name, kids, state): kids null = has subfolders, never listed; [] = none.
+const N=(name,kids=null,st='closed',extra={})=>Object.assign({name,kids,st},extra);
+const SRC=['ansible-roles','api-gateway','app-icons','aurora','billing','blog','chat-bot','cli-tools','design-kit','dotfiles','filetrail','ftp-sync','games','homelab','infra','kiosk','landing','mapper','notes-app','photo-sorter','scratch','sidecar','terraform-old','weather'];
+let root, byPath, cur, treeCur, sel, move;
+function build(){
+  root=N('Home',[
+    N('Applications'),
+    N('Desktop',[N('Invoices 2026',[]),N('Screenshots',[])],'open',{used:9}),
+    N('Documents',[N('Contracts',[]),N('Letters',[]),N('Manuals',[]),N('Taxes',[N('2024',[]),N('2025',[]),N('Receipts',[])],'open',{used:6,last:'2025'})],'folded',{used:6,last:'Taxes/2025'}),
+    N('Downloads'),N('Movies'),N('Music'),N('Pictures'),
+    N('src',SRC.map(n=>{
+      if(n==='filetrail')return N(n,[N('build'),N('docs'),N('scripts'),N('Sources',[N('FTAppKit',[N('Search',[]),N('Sidebar',[]),N('Toolbar',[]),N('Viewer',[])],'open'),N('FTFoundation')],'open'),N('Tests'),N('tools')],'open');
+      if(n==='infra')return N(n,[N('ansible',[]),N('k8s',[N('prod',[]),N('staging',[])],'open',{used:7,last:'staging'}),N('terraform',[N('envs',[]),N('modules',[])],'open',{used:5})],'folded',{used:7,last:'k8s/staging'});
+      if(n==='terraform-old')return N(n,[N('modules',[])]);
+      return N(n);
+    }),'open')
+  ],'open');
+  byPath={};
+  (function idx(n,parent,path){n.parent=parent;n.path=path;byPath[path]=n;(n.kids||[]).forEach(k=>idx(k,n,path+'/'+k.name))})(root,null,'Home');
+  cur=treeCur=sel='Home/src/filetrail/Sources/FTAppKit/Sidebar';move=10;
+  for(const p of chain(cur))byPath[p].used=move;
+}
+function chain(path){const out=[];let n=byPath[path];while(n){out.unshift(n.path);n=n.parent}return out}
+const isOnWay=(n,path)=>path===n.path||path.startsWith(n.path+'/');
+
+// ---- the tidy tree, as drawn
+function runOf(n){
+  const k=n.kids, len=k.length;
+  if(len<=9||n.showAll||n.filterAll||n===root||n.path===treeCur||n.used==null)return [0,len-1];
+  let ci=k.findIndex(c=>isOnWay(c,treeCur));
+  if(ci<0)ci=Math.max(0,k.findIndex(c=>c.name===n.center));
+  let lo=Math.max(0,ci-2),hi=Math.min(len-1,ci+2);
+  k.forEach((c,i)=>{if(c.st!=='closed'){lo=Math.min(lo,i);hi=Math.max(hi,i)}});
+  if(lo===1)lo=0; if(hi===len-2)hi=len-1;
+  return [lo,hi];
+}
+function tidyRows(){
+  const rows=[];
+  (function walk(n,d){
+    rows.push({n,d,kind:'f'});
+    if(n.st!=='open'||!n.kids||!n.kids.length)return;
+    const [lo,hi]=runOf(n);
+    if(lo>0)rows.push({n,d:d+1,kind:'more',count:lo});
+    for(let i=lo;i<=hi;i++)walk(n.kids[i],d+1);
+    if(hi<n.kids.length-1)rows.push({n,d:d+1,kind:'more',count:n.kids.length-1-hi});
+  })(root,0);
+  return rows;
+}
+function allKnown(){const out=[];(function w(n){out.push(n);if(n.st!=='closed'&&n.kids)n.kids.forEach(w)})(root);return out}
+
+// ---- moves and tidying (Fold Folders You've Left, on)
+function reveal(path){
+  for(const p of chain(path)){
+    const n=byPath[p];
+    if(p!==path&&n.st!=='open'){
+      n.st='open';
+      (n.kids||[]).forEach(k=>{if(k.st==='open'&&!isOnWay(k,path))k.st='folded'});
+    }
+  }
+}
+function tidy(){
+  move++; treeCur=cur;
+  Object.values(byPath).forEach(n=>{n.filterAll=false});
+  const ch=chain(cur);
+  ch.forEach((p,i)=>{const n=byPath[p];n.used=move;n.last=ch.slice(i+1).map(q=>byPath[q].name).join('/')||n.last;const nx=ch[i+1];if(nx)n.center=byPath[nx].name});
+  const folded=[];
+  const inFolded=n=>{for(let p=n.parent;p;p=p.parent)if(p.st==='folded')return true;return false};
+  allKnown().forEach(n=>{if(n!==root&&n.st==='open'&&!inFolded(n)&&!isOnWay(n,cur)&&n.used!=null&&move-n.used>=2){n.st='folded';folded.push(n.name)}});
+  return folded;
+}
+function trail(n){
+  if(n.st!=='folded'||!n.last)return '';
+  const s=n.last.split('/');
+  return '› '+(s.length>2?'… › '+s.slice(-2).join(' › '):s.join(' › '));
+}
+
+// ---- state of the mock
+let mode='filter', q='', fmode='fuzzy', menuOpen=false, kb='tree', peeked=false, clickHeld=false, tTimer=null, tSnap=null, tBuf='', tStart=null;
+const win=document.getElementById('win'), logEl=document.getElementById('log');
+const say=h=>{logEl.innerHTML=h};
+
+// ---- filter
+// Contains: the letters side by side. Fuzzy: the letters in order, anywhere.
+function matchIdx(name){
+  const a=norm(name), b=norm(q);
+  if(!b)return null;
+  if(fmode==='contains'){const i=a.indexOf(b);return i<0?null:[...b].map((_,k)=>i+k)}
+  const out=[];let j=0;
+  for(let i=0;i<a.length&&j<b.length;i++)if(a[i]===b[j]){out.push(i);j++}
+  return j===b.length?out:null;
+}
+function matches(n){return !!q&&matchIdx(n.name)!==null}
+function filterRows(){
+  const rows=[];
+  (function walk(n,d){
+    let kids=[];
+    if(n.st==='open'&&n.kids)n.kids.forEach(k=>{const r=walk(k,d+1);if(r)kids.push(...r)});
+    const m=n!==root&&matches(n);
+    if(m||kids.length||isOnWay(n,cur))return [{n,d,kind:'f',m,ctx:!m}].concat(kids);
+    return null;
+  })(root,0)?.forEach(r=>rows.push(r));
+  return rows;
+}
+function matchList(){return filterRows().filter(r=>r.m).map(r=>r.n.path)}
+function pickSel(){
+  const ms=filterRows().filter(r=>r.m).map(r=>r.n);
+  if(!ms.length){sel=null;return}
+  const all=allKnown().map(n=>n.path);
+  const pos=p=>{const i=all.indexOf(p);return i<0?0:i};
+  const from=pos(sel||cur);
+  const rank=n=>(pos(n.path)-from+all.length)%all.length;
+  // As in the list: the first name starting with the text, then the first containing it, then the best fit.
+  const by=f=>ms.filter(f).sort((a,b)=>rank(a)-rank(b))[0];
+  sel=(by(n=>norm(n.name).startsWith(norm(q)))||by(n=>norm(n.name).includes(norm(q)))||by(()=>true)).path;
+}
+function where(n){
+  for(let p=n.parent;p;p=p.parent){if(p.st==='folded')return 'inside the folded <b>'+esc(p.name)+'</b> row';}
+  const vis=new Set(tidyRows().filter(r=>r.kind==='f').map(r=>r.n.path));
+  if(!vis.has(n.path))return 'behind “N more” in <b>'+esc(n.parent.name)+'</b>';
+  return 'on screen';
+}
+function endFilter(commit){
+  const target=cur; q=''; clickHeld=false; menuOpen=false;
+  if(commit){reveal(target);const f=tidy();sel=cur;return f}
+  if(peeked){reveal(cur);treeCur=cur;sel=cur}
+  else sel=cur;
+  peeked=false; return [];
+}
+function go(path,how){
+  cur=path; const f=endFilter(true); peeked=false;
+  say('<b>'+how+'</b> went to <b>'+esc(byPath[path].name)+'</b>: one move. Only its way unfolded, then the tree tidied'+(f.length?', folding <b>'+f.map(esc).join('</b>, <b>')+'</b>, left two moves ago.':'.'));
+}
+
+// ---- today's type-to-select
+function todayType(ch){
+  clearTimeout(tTimer);
+  if(!tSnap){tSnap=snapshot();tStart=sel}
+  tBuf+=ch; restore(tSnap);
+  const vis=tidyRows().filter(r=>r.kind==='f'&&r.n!==root).map(r=>r.n.path);
+  const after=tBuf.length<=1?1:0;
+  const base=sel||cur; let s=vis.indexOf(base); s=s<0?0:(s+after)%vis.length;
+  const order=vis.slice(s).concat(vis.slice(0,s));
+  let hit=order.find(p=>norm(byPath[p].name).startsWith(norm(tBuf))), hidden=false;
+  if(!hit){hit=allKnown().map(n=>n.path).find(p=>p!=='Home'&&!vis.includes(p)&&norm(byPath[p].name).startsWith(norm(tBuf)));hidden=!!hit}
+  if(hit){const w=hidden?where(byPath[hit]):'';if(hidden)reveal(hit);cur=sel=hit;
+    say('Typed <b>“'+esc(tBuf)+'”</b>, which the tree doesn’t show you, and it opened <b>'+esc(byPath[hit].name)+'</b>'+(hidden?', '+w+'. Its way was opened up, and the next letter can take that back.':'.')+' The folder opens on every letter.');}
+  else say('Typed <b>“'+esc(tBuf)+'”</b>: no folder starts with that, so nothing happens and nothing tells you.');
+  tTimer=setTimeout(()=>{tSnap=null;const b=tBuf;tBuf='';if(cur!==treeCur){const f=tidy();say('The reset timer ran out after <b>“'+esc(b)+'”</b>. That counts as one move, and the tree tidied'+(f.length?', folding <b>'+f.map(esc).join('</b>, <b>')+'</b>.':'.'))}render()},1000);
+}
+function snapshot(){const m={};allKnown().forEach(n=>m[n.path]=[n.st,n.showAll]);Object.values(byPath).forEach(n=>{if(!(n.path in m))m[n.path]=[n.st,n.showAll]});return {m,cur,sel}}
+function restore(s){Object.entries(s.m).forEach(([p,[st,sa]])=>{byPath[p].st=st;byPath[p].showAll=sa});cur=s.cur;sel=s.sel}
+
+// ---- drawing
+function hl(name){
+  const idx=q?matchIdx(name):null; if(!idx)return esc(name);
+  const on=new Set(idx);let s='',open=false;
+  [...name].forEach((c,i)=>{const m=on.has(i);if(m&&!open){s+='<mark>';open=true}if(!m&&open){s+='</mark>';open=false}s+=esc(c)});
+  return s+(open?'</mark>':'');
+}
+const fieldHTML=n=>'<div class="ff">'+MAG+'<span class="t">'+esc(q)+'</span><span class="n">'+n+'</span>'
+  +'<button class="mm" data-mm title="How it matches">'+(fmode==='fuzzy'?'Fuzzy':'Contains')+' ⌄</button><button data-clear title="Clear (Esc)">✕</button>'
+  +(menuOpen?'<div class="mpop">'+['fuzzy','contains'].map(m=>'<div class="mr" data-fm="'+m+'"><span class="ck">'+(fmode===m?'✓':'')+'</span>'+(m==='fuzzy'?'Fuzzy':'Contains')+'</div>').join('')+'</div>':'')+'</div>';
+function rowHTML(r,filtered){
+  const pad=6+r.d*14;
+  if(r.kind==='more'){
+    const s=sel==='more:'+r.n.path+':'+r.count;
+    return '<div class="more'+(s?' sel':'')+'" style="padding-left:'+(pad+18)+'px" data-more="'+esc(r.n.path)+'"><span>'+r.count+' more</span></div>';
+  }
+  const n=r.n, hasK=n.kids===null||n.kids.length>0;
+  const open=filtered?(r.ctx&&hasK&&n.st!=='closed'):n.st==='open';
+  const cls=['row']; if(sel===n.path)cls.push('sel'); else if(cur===n.path)cls.push('cur'); if(r.ctx)cls.push('ctx');
+  const tr=filtered?'':trail(n);
+  return '<div class="'+cls.join(' ')+'" style="padding-left:'+pad+'px" data-p="'+esc(n.path)+'">'
+    +'<span class="chev'+(open?' open':'')+'" data-chev'+(hasK?'':' style="visibility:hidden"')+'>'+CHEV+'</span>'+FOLDER
+    +'<span class="nm">'+(filtered&&r.m?hl(n.name):esc(n.name))+'</span>'
+    +(tr?'<span class="tr" data-trail="'+esc(n.path)+'">'+esc(tr)+'</span>':'')+'</div>';
+}
+const FILES={Sidebar:['SidebarCells.swift','SidebarKeyboard.swift','SidebarListView.swift','SidebarModel.swift','SidebarRowViews.swift','SidebarViewController.swift'],staging:['ingress.yaml','kustomization.yaml','values.yaml'],prod:['ingress.yaml','values.yaml'],'2025':['1099-INT.pdf','W-2.pdf','receipts.numbers']};
+function render(){
+  const filtered=mode==='filter'&&q!=='';
+  let rows=filtered?filterRows():tidyRows();
+  const nm=filtered?rows.filter(r=>r.m).length:0;
+  let tree;
+  if(filtered&&!nm) tree=fieldHTML(0)+'<div class="empty">No folder the tree lists matches “'+esc(q)+'”. Folded rows and closed folders aren’t looked in.<br><button class="lnk" data-goto>Go To “'+esc(q)+'”…</button> &nbsp;⌘K</div>';
+  else tree=(filtered?fieldHTML(nm):'<div class="sh">Folders</div>')
+    +rows.map(r=>rowHTML(r,filtered)).join('')
+    +(filtered?'<div class="foot">Looks in the folders the tree lists, every “N more” included, not inside folded rows. <button class="lnk" data-goto>Go To “'+esc(q)+'”…</button> looks everywhere.</div>':'');
+  const c=byPath[cur];
+  const kids=(c.kids||[]).map(k=>k.name);
+  const files=kids.length?[]:(FILES[c.name]||['README.md','notes.txt']);
+  const crumbs=chain(cur).map(p=>byPath[p].name);
+  win.innerHTML='<div class="tb"><div class="lights"><i></i><i></i><i></i></div><span class="ttl">'+esc(c.name)+'</span><span class="grow"></span><div class="fsearch">Search</div></div>'
+   +'<div class="body"><div class="side'+(kb==='tree'?' kb':'')+'"><div class="sscroll" id="ss">'
+   +'<div class="sh">Favorites</div>'+['Desktop','Documents','Downloads','src'].map(f=>'<div class="row" style="padding-left:6px" data-fav="Home/'+f+'"><span class="chev" style="visibility:hidden"></span>'+FOLDER+'<span class="nm">'+f+'</span></div>').join('')
+   +tree+'</div>'
+   +'<div class="obar"><span class="rp">'+FOLDER+'Home ⌄</span><span class="grow"></span><span class="ob on" title="Fold Folders You\'ve Left (on)"><svg viewBox="0 0 13 13"><path d="M2 4h9M2 9h9M5 6.5h6" stroke="currentColor" stroke-width="1.3"/></svg></span><span class="ob on" title="Shorten Long Folders (on)"><svg viewBox="0 0 13 13"><path d="M2 3h9M2 6.5h9M2 10h9" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 1.5"/></svg></span><span class="ob" title="Folder Tree Options"><svg viewBox="0 0 13 13"><path d="M2 4h9M2 9h9" stroke="currentColor" stroke-width="1.2"/><circle cx="5" cy="4" r="1.6" fill="var(--win-side)" stroke="currentColor"/><circle cx="8.5" cy="9" r="1.6" fill="var(--win-side)" stroke="currentColor"/></svg></span></div></div>'
+   +'<div class="content"><div class="pbar">'+crumbs.map((x,i)=>i===crumbs.length-1?'<b>'+esc(x)+'</b>':esc(x)).join(' › ')+'</div>'
+   +'<div class="list" data-list><div class="lh"><span>Name</span><span>Date Modified</span><span>Size</span></div>'
+   +kids.map(k=>'<div class="li"><span>'+FOLDER+esc(k)+'</span><span class="d">Yesterday, 18:02</span><span class="d">--</span></div>').join('')
+   +files.map((f,i)=>'<div class="li"><span>'+FILE+esc(f)+'</span><span class="d">'+(i%2?'Today, 09:4'+i:'2 Dec 2026, 17:1'+i)+'</span><span class="d">'+(4+i*3)+' KB</span></div>').join('')
+   +'</div><div class="status">'+(kids.length+files.length)+' items'+(kb==='list'?' · keyboard in the list':'')+'</div></div></div>';
+  const s=win.querySelector('.row.sel')||win.querySelector('.row.cur');
+  if(s){const ss=document.getElementById('ss');const r=s.getBoundingClientRect(),b=ss.getBoundingClientRect();if(r.top<b.top+50||r.bottom>b.bottom)ss.scrollTop+=r.top-b.top-ss.clientHeight/2}
+}
+
+// ---- input
+function typeChar(ch){
+  if(kb!=='tree'){say('With the keyboard in the file list, typing filters the list, as it does today.');return}
+  if(mode==='today'){todayType(ch);render();return}
+  let opened=[];
+  if(!q)allKnown().forEach(n=>{if(n.st==='open'&&n.kids&&n.kids.length>9&&!n.filterAll){const [lo,hi]=runOf(n);if(lo>0||hi<n.kids.length-1)opened.push(n.name);n.filterAll=true}});
+  q+=ch; pickSel(); render();
+  const n=sel&&byPath[sel], c=matchList().length, mm=fmode==='fuzzy'?'Fuzzy':'Contains';
+  const op=opened.length?' Every “N more” opened (<b>'+opened.map(esc).join('</b>, <b>')+'</b>) and was searched.':'';
+  if(n)say('<b>'+c+'</b> folder'+(c===1?'':'s')+' match <b>“'+esc(q)+'”</b> ('+mm+'). Selected: <b>'+esc(n.name)+'</b>. The pane hasn’t moved.'+op);
+  else say('No folder the tree lists matches <b>“'+esc(q)+'”</b> ('+mm+'). Folded rows aren’t looked in'+(norm('k8s').startsWith(norm(q))?': <b>k8s</b> is inside the folded <b>infra</b>':'')+'. Go To (⌘K) looks everywhere.'+op);
+}
+win.addEventListener('keydown',e=>{
+  const k=e.key;
+  if(e.metaKey&&k.toLowerCase()==='k'){e.preventDefault();say('Go To would open'+(q?' with <b>“'+esc(q)+'”</b> typed':'')+'.');return}
+  if(e.metaKey||e.ctrlKey)return;
+  const filtering=mode==='filter'&&q!=='';
+  if(k==='Escape'){e.preventDefault();if(filtering){const held=clickHeld,pk=peeked;endFilter(held);say(held?'Esc ended the filter. The folder you clicked is one move, so the tree tidied, and the long folders shortened again.':pk?'Esc ended the filter. You stay in the folder Space opened. No move was counted, so the long folders stay listed whole until the tree next tidies.':'Esc ended the filter. Nothing moved, and the long folders stay listed whole until the tree next tidies.');render()}return}
+  if(k==='Backspace'&&filtering){e.preventDefault();q=e.altKey?q.replace(/\S+\s*$/,''):q.slice(0,-1);if(q){pickSel()}else{endFilter(clickHeld)}render();say(q?'<b>“'+esc(q)+'”</b>':'The filter is empty. The long folders stay listed whole until the tree next tidies.');return}
+  if((k==='ArrowDown'||k==='ArrowUp')&&kb==='tree'){
+    e.preventDefault();
+    if(filtering){const rs=filterRows().map(r=>r.n.path);let i=rs.indexOf(sel);i=Math.max(0,Math.min(rs.length-1,i+(k==='ArrowDown'?1:-1)));sel=rs[i];render();if(sel)say('<b>'+esc(byPath[sel].name)+'</b> selected'+(matches(byPath[sel])?'':', a folder above a match')+'. The arrows go through every row shown. Space opens it, Return goes there.');return}
+    const v=tidyRows().filter(r=>r.kind==='f').map(r=>r.n.path);let i=v.indexOf(sel);i=Math.max(0,Math.min(v.length-1,i+(k==='ArrowDown'?1:-1)));sel=cur=v[i];render();say('Arrow: opened <b>'+esc(byPath[cur].name)+'</b>. That is a step of the keyboard, not a move.');return}
+  if(k==='Enter'&&filtering){e.preventDefault();if(sel)go(sel,'Return');render();return}
+  if(k===' '&&!e.shiftKey&&filtering){e.preventDefault();if(sel){cur=sel;peeked=true;render();say('Space opened <b>'+esc(byPath[sel].name)+'</b> in the pane and kept the filter. Return keeps it there; Esc stays there and unfolds just its way.')}return}
+  if(k===' '&&e.shiftKey&&filtering){e.preventDefault();typeChar(' ');return}
+  if(k.length===1&&/[\p{L}\p{N}._-]/u.test(k)){e.preventDefault();typeChar(k)}
+});
+win.addEventListener('mousedown',e=>{
+  const side=e.target.closest('.side'), list=e.target.closest('[data-list]');
+  if(list&&kb!=='list'){kb='list';if(mode==='filter'&&q){endFilter(clickHeld);say('The keyboard left the tree, so the filter ended.')}render();return}
+  if(side&&kb!=='tree'){kb='tree';render()}
+});
+win.addEventListener('click',e=>{
+  const t=e.target;
+  const fm=t.closest('[data-fm]');
+  if(fm){fmode=fm.dataset.fm;menuOpen=false;pickSel();render();say('<b>'+(fmode==='fuzzy'?'Fuzzy':'Contains')+'</b>: '+matchList().length+' match'+(matchList().length===1?'':'es')+'. Kept for this tab’s tree; the next filter here starts with it, and so does a new tab.');return}
+  if(t.closest('[data-mm]')){menuOpen=!menuOpen;render();return}
+  if(menuOpen){menuOpen=false;render()}
+  if(t.closest('[data-clear]')){endFilter(clickHeld);render();say('Cleared. The tree is back as it was.');return}
+  if(t.closest('[data-goto]')){say('Go To would open with <b>“'+esc(q)+'”</b> typed and look through every folder, not just the ones the tree has listed.');return}
+  const tr=t.closest('[data-trail]');
+  if(tr){const n=byPath[tr.dataset.trail];const p=n.path+'/'+n.last;cur=sel=p;reveal(p);const f=tidy();render();say('The trail went to <b>'+esc(byPath[p].name)+'</b>'+(f.length?', and <b>'+f.map(esc).join('</b>, <b>')+'</b> folded.':'.'));return}
+  const m=t.closest('[data-more]');
+  if(m){byPath[m.dataset.more].showAll=true;render();say('“N more” showed its folders.');return}
+  const fav=t.closest('[data-fav]');
+  if(fav){if(q)endFilter(false);cur=sel=fav.dataset.fav;reveal(cur);const f=tidy();render();say('Favorite <b>'+esc(byPath[cur].name)+'</b> opened'+(f.length?'; <b>'+f.map(esc).join('</b>, <b>')+'</b> folded.':'.'));return}
+  const row=t.closest('[data-p]'); if(!row)return;
+  const n=byPath[row.dataset.p];
+  if(t.closest('[data-chev]')&&!(mode==='filter'&&q)){n.st=n.st==='open'?'closed':'open';if(n.st==='open'&&n.kids===null)n.kids=[N('Sub A',[]),N('Sub B',[])].map(k=>(k.parent=n,k.path=n.path+'/'+k.name,byPath[k.path]=k,k));render();return}
+  cur=sel=n.path;
+  if(mode==='filter'&&q){clickHeld=true;render();say('Clicked <b>'+esc(n.name)+'</b>: it opened. The filter stays while the pointer is on the tree, so no row moves under it. Move the pointer off the tree to end it.');return}
+  render();say('Clicked <b>'+esc(n.name)+'</b>: it opened. The tree tidies when the pointer leaves it.');
+});
+win.addEventListener('dblclick',e=>{const row=e.target.closest('[data-p]');if(!row||(mode==='filter'&&q))return;const n=byPath[row.dataset.p];if(n.kids&&n.kids.length){n.st=n.st==='open'?'closed':'open';render()}});
+win.addEventListener('mouseout',e=>{
+  const side=win.querySelector('.side'); if(!side||!e.target.closest('.side')||side.contains(e.relatedTarget))return;
+  if(mode==='filter'&&q&&clickHeld){const target=cur;const f=endFilter(true);render();say('The pointer left the tree: the filter ended and the tree tidied around <b>'+esc(byPath[target].name)+'</b>'+(f.length?', folding <b>'+f.map(esc).join('</b>, <b>')+'</b>.':'.'));return}
+  if(!q&&cur!==treeCur&&!tSnap){const f=tidy();render();if(f.length)say('The pointer left the tree, and it tidied: <b>'+f.map(esc).join('</b>, <b>')+'</b> folded.')}
+});
+
+// ---- controls
+const setMode=m=>{mode=m;q='';tBuf='';tSnap=null;clearTimeout(tTimer);document.getElementById('mF').classList.toggle('on',m==='filter');document.getElementById('mT').classList.toggle('on',m==='today');document.getElementById('mF').setAttribute('aria-selected',m==='filter');document.getElementById('mT').setAttribute('aria-selected',m==='today');sel=cur;render();say(m==='filter'?'Proposed: typing filters the tree. Nothing changes until you choose.':'Today: typing jumps to the next folder that starts with what you typed, and opens it. What you typed isn’t shown.')};
+document.getElementById('mF').onclick=()=>setMode('filter');
+document.getElementById('mT').onclick=()=>setMode('today');
+document.getElementById('reset').onclick=()=>{build();q='';tBuf='';tSnap=null;clearTimeout(tTimer);kb='tree';peeked=false;clickHeld=false;render();say('The tree is back to the start.')};
+let playing=null;
+document.querySelectorAll('.try[data-q]').forEach(b=>b.onclick=()=>{
+  clearInterval(playing); win.focus(); kb='tree';
+  if(mode==='filter'){if(q)endFilter(false)} else {clearTimeout(tTimer);if(tSnap){restore(tSnap);tSnap=null}tBuf=''}
+  sel=cur; render();
+  const s=[...b.dataset.q]; let i=0;
+  playing=setInterval(()=>{if(i>=s.length){clearInterval(playing);return}typeChar(s[i++])},170);
+});
+build(); render();
+say('Click a folder in the tree, or use the buttons above to type for you.');
+}
+</script>
+</body>
+</html>

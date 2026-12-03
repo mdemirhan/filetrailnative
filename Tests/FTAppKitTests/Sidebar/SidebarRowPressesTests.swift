@@ -431,17 +431,17 @@ extension ExplorerWindowlessTests {
             #expect(window.makeFirstResponder(controller.tree.outline))
             #expect(controller.isFocused)
             controller.model.type("a")
-            #expect(controller.typeaheadQuery == "a")
-            // To the other list: the sidebar never lost it.
+            #expect(controller.model.filter.query == "a")
+            // To the other list: the sidebar never lost it, and the tree's filter stays.
             #expect(window.makeFirstResponder(controller.sections.outline))
             await settle()
             try? await Task.sleep(for: .milliseconds(20))
             #expect(controller.isFocused)
-            #expect(controller.typeaheadQuery == "a")
+            #expect(controller.model.filter.query == "a")
 
             tab.content.focusList()
             #expect(await waitUntil { !controller.isFocused })
-            #expect(controller.typeaheadQuery.isEmpty)
+            #expect(!controller.model.isFiltering)
             await opened.harness.close()
         }
 

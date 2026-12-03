@@ -33,12 +33,14 @@ struct SidebarOpen: Equatable {
     /// a key), a folder shown keeps the runs as they are. While the tree waits to tidy (`SidebarModel.holdTidy`), the
     /// move waits with it, as a key's does; any other open tidies first.
     var byClick = false
-    /// A match of the name being typed in the tree: the matches of one name are one move (`SidebarModel.noteMove`).
-    /// Any other open ends the name.
+    /// A match of the name being typed in the separate Favorites list: the matches of one name are one move
+    /// (`SidebarModel.noteMove`). Any other open ends the name.
     var byTypeahead = false
-    /// Opened by a key in the tree that is no step (⌘↓ onto a folded row's trail): a move, which waits with the tree as
-    /// a click's does.
+    /// Opened by a key in the tree that is no step (⌘↓ onto a folded row's trail, Return on a row of the filtered
+    /// tree): a move, which waits with the tree as a click's does.
     var byKey = false
+    /// Opened from the filtered tree (Space, a click) without ending the filter: any other folder opened ends it.
+    var fromFilter = false
 
     static let other = SidebarOpen()
 }
@@ -63,22 +65,22 @@ struct SidebarMenuTarget: Equatable {
 final class SidebarModel {
     // MARK: What the window tells
 
-    var homePath = ""
-    var favorites: [FavoritePreference] = []
-    var placement: FavoritesPlacement = .integrated
+    var homePath = "" { didSet { dropPresentations() } }
+    var favorites: [FavoritePreference] = [] { didSet { dropPresentations() } }
+    var placement: FavoritesPlacement = .integrated { didSet { dropPresentations() } }
     var singleClickExpand = false
     var includeHidden = false
     /// The folder on screen.
-    var currentPath = ""
-    private(set) var volumes: [SidebarVolume] = []
+    var currentPath = "" { didSet { dropPresentations() } }
+    private(set) var volumes: [SidebarVolume] = [] { didSet { dropPresentations() } }
     /// What the startup disk is called.
     var startupDiskName: () -> String = { VolumePaths.defaultStartupDiskName }
     /// Whether a folder has the flag that hides it, which its path doesn't tell.
     var hasHiddenFlag: (_ path: String) async -> Bool = { _ in false }
     /// How the tree behaves (View ▸ Folder Tree): the app's.
-    var options = FolderTreeOptions.defaults
+    var options = FolderTreeOptions.defaults { didSet { dropPresentations() } }
     /// The folder the tab's other pane shows, while it shows two: its branch never folds.
-    var otherPanePath: String?
+    var otherPanePath: String? { didSet { dropPresentations() } }
     /// Reads a folder's subfolders, the hidden ones too when asked.
     var readChildren: (_ path: String, _ includeHidden: Bool) async throws -> [TreePaths.Child] = { _, _ in
         []
@@ -104,23 +106,52 @@ final class SidebarModel {
 
     // MARK: The tab's sidebar
 
-    private(set) var rootPath = ""
+    private(set) var rootPath = "" { didSet { dropPresentations() } }
     /// The top is as a tab kept it, and nothing has been opened in it since: an earlier launch may have spelled an
     /// accent in it otherwise than its listing does (`takeListedSpellingOfKeptRoot`).
     private var rootIsAsKept = false
-    private(set) var nodes = TreeNodes()
+    private(set) var nodes = TreeNodes() { didSet { dropPresentations() } }
     private(set) var selected: TreeItemID?
     /// The row just pressed, shown selected before its folder has opened.
     private(set) var optimistic: TreeItemID?
     private(set) var subview: SidebarSubview = .tree
-    private(set) var favoritesExpanded = true
-    private(set) var locationsExpanded = true
+    private(set) var favoritesExpanded = true { didSet { dropPresentations() } }
+    private(set) var locationsExpanded = true { didSet { dropPresentations() } }
     var menuTarget: SidebarMenuTarget? {
         didSet { if menuTarget != oldValue { onChange() } }
     }
+    /// The name typed in the separate Favorites list, which selects the first favorite or place it starts.
     private(set) var typeaheadQuery = ""
     /// How the tree was used, for folding and long folders, the moves a hold keeps waiting aside.
-    private(set) var tidy = TreeTidy()
+    private(set) var tidy = TreeTidy() { didSet { dropPresentations() } }
+
+    // MARK: The filter
+
+    /// The text typed in the tree, which filters it (`TreeFilter`); empty while it isn't filtered.
+    private(set) var filter = ListFilterTyping() { didSet { dropPresentations() } }
+    /// How the text matches, Fuzzy or Contains: the tab's, saved with it.
+    private(set) var filterMode = NameMatchMode.fuzzy { didSet { dropPresentations() } }
+    /// The row the keyboard is on while the tree is filtered: the arrows and the text move it, and nothing opens until
+    /// Space, Return, → or a click.
+    private(set) var filterSelection: TreeItemID?
+    /// A click opened a row of the filtered tree: the filter ends as the tree tidies, when the pointer or the keyboard
+    /// leaves it, so no row goes from under the pointer.
+    private(set) var filterEndsOnTidy = false
+    /// The long folders are listed whole, from the first letter typed in the tree until it next tidies with no filter:
+    /// what their "N more" stood for is looked in, and stays shown when the filter is cleared.
+    private(set) var longFoldersWhole = false { didSet { dropPresentations() } }
+    /// The folder the tree asked the window to open just before the first letter, which the window may show only
+    /// after it: its arriving doesn't end the filter, as another folder opened elsewhere does.
+    private var openedBeforeFilter: String?
+    /// The folders on screen before each click on a row of the filtered tree: their ways stay shown while the filter
+    /// waits for the pointer to leave, so the rows are only added to, as a click's rows are, and none goes from under
+    /// the pointer. A text typed takes them away.
+    private var filterKeptWays: [String] = [] { didSet { dropPresentations() } }
+    /// The mode was chosen in the filter's bar: the tab saves it, and new tabs start with it.
+    var onFilterModeChanged: (NameMatchMode) -> Void = { _ in }
+
+    /// The tree is filtered by a text typed in it.
+    var isFiltering: Bool { filter.isActive }
 
     /// A click or a key in the tree waits to tidy it until the pointer or the keyboard leaves the tree (`holdTidy`): the
     /// tree is shaped for the folders on screen when the first click or key came, its rows only added to, by the
@@ -176,10 +207,14 @@ final class SidebarModel {
         var ownRowOpen: Bool
     }
 
-    private var hold: TidyHold?
+    private var hold: TidyHold? { didSet { dropPresentations() } }
 
     /// The tree waits to tidy, as a click or a key in it left it.
     var holdsTidy: Bool { hold != nil }
+
+    /// Something waits for the tree's next tidy: what a click or a key held, or the long folders a filter listed whole,
+    /// once no filter is typed.
+    var waitsToTidy: Bool { hold != nil || filterEndsOnTidy || (longFoldersWhole && !isFiltering) }
 
     /// A click or a key in the tree: from now until `releaseTidy`, the tree keeps the shape it has, and the moves made
     /// wait.
@@ -193,7 +228,21 @@ final class SidebarModel {
     /// told by whoever let go.
     @discardableResult
     func releaseTidy() -> Bool {
-        guard let held = hold else { return false }
+        // A filter a click opened a row of ends as the tree tidies; the long folders listed whole for a filter are
+        // shortened again once no filter is typed.
+        // While a text is typed the tree keeps waiting, so nothing folds under the filter: it tidies once the filter
+        // ends.
+        if isFiltering, !filterEndsOnTidy { return false }
+        var changed = false
+        if filterEndsOnTidy {
+            endFilter()
+            changed = true
+        }
+        if !isFiltering, longFoldersWhole {
+            longFoldersWhole = false
+            changed = true
+        }
+        guard let held = hold else { return changed }
         hold = nil
         replay(held.steps, in: &tidy)
         dropKeptWaysOffTheWay()
@@ -305,30 +354,62 @@ final class SidebarModel {
 
     /// The startup disk was renamed: its rows are drawn again with the new name.
     func namesChanged() {
+        dropPresentations()
         onChange()
     }
 
     private var separate: Bool { placement == .separate }
 
-    /// The rows of the folder tree: with Favorites and Locations ahead of it when they are integrated.
-    var treePresentation: TreePresentation { presentation(shaped: true) }
+    /// The rows as last worked out, kept until something they are made from changes (`dropPresentations`): the views,
+    /// the keys and the window's commands ask for them many times for one change, and a tree of thousands of folders
+    /// takes a moment to walk and filter.
+    private var keptTreePresentation: TreePresentation?
+    private var keptFilteredPresentation: TreePresentation?
 
-    /// The rows, folded and shortened as the options say, or (`shaped` false) with every open folder's subfolders.
-    private func presentation(shaped: Bool) -> TreePresentation {
+    /// Something the rows are made from changed: they are worked out again when next asked for.
+    private func dropPresentations() {
+        keptTreePresentation = nil
+        keptFilteredPresentation = nil
+    }
+
+    /// The rows of the folder tree: with Favorites and Locations ahead of it when they are integrated. While the tree is
+    /// filtered, the rows the filter looks through.
+    var treePresentation: TreePresentation {
+        if let kept = keptTreePresentation { return kept }
+        let made = makeTreePresentation()
+        keptTreePresentation = made
+        return made
+    }
+
+    private func makeTreePresentation() -> TreePresentation {
         var input = Favorites.PresentationInput(
             favorites: favorites, favoritesExpanded: favoritesExpanded, homePath: homePath, rootPath: rootPath,
             nodes: nodes, includeFavorites: !separate, locations: locations,
             locationsExpanded: locationsExpanded, startupDiskName: startupDiskName())
-        if shaped, options.foldsLeftFolders || options.shortensLongFolders {
+        // Long folders are listed whole while the tree is filtered, and until it next tidies.
+        let shortens = options.shortensLongFolders && !longFoldersWhole && !isFiltering
+        if options.foldsLeftFolders || shortens {
             let nodes = nodes
             let held = shapedFor
             input.shape = tidy.shape(
-                folds: options.foldsLeftFolders, shortens: options.shortensLongFolders, onScreen: held.onScreen,
+                folds: options.foldsLeftFolders, shortens: shortens, onScreen: held.onScreen,
                 otherPane: held.otherPane, home: homePath, showing: held.showing,
                 isOpen: { nodes[$0]?.expanded == true })
         }
         return Favorites.presentation(input)
     }
+
+    /// The rows the filter keeps of `treePresentation`, the text typed matched in the tab's mode.
+    var filteredPresentation: TreePresentation {
+        if let kept = keptFilteredPresentation { return kept }
+        let made = TreeFilter.presentation(
+            treePresentation, query: filter.query, mode: filterMode, onScreen: shapedOnScreen, alsoKept: filterKeptWays)
+        keptFilteredPresentation = made
+        return made
+    }
+
+    /// The rows drawn: the tree's, or while it is filtered, the rows the filter keeps.
+    var shownPresentation: TreePresentation { isFiltering ? filteredPresentation : treePresentation }
 
     /// Whether the open folder at `path` is drawn folded.
     func isFolded(_ path: String) -> Bool { isFolded(path, onScreen: shapedFor.onScreen) }
@@ -336,7 +417,7 @@ final class SidebarModel {
     /// The folder the sidebar asked the window to open, until the window shows it (or a folder it can't read, or
     /// another pane's): the tree is shaped for it at once, so a long folder clicked doesn't show "N more" until the
     /// pane has read it.
-    private var opening: String?
+    private var opening: String? { didSet { dropPresentations() } }
 
     /// The folder the tree is folded and shortened for: the one being opened from the sidebar, or the one on screen.
     private var shapedOnScreen: String { opening ?? currentPath }
@@ -395,10 +476,14 @@ final class SidebarModel {
     /// The folder the selected row stands for, for the commands that act on the tree (`selectedTreeTargetPath`): a
     /// folder row of the tree or a favorite; none for a location.
     var selectedTreeTargetPath: String? {
-        guard let selected else { return nil }
+        guard let selected = commandRow else { return nil }
         if selected.locationPath != nil { return nil }
         return selected.favoritePath ?? selected.filesystemPath
     }
+
+    /// The row the window's commands act on (Copy, Copy Path, Open in Terminal, Use as Tree Root…): the row drawn
+    /// selected, which while the tree is filtered is the filter's, as long as it is shown; otherwise the selection.
+    var commandRow: TreeItemID? { isFiltering ? shownFilterSelection : selected }
 
     // MARK: Tree nodes
 
@@ -742,6 +827,15 @@ final class SidebarModel {
     /// The folder the window just showed. `request` says how it was reached, which decides how the tree follows and
     /// which row is selected.
     func folderOpened(_ path: String, _ request: SidebarOpen) async {
+        // Another folder opened any other way than from the filtered tree (the list, the path bar, Go, Back) ends the
+        // filter; the folder on screen read again doesn't.
+        if isFiltering, !request.fromFilter, !TreePaths.same(path, currentPath) {
+            if let before = openedBeforeFilter, TreePaths.same(before, path) {
+                openedBeforeFilter = nil
+            } else {
+                endFilter()
+            }
+        }
         if !request.waitsToTidy { releaseTidy() }
         let previous = currentPath
         opening = nil
@@ -758,7 +852,9 @@ final class SidebarModel {
         let inTrash = Paths.isInsideTrash(path, homePath: homePath)
         // A favorite or a place in Locations reached by a step of the keyboard opens and leaves the tree where it is:
         // walking past Macintosh HD doesn't root the tree at the disk. A click roots it as before.
-        let stepToShortcut = request.isArrowStep && (request.origin.isFavorite || request.origin.isLocation)
+        // So does one opened from the filtered tree (Space, a click): the rows under the filter stay where they are.
+        let stepToShortcut =
+            (request.isArrowStep || request.fromFilter) && (request.origin.isFavorite || request.origin.isLocation)
         let syncsTree = request.origin != .alias && (!inTrash || request.rerootTree) && !stepToShortcut
         noteMove(
             to: path, from: previous, isArrowStep: request.isArrowStep, byClick: request.byClick,
@@ -805,6 +901,7 @@ final class SidebarModel {
     /// it starts where opening the folder would start it, when the folder is outside the tree. Then it selects the
     /// folder, opening the branch to it.
     func activePaneChanged(to path: String, root: String? = nil) async {
+        endFilter()
         releaseTidy()
         // The pane's folder is on screen again: its way counts as used now, with no move.
         if !path.isEmpty { noteMove(to: path, from: path) }
@@ -913,16 +1010,23 @@ final class SidebarModel {
     /// tree (`SidebarOpen.byKey`).
     func selectItem(
         _ id: TreeItemID, subview newSubview: SidebarSubview? = nil, replacingFolderOnScreen: Bool = false,
-        isArrowStep: Bool = false, byClick: Bool = false, byTypeahead: Bool = false, byKey: Bool = false
+        isArrowStep: Bool = false, byClick: Bool = false, byTypeahead: Bool = false, byKey: Bool = false,
+        fromFilter: Bool = false
     ) {
         if id.isHeading { return }
         if let newSubview { setSubview(newSubview) }
         if let path = id.locationPath {
             select(id, subview: separate ? .favorites : nil)
-            open(path, SidebarOpen(origin: .location(id), isArrowStep: isArrowStep, byTypeahead: byTypeahead))
+            open(
+                path,
+                SidebarOpen(
+                    origin: .location(id), isArrowStep: isArrowStep, byTypeahead: byTypeahead, fromFilter: fromFilter))
         } else if let path = id.favoritePath {
             select(id, subview: separate ? .favorites : nil)
-            open(path, SidebarOpen(origin: .favorite(id), isArrowStep: isArrowStep, byTypeahead: byTypeahead))
+            open(
+                path,
+                SidebarOpen(
+                    origin: .favorite(id), isArrowStep: isArrowStep, byTypeahead: byTypeahead, fromFilter: fromFilter))
         } else if let path = id.filesystemPath {
             select(id, subview: .tree)
             let alias = nodes[path]?.isSymlink == true
@@ -930,7 +1034,8 @@ final class SidebarModel {
                 path,
                 SidebarOpen(
                     origin: alias ? .alias : .folder, replacesFolderOnScreen: replacingFolderOnScreen,
-                    isArrowStep: isArrowStep, byClick: byClick, byTypeahead: byTypeahead, byKey: byKey))
+                    isArrowStep: isArrowStep, byClick: byClick, byTypeahead: byTypeahead, byKey: byKey,
+                    fromFilter: fromFilter))
         } else if id.isMore {
             // "N more" is a row the keyboard stops on: it opens nothing.
             select(id, subview: .tree)
@@ -1135,7 +1240,9 @@ final class SidebarModel {
     private func keepsItsListing(_ path: String, onScreen: String) {
         guard options.shortensLongFolders, let node = nodes[path], node.expanded, node.loaded else { return }
         let nodes = nodes
-        // A folded row draws none of its subfolders: it isn't drawn short, so unfolded it lists everything.
+        // A folded row draws none of its subfolders: it isn't drawn short, so unfolded it lists everything. A long
+        // folder opened while long folders are listed whole for a filter is taken as the tree would draw it without
+        // the filter, so it is short again once the tree tidies.
         let held = shapedFor
         tidy.opening(
             path, drawn: !isFolded(path, onScreen: onScreen), children: node.childPaths, onScreen: onScreen,
@@ -1196,6 +1303,14 @@ final class SidebarModel {
     func followMoves(_ place: (String) -> String) {
         let before = tidy
         tidy.follow(place)
+        // The filter's row goes with its folder, so it stays drawn selected and the commands act on it.
+        if let row = filterSelection?.filesystemPath {
+            let moved = place(row)
+            if !TreePaths.same(moved, row) {
+                filterSelection = .filesystem(moved)
+                onChange()
+            }
+        }
         if var held = hold {
             held.onScreen = place(held.onScreen)
             held.otherPane = held.otherPane.map(place)
@@ -1218,6 +1333,10 @@ final class SidebarModel {
     /// A tab started from another in this run, or shown again: how its tree was used, so it folds as that one did.
     func restoreTreeState(tidy: TreeTidy) {
         hold = nil
+        filter.clear()
+        filterSelection = nil
+        filterEndsOnTidy = false
+        longFoldersWhole = false
         self.tidy = tidy
         onChange()
     }
@@ -1294,8 +1413,17 @@ final class SidebarModel {
         return perform(SidebarKeyboard.decideParent(keyContext), isArrowStep: true)
     }
 
-    /// A printable key typed in the sidebar.
+    /// A printable key typed in the sidebar: in the tree it filters the tree; in the separate Favorites list, which
+    /// hides nothing, it selects the first favorite or place whose name starts with what was typed.
     func type(_ character: String) {
+        if keyContext.favoritesListActive {
+            typeInFavorites(character)
+        } else {
+            typeInFilter(character)
+        }
+    }
+
+    private func typeInFavorites(_ character: String) {
         typeaheadQuery += character
         cancelTypeaheadTimer?()
         cancelTypeaheadTimer = schedule(SidebarLayout.typeaheadResetMilliseconds) { [weak self] in
@@ -1307,8 +1435,7 @@ final class SidebarModel {
             typeaheadStart = tidy
             typeaheadHoldMark = hold.map { ($0.steps.count, $0.opened.count) }
         }
-        let context = keyContext
-        if let match = SidebarKeyboard.typeaheadMatch(typeaheadQuery, context) ?? hiddenTypeaheadMatch(context) {
+        if let match = SidebarKeyboard.typeaheadMatch(typeaheadQuery, keyContext) {
             selectItem(match, byTypeahead: true)
         } else {
             onChange()
@@ -1321,15 +1448,144 @@ final class SidebarModel {
     /// letter's match takes back what the earlier ones' added.
     private var typeaheadHoldMark: (steps: Int, opened: Int)?
 
-    /// When no row on screen matches: the first folder the tree knows but hides, behind "N more" or inside a folded
-    /// row, from the top. Opening it shows the way to it. Nothing is read from the disk for it.
-    private func hiddenTypeaheadMatch(_ context: SidebarKeyContext) -> TreeItemID? {
-        guard !context.favoritesListActive, options.foldsLeftFolders || options.shortensLongFolders else { return nil }
-        let shown = Set(context.presentation.visibleItemIDs)
-        var everything = context
-        everything.presentation = presentation(shaped: false)
-        everything.presentation.visibleItemIDs.removeAll { shown.contains($0) }
-        return SidebarKeyboard.typeaheadMatch(typeaheadQuery, everything)
+    // MARK: Filtering
+
+    /// Text typed in the tree (⇧Space a space): the tree shows the rows that match, and the keyboard goes to the best
+    /// one, as the list's filter selects. Nothing opens. The first letter lists the long folders whole.
+    func typeInFilter(_ text: String) {
+        clearTypeahead()
+        if !isFiltering {
+            filterSelection = currentItemID
+            openedBeforeFilter = opening
+            if options.shortensLongFolders { longFoldersWhole = true }
+        }
+        // The keyboard takes the filter back from a click: it no longer ends as the pointer leaves.
+        filterEndsOnTidy = false
+        filterKeptWays = []
+        filter.type(text)
+        reselectFilter()
+        onChange()
+    }
+
+    /// ⌫ takes a letter back, ⌥⌫ a word; the text gone, the filter ends.
+    func eraseInFilter(word: Bool) {
+        guard isFiltering else { return }
+        filterEndsOnTidy = false
+        filterKeptWays = []
+        if word { filter.eraseWord() } else { filter.eraseCharacter() }
+        guard isFiltering else {
+            endFilter()
+            return
+        }
+        reselectFilter()
+        onChange()
+    }
+
+    /// The keyboard goes to the row the filter picks for the text now: looked for from the row it is on.
+    private func reselectFilter() {
+        if let picked = TreeFilter.selection(
+            in: filteredPresentation, query: filter.query, mode: filterMode, from: filterSelection ?? currentItemID,
+            order: treePresentation.visibleItemIDs)
+        {
+            filterSelection = picked
+        }
+    }
+
+    /// Fuzzy or Contains, from the filter's bar: the tab's mode, and the one new tabs start with. A text typed is
+    /// matched again, the keyboard on the row the filter picks.
+    func setFilterMode(_ mode: NameMatchMode) {
+        guard mode != filterMode else { return }
+        filterMode = mode
+        if isFiltering { reselectFilter() }
+        onFilterModeChanged(mode)
+        onChange()
+    }
+
+    /// A tab starts with the mode it was saved with, or the one chosen last in any tree.
+    func restoreFilterMode(_ mode: NameMatchMode) {
+        filterMode = mode
+    }
+
+    /// The row of the filtered tree the keyboard is on, while it is one of the rows shown.
+    var shownFilterSelection: TreeItemID? {
+        guard isFiltering, let id = filterSelection, shownPresentation.items[id] != nil else { return nil }
+        return id
+    }
+
+    /// An arrow key while the tree is filtered: ↑ ↓ Home End move among the rows shown, headings aside, opening
+    /// nothing; → goes to the row, as Return does; ← does nothing. True: the key is taken.
+    @discardableResult
+    func moveInFilter(_ key: SidebarKeyboard.Key) -> Bool {
+        let steps = TreeFilter.steps(in: shownPresentation)
+        guard !steps.isEmpty else { return true }
+        let index = filterSelection.flatMap { steps.firstIndex(of: $0) }
+        switch key {
+        case .up: filterSelection = steps[max(0, (index ?? 0) - 1)]
+        case .down: filterSelection = steps[index.map { min(steps.count - 1, $0 + 1) } ?? 0]
+        case .home: filterSelection = steps[0]
+        case .end: filterSelection = steps[steps.count - 1]
+        case .left: return true
+        case .right: return goToFilterSelection()
+        }
+        onChange()
+        return true
+    }
+
+    /// Page Up/Down while the tree is filtered: `lines` rows among those shown.
+    func pageInFilter(forward: Bool, lines: Int) {
+        let steps = TreeFilter.steps(in: shownPresentation)
+        guard !steps.isEmpty else { return }
+        let from = filterSelection.flatMap { steps.firstIndex(of: $0) } ?? 0
+        let step = max(1, lines)
+        filterSelection = steps[min(max(0, forward ? from + step : from - step), steps.count - 1)]
+        onChange()
+    }
+
+    /// Return, → or ⌘↓ on a row of the filtered tree: the filter ends and the row's folder opens, a move that waits
+    /// with the tree as a key's does. A favorite or a place in Locations opens as Return opens it.
+    @discardableResult
+    func goToFilterSelection() -> Bool {
+        guard let id = shownFilterSelection else { return isFiltering }
+        endFilter()
+        if id.filesystemPath != nil {
+            selectItem(id, byKey: true)
+        } else {
+            selectItem(id)
+        }
+        return true
+    }
+
+    /// Space on a row of the filtered tree: its folder opens in the pane and the filter stays. It is looking around, as
+    /// a step of the arrows is: no move, so nothing folds for it, and a favorite or a place leaves the tree's top.
+    @discardableResult
+    func openFilterSelection() -> Bool {
+        guard let id = shownFilterSelection else { return isFiltering }
+        selectItem(id, isArrowStep: true, fromFilter: true)
+        return true
+    }
+
+    /// A click on a row of the filtered tree: its folder opens, and the filter stays until the tree tidies.
+    func clickInFilter(_ id: TreeItemID) {
+        guard isFiltering, !id.isHeading else { return }
+        filterSelection = id
+        filterEndsOnTidy = true
+        let onScreen = shapedOnScreen
+        if !onScreen.isEmpty, !filterKeptWays.contains(where: { TreePaths.same($0, onScreen) }) {
+            filterKeptWays.append(onScreen)
+        }
+        selectItem(id, byClick: true, fromFilter: true)
+    }
+
+    /// Esc, the bar's ✕, the text erased or the keyboard gone: the tree is drawn as it was, the folder on screen
+    /// selected. Nothing tidies: long folders shown whole for the filter stay whole until the tree next does.
+    func endFilter() {
+        guard isFiltering || filterSelection != nil || filterEndsOnTidy else { return }
+        filter.clear()
+        filterSelection = nil
+        filterEndsOnTidy = false
+        openedBeforeFilter = nil
+        filterKeptWays = []
+        onChange()
     }
 
     func clearTypeahead() {
@@ -1357,8 +1613,8 @@ final class SidebarModel {
 
 extension SidebarOpen {
     /// A move that waits with the tree, while a click or a key keeps it from tidying: a click, or a key in the tree (a
-    /// step, a name typed, ⌘↓ onto a trail).
-    var waitsToTidy: Bool { byClick || isArrowStep || byTypeahead || byKey }
+    /// step, a name typed, ⌘↓ onto a trail), or a row of the filtered tree opened.
+    var waitsToTidy: Bool { byClick || isArrowStep || byTypeahead || byKey || fromFilter }
 }
 
 extension SidebarOpen.Origin {

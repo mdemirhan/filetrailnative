@@ -23,6 +23,8 @@ How to use each command is in File Trail's built-in Help, which also lists every
 
 - **A real folder tree** beside the file list: expand any folder's disclosure triangle to look inside without leaving where you are, or root the tree to a single folder while you work inside it.
   `⇧⌘H` returns to Home.
+- **Type to filter the tree**, as in the file list: the folders whose names match, Fuzzy or Contains (each tab keeps its choice), each with the folders above it, and the way to the folder you're in.
+  It looks behind "N more" too, but never inside folded rows; nothing opens until you press Space, Return or `→`, and `Esc` ends it where you are.
 - **Folder tree options**, toggled independently from the bar at the tree's foot, View ▸ Folder Tree, or the toolbar:
   - Fold branches you have left into a single row with a shortcut back to where you were.
   - Shorten folders with many subfolders to the ones near your current path.

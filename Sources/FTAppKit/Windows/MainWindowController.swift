@@ -449,6 +449,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             rootPath: tab.rootPath, folder: tab.path, favoritePath: tab.favoritePath,
             favoritesExpanded: tab.favoritesExpanded, locationsExpanded: tab.locationsExpanded,
             includeHidden: tab.includeHidden)
+        // The tree filters as the tab was saved, or as chosen last in any tree for a new tab.
+        sidebar.model.restoreFilterMode(tab.treeFilterMode ?? preferences.treeFilterMatch)
         workspace.sidebarCell.content = sidebar.view
         workspace.mainCell.content = activePane.content.view
         workspace.inspectorCell.content = infoPanel
@@ -535,7 +537,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             locationsExpanded: snapshot.locationsExpanded, viewSizes: snapshot.viewSizes,
             filterMode: snapshot.filterMode, groupBy: snapshot.groupBy, searchGroupBy: snapshot.searchGroupBy,
             groupReversed: snapshot.groupReversed, searchGroupReversed: snapshot.searchGroupReversed,
-            viewer: snapshot.viewer)
+            viewer: snapshot.viewer, treeFilterMode: snapshot.treeFilterMode)
         self.init(tab: startup, history: (snapshot.historyPaths, snapshot.historyIndex), frame: frame)
         if let tidy = snapshot.treeTidy { sidebar.restoreTreeState(tidy: tidy) }
         startingPane = snapshot.focusedPane
@@ -593,6 +595,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         var tab = paneTab(activePane)
         tab.filterMode = nil
         tab.filters = nil
+        tab.treeFilterMode = nil
         return tab
     }
 
@@ -607,7 +610,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             locationsExpanded: locationsExpanded, viewSizes: savedViewSizes(pane),
             filterMode: pane.content.folderFilterMode, groupBy: pane.groupBy, searchGroupBy: pane.searchGroupBy,
             groupReversed: pane.groupReversed, searchGroupReversed: pane.searchGroupReversed,
-            viewer: savedViewer(of: pane).flatMap { $0.mode == .inPlace ? $0 : nil }, filters: pane.content.keptFilters)
+            viewer: savedViewer(of: pane).flatMap { $0.mode == .inPlace ? $0 : nil }, filters: pane.content.keptFilters,
+            treeFilterMode: sidebar.model.filterMode)
     }
 
     /// The sizes a pane is saved with: its own, or for one not shown yet the app's as they are now, so a workspace
@@ -715,6 +719,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         snapshot.searchGroupReversed = first.searchGroupReversed
         snapshot.viewer = savedViewer(of: first).flatMap { $0.mode == .inPlace ? $0 : nil }
         snapshot.treeTidy = sidebar.treeTidy
+        snapshot.treeFilterMode = sidebar.model.filterMode
         if panes.count > 1 {
             let second = panes[1]
             snapshot.secondPane = PaneSnapshot(
@@ -1801,6 +1806,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             guard let self else { return }
             self.group?.tabChanged(self)
         }
+        // Fuzzy or Contains chosen in the tree's filter bar: the tab is saved with it, and new tabs start with it.
+        sidebar.model.onFilterModeChanged = { [weak self] mode in
+            guard let self else { return }
+            self.updatePreferences { $0.treeFilterMatch = mode }
+            self.group?.tabChanged(self)
+        }
         sidebar.selectionChanged = { [weak self] in
             self?.noteFocusedPane()
             self?.notify(.selection)
@@ -2042,8 +2053,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // The tab on screen is the one live search; the others of its window go on in the background.
         for other in group?.tabs ?? [] where other !== self {
             for pane in other.panes { pane.searchStore?.session.enterBackground() }
-            // Behind this one now: its automatic folder size goes.
+            // Behind this one now: its automatic folder size goes, and a text typed in its folder tree ends, as the
+            // keyboard has left it.
             other.infoController?.update()
+            other.sidebarController.model.endFilter()
+            other.sidebarController.tidyTree(animated: false)
         }
         for pane in panes { pane.searchStore?.session.returnToForeground() }
         infoController?.update()

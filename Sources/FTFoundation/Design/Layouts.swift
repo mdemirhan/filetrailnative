@@ -371,6 +371,9 @@ public struct SidebarLayout: Equatable, Sendable {
 
     /// After a hand toggle the sidebar does not scroll to the selection for this long.
     public static let handToggleSettleMilliseconds = 1500
-    /// The "Jump to" prefix is forgotten this long after the last key.
+    /// The name typed in the separate Favorites list is forgotten this long after the last key.
     public static let typeaheadResetMilliseconds = 1000
+    /// How strongly the icon of a row the tree's filter keeps only for the rows under it is drawn; its name takes the
+    /// secondary text color.
+    public static let filterContextAlpha = 0.5
 }

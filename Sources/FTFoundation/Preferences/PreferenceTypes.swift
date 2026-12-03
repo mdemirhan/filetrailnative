@@ -895,6 +895,9 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
     public var viewer: ViewerPreference?
     /// Its first pane's filter bar, shown or not, and what is chosen in it; nil for a bar never shown and empty.
     public var filters: PaneFilters?
+    /// How typing filters its folder tree, Fuzzy or Contains; nil in a file saved before the tree was filtered, and
+    /// for a tab a new window starts from: the tree then starts with the mode chosen last in any tree.
+    public var treeFilterMode: NameMatchMode?
 
     public init(
         path: String?, treeRootPath: String?, favoritePath: String?, viewMode: ExplorerViewMode,
@@ -903,7 +906,7 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
         secondPane: OpenPanePreference? = nil, activePane: Int? = nil, paneSplit: Double? = nil,
         viewSizes: PaneViewSizes? = nil, filterMode: NameMatchMode? = nil, groupBy: GroupByPreference? = nil,
         searchGroupBy: GroupByPreference? = nil, groupReversed: Bool = false, searchGroupReversed: Bool = false,
-        viewer: ViewerPreference? = nil, filters: PaneFilters? = nil
+        viewer: ViewerPreference? = nil, filters: PaneFilters? = nil, treeFilterMode: NameMatchMode? = nil
     ) {
         self.path = path
         self.treeRootPath = treeRootPath
@@ -927,6 +930,7 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
         self.searchGroupReversed = self.searchGroupBy != nil && searchGroupReversed ? true : nil
         self.viewer = viewer
         self.filters = filters?.isKept == true ? filters : nil
+        self.treeFilterMode = treeFilterMode
     }
 
     /// The tab with its active pane alone, as a new window starts from it: that pane's folder, view, order and sizes.
@@ -955,6 +959,7 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
         alone.paneSplit = nil
         alone.filterMode = nil
         alone.filters = nil
+        alone.treeFilterMode = nil
         return alone
     }
 }

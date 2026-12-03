@@ -51,12 +51,12 @@ extension HelpContent {
                         HelpRow(
                             label: "Fold Folders You’ve Left",
                             description:
-                                "An open folder you haven’t been in for two moves (two folders opened elsewhere) folds into one row. Going through the tree with the arrow keys, {pageUp} and {pageDown} or {goEnclosingFolder} isn’t a move: nothing folds while you go up and down it. Folded isn’t closed: open the row and every folder that was open inside it comes back. The grey trail after its name, such as › infra › k8s, is where you last were inside it; click it, or press {openSelectedItem} on the row, to go straight there. Opening a folder never opens or closes its own row: only its arrow, a double-click or → does, and a folded row keeps its trail when you open its folder. Folders above the one you are in, and the other pane’s, never fold."
+                                "An open folder you haven’t been in for two moves (two folders opened elsewhere) folds into one row. Going through the tree with the arrow keys, {pageUp} and {pageDown} or {goEnclosingFolder} isn’t a move: nothing folds while you go up and down it. Folded isn’t closed: open the row and every folder that was open inside it comes back. The grey trail after its name, such as › infra › k8s, is where you last were inside it; click it, or press {openSelectedItem} on the row, to go straight there. Opening a folder never opens or closes its own row: only its arrow, a double-click or → does, and a folded row keeps its trail when you open its folder. Folders above the one you are in, and the other pane’s, never fold. Typing in the tree finds a folded row by its name, but doesn’t look inside it."
                         ),
                         HelpRow(
                             label: "Shorten Long Folders",
                             description:
-                                "In a folder with more than nine subfolders that you are passing through, the tree shows the two on each side of your way; the rest wait behind a “14 more” row above them and one below. Click one, or reach it with the arrow keys and press → or Return, to show what it stands for, until you close that folder. The folders shown stay put while you go among them with the keys. A click shows the two on each side of the folder clicked, once the pointer leaves the tree, and so does a folder that wasn’t among them, however you reach it. Folders open inside it always show. The top of the tree and your home folder always show all of their subfolders, and so does the folder you are in, unless it was shortened when you opened it. Typing a name in the tree also finds folders hidden this way, or inside folded rows."
+                                "In a folder with more than nine subfolders that you are passing through, the tree shows the two on each side of your way; the rest wait behind a “14 more” row above them and one below. Click one, or reach it with the arrow keys and press → or Return, to show what it stands for, until you close that folder. The folders shown stay put while you go among them with the keys. A click shows the two on each side of the folder clicked, once the pointer leaves the tree, and so does a folder that wasn’t among them, however you reach it. Folders open inside it always show. The top of the tree and your home folder always show all of their subfolders, and so does the folder you are in, unless it was shortened when you opened it. Typing in the tree looks through the folders hidden this way too, which then stay shown until the tree next tidies."
                         ),
                         HelpRow(
                             label: "Show where you are",
@@ -227,7 +227,9 @@ extension HelpContent {
                         ),
                         HelpRow(
                             label: "Type in the folder tree",
-                            description: "Jumps to the first folder that starts with what you type."),
+                            description:
+                                "Narrows the tree to the folders with the letters you type in that order, each with the folders above it, dimmed, and the way to the folder you are in; the letters are marked. The bar over the tree shows what you typed and how it matches: choose Contains there to keep only the folders with the letters side by side. Each tab keeps its choice, and new tabs start with the one chosen last. Nothing opens as you type: ↑ and ↓ go through the rows shown, Space opens the selected folder and keeps the filter, and Return or → goes there and ends it. Backspace takes a character back, Option-Backspace a word, and Shift-Space types a space. Esc ends the filter on the folder you are in. It looks in the folders the tree has listed, those behind “14 more” too, but not inside folded rows or closed folders: {openLocationSheet} finds any folder."
+                        ),
                     ]),
             ]),
         HelpTopic(

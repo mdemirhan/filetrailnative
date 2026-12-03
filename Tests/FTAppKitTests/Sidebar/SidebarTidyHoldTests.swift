@@ -298,8 +298,14 @@ struct SidebarTidyHoldTests {
         #expect(rig.model.selected == .filesystem(Self.b + "/n42"))
         #expect(rig.model.holdsTidy)
         #expect(rig.shows(Self.b + "/n01"))
+        // A text typed filters, opening nothing: still waiting, the long folder whole.
         await rig.key(0, "n")
-        #expect(rig.model.selected != .filesystem(Self.b + "/n42"))
+        #expect(rig.model.isFiltering)
+        #expect(rig.model.selected == .filesystem(Self.b + "/n42"))
+        #expect(rig.model.holdsTidy)
+        #expect(rig.shows(Self.b + "/n01"))
+        // Ended with Esc it tidies nothing; the pointer leaving does, the long folder short again.
+        await rig.key(53, "\u{1B}")
         #expect(rig.model.holdsTidy)
         #expect(rig.shows(Self.b + "/n01"))
         rig.leave()
@@ -320,9 +326,14 @@ struct SidebarTidyHoldTests {
         #expect(rig.model.selected == .filesystem(Self.b + "/n01"))
         #expect(rig.model.holdsTidy)
         #expect(rig.rows == rows)
+        // A text typed and gone to with Return waits too.
         await rig.key(0, "n")
         await rig.key(0, "2")
+        await rig.key(0, "0")
+        #expect(rig.model.filterSelection == .filesystem(Self.b + "/n20"))
+        await rig.key(36, "\r")
         #expect(rig.model.selected == .filesystem(Self.b + "/n20"))
+        #expect(rig.model.holdsTidy)
         #expect(rig.rows == rows)
         rig.controller.sidebarList(rig.tree, focusChanged: false)
         for _ in 0..<20 { await Task.yield() }

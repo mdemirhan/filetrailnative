@@ -188,31 +188,27 @@ struct SidebarKeyboardTests {
                 context(separate: true, subview: .favorites, selected: .filesystem("/Users/demo/a"))) == .none)
     }
 
-    @Test func selectsTheFirstRowWhoseNameStartsWithWhatIsTyped() {
+    @Test func theFavoritesListSelectsTheFirstRowWhoseNameStartsWithWhatIsTyped() {
         let integrated = context(separate: false, selected: nil)
-        #expect(SidebarKeyboard.typeaheadMatch("des", integrated) == .favorite("/Users/demo/Desktop"))
-        #expect(SidebarKeyboard.typeaheadMatch("DESK", integrated) == .favorite("/Users/demo/Desktop"))
-        #expect(SidebarKeyboard.typeaheadMatch("zzz", integrated) == nil)
+        // The tree, the favorites in it or not, filters instead (`TreeFilter`).
+        #expect(SidebarKeyboard.typeaheadMatch("des", integrated) == nil)
         // An accented letter is found however the label stores it.
         let cafe = SidebarKeyContext(
             separate: true, subview: .favorites, selected: nil,
             favoriteList: [(id: .favorite("/Users/demo/Cafe\u{301}"), label: "Cafe\u{301}")],
             presentation: integrated.presentation, nodes: nodes, rootPath: Self.home)
         #expect(SidebarKeyboard.typeaheadMatch("caf\u{E9}", cafe) == .favorite("/Users/demo/Cafe\u{301}"))
-        // A heading is no candidate, as the arrows pass it by: typing its name finds nothing it would stop on.
-        #expect(SidebarKeyboard.typeaheadMatch("fav", integrated) == nil)
-        #expect(SidebarKeyboard.typeaheadMatch("loc", integrated) == nil)
-        // Nothing typed: nothing.
-        #expect(SidebarKeyboard.typeaheadMatch("  ", integrated) == nil)
-        // The favorites list: favorites, then open locations, by label.
+        // The favorites list: favorites, then open locations, by label, case aside.
         let list = context(separate: true, subview: .favorites, selected: nil)
         #expect(SidebarKeyboard.typeaheadMatch("app", list) == .favorite("/Applications"))
+        #expect(SidebarKeyboard.typeaheadMatch("APP", list) == .favorite("/Applications"))
         #expect(SidebarKeyboard.typeaheadMatch("mac", list) == .location("/"))
         #expect(SidebarKeyboard.typeaheadMatch("t", list) == .location("/Users/demo/.Trash"))
-        // The tree: the visible rows of the filesystem.
-        let tree = context(separate: true, selected: nil)
-        #expect(SidebarKeyboard.typeaheadMatch("b", tree) == .filesystem("/Users/demo/b"))
-        #expect(SidebarKeyboard.typeaheadMatch("deep", tree) == .filesystem("/Users/demo/a/deep"))
+        #expect(SidebarKeyboard.typeaheadMatch("zzz", list) == nil)
+        // Nothing typed: nothing.
+        #expect(SidebarKeyboard.typeaheadMatch("  ", list) == nil)
+        // The tree of the separate layout filters too.
+        #expect(SidebarKeyboard.typeaheadMatch("b", context(separate: true, selected: nil)) == nil)
     }
 
     @Test func pagesByTheRowsOnScreenAndStopsAtTheEnds() {

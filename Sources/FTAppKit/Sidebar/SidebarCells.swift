@@ -66,6 +66,50 @@ final class SidebarLabelField: NSTextField {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
+/// The letters of a row's name the tree's filter matched, drawn behind its label as the list marks them
+/// (`MarkedName`): a box of the mark's color behind each run, or on the accent's selection a line under it, which keeps
+/// the name's contrast. The label's text starts at the left edge of its frame, so the marks are measured from there.
+final class SidebarNameMarks: NSView {
+    var text = "" { didSet { if text != oldValue { needsDisplay = true } } }
+    var marks: [HighlightRange] = [] { didSet { if marks != oldValue { needsDisplay = true } } }
+    var font = NSFont.systemFont(ofSize: 13) { didSet { if font != oldValue { needsDisplay = true } } }
+    var underlined = false { didSet { if underlined != oldValue { needsDisplay = true } } }
+    var underlineColor = NSColor.white { didSet { needsDisplay = true } }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// How far into the text the UTF-16 offset `index` is.
+    private func offset(_ index: Int) -> CGFloat {
+        let units = text as NSString
+        let length = min(max(0, index), units.length)
+        return CGFloat(SidebarText.width(units.substring(to: length), font: font))
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let boxHeight = font.ascender - font.descender
+        let top = ((bounds.height - boxHeight) / 2).rounded()
+        // A name cut with an ellipsis shows its letters up to where the ellipsis starts: marks stop there.
+        let shown =
+            offset((text as NSString).length) > bounds.width + 0.5
+            ? bounds.width - CGFloat(SidebarText.width("\u{2026}", font: font)) : bounds.width
+        for mark in marks {
+            let left = offset(mark.start)
+            let right = min(shown, offset(mark.end))
+            guard right > left else { continue }
+            if underlined {
+                underlineColor.setFill()
+                NSRect(x: left, y: top + font.ascender + 1.5, width: right - left, height: 1.5).fill()
+            } else {
+                MarkedName.markColor.setFill()
+                let rect = NSRect(x: left - 1, y: top, width: right - left + 2, height: boxHeight)
+                let radius = CGFloat(DesignTokens.radii.xs)
+                NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            }
+        }
+    }
+}
+
 /// Line heights of a font's normal line: its ascent, descent and gap, each rounded.
 enum SidebarText {
     static func lineHeight(_ font: NSFont) -> Double {
@@ -95,6 +139,8 @@ final class SidebarItemCell: NSTableCellView {
     private let chevron = SidebarChevronView()
     let icon = SidebarIconView()
     let label = SidebarLabelField()
+    /// The letters the tree's filter matched, behind the label.
+    let nameMarks = SidebarNameMarks()
     private let badge = SidebarBadgeView()
     private let eject = SidebarEjectView()
     /// The copy or cut glyph after the name of an item on the clipboard.
@@ -127,12 +173,12 @@ final class SidebarItemCell: NSTableCellView {
         for (view, name) in [
             (box, "sidebar.row"), (chevron, "sidebar.row.chevron"), (icon, "sidebar.row.icon"),
             (label, "sidebar.row.label"), (badge, "sidebar.row.badge"), (eject, "sidebar.row.eject"),
-            (trail, "sidebar.row.trail"), (more, "sidebar.row.more"),
+            (trail, "sidebar.row.trail"), (more, "sidebar.row.more"), (nameMarks, "sidebar.row.marks"),
         ] as [(NSView, String)] {
             view.setAccessibilityIdentifier(name)
         }
         for view in [
-            chevron, icon, label, badge, eject, markGlyph, paneMark, trail, more,
+            chevron, icon, nameMarks, label, badge, eject, markGlyph, paneMark, trail, more,
         ] as [NSView] {
             box.addSubview(view)
         }
@@ -250,6 +296,10 @@ final class SidebarItemCell: NSTableCellView {
         }
 
         icon.alphaValue = item.isHidden ? CGFloat(HiddenItemLook.iconAlpha) : 1
+        // A row the filter keeps only for the rows under it, or as the way to the folder on screen, is dimmed.
+        if item.isFilterContext, !selectedFocused {
+            icon.alphaValue *= CGFloat(SidebarLayout.filterContextAlpha)
+        }
 
         // The label
         let headingStyle = isHeading
@@ -260,6 +310,8 @@ final class SidebarItemCell: NSTableCellView {
         var labelWeight = weight
         if selectedFocused, !headingStyle {
             textColor = onSelection
+        } else if item.isFilterContext {
+            textColor = ChromeColors.color(palette.textSecondary)
         }
         if state.drop == .valid {
             textColor = ChromeColors.color(accent.border)
@@ -273,6 +325,12 @@ final class SidebarItemCell: NSTableCellView {
         markGlyph.mark = state.clipboardMark
         markGlyph.color = selectedFocused ? onSelection : ChromeColors.color(accent.solidButton)
         label.alphaValue = state.clipboardMark == .cut ? CGFloat(ClipboardLayout.Mark.cutLabelAlpha) : 1
+        nameMarks.isHidden = item.marks.isEmpty
+        nameMarks.text = item.label
+        nameMarks.marks = item.marks
+        nameMarks.font = label.font ?? ChromeColors.font(size: size)
+        nameMarks.underlined = selectedFocused
+        nameMarks.underlineColor = onSelection
         paneMark.mark = state.paneMark
         paneMark.isHidden = state.paneMark == nil
         paneMark.color = selectedFocused ? onSelection : ChromeColors.color(accent.solidButton)
@@ -432,6 +490,7 @@ final class SidebarItemCell: NSTableCellView {
         let trailWanted = trail.isHidden ? 0 : trail.fittingWidth()
         let textWidth = max(0, min(natural, max(room * 0.6, room - trailWanted)))
         label.frame = NSRect(x: textX, y: (rowHeight - lineHeight) / 2, width: textWidth, height: lineHeight)
+        nameMarks.frame = label.frame
         if !markGlyph.isHidden {
             let size = ClipboardLayout.Mark.iconSize
             markGlyph.frame = NSRect(

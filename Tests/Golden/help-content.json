@@ -697,7 +697,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -764,7 +765,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -1112,7 +1114,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -1233,7 +1236,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -2187,7 +2191,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -2254,7 +2259,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -2602,7 +2608,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -2723,7 +2730,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -3307,7 +3315,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -3374,7 +3383,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -3722,7 +3732,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -3837,7 +3848,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -4469,7 +4481,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -4524,7 +4537,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -4871,7 +4885,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -4991,7 +5006,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -5581,7 +5597,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -5648,7 +5665,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -5996,7 +6014,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -6111,7 +6130,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -6872,7 +6892,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -6914,7 +6935,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -7172,7 +7194,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -7855,7 +7878,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -7918,7 +7942,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -8261,7 +8286,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -8383,7 +8409,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -8995,7 +9022,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -9062,7 +9090,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -9410,7 +9439,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -9525,7 +9555,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -10182,7 +10213,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -10249,7 +10281,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -10596,7 +10629,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -10712,7 +10746,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -11308,7 +11343,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -11375,7 +11411,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -11723,7 +11760,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -11838,7 +11876,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -12488,7 +12527,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -12555,7 +12595,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -12902,7 +12943,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -13017,7 +13059,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -13681,7 +13724,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -13748,7 +13792,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -14086,7 +14131,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -14207,7 +14253,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -14825,7 +14872,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -14892,7 +14940,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -15240,7 +15289,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -15355,7 +15405,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -15996,7 +16047,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -16055,7 +16107,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -16393,7 +16446,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -16508,7 +16562,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -16859,7 +16914,8 @@
                   ["Windows", "Window views"],
                   ["Windows", "Command palette"],
                   ["Windows", "Closing"],
-                  ["Keyboard", "Type in the list"]
+                  ["Keyboard", "Type in the list"],
+                  ["Keyboard", "Type in the folder tree"]
                 ]
               },
               {
@@ -16964,7 +17020,8 @@
                     ["Windows", "Window views"],
                     ["Windows", "Command palette"],
                     ["Windows", "Closing"],
-                    ["Keyboard", "Type in the list"]
+                    ["Keyboard", "Type in the list"],
+                    ["Keyboard", "Type in the folder tree"]
                   ]
                 },
                 {
@@ -17468,7 +17525,8 @@
                 ["Windows", "Tab views"],
                 ["Windows", "Window views"],
                 ["Windows", "The Views window"],
-                ["Windows", "Next launch"]
+                ["Windows", "Next launch"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -17535,7 +17593,8 @@
                 ["Folders", "Go to Folder"],
                 ["Windows", "Command palette"],
                 ["Path bar", "Double-click the bar"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -17882,7 +17941,8 @@
               "rows": [
                 ["Folders", "Tree root"],
                 ["The folder tree’s options", "Shorten Long Folders"],
-                ["Windows", "Command palette"]
+                ["Windows", "Command palette"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {
@@ -17996,7 +18056,8 @@
                 ["Windows", "Window views"],
                 ["Windows", "Command palette"],
                 ["Windows", "Closing"],
-                ["Keyboard", "Type in the list"]
+                ["Keyboard", "Type in the list"],
+                ["Keyboard", "Type in the folder tree"]
               ]
             },
             {

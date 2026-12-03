@@ -126,6 +126,7 @@ extension SidebarViewController {
     @discardableResult
     func openSelection() -> Bool {
         holdTidyForKeys()
+        if model.isFiltering { return model.goToFilterSelection() }
         return model.openSelected()
     }
 
@@ -133,18 +134,25 @@ extension SidebarViewController {
     @discardableResult
     func openSelectedItem() -> Bool {
         holdTidyForKeys()
+        if model.isFiltering { return model.goToFilterSelection() }
         return model.openSelectedItem()
     }
 
     /// File ▸ Open, ⌘O and the toolbar's Open.
     @discardableResult
     func openSelectedFolder() -> Bool {
-        model.openSelectedFolder()
+        if model.isFiltering {
+            holdTidyForKeys()
+            return model.goToFilterSelection()
+        }
+        return model.openSelectedFolder()
     }
 
     /// ⌘↑ with the sidebar focused: the parent folder's row of the selected folder.
     @discardableResult
     func selectParent() -> Bool {
+        // The filtered tree has no parent to go to: the rows above a match are shown with it.
+        if model.isFiltering { return true }
         holdTidyForKeys()
         return model.selectParent()
     }
@@ -215,7 +223,7 @@ extension SidebarViewController {
 
     /// What kind of row the selection is, for the rules of which commands act (`selectedTreeTargetKind`).
     var selectedTreeTargetKind: SelectedTreeTargetKind? {
-        guard let selected = model.selected else { return nil }
+        guard let selected = model.commandRow else { return nil }
         if selected.favoritePath != nil { return .favorite }
         if selected.filesystemPath != nil { return .filesystemFolder }
         return nil
