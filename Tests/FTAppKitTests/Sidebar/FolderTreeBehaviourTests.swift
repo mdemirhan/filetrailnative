@@ -367,6 +367,29 @@ struct FolderTreeBehaviourTests {
         #expect(rig.item("src")?.folded == true)
     }
 
+    /// 9, typed: a name typed, with no click before it, waits to tidy as the arrows do, and its matches are one move
+    /// however many letters move it.
+    @Test func b09ATypedNameIsOneMoveAndWaits() async {
+        let rig = BehaviourRig(folds: true)
+        await rig.show("src/app")
+        rig.model.toggleByHand(BehaviourRig.path("src/app"))
+        await rig.settle()
+        await rig.type("d")
+        let first = rig.selected
+        await rig.type("o")
+        #expect(rig.isSelected("Documents"))
+        #expect(first != rig.selected)
+        #expect(rig.model.holdsTidy)
+        #expect(rig.item("src")?.folded == false)
+        await rig.leave()
+        #expect(!rig.model.holdsTidy)
+        // One move away: not yet folded.
+        #expect(rig.item("src")?.folded == false)
+        await rig.click("Desktop")
+        await rig.leave()
+        #expect(rig.item("src")?.folded == true)
+    }
+
     /// 10. Folders above your folder, and above the other pane's, never fold.
     @Test func b10NeverFoldedOnTheWay() async {
         let rig = BehaviourRig(folds: true)
@@ -441,6 +464,23 @@ struct FolderTreeBehaviourTests {
         #expect(rig.bigShown == shown)
         await rig.down()
         #expect(rig.selected?.isMore == true)
+    }
+
+    /// 14, with no click before: ↓ from your folder, listed whole, into its first folder keeps it whole; it is drawn
+    /// short only as the tree tidies.
+    @Test func b14KeyStepsWithoutAClickKeepTheList() async {
+        let rig = BehaviourRig(shortens: true)
+        await rig.show("big")
+        rig.model.toggleByHand(BehaviourRig.path("big"))
+        await rig.settle()
+        #expect(rig.bigShown.count == 20)
+        await rig.down()
+        #expect(rig.isSelected("big/f01"))
+        await rig.down()
+        #expect(rig.isSelected("big/f02"))
+        #expect(rig.bigShown.count == 20)
+        await rig.leave()
+        #expect(rig.bigShown.count < 20)
     }
 
     /// 15. A folder the list doesn't show, reached another way (typed, the pane, Go), makes the list again around it; one
@@ -550,9 +590,9 @@ struct FolderTreeBehaviourTests {
 
     // MARK: Rows staying put
 
-    /// 21. A click waits to tidy: until the pointer or the keyboard leaves the tree, nothing folds or shortens and no
-    /// row moves; then it tidies, the selected row staying where it is as far as the tree can scroll for it. Its
-    /// scenarios are in `SidebarTidyHoldTests`; this is the plainest.
+    /// 21. A click or a key in the tree waits to tidy: until the pointer or the keyboard leaves the tree, nothing folds or
+    /// shortens and no row moves; then it tidies, the selected row staying where it is as far as the tree can scroll for
+    /// it. Its scenarios are in `SidebarTidyHoldTests`; this is the plainest.
     @Test func b21AClickWaitsToTidy() async throws {
         let rig = BehaviourRig(shortens: true)
         await rig.bigShortenedAroundF10()

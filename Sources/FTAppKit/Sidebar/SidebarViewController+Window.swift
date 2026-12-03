@@ -125,13 +125,15 @@ extension SidebarViewController {
     /// Opens the selected row again (Return).
     @discardableResult
     func openSelection() -> Bool {
-        model.openSelected()
+        holdTidyForKeys()
+        return model.openSelected()
     }
 
     /// ⌘↓: as Return, but a folded row with a trail goes where the trail goes.
     @discardableResult
     func openSelectedItem() -> Bool {
-        model.openSelectedItem()
+        holdTidyForKeys()
+        return model.openSelectedItem()
     }
 
     /// File ▸ Open, ⌘O and the toolbar's Open.
@@ -143,7 +145,13 @@ extension SidebarViewController {
     /// ⌘↑ with the sidebar focused: the parent folder's row of the selected folder.
     @discardableResult
     func selectParent() -> Bool {
-        model.selectParent()
+        holdTidyForKeys()
+        return model.selectParent()
+    }
+
+    /// A key's command acting on the tree (Return, ⌘↓, ⌘↑): it waits to tidy as a key pressed in it does.
+    private func holdTidyForKeys() {
+        if outlineList(for: model.subview) === tree { holdTidy() }
     }
 
     func rootTree(at path: String) {

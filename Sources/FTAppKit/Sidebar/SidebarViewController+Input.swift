@@ -35,9 +35,9 @@ extension SidebarViewController {
         return .filesystem(children[first])
     }
 
-    /// A click in the tree: it keeps the shape it has, its rows only added to by what the clicks open, until the pointer
-    /// or the keyboard leaves it (`tidyTree`). The label over it keeps its height meanwhile, as it narrows when the
-    /// tree grows, which would move every row.
+    /// A click or a key in the tree: it keeps the shape it has, its rows only added to by what the clicks and keys open,
+    /// until the pointer or the keyboard leaves it (`tidyTree`). The label over it keeps its height meanwhile, as it
+    /// narrows when the tree grows, which would move every row.
     func holdTidy() {
         guard !model.holdsTidy else { return }
         model.holdTidy()
@@ -232,6 +232,7 @@ extension SidebarViewController {
         switch key {
         case .arrow(let direction):
             guard plain else { break }
+            if list === tree { holdTidy() }
             model.clearTypeahead()
             if model.handle(direction) { return true }
             return true
@@ -240,6 +241,7 @@ extension SidebarViewController {
             focusContent()
             return true
         case .returnKey:
+            if list === tree, flags == .option || flags.isEmpty { holdTidy() }
             if flags == .option, let path = currentRowState()?.item.path, let openInOtherPane {
                 model.clearTypeahead()
                 openInOtherPane(path)
@@ -250,6 +252,7 @@ extension SidebarViewController {
             return model.openSelected() || true
         case .space:
             guard flags.isEmpty else { break }
+            if list === tree { holdTidy() }
             // On "N more", Space does what → does: shows its folders and goes on to the first, so the keyboard isn't
             // left on a row that is gone.
             if let selected = model.selected, selected.isMore {
@@ -274,6 +277,7 @@ extension SidebarViewController {
         if flags.intersection([.command, .control, .option]).isEmpty, !event.modifierFlags.contains(.function),
             let characters = event.characters, Typeahead.isCharacterKey(characters)
         {
+            if list === tree { holdTidy() }
             model.type(characters)
             return true
         }
@@ -316,6 +320,7 @@ extension SidebarViewController {
     func movePage(forward: Bool, size: SidebarKeyboard.PageSize) -> Bool {
         model.clearTypeahead()
         let list = outlineList(for: model.subview)
+        if list === tree { holdTidy() }
         let lines = SidebarKeyboard.pageStepLines(
             viewportHeight: Double(list.scroll.contentView.bounds.height), rowHeight: layout.rowHeight, size: size)
         guard let target = SidebarKeyboard.pageTarget(forward: forward, lines: lines, model.keyContext) else {

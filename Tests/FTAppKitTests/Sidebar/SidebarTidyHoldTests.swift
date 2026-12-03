@@ -287,8 +287,8 @@ struct SidebarTidyHoldTests {
         #expect(!rig.shows(Self.b + "/n01"))
     }
 
-    /// Arrow keys after a click keep it waiting; a name typed tidies first.
-    @Test @MainActor func arrowsKeepWaitingAndTypingTidies() async throws {
+    /// Arrow keys after a click keep it waiting, and so does a name typed.
+    @Test @MainActor func arrowsAndTypingKeepWaiting() async throws {
         let rig = HoldRig(Self.longFolder(), shortens: true)
         await rig.show(Self.b)
         await rig.open(Self.b)
@@ -299,8 +299,50 @@ struct SidebarTidyHoldTests {
         #expect(rig.model.holdsTidy)
         #expect(rig.shows(Self.b + "/n01"))
         await rig.key(0, "n")
+        #expect(rig.model.selected != .filesystem(Self.b + "/n42"))
+        #expect(rig.model.holdsTidy)
+        #expect(rig.shows(Self.b + "/n01"))
+        rig.leave()
         #expect(!rig.model.holdsTidy)
         #expect(!rig.shows(Self.b + "/n01"))
+    }
+
+    /// Keys with no click before them wait too: ↓ from a long folder listed whole into its first folder leaves the list
+    /// whole until the keyboard leaves the sidebar.
+    @Test @MainActor func keysWithoutAClickWait() async throws {
+        let rig = HoldRig(Self.longFolder(), shortens: true)
+        await rig.show(Self.b)
+        await rig.open(Self.b)
+        rig.controller.sidebarList(rig.tree, focusChanged: true)
+        let rows = rig.rows
+        #expect(rig.shows(Self.b + "/n60"))
+        await rig.key(125)
+        #expect(rig.model.selected == .filesystem(Self.b + "/n01"))
+        #expect(rig.model.holdsTidy)
+        #expect(rig.rows == rows)
+        await rig.key(0, "n")
+        await rig.key(0, "2")
+        #expect(rig.model.selected == .filesystem(Self.b + "/n20"))
+        #expect(rig.rows == rows)
+        rig.controller.sidebarList(rig.tree, focusChanged: false)
+        for _ in 0..<20 { await Task.yield() }
+        #expect(!rig.model.holdsTidy)
+        #expect(!rig.shows(Self.b + "/n60"))
+    }
+
+    /// The keys after the pointer has left, and the tree has tidied, wait again: nothing slides as they step.
+    @Test @MainActor func keysAfterTheTreeTidiedWaitAgain() async throws {
+        let rig = HoldRig(Self.longFolder(), shortens: true)
+        await rig.show(Self.b)
+        await rig.open(Self.b)
+        await rig.click(Self.b + "/n40")
+        rig.leave()
+        #expect(!rig.model.holdsTidy)
+        let rows = rig.rows
+        for _ in 0..<6 { await rig.key(125) }
+        for _ in 0..<6 { await rig.key(126) }
+        #expect(rig.model.holdsTidy)
+        #expect(rig.rows == rows)
     }
 
     /// A folder opened from elsewhere (the pane, the path bar, Go) tidies what the clicks left waiting first.

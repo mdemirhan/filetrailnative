@@ -31,11 +31,14 @@ struct SidebarOpen: Equatable {
     /// A click on the folder's row (or Space, which does what a click does): the long folders on the way make their
     /// runs again around it, even when it is among the folders they show. Reached any other way (typed, the pane, Go,
     /// a key), a folder shown keeps the runs as they are. While the tree waits to tidy (`SidebarModel.holdTidy`), the
-    /// move waits with it, as an arrow key's step does; any other open tidies first.
+    /// move waits with it, as a key's does; any other open tidies first.
     var byClick = false
     /// A match of the name being typed in the tree: the matches of one name are one move (`SidebarModel.noteMove`).
     /// Any other open ends the name.
     var byTypeahead = false
+    /// Opened by a key in the tree that is no step (⌘↓ onto a folded row's trail): a move, which waits with the tree as
+    /// a click's does.
+    var byKey = false
 
     static let other = SidebarOpen()
 }
@@ -119,9 +122,9 @@ final class SidebarModel {
     /// How the tree was used, for folding and long folders, the moves a hold keeps waiting aside.
     private(set) var tidy = TreeTidy()
 
-    /// A click in the tree waits to tidy it until the pointer or the keyboard leaves the tree (`holdTidy`): the tree is
-    /// shaped for the folders on screen when the first click came, its rows only added to, by the branches opened and
-    /// the "N more" shown, and the moves made meanwhile are counted once it lets go (`releaseTidy`).
+    /// A click or a key in the tree waits to tidy it until the pointer or the keyboard leaves the tree (`holdTidy`): the
+    /// tree is shaped for the folders on screen when the first click or key came, its rows only added to, by the
+    /// branches opened and the "N more" shown, and the moves made meanwhile are counted once it lets go (`releaseTidy`).
     private struct TidyHold {
         var onScreen: String
         var otherPane: String?
@@ -175,10 +178,11 @@ final class SidebarModel {
 
     private var hold: TidyHold?
 
-    /// The tree waits to tidy, as a click in it left it.
+    /// The tree waits to tidy, as a click or a key in it left it.
     var holdsTidy: Bool { hold != nil }
 
-    /// A click in the tree: from now until `releaseTidy`, the tree keeps the shape it has, and the moves made wait.
+    /// A click or a key in the tree: from now until `releaseTidy`, the tree keeps the shape it has, and the moves made
+    /// wait.
     func holdTidy() {
         guard hold == nil else { return }
         hold = TidyHold(onScreen: shapedOnScreen, otherPane: otherPanePath)
@@ -905,10 +909,11 @@ final class SidebarModel {
 
     /// Selects a row and opens its folder: headings are never selected.
     /// `isArrowStep`: an arrow key's step, which folds nothing (`SidebarOpen.isArrowStep`). `byClick`: a click on the
-    /// row, which makes the long folders' runs again around it (`SidebarOpen.byClick`).
+    /// row, which makes the long folders' runs again around it (`SidebarOpen.byClick`). `byKey`: another key in the
+    /// tree (`SidebarOpen.byKey`).
     func selectItem(
         _ id: TreeItemID, subview newSubview: SidebarSubview? = nil, replacingFolderOnScreen: Bool = false,
-        isArrowStep: Bool = false, byClick: Bool = false, byTypeahead: Bool = false
+        isArrowStep: Bool = false, byClick: Bool = false, byTypeahead: Bool = false, byKey: Bool = false
     ) {
         if id.isHeading { return }
         if let newSubview { setSubview(newSubview) }
@@ -925,7 +930,7 @@ final class SidebarModel {
                 path,
                 SidebarOpen(
                     origin: alias ? .alias : .folder, replacesFolderOnScreen: replacingFolderOnScreen,
-                    isArrowStep: isArrowStep, byClick: byClick, byTypeahead: byTypeahead))
+                    isArrowStep: isArrowStep, byClick: byClick, byTypeahead: byTypeahead, byKey: byKey))
         } else if id.isMore {
             // "N more" is a row the keyboard stops on: it opens nothing.
             select(id, subview: .tree)
@@ -1075,7 +1080,15 @@ final class SidebarModel {
         // what an earlier letter's match opened is taken back. A folder opened any other way (⌘↑, Back, Go) ends the
         // name, and its move is its own.
         if byTypeahead {
-            if moves, let typeaheadStart { tidy = typeaheadStart }
+            if moves, let typeaheadStart {
+                tidy = typeaheadStart
+                // While the tree waits, the earlier letters' moves wait in it: they are taken back too.
+                if let mark = typeaheadHoldMark, var held = hold {
+                    held.steps.removeSubrange(min(mark.steps, held.steps.count)...)
+                    held.opened.removeSubrange(min(mark.opened, held.opened.count)...)
+                    hold = held
+                }
+            }
         } else if moves, typeaheadStart != nil {
             clearTypeahead()
         }
@@ -1170,7 +1183,7 @@ final class SidebarModel {
             open = parent
         }
         if !TreePaths.same(open, target) { Task { await refreshBranches(from: path) } }
-        selectItem(.filesystem(open), byClick: byClick)
+        selectItem(.filesystem(open), byClick: byClick, byKey: !byClick)
     }
 
     /// Whether a folder is still on the disk: asked of a folded row's trail as it is clicked.
@@ -1283,8 +1296,6 @@ final class SidebarModel {
 
     /// A printable key typed in the sidebar.
     func type(_ character: String) {
-        // A name typed tidies what a click left waiting first: its matches start from the tree as that leaves it.
-        releaseTidy()
         typeaheadQuery += character
         cancelTypeaheadTimer?()
         cancelTypeaheadTimer = schedule(SidebarLayout.typeaheadResetMilliseconds) { [weak self] in
@@ -1292,7 +1303,10 @@ final class SidebarModel {
         }
         // The tree as it was before the name was typed: a later letter's match that moves takes back what an earlier
         // one's move did (`noteMove`).
-        if typeaheadStart == nil { typeaheadStart = tidy }
+        if typeaheadStart == nil {
+            typeaheadStart = tidy
+            typeaheadHoldMark = hold.map { ($0.steps.count, $0.opened.count) }
+        }
         let context = keyContext
         if let match = SidebarKeyboard.typeaheadMatch(typeaheadQuery, context) ?? hiddenTypeaheadMatch(context) {
             selectItem(match, byTypeahead: true)
@@ -1303,6 +1317,9 @@ final class SidebarModel {
 
     /// The tree as it was before the name being typed, while it is typed.
     private var typeaheadStart: TreeTidy?
+    /// While the tree waits to tidy, how many moves and folders opened it held before the name being typed: a later
+    /// letter's match takes back what the earlier ones' added.
+    private var typeaheadHoldMark: (steps: Int, opened: Int)?
 
     /// When no row on screen matches: the first folder the tree knows but hides, behind "N more" or inside a folded
     /// row, from the top. Opening it shows the way to it. Nothing is read from the disk for it.
@@ -1319,6 +1336,7 @@ final class SidebarModel {
         cancelTypeaheadTimer?()
         cancelTypeaheadTimer = nil
         typeaheadStart = nil
+        typeaheadHoldMark = nil
         guard !typeaheadQuery.isEmpty else { return }
         typeaheadQuery = ""
         onChange()
@@ -1338,8 +1356,9 @@ final class SidebarModel {
 }
 
 extension SidebarOpen {
-    /// A move that waits with the tree, while a click keeps it from tidying: a click, or an arrow key's step.
-    var waitsToTidy: Bool { byClick || isArrowStep }
+    /// A move that waits with the tree, while a click or a key keeps it from tidying: a click, or a key in the tree (a
+    /// step, a name typed, ⌘↓ onto a trail).
+    var waitsToTidy: Bool { byClick || isArrowStep || byTypeahead || byKey }
 }
 
 extension SidebarOpen.Origin {
