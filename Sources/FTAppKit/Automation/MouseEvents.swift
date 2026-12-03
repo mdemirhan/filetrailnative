@@ -54,10 +54,20 @@
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)
         }
 
-        /// The center of a view, in its window's base coordinates.
+        /// The center of a view, in its window's base coordinates; for a button that takes a click on part of its frame
+        /// only (a checkbox laid out wider than its box and title), the middle of that part, where a user's click lands.
         static func center(of view: NSView) -> NSPoint {
-            let rect = view.convert(view.bounds, to: nil)
-            return NSPoint(x: rect.midX, y: rect.midY)
+            let bounds = view.bounds
+            let rect = view.convert(bounds, to: nil)
+            let middle = NSPoint(x: rect.midX, y: rect.midY)
+            guard let button = view as? NSButton, let cell = button.cell, let window = view.window,
+                let probe = event(.leftMouseDown, at: middle, in: window),
+                cell.hitTest(for: probe, in: bounds, of: button).isEmpty
+            else { return middle }
+            let drawn = min(bounds.width, ceil(cell.cellSize.width))
+            let x =
+                button.userInterfaceLayoutDirection == .rightToLeft ? bounds.maxX - drawn / 2 : bounds.minX + drawn / 2
+            return view.convert(NSPoint(x: x, y: bounds.midY), to: nil)
         }
 
         static func event(
