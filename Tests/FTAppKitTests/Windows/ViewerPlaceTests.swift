@@ -163,6 +163,118 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.selection.paths.isEmpty)
         }
 
+        // A file changed by another app and renamed just as the viewer reads it again for the change: the read finds
+        // nothing where it was, and the viewer follows it to its new name rather than taking it for gone.
+        @Test func aFileRenamedAsItIsReadAgainIsFollowed() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "a.swift")])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.isText && viewer.position != nil })
+
+            let old = real(harness, "a.swift")
+            let new = real(harness) + "/c.swift"
+            // The rename lands between the look that finds the file changed and the read it asks for.
+            viewer.readFile = { path in
+                if FileManager.default.fileExists(atPath: old) {
+                    try? FileManager.default.moveItem(atPath: old, toPath: new)
+                }
+                return await ViewerFile.read(path)
+            }
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: old)
+            #expect(await waitUntil { viewer.path == real(harness, "c.swift") }, "shows \(shown(viewer))")
+            #expect(viewer.gone == nil)
+            #expect(await waitUntil { viewer.isText && viewer.textView.string == "let a = 1\n" })
+        }
+
+        // A file whose identity couldn't be taken as it was read takes it at the next look, while it is still where it
+        // was read: a rename after is followed rather than taken for the file gone.
+        @Test func aFileReadWithoutItsIdentityTakesItAndFollowsARename() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "a.swift")])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.isText && viewer.position != nil })
+
+            viewer.readFile = { path in
+                var file = await ViewerFile.read(path)
+                file.identity = nil
+                return file
+            }
+            viewer.show(viewer.path)
+            #expect(await waitUntil { viewer.isText && viewer.file?.identity != nil }, "its identity, taken again")
+
+            try FileManager.default.moveItem(atPath: real(harness, "a.swift"), toPath: real(harness) + "/c.swift")
+            #expect(await waitUntil { viewer.path == real(harness, "c.swift") }, "shows \(shown(viewer))")
+            #expect(viewer.gone == nil)
+        }
+
+        // The same for a file read again after another app changed it: what it is read again without its identity
+        // takes one at a look made at once, and a rename after is followed.
+        @Test func aFileReadAgainWithoutItsIdentityTakesItAndFollowsARename() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "a.swift")])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.isText && viewer.position != nil })
+
+            viewer.readFile = { path in
+                var file = await ViewerFile.read(path)
+                file.identity = nil
+                return file
+            }
+            try "let a = 2\n".write(toFile: real(harness, "a.swift"), atomically: false, encoding: .utf8)
+            #expect(await waitUntil { viewer.textView.string == "let a = 2\n" }, "read again")
+            #expect(await waitUntil { viewer.file?.identity != nil }, "its identity, taken again")
+
+            try FileManager.default.moveItem(atPath: real(harness, "a.swift"), toPath: real(harness) + "/c.swift")
+            #expect(await waitUntil { viewer.path == real(harness, "c.swift") }, "shows \(shown(viewer))")
+            #expect(viewer.gone == nil)
+        }
+
+        // Edits made while the file is read again after another app changed it stay, and the change is told of over
+        // them, as one found while editing is.
+        @Test func editsMadeWhileTheFileIsReadAgainStay() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "a.swift")])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.isText && viewer.position != nil })
+
+            viewer.setEditing(true)
+            // Typed as the file is read again.
+            let type: @MainActor @Sendable () -> Void = {
+                viewer.textView.insertText("// mine\n", replacementRange: NSRange(location: 0, length: 0))
+            }
+            viewer.readFile = { path in
+                await type()
+                return await ViewerFile.read(path)
+            }
+            try "let a = 2\n".write(toFile: real(harness, "a.swift"), atomically: false, encoding: .utf8)
+            #expect(await waitUntil { conflictShown(viewer) }, "the change on disk told of over the edits")
+            #expect(viewer.isDirty && viewer.textView.string == "// mine\nlet a = 1\n")
+        }
+
+        private func conflictShown(_ viewer: TextViewerController) -> Bool {
+            func shown(in view: NSView) -> Bool {
+                (view is ViewerConflictBar && !view.isHidden) || view.subviews.contains(where: shown(in:))
+            }
+            return shown(in: viewer.view)
+        }
+
         // A file in place renamed to another letter case of its name, which its old path still opens on a disk that
         // ignores case: the viewer takes the new name, keeps its place among the folder's files, and saves under it.
         @Test func aFileInPlaceFollowsARenameOfItsLetterCaseOnly() async throws {

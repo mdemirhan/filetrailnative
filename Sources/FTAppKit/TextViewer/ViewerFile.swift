@@ -36,6 +36,8 @@ struct ViewerFile: @unchecked Sendable {
     var isPresentation = false
     /// The file as what it is, to find it again where it is moved or renamed; nil for one that can't be read.
     var identity: ViewerFileIdentity?
+    /// Whether anything was at the path as it was read: not for a file moved, renamed or deleted before the read.
+    var wasThere = true
     /// What a card says of the file, read with it.
     var cardFacts: ViewerCardFacts?
 
@@ -64,11 +66,14 @@ struct ViewerFile: @unchecked Sendable {
     /// over the link.
     static func readNow(_ shownPath: String) -> ViewerFile {
         guard let path = Links.original(of: shownPath) else {
-            return ViewerFile(
+            var missing = ViewerFile(
                 path: shownPath,
                 content: .unreadable(
                     "The original of \u{201C}\(NodePath.basename(shownPath))\u{201D} can\u{2019}t be found."),
                 modified: nil, size: 0)
+            // A Finder alias whose original went is there itself; a file, or a symbolic link whose original went, isn't.
+            missing.wasThere = access(shownPath, F_OK) == 0
+            return missing
         }
         let url = DiskPath(path).url(isDirectory: false)
         let values = try? url.resourceValues(forKeys: [
@@ -80,7 +85,11 @@ struct ViewerFile: @unchecked Sendable {
         func file(_ content: Content) -> ViewerFile {
             ViewerFile(path: path, content: content, modified: modified, size: size, identity: identity)
         }
-        guard let values else { return file(.unreadable("The file can’t be read.")) }
+        guard let values else {
+            var unread = file(.unreadable("The file can’t be read."))
+            unread.wasThere = access(path, F_OK) == 0
+            return unread
+        }
         let isPackage = values.isDirectory == true && values.isPackage == true
         if values.isDirectory == true, !isPackage { return file(.folder) }
         func card(_ kind: ViewerCard) -> ViewerFile {

@@ -30,7 +30,7 @@ Look once and find the cause:
   Every process of a failed run stalled at the same moment points here first: a run of something else beside it.
   A build beside a run counts too, though it takes no lock: with two other checkouts compiling (2026-11-29), WebKit's network process took 17 s to start in the app bundle's tests, so every web view test waited out its 30 s, and the tests waiting on low-priority reads (facts of pictures, the sidebar's icons) with them; the system log (`log show --predicate 'processID == <pid>'`) shows WebKit's process launches.
 
-Seven causes found so far, worth a look first:
+Eight causes found so far, worth a look first:
 
 - **The keys or the mouse button of whoever is at the Mac.**
   Code that reads the live input state (`NSEvent.modifierFlags`, `NSEvent.pressedMouseButtons`) sees what someone typing or clicking elsewhere holds while the tests run.
@@ -85,6 +85,13 @@ Seven causes found so far, worth a look first:
   The test alone, 15 times with every core kept busy by `yes`, failed about one time in five, and so did a checkout without the change: that told older from new.
   Printing each load and where the keyboard was showed the two loads for one file, the first naming the file before.
   The mark is now let go only once the keyboard is moved, or is outside Quick Look's view (`TextViewerController.quickLookLoaded`); 25 runs under the same load, none failed.
+- **A file the viewer shows, renamed while it lost what it knows the file by.**
+  In the 2.3.1 release's check, `aFileInPlaceFollowsItsRenameAndMove` saw the viewer say "no longer there" for a file another app renamed (2026-12-03, `ViewerPlaceTests`).
+  The unified log of the test process had the file's bookmark made as it was read and the folder's watch begun, then nothing asked of the bookmark after the rename: the viewer held no identity for the file by then.
+  Two ways lead there, and the log doesn't tell which it was: a bookmark that couldn't be made as the file was read (`try?`), and a read again after a change whose file was renamed just before the read, which put a file with no identity in place of the one shown.
+  25 runs of the test with every core kept busy and the disk written all the while passed, and 160,000 bookmarks made and resolved beside six disk images mounting and unmounting never failed: neither came again on its own.
+  Both are closed: a read again that finds nothing where it read keeps the file shown and asks the disk where it is (`ViewerFile.wasThere`), and a file read with no identity, first or again, takes one at a look made at once while it is still there.
+  `aFileRenamedAsItIsReadAgainIsFollowed` renames the file inside the read (`TextViewerController.readFile`), and `aFileReadWithoutItsIdentityTakesItAndFollowsARename` reads it with none; each fails without its fix.
 
 ## A Desktop, Documents or Downloads permission question
 

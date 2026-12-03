@@ -144,6 +144,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private var indentation: Indentation?
     private var knownModified: Date?
     private var loadNumber = 0
+    /// How the file is read: `ViewerFile.read`, or a test's, which changes the disk around a read.
+    var readFile: @Sendable (String) async -> ViewerFile = { await ViewerFile.read($0) }
     /// Counts what `changedOnDisk` asked of the disk: only the last answer is taken.
     private var diskChecks = 0
     private var stopWatching: (@Sendable () -> Void)?
@@ -702,8 +704,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             labelPicture()
         }
         refreshChrome()
+        let readFile = readFile
         Task { [weak self] in
-            let file = await ViewerFile.read(path)
+            let file = await readFile(path)
             guard let self, number == self.loadNumber else { return }
             self.apply(file, keepingPlace: false)
             self.watch(file.path)
@@ -726,10 +729,24 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private func reload() {
         guard let path = filePath else { return }
         let number = loadNumber
+        let readFile = readFile
         Task { [weak self] in
-            let file = await ViewerFile.read(path)
+            let file = await readFile(path)
             guard let self, number == self.loadNumber else { return }
+            // Moved, renamed or deleted between the look that asked for this read and the read: the file shown stays,
+            // with what it is known by, and the disk is asked where it is now.
+            guard file.wasThere else { return self.changedOnDisk() }
+            // Edited while it was read: the edits stay, and the change on disk is told of over them, as one found
+            // while editing is.
+            guard !self.isDirty else {
+                self.knownModified = file.modified
+                self.conflictBar.show(.changed)
+                self.view.needsLayout = true
+                return
+            }
             self.apply(file, keepingPlace: true)
+            // Read without its identity: it takes one at a look now, as a file shown does once its watch starts.
+            if file.identity == nil { self.changedOnDisk() }
         }
     }
 
@@ -1583,7 +1600,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         /// For one no longer there, where it is found by what it is, and whether that is in the Trash.
         var found: String?
         var foundInTrash = false
-        /// For one there again after it went, what it is now.
+        /// For one there again after it went, what it is now; for one there whose identity couldn't be taken as it
+        /// was read, its identity taken now, so a move or a rename after is followed.
         var identity: ViewerFileIdentity?
 
         nonisolated init(_ path: String, identity: ViewerFileIdentity?, wasGone: Bool, trash: TrashFolders) {
@@ -1597,6 +1615,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 self.identity = ViewerFileIdentity(path: path)
                 return
             }
+            if identity == nil { self.identity = ViewerFileIdentity(path: path) }
             // Renamed to another spelling of its name (its letter case, the way its accents are stored): the path
             // still opens it on a disk that ignores those, so the disk is asked how it names the file now.
             named = DiskPath(path).namedAsOnDisk().string
@@ -1627,6 +1646,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             }
             return
         }
+        if file?.identity == nil { file?.identity = check.identity }
         if let named = check.named, !samePath(named, path) {
             fileMoved(from: path, to: named)
             return
@@ -1729,8 +1749,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         view.needsLayout = true
         guard let path = filePath else { return }
         let number = loadNumber
+        let readFile = readFile
         Task { [weak self] in
-            let file = await ViewerFile.read(path)
+            let file = await readFile(path)
             guard let self, number == self.loadNumber, case .text(let text, let format, _, _) = file.content else {
                 return
             }
