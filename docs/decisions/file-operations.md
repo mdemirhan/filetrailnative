@@ -135,9 +135,13 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
 - **The status bar measures folders only when asked, from the size's place** (the owner, 2026-12-03).
   Where a size isn't known, "Calculate size" in the accent stands where the size will be ("17 items · Calculate size"), so the line is no wider than once it is measured: it measures what is missing, the folder on screen with nothing selected, else the selected folders.
   A size with a measured folder in it has a small grey refresh button after it ("Calculate Size Again"), which measures them all again.
-  While one is measured or waits, "Calculating…" or "Waiting…" with Stop, for every measurement, whoever started it; they show once it has run 0.3 s (`InfoMetrics.calculatingDelay`), so a quick one shows only its size.
-  Until then, what stood there for the same folder or selection stays, so the line doesn't shrink and grow back (the owner, 2026-12-03): the size without its refresh button, or Calculate size as plain text, as neither should act on a size being measured.
-  Stop ends it as any Stop does ("Stop means stop", below).
+  **A measurement keeps the line still** (the owner, 2026-12-03: the size flashed out and in on a refresh, as the line, set against the bar's right end, moved with each change of width).
+  While the same folder or selection is measured, its size stays as it was, updated in place when the new one comes, and only the 14-point control after it changes: once the measurement has run 0.3 s (`InfoMetrics.calculatingDelay`), the refresh button becomes the stop ring, a thin ring turning around a small ✕ that stands still, as large and as faint as the arrow, in the accent under the pointer, dimmed while it waits for another folder.
+  So a quick measurement shows only its new size, and nothing else changes.
+  Where there was no size (Calculate size, or other items), Calculate size stays as it was for that moment, then as plain text with the ring after it; there is no "Calculating…" or "Waiting…" in the status bar (search results' line still says it).
+  The ring is the Stop of every measurement, whoever started it, and ends it as any Stop does ("Stop means stop", below).
+  The Info panel's size row does the same for the item it shows, and its Calculate stays through that first moment too.
+  Replaced: "Calculating…" or "Waiting…" with the search field's filled ⓧ as Stop, the line emptied for 0.3 s and then holding the size without its button (2026-12-03, the same day).
   A size that failed offers Calculate size again, why in its tooltip.
   A disk's top folder, and a disk selected, have neither Calculate size nor the refresh button: either would walk the whole disk, and the Info panel says how much of it is used.
   Search results and a Trash that lists other disks' items have no size, so nothing there.

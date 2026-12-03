@@ -88,7 +88,7 @@ final class TextLinkView: NSView, TextStyleSource {
     }
 }
 
-/// A folder's size in the Info panel: Calculate, then a spinner and Stop (dimmed while it waits for another folder),
+/// A folder's size in the Info panel: Calculate, then the turning stop ring (dimmed while it waits for another folder),
 /// then the size over the counts with a refresh button; a size that couldn't be calculated says so, with why as its
 /// tooltip, and offers to try again.
 final class FolderSizeCellView: NSView {
@@ -102,19 +102,21 @@ final class FolderSizeCellView: NSView {
     private let sizeLine = FlushTextField(labelWithString: "")
     private let itemsLine = FlushTextField(labelWithString: "")
     private let refresh: InfoIconButton
-    private let spinner = InfoSpinnerView()
-    private let stop = ClearButton()
+    private let stop: SizeStopRing
     private let delay = DelayedFlag()
 
     /// The gap between the size and the button after it: 6 pt.
     static let gap = 6.0
     static let refreshSize = 11.0
+    /// The stop ring's box: the refresh button's arrow with a little room, as the status bar has it.
+    static let stopSide = 14.0
 
     init(identifier: String) {
         calculate = TextLinkView(identifier: identifier + ".calculate")
         refresh = InfoIconButton(
             glyph: .refresh, iconSize: Self.refreshSize, cornerRadius: 0,
             identifier: identifier + ".refresh", label: "Recalculate folder size")
+        stop = SizeStopRing(diameter: SizeStopRing.arrowDiameter, identifier: identifier + ".stop")
         super.init(frame: .zero)
         setAccessibilityIdentifier(identifier)
         calculate.text = "Calculate"
@@ -136,11 +138,8 @@ final class FolderSizeCellView: NSView {
         refresh.hoverColor = { $0.accent.solid }
         refresh.onClick = { [weak self] in self?.onRecalculate() }
         calculate.onClick = { [weak self] in self?.onCalculate() }
-        stop.toolTip = "Stop Calculating"
-        stop.setAccessibilityIdentifier(identifier + ".stop")
-        stop.target = self
-        stop.action = #selector(stopPressed)
-        for view in [calculate, failedLine, sizeLine, itemsLine, refresh, spinner, stop] as [NSView] {
+        stop.onClick = { [weak self] in self?.onCancel() }
+        for view in [calculate, failedLine, sizeLine, itemsLine, refresh, stop] as [NSView] {
             addSubview(view)
         }
         delay.onChange = { [weak self] in
@@ -156,10 +155,23 @@ final class FolderSizeCellView: NSView {
     /// Told when the cell's natural size changes, so its owner lays it out again.
     var onSizeChange: (() -> Void)?
 
-    @objc private func stopPressed() { onCancel() }
+    /// The last state that wasn't a measurement: Calculate, or a failure and Try Again, stays through a measurement's
+    /// first moment, so a click doesn't empty the value and fill it again (the owner, 2026-12-03).
+    private var settled = FolderSizeEntry.idle
+
+    /// What the cell shows: the measurement once it has run `InfoMetrics.calculatingDelay`, Calculate or Try Again
+    /// until then where that was what stood there.
+    private var shown: FolderSizeEntry {
+        guard case .calculating = entry, !delay.value else { return entry }
+        switch settled {
+        case .idle, .error: return settled
+        case .ready, .calculating: return entry
+        }
+    }
 
     func update(_ next: FolderSizeEntry) {
         guard next != entry else { return }
+        if case .calculating = next {} else { settled = next }
         entry = next
         apply()
         onSizeChange?()
@@ -173,11 +185,9 @@ final class FolderSizeCellView: NSView {
             waiting = isWaiting
         }
         delay.update(active: calculating, delay: InfoMetrics.calculatingDelay)
-        spinner.alphaValue = waiting ? 0.4 : 1
-        spinner.toolTip = waiting ? "Waiting for another folder" : nil
-        stop.toolTip = waiting ? "Stop Waiting" : "Stop Calculating"
-        stop.setAccessibilityLabel(waiting ? "Stop waiting to calculate folder size" : "Cancel folder size calculation")
-        if case .error(let message) = entry {
+        stop.isWaiting = waiting
+        // Through a measurement's first moment, the text of what stood there.
+        if case .error(let message) = calculating ? settled : entry {
             calculate.text = "Try Again"
             failedLine.toolTip = message
         } else {
@@ -206,7 +216,7 @@ final class FolderSizeCellView: NSView {
 
     /// The size the cell takes now.
     var naturalSize: NSSize {
-        switch entry {
+        switch shown {
         case .idle:
             return NSSize(width: calculate.naturalWidth, height: calculate.naturalHeight)
         case .error:
@@ -215,7 +225,7 @@ final class FolderSizeCellView: NSView {
                 height: max(calculate.naturalHeight, lineHeight.size))
         case .calculating:
             guard delay.value else { return NSSize(width: 0, height: 0) }
-            return NSSize(width: 12 + Self.gap + ClearButton.size, height: ClearButton.size)
+            return NSSize(width: Self.stopSide, height: Self.stopSide)
         case .ready:
             let heights = lineHeight
             let text = max(width(sizeLine), width(itemsLine))
@@ -237,9 +247,9 @@ final class FolderSizeCellView: NSView {
 
     override func layout() {
         super.layout()
-        let hideAll = [calculate, failedLine, sizeLine, itemsLine, refresh, spinner, stop] as [NSView]
+        let hideAll = [calculate, failedLine, sizeLine, itemsLine, refresh, stop] as [NSView]
         for view in hideAll { view.isHidden = true }
-        switch entry {
+        switch shown {
         case .idle:
             calculate.isHidden = false
             calculate.frame = NSRect(
@@ -258,12 +268,10 @@ final class FolderSizeCellView: NSView {
                 height: calculate.naturalHeight)
         case .calculating:
             guard delay.value else { return }
-            spinner.isHidden = false
             stop.isHidden = false
-            spinner.frame = NSRect(x: 0, y: (bounds.height - 12) / 2, width: 12, height: 12)
             stop.frame = NSRect(
-                x: 12 + Self.gap, y: (bounds.height - ClearButton.size) / 2, width: ClearButton.size,
-                height: ClearButton.size)
+                x: bounds.width - Self.stopSide, y: (bounds.height - Self.stopSide) / 2, width: Self.stopSide,
+                height: Self.stopSide)
         case .ready:
             sizeLine.isHidden = false
             refresh.isHidden = false

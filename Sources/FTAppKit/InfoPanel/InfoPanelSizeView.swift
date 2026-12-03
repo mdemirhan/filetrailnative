@@ -2,13 +2,21 @@ import AppKit
 import FTFoundation
 
 /// The Size value of the Info panel, always one line. A measured folder shows its size and the recalculate button, its
-/// counts having a row of their own; until then the shared cell offers Calculate, or the spinner and Stop.
+/// counts having a row of their own; until then the shared cell offers Calculate, or the stop ring. Measured again, the
+/// same item keeps its size, and after `InfoMetrics.calculatingDelay` the stop ring takes the refresh button's place,
+/// as the status bar does (the owner, 2026-12-03: the line kept still).
 final class InfoPanelSizeView: NSView {
     private let cell: FolderSizeCellView
     /// Selectable as every other value of the panel is.
     private let sizeLine = SelectableTextField.label("")
     private let refresh: InfoIconButton
+    private let stop: SizeStopRing
     private var isMeasured = false
+    /// The item's last size, kept while it is measured again.
+    private var measuredBefore = false
+    /// Measured again: the stop ring shows once the measurement has run a moment.
+    private let measuringShown = DelayedFlag()
+    private var isMeasuringAgain = false
 
     var onCalculate: () -> Void {
         get { cell.onCalculate }
@@ -21,7 +29,10 @@ final class InfoPanelSizeView: NSView {
     }
     var onCancel: () -> Void {
         get { cell.onCancel }
-        set { cell.onCancel = newValue }
+        set {
+            cell.onCancel = newValue
+            stop.onClick = newValue
+        }
     }
     /// Told when the natural size changes, so the owner lays the view out again.
     var onSizeChange: (() -> Void)?
@@ -31,6 +42,7 @@ final class InfoPanelSizeView: NSView {
         refresh = InfoIconButton(
             glyph: .refresh, iconSize: FolderSizeCellView.refreshSize, cornerRadius: 0,
             identifier: identifier + ".refresh", label: "Recalculate folder size")
+        stop = SizeStopRing(diameter: SizeStopRing.arrowDiameter, identifier: identifier + ".measuringAgain")
         super.init(frame: .zero)
         sizeLine.lineBreakMode = .byTruncatingTail
         sizeLine.alignment = .right
@@ -41,7 +53,8 @@ final class InfoPanelSizeView: NSView {
         refresh.hoverColor = { $0.accent.solid }
         refresh.onClick = { [weak self] in self?.onRecalculate() }
         cell.onSizeChange = { [weak self] in self?.onSizeChange?() }
-        for view in [cell, sizeLine, refresh] as [NSView] { addSubview(view) }
+        measuringShown.onChange = { [weak self] in self?.showControl() }
+        for view in [cell, sizeLine, refresh, stop] as [NSView] { addSubview(view) }
         showMeasured(false)
     }
 
@@ -49,17 +62,31 @@ final class InfoPanelSizeView: NSView {
 
     override var isFlipped: Bool { true }
 
-    func update(_ entry: FolderSizeEntry) {
-        guard entry != cell.entry else { return }
-        if case .ready(let size, let disk, let files, let folders) = entry {
+    /// `sameItem`: the panel shows the item it showed, so a size it had stays while it is measured again.
+    func update(_ entry: FolderSizeEntry, sameItem: Bool) {
+        if !sameItem { measuredBefore = false }
+        guard entry != cell.entry || !sameItem else { return }
+        var measuringAgain = false
+        if case .calculating(_, let waiting) = entry, measuredBefore {
+            measuringAgain = true
+            stop.isWaiting = waiting
+        }
+        isMeasuringAgain = measuringAgain
+        measuringShown.update(active: measuringAgain, delay: InfoMetrics.calculatingDelay)
+        if measuringAgain {
+            // The size it had stays, as does its line.
+            showMeasured(true)
+        } else if case .ready(let size, let disk, let files, let folders) = entry {
             sizeLine.stringValue =
                 InfoPanelModel.folderSizeLines(sizeBytes: size, diskBytes: disk, fileCount: files, folderCount: folders)
                 .top
             // The exact bytes, which the line has no room for.
             sizeLine.toolTip = InfoText.sizeWithDisk(size, disk)
+            measuredBefore = true
             showMeasured(true)
         } else {
             sizeLine.toolTip = nil
+            measuredBefore = false
             showMeasured(false)
         }
         needsLayout = true
@@ -72,13 +99,20 @@ final class InfoPanelSizeView: NSView {
         isMeasured = measured
         cell.isHidden = measured
         sizeLine.isHidden = !measured
-        refresh.isHidden = !measured
+        showControl()
+    }
+
+    /// The refresh button, or the stop ring while measured again once the moment has passed: one in the other's place.
+    private func showControl() {
+        let ring = isMeasured && isMeasuringAgain && measuringShown.value
+        refresh.isHidden = !isMeasured || ring
+        stop.isHidden = !ring
     }
 
     /// The width the value takes now: its height is always the row's one line.
     var naturalWidth: Double {
         guard isMeasured else { return cell.naturalSize.width }
-        return textExtent(sizeLine.stringValue, sizeLine.font) + FolderSizeCellView.gap + FolderSizeCellView.refreshSize
+        return textExtent(sizeLine.stringValue, sizeLine.font) + FolderSizeCellView.gap + FolderSizeCellView.stopSide
     }
 
     private func applyColors() {
@@ -89,9 +123,13 @@ final class InfoPanelSizeView: NSView {
         super.layout()
         applyColors()
         cell.frame = bounds
+        // The refresh button and the stop ring share one box at the end, so the size stays where it is.
+        let box = FolderSizeCellView.stopSide
         let side = FolderSizeCellView.refreshSize
-        refresh.frame = NSRect(x: bounds.width - side, y: (bounds.height - side) / 2, width: side, height: side)
-        let textWidth = max(0, bounds.width - side - FolderSizeCellView.gap)
+        refresh.frame = NSRect(
+            x: bounds.width - box + (box - side) / 2, y: (bounds.height - side) / 2, width: side, height: side)
+        stop.frame = NSRect(x: bounds.width - box, y: (bounds.height - box) / 2, width: box, height: box)
+        let textWidth = max(0, bounds.width - box - FolderSizeCellView.gap)
         let shown = min(textWidth, textExtent(sizeLine.stringValue, sizeLine.font))
         let height = lineBox(sizeLine.font)
         sizeLine.place(NSRect(x: textWidth - shown, y: (bounds.height - height) / 2, width: shown, height: height))

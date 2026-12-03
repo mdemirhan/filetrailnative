@@ -66,17 +66,37 @@ struct FolderSizeCellTests {
         #expect(failed.isHidden && link.text == "Calculate")
     }
 
-    // A size waiting for another folder shows its spinner dimmed, saying so, with Stop.
-    @Test func aWaitingSizeShowsItsSpinnerDimmed() async throws {
+    // A size waiting for another folder shows its stop ring dimmed, saying so.
+    @Test func aWaitingSizeShowsItsRingDimmed() async throws {
         let view = cell()
         view.update(.calculating(jobID: "j", waiting: true))
-        #expect(await waitUntil { Double(view.naturalSize.width) == 34.0 })
-        let spinner = try #require(view.subviews.compactMap { $0 as? InfoSpinnerView }.first)
-        let stop = try #require(view.subviews.compactMap { $0 as? ClearButton }.first)
-        #expect(spinner.alphaValue < 1 && spinner.toolTip == "Waiting for another folder")
-        #expect(stop.toolTip == "Stop Waiting")
+        #expect(await waitUntil { Double(view.naturalSize.width) == FolderSizeCellView.stopSide })
+        let stop = try #require(view.subviews.compactMap { $0 as? SizeStopRing }.first)
+        #expect(stop.alphaValue < 1 && stop.toolTip == "Stop Waiting")
         view.update(.calculating(jobID: "j"))
-        #expect(spinner.alphaValue == 1 && spinner.toolTip == nil && stop.toolTip == "Stop Calculating")
+        #expect(stop.alphaValue == 1 && stop.toolTip == "Stop Calculating")
+    }
+
+    // The stop ring: a ring that turns about a ✕ that stands still, the size of the refresh button it replaces, which
+    // never takes the keyboard; with Reduce Motion on it stands still.
+    @Test func theStopRingTurnsAndStops() throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.borderless], backing: .buffered,
+            defer: true)
+        window.isReleasedWhenClosed = false
+        let host = try #require(window.contentView)
+        let ring = SizeStopRing(diameter: 13, identifier: "test.ring")
+        var stopped = 0
+        ring.onClick = { stopped += 1 }
+        ring.frame = NSRect(x: 10, y: 10, width: 14, height: 14)
+        host.addSubview(ring)
+        #expect(ring.isTurning && !ring.acceptsFirstResponder)
+        #expect(ring.accessibilityPerformPress() && stopped == 1)
+        let still = SizeStopRing(diameter: 13, identifier: "test.still")
+        still.reducesMotion = { true }
+        host.addSubview(still)
+        #expect(!still.isTurning)
+        window.close()
     }
 
     // A spinner turns in place: about its own center, wherever it is put and however often, and never by the view's
@@ -104,25 +124,31 @@ struct FolderSizeCellTests {
         window.close()
     }
 
-    // Nothing shows for the first 300 ms, then a spinner and Stop.
-    @Test func aCalculationShowsASpinnerOnlyOnceItTakesAMoment() async throws {
+    // For the first 300 ms Calculate stays as it was, not to be clicked again; then the stop ring stands in its place.
+    @Test func aCalculationShowsItsRingOnlyOnceItTakesAMoment() async throws {
         let view = cell()
         var cancelled = 0
         view.onCancel = { cancelled += 1 }
+        let link = try #require(view.subviews.compactMap { $0 as? TextLinkView }.first)
+        let calculate = view.naturalSize
         view.update(.calculating(jobID: "j"))
-        #expect(view.naturalSize == .zero)
+        view.layout()
+        #expect(view.naturalSize == calculate && !link.isHidden && link.text == "Calculate")
         #expect(view.hitTest(NSPoint(x: 1, y: 1)) == nil)
-        #expect(await waitUntil { Double(view.naturalSize.width) == 34.0 })
-        let stop = try #require(view.subviews.compactMap { $0 as? ClearButton }.first)
-        #expect(stop.toolTip == "Stop Calculating")
-        stop.sendAction(stop.action, to: stop.target)
+        #expect(await waitUntil { Double(view.naturalSize.width) == FolderSizeCellView.stopSide })
+        view.layout()
+        let stop = try #require(view.subviews.compactMap { $0 as? SizeStopRing }.first)
+        #expect(!stop.isHidden && link.isHidden && stop.toolTip == "Stop Calculating")
+        stop.onClick?()
         #expect(cancelled == 1)
         view.update(.idle)
         view.layout()
-        #expect(view.naturalSize.width > 0)
-        let spinners = view.subviews.compactMap { $0 as? InfoSpinnerView }
-        #expect(spinners.allSatisfy { $0.isHidden })
-        #expect(view.subviews.compactMap { $0 as? TextLinkView }.first?.isHidden == false)
+        #expect(view.naturalSize.width > 0 && stop.isHidden && !link.isHidden)
+        // A failure's Try Again stays the same way.
+        view.update(.error(message: "x"))
+        view.update(.calculating(jobID: "k"))
+        view.layout()
+        #expect(link.text == "Try Again" && !link.isHidden)
     }
 }
 
@@ -327,7 +353,7 @@ struct InfoPanelViewTests {
         #expect(findViews("infoPanel.folderSize.refresh", in: measured).count == 1)
         #expect(findViews("infoPanel.folderSize.calculate", in: measured).isEmpty)
 
-        // The same panel, as the measurement goes on: the spinner and Stop keep to the one line.
+        // The same panel, as the measurement goes on: the stop ring keeps to the one line.
         let live = panel(folderDisplay(.idle))
         live.show(folderDisplay(.calculating(jobID: "j")))
         live.layoutSubtreeIfNeeded()
@@ -342,6 +368,28 @@ struct InfoPanelViewTests {
         live.layoutSubtreeIfNeeded()
         #expect(rowTops(live) == rowTops(file))
         #expect(findViews("infoPanel.folderSize.stop", in: live).isEmpty)
+
+        // Measured again, the same folder keeps its size; after a moment the stop ring takes the refresh button's
+        // place, and the size doesn't move.
+        let sizeField = try #require(findViews("infoPanel.folderSize.size", in: live).first)
+        let sizeFrame = sizeField.convert(sizeField.bounds, to: nil)
+        live.show(folderDisplay(.calculating(jobID: "k")))
+        live.layoutSubtreeIfNeeded()
+        #expect(fieldText(sizeField) == "140 KB (143 KB on disk)" && !sizeField.isHidden)
+        #expect(findViews("infoPanel.folderSize.refresh", in: live).count == 1)
+        #expect(
+            await waitUntil {
+                live.layoutSubtreeIfNeeded()
+                return findViews("infoPanel.folderSize.measuringAgain", in: live).count == 1
+                    && findViews("infoPanel.folderSize.refresh", in: live).isEmpty
+            })
+        #expect(
+            sizeField.convert(sizeField.bounds, to: nil) == sizeFrame
+                && fieldText(sizeField) == "140 KB (143 KB on disk)")
+        live.show(folderDisplay(.ready(sizeBytes: 150_000, diskBytes: 152_000, fileCount: 2, folderCount: 1)))
+        live.layoutSubtreeIfNeeded()
+        #expect(findViews("infoPanel.folderSize.measuringAgain", in: live).isEmpty)
+        #expect(fieldText(sizeField) == "150 KB (152 KB on disk)")
     }
 
     // Size has the size and disk size, and the counts are in the Contains row beside its label.

@@ -306,7 +306,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
 ## Sizes and information
 
 - **On-demand folder sizes**: request a folder's size and File Trail measures it — along with every subfolder inside it — in a single pass.
-  Where a size isn't known, the status bar offers *Calculate size* in its place; a measured size has a refresh button beside it, and one being measured has *Stop*.
+  Where a size isn't known, the status bar offers *Calculate size* in its place; a measured size has a refresh button beside it, which turns into a small stop ring while it is measured again, the size staying in place.
   Sorted by Size in List view, each row displays a proportional bar.
   Manual size requests queue ahead of automatic reads without canceling each other, and measured sizes update across all open windows.
 - **Available space**: the status bar says how much room is left on a disk at its top folder and when it is selected, or in every folder with *Show available space in every folder* in Settings.

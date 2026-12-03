@@ -424,11 +424,18 @@ final class InfoPanelContentView: NSView {
     }
 
     func apply(_ next: InfoPanelDisplay.Body) {
+        // The item it showed, whether its rows change in place or are built anew (a size measured can be copied, one
+        // being measured can't): its size stays while it is measured again. A selection may be other items of the
+        // same kinds, so its size isn't kept.
+        var sameItem = false
+        if case .item(let old) = body, case .item(let new) = next { sameItem = old.item.path == new.item.path }
         if updatesInPlace(next) {
             body = next
             applyHeader(next)
-            if case .item(let item) = next, let entry = item.folderSize { cell.update(entry) }
-            if case .selection(let selection) = next, let entry = selection.folderSize { cell.update(entry) }
+            if case .item(let item) = next, let entry = item.folderSize { cell.update(entry, sameItem: sameItem) }
+            if case .selection(let selection) = next, let entry = selection.folderSize {
+                cell.update(entry, sameItem: false)
+            }
             if case .item(let item) = next {
                 opensWith.kindLabel = item.item.kindLabel
                 if opensWith.app != item.openApp { opensWith.app = item.openApp }
@@ -464,8 +471,10 @@ final class InfoPanelContentView: NSView {
             applyHeader(next)
             buildSections(selection.sections, folderSize: selection.folderSize, opensWith: nil, kind: "")
         }
-        if case .item(let item) = next, let entry = item.folderSize { cell.update(entry) }
-        if case .selection(let selection) = next, let entry = selection.folderSize { cell.update(entry) }
+        if case .item(let item) = next, let entry = item.folderSize { cell.update(entry, sameItem: sameItem) }
+        if case .selection(let selection) = next, let entry = selection.folderSize {
+            cell.update(entry, sameItem: false)
+        }
         applyColors()
         needsLayout = true
     }

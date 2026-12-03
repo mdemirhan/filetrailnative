@@ -134,11 +134,7 @@ final class PathBarRowView: NSView {
             // Whole at once; the layout shortens it where the room is short.
             status.stringValue = Self.statusForms(statusLine.text, sizePlace: shownSize?.place).full
             availableField.stringValue = statusLine.available.map { " · " + $0 } ?? ""
-            if case .calculating(let waiting)? = statusLine.size {
-                stopButton.toolTip = waiting ? "Stop Waiting" : "Stop Calculating"
-                stopButton.setAccessibilityLabel(
-                    waiting ? "Stop waiting to calculate folder size" : "Cancel folder size calculation")
-            }
+            if case .calculating(let waiting)? = statusLine.size { stopButton.isWaiting = waiting }
             if case .calculate(let failure)? = statusLine.size {
                 calculateLink.toolTip =
                     failure.map { "Couldn\u{2019}t calculate: \($0)" } ?? statusLine.calculateTooltip
@@ -154,7 +150,8 @@ final class PathBarRowView: NSView {
     let refreshButton = InfoIconButton(
         glyph: .refresh, iconSize: PathBarRowView.refreshIconSize, cornerRadius: 0,
         identifier: "statusBar.refresh", label: "Recalculate folder size")
-    let stopButton = ClearButton()
+    /// A measurement under way, and Stop: in the refresh button's place, as large.
+    let stopButton = SizeStopRing(diameter: SizeStopRing.arrowDiameter, identifier: "statusBar.stop")
     /// The room left on the disk, after the size and its control.
     let availableField = TextBoxField(labelWithString: "")
     /// The status text as it shows, with Calculate size and the room left where they show ("12 items · Calculate size
@@ -198,19 +195,26 @@ final class PathBarRowView: NSView {
     /// What stood in the size's place last, other than a measurement, and for whose size.
     private var settled: (sizeOf: Int, slot: StatusSizeSlot)?
 
-    /// What the size's place shows now. A measurement shows once it has run `InfoMetrics.calculatingDelay`; until then
-    /// what stood there for the same items stays (the owner, 2026-12-03: the line kept still), without its control,
-    /// which would act on a size being measured: the size, or Calculate size as plain text.
+    /// What the size's place shows now. While the same folder or selection is measured, what stood there stays and
+    /// only the control after it changes, so the line doesn't move (the owner, 2026-12-03): for the measurement's
+    /// first `InfoMetrics.calculatingDelay` nothing changes at all, so a quick one shows only its new size; after it
+    /// the size it had, or Calculate size as plain text where it had none, with the turning stop ring in place of the
+    /// refresh button. Other items, which showed nothing before, show nothing for that first moment either.
     private var shownSize: ShownSize? {
         guard let size = statusLine.size else { return nil }
-        if case .calculating = size, !calculatingShown.value {
-            guard let held = settled?.slot else { return nil }
-            return ShownSize(text: held.text ?? calculateLink.text, control: nil)
-        }
+        guard case .calculating = size else { return Self.shown(size) }
+        let held = settled?.slot
+        guard calculatingShown.value else { return held.map(Self.shown) }
+        if case .size? = held { return ShownSize(text: held?.text, control: .stop) }
+        return ShownSize(text: calculateLink.text, control: .stop)
+    }
+
+    /// What stands in the size's place for a size, Calculate size, or (unheld) a measurement.
+    private static func shown(_ size: StatusSizeSlot) -> ShownSize {
         switch size {
-        case .size(_, let canRefresh): return ShownSize(text: size.text, control: canRefresh ? .refresh : nil)
-        case .calculate: return ShownSize(text: nil, control: .calculate)
-        case .calculating: return ShownSize(text: size.text, control: .stop)
+        case .size(_, let canRefresh): ShownSize(text: size.text, control: canRefresh ? .refresh : nil)
+        case .calculate: ShownSize(text: nil, control: .calculate)
+        case .calculating: ShownSize(text: nil, control: .stop)
         }
     }
 
@@ -219,7 +223,7 @@ final class PathBarRowView: NSView {
         switch control {
         case .calculate?: textExtent(" ", calculateLink.font) + calculateLink.naturalWidth
         case .refresh?: Self.sizeControlGap + Self.refreshWidth
-        case .stop?: Self.sizeControlGap + ClearButton.size
+        case .stop?: Self.sizeControlGap + Self.refreshWidth
         case nil: 0
         }
     }
@@ -374,10 +378,10 @@ final class PathBarRowView: NSView {
             self?.onRecalculateSize()
             self?.onFocusContent()
         }
-        stopButton.toolTip = "Stop Calculating"
-        stopButton.setAccessibilityIdentifier("statusBar.stop")
-        stopButton.target = self
-        stopButton.action = #selector(stopSizeClicked(_:))
+        stopButton.onClick = { [weak self] in
+            self?.onStopSize()
+            self?.onFocusContent()
+        }
         for view in afterStatus {
             view.isHidden = true
             addSubview(view)
@@ -395,7 +399,7 @@ final class PathBarRowView: NSView {
         // list's arrows would then move the slider), and using one gives it to the pane's list, as a click on the
         // bar does: the list keeps the keyboard.
         for control in [
-            sizeSlider, previewOptions.button, folderViewButton, stopButton,
+            sizeSlider, previewOptions.button, folderViewButton,
         ] as [NSControl] {
             control.refusesFirstResponder = true
         }
@@ -459,11 +463,6 @@ final class PathBarRowView: NSView {
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         needsLayout = true
-    }
-
-    @objc private func stopSizeClicked(_ sender: NSControl) {
-        onStopSize()
-        onFocusContent()
     }
 
     @objc private func folderViewClicked(_ sender: NSButton) {
@@ -691,8 +690,8 @@ final class PathBarRowView: NSView {
                     height: Self.refreshWidth)
             case .stop?:
                 stopButton.frame = NSRect(
-                    x: after + Self.sizeControlGap, y: centered(ClearButton.size), width: ClearButton.size,
-                    height: ClearButton.size)
+                    x: after + Self.sizeControlGap, y: centered(Self.refreshWidth), width: Self.refreshWidth,
+                    height: Self.refreshWidth)
             case nil:
                 break
             }
