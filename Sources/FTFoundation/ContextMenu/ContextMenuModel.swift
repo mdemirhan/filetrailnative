@@ -26,6 +26,8 @@ public enum ContextMenuActionID: String, Sendable, CaseIterable, Hashable, Codab
     case newFile
     case convertImages
     case viewAs, sortBy, toggleFavorite, terminal, showInFinder, copyPath, copyContents, rootTreeHere, trash
+    /// A favorite's icon, from the system's symbols.
+    case changeIcon
     /// The system's share popover for the items: AirDrop, Mail, Messages and the rest macOS offers.
     case share
     /// The Tags popover for the items, under the row of tag colors.
@@ -207,7 +209,9 @@ public enum ContextMenuItems {
                 // Only with an image or text on the system's clipboard (hidden by the caller otherwise).
                 pasteAsFileIntoFolder(options), item(.copyPath, "Copy Path", .copyPath),
                 line("separator-favorite-clipboard"),
-                item(.toggleFavorite, favoriteToggleLabel, .favorite), line("separator-favorite-toggle"),
+                item(.toggleFavorite, favoriteToggleLabel, .favorite),
+                // Only for a favorite (hidden by the caller once it is no longer one).
+                item(.changeIcon, "Change Icon…", .changeIcon), line("separator-favorite-toggle"),
                 item(.terminal, "Open in Terminal", .terminal), item(.showInFinder, "Show in Finder", .showInFinder),
                 // Only for the Trash favorite (hidden by the caller for the others).
                 line("separator-favorite-trash"),

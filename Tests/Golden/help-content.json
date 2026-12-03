@@ -1014,7 +1014,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -1066,7 +1065,7 @@
             {
               "shortcuts": [{"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}],
               "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
+              "rows": []
             }
           ],
           [
@@ -2508,7 +2507,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -2560,7 +2558,7 @@
             {
               "shortcuts": [{"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}],
               "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
+              "rows": []
             }
           ],
           [
@@ -3632,7 +3630,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -3684,7 +3681,7 @@
             {
               "shortcuts": [{"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}],
               "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
+              "rows": []
             }
           ],
           [
@@ -4785,7 +4782,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -4837,7 +4833,7 @@
             {
               "shortcuts": [{"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}],
               "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
+              "rows": []
             }
           ],
           [
@@ -5914,7 +5910,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -5966,7 +5961,7 @@
             {
               "shortcuts": [{"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}],
               "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
+              "rows": []
             }
           ],
           [
@@ -7105,7 +7100,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -7142,12 +7136,7 @@
                 ["Keyboard", "Type in the folder tree"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Copying and moving", "From the folder tree"]]},
-            {
-              "shortcuts": [],
-              "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
-            }
+            {"shortcuts": [], "topic": "files", "rows": [["Copying and moving", "From the folder tree"]]}
           ],
           [
             {
@@ -8186,7 +8175,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -8238,7 +8226,7 @@
             {
               "shortcuts": [{"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}],
               "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
+              "rows": []
             }
           ],
           [
@@ -9339,7 +9327,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -9391,7 +9378,7 @@
             {
               "shortcuts": [{"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}],
               "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
+              "rows": []
             }
           ],
           [
@@ -10529,7 +10516,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -10577,12 +10563,7 @@
                 ["Keyboard", "Type in the folder tree"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Copying and moving", "From the folder tree"]]},
-            {
-              "shortcuts": [],
-              "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
-            }
+            {"shortcuts": [], "topic": "files", "rows": [["Copying and moving", "From the folder tree"]]}
           ],
           [
             {
@@ -11660,7 +11641,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -11712,7 +11692,7 @@
             {
               "shortcuts": [{"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}],
               "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
+              "rows": []
             }
           ],
           [
@@ -12843,7 +12823,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -12891,12 +12870,7 @@
                 ["Keyboard", "Type in the folder tree"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Copying and moving", "From the folder tree"]]},
-            {
-              "shortcuts": [],
-              "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
-            }
+            {"shortcuts": [], "topic": "files", "rows": [["Copying and moving", "From the folder tree"]]}
           ],
           [
             {
@@ -14031,7 +14005,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -14083,7 +14056,7 @@
             {
               "shortcuts": [{"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}],
               "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
+              "rows": []
             }
           ],
           [
@@ -15189,7 +15162,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -15241,7 +15213,7 @@
             {
               "shortcuts": [{"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}],
               "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
+              "rows": []
             }
           ],
           [
@@ -16346,7 +16318,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -16394,12 +16365,7 @@
                 ["Keyboard", "Type in the folder tree"]
               ]
             },
-            {"shortcuts": [], "topic": "files", "rows": [["Copying and moving", "From the folder tree"]]},
-            {
-              "shortcuts": [],
-              "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
-            }
+            {"shortcuts": [], "topic": "files", "rows": [["Copying and moving", "From the folder tree"]]}
           ],
           [
             {
@@ -17836,7 +17802,6 @@
               ],
               "topic": "views",
               "rows": [
-                ["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"],
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
@@ -17893,7 +17858,7 @@
             {
               "shortcuts": [{"group": "views", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}],
               "topic": "views",
-              "rows": [["The list", "Icons, List, Compact List, Preview Grid and Preview Rows"]]
+              "rows": []
             }
           ],
           [

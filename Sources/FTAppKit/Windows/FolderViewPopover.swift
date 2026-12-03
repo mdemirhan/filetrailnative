@@ -316,14 +316,13 @@ final class FolderViewPopover {
 
         let current = pane.shownKeeps
         let keeps = view?.shown ?? FolderViewKeeps()
-        let density = tab.preferences.density
         var rows: [NSView] = []
         for setting in Self.settings(for: pane.shownMode) {
-            let control = valueControl(setting, pane: pane, current: current, density: density)
+            let control = valueControl(setting, pane: pane, current: current)
             let note =
                 view.flatMap { view in
                     view.unsaved.contains(setting)
-                        ? FolderViewText.saved(setting, of: view, mode: pane.shownMode, density: density) : nil
+                        ? FolderViewText.saved(setting, of: view, mode: pane.shownMode) : nil
                 }
             let row = keepRow(setting, control, pane: pane, kept: keeps, changed: note)
             // A preview view's captions, background and sidecars, kept with its size, on lines of their own under it.
@@ -501,7 +500,7 @@ final class FolderViewPopover {
 
     /// The control that shows and sets a setting's value; nil for the List's columns, which the List's header sets.
     private func valueControl(
-        _ setting: FolderViewSetting, pane: BrowserPane, current: FolderViewKeeps, density: Density
+        _ setting: FolderViewSetting, pane: BrowserPane, current: FolderViewKeeps
     ) -> NSView? {
         switch setting {
         case .view:
@@ -588,9 +587,9 @@ final class FolderViewPopover {
             let layout = mode.previewsLayout ?? .grid
             let now =
                 switch mode {
-                case .icons: size.iconSizes[density]
-                case .list: size.compactListWidths[density]
-                default: size.previewSizes[layout][density]
+                case .icons: size.iconSize
+                case .list: size.compactListWidth
+                default: size.previewSizes[layout]
                 }
             let choices = Self.sizeChoices(mode, current: now)
             if mode.isPreviews {
@@ -598,7 +597,7 @@ final class FolderViewPopover {
                 let box = SizeComboBox(valid: AppPreferenceLimits.clampPreviewSize)
                 box.show(choices.map(\.value), value: now)
                 box.chosen = { [weak pane] value in
-                    pane?.setFolderViewValue(.size) { $0.size?.previewSizes[layout][density] = value }
+                    pane?.setFolderViewValue(.size) { $0.size?.previewSizes[layout] = value }
                 }
                 box.setAccessibilityIdentifier("folderViewPopover.size")
                 box.setAccessibilityLabel(title(of: .size, mode) + " Size")
@@ -614,9 +613,9 @@ final class FolderViewPopover {
                 let value = choices[index].value
                 pane?.setFolderViewValue(.size) { keeps in
                     switch mode {
-                    case .icons: keeps.size?.iconSizes[density] = value
-                    case .list: keeps.size?.compactListWidths[density] = value
-                    default: keeps.size?.previewSizes[layout][density] = value
+                    case .icons: keeps.size?.iconSize = value
+                    case .list: keeps.size?.compactListWidth = value
+                    default: keeps.size?.previewSizes[layout] = value
                     }
                 }
             }

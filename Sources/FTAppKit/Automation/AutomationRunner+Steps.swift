@@ -123,7 +123,7 @@
                 let cell = list.outline.view(atColumn: 0, row: index, makeIfNecessary: false) as? SidebarItemCell
             {
                 guard let state = cell.state else { return Outcome(.failed, "no state on the row of \(path)") }
-                let layout = SidebarLayout(density: state.density)
+                let layout = DesignTokens.sidebar
                 switch part {
                 case "chevron":
                     point.x =
@@ -357,13 +357,11 @@
         func seedPreferences() async -> [Int: Outcome] {
             guard let scenario else { return [:] }
             var outcomes: [Int: Outcome] = [:]
-            var density = false
             seeding: for (offset, step) in scenario.steps.enumerated() {
                 switch step {
                 case .window: continue
-                case .prefs(let prefs):
+                case .prefs:
                     outcomes[offset] = await perform(step)
-                    if prefs["density"] != nil { density = true }
                 default: break seeding
                 }
             }
@@ -372,7 +370,6 @@
             while !sidebar.selectedRowIsListed, ContinuousClock.now < deadline {
                 try? await Task.sleep(for: .milliseconds(20))
             }
-            if density { sidebar.revealSelectionFromTheTop() }
             return outcomes
         }
 

@@ -115,17 +115,18 @@ struct AppStateReaderTests {
         #expect(load("7") == .auto)
     }
 
-    // A file saved before the density had the four Compact switches: all of them on is Finder's sizes.
-    @Test func readsTheDensityOrTheCompactSwitchesItReplaced() {
-        func load(_ fields: String) -> Density { Self.preferences("{\"preferences\": {\(fields)}}").density }
-        #expect(load("") == .standard)
-        #expect(load(#""density": "finder""#) == .finder)
-        #expect(load(#""density": "compact""#) == .standard)
-        let all =
-            #""compactListView": true, "compactDetailsView": true, "compactIconView": true, "compactTreeView": true"#
-        #expect(load(all) == .finder)
-        #expect(load(#""compactListView": true, "compactDetailsView": false"#) == .standard)
-        #expect(load(#""density": "standard", "# + all) == .standard)
+    // The sizes a file from before December 2026 chose (`density`, and before it the four Compact switches) are the
+    // app's sizes today: they read as nothing, and are dropped at the next write.
+    @Test func theSizesSettingsOfBeforeAreDropped() throws {
+        let file = Data(
+            #"{"preferences": {"density": "finder", "compactListView": true, "compactDetailsView": true, "iconSize": 80}}"#
+                .utf8)
+        let state = try AppStateReader.read(data: file, defaults: .defaults())
+        #expect(state.preferences?.iconSize == 80)
+        for retired in ["density", "compactListView", "compactDetailsView"] {
+            #expect(PreferenceKey.retired.contains(retired))
+            #expect(state.unknownPreferences[retired] == nil, "\(retired)")
+        }
     }
 
     @Test func keepsASavedSearchMatchModeAndDefaultsToPlainText() {
@@ -187,7 +188,7 @@ struct AppStateReaderTests {
             "uiFontFamily", "tabStyle", "highlightHoveredItems", "notificationDurationSeconds", "notifyClipboardItems",
             "uiFontSize", "uiFontWeight", "favoritesPaneHeight", "typeaheadEnabled", "typeaheadDebounceMs",
             "searchResultsFilterScope", "zoomPercent", "compactListView", "compactDetailsView", "compactIconView",
-            "compactTreeView",
+            "compactTreeView", "density",
         ] {
             #expect(!keys.contains(removed), "\(removed)")
         }
@@ -196,7 +197,6 @@ struct AppStateReaderTests {
             reloaded.defaultTextEditor
                 == ApplicationSelection(appPath: "/System/Applications/TextEdit.app", appName: "TextEdit"))
         #expect(reloaded.openWithApplications == [])
-        #expect(reloaded.density == .standard)
         #expect(
             reloaded.detailColumns
                 == DetailColumnVisibility(modified: false, size: true, kind: true, created: false, permissions: true))
@@ -248,7 +248,7 @@ struct AppStateReaderTests {
                  "shortcutOverrides": {"newTab": ["option+cmd+n", "Cmd+C", "D"], "duplicateSelection": [],
                                        "closePane": ["Cmd+W"], "noSuchCommand": ["Cmd+J"]},
                  "accent": "#2cb5a0", "viewMode": "details", "sortBy": "modified",
-                 "sortDirection": "desc", "foldersFirst": false, "density": "finder",
+                 "sortDirection": "desc", "foldersFirst": false,
                  "detailColumns": {"size": true, "modified": false, "permissions": true, "kind": true, "created": false},
                  "detailColumnOrder": ["kind", "size", "modified", "permissions", "created"],
                  "detailColumnWidths": {"name": 360, "size": 120, "modified": 180, "permissions": 160, "kind": 148,
@@ -436,7 +436,7 @@ struct AppStateReaderTests {
             """)
         let tabs = state.windows?.first?.session.openTabs ?? []
         #expect(tabs.count == 2)
-        #expect(tabs.first?.viewSizes?.iconSizes.standard == 96)
+        #expect(tabs.first?.viewSizes?.iconSize == 96)
         #expect(tabs.first?.viewSizes?.detailColumnWidths.name == 410)
         #expect(tabs.first?.viewSizes?.detailColumnWidths.size == DetailColumnWidths.defaults.size)
         #expect(tabs.first?.viewSizes?.searchColumnWidths.folder == 150)
@@ -486,24 +486,24 @@ struct AppStateReaderTests {
         #expect(own?.searchResultsSortBy == .modified && own?.searchResultsSortDirection == .desc)
         #expect(own?.detailColumnWidths.name == 410)
         // Results showed at the folders' sizes: the pane's, and for the app the app's.
-        #expect(own?.searchIconSizes.standard == 96 && own?.searchCompactListWidths.standard == 320)
+        #expect(own?.searchIconSize == 96 && own?.searchCompactListWidth == 320)
         // An earlier build's counts of previews at a time are read as sizes of both layouts: two as 512, four as 256.
-        #expect(own?.searchPreviewSizes.grid.standard == 512 && own?.previewSizes.grid.standard == 512)
-        #expect(own?.searchPreviewSizes.rows.standard == 512 && own?.previewSizes.rows.standard == 512)
-        #expect(app.searchIconSizes.standard == 112 && app.searchPreviewSizes.grid.standard == 256)
-        #expect(app.previewPointSizes.grid.standard == 256 && app.previewPointSizes.rows.standard == 256)
-        #expect(app.searchPreviewSizes.rows.standard == 256)
+        #expect(own?.searchPreviewSizes.grid == 512 && own?.previewSizes.grid == 512)
+        #expect(own?.searchPreviewSizes.rows == 512 && own?.previewSizes.rows == 512)
+        #expect(app.searchIconSize == 112 && app.searchPreviewSizes.grid == 256)
+        #expect(app.previewPointSizes.grid == 256 && app.previewPointSizes.rows == 256)
+        #expect(app.searchPreviewSizes.rows == 256)
         let second = tab?.secondPane?.viewSizes
         #expect(second?.detailColumns[.kind] == true && second?.detailColumns[.created] == true)
         #expect(second?.searchPatternMode == .glob)
-        #expect(second?.searchIconSizes.standard == 80 && second?.iconSizes.standard == 48)
+        #expect(second?.searchIconSize == 80 && second?.iconSize == 48)
     }
 
     // Results' sizes the file has are kept, whatever the folders' are.
     @Test func resultsSizesTheFileHasAreNotTheFolders() {
         let app = Self.preferences(
             #"{"preferences": {"iconSizes": {"standard": 112}, "searchIconSizes": {"standard": 48}}}"#)
-        #expect(app.iconSizes.standard == 112 && app.searchIconSizes.standard == 48)
+        #expect(app.iconSize == 112 && app.searchIconSize == 48)
     }
 
     // A window and the window closed last, as 1.2 saved them, kept the List's column widths in their session too: each
@@ -532,10 +532,10 @@ struct AppStateReaderTests {
             let tab = session?.openTabs.first
             #expect(tab?.viewSizes?.detailColumnWidths.name == name)
             #expect(tab?.viewSizes?.searchColumnWidths.folder == folder)
-            #expect(tab?.viewSizes?.iconSizes.standard == 96)
+            #expect(tab?.viewSizes?.iconSize == 96)
             #expect(tab?.secondPane?.viewSizes?.detailColumnWidths.name == name)
             #expect(tab?.secondPane?.viewSizes?.searchColumnWidths.folder == folder)
-            #expect(tab?.secondPane?.viewSizes?.iconSizes.standard == 48)
+            #expect(tab?.secondPane?.viewSizes?.iconSize == 48)
             // Saved before a pane kept its filter mode: it starts with the one chosen last.
             #expect(tab?.filterMode == nil && tab?.secondPane?.filterMode == nil)
         }

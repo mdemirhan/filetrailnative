@@ -11,7 +11,6 @@
           "sortBy": "name",
           "sortDirection": "asc",
           "foldersFirst": true,
-          "density": "standard",
           "singleClickExpandTreeItems": false,
           "folderTree": {
             "foldsLeftFolders": false,
@@ -73,13 +72,13 @@
             "permissions": 108,
             "tags": 190
           },
-          "compactListWidths": {"standard": 292, "finder": 252},
-          "iconSizes": {"standard": 64, "finder": 64},
-          "previewPointSizes": {"grid": {"standard": 160, "finder": 160}, "rows": {"standard": 192, "finder": 192}},
+          "compactListWidth": 292,
+          "iconSize": 64,
+          "previewPointSizes": {"grid": 160, "rows": 192},
           "previewLooks": {"grid": {"caption": "name", "captionPlace": "under", "background": "window"}, "rows": {"caption": "none", "captionPlace": "under", "background": "window"}},
-          "searchCompactListWidths": {"standard": 292, "finder": 252},
-          "searchIconSizes": {"standard": 64, "finder": 64},
-          "searchPreviewSizes": {"grid": {"standard": 160, "finder": 160}, "rows": {"standard": 192, "finder": 192}},
+          "searchCompactListWidth": 292,
+          "searchIconSize": 64,
+          "searchPreviewSizes": {"grid": 160, "rows": 192},
           "searchPreviewLooks": {"grid": {"caption": "name", "captionPlace": "under", "background": "window"}, "rows": {"caption": "none", "captionPlace": "under", "background": "window"}},
           "previewSidecars": {"grid": "files", "rows": "files"},
           "notificationsEnabled": true,
@@ -273,7 +272,6 @@
           "sortBy": "name",
           "sortDirection": "asc",
           "foldersFirst": true,
-          "density": "standard",
           "singleClickExpandTreeItems": false,
           "folderTree": {
             "foldsLeftFolders": false,
@@ -335,13 +333,13 @@
             "permissions": 108,
             "tags": 190
           },
-          "compactListWidths": {"standard": 292, "finder": 252},
-          "iconSizes": {"standard": 64, "finder": 64},
-          "previewPointSizes": {"grid": {"standard": 160, "finder": 160}, "rows": {"standard": 192, "finder": 192}},
+          "compactListWidth": 292,
+          "iconSize": 64,
+          "previewPointSizes": {"grid": 160, "rows": 192},
           "previewLooks": {"grid": {"caption": "name", "captionPlace": "under", "background": "window"}, "rows": {"caption": "none", "captionPlace": "under", "background": "window"}},
-          "searchCompactListWidths": {"standard": 292, "finder": 252},
-          "searchIconSizes": {"standard": 64, "finder": 64},
-          "searchPreviewSizes": {"grid": {"standard": 160, "finder": 160}, "rows": {"standard": 192, "finder": 192}},
+          "searchCompactListWidth": 292,
+          "searchIconSize": 64,
+          "searchPreviewSizes": {"grid": 160, "rows": 192},
           "searchPreviewLooks": {"grid": {"caption": "name", "captionPlace": "under", "background": "window"}, "rows": {"caption": "none", "captionPlace": "under", "background": "window"}},
           "previewSidecars": {"grid": "files", "rows": "files"},
           "notificationsEnabled": true,
@@ -4515,7 +4513,14 @@
         "defaultTheme": null,
         "text": "{\"preferences\":{\"favorites\":[{\"path\":\" /a \",\"icon\":\"home\"},{\"path\":\"/a\",\"icon\":\"star\"},{\"path\":\"/b\",\"icon\":\"rocket\"},{\"path\":\"  \",\"icon\":\"home\"},\"x\",null]}}"
       },
-      "changes": {"preferences": {"favorites": [{"path": "/a", "icon": "home"}]}}
+      "changes": {
+        "preferences": {
+          "favorites": [
+            {"path": "/a", "icon": "home", "symbol": "house"},
+            {"path": "/b", "icon": "folder", "symbol": "folder"}
+          ]
+        }
+      }
     },
     {
       "name": "21: pinned apps",
@@ -4612,10 +4617,10 @@
           "treeRootPath": "/a b/c",
           "lastVisitedPath": "/Users/me/Documents",
           "favorites": [
-            {"path": "/Users/me/.Trash", "icon": "code"},
-            {"path": "/Users/me", "icon": "desktop"},
-            {"path": "/Applications", "icon": "music"},
-            {"path": "relative/path", "icon": "applications"}
+            {"path": "/Users/me/.Trash", "icon": "code", "symbol": "chevron.left.forwardslash.chevron.right"},
+            {"path": "/Users/me", "icon": "desktop", "symbol": "menubar.dock.rectangle"},
+            {"path": "/Applications", "icon": "music", "symbol": "music.note"},
+            {"path": "relative/path", "icon": "applications", "symbol": "square.grid.2x2"}
           ],
           "favoritesInitialized": true
         },
@@ -4806,7 +4811,11 @@
             }
           ],
           "lastVisitedPath": "/",
-          "favorites": [{"path": "/Users/me/.Trash", "icon": "code"}, {"path": "é/ñ", "icon": "music"}],
+          "favorites": [
+            {"path": "/Users/me/.Trash", "icon": "code", "symbol": "chevron.left.forwardslash.chevron.right"},
+            {"path": "é/ñ", "icon": "music", "symbol": "music.note"},
+            {"path": "/Users/me", "icon": "folder", "symbol": "folder"}
+          ],
           "locationsExpanded": false
         },
         "windows": [
@@ -5566,7 +5575,10 @@
           "treeRootPath": "/",
           "lastVisitedPath": "/Users/me/Documents",
           "lastVisitedFavoritePath": "/",
-          "favorites": [{"path": "é/ñ", "icon": "folder"}, {"path": "relative/path", "icon": "cloud"}],
+          "favorites": [
+            {"path": "é/ñ", "icon": "folder", "symbol": "folder"},
+            {"path": "relative/path", "icon": "cloud", "symbol": "icloud"}
+          ],
           "favoritesPlacement": "separate",
           "favoritesExpanded": false,
           "locationsExpanded": false,

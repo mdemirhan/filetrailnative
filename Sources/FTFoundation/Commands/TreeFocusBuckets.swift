@@ -14,7 +14,7 @@ extension ShortcutPolicy {
             .clearClipboard, .addToCopied, .addToCut, .moveItemsHere, .removeFromClipboard,
             .refreshOrApplySearchSort, .toggleFolderTree, .toggleInfoPanel, .toggleInfoRow,
             .toggleTreeFolding, .toggleTreeShortening, .toggleTreePinnedParents, .toggleTreeBackButton,
-            .toggleTreeSingleClickExpand, .customizeToolbar,
+            .toggleTreeSingleClickExpand, .toggleTreeFavoritesApart, .customizeToolbar,
             .goHomeRootTree, .goDocuments,
             .goDesktop, .goDownloads, .goLibrary, .goMacintoshHD, .goApplications, .goTrash, .rootTreeAtSelection,
             .newWindow, .newTab, .duplicateTab, .reopenClosedTab, .closePane, .closeTab, .selectNextTab,

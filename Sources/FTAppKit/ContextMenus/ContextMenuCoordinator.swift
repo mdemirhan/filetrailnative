@@ -86,7 +86,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         let subject = ContextMenuSubject(
             surface: surface, scope: .selection, paths: [path], targetPath: path,
             entries: [CommandEntry(path: path, kind: .directory)],
-            ejectableDiskName: disk ? (volumes.first { $0.path == path }?.name ?? "") : nil)
+            ejectableDiskName: disk ? (volumes.first { $0.path == path }?.name ?? "") : nil,
+            isLocation: request.item.kind == .location)
         return menu(for: subject)
     }
 
@@ -527,6 +528,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             calculateSize(subject)
         case .toggleFavorite:
             if let first = subject.paths.first { toggleFavorite(first, subject: subject) }
+        case .changeIcon:
+            if let first = subject.paths.first { tab.sidebarController.changeIcon(ofFavorite: first) }
         case .revealInTree:
             if let first = subject.paths.first { tab.sidebarController.revealFavoriteInTree(first) }
         case .rootTreeHere:

@@ -19,7 +19,6 @@ final class TabViewOptionsSheet: SavedViewSheet {
     private(set) var draft: TabViewDraft
     /// The tab views kept, to say which name is taken and to choose one by name.
     private let saved: [TabView]
-    private let density: Density
     /// A saved tab view over this tab, for one chosen by its name.
     private let load: (TabView) -> TabViewDraft
     /// Whether the sheet is for a tab view being edited: Columns then reads "as saved".
@@ -218,8 +217,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         uniqueKeysWithValues: Self.plainSizes.map { size in
             let popup = popUp(label: Self.sizeTitle(size), id: "size.\(size.rawValue)") { [weak self] index in
                 guard let self, let value = sizeValues[size]?[index] else { return }
-                let density = density
-                changePane { $0.set(size, value, at: density) }
+                changePane { $0.set(size, value) }
             }
             return (size, popup)
         })
@@ -253,8 +251,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         let size = SizeComboBox(valid: AppPreferenceLimits.clampPreviewSize)
         size.chosen = { [weak self] value in
             guard let self else { return }
-            let density = density
-            changePane { $0.set(previewSize: value, of: layout, at: density) }
+            changePane { $0.set(previewSize: value, of: layout) }
         }
         size.typed = size.chosen
         size.setAccessibilityIdentifier("\(identifierPrefix).previewSize.\(key)")
@@ -455,12 +452,11 @@ final class TabViewOptionsSheet: SavedViewSheet {
     /// `startsOn`: the pane shown first while two are kept, the pane the keyboard is in. `load`: a saved tab view over
     /// this tab, for one chosen by its name.
     init(
-        draft: TabViewDraft, saved: [TabView], density: Density, subtitle: String,
+        draft: TabViewDraft, saved: [TabView], subtitle: String,
         startsOn: TabViewDraft.PaneGroup = .left, load: @escaping (TabView) -> TabViewDraft
     ) {
         self.draft = draft
         self.saved = saved
-        self.density = density
         self.load = load
         editing = draft.editingID != nil
         shownGroup = draft.paneGroups.contains(startsOn) ? startsOn : draft.paneGroups[0]
@@ -703,7 +699,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
     private func refreshSizes(_ pane: TabViewDraft.Pane) {
         for size in Self.plainSizes {
             guard let popup = sizePopUps[size], let row = sizeRows[size] else { continue }
-            let now = pane.values.size?[size][density] ?? size.defaults[density]
+            let now = pane.values.size?[size] ?? size.defaultValue
             let choices = FolderViewPopover.sizeChoices(size.view, current: now)
             sizeValues[size] = choices.map(\.value)
             Self.show(popup, titles: choices.map(\.title), selected: choices.firstIndex { $0.value == now } ?? 0)
@@ -733,7 +729,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         for layout in PreviewsLayout.allCases {
             guard let group = previewGroups[layout] else { continue }
             let kind = ViewSizeKind.previews(layout)
-            let now = pane.values.size?.previewSizes[layout][density] ?? kind.defaults[density]
+            let now = pane.values.size?.previewSizes[layout] ?? kind.defaultValue
             group.size.show(FolderViewPopover.sizeChoices(layout.view, current: now).map(\.value), value: now)
             let look = looks[layout]
             group.caption.selectItem(at: PreviewCaption.allCases.firstIndex(of: look.caption) ?? 0)

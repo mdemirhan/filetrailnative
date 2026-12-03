@@ -263,7 +263,7 @@ struct FolderViewsTests {
         // A view the app doesn't know is not kept; the size beside it is, the sizes it lacks as they first are.
         let other = try #require(views.own("/b"))
         #expect(other.subfolders && other.keeps.view == nil)
-        #expect(other.keeps.size?.iconSizes == DensitySizes(standard: 96, finder: DensitySizes.iconDefaults.finder))
+        #expect(other.keeps.size?.iconSize == 96)
         #expect(other.keeps.size?.previewSizes == .defaults)
     }
 
@@ -286,7 +286,7 @@ struct FolderViewsTests {
         let sizes = try #require(try FolderViews.read(Data(saved.utf8)).own("/a")?.keeps.size)
         let range = AppPreferenceLimits.previewSizeRange
         #expect(
-            sizes.previewSizes == PreviewSizes(both: DensitySizes(standard: range.upperBound, finder: range.lowerBound))
+            sizes.previewSizes == PreviewSizes(both: range.upperBound)
         )
         #expect(sizes.previewLooks == .defaults)
         let perLayout = """
@@ -294,7 +294,7 @@ struct FolderViewsTests {
             """
         let each = try #require(try FolderViews.read(Data(perLayout.utf8)).own("/a")?.keeps.size)
         #expect(
-            each.previewSizes == PreviewSizes(both: DensitySizes(standard: range.upperBound, finder: range.lowerBound)))
+            each.previewSizes == PreviewSizes(both: range.upperBound))
     }
 
     // A preview view kept without its captions, or with captions that can't be read, starts with that layout's own:
@@ -316,13 +316,13 @@ struct FolderViewsTests {
             """
         let views = try FolderViews.read(Data(saved.utf8))
         #expect(
-            views.own("/a")?.keeps.size?.previewSizes == PreviewSizes(both: DensitySizes(standard: 240, finder: 96)))
+            views.own("/a")?.keeps.size?.previewSizes == PreviewSizes(both: 240))
         let both = try #require(views.own("/b")?.keeps.size)
-        #expect(both.previewSizes.grid == DensitySizes(standard: 120, finder: 96))
-        #expect(both.previewSizes.rows == DensitySizes(standard: 320, finder: 200))
+        #expect(both.previewSizes.grid == 120)
+        #expect(both.previewSizes.rows == 320)
         // Each preview view's size by its kind.
-        #expect(both[.previewRows] == DensitySizes(standard: 320, finder: 200))
-        #expect(both[.previewGrid] == DensitySizes(standard: 120, finder: 96))
+        #expect(both[.previewRows] == 320)
+        #expect(both[.previewGrid] == 120)
         // Written as each layout's, and read back the same.
         let written = views.serialize()
         #expect(written.contains("\"grid\"") && written.contains("\"rows\""))
@@ -339,11 +339,11 @@ struct FolderViewsTests {
             """
         let views = try FolderViews.read(Data(saved.utf8))
         #expect(
-            views.own("/a")?.keeps.size?.previewSizes == PreviewSizes(both: DensitySizes(standard: 256, finder: 512)))
+            views.own("/a")?.keeps.size?.previewSizes == PreviewSizes(both: 256))
         #expect(
             views.own("/b")?.keeps.size?.previewSizes
                 == PreviewSizes(
-                    grid: DensitySizes(standard: 160, finder: 512), rows: DensitySizes(standard: 192, finder: 512)))
+                    grid: 160, rows: 192))
         #expect(views.own("/a")?.keeps.size?.previewLooks == .defaults)
         // Written again, the count is gone and the size stays.
         let written = views.serialize()
@@ -370,10 +370,10 @@ struct FolderViewsTests {
                     ],
                     widths: widths),
                 size: FolderViewSizes(
-                    iconSizes: DensitySizes(standard: 96, finder: 48),
-                    compactListWidths: DensitySizes(standard: 400, finder: 252),
+                    iconSize: 96,
+                    compactListWidth: 400,
                     previewSizes: PreviewSizes(
-                        grid: DensitySizes(standard: 320, finder: 64), rows: DensitySizes(standard: 200, finder: 96)),
+                        grid: 320, rows: 200),
                     previewLooks: PreviewLooks(
                         grid: PreviewLook(caption: .details, captionPlace: .over), rows: PreviewLook(caption: .name)),
                     previewSidecars: PreviewSidecars(grid: .files, rows: .fold))))
@@ -403,7 +403,7 @@ struct FolderViewsTests {
 
     // Reading checks each width and size against its limits and takes a setting it can't read as not kept, so the
     // next write would leave that setting out. Neither may touch what the app writes itself: every width a column can
-    // have, every icon size, Compact List width and Previews count at both densities, orders of the columns
+    // have, every icon size, Compact List width and Previews size, orders of the columns
     // with every choice of which are shown, and every view and order are read back as they were written.
     @Test func everythingTheAppCanWriteIsReadBackAsWritten() throws {
         var views: [FolderView] = []
@@ -428,7 +428,7 @@ struct FolderViewsTests {
             for (bit, key) in OptionalDetailColumnKey.allCases.enumerated() { visibility[key] = number >> bit & 1 == 1 }
             add(FolderViewKeeps(columns: FolderViewColumns(visibility: visibility, order: order, widths: .defaults)))
         }
-        // Every size, the two densities apart.
+        // Every size.
         let icons = Array(
             stride(
                 from: AppPreferenceLimits.iconSizeRange.lowerBound,
@@ -447,24 +447,17 @@ struct FolderViewsTests {
             add(
                 FolderViewKeeps(
                     size: FolderViewSizes(
-                        iconSizes: DensitySizes(
-                            standard: icons[number % icons.count], finder: icons[(number / icons.count) % icons.count]),
-                        compactListWidths: DensitySizes(
-                            standard: width, finder: range.upperBound - (width - range.lowerBound)),
+                        iconSize: icons[number % icons.count], compactListWidth: width,
                         previewSizes: PreviewSizes(
-                            grid: DensitySizes(
-                                standard: previews[number % previews.count],
-                                finder: previews[(number / previews.count) % previews.count]),
-                            rows: DensitySizes(
-                                standard: previews[(number + 1) % previews.count],
-                                finder: previews[(number / previews.count + 1) % previews.count])),
+                            grid: previews[number % previews.count], rows: previews[(number + 1) % previews.count]),
                         previewLooks: looks[number % looks.count])))
         }
         // The sizes before any is set: the Compact List's are between two steps.
         add(
             FolderViewKeeps(
                 size: FolderViewSizes(
-                    iconSizes: .iconDefaults, compactListWidths: .compactListDefaults,
+                    iconSize: AppPreferenceLimits.iconSizeDefault,
+                    compactListWidth: AppPreferenceLimits.compactListWidthDefault,
                     previewSizes: .defaults)))
         // Every view, in every order, folders first or not, covering the folders inside or not.
         for view in ExplorerViewMode.allCases {

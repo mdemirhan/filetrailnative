@@ -16,7 +16,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsList, files: 120)
             let compact = try #require(probe.compact)
-            let layout = DesignTokens.flowList(density: .standard)
+            let layout = DesignTokens.flowList
             let rows = compact.rowsPerColumn
             #expect(rows == layout.rowsPerColumn(containerHeight: Double(compact.viewport.height)))
             #expect(compact.itemsPerLine == rows)
@@ -130,7 +130,7 @@ extension ExplorerWindowlessTests {
             #expect(probe.selectedNames == ["item-001.txt"])
             probe.key("End")
             #expect(probe.selectedNames == ["item-399.txt"])
-            let layout = DesignTokens.flowList(density: .standard)
+            let layout = DesignTokens.flowList
             let clip = compact.scroll.contentView.bounds
             let right = Double(399 / rows) * layout.columnStep + layout.itemWidth
             #expect(abs(Double(clip.origin.x) - (right - (Double(clip.width) - 20))) <= 1 || clip.maxX >= right)
@@ -173,27 +173,6 @@ extension ExplorerWindowlessTests {
             _ = probe.pane?.menu(forEventAt: NSPoint(x: gamma.view.frame.midX, y: gamma.view.frame.midY))
             #expect(menus == [nil, ["Gamma"]])
             #expect(grid.window?.firstResponder === grid)
-            await harness.close()
-        }
-
-        // Finder's sizes: rows of 24, columns of 252 and 13 pt names.
-        @Test func findersSizesHaveShorterRowsAndNarrowerColumns() async throws {
-            let harness = try ExplorerHarness.windowless()
-            let (tab, probe) = try await harness.openGrid(.viewAsList, files: 80)
-            tab.updatePreferences { $0.density = .finder }
-            tab.refreshColumns()
-            probe.layout()
-            let compact = try #require(probe.compact)
-            #expect(compact.density == .finder)
-            let rows = compact.rowsPerColumn
-            #expect(
-                rows
-                    == DesignTokens.flowList(density: .finder).rowsPerColumn(
-                        containerHeight: Double(compact.viewport.height)))
-            let second = try #require(probe.compactItems[tab.content.entries[rows].name])
-            #expect(Double(second.view.frame.minX) == 10 + 270)
-            #expect(second.view.frame.height == 24)
-            #expect(second.label.font?.pointSize == 13)
             await harness.close()
         }
 
@@ -241,7 +220,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsList, files: 400)
             let compact = try #require(probe.compact)
-            let layout = DesignTokens.flowList(density: .standard)
+            let layout = DesignTokens.flowList
             let columnsInView = Int((Double(compact.viewport.width) - 20) / layout.columnStep)
             let lead = max(0, columnsInView * compact.rowsPerColumn - 1)
             tab.content.select(paths: [tab.content.entries[lead].path])
@@ -296,8 +275,8 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // The status bar's slider is the column width in the Compact List, at the width saved for the density on
-        // screen; the List has none.
+        // The status bar's slider is the column width in the Compact List, at the width saved; the List has
+        // none.
         @Test func theColumnWidthSliderShowsInTheCompactListOnly() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsList, files: 12)
@@ -326,7 +305,7 @@ extension ExplorerWindowlessTests {
         }
 
         // View ▸ Make Columns Wider and Narrower go to the next whole 40 points, Default Column Width back to the
-        // density's width, and save it. The width shows over the status text, as it does while the slider moves. ⌘=,
+        // default width, and save it. The width shows over the status text, as it does while the slider moves. ⌘=,
         // Make Bigger's other key, reaches it from the list.
         @Test func theSizeCommandsStepTheColumnWidthAndShowIt() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -339,14 +318,14 @@ extension ExplorerWindowlessTests {
             tab.perform(.increaseSize)
             probe.layout()
             #expect(compact.layout.itemWidth == 320 && bar.sizeSlider.doubleValue == 320)
-            #expect(tab.preferences.compactListWidths == DensitySizes(standard: 320, finder: 252))
+            #expect(tab.preferences.compactListWidth == 320)
             #expect(bar.sizeLabel.stringValue == "320 pt" && !bar.sizeLabel.isHidden && bar.status.alphaValue == 0)
             tab.perform(.decreaseSize)
             tab.perform(.decreaseSize)
-            #expect(tab.preferences.compactListWidths.standard == 240 && bar.sizeLabel.stringValue == "240 pt")
+            #expect(tab.preferences.compactListWidth == 240 && bar.sizeLabel.stringValue == "240 pt")
             tab.perform(.resetSize)
             probe.layout()
-            #expect(compact.layout.itemWidth == 292 && tab.preferences.compactListWidths.standard == 292)
+            #expect(compact.layout.itemWidth == 292 && tab.preferences.compactListWidth == 292)
             #expect(tab.menuState.disabledCommands.contains(.resetSize))
             timers.advance(PathBarRowView.sizeValueLinger - 0.1)
             #expect(!bar.sizeLabel.isHidden)
@@ -356,17 +335,17 @@ extension ExplorerWindowlessTests {
             let window = try #require(tab.window)
             tab.content.focusList()
             window.firstResponder?.keyDown(with: try systemKeyEvent(24, [.maskCommand]))
-            #expect(tab.preferences.compactListWidths.standard == 320 && !bar.sizeLabel.isHidden)
+            #expect(tab.preferences.compactListWidth == 320 && !bar.sizeLabel.isHidden)
             // ⌘- and ⌘0 work from the list as well; in the app the menu takes them first.
             window.firstResponder?.keyDown(with: try systemKeyEvent(27, [.maskCommand]))
-            #expect(tab.preferences.compactListWidths.standard == 280)
+            #expect(tab.preferences.compactListWidth == 280)
             window.firstResponder?.keyDown(with: try systemKeyEvent(29, [.maskCommand]))
-            #expect(tab.preferences.compactListWidths.standard == 292)
+            #expect(tab.preferences.compactListWidth == 292)
             await harness.close()
         }
 
         // Moving the slider resizes every column as it goes; the column at the left of the view keeps its left edge.
-        // The width is saved once the slider is let go, for the density on screen.
+        // The width is saved once the slider is let go.
         @Test func theSliderResizesTheColumnsAndSavesTheWidthWhenLetGo() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsList, files: 120)
@@ -381,7 +360,7 @@ extension ExplorerWindowlessTests {
             probe.layout()
             #expect(compact.layout.itemWidth == 352)
             #expect(leftEdge(352) == before)
-            #expect(tab.preferences.compactListWidths.standard == 292)
+            #expect(tab.preferences.compactListWidth == 292)
             let third = try #require(probe.compactItems[tab.content.entries[2 * rows].name])
             #expect(Double(third.view.frame.minX) == 10 + 2 * 370)
             let columns = (120 + rows - 1) / rows
@@ -391,7 +370,7 @@ extension ExplorerWindowlessTests {
             slider.doubleValue = 9000
             _ = slider.sendAction(slider.action, to: slider.target)
             #expect(compact.layout.itemWidth == 600)
-            #expect(tab.preferences.compactListWidths == DensitySizes(standard: 600, finder: 252))
+            #expect(tab.preferences.compactListWidth == 600)
             // The width shows over the status text while the slider moves, as the icon size does in the Icons view.
             let bar = tab.content.contentShell.pathBarRow
             #expect(bar.sizeLabel.stringValue == "600 pt" && !bar.sizeLabel.isHidden && bar.status.alphaValue == 0)

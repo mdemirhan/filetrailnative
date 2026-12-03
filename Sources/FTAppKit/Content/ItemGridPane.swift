@@ -92,7 +92,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     func configure(_ item: NSCollectionViewItem, entry: DirectoryEntry, index: Int) {}
     /// Draws the selection and focus of the item at a place in `entries` again.
     func refreshLook(of item: NSCollectionViewItem, at index: Int) {}
-    /// The density or another metric changed: the items are placed again.
+    /// A size or another metric changed: the items are placed again.
     func metricsChanged() -> Bool { false }
     var placedCount: Int { entries.count }
     func contentSize(viewport: NSSize) -> NSSize { .zero }
@@ -373,7 +373,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         refresh(paths: nil)
     }
 
-    /// The icon size, the column width or the density changed: the items are placed again, the view keeps its place
+    /// The icon size or the column width changed: the items are placed again, the view keeps its place
     /// (`scrollAnchor`), and the lead is kept in view if it was.
     func columnsChanged() {
         let leadWasInView = leadIsInView

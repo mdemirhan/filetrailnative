@@ -25,15 +25,11 @@ public struct IconItemStyle: Equatable, Sendable {
     public var badgeBorderAlpha: Double
     public var badgeGlyphSize: Double
 
-    public static func make(density: Density) -> IconItemStyle {
-        IconItemStyle(
-            paddingInline: 1, heightInset: 2, tileRadius: DesignTokens.radii.control, selectedTileAlpha: 0.1,
-            renameHeight: density.isFinder ? 19 : 20,
-            renameFontSize: density.isFinder ? DesignTokens.typeScale.callout : DesignTokens.typeScale.body,
-            thumbnailRadius: 2, thumbnailHairlineWidth: 0.5, thumbnailHairlineAlpha: 0.26, thumbnailShadowOffsetY: 1,
-            thumbnailShadowBlur: 2, thumbnailShadowAlpha: 0.16, badgeBorderWidth: 1, badgeBorderAlpha: 0.7,
-            badgeGlyphSize: 11)
-    }
+    public static let standard = IconItemStyle(
+        paddingInline: 1, heightInset: 2, tileRadius: DesignTokens.radii.control, selectedTileAlpha: 0.1,
+        renameHeight: 20, renameFontSize: DesignTokens.typeScale.body, thumbnailRadius: 2, thumbnailHairlineWidth: 0.5,
+        thumbnailHairlineAlpha: 0.26, thumbnailShadowOffsetY: 1, thumbnailShadowBlur: 2, thumbnailShadowAlpha: 0.16,
+        badgeBorderWidth: 1, badgeBorderAlpha: 0.7, badgeGlyphSize: 11)
 }
 
 /// A rectangle in points, from the top-left corner of the view that holds the items.

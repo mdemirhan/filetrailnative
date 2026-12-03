@@ -25,60 +25,17 @@ enum SidebarIcons {
         stroke(SVGPath.path(heading.path), box: 24, in: rect, width: headingStroke, color: color)
     }
 
-    /// The symbol of an icon. The saved preference keeps the icon's id, not the symbol's name.
-    static func symbolName(for icon: FavoriteIconID) -> String {
-        switch icon {
-        case .home: "house"
-        case .applications: "square.grid.2x2"
-        case .desktop: "menubar.dock.rectangle"
-        case .documents: "doc"
-        case .downloads: "arrow.down.circle"
-        case .trash: "trash"
-        case .folder: "folder"
-        case .star: "star"
-        case .drive: "externaldrive"
-        case .code: "chevron.left.forwardslash.chevron.right"
-        case .terminal: "terminal"
-        case .globe: "globe"
-        case .music: "music.note"
-        case .photos: "photo"
-        case .videos: "film"
-        case .archive: "archivebox"
-        case .cloud: "icloud"
-        case .server: "server.rack"
-        case .projects: "square.stack.3d.up"
-        case .books: "books.vertical"
-        case .camera: "camera"
-        case .toolbox: "wrench.and.screwdriver"
-        case .network: "network"
-        }
-    }
-
     /// The symbol of a row under Locations: the startup disk has its own, and a share, which the list marks as a
     /// server, is a network place as in Finder.
     static func locationSymbolName(for icon: FavoriteIconID, path: String?) -> String {
         if path == "/" { return "internaldrive" }
-        return icon == .server ? "network" : symbolName(for: icon)
+        return icon == .server ? "network" : icon.symbolName
     }
 
     /// A symbol at a point size, a template that takes the color of whatever shows it.
     static func symbol(_ name: String, pointSize: Double) -> NSImage? {
         NSImage(systemSymbolName: name, accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: pointSize, weight: .regular))
-    }
-
-    /// Draws the favorite's symbol into `rect` (a flipped context) in `color`, as large as fits there, for the fixed
-    /// boxes of the Settings picker.
-    static func drawFavorite(_ icon: FavoriteIconID, in rect: NSRect, color: NSColor) {
-        guard
-            let image = symbol(symbolName(for: icon), pointSize: rect.height)?
-                .withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [color]))
-        else { return }
-        let scale = min(1, rect.width / image.size.width, rect.height / image.size.height)
-        let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
-        let fitted = NSRect(
-            x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height)
-        image.draw(in: fitted, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     }
 
     /// Finder's eject symbol.

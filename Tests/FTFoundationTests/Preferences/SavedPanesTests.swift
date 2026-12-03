@@ -79,20 +79,15 @@ struct SavedPanesTests {
             #"[{"path": "/a", "viewSizes": {"iconSizes": {"standard": 96, "finder": 9999}, "previewCounts": {"standard": 4}}, "secondPane": {"path": "/b", "viewSizes": {"compactListWidths": {"standard": 400, "finder": 180}, "previewSizes": {"standard": 301, "finder": 9999}}}}, {"path": "/c"}]"#
         )
         let first = try #require(read[0].viewSizes)
-        #expect(first.iconSizes == DensitySizes(standard: 96, finder: 128))
-        // An earlier build's count of previews at a time is read as a size of both layouts: four as 256. A density
-        // with no count is each layout's default.
-        #expect(
-            first.previewSizes
-                == PreviewSizes(
-                    grid: DensitySizes(standard: 256, finder: AppPreferenceLimits.previewSizeDefault(.grid)),
-                    rows: DensitySizes(standard: 256, finder: AppPreferenceLimits.previewSizeDefault(.rows))))
-        #expect(first.compactListWidths == .compactListDefaults)
+        #expect(first.iconSize == 96)
+        // An earlier build's count of previews at a time is read as a size of both layouts: four as 256.
+        #expect(first.previewSizes == PreviewSizes(both: 256))
+        #expect(first.compactListWidth == AppPreferenceLimits.compactListWidthDefault)
         let second = try #require(read[0].secondPane?.viewSizes)
-        #expect(second.compactListWidths == DensitySizes(standard: 400, finder: 180))
-        #expect(second.iconSizes == .iconDefaults)
+        #expect(second.compactListWidth == 400)
+        #expect(second.iconSize == AppPreferenceLimits.iconSizeDefault)
         // One size saved before each layout had its own is both layouts'.
-        #expect(second.previewSizes == PreviewSizes(both: DensitySizes(standard: 304, finder: 512)))
+        #expect(second.previewSizes == PreviewSizes(both: 304))
         #expect(read[1].viewSizes == nil)
         // Written and read again, they are what they were.
         let data = try JSONEncoder().encode(read)
@@ -106,11 +101,11 @@ struct SavedPanesTests {
             #"[{"path": "/a", "viewSizes": {"previewSizes": {"grid": {"standard": 120, "finder": 96}, "rows": {"standard": 320, "finder": 200}}, "searchPreviewSizes": {"grid": {"standard": 400}}}}]"#
         )
         let own = try #require(read[0].viewSizes)
-        #expect(own.previewSizes.grid == DensitySizes(standard: 120, finder: 96))
-        #expect(own.previewSizes.rows == DensitySizes(standard: 320, finder: 200))
-        // Results with no size of their own at a density take the folders' of that layout there.
-        #expect(own.searchPreviewSizes.grid == DensitySizes(standard: 400, finder: 96))
-        #expect(own.searchPreviewSizes.rows == DensitySizes(standard: 400, finder: 200))
+        #expect(own.previewSizes.grid == 120)
+        #expect(own.previewSizes.rows == 320)
+        // Results with no size of their own in a layout take the other layout's.
+        #expect(own.searchPreviewSizes.grid == 400)
+        #expect(own.searchPreviewSizes.rows == 400)
         let data = try JSONEncoder().encode(read)
         #expect(try JSONDecoder().decode([OpenTabPreference].self, from: data) == read)
         let again = try tabs(String(decoding: data, as: UTF8.self))
@@ -125,12 +120,12 @@ struct SavedPanesTests {
         )
         let second = read[0].activePaneAlone
         #expect(second.path == "/b" && second.viewMode == .icons && second.sortBy == .size)
-        #expect(second.viewSizes?.iconSizes.standard == 40)
+        #expect(second.viewSizes?.iconSize == 40)
         #expect(second.secondPane == nil && second.activePane == nil && second.paneSplit == nil)
         var first = read[0]
         first.activePane = nil
         #expect(first.activePaneAlone.path == "/a")
-        #expect(first.activePaneAlone.viewSizes?.iconSizes.standard == 96)
+        #expect(first.activePaneAlone.viewSizes?.iconSize == 96)
         #expect(first.activePaneAlone.secondPane == nil)
     }
 

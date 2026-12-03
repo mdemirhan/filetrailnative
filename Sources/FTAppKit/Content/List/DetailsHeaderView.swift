@@ -279,7 +279,7 @@ final class DetailsHeaderCell: NSView, TextStyleSource {
 /// cells).
 final class DetailsHeaderView: NSView {
     private var cells: [DetailsHeaderCell] = []
-    private(set) var layoutMetrics = DesignTokens.details(density: .standard)
+    private(set) var layoutMetrics = DesignTokens.details
     private var columnSet = DetailsColumnSet(columns: [], widths: [:])
 
     var onSort: (DetailColumn) -> Void = { _ in }

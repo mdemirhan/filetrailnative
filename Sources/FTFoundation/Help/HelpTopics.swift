@@ -27,7 +27,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Favorites",
                             description:
-                                "Right-click a folder and choose Add to Favorites to pin it at the top of the folder tree. File > Add to Favorites does the same for the selected folder, or for the folder you are in when nothing is selected. Drag a favorite up or down to reorder it, and right-click it for Remove from Favorites. Settings → Browsing → Favorites lists them, and Show favorites puts them in the folder tree or in their own section."
+                                "Right-click a folder and choose Add to Favorites to pin it at the top of the folder tree. File > Add to Favorites does the same for the selected folder, or for the folder you are in when nothing is selected. Drag a favorite up or down to reorder it, and right-click it for Remove from Favorites, or for Change Icon… to give it another of the system’s symbols, found by typing a word for it. Favorites in Their Own Section, among the tree’s options, gives Favorites and Locations a list of their own above the tree."
                         ),
                         HelpRow(
                             label: "Disks",
@@ -769,12 +769,12 @@ extension HelpContent {
                         HelpRow(
                             label: "Icons, List, Compact List, Preview Grid and Preview Rows",
                             description:
-                                "The five buttons in the toolbar, the View menu, or {viewAsIcons}, {viewAsDetails}, {viewAsList}, {viewAsPreviewGrid} and {viewAsPreviewRows} switch between large icons with previews of photos, PDFs and other files, a list with columns for date, size and kind, a compact list of names, large previews in square places of one size, and large previews in rows, each picture in its own shape. Each view keeps its own size and captions. A right-click on a column heading chooses the columns, and Settings → Browsing → Sizes → Match Finder uses Finder’s text and icon sizes in every view and the folder tree."
+                                "The five buttons in the toolbar, the View menu, or {viewAsIcons}, {viewAsDetails}, {viewAsList}, {viewAsPreviewGrid} and {viewAsPreviewRows} switch between large icons with previews of photos, PDFs and other files, a list with columns for date, size and kind, a compact list of names, large previews in square places of one size, and large previews in rows, each picture in its own shape. Each view keeps its own size and captions. A right-click on a column heading chooses the columns."
                         ),
                         HelpRow(
                             label: "Icon size and column width",
                             description:
-                                "The slider at the right of the status bar sets the size of the icons in the Icons view and the width of the columns in the Compact List, and shows the size while it moves. The View menu, {increaseSize} and {decreaseSize} change them a step at a time, and {resetSize} brings back the default size. Each pane keeps its own sizes, search results’ apart from its folders’, and a tab view can bring them back; a pane opened from another starts with that pane’s. With Settings → Browsing → Sizes set to Match Finder, these sizes are kept apart from File Trail’s own."
+                                "The slider at the right of the status bar sets the size of the icons in the Icons view and the width of the columns in the Compact List, and shows the size while it moves. The View menu, {increaseSize} and {decreaseSize} change them a step at a time, and {resetSize} brings back the default size. Each pane keeps its own sizes, search results’ apart from its folders’, and a tab view can bring them back; a pane opened from another starts with that pane’s."
                         ),
                         HelpRow(
                             label: "Preview Grid and Preview Rows",
@@ -1163,6 +1163,9 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.toggleTreeSingleClickExpand),
             "Open or close a folder’s branch in the tree with the click that opens it"),
+        HelpShortcutItem(
+            group: .views, .command(.toggleTreeFavoritesApart),
+            "Show Favorites and Locations in their own list above the tree, or at its top"),
         HelpShortcutItem(
             group: .views, .command(.toggleInfoPanel), "Show or hide the details of the selected item, at the right"),
         HelpShortcutItem(

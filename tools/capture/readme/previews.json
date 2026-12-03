@@ -13,22 +13,12 @@
       "prefs": {
         "theme": "light",
         "accent": "#007aff",
-        "density": "standard",
         "viewMode": "icons",
         "sortBy": "name",
         "sortDirection": "asc",
         "favoritesPlacement": "separate",
         "notificationsEnabled": false,
-        "previewPointSizes": {
-          "grid": {
-            "standard": 200,
-            "finder": 200
-          },
-          "rows": {
-            "standard": 195,
-            "finder": 195
-          }
-        }
+        "previewPointSizes": {"grid": 200, "rows": 195}
       }
     },
     {

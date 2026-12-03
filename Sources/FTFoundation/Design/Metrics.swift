@@ -1,9 +1,7 @@
 import Foundation
 
-/// Every metric and font size the UI uses for a density, in points.
+/// Every metric and font size the UI uses, in points.
 public struct Metrics: Equatable, Sendable {
-    public let density: Density
-
     public let typeScale: TypeScale
     public let radii: Radii
     public let controlHeights: ControlHeights
@@ -18,16 +16,15 @@ public struct Metrics: Equatable, Sendable {
     public let breadcrumbRowHeight: Double
     public let focusRingWidth: Double
 
-    public init(density: Density) {
-        self.density = density
+    public init() {
         typeScale = .make()
         radii = .make()
         controlHeights = .make()
         explorer = .make()
-        iconGrid = .make(density: density)
-        details = .make(density: density)
-        flowList = .make(density: density)
-        sidebar = SidebarLayout(density: density.sidebarDensity(system: .medium))
+        iconGrid = .make()
+        details = .make()
+        flowList = .make()
+        sidebar = SidebarLayout()
         toolbar = .make()
         scrollbarWidth = DesignTokens.scrollbarWidth
         paneHeaderHeight = DesignTokens.paneHeaderHeight

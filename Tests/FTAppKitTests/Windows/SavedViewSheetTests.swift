@@ -489,21 +489,21 @@ extension ExplorerWindowlessTests {
             SheetInput.focus(grid, in: tab.window)
             try SheetInput.type("9999", in: tab.window)
             #expect(grid.stringValue == "9999")
-            #expect(sheet.draft.keeps.pane?.sizes?.previewGrid?.sizes.standard == 512)
+            #expect(sheet.draft.keeps.pane?.sizes?.previewGrid?.size == 512)
             try SheetInput.press(["Tab"], in: tab.window)
             #expect(grid.stringValue == "512 pt")
             SheetInput.chooseInSizeList(grid.indexOfItem(withObjectValue: "224 pt"), of: grid)
-            #expect(await waitUntil { sheet.draft.keeps.pane?.sizes?.previewGrid?.sizes.standard == 224 })
+            #expect(await waitUntil { sheet.draft.keeps.pane?.sizes?.previewGrid?.size == 224 })
             SheetInput.focus(grid, in: tab.window)
             try SheetInput.type("175", in: tab.window)
-            #expect(sheet.draft.keeps.pane?.sizes?.previewGrid?.sizes.standard == 176)
+            #expect(sheet.draft.keeps.pane?.sizes?.previewGrid?.size == 176)
             SheetInput.focus(sheet.nameBox, in: tab.window)
             #expect(grid.stringValue == "176 pt")
             try SheetInput.type("Big grid", in: tab.window)
             try SheetInput.press(["Return"], in: tab.window)
             #expect(await waitUntil { !tab.preferences.tabViews.isEmpty })
             let sizes = tab.preferences.tabViews.first?.keeps.pane?.sizes
-            #expect(sizes?.previewGrid?.sizes.standard == 176 && sizes?.previewRows == nil)
+            #expect(sizes?.previewGrid?.size == 176 && sizes?.previewRows == nil)
         }
 
         // Maximized and Full Screen are size choices; one chosen hides the fields and is what Save keeps.

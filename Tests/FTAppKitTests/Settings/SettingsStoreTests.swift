@@ -10,7 +10,7 @@ import Testing
     @Test func showsWhatTheAppKeptAfterAnEdit() {
         var app = AppPreferences.defaults(theme: .light)
         let shared = SettingsPreferences(read: { app }, update: { change in change(&app) })
-        let store = SettingsStore(preferences: app, homePath: "", shared: shared)
+        let store = SettingsStore(preferences: app, shared: shared)
         var made = 0
         store.update { preferences in
             made += 1
@@ -30,7 +30,7 @@ import Testing
                 sent += 1
                 change(&app)
             })
-        let store = SettingsStore(preferences: app, homePath: "", shared: shared)
+        let store = SettingsStore(preferences: app, shared: shared)
         store.update { $0.theme = app.theme }
         #expect(sent == 0)
     }
@@ -46,7 +46,7 @@ import Testing
                 change(&app)
                 heard?.reload()
             })
-        let store = SettingsStore(preferences: app, homePath: "", shared: shared)
+        let store = SettingsStore(preferences: app, shared: shared)
         heard = store
         var refreshes = 0
         store.onChange = { refreshes += 1 }

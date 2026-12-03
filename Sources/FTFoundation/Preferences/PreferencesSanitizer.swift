@@ -23,14 +23,6 @@ public enum PreferencesSanitizer {
         record[key]?.string.flatMap { Choice(rawValue: $0) } ?? fallback
     }
 
-    /// `density`, or for a file saved before it, Finder's sizes where all four Compact switches were on.
-    private static func density(_ record: [String: JSONNode], _ fallback: Density) -> Density {
-        if record["density"] != nil { return choice(record, "density", fallback) }
-        let compact = ["compactListView", "compactDetailsView", "compactIconView", "compactTreeView"]
-        guard compact.contains(where: { record[$0] != nil }) else { return fallback }
-        return compact.allSatisfy { record[$0]?.bool == true } ? .finder : .standard
-    }
-
     /// A view as saved; the one Previews view of before is Preview Grid or Preview Rows by the layout `look` kept
     /// (the earlier `previewLook`'s `layout`).
     private static func viewMode(_ value: JSONNode?, _ fallback: ExplorerViewMode = .icons, look: JSONNode? = nil)
@@ -131,10 +123,9 @@ public enum PreferencesSanitizer {
     private static func viewSizes(_ value: JSONNode?, own: PaneViewSizes) -> PaneViewSizes? {
         guard let record = value?.object else { return nil }
         var sizes = own
-        sizes.iconSizes = densitySizes(record["iconSizes"], .iconDefaults) { AppPreferenceLimits.clampIconSize($0) }
-        sizes.compactListWidths = densitySizes(record["compactListWidths"], .compactListDefaults) {
-            AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
-        }
+        sizes.iconSize = iconSize(record, "iconSize", AppPreferenceLimits.iconSizeDefault)
+        sizes.compactListWidth = compactListWidth(
+            record, "compactListWidth", AppPreferenceLimits.compactListWidthDefault)
         sizes.previewSizes = previewSizes(record, "previewSizes", counts: "previewCounts", .defaults)
         // A background the file doesn't say is the app's, which an earlier file's one background became.
         sizes.previewLooks = previewLooks(
@@ -144,12 +135,8 @@ public enum PreferencesSanitizer {
             sizes.detailColumnOrder = AppPreferenceLimits.normalizeDetailColumnOrder(record["detailColumnOrder"])
         }
         sizes.detailColumnWidths = detailColumnWidths(record["detailColumnWidths"], own.detailColumnWidths)
-        sizes.searchIconSizes = densitySizes(record["searchIconSizes"], sizes.iconSizes) {
-            AppPreferenceLimits.clampIconSize($0)
-        }
-        sizes.searchCompactListWidths = densitySizes(record["searchCompactListWidths"], sizes.compactListWidths) {
-            AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
-        }
+        sizes.searchIconSize = iconSize(record, "searchIconSize", sizes.iconSize)
+        sizes.searchCompactListWidth = compactListWidth(record, "searchCompactListWidth", sizes.compactListWidth)
         sizes.searchPreviewSizes = previewSizes(
             record, "searchPreviewSizes", counts: "searchPreviewCounts", sizes.previewSizes)
         sizes.searchPreviewLooks = previewLooks(
@@ -191,10 +178,8 @@ public enum PreferencesSanitizer {
             keeps.columnOrder = AppPreferenceLimits.normalizeSearchColumnOrder(record["columnOrder"])
         }
         keeps.columnWidths = searchColumnWidths(record["columnWidths"], keeps.columnWidths)
-        keeps.iconSizes = densitySizes(record["iconSizes"], keeps.iconSizes) { AppPreferenceLimits.clampIconSize($0) }
-        keeps.compactListWidths = densitySizes(record["compactListWidths"], keeps.compactListWidths) {
-            AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
-        }
+        keeps.iconSize = iconSize(record, "iconSize", keeps.iconSize)
+        keeps.compactListWidth = compactListWidth(record, "compactListWidth", keeps.compactListWidth)
         keeps.previewSizes = previewSizes(record, "previewSizes", counts: "previewCounts", keeps.previewSizes)
         keeps.previewLooks = previewLooks(record, "previewLooks", earlier: "previewLook", keeps.previewLooks)
         return keeps
@@ -224,9 +209,8 @@ public enum PreferencesSanitizer {
         for entry in entries {
             guard let record = entry.object else { continue }
             let path = JSString.trimmed(record["path"]?.string ?? "")
-            guard !path.isEmpty, let icon = record["icon"]?.string.flatMap({ FavoriteIconID(rawValue: $0) }) else {
-                continue
-            }
+            guard !path.isEmpty else { continue }
+            let icon = FavoritePreference.icon(symbol: record["symbol"]?.string, saved: record["icon"]?.string)
             // De-duplicated by path, byte for byte.
             if seen.insert(DiskPath(path)).inserted {
                 favorites.append(FavoritePreference(path: path, icon: icon))
@@ -306,36 +290,35 @@ public enum PreferencesSanitizer {
         return result
     }
 
-    /// A size for each density, each checked by `clamp`; a missing one is its default.
-    private static func densitySizes(
-        _ value: JSONNode?, _ defaults: DensitySizes, clamp: (Double) -> Int
-    ) -> DensitySizes {
-        guard let record = value?.object else { return defaults }
-        var result = defaults
-        for density in Density.allCases {
-            result[density] = clamp(record[density.rawValue]?.number ?? Double(defaults[density]))
-        }
-        return result
+    /// A size under `key`, or for a file written before it had that name, under the name with an "s" after it
+    /// (`iconSizes` for `iconSize`), as `SavedSize` reads it; nil when the file has neither.
+    private static func size(_ record: [String: JSONNode], _ key: String) -> Double? {
+        SavedSize.number(record[key]) ?? SavedSize.number(record[key + "s"])
+    }
+
+    /// The Icons view's icon size under `key`, held to its range and steps; `fallback` when the file has none.
+    private static func iconSize(_ record: [String: JSONNode], _ key: String, _ fallback: Int) -> Int {
+        size(record, key).map { AppPreferenceLimits.clampIconSize($0) } ?? fallback
+    }
+
+    /// The Compact List's column width under `key`, held to its range; `fallback` when the file has none.
+    private static func compactListWidth(_ record: [String: JSONNode], _ key: String, _ fallback: Int) -> Int {
+        size(record, key).map { AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange) }
+            ?? fallback
     }
 
     /// The Previews view's sizes under `key`, Grid's and Rows', each checked (`PreviewSizes.sanitize`: one size saved
     /// before each layout had its own is both layouts'); or, from a file an earlier build wrote, its counts of previews
     /// at a time under `countsKey`, read as sizes of both layouts once (the count goes at the next write). `defaults`
-    /// where the file has neither, and for a density it doesn't say.
+    /// where the file has neither.
     static func previewSizes(
         _ record: [String: JSONNode], _ key: String, counts countsKey: String, _ defaults: PreviewSizes
     ) -> PreviewSizes {
         if record[key] != nil { return PreviewSizes.sanitize(record[key], defaults) }
-        guard let counts = record[countsKey]?.object else { return defaults }
-        var sizes = defaults
-        for density in Density.allCases {
-            if let count = counts[density.rawValue]?.number {
-                for layout in PreviewsLayout.allCases {
-                    sizes[layout][density] = AppPreferenceLimits.previewSize(fromCount: count, layout)
-                }
-            }
-        }
-        return sizes
+        guard let count = SavedSize.number(record[countsKey]) else { return defaults }
+        return PreviewSizes(
+            grid: AppPreferenceLimits.previewSize(fromCount: count, .grid),
+            rows: AppPreferenceLimits.previewSize(fromCount: count, .rows))
     }
 
     /// A preview view's captions, part by part: one the file doesn't have or know is `fallback`'s.
@@ -391,7 +374,6 @@ public enum PreferencesSanitizer {
             sortBy: choice(record, "sortBy", defaults.sortBy),
             sortDirection: choice(record, "sortDirection", defaults.sortDirection),
             foldersFirst: bool(record, "foldersFirst", defaults.foldersFirst),
-            density: density(record, defaults.density),
             singleClickExpandTreeItems: bool(record, "singleClickExpandTreeItems", defaults.singleClickExpandTreeItems),
             folderTree: FolderTreeOptions.sanitize(record["folderTree"]),
             detailColumns: detailColumns(record["detailColumns"], defaults.detailColumns),
@@ -404,22 +386,17 @@ public enum PreferencesSanitizer {
                 ? defaults.searchColumnOrder
                 : AppPreferenceLimits.normalizeSearchColumnOrder(record["searchColumnOrder"]),
             searchColumnWidths: searchWidths,
-            compactListWidths: densitySizes(record["compactListWidths"], defaults.compactListWidths) {
-                AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
-            },
-            iconSizes: densitySizes(record["iconSizes"], defaults.iconSizes) { AppPreferenceLimits.clampIconSize($0) },
+            compactListWidth: compactListWidth(record, "compactListWidth", defaults.compactListWidth),
+            iconSize: iconSize(record, "iconSize", defaults.iconSize),
             previewPointSizes: previewSizes(
                 record, "previewPointSizes", counts: "previewCounts", defaults.previewPointSizes),
             // The app's one background of an earlier file becomes both preview views'.
             previewLooks: previewLooks(
                 record, "previewLooks", earlier: "previewLook",
                 defaults.previewLooks.withBackground(choice(record, "pictureBackground", PictureBackground.window))),
-            searchCompactListWidths: densitySizes(record["searchCompactListWidths"], defaults.searchCompactListWidths) {
-                AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange)
-            },
-            searchIconSizes: densitySizes(record["searchIconSizes"], defaults.searchIconSizes) {
-                AppPreferenceLimits.clampIconSize($0)
-            },
+            searchCompactListWidth: compactListWidth(
+                record, "searchCompactListWidth", defaults.searchCompactListWidth),
+            searchIconSize: iconSize(record, "searchIconSize", defaults.searchIconSize),
             searchPreviewSizes: previewSizes(
                 record, "searchPreviewSizes", counts: "searchPreviewCounts", defaults.searchPreviewSizes),
             searchPreviewLooks: previewLooks(

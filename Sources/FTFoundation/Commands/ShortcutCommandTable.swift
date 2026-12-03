@@ -214,6 +214,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case toggleTreePinnedParents
     case toggleTreeBackButton
     case toggleTreeSingleClickExpand
+    case toggleTreeFavoritesApart
     case customizeToolbar
     case showCommandPalette
     case openHelp
@@ -777,6 +778,9 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .toggleTreeSingleClickExpand, label: "Expand Folders with a Single Click", group: .view, defaults: [],
             menuPath: "View > Folder Tree > Expand Folders with a Single Click"),
+        ShortcutCommandDefinition(
+            id: .toggleTreeFavoritesApart, label: "Favorites in Their Own Section", group: .view, defaults: [],
+            menuPath: "View > Folder Tree > Favorites in Their Own Section"),
         ShortcutCommandDefinition(
             id: .customizeToolbar, label: "Customize Toolbar…", group: .view, defaults: [],
             menuPath: "View > Customize Toolbar…"),

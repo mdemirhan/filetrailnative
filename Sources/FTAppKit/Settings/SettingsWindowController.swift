@@ -11,18 +11,16 @@ public final class SettingsWindowController: PageWindowController, SettingsPageH
     let settingsView: SettingsView
     /// Nil until the preferences are loaded (they failed to load).
     private(set) var loadedStore: SettingsStore?
-    private(set) lazy var popovers = SettingsPopovers()
     var services: SettingsServices
     var openColorPicker: ColorPicker = AccentSelector.openColorPanel
     /// Told the tab on screen, so the app can open Settings on it next time.
     public var onTabChange: (SettingsTab) -> Void = { _ in }
-    private var monitor: Any?
     private var checkedAppPaths: [String]?
     private var focusObservation: NSKeyValueObservation?
 
     /// `load` reads the app's preferences (and throws when it can't); `update` changes them.
     init(
-        tab: SettingsTab, load: @escaping () throws -> AppPreferences, homePath: String,
+        tab: SettingsTab, load: @escaping () throws -> AppPreferences,
         update: @escaping (_ change: (inout AppPreferences) -> Void) -> Void,
         services: SettingsServices = SettingsServices(), model: AppearanceModel = .shared
     ) {
@@ -48,15 +46,13 @@ public final class SettingsWindowController: PageWindowController, SettingsPageH
         }
         window?.setContentSize(SettingsMetrics.windowSize)
         settingsView.onTabChange = { [weak self] tab in
-            self?.popovers.close(returnFocus: false)
             AccentSelector.closeColorPanel()
             self?.onTabChange(tab)
         }
-        settingsView.onScroll = { [weak self] in self?.popovers.update() }
         do {
             let preferences = try load()
             let store = SettingsStore(
-                preferences: preferences, homePath: homePath,
+                preferences: preferences,
                 shared: SettingsPreferences(read: { try? load() }, update: update))
             store.onChange = { [weak self] in self?.storeChanged() }
             loadedStore = store
@@ -91,27 +87,6 @@ public final class SettingsWindowController: PageWindowController, SettingsPageH
     public func show(shortcutGroup group: ShortcutGroup) {
         settingsView.select(tab: .shortcuts)
         settingsView.reveal(shortcutGroup: group)
-    }
-
-    public override func present() {
-        super.present()
-        guard monitor == nil else { return }
-        // The pop-ups take their keys and presses before the window does.
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) {
-            [weak self] event in
-            let taken = MainActor.assumeIsolated {
-                guard let self, event.window === self.window || event.window === self.popovers.window else {
-                    return false
-                }
-                return self.handle(event)
-            }
-            return taken ? nil : event
-        }
-    }
-
-    /// An event on its way to the window: true when an open pop-up took it.
-    func handle(_ event: NSEvent) -> Bool {
-        popovers.handle(event)
     }
 
     // MARK: Preferences
@@ -168,22 +143,8 @@ public final class SettingsWindowController: PageWindowController, SettingsPageH
         checkMissingApps(force: true)
     }
 
-    public func windowDidResignMain(_ notification: Notification) {
-        // A panel closes when the window goes to the back. Not when it only stops being key: a click in the popover does
-        // that too.
-        popovers.close(returnFocus: false)
-    }
-
-    public override func windowDidResize(_ notification: Notification) {
-        super.windowDidResize(notification)
-        popovers.update()
-    }
-
     public override func windowWillClose(_ notification: Notification) {
-        popovers.close(returnFocus: false)
         AccentSelector.closeColorPanel()
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
         super.windowWillClose(notification)
     }
 }
@@ -194,9 +155,8 @@ public final class SettingsWindowController: PageWindowController, SettingsPageH
 private final class EmptyPageHost: SettingsPageHost {
     static let shared = EmptyPageHost()
     static let placeholder = SettingsStore(
-        preferences: .defaults(), homePath: "", shared: SettingsPreferences(read: { nil }, update: { _ in }))
+        preferences: .defaults(), shared: SettingsPreferences(read: { nil }, update: { _ in }))
     var store: SettingsStore { Self.placeholder }
-    lazy var popovers = SettingsPopovers()
     var services = SettingsServices()
     var pageWindow: NSWindow? { nil }
     func showNotice(_ text: String) {}

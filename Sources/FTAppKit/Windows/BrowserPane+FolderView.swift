@@ -39,25 +39,13 @@ struct SharedSettingChanges: Equatable {
         var after: Value
     }
 
-    /// Where a Previews size is: its layout and its density.
-    struct PreviewSizeAt: Hashable {
-        var layout: PreviewsLayout
-        var density: Density
-
-        static let all = PreviewsLayout.allCases.flatMap { layout in
-            Density.allCases.map { PreviewSizeAt(layout: layout, density: $0) }
-        }
-
-        func of(_ sizes: PreviewSizes) -> Int { sizes[layout][density] }
-    }
-
     var columns: [OptionalDetailColumnKey: Change<Bool>] = [:]
     var columnOrder: Change<[OptionalDetailColumnKey]>?
     var columnWidths: [DetailColumnKey: Change<Int>] = [:]
-    var iconSizes: [Density: Change<Int>] = [:]
-    var compactListWidths: [Density: Change<Int>] = [:]
-    /// The Previews view's sizes, each layout's at each density.
-    var previewSizes: [PreviewSizeAt: Change<Int>] = [:]
+    var iconSize: Change<Int>?
+    var compactListWidth: Change<Int>?
+    /// The Previews view's sizes, each layout's.
+    var previewSizes: [PreviewsLayout: Change<Int>] = [:]
     var previewLooks: Change<PreviewLooks>?
     var previewSidecars: Change<PreviewSidecars>?
 
@@ -80,14 +68,11 @@ struct SharedSettingChanges: Equatable {
             columnWidths[key] = Self.noted(
                 columnWidths[key], before.detailColumnWidths[key], after.detailColumnWidths[key])
         }
-        for density in Density.allCases {
-            iconSizes[density] = Self.noted(iconSizes[density], before.iconSizes[density], after.iconSizes[density])
-            compactListWidths[density] = Self.noted(
-                compactListWidths[density], before.compactListWidths[density], after.compactListWidths[density])
-        }
-        for at in PreviewSizeAt.all {
-            previewSizes[at] = Self.noted(
-                previewSizes[at], at.of(before.previewPointSizes), at.of(after.previewPointSizes))
+        iconSize = Self.noted(iconSize, before.iconSize, after.iconSize)
+        compactListWidth = Self.noted(compactListWidth, before.compactListWidth, after.compactListWidth)
+        for layout in PreviewsLayout.allCases {
+            previewSizes[layout] = Self.noted(
+                previewSizes[layout], before.previewPointSizes[layout], after.previewPointSizes[layout])
         }
         previewLooks = Self.noted(previewLooks, before.previewLooks, after.previewLooks)
         previewSidecars = Self.noted(previewSidecars, before.previewSidecars, after.previewSidecars)
@@ -109,14 +94,12 @@ struct SharedSettingChanges: Equatable {
     /// `now` with the sizes the pane changed as they were before, where they are still as it left them.
     func sizesPutBack(in now: AppPreferences) -> AppPreferences {
         var next = now
-        for (density, change) in iconSizes where now.iconSizes[density] == change.after {
-            next.iconSizes[density] = change.before
+        if let iconSize, now.iconSize == iconSize.after { next.iconSize = iconSize.before }
+        if let compactListWidth, now.compactListWidth == compactListWidth.after {
+            next.compactListWidth = compactListWidth.before
         }
-        for (density, change) in compactListWidths where now.compactListWidths[density] == change.after {
-            next.compactListWidths[density] = change.before
-        }
-        for (at, change) in previewSizes where at.of(now.previewPointSizes) == change.after {
-            next.previewPointSizes[at.layout][at.density] = change.before
+        for (layout, change) in previewSizes where now.previewPointSizes[layout] == change.after {
+            next.previewPointSizes[layout] = change.before
         }
         if let previewLooks, now.previewLooks == previewLooks.after { next.previewLooks = previewLooks.before }
         if let previewSidecars, now.previewSidecars == previewSidecars.after {
@@ -131,9 +114,9 @@ struct SharedSettingChanges: Equatable {
         columns = columns.filter { now.detailColumns[$0.key] == $0.value.after }
         if let columnOrder, now.detailColumnOrder != columnOrder.after { self.columnOrder = nil }
         columnWidths = columnWidths.filter { now.detailColumnWidths[$0.key] == $0.value.after }
-        iconSizes = iconSizes.filter { now.iconSizes[$0.key] == $0.value.after }
-        compactListWidths = compactListWidths.filter { now.compactListWidths[$0.key] == $0.value.after }
-        previewSizes = previewSizes.filter { $0.key.of(now.previewPointSizes) == $0.value.after }
+        if let iconSize, now.iconSize != iconSize.after { self.iconSize = nil }
+        if let compactListWidth, now.compactListWidth != compactListWidth.after { self.compactListWidth = nil }
+        previewSizes = previewSizes.filter { now.previewPointSizes[$0.key] == $0.value.after }
         if let previewLooks, now.previewLooks != previewLooks.after { self.previewLooks = nil }
         if let previewSidecars, now.previewSidecars != previewSidecars.after { self.previewSidecars = nil }
     }
@@ -145,8 +128,8 @@ struct SharedSettingChanges: Equatable {
     }
 
     mutating func forgetSizes() {
-        iconSizes = [:]
-        compactListWidths = [:]
+        iconSize = nil
+        compactListWidth = nil
         previewSizes = [:]
         previewLooks = nil
         previewSidecars = nil
@@ -235,8 +218,8 @@ extension BrowserPane {
             shown.detailColumnWidths = columns.widths
         }
         if let sizes = folderViewShown(.size)?.size {
-            shown.iconSizes = sizes.iconSizes
-            shown.compactListWidths = sizes.compactListWidths
+            shown.iconSize = sizes.iconSize
+            shown.compactListWidth = sizes.compactListWidth
             shown.previewPointSizes = sizes.previewSizes
             shown.previewLooks = sizes.previewLooks
             shown.previewSidecars = sizes.previewSidecars
@@ -255,7 +238,7 @@ extension BrowserPane {
                 visibility: preferences.detailColumns, order: preferences.detailColumnOrder,
                 widths: preferences.detailColumnWidths),
             size: FolderViewSizes(
-                iconSizes: preferences.iconSizes, compactListWidths: preferences.compactListWidths,
+                iconSize: preferences.iconSize, compactListWidth: preferences.compactListWidth,
                 previewSizes: preferences.previewPointSizes, previewLooks: preferences.previewLooks,
                 previewSidecars: preferences.previewSidecars))
     }
@@ -368,8 +351,8 @@ extension BrowserPane {
             case .size:
                 if let sizes = arrival.viewSizes {
                     setViewSize {
-                        $0.iconSizes = sizes.iconSizes
-                        $0.compactListWidths = sizes.compactListWidths
+                        $0.iconSize = sizes.iconSize
+                        $0.compactListWidth = sizes.compactListWidth
                         $0.previewSizes = sizes.previewSizes
                         $0.previewLooks = sizes.previewLooks
                         $0.previewSidecars = sizes.previewSidecars
@@ -379,9 +362,9 @@ extension BrowserPane {
                 let back = arrival.shared.sizesPutBack(in: now)
                 if back != now {
                     tab.updatePreferences {
-                        if back.iconSizes != now.iconSizes { $0.iconSizes = back.iconSizes }
-                        if back.compactListWidths != now.compactListWidths {
-                            $0.compactListWidths = back.compactListWidths
+                        if back.iconSize != now.iconSize { $0.iconSize = back.iconSize }
+                        if back.compactListWidth != now.compactListWidth {
+                            $0.compactListWidth = back.compactListWidth
                         }
                         if back.previewPointSizes != now.previewPointSizes {
                             $0.previewPointSizes = back.previewPointSizes
@@ -524,9 +507,7 @@ enum FolderViewText {
     }
 
     /// A setting's value, as the menus and tooltips say it.
-    static func value(_ setting: FolderViewSetting, of keeps: FolderViewKeeps, mode: ExplorerViewMode, density: Density)
-        -> String
-    {
+    static func value(_ setting: FolderViewSetting, of keeps: FolderViewKeeps, mode: ExplorerViewMode) -> String {
         switch setting {
         case .view:
             return keeps.view?.menuName ?? ""
@@ -544,47 +525,42 @@ enum FolderViewText {
             return shown.map(DetailsColumns.title).joined(separator: ", ")
         case .size:
             guard let size = keeps.size else { return "" }
-            return sizeParts(size, density: density).map { "\($0.name) \($0.value)" }.joined(separator: ", ")
+            return sizeParts(size).map { "\($0.name) \($0.value)" }.joined(separator: ", ")
         }
     }
 
-    /// The sizes a folder's size keeps, each named, at `density`, each preview view's with its captions, its
-    /// background where it isn't the window's, and its sidecar files where they are folded.
-    static func sizeParts(_ size: FolderViewSizes, density: Density) -> [(name: String, value: String)] {
+    /// The sizes a folder's size keeps, each named, each preview view's with its captions, its background where it
+    /// isn't the window's, and its sidecar files where they are folded.
+    static func sizeParts(_ size: FolderViewSizes) -> [(name: String, value: String)] {
         func previews(_ layout: PreviewsLayout) -> (name: String, value: String) {
             let look = size.previewLooks[layout]
             let background = look.background == .window ? "" : ", on \(look.background.title.lowercased())"
             let sidecars = size.previewSidecars[layout] == .fold ? ", sidecars folded" : ""
             return (
                 layout.title,
-                "\(size.previewSizes[layout][density]) pt, \(look.captionsSummary)\(background)\(sidecars)"
+                "\(size.previewSizes[layout]) pt, \(look.captionsSummary)\(background)\(sidecars)"
             )
         }
         return [
-            ("Icon size", "\(size.iconSizes[density]) pt"),
-            ("Column width", "\(size.compactListWidths[density]) pt"),
+            ("Icon size", "\(size.iconSize) pt"),
+            ("Column width", "\(size.compactListWidth) pt"),
             previews(.grid), previews(.rows),
         ]
     }
 
     /// What is saved of a setting changed on screen, for the tooltip of its mark: only the sizes that differ.
-    static func saved(
-        _ setting: FolderViewSetting, of view: FolderViewOnScreen, mode: ExplorerViewMode, density: Density
-    )
-        -> String
-    {
+    static func saved(_ setting: FolderViewSetting, of view: FolderViewOnScreen, mode: ExplorerViewMode) -> String {
         let (shown, saved) = (view.shown, view.saved)
         if !saved.keeps(setting) { return "Saved: not kept" }
         if !shown.keeps(setting) {
-            return "Saved: kept, \(value(setting, of: saved, mode: mode, density: density))"
+            return "Saved: kept, \(value(setting, of: saved, mode: mode))"
         }
         if setting == .size, let now = shown.size, let was = saved.size {
-            let differ = zip(sizeParts(now, density: density), sizeParts(was, density: density))
+            let differ = zip(sizeParts(now), sizeParts(was))
                 .filter { $0.0.value != $0.1.value }
                 .map { "\($0.1.name) \($0.1.value)" }
             if !differ.isEmpty { return "Saved: " + differ.joined(separator: ", ") }
-            return "Saved: another size at the other density"
         }
-        return "Saved: " + value(setting, of: saved, mode: mode, density: density)
+        return "Saved: " + value(setting, of: saved, mode: mode)
     }
 }

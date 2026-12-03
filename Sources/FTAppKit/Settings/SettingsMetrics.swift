@@ -166,19 +166,6 @@ enum SettingsMetrics {
     static let listBarGap: CGFloat = 8
     static let listBarSegmentWidth: CGFloat = 24
 
-    // MARK: Favorite icons
-
-    /// The button that picks a favorite's icon, 26 by 26.
-    static let favoriteButtonSize: CGFloat = 26
-    /// The grid: 6 columns of 30, 4 apart, 6 of padding.
-    static let iconGridColumns = 6
-    static let iconGridCell: CGFloat = 30
-    static let iconGridGap: CGFloat = 4
-    static let iconGridPadding: CGFloat = 6
-    /// The favorite icon in a cell of the grid; in a list row it is
-    /// `listIconSize`.
-    static let gridIconSize: CGFloat = 18
-
     // MARK: App pop-ups and menus
 
     /// An app pop-up is at most 240 wide; its icons are 16, as a menu's are.

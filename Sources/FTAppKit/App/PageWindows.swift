@@ -24,7 +24,6 @@ public final class PageWindows {
     public var updatePreferences: (_ change: (inout AppPreferences) -> Void) -> Void = { _ in }
     /// The pickers and checks Settings uses (tests replace them).
     var settingsServices = SettingsServices()
-    public var homePath = DiskPath.home.string
     /// The About window's links and clipboard.
     public var aboutActions = AboutActions()
     public var readAboutInfo: () -> AboutInfo? = { AboutInfoReader.read() }
@@ -57,7 +56,7 @@ public final class PageWindows {
         let read = loadPreferences ?? { [preferences] in preferences() }
         let opening = tab ?? lastSettingsTab ?? .general
         let controller = SettingsWindowController(
-            tab: opening, load: read, homePath: homePath,
+            tab: opening, load: read,
             update: { [weak self] change in self?.updatePreferences(change) }, services: settingsServices,
             model: model)
         controller.onTabChange = { [weak self] in self?.lastSettingsTab = $0 }

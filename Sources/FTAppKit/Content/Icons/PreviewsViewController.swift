@@ -133,19 +133,16 @@ final class PreviewsViewController: IconViewController {
         headerExtent: Double(GroupHeaderView.gridHeight))
 
     override func metricsChanged() -> Bool {
-        let density = host?.columnState.density ?? .standard
         // Each preview view has its own size and captions: the other view brings back those set last in it.
         let layout = host?.shownLayout ?? .grid
         let look = host?.columnState.previewLooks[layout] ?? PreviewLooks.defaults[layout]
-        let size = host?.columnState.previewSizes[layout][density] ?? AppPreferenceLimits.previewSizeDefault(layout)
+        let size = host?.columnState.previewSizes[layout] ?? AppPreferenceLimits.previewSizeDefault(layout)
         let next = PreviewPlaces.Metrics(
             size: size, layout: layout, look: look,
             headerExtent: Double(GroupHeaderView.gridHeight))
-        let densityChanged = density != self.density
-        guard densityChanged || next != metrics else { return false }
+        guard next != metrics else { return false }
         let resized = next.size != metrics.size || next.layout != metrics.layout
         metrics = next
-        if densityChanged { setGrid(density: density, layout: DesignTokens.iconGrid(density: density)) }
         placesCache = nil
         collection.collectionViewLayout?.invalidateLayout()
         // The previews on screen keep their pictures, drawn at each size on the way, and are asked for at the new one

@@ -246,24 +246,6 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // Rows of another height move the lead away.
-        @Test func theListKeepsTheLeadInViewOnADensityChange() async throws {
-            let (harness, tab, _) = try await open(.viewAsDetails)
-            tab.updatePreferences { $0.density = .finder }
-            tab.refreshColumns()
-            harness.layout(tab)
-            tab.content.select(paths: [tab.content.entries[150].path])
-            tab.updatePreferences { $0.density = .standard }
-            tab.refreshColumns()
-            #expect(try leadIsInView(tab))
-            scrollAway(.viewAsDetails, tab)
-            let away = try scroller(tab).scrollOrigin
-            tab.updatePreferences { $0.density = .finder }
-            tab.refreshColumns()
-            #expect(try scroller(tab).scrollOrigin == away)
-            await harness.close()
-        }
-
         // The first result goes last when the order of the results is turned around.
         @Test func aNewOrderOfResultsBringsTheLeadIntoView() async throws {
             let (harness, tab, _) = try await open(.viewAsDetails)

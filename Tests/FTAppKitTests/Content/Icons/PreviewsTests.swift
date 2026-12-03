@@ -42,9 +42,9 @@ extension ExplorerWindowlessTests {
             tab.perform(.increaseSize)
             probe.layout()
             #expect(previews.metrics.size == 168)
-            #expect(tab.preferences.previewPointSizes.grid == DensitySizes(standard: 168, finder: 160))
+            #expect(tab.preferences.previewPointSizes.grid == 168)
             // Rows keep their own.
-            #expect(tab.preferences.previewPointSizes.rows == .previewSizeDefaults(.rows))
+            #expect(tab.preferences.previewPointSizes.rows == AppPreferenceLimits.previewSizeDefault(.rows))
             #expect(bar.sizeLabel.stringValue == "168 pt")
             bar.layoutSubtreeIfNeeded()
             #expect(!bar.sizeLabel.isHidden && !bar.previewOptions.isHidden)
@@ -53,21 +53,21 @@ extension ExplorerWindowlessTests {
             // The slider: a size between steps goes to the nearest.
             tab.content.previewSizeChanged(301, save: true)
             probe.layout()
-            #expect(previews.metrics.size == 304 && tab.preferences.previewPointSizes.grid.standard == 304)
+            #expect(previews.metrics.size == 304 && tab.preferences.previewPointSizes.grid == 304)
             for _ in 0..<40 { tab.perform(.increaseSize) }
             #expect(previews.metrics.size == 512 && tab.menuState.disabledCommands.contains(.increaseSize))
             for _ in 0..<80 { tab.perform(.decreaseSize) }
             #expect(previews.metrics.size == 64 && tab.menuState.disabledCommands.contains(.decreaseSize))
             tab.perform(.resetSize)
-            #expect(tab.preferences.previewPointSizes.grid.standard == 160)
+            #expect(tab.preferences.previewPointSizes.grid == 160)
             // The icons keep their own size.
-            #expect(tab.preferences.iconSizes == .iconDefaults)
+            #expect(tab.preferences.iconSize == AppPreferenceLimits.iconSizeDefault)
             // A pinch follows the fingers, and keeps the size once it ends.
             tab.content.previewSizePinched(to: 250, done: false)
-            #expect(previews.metrics.size == 248 && tab.preferences.previewPointSizes.grid.standard == 160)
+            #expect(previews.metrics.size == 248 && tab.preferences.previewPointSizes.grid == 160)
             tab.content.previewSizePinched(to: 250, done: true)
-            #expect(tab.preferences.previewPointSizes.grid.standard == 248)
-            #expect(tab.preferences.previewPointSizes.rows == .previewSizeDefaults(.rows))
+            #expect(tab.preferences.previewPointSizes.grid == 248)
+            #expect(tab.preferences.previewPointSizes.rows == AppPreferenceLimits.previewSizeDefault(.rows))
             await harness.close()
         }
 
@@ -230,29 +230,26 @@ extension ExplorerWindowlessTests {
             probe.layout()
             #expect(previews.metrics.size == 320)
             // The pane's own, and the app's.
-            #expect(pane.viewSizes?.previewSizes.grid.standard == 200)
-            #expect(pane.viewSizes?.previewSizes.rows.standard == 320)
-            #expect(tab.preferences.previewPointSizes.grid.standard == 200)
-            #expect(tab.preferences.previewPointSizes.rows.standard == 320)
+            #expect(pane.viewSizes?.previewSizes.grid == 200)
+            #expect(pane.viewSizes?.previewSizes.rows == 320)
+            #expect(tab.preferences.previewPointSizes.grid == 200)
+            #expect(tab.preferences.previewPointSizes.rows == 320)
             // Make Bigger in Rows goes by the pictures a row holds and changes Rows' size alone; Default Size in Grid
             // gives Grid 160 and leaves Rows'.
             tab.perform(.increaseSize)
             probe.layout()
             let rows = previews.metrics.size
-            #expect(rows > 320 && tab.preferences.previewPointSizes.rows.standard == Int(rows))
-            #expect(tab.preferences.previewPointSizes.grid.standard == 200)
+            #expect(rows > 320 && tab.preferences.previewPointSizes.rows == Int(rows))
+            #expect(tab.preferences.previewPointSizes.grid == 200)
             tab.perform(.viewAsPreviewGrid)
             tab.perform(.resetSize)
             probe.layout()
-            #expect(previews.metrics.size == 160 && tab.preferences.previewPointSizes.grid.standard == 160)
-            #expect(tab.preferences.previewPointSizes.rows.standard == Int(rows))
+            #expect(previews.metrics.size == 160 && tab.preferences.previewPointSizes.grid == 160)
+            #expect(tab.preferences.previewPointSizes.rows == Int(rows))
             // A pinch sets the layout shown.
             tab.content.previewSizePinched(to: 240, done: true)
-            #expect(tab.preferences.previewPointSizes.grid.standard == 240)
-            #expect(tab.preferences.previewPointSizes.rows.standard == Int(rows))
-            // At the other density, each layout has its own too.
-            #expect(tab.preferences.previewPointSizes.grid.finder == 160)
-            #expect(tab.preferences.previewPointSizes.rows.finder == 192)
+            #expect(tab.preferences.previewPointSizes.grid == 240)
+            #expect(tab.preferences.previewPointSizes.rows == Int(rows))
             await harness.close()
         }
 
@@ -271,22 +268,22 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             harness.layout(tab)
             #expect(right.content.previewSize == 200)
-            #expect(right.viewSizes?.previewSizes.rows.standard == 320)
+            #expect(right.viewSizes?.previewSizes.rows == 320)
             tab.focusPane(right)
             tab.perform(.viewAsPreviewRows)
             #expect(right.content.previewSize == 320)
             right.content.previewSizeChanged(400, save: true)
             // The left pane's Rows stay; the app's Rows follow the last change, its Grid the left pane's.
-            #expect(left.viewSizes?.previewSizes.rows.standard == 320 && left.content.previewSize == 200)
-            #expect(right.viewSizes?.previewSizes.rows.standard == 400)
-            #expect(right.viewSizes?.previewSizes.grid.standard == 200)
-            #expect(tab.preferences.previewPointSizes.rows.standard == 400)
-            #expect(tab.preferences.previewPointSizes.grid.standard == 200)
+            #expect(left.viewSizes?.previewSizes.rows == 320 && left.content.previewSize == 200)
+            #expect(right.viewSizes?.previewSizes.rows == 400)
+            #expect(right.viewSizes?.previewSizes.grid == 200)
+            #expect(tab.preferences.previewPointSizes.rows == 400)
+            #expect(tab.preferences.previewPointSizes.grid == 200)
             // The tab saved, and its second pane, keep both.
             let saved = tab.openTab
-            #expect(saved.viewSizes?.previewSizes.grid.standard == 200)
-            #expect(saved.viewSizes?.previewSizes.rows.standard == 320)
-            #expect(saved.secondPane?.viewSizes?.previewSizes.rows.standard == 400)
+            #expect(saved.viewSizes?.previewSizes.grid == 200)
+            #expect(saved.viewSizes?.previewSizes.rows == 320)
+            #expect(saved.secondPane?.viewSizes?.previewSizes.rows == 400)
             // Duplicate Tab takes both panes' sizes of both layouts.
             let group = try #require(tab.group)
             group.duplicateTab(tab)
@@ -312,14 +309,14 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsPreviewRows)
             tab.content.previewSizeChanged(400, save: true)
             let shown = try #require(pane.shownFolderView?.shown.size)
-            #expect(shown.previewSizes.grid.standard == 240 && shown.previewSizes.rows.standard == 400)
+            #expect(shown.previewSizes.grid == 240 && shown.previewSizes.rows == 400)
             #expect(pane.shownFolderView?.saved.size?.previewSizes == .defaults)
             // The pane's own and the app's are as they were.
             #expect((pane.viewSizes?.previewSizes ?? tab.preferences.previewPointSizes) == .defaults)
             #expect(tab.preferences.previewPointSizes == .defaults)
             pane.updateFolderView()
-            #expect(pane.shownFolderView?.saved.size?.previewSizes.rows.standard == 400)
-            #expect(pane.shownFolderView?.saved.size?.previewSizes.grid.standard == 240)
+            #expect(pane.shownFolderView?.saved.size?.previewSizes.rows == 400)
+            #expect(pane.shownFolderView?.saved.size?.previewSizes.grid == 240)
             tab.perform(.viewAsPreviewGrid)
             #expect(tab.content.previewSize == 240)
             await harness.close()
@@ -554,10 +551,10 @@ extension ExplorerWindowlessTests {
             #expect(previews.metrics.size == 512)
             _ = previews.magnify(try magnify(.changed, by: -0.1))
             #expect(previews.metrics.size == 496)
-            #expect(tab.preferences.previewPointSizes.grid.standard == 160)
+            #expect(tab.preferences.previewPointSizes.grid == 160)
             _ = previews.magnify(try magnify(.ended, by: 0))
-            #expect(tab.preferences.previewPointSizes.grid.standard == 496)
-            #expect(tab.preferences.previewPointSizes.rows.standard == 192)
+            #expect(tab.preferences.previewPointSizes.grid == 496)
+            #expect(tab.preferences.previewPointSizes.rows == 192)
             await harness.close()
         }
 

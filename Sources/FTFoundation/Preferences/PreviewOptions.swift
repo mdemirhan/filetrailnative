@@ -255,27 +255,28 @@ public enum PictureBackground: String, Codable, CaseIterable, Sendable {
     public func lightTextAlpha(_ alpha: Double) -> Double { self == .neutralGrey ? 1 : alpha }
 }
 
-/// The Previews view's sizes, each layout's its own at each density: Grid's is a place's side, Rows' a row's height. The
+/// The Previews view's sizes, each layout's its own: Grid's is a place's side, Rows' a row's height. The
 /// same number shows pictures at very different sizes in the two, so switching layout brings back the one set last in
 /// it, and nothing is converted between them.
 public struct PreviewSizes: Codable, Equatable, Sendable {
-    public var grid: DensitySizes
-    public var rows: DensitySizes
+    public var grid: Int
+    public var rows: Int
 
-    public init(grid: DensitySizes, rows: DensitySizes) {
+    public init(grid: Int, rows: Int) {
         self.grid = grid
         self.rows = rows
     }
 
-    /// The same sizes in both layouts: what one size saved before each layout had its own starts both at.
-    public init(both sizes: DensitySizes) {
-        self.init(grid: sizes, rows: sizes)
+    /// The same size in both layouts: what one size saved before each layout had its own starts both at.
+    public init(both size: Int) {
+        self.init(grid: size, rows: size)
     }
 
-    /// 160 in Grid and 192 in Rows, at each density.
-    public static let defaults = PreviewSizes(grid: .previewSizeDefaults(.grid), rows: .previewSizeDefaults(.rows))
+    /// 160 in Grid and 192 in Rows.
+    public static let defaults = PreviewSizes(
+        grid: AppPreferenceLimits.previewSizeDefault(.grid), rows: AppPreferenceLimits.previewSizeDefault(.rows))
 
-    public subscript(layout: PreviewsLayout) -> DensitySizes {
+    public subscript(layout: PreviewsLayout) -> Int {
         get {
             switch layout {
             case .grid: grid
@@ -295,22 +296,19 @@ public struct PreviewSizes: Codable, Equatable, Sendable {
         self = Self.sanitize(try JSONNode(from: decoder), .defaults)
     }
 
-    /// The sizes as a file has them, each held to the sizes there are. A layout's size at a density that the file
-    /// doesn't have, or has as something other than a number, is the other layout's there; then the one size of a file
-    /// saved before each layout had its own (`{"standard": 240, "finder": 160}`), which both layouts start at; then
+    /// The sizes as a file has them (`SavedSize`), each held to the sizes there are. A layout's size that the file
+    /// doesn't have, or has as something other than a size, is the other layout's; then the one size of a file saved
+    /// before each layout had its own (`{"standard": 240, "finder": 160}`), which both layouts start at; then
     /// `fallback`'s. Nil and what is no record at all give `fallback`.
     public static func sanitize(_ value: JSONNode?, _ fallback: PreviewSizes) -> PreviewSizes {
         guard let record = value?.object else { return fallback }
         var sizes = fallback
         for layout in PreviewsLayout.allCases {
             let other: PreviewsLayout = layout == .grid ? .rows : .grid
-            for density in Density.allCases {
-                let saved =
-                    record[layout.rawValue]?.object?[density.rawValue]?.number
-                    ?? record[other.rawValue]?.object?[density.rawValue]?.number
-                    ?? record[density.rawValue]?.number
-                if let saved { sizes[layout][density] = AppPreferenceLimits.clampPreviewSize(saved) }
-            }
+            let saved =
+                SavedSize.number(record[layout.rawValue]) ?? SavedSize.number(record[other.rawValue])
+                ?? record["standard"]?.number
+            if let saved { sizes[layout] = AppPreferenceLimits.clampPreviewSize(saved) }
         }
         return sizes
     }
@@ -344,13 +342,5 @@ extension AppPreferenceLimits {
         case 2, 1: 512
         default: previewSizeDefault(layout)
         }
-    }
-}
-
-extension DensitySizes {
-    /// A preview view's size before it is changed.
-    public static func previewSizeDefaults(_ layout: PreviewsLayout) -> DensitySizes {
-        let size = AppPreferenceLimits.previewSizeDefault(layout)
-        return DensitySizes(standard: size, finder: size)
     }
 }

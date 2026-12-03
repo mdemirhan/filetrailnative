@@ -331,9 +331,10 @@ final class FolderTreeOptionsPanel: NSView {
     }
 
     /// The switches as the options are.
-    func update(_ options: FolderTreeOptions, singleClick: Bool) {
+    func update(_ options: FolderTreeOptions, singleClick: Bool, favoritesApart: Bool) {
         for (option, toggle) in switches {
-            toggle.state = option.isOn(in: options, singleClick: singleClick) ? .on : .off
+            toggle.state =
+                option.isOn(in: options, singleClick: singleClick, favoritesApart: favoritesApart) ? .on : .off
         }
     }
 

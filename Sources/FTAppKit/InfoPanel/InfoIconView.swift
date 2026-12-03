@@ -215,7 +215,7 @@ final class InfoIconView: NSView {
                 in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             return
         }
-        let style = IconItemStyle.make(density: .standard)
+        let style = IconItemStyle.standard
         let shape = NSBezierPath(
             roundedRect: rect, xRadius: CGFloat(style.thumbnailRadius), yRadius: CGFloat(style.thumbnailRadius))
         NSGraphicsContext.saveGraphicsState()

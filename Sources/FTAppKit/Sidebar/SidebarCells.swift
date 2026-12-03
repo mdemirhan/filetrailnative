@@ -206,7 +206,7 @@ final class SidebarItemCell: NSTableCellView {
 
     func configure(_ state: SidebarRowState, width: Double) {
         self.state = state
-        let layout = SidebarLayout(density: state.density)
+        let layout = DesignTokens.sidebar
         let theme = SidebarColors.theme(for: self)
         let palette = theme.palette
         let accent = theme.accent
@@ -276,7 +276,7 @@ final class SidebarItemCell: NSTableCellView {
                 color: selectedFocused ? onSelection : ChromeColors.color(accent.solid))
         case .favorite:
             icon.content = .symbol(
-                SidebarIcons.symbolName(for: item.icon ?? .folder), pointSize: layout.symbolPointSize,
+                (item.icon ?? .folder).symbolName, pointSize: layout.symbolPointSize,
                 color: selectedFocused ? onSelection : ChromeColors.color(accent.solid))
         case .location:
             icon.content = .symbol(
@@ -407,12 +407,12 @@ final class SidebarItemCell: NSTableCellView {
         let theme = SidebarColors.theme(for: self)
         let color = state.selection == .focused ? theme.accent.onSelection : theme.accent.solidButton
         ClipboardFlash.flash(
-            box, color: ChromeColors.color(color), radius: CGFloat(SidebarLayout(density: state.density).rowRadius))
+            box, color: ChromeColors.color(color), radius: CGFloat(DesignTokens.sidebar.rowRadius))
     }
 
     /// The height of the notes under a row: "Loading folder…" and an error, each in the padding of a note.
     static func noteHeight(_ state: SidebarRowState, width: Double) -> Double {
-        let layout = SidebarLayout(density: state.density)
+        let layout = DesignTokens.sidebar
         let font = ChromeColors.font(size: layout.noteFontSize)
         var total = 0.0
         let textWidth = max(1, width - layout.noteLeading(depth: state.item.depth) - layout.notePadding.right)
@@ -435,7 +435,7 @@ final class SidebarItemCell: NSTableCellView {
     override func layout() {
         super.layout()
         guard let state else { return }
-        let layout = SidebarLayout(density: state.density)
+        let layout = DesignTokens.sidebar
         let item = state.item
         let rowHeight = layout.rowHeight
         let boxFrame = NSRect(

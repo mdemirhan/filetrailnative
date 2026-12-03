@@ -102,8 +102,8 @@ struct TabViewsTests {
         let pane = try #require(try JSONDecoder().decode(TabViewKeeps.self, from: sizes).pane)
         #expect(pane.view == FolderViewKeeps(view: .icons))
         #expect(pane.sizes?.kept == [.icons, .compactList, .previewGrid, .previewRows])
-        #expect(pane.sizes?.iconSizes == DensitySizes(standard: 96, finder: 80))
-        #expect(pane.sizes?.compactListWidths == .compactListDefaults)
+        #expect(pane.sizes?.iconSize == 96)
+        #expect(pane.sizes?.compactListWidth == AppPreferenceLimits.compactListWidthDefault)
     }
 
     // The one Previews view of an earlier tab view is Preview Rows when the sizes it kept beside the view were in Rows,
@@ -175,11 +175,11 @@ struct TabViewsTests {
     @Test func eachViewsSizeIsAppliedOnItsOwn() {
         let tab = Self.tab(["/a"])
         let keeps = TabViewKeeps(
-            pane: PaneKeeps(sizes: ViewSizesKeeps(iconSizes: DensitySizes(standard: 112, finder: 96))))
+            pane: PaneKeeps(sizes: ViewSizesKeeps(iconSize: 112)))
         let applied = Self.apply(keeps, tab)
         let before = tab.panes[0].settings.size
-        #expect(applied.tab.panes[0].settings.size?.iconSizes == DensitySizes(standard: 112, finder: 96))
-        #expect(applied.tab.panes[0].settings.size?.compactListWidths == before?.compactListWidths)
+        #expect(applied.tab.panes[0].settings.size?.iconSize == 112)
+        #expect(applied.tab.panes[0].settings.size?.compactListWidth == before?.compactListWidth)
         #expect(applied.tab.panes[0].settings.size?.previewSizes == before?.previewSizes)
     }
 

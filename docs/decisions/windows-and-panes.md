@@ -133,7 +133,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Tab Views and Window Views list each by name with its key and what it keeps: drag to reorder (the first five can be given keys in Settings → Shortcuts), double-click to rename, Apply or Open, Edit…, Duplicate, Remove (which doesn't ask, but for a tab view in use) and Remove All… (which asks).
     Several rows can be selected (the owner, 2026-11-23): Duplicate copies each after its own, a drag moves them together in their order, and Remove (and ⌫) takes them all;
     Apply or Open, Edit… and a rename act on one alone, and are dimmed for several.
-    Settings → Browsing no longer lists anything of them.
+    Settings lists nothing of them.
   - **The sheets' Name is AppKit's combo box** (the owner, 2026-11-21): typed, or a saved view chosen from its list to save over it, which asks whether to load that one's settings into the sheet or keep the sheet's and save them in its place.
     A name counts as chosen only once the list closes on it.
   - **Tab View Options and Window View Options have a sidebar, and keep one height** (the owner, 2026-11-23).
@@ -195,7 +195,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 
 The plan they were built from, with the reasons for each and what was dropped, is [records/folder-tree.md](../records/folder-tree.md).
 
-- **Five options, each on or off on its own, the app's** (the owner, 2026-12-01): Fold Folders You've Left, Shorten Long Folders, Pin Parent Folders While Scrolling and Button Back to Your Folder, and Expand Folders with a Single Click (today's setting moved out of Settings), all off at first (Pin Parent Folders and Button Back were on until the owner turned them off, 2026-12-02).
+- **Six options, each on or off on its own, the app's** (the owner, 2026-12-01): Fold Folders You've Left, Shorten Long Folders, Pin Parent Folders While Scrolling and Button Back to Your Folder, Expand Folders with a Single Click (today's setting moved out of Settings), and Favorites in Their Own Section (the owner, 2026-12-03: Settings → Browsing's last setting, "Show favorites", moved here, and Browsing went with it), all off at first (Pin Parent Folders and Button Back were on until the owner turned them off, 2026-12-02).
   Mark Your Folder on the Scroll Bar, marks beside the tree's scroll bar for your folder and the other pane's, was taken out (the owner, 2026-12-02).
   Nothing that moves rows by itself is on until it's chosen.
   They are the app's, not a window's or a tab's, as how the app answers a click is the same everywhere; what the tree shows stays the tab's: its root and its open and folded folders, kept as each tab and window is left.
@@ -248,6 +248,17 @@ The plan they were built from, with the reasons for each and what was dropped, i
   It replaced type-to-select, which looked from the row after the selected one down and round from the top, then behind "N more" and in folded rows, opened each match as it was typed, showed nothing of what was typed, and needed a reset timer, a reveal taken back when the next letter moved the match, and one typed name held to one move. With folding and shortening hiding folders the tree knew, it reached them one hidden match at a time; the filter shows them all at once. It also replaced "the sidebar doesn't filter as the file list does" (`left-out.md`), whose reasons it answers: it keeps the parent folders, and the way to the folder on screen.
   Dropped: matching inside folded rows (a folded row is a branch left on purpose), opening the selection as it changes while typing (each letter would open a folder), → as Space (it would only repeat Space, where as Return it goes on into the tree), Contains alone (the owner wanted the list's choice), and the field alone in the label's place at the label's height (the list's bar, the same in both layouts, was wanted).
 - **Favorites and Locations in their own section look as they do in the tree** (the owner, 2026-12-02): the same headings, chevrons and indents; only the list they are in is their own.
+- **Favorites are changed where they are shown** (the owner, 2026-12-03), as Finder's sidebar is: Add to Favorites, a drag to reorder, Remove from Favorites, and Change Icon… in a favorite's right-click menu.
+  Where they show is Favorites in Their Own Section, among the folder tree's options.
+  Replaced a list of the favorites in Settings → Browsing (Add, Remove, Change… and Restore Defaults, and an icon grid of 23): it did what the tree does, and an icon was the one thing only it could change.
+  - **Change Icon… offers about 240 of the system's symbols** (SF Symbols), in groups of what they are about, each found by a word for it (its name, its symbol's name, words such as "pets" or "git");
+    no icons of the app's own.
+    They are a list kept in the app (`FavoriteSymbols`), which a new symbol joins in one line.
+    Dropped: every symbol the system has, about 8,600, read with Apple's search words from the system's undocumented CoreGlyphs files, which a later macOS may change, and most of which are letters, numbers and arrows.
+  - **The picker is a popover as Tags… is** (the owner, 2026-12-03): a title, a filter with the keyboard, then the symbols in a grid of 8 with the favorite's own marked, and the name of the one highlighted at its foot.
+    The arrows move the highlight while the filter keeps the keyboard, Return or a click gives the favorite that icon and closes it (a favorite has one icon, where an item has several tags), and Esc clears the filter, then closes it.
+  - The file keeps a favorite's symbol (`symbol`) and the nearest of the 23 icons there were before (`icon`, a folder for the others), so a release from before keeps the favorite, with that icon.
+    A favorite whose icon a file doesn't name, or names wrongly, is kept with a folder's; before, it was dropped.
 
 ### How the folder tree behaves
 

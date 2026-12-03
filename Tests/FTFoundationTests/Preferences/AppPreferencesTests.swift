@@ -163,7 +163,7 @@ struct AppPreferencesTests {
         // Every preference key is listed.
         let preferenceKeys = (try? JSONNode.of(AppPreferences.defaults()))?.object ?? [:]
         #expect(Set(preferenceKeys.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 80)
+        #expect(PreferenceKey.allCases.count == 79)
     }
 
     // Every kind shows its previews at first, as in Finder; the kinds turned off are read back known ones only, each
@@ -180,29 +180,38 @@ struct AppPreferencesTests {
         #expect(!PreferenceKey.iconPreviewKindsOff.isWindowSessionKey)
     }
 
-    // The Compact List keeps a width for each density; a saved one is kept within 160…600, a missing one is the
-    // density's default.
-    @Test func compactListWidthsAreKeptPerDensityWithinTheirLimits() throws {
-        #expect(AppPreferences.defaults().compactListWidths == DensitySizes(standard: 292, finder: 252))
-        let read = PreferencesSanitizer.sanitize(
-            try JSONNode.parse(Data(#"{"compactListWidths": {"standard": 9000, "finder": "wide"}}"#.utf8)),
-            defaults: .defaults())
-        #expect(read.compactListWidths == DensitySizes(standard: 600, finder: 252))
-        let narrow = PreferencesSanitizer.sanitize(
-            try JSONNode.parse(Data(#"{"compactListWidths": {"finder": 12.4}}"#.utf8)), defaults: .defaults())
-        #expect(narrow.compactListWidths == DensitySizes(standard: 292, finder: 160))
-        #expect(!PreferenceKey.compactListWidths.isWindowSessionKey)
+    // The Compact List's width is kept within 160…600; a missing one is the default. A file from before December 2026
+    // kept one for each of two sets of sizes under `compactListWidths`: the app's own (`standard`) is read once.
+    @Test func theCompactListWidthIsKeptWithinItsLimits() throws {
+        #expect(AppPreferences.defaults().compactListWidth == 292)
+        func read(_ json: String) throws -> Int {
+            PreferencesSanitizer.sanitize(try JSONNode.parse(Data(json.utf8)), defaults: .defaults()).compactListWidth
+        }
+        #expect(try read(#"{"compactListWidth": 9000}"#) == 600)
+        #expect(try read(#"{"compactListWidth": 12.4}"#) == 160)
+        #expect(try read(#"{"compactListWidth": "wide"}"#) == 292)
+        #expect(try read(#"{"compactListWidths": {"standard": 9000, "finder": "wide"}}"#) == 600)
+        #expect(try read(#"{"compactListWidths": {"finder": 12.4}}"#) == 292)
+        // The new name wins over the old.
+        #expect(try read(#"{"compactListWidth": 400, "compactListWidths": {"standard": 200}}"#) == 400)
+        #expect(!PreferenceKey.compactListWidth.isWindowSessionKey)
+        #expect(PreferenceKey.retired.isSuperset(of: ["compactListWidths", "searchCompactListWidths", "density"]))
     }
 
-    // The Icons view keeps an icon size for each density, from 32 to 128 in steps of 8; a missing one is 64.
-    @Test func iconSizesAreKeptPerDensityInStepsWithinTheirLimits() throws {
-        #expect(AppPreferences.defaults().iconSizes == DensitySizes(standard: 64, finder: 64))
+    // The Icons view's icon size goes from 32 to 128 in steps of 8; a missing one is 64. A file from before December
+    // 2026 kept one for each of two sets of sizes under `iconSizes`: the app's own (`standard`) is read once.
+    @Test func theIconSizeIsKeptInStepsWithinItsLimits() throws {
+        #expect(AppPreferences.defaults().iconSize == 64)
         let read = PreferencesSanitizer.sanitize(
             try JSONNode.parse(Data(#"{"iconSizes": {"standard": 99, "finder": 4}}"#.utf8)), defaults: .defaults())
-        #expect(read.iconSizes == DensitySizes(standard: 96, finder: 32))
+        #expect(read.iconSize == 96)
         let large = PreferencesSanitizer.sanitize(
             try JSONNode.parse(Data(#"{"iconSizes": {"finder": 500}}"#.utf8)), defaults: .defaults())
-        #expect(large.iconSizes == DensitySizes(standard: 64, finder: 128))
+        #expect(large.iconSize == 64)
+        let named = PreferencesSanitizer.sanitize(
+            try JSONNode.parse(Data(#"{"iconSize": 500, "searchIconSize": 40}"#.utf8)), defaults: .defaults())
+        #expect(named.iconSize == 128 && named.searchIconSize == 40)
+        #expect(PreferenceKey.retired.isSuperset(of: ["iconSizes", "searchIconSizes"]))
         #expect(AppPreferenceLimits.clampIconSize(75.9) == 72)
         #expect(AppPreferenceLimits.clampIconSize(76) == 80)
         // The slider's column width goes in steps of 40, within 160 to 600.
@@ -211,14 +220,11 @@ struct AppPreferencesTests {
         #expect(AppPreferenceLimits.stepCompactListWidth(300) == 320)
         #expect(AppPreferenceLimits.stepCompactListWidth(150) == 160)
         #expect(AppPreferenceLimits.stepCompactListWidth(615) == 600)
-        #expect(!PreferenceKey.iconSizes.isWindowSessionKey)
+        #expect(!PreferenceKey.iconSize.isWindowSessionKey)
     }
 
-    @Test func previewSizesAreKeptPerLayoutAndDensityFrom64To512InStepsOf8() throws {
-        #expect(
-            AppPreferences.defaults().previewPointSizes
-                == PreviewSizes(
-                    grid: DensitySizes(standard: 160, finder: 160), rows: DensitySizes(standard: 192, finder: 192)))
+    @Test func previewSizesAreKeptPerLayoutFrom64To512InStepsOf8() throws {
+        #expect(AppPreferences.defaults().previewPointSizes == PreviewSizes(grid: 160, rows: 192))
         #expect(AppPreferences.defaults().searchPreviewSizes == .defaults)
         let read = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
@@ -226,14 +232,18 @@ struct AppPreferencesTests {
                     #"{"previewPointSizes": {"grid": {"standard": 300, "finder": 64}, "rows": {"standard": 3, "finder": 9000}}}"#
                         .utf8)),
             defaults: .defaults())
-        #expect(read.previewPointSizes.grid == DensitySizes(standard: 304, finder: 64))
-        #expect(read.previewPointSizes.rows == DensitySizes(standard: 64, finder: 512))
+        #expect(read.previewPointSizes.grid == 304)
+        #expect(read.previewPointSizes.rows == 64)
+        let numbers = PreferencesSanitizer.sanitize(
+            try JSONNode.parse(Data(#"{"previewPointSizes": {"grid": 300, "rows": 9000}}"#.utf8)),
+            defaults: .defaults())
+        #expect(numbers.previewPointSizes == PreviewSizes(grid: 304, rows: 512))
         #expect(!PreferenceKey.previewPointSizes.isWindowSessionKey)
         // An earlier build's count of previews at a time is read once as a size of both layouts, and goes at the next
         // write.
         let counted = PreferencesSanitizer.sanitize(
             try JSONNode.parse(Data(#"{"previewCounts": {"standard": 4, "finder": 1}}"#.utf8)), defaults: .defaults())
-        #expect(counted.previewPointSizes == PreviewSizes(both: DensitySizes(standard: 256, finder: 512)))
+        #expect(counted.previewPointSizes == PreviewSizes(both: 256))
         #expect(PreferenceKey.retired.isSuperset(of: ["previewCounts", "searchPreviewCounts"]))
         // Nine, or no count, is each layout's default.
         let counts: [Double] = [9, 4, 2, 1, 3, .infinity]
@@ -250,14 +260,11 @@ struct AppPreferencesTests {
                     #"{"previewPointSizes": {"standard": 300, "finder": 64}, "searchPreviewSizes": {"standard": 3}}"#
                         .utf8)),
             defaults: .defaults())
-        #expect(read.previewPointSizes == PreviewSizes(both: DensitySizes(standard: 304, finder: 64)))
-        #expect(
-            read.searchPreviewSizes
-                == PreviewSizes(
-                    grid: DensitySizes(standard: 64, finder: 160), rows: DensitySizes(standard: 64, finder: 192)))
+        #expect(read.previewPointSizes == PreviewSizes(both: 304))
+        #expect(read.searchPreviewSizes == PreviewSizes(grid: 64, rows: 64))
     }
 
-    // A layout's size the file doesn't have, or has wrongly, is the other layout's at that density, then the default.
+    // A layout's size the file doesn't have, or has wrongly, is the other layout's, then the default.
     @Test func aMissingLayoutsSizeIsTheOtherLayoutsThenTheDefault() throws {
         let read = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
@@ -265,15 +272,12 @@ struct AppPreferencesTests {
                     #"{"previewPointSizes": {"grid": {"standard": 240, "finder": "big"}, "rows": {"standard": null}}}"#
                         .utf8)),
             defaults: .defaults())
-        #expect(read.previewPointSizes.grid == DensitySizes(standard: 240, finder: 160))
-        #expect(read.previewPointSizes.rows == DensitySizes(standard: 240, finder: 192))
+        #expect(read.previewPointSizes.grid == 240)
+        #expect(read.previewPointSizes.rows == 240)
         let rowsOnly = PreferencesSanitizer.sanitize(
             try JSONNode.parse(Data(#"{"previewPointSizes": {"rows": {"standard": 400}}}"#.utf8)),
             defaults: .defaults())
-        #expect(
-            rowsOnly.previewPointSizes
-                == PreviewSizes(
-                    grid: DensitySizes(standard: 400, finder: 160), rows: DensitySizes(standard: 400, finder: 192)))
+        #expect(rowsOnly.previewPointSizes == PreviewSizes(grid: 400, rows: 400))
         // What is no record at all is the default.
         let none = PreferencesSanitizer.sanitize(
             try JSONNode.parse(Data(#"{"previewPointSizes": 300}"#.utf8)), defaults: .defaults())
@@ -283,10 +287,10 @@ struct AppPreferencesTests {
     // Written as each layout's own, and read back the same.
     @Test func previewSizesAreWrittenPerLayout() throws {
         var preferences = AppPreferences.defaults()
-        preferences.previewPointSizes.rows.standard = 320
+        preferences.previewPointSizes.rows = 320
         let node = preferences.node(.previewPointSizes)
-        #expect(node.object?["grid"]?.object?["standard"]?.number == 160)
-        #expect(node.object?["rows"]?.object?["standard"]?.number == 320)
+        #expect(node.object?["grid"]?.number == 160)
+        #expect(node.object?["rows"]?.number == 320)
         #expect(PreviewSizes.sanitize(node, .defaults) == preferences.previewPointSizes)
     }
 

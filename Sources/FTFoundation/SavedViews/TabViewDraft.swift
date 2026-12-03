@@ -99,9 +99,9 @@ public struct TabViewDraft: Equatable, Sendable {
             kept.insert(setting)
         }
 
-        /// A size chosen for a view at `density`: kept from then on.
-        public mutating func set(_ size: ViewSizeKind, _ value: Int, at density: Density) {
-            values.size?[size][density] = value
+        /// A size chosen for a view: kept from then on.
+        public mutating func set(_ size: ViewSizeKind, _ value: Int) {
+            values.size?[size] = value
             sizesKept.insert(size)
         }
 
@@ -111,9 +111,9 @@ public struct TabViewDraft: Equatable, Sendable {
             sizesKept.insert(.previews(layout))
         }
 
-        /// A preview view's size at `density`: kept from then on.
-        public mutating func set(previewSize value: Int, of layout: PreviewsLayout, at density: Density) {
-            values.size?.previewSizes[layout][density] = value
+        /// A preview view's size: kept from then on.
+        public mutating func set(previewSize value: Int, of layout: PreviewsLayout) {
+            values.size?.previewSizes[layout] = value
             sizesKept.insert(.previews(layout))
         }
 

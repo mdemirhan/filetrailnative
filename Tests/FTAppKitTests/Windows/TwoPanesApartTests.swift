@@ -171,45 +171,45 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsIcons)
             right.setMode(.icons)
             await settle()
-            #expect(left.content.columnState.iconSizes.standard == 64)
-            #expect(right.content.columnState.iconSizes.standard == 64)
+            #expect(left.content.columnState.iconSize == 64)
+            #expect(right.content.columnState.iconSize == 64)
             // Each took the sizes it began with as its own when its first folder was read.
             #expect(left.viewSizes != nil && right.viewSizes == left.viewSizes)
 
             // The left pane is active: Make Bigger is its own.
             tab.perform(.increaseSize)
             tab.perform(.increaseSize)
-            #expect(left.content.columnState.iconSizes.standard == 80)
-            #expect(right.content.columnState.iconSizes.standard == 64)
-            #expect(tab.preferences.iconSizes.standard == 80)
+            #expect(left.content.columnState.iconSize == 80)
+            #expect(right.content.columnState.iconSize == 64)
+            #expect(tab.preferences.iconSize == 80)
             // And the right one's, once it is the active one.
             tab.focusPane(right)
             tab.perform(.decreaseSize)
-            #expect(right.content.columnState.iconSizes.standard == 56)
-            #expect(left.content.columnState.iconSizes.standard == 80)
-            #expect(tab.preferences.iconSizes.standard == 56)
+            #expect(right.content.columnState.iconSize == 56)
+            #expect(left.content.columnState.iconSize == 80)
+            #expect(tab.preferences.iconSize == 56)
 
             // Saved with each pane.
             let saved = tab.openTab
-            #expect(saved.viewSizes?.iconSizes.standard == 80)
-            #expect(saved.secondPane?.viewSizes?.iconSizes.standard == 56)
+            #expect(saved.viewSizes?.iconSize == 80)
+            #expect(saved.secondPane?.viewSizes?.iconSize == 56)
             // A copy of the tab has both; a new tab, the active pane's.
             let snapshot = tab.snapshot
-            #expect(snapshot.viewSizes?.iconSizes.standard == 80)
-            #expect(snapshot.secondPane?.pane.viewSizes?.iconSizes.standard == 56)
-            #expect(ExplorerTabs.newTab(from: snapshot).viewSizes?.iconSizes.standard == 56)
+            #expect(snapshot.viewSizes?.iconSize == 80)
+            #expect(snapshot.secondPane?.pane.viewSizes?.iconSize == 56)
+            #expect(ExplorerTabs.newTab(from: snapshot).viewSizes?.iconSize == 56)
 
             // A tab opened from the saved one shows each pane at its size, whatever the app's is by then.
-            tab.updatePreferences { $0.iconSizes.standard = 128 }
-            #expect(left.content.columnState.iconSizes.standard == 80)
+            tab.updatePreferences { $0.iconSize = 128 }
+            #expect(left.content.columnState.iconSize == 80)
             let group = try #require(tab.group)
             group.addTabs([saved])
             let copy = try #require(group.tabs.last)
             #expect(copy !== tab)
             #expect(await waitUntil { copy.panes.count == 2 })
             harness.layout(copy)
-            #expect(copy.panes[0].content.columnState.iconSizes.standard == 80)
-            #expect(copy.panes[1].content.columnState.iconSizes.standard == 56)
+            #expect(copy.panes[0].content.columnState.iconSize == 80)
+            #expect(copy.panes[1].content.columnState.iconSize == 56)
         }
 
         // The List's column widths are each pane's own, as its sizes are: a divider dragged in one pane leaves the

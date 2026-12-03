@@ -55,12 +55,15 @@ public struct FolderTreeOptions: Codable, Equatable, Sendable {
 public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
     case foldsLeftFolders, shortensLongFolders, pinsParents, showsBackButton
     case singleClickExpands
+    /// Favorites and Locations in a list of their own above the tree (`FavoritesPlacement.separate`).
+    case favoritesApart
 
     /// The groups the options are listed in, in order, each with its options.
     public static let groups: [(title: String, options: [FolderTreeOption])] = [
         ("Keep the Tree Short", [.foldsLeftFolders, .shortensLongFolders]),
         ("Show Where You Are", [.pinsParents, .showsBackButton]),
         ("Clicking a Folder", [.singleClickExpands]),
+        ("Favorites", [.favoritesApart]),
     ]
 
     public var title: String {
@@ -70,6 +73,7 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
         case .pinsParents: "Pin Parent Folders While Scrolling"
         case .showsBackButton: "Button Back to Your Folder"
         case .singleClickExpands: "Expand Folders with a Single Click"
+        case .favoritesApart: "Favorites in Their Own Section"
         }
     }
 
@@ -89,6 +93,9 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
             "When the folder you’re in is scrolled out of sight, a button points to it. Click it to scroll back."
         case .singleClickExpands:
             "A click opens the folder and also opens or closes its branch. When this is off, a double-click does that."
+        case .favoritesApart:
+            "Favorites and Locations get a list of their own above the folders. When this is off, they are at the "
+                + "top of the tree."
         }
     }
 
@@ -100,6 +107,7 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
         case .pinsParents: .toggleTreePinnedParents
         case .showsBackButton: .toggleTreeBackButton
         case .singleClickExpands: .toggleTreeSingleClickExpand
+        case .favoritesApart: .toggleTreeFavoritesApart
         }
     }
 
@@ -108,25 +116,35 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
         self = option
     }
 
-    /// Whether it is on in `options`, with single-click expand as `singleClick` says.
-    public func isOn(in options: FolderTreeOptions, singleClick: Bool) -> Bool {
+    /// Whether it is on in `options`; single-click expand and Favorites in Their Own Section, which are preferences of
+    /// their own, as `singleClick` and `favoritesApart` say.
+    public func isOn(in options: FolderTreeOptions, singleClick: Bool, favoritesApart: Bool) -> Bool {
         switch self {
         case .foldsLeftFolders: options.foldsLeftFolders
         case .shortensLongFolders: options.shortensLongFolders
         case .pinsParents: options.pinsParents
         case .showsBackButton: options.showsBackButton
         case .singleClickExpands: singleClick
+        case .favoritesApart: favoritesApart
         }
     }
 
-    /// `options` with this one turned on or off; single-click expand is a preference of its own.
-    public func set(_ on: Bool, in options: inout FolderTreeOptions) {
+    /// Whether it is on in `preferences`.
+    public func isOn(in preferences: AppPreferences) -> Bool {
+        isOn(
+            in: preferences.folderTree, singleClick: preferences.singleClickExpandTreeItems,
+            favoritesApart: preferences.favoritesPlacement == .separate)
+    }
+
+    /// `preferences` with this one turned on or off.
+    public func set(_ on: Bool, in preferences: inout AppPreferences) {
         switch self {
-        case .foldsLeftFolders: options.foldsLeftFolders = on
-        case .shortensLongFolders: options.shortensLongFolders = on
-        case .pinsParents: options.pinsParents = on
-        case .showsBackButton: options.showsBackButton = on
-        case .singleClickExpands: break
+        case .foldsLeftFolders: preferences.folderTree.foldsLeftFolders = on
+        case .shortensLongFolders: preferences.folderTree.shortensLongFolders = on
+        case .pinsParents: preferences.folderTree.pinsParents = on
+        case .showsBackButton: preferences.folderTree.showsBackButton = on
+        case .singleClickExpands: preferences.singleClickExpandTreeItems = on
+        case .favoritesApart: preferences.favoritesPlacement = on ? .separate : .integrated
         }
     }
 }

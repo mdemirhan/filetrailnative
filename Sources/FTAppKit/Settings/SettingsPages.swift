@@ -1,11 +1,10 @@
 import AppKit
 import FTFoundation
 
-/// What a page asks of its window: the pickers, the pop-ups, a notice.
+/// What a page asks of its window: the pickers, a notice.
 @MainActor
 protocol SettingsPageHost: AnyObject {
     var store: SettingsStore { get }
-    var popovers: SettingsPopovers { get }
     var services: SettingsServices { get }
     var pageWindow: NSWindow? { get }
     func showNotice(_ text: String)
@@ -35,7 +34,6 @@ final class SettingsPageView: NSView {
         setAccessibilityIdentifier("settings.page")
         switch tab {
         case .general: buildGeneral()
-        case .browsing: buildBrowsing()
         case .previews: buildPreviews()
         case .files: buildFiles()
         case .shortcuts: buildShortcuts()
@@ -167,175 +165,6 @@ final class SettingsPageView: NSView {
 
     @objc private func restoreAppearance(_ sender: Any?) {
         update { SettingsValues.resetAppearance(&$0) }
-    }
-
-    // MARK: Browsing
-
-    private func buildBrowsing() {
-        let views = section("Views")
-        let density = SettingsPopup(
-            label: "Sizes", options: Density.allCases.map { .init(value: $0.rawValue, title: $0.settingsLabel) },
-            value: Density.standard.rawValue, theme: theme)
-        density.onChange = { [weak self] raw in
-            guard let value = Density(rawValue: raw) else { return }
-            self?.update { $0.density = value }
-        }
-        views.card.add(
-            row(
-                "Sizes",
-                "Default is File Trail’s own sizes. Match Finder uses Finder’s text and icon sizes, and the folder "
-                    + "tree follows the sidebar size in System Settings → Appearance.", density))
-        onRefresh { preferences in
-            density.update(
-                options: Density.allCases.map { .init(value: $0.rawValue, title: $0.settingsLabel) },
-                value: preferences.density.rawValue)
-        }
-
-        let favorites = section("Favorites")
-        popup(
-            favorites, "Show favorites", nil, label: "Show favorites",
-            options: [(FavoritesPlacement.integrated, "In the folder tree"), (.separate, "In their own section")],
-            \.favoritesPlacement)
-        favorites.card.add(favoritesList(), fullWidth: true)
-    }
-
-    private func favoritesList() -> SettingsListView {
-        let list = SettingsListView(label: "Favorites", keys: .items, theme: theme)
-        let add = SettingsListBarButton(.add, label: "Add Favorite", tooltip: "Add Favorite")
-        let remove = SettingsListBarButton(.remove, label: "Remove", tooltip: "Remove")
-        let change = SettingsListBarButton(.text("Change…"), label: "Change")
-        let restore = SettingsListBarButton(.text("Restore Defaults"), label: "Restore the default favorites")
-        list.setBar([.segments([add, remove]), .button(change), .spacer, .button(restore)])
-        let home = store?.homePath ?? ""
-        let name: (FavoritePreference) -> String = {
-            FavoriteLabel.label(for: $0.path, homePath: home, startupDiskName: StartupDisk.shared.name)
-        }
-        list.onSelectionChange = { [weak list, weak self] in
-            guard let list, let self else { return }
-            let favorites = self.preferences.favorites
-            let selected = list.selectedIndex.flatMap { favorites.indices.contains($0) ? favorites[$0] : nil }
-            remove.isEnabled = selected != nil
-            change.isEnabled = selected != nil
-            remove.label = selected.map { "Remove \(name($0))" } ?? "Remove"
-            change.label = selected.map { "Change \(name($0))" } ?? "Change"
-        }
-        list.onMove = { [weak self] from, to in
-            self?.update { $0.favorites = SettingsValues.move($0.favorites, from: from, to: to) }
-        }
-        list.onRemove = { [weak self] index in
-            self?.update { if $0.favorites.indices.contains(index) { $0.favorites.remove(at: index) } }
-        }
-        list.onChange = { [weak self] index in self?.browseFavorite(index) }
-        add.onPress = { [weak self] in self?.addFavorite() }
-        remove.onPress = { [weak list] in
-            guard let list, let index = list.selectedIndex else { return }
-            list.onRemove(index)
-        }
-        change.onPress = { [weak list] in
-            guard let list, let index = list.selectedIndex else { return }
-            list.onChange(index)
-        }
-        restore.onPress = { [weak self] in
-            guard let self else { return }
-            self.update { $0.favorites = Favorites.defaults(homePath: home) }
-        }
-        onRefresh { [weak self, weak list] preferences in
-            guard let self, let list else { return }
-            list.setRows(
-                preferences.favorites.enumerated().map { index, favorite in
-                    let label = name(favorite)
-                    let button = FavoriteIconButton(icon: favorite.icon, name: label, theme: self.theme)
-                    button.onPress = { [weak self, weak button] in
-                        guard let self, let button else { return }
-                        self.toggleIconGrid(from: button, favoriteIndex: index, owner: "Favorite icon for \(label)")
-                    }
-                    button.onFocusChange = { [weak list, weak button] in
-                        guard let list, let button else { return }
-                        if button.window?.firstResponder === button, button.isDescendant(of: list) {
-                            list.select(index)
-                        } else {
-                            list.focusMoved()
-                        }
-                    }
-                    return SettingsListRow.Spec(name: label, path: favorite.path, leading: button)
-                })
-        }
-        return list
-    }
-
-    private func toggleIconGrid(from button: FavoriteIconButton, favoriteIndex: Int, owner: String) {
-        guard let popovers = host?.popovers else { return }
-        if popovers.isOpen(from: button) {
-            popovers.close(returnFocus: false)
-            return
-        }
-        button.isExpanded = { [weak popovers, weak button] in
-            guard let popovers, let button else { return false }
-            return popovers.isOpen(from: button)
-        }
-        let grid = FavoriteIconGrid(selected: button.icon, owner: owner, theme: theme)
-        grid.onChoose = { [weak self, weak popovers] icon in
-            popovers?.close(returnFocus: true)
-            self?.update { if $0.favorites.indices.contains(favoriteIndex) { $0.favorites[favoriteIndex].icon = icon } }
-        }
-        popovers.show(grid, owner: button)
-    }
-
-    private func addFavorite() {
-        guard let store else { return }
-        let home = store.homePath
-        Task { @MainActor [weak self] in
-            guard let self, let path = await self.pickDirectory(home.isEmpty ? nil : home) else { return }
-            if Favorites.contains(self.preferences.favorites, path: path) {
-                self.sayAlreadyFavorite(path)
-                return
-            }
-            self.update { preferences in
-                guard !Favorites.contains(preferences.favorites, path: path) else { return }
-                preferences.favorites.append(Favorites.create(path: path, homePath: home))
-            }
-        }
-    }
-
-    /// A folder chosen for Add or Change… is a favorite already: nothing changes, and the notice says why.
-    private func sayAlreadyFavorite(_ path: String) {
-        let name = FavoriteLabel.label(
-            for: path, homePath: store?.homePath ?? "", startupDiskName: StartupDisk.shared.name)
-        host?.showNotice(SettingsText.alreadyFavorite(name))
-    }
-
-    private func browseFavorite(_ index: Int) {
-        guard preferences.favorites.indices.contains(index) else { return }
-        let current = preferences.favorites[index]
-        Task { @MainActor [weak self] in
-            guard let self, let path = await self.pickDirectory(current.path) else { return }
-            if path != current.path && self.preferences.favorites.contains(where: { $0.path == path }) {
-                self.sayAlreadyFavorite(path)
-                return
-            }
-            self.update { preferences in
-                // Known by its path, which no other favorite has: the list may have changed while the picker was open.
-                guard let position = preferences.favorites.firstIndex(where: { $0.path == current.path }) else {
-                    return
-                }
-                let taken = preferences.favorites.enumerated().contains {
-                    $0.offset != position && $0.element.path == path
-                }
-                guard !taken else { return }
-                preferences.favorites[position] = FavoritePreference(
-                    path: path, icon: preferences.favorites[position].icon)
-            }
-        }
-    }
-
-    private func pickDirectory(_ defaultPath: String?) async -> String? {
-        guard let host else { return nil }
-        do {
-            return try await host.services.pickDirectory(defaultPath, host.pageWindow)
-        } catch {
-            host.showNotice(SettingsText.chooseFolderFailed)
-            return nil
-        }
     }
 
     private func pickApplication(_ failure: String) async -> ApplicationSelection? {

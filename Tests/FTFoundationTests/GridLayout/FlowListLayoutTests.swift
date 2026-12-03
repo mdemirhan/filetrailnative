@@ -5,19 +5,16 @@ import Testing
 @testable import FTFoundation
 
 struct FlowListLayoutTests {
-    static let layout = DesignTokens.flowList(density: .standard)
-    /// Finder's sizes have compact rows: 24 points, columns 252 wide.
-    static let finder = DesignTokens.flowList(density: .finder)
+    static let layout = DesignTokens.flowList
 
-    @Test func usesTheDetailsViewRowPitchSoBothViewsHaveTheSameDensity() {
-        #expect(Self.layout.rowHeight == DesignTokens.details(density: .standard).rowHeight)
-        #expect(Self.finder.rowHeight == DesignTokens.details(density: .finder).rowHeight)
+    @Test func usesTheDetailsViewRowPitchSoBothViewsHaveTheSameRowHeight() {
+        #expect(Self.layout.rowHeight == DesignTokens.details.rowHeight)
     }
 
     static func reveal(
-        _ scrollLeft: Double, _ index: Int, finder: Bool = false, maxScrollLeft: Double = 3000
+        _ scrollLeft: Double, _ index: Int, maxScrollLeft: Double = 3000
     ) -> Double {
-        (finder ? Self.finder : Self.layout).revealScrollLeft(
+        Self.layout.revealScrollLeft(
             currentScrollLeft: scrollLeft, viewportWidth: 980, itemIndex: index, rowsPerColumn: 12,
             maxScrollLeft: maxScrollLeft)
     }
@@ -32,10 +29,6 @@ struct FlowListLayoutTests {
 
     @Test func scrollsRightJustEnoughToRevealAColumnThatMovedOutOfViewToTheRight() {
         #expect(Self.reveal(0, 36) == 262)
-    }
-
-    @Test func usesTheCompactColumnWidthWhenRevealingCompactListItems() {
-        #expect(Self.reveal(0, 36, finder: true) == 102)
     }
 
     // A column wider than the pane shows from its start, its icon and the name, whichever way it was scrolled: its
@@ -66,7 +59,6 @@ struct FlowListLayoutTests {
         #expect(style.chromeWidth(layout: Self.layout) == 2 * 12 + 18 + 8)
         #expect(Self.layout.itemWidth(nameWidth: 40, style: style) == 90)
         #expect(Self.layout.itemWidth(nameWidth: 400, style: style) == 292)
-        #expect(Self.finder.itemWidth(nameWidth: 400, style: style) == 252)
         #expect(Self.layout.items(left: 0, right: 330, itemCount: 100, rowsPerColumn: 10) == 0..<20)
         #expect(Self.layout.pageViewport(viewportWidth: 1000) == 998)
     }
@@ -75,7 +67,6 @@ struct FlowListLayoutTests {
 
     struct Input: Codable, Sendable {
         var op: String
-        var compact: Bool?
         var height: Double?
         var itemCount: Int?
         var rowsPerColumn: Int?
@@ -112,7 +103,7 @@ struct FlowListLayoutTests {
     }
 
     static func run(_ input: Input) -> Output {
-        let layout = DesignTokens.flowList(density: input.compact == true ? .finder : .standard)
+        let layout = DesignTokens.flowList
         switch input.op {
         case "rows":
             return .number(Double(layout.rowsPerColumn(containerHeight: input.height ?? 0)))
@@ -141,7 +132,7 @@ struct FlowListLayoutTests {
 
     @Test func theCompactListMathMatchesTheGoldenFile() throws {
         let cases: [GoldenCase<Input, Output>] = try Golden.load(suite: "flow-list-layout")
-        #expect(cases.count == 455)
+        #expect(cases.count == 232)
         Golden.expectMatches(cases) { Self.run($0) }
     }
 }
@@ -150,7 +141,7 @@ struct RowsPerColumnTests {
     static func layout(rowHeight: Double, rowGap: Double, paddingTop: Double, paddingBottom: Double)
         -> FlowListLayout
     {
-        var layout = DesignTokens.flowList(density: .standard)
+        var layout = DesignTokens.flowList
         layout.rowHeight = rowHeight
         layout.rowGap = rowGap
         layout.paddingTop = paddingTop
@@ -181,7 +172,7 @@ struct RowsPerColumnTests {
 
 /// Resizing the Compact List's columns in place.
 struct FlowListResizeTests {
-    static let standard = DesignTokens.flowList(density: .standard)
+    static let standard = DesignTokens.flowList
 
     // The column at the left of the view is the one whose step holds the scroll offset.
     @Test func findsTheColumnAtTheLeftOfTheView() {
@@ -207,7 +198,7 @@ struct FlowListResizeTests {
 
 /// The icon grid at another icon size.
 struct IconGridSizeTests {
-    static let base = DesignTokens.iconGrid(density: .standard)
+    static let base = DesignTokens.iconGrid
 
     // At 64 the grid is as it was; larger icons widen the tile, the column, the label and the row with them.
     @Test func theGridGrowsWithTheIcon() {

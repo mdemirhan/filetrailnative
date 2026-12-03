@@ -10,7 +10,7 @@ struct PreferenceKeyTests {
             Data(
                 """
                 {"theme": "dark", "accent": "#2cb5a0", "viewMode": "details", "searchViewMode": "list",
-                 "sortBy": "modified", "sortDirection": "desc", "foldersFirst": false, "density": "finder",
+                 "sortBy": "modified", "sortDirection": "desc", "foldersFirst": false,
                  "singleClickExpandTreeItems": true,
                  "folderTree": {"foldsLeftFolders": true, "pinsParents": true},
                  "detailColumns": {"size": false, "modified": false, "permissions": true, "kind": true, "created": true},
@@ -19,10 +19,9 @@ struct PreferenceKeyTests {
                                         "created": 169},
                  "searchColumns": {"folder": false, "kind": true, "created": true},
                  "searchColumnOrder": ["size", "folder", "modified", "kind", "created", "permissions"],
-                 "searchColumnWidths": {"name": 400, "folder": 300}, "compactListWidths": {"standard": 400, "finder": 200}, "iconSizes": {"standard": 96, "finder": 40},
-                 "previewPointSizes": {"standard": 320, "finder": 96}, "previewLook": {"layout": "rows"},
-                 "searchCompactListWidths": {"standard": 360, "finder": 240},
-                 "searchIconSizes": {"standard": 80, "finder": 48}, "searchPreviewSizes": {"standard": 240, "finder": 128},
+                 "searchColumnWidths": {"name": 400, "folder": 300}, "compactListWidth": 400, "iconSize": 96,
+                 "previewPointSizes": {"grid": 320, "rows": 320}, "previewLook": {"layout": "rows"},
+                 "searchCompactListWidth": 360, "searchIconSize": 80, "searchPreviewSizes": {"grid": 240, "rows": 240},
                  "searchPreviewLook": {"caption": "details"}, "pictureBackground": "black",
                  "notificationsEnabled": false, "markClipboardItems": false, "iconPreviewKindsOff": ["text", "sourceCode"],
                  "autoCalculateFolderSizes": false,
@@ -62,7 +61,7 @@ struct PreferenceKeyTests {
     @Test func namesEveryFieldOfThePreferencesOnce() throws {
         let encoded = try #require(try JSONNode.of(AppPreferences.defaults()).object)
         #expect(Set(encoded.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 80)
+        #expect(PreferenceKey.allCases.count == 79)
         #expect(PreferenceKey(\AppPreferences.theme) == .theme)
         #expect(PreferenceKey(\AppPreferences.terminalApp) == .terminalApp)
         #expect(PreferenceKey(\AppPreferences.detailColumnWidths.name) == nil)

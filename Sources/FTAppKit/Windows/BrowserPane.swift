@@ -1348,7 +1348,7 @@ final class BrowserPane {
     /// The folder on screen read again brings the tree along; a folder being opened now will do that itself.
     var treeFollowsReadingAgain: Bool { loaded && !folderLetGo && !isNavigating }
 
-    /// The columns and the density again, from the preferences: the search's own columns while results show.
+    /// The columns and the views' sizes again, from the preferences: the search's own columns while results show.
     func refreshColumns() {
         guard let tab else { return }
         content.sizeShortcuts = tab.sizeShortcuts
@@ -1367,7 +1367,7 @@ final class BrowserPane {
         refreshColumns()
     }
 
-    /// The columns and the density from the preferences, the search's own columns while results show, at the pane's
+    /// The columns and the views' sizes from the preferences, the search's own columns while results show, at the pane's
     /// own sizes.
     func columns(from preferences: AppPreferences) -> ListColumnState {
         if let search = searchStore, search.showsResults {

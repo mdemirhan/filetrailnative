@@ -14,9 +14,7 @@ final class SettingsRecorder {
     /// Each change Settings made: the keys it set, with their values as the file holds them.
     var patches: [[String: JSONNode]] = []
     var pickedApplication: ApplicationSelection?
-    var pickedDirectory: String?
     var pickerFails = false
-    var directoryRequests: [String?] = []
     var missing: Set<String> = []
     var pickedColor: String?
     /// The color the color picker was opened on, each time.
@@ -45,7 +43,7 @@ enum SettingsTestKit {
     /// A Settings window on `tab`, laid out at its size and never put on screen.
     static func make(
         tab: SettingsTab = .general, preferences: AppPreferences = .defaults(theme: .light), loads: Bool = true,
-        homePath: String = "/Users/demo", model: AppearanceModel = AppearanceModel()
+        model: AppearanceModel = AppearanceModel()
     ) -> (SettingsWindowController, SettingsRecorder) {
         _ = NSApplication.shared
         let recorder = SettingsRecorder()
@@ -54,11 +52,6 @@ enum SettingsTestKit {
         services.pickApplication = { _ in
             if recorder.pickerFails { throw PickerFailed() }
             return recorder.pickedApplication
-        }
-        services.pickDirectory = { path, _ in
-            recorder.directoryRequests.append(path)
-            if recorder.pickerFails { throw PickerFailed() }
-            return recorder.pickedDirectory
         }
         services.missingApps = { _ in recorder.missing }
         // No tag is known before Spotlight answers, as at the app's first start.
@@ -69,7 +62,7 @@ enum SettingsTestKit {
             load: {
                 guard loads else { throw PickerFailed() }
                 return recorder.current
-            }, homePath: homePath, update: { recorder.update($0) }, services: services, model: model)
+            }, update: { recorder.update($0) }, services: services, model: model)
         controller.openColorPicker = { start, picked in
             recorder.colorPickerStarts.append(start)
             if let color = recorder.pickedColor { picked(color) }

@@ -44,7 +44,7 @@ struct DragSelectionTests {
     }
 
     @Test func selectsTheFlowListsItemsColumnByColumn() {
-        let layout = DesignTokens.flowList(density: .standard)
+        let layout = DesignTokens.flowList
         let step = layout.itemWidth + layout.columnGap
         func hit(
             _ left: Double, _ right: Double, _ top: Double, _ bottom: Double,
@@ -67,7 +67,7 @@ struct DragSelectionTests {
     }
 
     @Test func selectsTheIconViewsItemsOnTheirIconsAndNamesOnly() {
-        let layout = DesignTokens.iconGrid(density: .standard)
+        let layout = DesignTokens.iconGrid
         let gridWidth = 4.0 * 150
         func hit(
             _ left: Double, _ right: Double, _ top: Double, _ bottom: Double,

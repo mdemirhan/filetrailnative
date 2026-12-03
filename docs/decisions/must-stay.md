@@ -94,9 +94,10 @@ Each has beside it what would break or be lost without it;
 
 ## State and preferences
 
-- **The `density` migration**: releases v0.8 to v0.15 (up to 2026-11-01) wrote the four `compact*` keys;
-  without it their sizes setting is lost on upgrade.
-  It may go in the first release after 2027-05-01, six months on, when few still run those releases.
+- **Reading the sizes of before** (`SavedSize`, and the names with an "s" the sanitizer and the folder views still read, as `iconSizes` for `iconSize`): releases up to 2026-12-03 kept each view's size twice, `{"standard": 64, "finder": 64}`, under those names;
+  without it a size set then is lost on upgrade.
+  It may go in the first release after 2027-06-03, six months on, when few still run those releases.
+  The other way is not kept: a release from before, opened after this one, finds no sizes it knows and shows the defaults (and writes the tab views and folder views it saves back without them), as writing both shapes would bring back the doubled sizes this removed.
 - **`PreferencesSanitizer.sanitize`**: a damaged or hand-edited state file must not block launch;
   each bad value takes its default.
 - **`@NullEncoded`**: writes an absent value as `null`, not a missing key, which is part of the file format below.

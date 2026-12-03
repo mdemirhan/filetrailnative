@@ -65,13 +65,13 @@ struct TabViewDraftTests {
         #expect(edited.right.viewer == PaneViewer(follows: true, editing: true))
     }
 
-    // Each view's size is kept apart: a value chosen keeps that view's alone, at the density it was chosen at.
+    // Each view's size is kept apart: a value chosen keeps that view's alone.
     @Test func eachViewsSizeIsKeptApart() {
         var draft = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009)
-        draft[.onePane].set(.icons, 96, at: .standard)
+        draft[.onePane].set(.icons, 96)
         let sizes = draft.keeps.pane?.sizes
         #expect(sizes?.kept == [.icons])
-        #expect(sizes?.iconSizes?.standard == 96)
+        #expect(sizes?.iconSize == 96)
         #expect(draft.keeps.pane?.view.size == nil)
         draft[.onePane].keep(.previewRows, true)
         #expect(draft.keeps.pane?.sizes?.kept == [.icons, .previewRows])
@@ -81,11 +81,11 @@ struct TabViewDraftTests {
         let saved = TabView(
             id: "s", name: "S",
             keeps: TabViewKeeps(
-                pane: PaneKeeps(sizes: ViewSizesKeeps(compactListWidths: DensitySizes(standard: 400, finder: 360)))))
+                pane: PaneKeeps(sizes: ViewSizesKeeps(compactListWidth: 400))))
         let edited = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009, editing: saved)
         #expect(edited.active.sizesKept == [.compactList])
-        #expect(edited.active.values.size?.compactListWidths.standard == 400)
-        #expect(edited.active.values.size?.iconSizes == TabViewsTests.pane("/a").settings.size?.iconSizes)
+        #expect(edited.active.values.size?.compactListWidth == 400)
+        #expect(edited.active.values.size?.iconSize == TabViewsTests.pane("/a").settings.size?.iconSize)
     }
 
     @Test func aValueChosenIsKeptAndAKeepUncheckedIsNot() {
@@ -178,8 +178,9 @@ struct TabViewDraftTests {
                     "Folders from the tab",
                 ])
         let sizes = ViewSizesKeeps(
-            iconSizes: .iconDefaults,
-            previewRows: PreviewViewKeeps(sizes: .previewSizeDefaults(.rows), look: PreviewLooks.defaults.rows))
+            iconSize: AppPreferenceLimits.iconSizeDefault,
+            previewRows: PreviewViewKeeps(
+                size: AppPreferenceLimits.previewSizeDefault(.rows), look: PreviewLooks.defaults.rows))
         #expect(
             SavedViewText.parts(TabViewKeeps(pane: PaneKeeps(sizes: sizes)))
                 == [
@@ -221,9 +222,9 @@ extension TabViewDraftTests {
     // Each preview view's group: its size, captions and sidecars, kept together, and apart from the other view's.
     @Test func eachPreviewViewKeepsItsSizeCaptionsAndSidecars() {
         var draft = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009)
-        draft[.onePane].set(previewSize: 288, of: .rows, at: .standard)
+        draft[.onePane].set(previewSize: 288, of: .rows)
         #expect(draft.keeps.pane?.sizes?.kept == [.previewRows])
-        #expect(draft.keeps.pane?.sizes?.previewRows?.sizes.standard == 288)
+        #expect(draft.keeps.pane?.sizes?.previewRows?.size == 288)
         #expect(draft.keeps.pane?.sizes?.previewGrid == nil)
         draft[.onePane].set(sidecars: .fold, of: .rows)
         #expect(draft.keeps.pane?.sizes?.previewRows?.sidecars == .fold)

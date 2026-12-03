@@ -34,7 +34,7 @@
               "sort": {"by": "modified", "direction": "desc"},
               "foldersFirst": false,
               "columns": {"visibility": {"kind": false}},
-              "size": {"iconSizes": {"standard": 96}}
+              "size": {"iconSize": 96}
             }
           }
         ],
@@ -81,7 +81,7 @@
               "sort": {"by": "modified", "direction": "desc"},
               "foldersFirst": false,
               "columns": {"visibility": {"kind": false}},
-              "size": {"iconSizes": {"standard": 96}}
+              "size": {"iconSize": 96}
             }
           },
           {"path": "/u/a", "subfolders": false, "keeps": {"view": "previews"}}
@@ -109,7 +109,7 @@
               "sort": {"by": "modified", "direction": "desc"},
               "foldersFirst": false,
               "columns": {"visibility": {"kind": false}},
-              "size": {"iconSizes": {"standard": 96}}
+              "size": {"iconSize": 96}
             }
           },
           {"path": "/u/a", "subfolders": true, "keeps": {}}

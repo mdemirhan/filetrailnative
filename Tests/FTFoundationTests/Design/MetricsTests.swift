@@ -3,8 +3,7 @@ import Testing
 
 @testable import FTFoundation
 
-/// For each density, every metric is typed out here apart from the code under test: File Trail's are its own pixel
-/// values, and Finder's are the defaults of Finder's View Options and AppKit's source list sizes.
+/// Every metric is typed out here apart from the code under test.
 @Suite struct MetricsTests {
     typealias Table = [String: Double]
 
@@ -23,37 +22,31 @@ import Testing
         "defaultTreeWidth": 280, "defaultInspectorWidth": 320,
     ]
 
-    static func iconGrid(_ density: Density) -> Table {
-        [
-            "iconSize": 64, "iconBoxSize": 72, "cellMinWidth": 104, "rowHeight": 116, "itemPaddingTop": 5,
-            "labelGap": 4, "labelWidth": 102, "paddingTop": 10, "paddingBottom": 10, "paddingInline": 16,
-            "labelFontSize": density == .finder ? 12 : 13, "labelLineHeight": density == .finder ? 15 : 16,
-            "labelPaddingVertical": 1, "labelPaddingHorizontal": 4, "labelRadius": 4, "clipboardBadgeSize": 18,
-            "clipboardBadgeOffset": -4,
-        ]
-    }
+    static let iconGrid: Table = [
+        "iconSize": 64, "iconBoxSize": 72, "cellMinWidth": 104, "rowHeight": 116, "itemPaddingTop": 5,
+        "labelGap": 4, "labelWidth": 102, "paddingTop": 10, "paddingBottom": 10, "paddingInline": 16,
+        "labelFontSize": 13, "labelLineHeight": 16,
+        "labelPaddingVertical": 1, "labelPaddingHorizontal": 4, "labelRadius": 4, "clipboardBadgeSize": 18,
+        "clipboardBadgeOffset": -4,
+    ]
 
-    static func details(_ density: Density) -> Table {
-        [
-            "rowHeight": density == .finder ? 24 : 28, "columnGap": 12, "rowPadding": 24, "rowInset": 10,
-            "rowRadius": 6, "cellFontSize": density == .finder ? 13 : 14,
-            "headerHeight": 28, "headerFontSize": 11, "sortChevronWidth": 9, "sortChevronHeight": 6,
-            "separatorWidth": 1, "separatorHeight": 14, "separatorHitWidth": 12, "columnKeyboardStep": 12,
-            "iconSize": density == .finder ? 16 : 18, "nameIconGap": 8, "rowPaddingInline": 12, "headerButtonGap": 6,
-            "sortChevronTrailingMargin": 6,
-            "headerBorderWidth": 1, "separatorHitOverhang": 6, "sizeBarInsetVertical": 3,
-            "sizeBarOverhang": 4, "sizeBarMinWidth": 2, "sizeBarAlpha": 0.2, "sizeBarSelectedAlpha": 0.28,
-            "fitSlack": 2,
-        ]
-    }
+    static let details: Table = [
+        "rowHeight": 28, "columnGap": 12, "rowPadding": 24, "rowInset": 10,
+        "rowRadius": 6, "cellFontSize": 14,
+        "headerHeight": 28, "headerFontSize": 11, "sortChevronWidth": 9, "sortChevronHeight": 6,
+        "separatorWidth": 1, "separatorHeight": 14, "separatorHitWidth": 12, "columnKeyboardStep": 12,
+        "iconSize": 18, "nameIconGap": 8, "rowPaddingInline": 12, "headerButtonGap": 6,
+        "sortChevronTrailingMargin": 6,
+        "headerBorderWidth": 1, "separatorHitOverhang": 6, "sizeBarInsetVertical": 3,
+        "sizeBarOverhang": 4, "sizeBarMinWidth": 2, "sizeBarAlpha": 0.2, "sizeBarSelectedAlpha": 0.28,
+        "fitSlack": 2,
+    ]
 
-    static func flowList(_ density: Density) -> Table {
-        [
-            "rowHeight": density == .finder ? 24 : 28, "rowGap": 0, "itemWidth": density == .finder ? 252 : 292,
-            "columnGap": 18, "paddingTop": 10, "paddingBottom": 4, "paddingInline": 10,
-            "fontSize": density == .finder ? 13 : 14, "iconSize": density == .finder ? 16 : 18, "iconGap": 8,
-        ]
-    }
+    static let flowList: Table = [
+        "rowHeight": 28, "rowGap": 0, "itemWidth": 292,
+        "columnGap": 18, "paddingTop": 10, "paddingBottom": 4, "paddingInline": 10,
+        "fontSize": 14, "iconSize": 18, "iconGap": 8,
+    ]
 
     static let toolbar: Table = [
         "titleMinWidth": 96, "searchWidth": 200, "searchFocusedWidth": 380, "searchMinWidth": 110, "minHeight": 52,
@@ -90,31 +83,29 @@ import Testing
         return problems
     }
 
-    @Test(arguments: Density.allCases)
-    func everyMetricHasItsSetValue(density: Density) {
-        let metrics = Metrics(density: density)
+    @Test func everyMetricHasItsSetValue() {
+        let metrics = Metrics()
         var problems: [String] = []
         problems += Self.mismatches(metrics.typeScale, base: Self.typeScale, label: "typeScale")
         problems += Self.mismatches(metrics.radii, base: Self.radii, label: "radii")
         problems += Self.mismatches(metrics.controlHeights, base: Self.controlHeights, label: "heights")
         problems += Self.mismatches(metrics.explorer, base: Self.explorer, label: "explorer")
-        problems += Self.mismatches(metrics.iconGrid, base: Self.iconGrid(density), label: "iconGrid")
-        problems += Self.mismatches(metrics.details, base: Self.details(density), label: "details")
-        problems += Self.mismatches(metrics.flowList, base: Self.flowList(density), label: "flowList")
+        problems += Self.mismatches(metrics.iconGrid, base: Self.iconGrid, label: "iconGrid")
+        problems += Self.mismatches(metrics.details, base: Self.details, label: "details")
+        problems += Self.mismatches(metrics.flowList, base: Self.flowList, label: "flowList")
         problems += Self.mismatches(metrics.toolbar, base: Self.toolbar, label: "toolbar")
         #expect(problems.isEmpty, "\(problems.count) problems: \(problems.prefix(8))")
 
-        #expect(metrics.density == density)
         #expect(metrics.scrollbarWidth == 8)
         #expect(metrics.paneHeaderHeight == 30)
         #expect(metrics.breadcrumbRowHeight == 33)
         #expect(metrics.focusRingWidth == 3)
-        #expect(metrics.details.rowHeight == Self.details(density)["rowHeight"])
-        #expect(metrics.flowList.columnStep == (Self.flowList(density)["itemWidth"] ?? 0) + 18)
+        #expect(metrics.details.rowHeight == Self.details["rowHeight"])
+        #expect(metrics.flowList.columnStep == (Self.flowList["itemWidth"] ?? 0) + 18)
     }
 
     @Test func columnWidthsHaveTheirSetValues() {
-        let metrics = Metrics(density: .standard)
+        let metrics = Metrics()
         for column in DetailColumn.allCases {
             let widths = metrics.columnWidths(column)
             let base = Self.columns[column] ?? []
@@ -126,37 +117,17 @@ import Testing
         #expect(metrics.columnWidths(.name, search: true).defaultWidth == 300)
     }
 
-    /// Row, indent, chevron, icon, symbol, label gap, label font, list padding top and bottom.
-    static func sidebar(_ density: SidebarDensity) -> [Double] {
-        switch density {
-        case .standard: [26, 14, 14, 16, 16, 6, 14, 6, 16]
-        case .small: [24, 12, 12, 14, 11, 4, 11, 4, 12]
-        case .medium: [32, 14, 14, 16, 13, 6, 13, 6, 16]
-        case .large: [40, 16, 16, 20, 15, 8, 15, 6, 16]
-        }
-    }
-
-    // The sidebar's lengths are tokens of the density too: its rows, indents, icons and labels.
-    @Test(arguments: SidebarDensity.allCases)
-    func sidebarMetricsAreTokensOfTheDensity(density: SidebarDensity) {
-        let sidebar = DesignTokens.sidebar(density: density)
+    // The sidebar's lengths are tokens too: its rows, indents, icons and labels.
+    @Test func sidebarMetricsAreTokens() {
+        let sidebar = DesignTokens.sidebar
         #expect(
             [
                 sidebar.rowHeight, sidebar.indent, sidebar.chevronBox, sidebar.iconSize, sidebar.symbolPointSize,
                 sidebar.labelGap, sidebar.labelFontSize, sidebar.treeListPaddingTop, sidebar.treeListPaddingBottom,
-            ] == Self.sidebar(density))
+            ] == [26, 14, 14, 16, 16, 6, 14, 6, 16])
         #expect(sidebar.titlebarHeight == DesignTokens.toolbar.minHeight)
         #expect(sidebar.rowRadius == DesignTokens.radii.control)
         #expect(sidebar.foldersTitlePadding == SidebarInsets(top: 14, right: 12, bottom: 0, left: 20))
-    }
-
-    // With Finder's sizes the tree takes the system's sidebar size; File Trail's keep its own.
-    @Test func theTreeFollowsTheSystemSidebarSizeOnlyWithFindersSizes() {
-        for system in [SidebarDensity.small, .medium, .large] {
-            #expect(Density.finder.sidebarDensity(system: system) == system)
-            #expect(Density.standard.sidebarDensity(system: system) == .standard)
-        }
-        #expect(Metrics(density: .standard).sidebar == DesignTokens.sidebar(density: .standard))
-        #expect(Metrics(density: .finder).sidebar == DesignTokens.sidebar(density: .medium))
+        #expect(Metrics().sidebar == sidebar)
     }
 }

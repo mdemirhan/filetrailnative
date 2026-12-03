@@ -12,8 +12,6 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var sortBy: SortByPreference
     public var sortDirection: SortDirectionPreference
     public var foldersFirst: Bool
-    /// File Trail's sizes in the file views and the folder tree, or Finder's.
-    public var density: Density
     /// The folder tree's Expand Folders with a Single Click (View ▸ Folder Tree, the tree's options bar).
     public var singleClickExpandTreeItems: Bool
     /// How the folder tree behaves: its other options.
@@ -24,19 +22,19 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var searchColumns: SearchColumnVisibility
     public var searchColumnOrder: [OptionalSearchColumnKey]
     public var searchColumnWidths: SearchColumnWidths
-    /// The Compact List's column width, at each density.
-    public var compactListWidths: DensitySizes
-    /// The Icons view's icon size, at each density.
-    public var iconSizes: DensitySizes
-    /// The Previews view's sizes, Grid's (a place's side) and Rows' (a row's height), each at each density. Saved as
+    /// The Compact List's column width.
+    public var compactListWidth: Int
+    /// The Icons view's icon size.
+    public var iconSize: Int
+    /// The Previews view's sizes, Grid's (a place's side) and Rows' (a row's height). Saved as
     /// previewPointSizes: 2.1.1 retired previewSizes, an earlier meaning, and would drop the new sizes at its next
     /// write.
     public var previewPointSizes: PreviewSizes
     /// Each preview view's captions.
     public var previewLooks: PreviewLooks
     /// The same for search results, which have sizes of their own.
-    public var searchCompactListWidths: DensitySizes
-    public var searchIconSizes: DensitySizes
+    public var searchCompactListWidth: Int
+    public var searchIconSize: Int
     public var searchPreviewSizes: PreviewSizes
     public var searchPreviewLooks: PreviewLooks
     /// How each preview view shows a picture's sidecar files, as set last in any pane: as files at first.
@@ -130,14 +128,16 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public static func defaults(theme: ThemePreference = .auto) -> AppPreferences {
         AppPreferences(
             theme: theme, accent: AppPreferenceLimits.defaultAccent, viewMode: .icons,
-            searchViewMode: .details, sortBy: .name, sortDirection: .asc, foldersFirst: true, density: .standard,
+            searchViewMode: .details, sortBy: .name, sortDirection: .asc, foldersFirst: true,
             singleClickExpandTreeItems: false, folderTree: .defaults, detailColumns: .defaults,
             detailColumnOrder: AppPreferenceLimits.defaultDetailColumnOrder, detailColumnWidths: .defaults,
             searchColumns: .defaults, searchColumnOrder: AppPreferenceLimits.defaultSearchColumnOrder,
-            searchColumnWidths: .defaults, compactListWidths: .compactListDefaults, iconSizes: .iconDefaults,
+            searchColumnWidths: .defaults, compactListWidth: AppPreferenceLimits.compactListWidthDefault,
+            iconSize: AppPreferenceLimits.iconSizeDefault,
             previewPointSizes: .defaults, previewLooks: .defaults,
-            searchCompactListWidths: .compactListDefaults,
-            searchIconSizes: .iconDefaults, searchPreviewSizes: .defaults, searchPreviewLooks: .defaults,
+            searchCompactListWidth: AppPreferenceLimits.compactListWidthDefault,
+            searchIconSize: AppPreferenceLimits.iconSizeDefault, searchPreviewSizes: .defaults,
+            searchPreviewLooks: .defaults,
             previewSidecars: .defaults,
             notificationsEnabled: true,
             markClipboardItems: true, iconPreviewKindsOff: [],

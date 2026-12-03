@@ -179,9 +179,8 @@ enum QuickLookItemFrame {
         let rect: NSRect
         if let table = firstView(NSTableView.self, in: root), index < table.numberOfRows {
             let row = table.rect(ofRow: index)
-            // Where the List draws the icon: past the row's inset and padding, at the size of the density shown.
-            let metrics =
-                (table.delegate as? ListViewController)?.layoutMetrics ?? DesignTokens.details(density: .standard)
+            // Where the List draws the icon: past the row's inset and padding.
+            let metrics = DesignTokens.details
             let side = min(row.height, CGFloat(metrics.iconSize))
             let x = row.minX + CGFloat(metrics.rowInset + metrics.rowPaddingInline)
             rect = table.convert(NSRect(x: x, y: row.midY - side / 2, width: side, height: side), to: nil)

@@ -32,18 +32,16 @@ extension ExplorerWindowlessTests {
         }
 
         // Space previews the selected item, and Space again closes the panel
-        // The panel zooms out of the item's icon in the List, wherever the density puts it: past the row's inset and
-        // padding, at the icon size the List draws.
-        @Test(arguments: ["standard", "finder"])
-        func zoomsOutOfTheIconTheListDraws(density: String) async throws {
+        // The panel zooms out of the item's icon in the List: past the row's inset and padding, at the icon size the
+        // List draws.
+        @Test func zoomsOutOfTheIconTheListDraws() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
-            tab.updatePreferences { $0.density = Density(rawValue: density) ?? .standard }
             tab.perform(.viewAsDetails)
             tab.refreshColumns()
             harness.layout(tab)
             let list = try #require(tab.content.pane as? ListViewController)
-            #expect(list.layoutMetrics == DesignTokens.details(density: density == "finder" ? .finder : .standard))
+            #expect(list.layoutMetrics == DesignTokens.details)
             let item = try #require(tab.content.entries.first)
             let metrics = list.layoutMetrics
             let table = list.table

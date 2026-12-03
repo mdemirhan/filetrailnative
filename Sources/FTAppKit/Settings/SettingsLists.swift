@@ -284,7 +284,6 @@ final class SettingsListRow: ThemedView {
                 .paragraphStyle, value: paragraph, range: NSRange(location: 0, length: attributed.length))
             pathText.attributedStringValue = attributed
         }
-        (spec.leading as? FavoriteIconButton)?.onSelection = showsAccent
         needsDisplay = true
     }
 

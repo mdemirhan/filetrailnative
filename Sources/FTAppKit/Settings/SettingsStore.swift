@@ -12,10 +12,6 @@ struct SettingsServices {
         guard !choice.canceled, let path = choice.appPath, let name = choice.appName else { return nil }
         return ApplicationSelection(appPath: path, appName: name)
     }
-    var pickDirectory: (String?, NSWindow?) async throws -> String? = { defaultPath, window in
-        let choice = await SystemPickers.pickDirectory(defaultPath: defaultPath, window: window)
-        return choice.canceled ? nil : choice.path
-    }
     /// The pinned apps that are not where they were.
     var missingApps: ([String]) async -> Set<String> = { paths in
         let lookup = await SystemActions.openWithApplications(paths: [], pinnedAppPaths: paths)
@@ -44,16 +40,14 @@ struct SettingsPreferences {
 final class SettingsStore {
     /// The app's preferences as last read or changed here.
     private(set) var preferences: AppPreferences
-    let homePath: String
     private let shared: SettingsPreferences
     /// Pinned apps that aren't where they were: flagged in the list.
     private(set) var missingOpenWithAppPaths: Set<String> = []
     /// The views follow.
     var onChange: () -> Void = {}
 
-    init(preferences: AppPreferences, homePath: String, shared: SettingsPreferences) {
+    init(preferences: AppPreferences, shared: SettingsPreferences) {
         self.preferences = preferences
-        self.homePath = homePath
         self.shared = shared
     }
 

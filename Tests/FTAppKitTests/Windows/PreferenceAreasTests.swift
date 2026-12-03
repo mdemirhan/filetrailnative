@@ -14,19 +14,19 @@ import Testing
             #expect(!key.areas.isEmpty, "\(key)")
         }
         let sidebar: Set<PreferenceKey> = [
-            .favorites, .favoritesPlacement, .favoritesInitialized, .singleClickExpandTreeItems, .folderTree, .density,
+            .favorites, .favoritesPlacement, .favoritesInitialized, .singleClickExpandTreeItems, .folderTree,
         ]
         let columns: Set<PreferenceKey> = [
             .detailColumns, .detailColumnOrder, .detailColumnWidths, .searchColumns, .searchColumnOrder,
-            .searchColumnWidths, .compactListWidths, .iconSizes, .previewPointSizes, .density, .shortcutOverrides,
-            .searchCompactListWidths, .searchIconSizes, .searchPreviewSizes, .previewLooks, .searchPreviewLooks,
+            .searchColumnWidths, .compactListWidth, .iconSize, .previewPointSizes, .shortcutOverrides,
+            .searchCompactListWidth, .searchIconSize, .searchPreviewSizes, .previewLooks, .searchPreviewLooks,
             .previewSidecars,
         ]
         // Only the lists read the widths, the sizes and the kinds whose previews show: the toolbar, the Info panel and
         // the menus read every other key.
         let listsOnly: Set<PreferenceKey> = [
-            .detailColumnWidths, .searchColumnWidths, .compactListWidths, .iconSizes, .previewPointSizes,
-            .searchCompactListWidths, .searchIconSizes, .searchPreviewSizes, .iconPreviewKindsOff,
+            .detailColumnWidths, .searchColumnWidths, .compactListWidth, .iconSize, .previewPointSizes,
+            .searchCompactListWidth, .searchIconSize, .searchPreviewSizes, .iconPreviewKindsOff,
         ]
         func keys(of area: PreferenceAreas) -> Set<PreferenceKey> {
             Set(PreferenceKey.allCases.filter { $0.areas.contains(area) })
@@ -46,7 +46,7 @@ import Testing
         #expect(PreferenceAreas.touched(by: unknown, inWindow: 1) == .all)
         #expect(PreferenceAreas.touched(by: unknown, inWindow: nil) == .all)
 
-        let sameValue = PreferencesChange(keys: [.iconSizes], senderID: 1, written: [.iconSizes], changed: [])
+        let sameValue = PreferencesChange(keys: [.iconSize], senderID: 1, written: [.iconSize], changed: [])
         #expect(PreferenceAreas.touched(by: sameValue, inWindow: 1) == [.columns, .commands])
         #expect(PreferenceAreas.touched(by: sameValue, inWindow: 2) == [])
 
@@ -148,12 +148,6 @@ extension ExplorerWindowlessTests {
             #expect(second.sidebarController.model.favorites == [favorite])
             #expect(second.sidebarController.preferencesAppliedCount == tree + 3)
 
-            // The density is the tree's and the lists'.
-            first.updatePreferences { $0.density = .finder }
-            #expect(second.sidebarController.preferencesAppliedCount == tree + 4)
-            #expect(second.content.columnState.density == .finder)
-            #expect(first.content.columnState.density == .finder)
-
             // The columns shown are the lists' and the menus'. The app's are what a pane with nothing to copy starts
             // from: a pane with its own keeps them.
             let before = heard.preferences
@@ -161,7 +155,7 @@ extension ExplorerWindowlessTests {
             first.updatePreferences { $0.detailColumns.size.toggle() }
             #expect(second.content.columnState.columns == shown)
             #expect(heard.preferences == before + 1)
-            #expect(second.sidebarController.preferencesAppliedCount == tree + 4)
+            #expect(second.sidebarController.preferencesAppliedCount == tree + 3)
             await harness.close()
         }
 
@@ -207,20 +201,18 @@ extension ExplorerWindowlessTests {
             let (first, second) = try await twoTabs(harness)
             let tree = second.sidebarController.preferencesAppliedCount
             let (firstHeard, secondHeard) = (hear(first), hear(second))
-            let density = first.preferences.density
-            let app = first.preferences.iconSizes
-            var own = app
-            own[density] = app[density] + 16
+            let app = first.preferences.iconSize
+            let own = app + 16
 
             // The pane's own size is another, and the app's is set to what it was.
-            first.activePane.setViewSize { $0.iconSizes = own }
-            first.updatePreferences { $0.iconSizes = app }
+            first.activePane.setViewSize { $0.iconSize = own }
+            first.updatePreferences { $0.iconSize = app }
 
-            #expect(first.content.columnState.iconSizes[density] == own[density])
+            #expect(first.content.columnState.iconSize == own)
             #expect(firstHeard.preferences == 1)
             #expect(secondHeard.preferences == 0)
             #expect(second.sidebarController.preferencesAppliedCount == tree)
-            #expect(second.content.columnState.iconSizes[density] == app[density])
+            #expect(second.content.columnState.iconSize == app)
             await harness.close()
         }
     }

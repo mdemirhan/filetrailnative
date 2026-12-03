@@ -47,13 +47,22 @@ struct FolderTreeRulesTests {
         for option in FolderTreeOption.allCases {
             #expect(FolderTreeOption(command: option.command) == option)
             #expect(!option.title.isEmpty && !option.summary.isEmpty)
-            guard option != .singleClickExpands else { continue }
-            var options = FolderTreeOptions.defaults
-            let was = option.isOn(in: options, singleClick: false)
-            option.set(!was, in: &options)
-            #expect(option.isOn(in: options, singleClick: false) == !was)
+            // Each turns its own preference on and off, and no other option.
+            let defaults = AppPreferences.defaults()
+            var preferences = defaults
+            option.set(true, in: &preferences)
+            #expect(option.isOn(in: preferences))
+            #expect(FolderTreeOption.allCases.filter { $0.isOn(in: preferences) } == [option])
+            option.set(false, in: &preferences)
+            #expect(preferences == defaults)
         }
-        #expect(FolderTreeOption.singleClickExpands.isOn(in: .defaults, singleClick: true))
+        // Favorites in Their Own Section is the placement of the favorites.
+        var separate = AppPreferences.defaults()
+        FolderTreeOption.favoritesApart.set(true, in: &separate)
+        #expect(separate.favoritesPlacement == .separate)
+        #expect(
+            FolderTreeOption.singleClickExpands.isOn(in: .defaults, singleClick: true, favoritesApart: false)
+                && FolderTreeOption.favoritesApart.isOn(in: .defaults, singleClick: false, favoritesApart: true))
         // Every option is in one group, once.
         #expect(
             FolderTreeOption.groups.flatMap(\.options).sorted { $0.rawValue < $1.rawValue }

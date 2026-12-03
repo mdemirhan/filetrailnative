@@ -27,7 +27,7 @@ public struct Motion: Equatable, Sendable {
     public init() {}
 }
 
-/// Everything the UI draws with, (no zoom). `Metrics` is the same set for a density.
+/// Everything the UI draws with, (no zoom). `Metrics` is the same set as one value.
 public enum DesignTokens {
     public static let typeScale = TypeScale.make()
     public static let radii = Radii.make()
@@ -57,10 +57,10 @@ public enum DesignTokens {
     }
 
     public static let explorer = ExplorerLayout.make()
-    public static func iconGrid(density: Density) -> IconGridLayout { .make(density: density) }
-    public static func details(density: Density) -> DetailsLayout { .make(density: density) }
-    public static func flowList(density: Density) -> FlowListLayout { .make(density: density) }
-    public static func sidebar(density: SidebarDensity) -> SidebarLayout { SidebarLayout(density: density) }
+    public static let iconGrid = IconGridLayout.make()
+    public static let details = DetailsLayout.make()
+    public static let flowList = FlowListLayout.make()
+    public static let sidebar = SidebarLayout()
 
     /// Column widths of the folder's List view, or of search results' (`search`).
     public static func columnWidths(_ column: DetailColumn, search: Bool = false) -> ColumnWidths {

@@ -133,6 +133,8 @@ public enum AppStateReader {
     private static func resultsSizesFromFolders(_ preferences: JSONNode?) -> JSONNode? {
         guard var record = preferences?.object else { return preferences }
         let sizes: [(results: String, folders: String)] = [
+            ("searchIconSize", "iconSize"), ("searchCompactListWidth", "compactListWidth"),
+            // A file written before December 2026 (`SavedSize`).
             ("searchIconSizes", "iconSizes"), ("searchCompactListWidths", "compactListWidths"),
             ("searchPreviewLooks", "previewLooks"),
         ]

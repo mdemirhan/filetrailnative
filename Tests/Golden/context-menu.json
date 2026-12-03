@@ -163,6 +163,7 @@
         {"id": "copyPath", "label": "Copy Path", "icon": "copyPath"},
         {"type": "separator", "key": "separator-favorite-clipboard"},
         {"id": "toggleFavorite", "label": "Add to Favorites", "icon": "favorite"},
+        {"id": "changeIcon", "label": "Change Icon…", "icon": "changeIcon"},
         {"type": "separator", "key": "separator-favorite-toggle"},
         {"id": "terminal", "label": "Open in Terminal", "icon": "terminal"},
         {"id": "showInFinder", "label": "Show in Finder", "icon": "showInFinder"},

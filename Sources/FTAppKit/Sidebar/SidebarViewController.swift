@@ -29,7 +29,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
 
     // MARK: What the window gives
 
-    /// The window's preferences (favorites, layout, density, single-click expand).
+    /// The window's preferences (favorites, layout, single-click expand).
     var preferences: () -> AppPreferences = { AppPreferences.defaults() }
     var updatePreferences: ((inout EditedPreferences) -> Void) -> Void = { _ in }
     var directoryService: () -> DirectoryService = { ExplorerServices.current.directoryService }
@@ -39,6 +39,8 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     var openInOtherPane: ((String) -> Void)?
     /// The keyboard goes to the file list (Tab).
     var focusContent: () -> Void = {}
+    /// Told of each icon picker made by Change Icon… (tests).
+    var shownIconPopover: ((FavoriteIconPopover) -> Void)?
     /// The sidebar's tree root, selection or sections changed: the tab's state is saved.
     var stateChanged: () -> Void = {}
     /// Told when the selection or the sub-view changed (the menu bar and toolbar follow).
@@ -76,9 +78,6 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     private var volumesToken: SidebarVolumes.Token?
     private var themeObservation: AppearanceModel.Observation?
     private var activity: WindowActivity?
-    /// The density of the file views: with Finder's sizes the tree takes the system's sidebar size.
-    private var filesDensity = Density.standard
-    private var density: SidebarDensity { filesDensity.sidebarDensity(system: SystemSidebarSize.shared.size) }
     var isFocused = false
     private var windowActive: Bool { activity?.isActive ?? true }
 
@@ -209,15 +208,9 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         volumesToken = SidebarVolumes.shared.observe { [weak self] volumes in self?.model.setVolumes(volumes) }
         themeObservation = AppearanceModel.shared.observe { [weak self] _ in self?.reloadAll() }
         NotificationCenter.default.addObserver(
-            self, selector: #selector(systemSidebarSizeChanged), name: SystemSidebarSize.didChange, object: nil)
-        NotificationCenter.default.addObserver(
             self, selector: #selector(accentDrawnIconsDropped(_:)), name: FileIconStore.accentDrawnIconsDropped,
             object: nil)
         refresh()
-    }
-
-    @objc private func systemSidebarSizeChanged() {
-        if filesDensity.isFinder { refresh() }
     }
 
     /// The folders' icons were dropped as System Settings' colors changed: the rows ask for them again.
@@ -270,7 +263,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     /// preference change does again.
     private(set) var preferencesAppliedCount = 0
 
-    /// Reads the window's preferences: the favorites and layout are the app's, and so is the density.
+    /// Reads the window's preferences: the favorites and layout are the app's.
     func applyPreferences() {
         preferencesAppliedCount += 1
         let prefs = preferences()
@@ -291,7 +284,6 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         model.placement = prefs.favoritesPlacement
         model.singleClickExpand = prefs.singleClickExpandTreeItems
         model.options = prefs.folderTree
-        filesDensity = prefs.density
         refresh()
     }
 
@@ -305,7 +297,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
 
     // MARK: Drawing the lists
 
-    var layout: SidebarLayout { SidebarLayout(density: density) }
+    var layout: SidebarLayout { DesignTokens.sidebar }
 
     private var separate: Bool { model.placement == .separate }
 
@@ -341,7 +333,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             dropLine: dropTarget.flatMap { target in
                 item.kind == .favorite && key == DiskPath(target.path) ? target.position : nil
             },
-            showsLoading: key.map { loadingShown.contains($0) } ?? false, density: density,
+            showsLoading: key.map { loadingShown.contains($0) } ?? false,
             hasDisclosure: hasDisclosure,
             // A favorite or location only points at a folder: only the folder's own row is marked.
             clipboardMark: item.kind == .filesystem ? clipboardMarks?.mark(for: item.path) : nil,
@@ -432,7 +424,8 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         }
         wayFinder.options = shownOptions
         wayFinder.currentRow = model.isFiltering ? nil : currentFolderRow
-        optionsPanel.update(model.options, singleClick: model.singleClickExpand)
+        optionsPanel.update(
+            model.options, singleClick: model.singleClickExpand, favoritesApart: model.placement == .separate)
         if hadSections != sections.isHidden { root.needsLayout = true }
         root.needsLayout = true
         layoutIfNeeded()
@@ -742,7 +735,8 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             return
         }
         guard let window = view.window else { return }
-        optionsPanel.update(model.options, singleClick: model.singleClickExpand)
+        optionsPanel.update(
+            model.options, singleClick: model.singleClickExpand, favoritesApart: model.placement == .separate)
         optionsPopover.setSize(optionsPanel.fittingSize)
         optionsPopover.show(from: button, in: window, above: true)
         button.isOpen = true

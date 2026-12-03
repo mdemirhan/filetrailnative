@@ -30,7 +30,6 @@ struct SidebarRowState: Equatable {
     var dropLine: Favorites.DropPosition?
     /// "Loading folder…" shows (the read has lasted 400 ms).
     var showsLoading: Bool
-    var density: SidebarDensity
     /// Favorites and Locations of the separate lists are flat rows without a disclosure button.
     var hasDisclosure: Bool
     /// The item is on the clipboard: a copy or cut glyph after its name.

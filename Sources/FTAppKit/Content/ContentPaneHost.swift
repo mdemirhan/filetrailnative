@@ -2,17 +2,16 @@ import AppKit
 import FTFileSystem
 import FTFoundation
 
-/// The List's columns as it draws them: which are shown (Name first) and how wide each is as saved; with the density
-/// of every view of the folder.
+/// The List's columns as it draws them: which are shown (Name first) and how wide each is as saved; with the sizes of
+/// the other views of the folder.
 struct ListColumnState: Equatable {
     var columns: [DetailColumn]
     var widths: [DetailColumn: Double]
-    var density: Density
-    /// The Compact List's column width at each density.
-    var compactListWidths: DensitySizes = .compactListDefaults
-    /// The Icons view's icon size at each density.
-    var iconSizes: DensitySizes = .iconDefaults
-    /// Each preview view's sizes at each density, and its captions.
+    /// The Compact List's column width.
+    var compactListWidth = AppPreferenceLimits.compactListWidthDefault
+    /// The Icons view's icon size.
+    var iconSize = AppPreferenceLimits.iconSizeDefault
+    /// Each preview view's size, and its captions.
     var previewSizes = PreviewSizes.defaults
     var previewLooks = PreviewLooks.defaults
     /// How each preview view shows a picture's sidecar files.
@@ -23,18 +22,16 @@ struct ListColumnState: Equatable {
         columns = DetailsColumns.visible(
             visibility: preferences.detailColumns, order: preferences.detailColumnOrder)
         widths = DetailsColumns.widths(preferences.detailColumnWidths)
-        density = preferences.density
-        compactListWidths = preferences.compactListWidths
-        iconSizes = preferences.iconSizes
+        compactListWidth = preferences.compactListWidth
+        iconSize = preferences.iconSize
         previewSizes = preferences.previewPointSizes
         previewLooks = preferences.previewLooks
         previewSidecars = preferences.previewSidecars
     }
 
-    init(columns: [DetailColumn], widths: [DetailColumn: Double], density: Density) {
+    init(columns: [DetailColumn], widths: [DetailColumn: Double]) {
         self.columns = columns
         self.widths = widths
-        self.density = density
     }
 
     static let standard = ListColumnState(preferences: .defaults())
@@ -227,7 +224,7 @@ protocol FolderPane: NSViewController {
     func syncSelection()
     /// The look changed: the theme, the accent, which pane or window has the focus.
     func refreshLook()
-    /// The columns or the density changed.
+    /// The columns or a view's size changed.
     func columnsChanged()
     /// The kinds of file whose previews are shown changed: the items on screen show their previews or their icons.
     func previewKindsChanged()

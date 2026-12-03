@@ -2,9 +2,9 @@ import Foundation
 
 /// The name of each preference, as `app-state.json` holds it, in the order the file writes them.
 public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
-    case theme, accent, viewMode, searchViewMode, sortBy, sortDirection, foldersFirst, density, detailColumns
+    case theme, accent, viewMode, searchViewMode, sortBy, sortDirection, foldersFirst, detailColumns
     case detailColumnOrder, detailColumnWidths, searchColumns, searchColumnOrder, searchColumnWidths
-    case compactListWidths, iconSizes, previewPointSizes, previewLooks, searchCompactListWidths, searchIconSizes,
+    case compactListWidth, iconSize, previewPointSizes, previewLooks, searchCompactListWidth, searchIconSize,
         searchPreviewSizes, searchPreviewLooks, previewSidecars
     case notificationsEnabled, markClipboardItems, iconPreviewKindsOff, autoCalculateFolderSizes, folderTreeOpen,
         propertiesOpen
@@ -26,9 +26,14 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     /// settings would be (`AppState.unknownPreferences`).
     /// `previewCounts` and `searchPreviewCounts` were how many previews filled the pane: read once as sizes.
     /// `previewLook`, `searchPreviewLook` and `sidecars` were the one Previews view's: read once as both preview views'.
+    /// `compactListWidths`, `iconSizes`, `searchCompactListWidths` and `searchIconSizes` were a size for each of two sets
+    /// of sizes, `density` the set shown and the four `compact…View` switches the set before it: the sizes are read once
+    /// as the app's sizes today.
     public static let retired: Set<String> = [
         "workspaces", "fileActivationAction", "previewSizes", "previewCounts", "searchPreviewCounts", "previewLook",
-        "searchPreviewLook", "sidecars", "pictureBackground",
+        "searchPreviewLook", "sidecars", "pictureBackground", "density", "compactListWidths", "iconSizes",
+        "searchCompactListWidths", "searchIconSizes", "compactListView", "compactDetailsView", "compactIconView",
+        "compactTreeView",
     ]
 
     /// The field of `AppPreferences` this key names. Every key has one: the switch is the one place that pairs them.
@@ -41,19 +46,18 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .sortBy: .of(\.sortBy)
         case .sortDirection: .of(\.sortDirection)
         case .foldersFirst: .of(\.foldersFirst)
-        case .density: .of(\.density)
         case .detailColumns: .of(\.detailColumns)
         case .detailColumnOrder: .of(\.detailColumnOrder)
         case .detailColumnWidths: .of(\.detailColumnWidths)
         case .searchColumns: .of(\.searchColumns)
         case .searchColumnOrder: .of(\.searchColumnOrder)
         case .searchColumnWidths: .of(\.searchColumnWidths)
-        case .compactListWidths: .of(\.compactListWidths)
-        case .iconSizes: .of(\.iconSizes)
+        case .compactListWidth: .of(\.compactListWidth)
+        case .iconSize: .of(\.iconSize)
         case .previewPointSizes: .of(\.previewPointSizes)
         case .previewLooks: .of(\.previewLooks)
-        case .searchCompactListWidths: .of(\.searchCompactListWidths)
-        case .searchIconSizes: .of(\.searchIconSizes)
+        case .searchCompactListWidth: .of(\.searchCompactListWidth)
+        case .searchIconSize: .of(\.searchIconSize)
         case .searchPreviewSizes: .of(\.searchPreviewSizes)
         case .searchPreviewLooks: .of(\.searchPreviewLooks)
         case .previewSidecars: .of(\.previewSidecars)

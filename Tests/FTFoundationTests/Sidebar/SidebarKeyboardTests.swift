@@ -213,10 +213,10 @@ struct SidebarKeyboardTests {
 
     @Test func pagesByTheRowsOnScreenAndStopsAtTheEnds() {
         // rows on screen = floor(height / row height); a page is one less, half a page half of them, at least 1.
-        let regular = DesignTokens.sidebar(density: .standard).rowHeight
-        let medium = DesignTokens.sidebar(density: .medium).rowHeight
+        let regular = DesignTokens.sidebar.rowHeight
+        // A taller row, as a row taller than the tree's own would be.
+        let medium = 32.0
         #expect(regular == 26)
-        #expect(medium == 32)
         #expect(SidebarKeyboard.pageStepLines(viewportHeight: 520, rowHeight: regular, size: .full) == 19)
         #expect(SidebarKeyboard.pageStepLines(viewportHeight: 520, rowHeight: regular, size: .half) == 10)
         #expect(SidebarKeyboard.pageStepLines(viewportHeight: 520, rowHeight: medium, size: .full) == 15)

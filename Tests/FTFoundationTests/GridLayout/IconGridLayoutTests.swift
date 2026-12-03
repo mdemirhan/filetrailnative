@@ -5,21 +5,10 @@ import Testing
 @testable import FTFoundation
 
 struct IconGridLayoutTests {
-    static let layout = DesignTokens.iconGrid(density: .standard)
-    static let finder = DesignTokens.iconGrid(density: .finder)
-
-    // Finder's Icons view keeps 64 point icons in its default View Options, with 12 point names.
-    @Test func findersSizesKeepTheGridAndTakeFindersSmallerNames() {
-        var finder = Self.finder
-        #expect(finder.labelFontSize == 12 && finder.labelLineHeight == 15)
-        finder.labelFontSize = Self.layout.labelFontSize
-        finder.labelLineHeight = Self.layout.labelLineHeight
-        #expect(finder == Self.layout)
-    }
+    static let layout = DesignTokens.iconGrid
 
     @Test func fitsAsManyColumnsAsThePaneHolds() {
         #expect(Self.layout.columns(containerWidth: 1000) == 9)
-        #expect(Self.finder.columns(containerWidth: 1000) == 9)
         #expect(Self.layout.columns(containerWidth: 32 + 104 * 3) == 3)
         #expect(Self.layout.columns(containerWidth: 32 + 104 * 3 - 1) == 2)
     }
@@ -69,7 +58,7 @@ struct IconGridLayoutTests {
     // Items are centred in columns that share the grid's width; the tile is
     // `itemPaddingTop` down, the name `iconBoxSize + labelGap` below that.
     @Test func itemsSitInTheMiddleOfTheirColumns() {
-        let style = IconItemStyle.make(density: .standard)
+        let style = IconItemStyle.standard
         let width = 1000.0
         let columns = Self.layout.columns(containerWidth: width)
         let columnWidth = (width - 32) / Double(columns)
@@ -83,11 +72,8 @@ struct IconGridLayoutTests {
         #expect(Self.layout.iconInset == 4)
         #expect(Self.layout.labelFrame(textWidth: 40, lines: 1) == GridRect(x: 28, y: 81, width: 48, height: 18))
         #expect(Self.layout.labelFrame(textWidth: 200, lines: 3) == GridRect(x: 1, y: 81, width: 102, height: 34))
-        let finder = IconItemStyle.make(density: .finder)
-        #expect(Self.finder.tileFrame(style: finder) == GridRect(x: 16, y: 5, width: 72, height: 72))
-        #expect(Self.finder.labelFrame(textWidth: 200, lines: 2) == GridRect(x: 1, y: 81, width: 102, height: 32))
         #expect(Self.layout.contentHeight(itemCount: 19, columns: 9) == 10 + 3 * 116 + 10)
-        #expect(style.renameHeight == 20 && finder.renameHeight == 19)
+        #expect(style.renameHeight == 20)
     }
 
     @Test func theRowsInABandAreTheOnesItMeets() {
@@ -136,8 +122,8 @@ struct IconGridLayoutTests {
     }
 
     static func run(_ input: Input) -> Output {
-        let layout = DesignTokens.iconGrid(density: .standard)
-        let style = IconItemStyle.make(density: .standard)
+        let layout = DesignTokens.iconGrid
+        let style = IconItemStyle.standard
         switch input.op {
         case "columns":
             return .number(Double(layout.columns(containerWidth: input.width ?? 0)))

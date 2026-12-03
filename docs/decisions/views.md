@@ -78,7 +78,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   The menu doesn't say which (the owner, 2026-11-26: a grey line at its top, "Changes are for every folder in this pane…", read as out of place; the folder view's symbol in the status bar says whether the folder has a view).
   A folder's columns become its own in Folder View Options (the Column Visibility, Order and Sizes box), as every other setting does.
   Search results have the same menu with Group by for the column clicked, Folder too, and a title dragged there moves the results' own column.
-  Settings → Browsing has no column checklists.
+  Settings has no column checklists.
   Dropped: an Edit Columns popover and a button at the header's end (the header's own menu is where a Mac list keeps its columns);
   Keep Columns for "…" at the top of the header's menu (the owner, 2026-11-22: a second way to do what the box in Folder View Options does, and different from it only under a view from above).
 - **List view's columns keep the widths they were given.**
@@ -120,7 +120,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   A folder's view that keeps columns shows them in every pane, as before.
   Replaced columns shown for the whole app, which a change in one pane changed in every window.
 - **Each pane has its own sizes** (2026-11-15).
-  The icon size, the Compact List's column width, the Previews view's sizes (one for each layout, with its layout and captions) and the List's column widths (a folder's and search results' apart, the owner, 2026-11-22) belong to the pane, at each density, as its view and order do, and are saved with it in a saved tab, and kept by a tab view that keeps the size.
+  The icon size, the Compact List's column width, the Previews view's sizes (one for each layout, with its layout and captions) and the List's column widths (a folder's and search results' apart, the owner, 2026-11-22) belong to the pane, as its view and order do, and are saved with it in a saved tab, and kept by a tab view that keeps the size.
   The size set last in any pane is the app's: a pane with none of its own starts from it, and a pane opened from another takes that pane's.
   Replaced one size for the app and column widths for the window, so a workspace could not bring its sizes back and a size set for one folder's photos changed every other pane.
   Panes saved before start from the app's sizes and their window's widths.
@@ -249,17 +249,16 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     **Grid starts at 160, Rows at 192** (the owner, 2026-12-01; set the other way round at first by mistake, the same day).
     A pane, app or file with a size of its own keeps it; only what has none starts at the new default, and an earlier build's count of nine previews at a time is read as each layout's default.
     Replaced: 160 in each.
-    It is kept at each density, as the Icons view's is.
     **Grid and Rows each have their own size** (the owner, 2026-11-30): the same number showed pictures at very different sizes in the two, and they step differently (Rows by the pictures a row holds, Grid by 8 points).
     The slider, Make Bigger, Make Smaller, Default Size (each layout's own), a pinch and the size the status bar shows act on the size of the layout shown; switching layout brings back that layout's last size, and nothing is converted between them.
-    Each layout's size is kept wherever the size was (the owner: "everything that keeps the Previews size today keeps both"): the pane's own (`PaneViewSizes.previewSizes`, a `PreviewSizes` of `grid` and `rows`), with its saved tab and at quit; the app's as set last in any pane, each layout and density on its own (`previewPointSizes`), which a pane with none to copy starts from; a pane opened from another (Duplicate Tab, a second pane) takes that pane's; a tab view that keeps the Previews size and a folder's view that keeps the size keep both; and search results have both of their own (`searchPreviewSizes`).
+    Each layout's size is kept wherever the size was (the owner: "everything that keeps the Previews size today keeps both"): the pane's own (`PaneViewSizes.previewSizes`, a `PreviewSizes` of `grid` and `rows`), with its saved tab and at quit; the app's as set last in any pane, each layout on its own (`previewPointSizes`), which a pane with none to copy starts from; a pane opened from another (Duplicate Tab, a second pane) takes that pane's; a tab view that keeps the Previews size and a folder's view that keeps the size keep both; and search results have both of their own (`searchPreviewSizes`).
     As every size is, the pane's are its own from its first folder on: a layout the pane never set keeps the app's as they were then, not as another pane sets them after.
     **A preview view's size in Folder View Options and Tab View Options is chosen from a list or typed** (the owner, 2026-12-01: more choice than the list's steps), in a combo box as the Fonts panel's size is: the list has every fourth step of the slider (64, 96 … 512), and the size on screen where it is between two; a number typed, with or without "pt", is held to 64–512 in steps of 8, as the slider's are.
     In the popover a size typed is taken by Return, Tab or a click elsewhere (Return then doesn't press Save, and the popover's buttons take a size still being typed first), and Escape drops it with the popover; in the sheet it is kept as it is typed, as Return saves the sheet at once, and held once the field is left.
     The Icons view's size and the Compact List's width stay pop-ups: their lists have every step already.
     Replaced: a pop-up of every fourth step alone.
     Folder View Options' Size row shows the size of the layout beside it, which choosing the other layout changes to that one's; its tooltip names both, the layout shown first: "Previews Grid 160 pt (Rows 240 pt), name under", as both are kept and a change to either is told in what is saved.
-    A file saved with one size starts both layouts at it, so nothing jumps after the update; a layout's size that a file doesn't have, or has as something other than a number, is the other layout's at that density, then the default.
+    A file saved with one size starts both layouts at it, so nothing jumps after the update; a layout's size that a file doesn't have, or has as something other than a number, is the other layout's, then the default.
     Replaced: one size shared by the two layouts, a row's height in Rows and a place's side in Grid (2026-11-29).
     Grid goes in steps of 8 points.
     **In Rows, Make Bigger and Make Smaller go by the pictures a full row holds, as Photos steps its grid** (the owner, 2026-11-30, after trying the steps below: ⌘+ stopped short of the largest size now and then, and the same view stepped differently after a scroll).

@@ -12,12 +12,17 @@ public struct ContextMenuSubject: Equatable, Sendable {
     public var entries: [CommandEntry]
     /// The name of the disk a favorite or location is, when it can be ejected; nil for any other folder.
     public var ejectableDiskName: String?
+    /// The row is a place under Locations, which has the favorites' menu: one that is a favorite too has its own row
+    /// for Change Icon….
+    public var isLocation: Bool
 
     public init(
         surface: ContextMenuSurface, scope: ContextMenuScope = .selection, paths: [String] = [],
-        targetPath: String? = nil, entries: [CommandEntry] = [], ejectableDiskName: String? = nil
+        targetPath: String? = nil, entries: [CommandEntry] = [], ejectableDiskName: String? = nil,
+        isLocation: Bool = false
     ) {
         self.ejectableDiskName = ejectableDiskName
+        self.isLocation = isLocation
         self.surface = surface
         self.scope = scope
         self.paths = paths
@@ -291,6 +296,8 @@ public enum ContextMenuRules {
             hidden.formUnion(trashHiddenActions)
             return hidden
         case .favorite:
+            // Change Icon… is a favorite's row's own: not a place's under Locations, nor a folder no longer a favorite.
+            if subject.isLocation || !isFavorite(subject.targetPath ?? "", world) { hidden.insert(.changeIcon) }
             if !JSString.equals(subject.targetPath ?? "", trashPath(world)) {
                 hidden.insert(.emptyTrash)
             } else {

@@ -31,8 +31,9 @@ How to use each command is in File Trail's built-in Help, which also lists every
   - Keep parent folders pinned at the top as you scroll.
   - Show a pointer back to the current folder when it scrolls out of sight.
   - Expand a folder with a single click.
+  - Show Favorites and Locations in their own section above the tree, or at its top.
   - A click or keyboard step in the tree waits to fold or shorten anything until your pointer or keyboard leaves the tree, so rows never jump under the cursor.
-- **Favorites** above the tree, each with a custom icon of your choice, reordered by dragging.
+- **Favorites** above the tree, reordered by dragging, each with an icon of your choice from the system's symbols (right-click ▸ *Change Icon…*, found by a word for it).
 - **Locations**: Home, Macintosh HD, external disks and disk images with an Eject button, mounted servers, and the Trash.
 
 ### Jumping and history

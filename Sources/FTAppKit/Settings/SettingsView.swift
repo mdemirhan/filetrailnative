@@ -147,8 +147,6 @@ final class SettingsView: ThemedView {
     private var scrollObserver: (any NSObjectProtocol)?
     /// Where the page was scrolled to when its bounds last changed: a change that moved it is a scroll.
     private var scrollOrigin = NSPoint.zero
-    /// Places the open pop-up again as the page scrolls.
-    var onScroll: () -> Void = {}
 
     init(tab: SettingsTab, theme: Theme) {
         activeTab = tab
@@ -201,7 +199,6 @@ final class SettingsView: ThemedView {
                     self.scrollOrigin = origin
                     self.page?.shortcuts?.scrolled()
                 }
-                self.onScroll()
             }
         }
         syncItems()

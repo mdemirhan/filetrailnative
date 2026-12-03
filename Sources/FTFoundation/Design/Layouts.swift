@@ -1,25 +1,5 @@
 import Foundation
 
-/// How big the file views are: File Trail's own sizes, or Finder's (the defaults of its View Options).
-public enum Density: String, CaseIterable, Codable, Sendable {
-    case standard
-    case finder
-
-    public var isFinder: Bool { self == .finder }
-
-    /// The folder tree's density: with Finder's sizes, the system's sidebar size (`system`).
-    public func sidebarDensity(system: SidebarDensity) -> SidebarDensity { isFinder ? system : .standard }
-}
-
-/// How big the folder tree is. With Finder's sizes it follows the sidebar size of System Settings › Appearance, as
-/// Finder's sidebar does; AppKit's source lists are 24, 32 and 40 points a row there, with 11, 13 and 15 point text.
-public enum SidebarDensity: String, CaseIterable, Sendable {
-    case standard
-    case small
-    case medium
-    case large
-}
-
 /// Shell constraints and the preferences' default pane widths.
 public struct ExplorerLayout: Equatable, Sendable {
     public var treeMinWidth: Double
@@ -41,7 +21,7 @@ public struct ExplorerLayout: Equatable, Sendable {
     }
 }
 
-/// Icon view metrics. Finder's sizes keep the icons and the grid and take Finder's 12 point labels.
+/// Icon view metrics.
 public struct IconGridLayout: Equatable, Sendable {
     public var iconSize: Double
     public var iconBoxSize: Double
@@ -61,11 +41,11 @@ public struct IconGridLayout: Equatable, Sendable {
     public var clipboardBadgeSize: Double
     public var clipboardBadgeOffset: Double
 
-    static func make(density: Density) -> IconGridLayout {
+    static func make() -> IconGridLayout {
         IconGridLayout(
             iconSize: 64, iconBoxSize: 72, cellMinWidth: 104, rowHeight: 116, itemPaddingTop: 5,
             labelGap: 4, labelWidth: 102, paddingTop: DesignTokens.paneContentTop, paddingBottom: 10, paddingInline: 16,
-            labelFontSize: density.isFinder ? 12 : 13, labelLineHeight: density.isFinder ? 15 : 16,
+            labelFontSize: 13, labelLineHeight: 16,
             labelPaddingVertical: 1, labelPaddingHorizontal: 4, labelRadius: 4, clipboardBadgeSize: 18,
             clipboardBadgeOffset: -4)
     }
@@ -116,13 +96,13 @@ public struct DetailsLayout: Equatable, Sendable {
     /// Pixels of slack added to a fitted column.
     public var fitSlack: Double
 
-    static func make(density: Density) -> DetailsLayout {
+    static func make() -> DetailsLayout {
         DetailsLayout(
-            rowHeight: density.isFinder ? 24 : 28, columnGap: 12, rowPadding: 24, rowInset: 10,
-            rowRadius: 6, cellFontSize: density.isFinder ? 13 : 14,
+            rowHeight: 28, columnGap: 12, rowPadding: 24, rowInset: 10,
+            rowRadius: 6, cellFontSize: 14,
             headerHeight: 28, headerFontSize: 11, sortChevronWidth: 9, sortChevronHeight: 6,
             separatorWidth: 1, separatorHeight: 14, separatorHitWidth: 12, columnKeyboardStep: 12,
-            iconSize: density.isFinder ? 16 : 18,
+            iconSize: 18,
             nameIconGap: 8, rowPaddingInline: 12, headerButtonGap: 6, sortChevronTrailingMargin: 6,
             headerBorderWidth: 1, separatorHitOverhang: 6, sizeBarInsetVertical: 3,
             sizeBarOverhang: 4, sizeBarMinWidth: 2, sizeBarAlpha: 0.2, sizeBarSelectedAlpha: 0.28, fitSlack: 2)
@@ -185,11 +165,11 @@ public struct FlowListLayout: Equatable, Sendable {
     /// One horizontal page step: exactly one rendered column.
     public var columnStep: Double { itemWidth + columnGap }
 
-    static func make(density: Density) -> FlowListLayout {
+    static func make() -> FlowListLayout {
         FlowListLayout(
-            rowHeight: density.isFinder ? 24 : 28, rowGap: 0, itemWidth: density.isFinder ? 252 : 292,
+            rowHeight: 28, rowGap: 0, itemWidth: 292,
             columnGap: 18, paddingTop: DesignTokens.paneContentTop, paddingBottom: 4, paddingInline: 10,
-            fontSize: density.isFinder ? 13 : 14, iconSize: density.isFinder ? 16 : 18, iconGap: 8)
+            fontSize: 14, iconSize: 18, iconGap: 8)
     }
 }
 
@@ -270,9 +250,7 @@ public struct SidebarInsets: Equatable, Sendable {
     }
 }
 
-/// Sidebar metrics: every length of the sidebar for a density, in points. The
-/// small, medium and large sizes are AppKit's source list rows and text; fonts, radii and durations come from
-/// `DesignTokens`.
+/// Sidebar metrics: every length of the sidebar, in points; fonts, radii and durations come from `DesignTokens`.
 public struct SidebarLayout: Equatable, Sendable {
     /// The sidebar's parts start this far down, under the window's toolbar band and its traffic lights (the band is
     /// the system toolbar's, over the sidebar; the sidebar draws nothing there).
@@ -282,33 +260,32 @@ public struct SidebarLayout: Equatable, Sendable {
 
     // MARK: Rows
 
-    public let rowHeight: Double
+    public let rowHeight = 26.0
     /// The row's inset from the sidebar's sides.
     public let rowMarginX = 10.0
     /// The row's padding; the left one grows by `indent` per level.
     public let rowPaddingLeft = 8.0
     public let rowPaddingRight = 8.0
-    public let indent: Double
+    public let indent = 14.0
     /// The gap between the disclosure button, the label and the eject button.
     public let rowGap = 6.0
-    public let rowRadius: Double
+    public let rowRadius = DesignTokens.radii.control
 
     // MARK: Inside the row
 
     /// The disclosure button's box.
-    public let chevronBox: Double
+    public let chevronBox = 14.0
     /// The chevron's size and stroke (it overflows its 14 pt box).
     public let chevronIcon = 16.0
     public let chevronStroke = 1.8
     /// The label: the icon, then the text.
-    public let iconSize: Double
-    /// A favorite's or location's symbol, centered over the icon's box. A source list's symbols are the size of its
-    /// text.
-    public let symbolPointSize: Double
-    public let labelGap: Double
-    public let labelFontSize: Double
-    public let headingFontSize: Double
-    public let badgeFontSize: Double
+    public let iconSize = 16.0
+    /// A favorite's or location's symbol, centered over the icon's box.
+    public let symbolPointSize = 16.0
+    public let labelGap = 6.0
+    public let labelFontSize = DesignTokens.typeScale.name
+    public let headingFontSize = DesignTokens.typeScale.small
+    public let badgeFontSize = DesignTokens.typeScale.mini
     public let badgePaddingX = 6.0
     public let badgePaddingY = 1.0
     public let ejectBox = 20.0
@@ -323,10 +300,10 @@ public struct SidebarLayout: Equatable, Sendable {
 
     // MARK: Lists
 
-    /// A tree list's padding: 6 on top and 16 below, and 4 and 12 for the small size.
-    public let treeListPaddingTop: Double
-    public let treeListPaddingBottom: Double
-    /// The Folders tree of the separate layout keeps 6 pt on top in every density.
+    /// A tree list's padding: 6 on top and 16 below.
+    public let treeListPaddingTop = 6.0
+    public let treeListPaddingBottom = 16.0
+    /// The Folders tree of the separate layout keeps 6 pt on top.
     public let foldersTreePaddingTop = 6.0
 
     // MARK: The "Folders" label
@@ -335,28 +312,7 @@ public struct SidebarLayout: Equatable, Sendable {
     /// The folders tree fades in from clear over this many points at its top.
     public let treeFadeHeight = 6.0
 
-    public init(density: SidebarDensity) {
-        let size: (row: Double, indent: Double, chevron: Double, icon: Double, gap: Double, font: Double)
-        switch density {
-        case .standard: size = (26, 14, 14, 16, 6, DesignTokens.typeScale.name)
-        case .small: size = (24, 12, 12, 14, 4, 11)
-        case .medium: size = (32, 14, 14, 16, 6, 13)
-        case .large: size = (40, 16, 16, 20, 8, 15)
-        }
-        let small = density == .small
-        rowHeight = size.row
-        indent = size.indent
-        rowRadius = DesignTokens.radii.control
-        chevronBox = size.chevron
-        iconSize = size.icon
-        symbolPointSize = density == .standard ? size.icon : size.font
-        labelGap = size.gap
-        labelFontSize = size.font
-        headingFontSize = DesignTokens.typeScale.small
-        badgeFontSize = DesignTokens.typeScale.mini
-        treeListPaddingTop = small ? 4 : 6
-        treeListPaddingBottom = small ? 12 : 16
-    }
+    public init() {}
 
     /// The left edge of a row's content: `8 + depth * indent` from the row's left edge.
     public func contentLeading(depth: Int) -> Double { rowPaddingLeft + Double(depth) * indent }

@@ -79,7 +79,7 @@ extension MainWindowController {
         let columnWidth = workspace.paneColumnWidth
         let draft = TabViewDraft(tab: tab, columnWidth: columnWidth, editing: editing, name: label)
         let sheet = TabViewOptionsSheet(
-            draft: draft, saved: tabViews, density: preferences.density, subtitle: label,
+            draft: draft, saved: tabViews, subtitle: label,
             startsOn: showsTwoPanes && activePaneIndex == 1 ? .right : .left,
             load: { view in TabViewDraft(tab: tab, columnWidth: columnWidth, editing: view) })
         let scrim = DialogScrim(panel: sheet, placement: .sheet)

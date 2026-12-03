@@ -124,7 +124,7 @@ extension ExplorerWindowlessTests {
             // Folder View Options has the row, between View and Sort By.
             #expect(FolderViewPopover.settings(for: .details).prefix(3) == [.view, .groupBy, .sort])
             #expect(
-                FolderViewText.value(.groupBy, of: FolderViewKeeps(groupBy: .size), mode: .details, density: .standard)
+                FolderViewText.value(.groupBy, of: FolderViewKeeps(groupBy: .size), mode: .details)
                     == "Size")
         }
 
@@ -189,7 +189,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.groupTitles == ["2020", "Yesterday", "Today"])
             #expect(pane.folderView?.shown.groupReversed == true && !pane.groupReversed)
             #expect(
-                FolderViewText.value(.groupBy, of: pane.shownKeeps, mode: .details, density: .standard)
+                FolderViewText.value(.groupBy, of: pane.shownKeeps, mode: .details)
                     == "Date Modified, reversed")
             // From Folder View Options's direction pop-up, back in order.
             pane.setFolderViewValue(.groupBy) { $0.groupReversed = nil }

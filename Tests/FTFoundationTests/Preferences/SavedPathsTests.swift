@@ -79,7 +79,9 @@ struct SavedPathsTests {
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
             return String(decoding: try encoder.encode(value), as: UTF8.self)
         }
-        #expect(try json(FavoritePreference(path: "/a/b", icon: .star)) == #"{"icon":"star","path":"/a/b"}"#)
+        #expect(
+            try json(FavoritePreference(path: "/a/b", icon: .star)) == #"{"icon":"star","path":"/a/b","symbol":"star"}"#
+        )
         #expect(
             try json(VisitedFolder(path: "/a/b", visits: [])) == #"{"path":"/a/b","visits":[]}"#)
         #expect(

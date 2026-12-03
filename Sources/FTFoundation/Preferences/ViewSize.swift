@@ -16,27 +16,26 @@ public struct ViewSize: Equatable, Sendable {
         self.defaultValue = defaultValue
     }
 
-    /// The size of a view at a density; nil for the List. `previewSizes` are those of the preview view on screen,
-    /// each having its own; nil is that view's default.
-    public static func of(
-        _ mode: ExplorerViewMode, density: Density, iconSizes: DensitySizes, compactListWidths: DensitySizes,
-        previewSizes: DensitySizes? = nil
-    ) -> ViewSize? {
+    /// The size of a view; nil for the List. `previewSize` is that of the preview view on screen, each having its own;
+    /// nil is that view's default.
+    public static func of(_ mode: ExplorerViewMode, iconSize: Int, compactListWidth: Int, previewSize: Int? = nil)
+        -> ViewSize?
+    {
         switch mode {
         case .previewGrid, .previewRows:
-            let defaults = DensitySizes.previewSizeDefaults(mode.previewsLayout ?? .grid)
+            let defaultValue = AppPreferenceLimits.previewSizeDefault(mode.previewsLayout ?? .grid)
             return ViewSize(
-                value: (previewSizes ?? defaults)[density], range: AppPreferenceLimits.previewSizeRange,
-                step: AppPreferenceLimits.previewSizeStep, defaultValue: defaults[density])
+                value: previewSize ?? defaultValue, range: AppPreferenceLimits.previewSizeRange,
+                step: AppPreferenceLimits.previewSizeStep, defaultValue: defaultValue)
         case .icons:
             return ViewSize(
-                value: iconSizes[density], range: AppPreferenceLimits.iconSizeRange,
-                step: AppPreferenceLimits.iconSizeStep, defaultValue: DensitySizes.iconDefaults[density])
+                value: iconSize, range: AppPreferenceLimits.iconSizeRange, step: AppPreferenceLimits.iconSizeStep,
+                defaultValue: AppPreferenceLimits.iconSizeDefault)
         case .list:
             return ViewSize(
-                value: compactListWidths[density], range: AppPreferenceLimits.compactListWidthRange,
+                value: compactListWidth, range: AppPreferenceLimits.compactListWidthRange,
                 step: AppPreferenceLimits.compactListWidthStep,
-                defaultValue: DensitySizes.compactListDefaults[density])
+                defaultValue: AppPreferenceLimits.compactListWidthDefault)
         case .details:
             return nil
         }

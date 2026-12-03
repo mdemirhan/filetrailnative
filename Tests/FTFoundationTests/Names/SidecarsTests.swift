@@ -149,7 +149,8 @@ struct SidecarsTests {
     // is both views'.
     @Test func aFoldersViewKeepsEachPreviewViewsSidecars() throws {
         var size = FolderViewSizes(
-            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .defaults)
+            iconSize: AppPreferenceLimits.iconSizeDefault,
+            compactListWidth: AppPreferenceLimits.compactListWidthDefault, previewSizes: .defaults)
         #expect(size.previewSidecars == .defaults)
         let plain = try JSONEncoder().encode(size)
         #expect(!String(decoding: plain, as: UTF8.self).contains("previewSidecars"))
@@ -170,7 +171,8 @@ struct SidecarsTests {
     // place for that view alone. An earlier file's one Previews choice is both views'.
     @Test func aTabViewKeepsEachPreviewViewsSidecarsWithItsSize() throws {
         var sizes = FolderViewSizes(
-            iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .defaults)
+            iconSize: AppPreferenceLimits.iconSizeDefault,
+            compactListWidth: AppPreferenceLimits.compactListWidthDefault, previewSizes: .defaults)
         sizes.previewSidecars.grid = .fold
         #expect(ViewSizesKeeps(sizes, only: [.previewGrid]).previewGrid?.sidecars == .fold)
         #expect(ViewSizesKeeps(sizes, only: [.previewGrid]).previewRows == nil)
@@ -179,7 +181,9 @@ struct SidecarsTests {
         var shown = sizes
         shown.previewSidecars = .defaults
         #expect(keeps.applied(to: shown).previewSidecars == PreviewSidecars(grid: .fold, rows: .files))
-        #expect(ViewSizesKeeps(iconSizes: .iconDefaults).applied(to: shown).previewSidecars == .defaults)
+        #expect(
+            ViewSizesKeeps(iconSize: AppPreferenceLimits.iconSizeDefault).applied(to: shown).previewSidecars
+                == .defaults)
         let written = try JSONEncoder().encode(keeps)
         #expect(try JSONDecoder().decode(ViewSizesKeeps.self, from: written) == keeps)
         let iconsOnly = try JSONEncoder().encode(ViewSizesKeeps(sizes, only: [.icons]))

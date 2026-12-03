@@ -67,6 +67,8 @@ extension CommandIcon {
         // Paste as File has the page with a plus.
         case .newFile: "square.and.pencil"
         case .favorite: "star"
+        // The picker's grid of symbols.
+        case .changeIcon: "square.grid.3x3"
         case .tags: "tag"
         case .trash, .emptyTrash: "trash"
         case .deleteImmediately: "trash.slash"

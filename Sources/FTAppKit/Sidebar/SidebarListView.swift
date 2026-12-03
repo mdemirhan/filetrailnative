@@ -343,7 +343,7 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         }
     }
 
-    func updateFade(height: Double = SidebarLayout(density: .standard).treeFadeHeight) {
+    func updateFade(height: Double = DesignTokens.sidebar.treeFadeHeight) {
         guard bounds.height > 0 else { return }
         fade.locations = [0, NSNumber(value: min(1, height / bounds.height))]
         fade.frame = bounds
@@ -540,7 +540,7 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         case .spacer(_, let height):
             return height
         case .item(let state):
-            let layout = SidebarLayout(density: state.density)
+            let layout = DesignTokens.sidebar
             return layout.rowHeight
                 + SidebarItemCell.noteHeight(state, width: max(1, Double(bounds.width - scroll.gutter)))
         }
@@ -562,10 +562,7 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
 
     /// The height of a folder's row, without notes under it.
     var itemRowHeight: Double? {
-        for item in items {
-            if case .item(let state) = item.row { return SidebarLayout(density: state.density).rowHeight }
-        }
-        return nil
+        items.contains { if case .item = $0.row { true } else { false } } ? DesignTokens.sidebar.rowHeight : nil
     }
 
     /// Scrolls to `top`, in the list's bounds, smoothly when asked.
@@ -719,7 +716,7 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             let path = state.item.path
         else { return nil }
         let rect = outline.rect(ofRow: index)
-        return (path, point.y < rect.minY + SidebarLayout(density: state.density).rowHeight / 2 ? .before : .after)
+        return (path, point.y < rect.minY + DesignTokens.sidebar.rowHeight / 2 ? .before : .after)
     }
 
     /// Centered on the gap the row's state names, and kept inside the list at its first and last rows.
@@ -732,7 +729,7 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             dropLine.isHidden = true
             return
         }
-        let layout = SidebarLayout(density: target.state.density)
+        let layout = DesignTokens.sidebar
         let rect = outline.rect(ofRow: target.index)
         let height = layout.dropLineHeight
         let gap = position == .before ? rect.minY : rect.minY + layout.rowHeight

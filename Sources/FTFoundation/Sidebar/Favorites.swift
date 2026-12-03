@@ -111,6 +111,17 @@ public enum Favorites {
         return favorites + [create(path: path, homePath: homePath)]
     }
 
+    /// Change Icon…: the favorite at `path` with `icon`. Nil when no favorite is at `path`, or it has that icon.
+    public static func changingIcon(of path: String, to icon: FavoriteIconID, in favorites: [FavoritePreference])
+        -> [FavoritePreference]?
+    {
+        guard let index = favorites.firstIndex(where: { JSString.equals($0.path, path) }), favorites[index].icon != icon
+        else { return nil }
+        var next = favorites
+        next[index].icon = icon
+        return next
+    }
+
     /// Remove from Favorites: that path only (a Trash favorite too).
     public static func removing(_ path: String, from favorites: [FavoritePreference]) -> [FavoritePreference]? {
         let next = favorites.filter { !JSString.equals($0.path, path) }

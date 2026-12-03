@@ -17,9 +17,9 @@ const views: Record<View, { viewMode: string; label: string }> = {
 
 /** The smallest sizes, where a screen holds the most items. */
 const smallest = {
-  iconSizes: { standard: 32, finder: 32 },
-  compactListWidths: { standard: 160, finder: 160 },
-  previewPointSizes: { standard: 64, finder: 64 },
+  iconSize: 32,
+  compactListWidth: 160,
+  previewPointSizes: { grid: 64, rows: 64 },
   detailColumns: {
     modified: true, size: true, kind: true, created: true, added: true, lastOpened: false, permissions: false,
     tags: false,

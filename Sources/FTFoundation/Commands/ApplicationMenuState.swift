@@ -56,6 +56,8 @@ public struct ApplicationMenuState: Equatable, Sendable {
     public var folderTree = FolderTreeOptions.defaults
     /// The folder tree's Expand Folders with a Single Click.
     public var treeSingleClickExpand = false
+    /// Favorites and Locations in a list of their own above the tree.
+    public var treeFavoritesApart = false
 
     public init(
         disabledCommands: [AppCommand] = [], viewMode: ExplorerViewMode = .list,
@@ -110,7 +112,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
         shownSearchColumns: Set<OptionalSearchColumnKey>? = nil,
         clipboardCutCount: Int = 0, clipboardCopiedCount: Int = 0, fileShown: Bool = false,
         fileShowsText: Bool = false, sidecarMode: SidecarMode = .files, folderTree: FolderTreeOptions = .defaults,
-        treeSingleClickExpand: Bool = false, canRun: (AppCommand) -> Bool
+        treeSingleClickExpand: Bool = false, treeFavoritesApart: Bool = false, canRun: (AppCommand) -> Bool
     ) -> ApplicationMenuState {
         // A text field's Undo and Redo are always there, even in a dialog or while a file operation runs: they only
         // change its text.
@@ -135,6 +137,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
         state.fileShowsText = fileShowsText
         state.folderTree = folderTree
         state.treeSingleClickExpand = treeSingleClickExpand
+        state.treeFavoritesApart = treeFavoritesApart
         state.sidecarMode = sidecarMode
         return state
     }
@@ -307,8 +310,10 @@ public enum ApplicationMenu {
             case .toggleInfoPanel: state.infoPanelOpen
             case .toggleInfoRow: state.infoRowOpen
             case .toggleTreeFolding, .toggleTreeShortening, .toggleTreePinnedParents,
-                .toggleTreeBackButton, .toggleTreeSingleClickExpand:
-                FolderTreeOption(command: type)?.isOn(in: state.folderTree, singleClick: state.treeSingleClickExpand)
+                .toggleTreeBackButton, .toggleTreeSingleClickExpand, .toggleTreeFavoritesApart:
+                FolderTreeOption(command: type)?.isOn(
+                    in: state.folderTree, singleClick: state.treeSingleClickExpand,
+                    favoritesApart: state.treeFavoritesApart)
             case .toggleTwoPanes: state.twoPanesShown
             case .rememberFolderView: state.folderViewRemembered
             case .showModifiedColumn, .showSizeColumn, .showKindColumn, .showCategoryColumn, .showCreatedColumn,

@@ -216,26 +216,26 @@ extension ExplorerWindowlessTests {
             await go(tab, harness, "Alpha")
             pane.setFolderViewKeeps(.size, true)
             pane.setFolderViewKeeps(.columns, true)
-            pane.content.onIconSizeChanged?(.standard, 96)
-            pane.content.onCompactListWidthChanged?(.standard, 400)
+            pane.content.onIconSizeChanged?(96)
+            pane.content.onCompactListWidthChanged?(400)
             var widths = Dictionary(uniqueKeysWithValues: DetailColumn.allCases.map { ($0, 150.0) })
             widths[.name] = 333
             pane.content.onColumnWidthsChanged?(widths)
             #expect(Set(pane.shownFolderView?.unsaved ?? []) == [.size, .columns])
             // The app's and the pane's are as they were.
-            #expect(tab.preferences.iconSizes[.standard] != 96)
+            #expect(tab.preferences.iconSize != 96)
             #expect(tab.preferences.detailColumnWidths[.name] != 333)
             tab.perform(.updateFolderView)
 
             let saved = try #require(pane.folderViews.views.own(real(harness, "Alpha")))
-            #expect(saved.keeps.size?.iconSizes[.standard] == 96)
-            #expect(saved.keeps.size?.compactListWidths[.standard] == 400)
+            #expect(saved.keeps.size?.iconSize == 96)
+            #expect(saved.keeps.size?.compactListWidth == 400)
             #expect(saved.keeps.columns?.widths[.name] == 333)
             await go(tab, harness, "Beta")
-            #expect(pane.shownPreferences(tab.preferences).iconSizes[.standard] != 96)
+            #expect(pane.shownPreferences(tab.preferences).iconSize != 96)
             await go(tab, harness, "Alpha")
             let shown = pane.shownPreferences(tab.preferences)
-            #expect(shown.iconSizes[.standard] == 96 && shown.compactListWidths[.standard] == 400)
+            #expect(shown.iconSize == 96 && shown.compactListWidth == 400)
             #expect(shown.detailColumnWidths[.name] == 333)
         }
 
@@ -515,26 +515,26 @@ extension ExplorerWindowlessTests {
         @Test func aSizeSetAgainElsewhereSinceThePaneSetItIsNotPutBack() {
             var changes = SharedSettingChanges()
             var before = AppPreferences.defaults()
-            before.iconSizes[.standard] = 64
+            before.iconSize = 64
             var after = before
-            after.iconSizes[.standard] = 96
+            after.iconSize = 96
             after.detailColumns.permissions = true
             changes.note(from: before, to: after)
             // Still as the pane left them: both go back.
-            #expect(changes.sizesPutBack(in: after).iconSizes[.standard] == 64)
+            #expect(changes.sizesPutBack(in: after).iconSize == 64)
             #expect(!changes.columnsPutBack(in: after).detailColumns.permissions)
             // Set again elsewhere, and another column shown there: neither is the pane's to undo.
             var elsewhere = after
-            elsewhere.iconSizes[.standard] = 112
+            elsewhere.iconSize = 112
             elsewhere.detailColumns.added = true
-            #expect(changes.sizesPutBack(in: elsewhere).iconSizes[.standard] == 112)
+            #expect(changes.sizesPutBack(in: elsewhere).iconSize == 112)
             let columns = changes.columnsPutBack(in: elsewhere).detailColumns
             #expect(columns.added && !columns.permissions)
             // Heard of while it was set elsewhere, the size is forgotten, and stays when it is later set as the pane
             // had left it; the column nobody else touched still goes back.
             var heard = changes
             heard.forgetWhatChangedElsewhere(now: elsewhere)
-            #expect(heard.sizesPutBack(in: after).iconSizes[.standard] == 96)
+            #expect(heard.sizesPutBack(in: after).iconSize == 96)
             #expect(!heard.columnsPutBack(in: after).detailColumns.permissions)
             // Changed back by hand, it is no change of the pane's any more.
             changes.note(from: after, to: before)
@@ -1132,21 +1132,21 @@ extension ExplorerWindowlessTests {
             #expect(try box().itemObjectValue(at: 0) as? String == "64 pt")
             try box().stringValue = "250"
             try box().take()
-            #expect(pane.shownKeeps.size?.previewSizes.grid.standard == 248)
-            #expect(pane.shownKeeps.size?.previewSizes.rows.standard == 192)
+            #expect(pane.shownKeeps.size?.previewSizes.grid == 248)
+            #expect(pane.shownKeeps.size?.previewSizes.rows == 192)
             #expect(pane.shownFolderView?.unsaved.contains(.size) == true)
             popover.refresh()
             // The size between two of the list's is among them.
             #expect(try box().stringValue == "248 pt" && box().numberOfItems == 16)
             try box().stringValue = "big"
             try box().take()
-            #expect(try box().stringValue == "248 pt" && pane.shownKeeps.size?.previewSizes.grid.standard == 248)
+            #expect(try box().stringValue == "248 pt" && pane.shownKeeps.size?.previewSizes.grid == 248)
             try box().stringValue = "9000 pt"
             try box().revert()
-            #expect(try box().stringValue == "248 pt" && pane.shownKeeps.size?.previewSizes.grid.standard == 248)
+            #expect(try box().stringValue == "248 pt" && pane.shownKeeps.size?.previewSizes.grid == 248)
             let chosen = try box()
             SheetInput.chooseInSizeList(chosen.indexOfItem(withObjectValue: "320 pt"), of: chosen)
-            #expect(await waitUntil { pane.shownKeeps.size?.previewSizes.grid.standard == 320 })
+            #expect(await waitUntil { pane.shownKeeps.size?.previewSizes.grid == 320 })
             // Preview Rows' size is its own.
             tab.perform(.viewAsPreviewRows)
             popover.refresh()
@@ -1156,27 +1156,28 @@ extension ExplorerWindowlessTests {
 
         @Test func aChangedSizeSaysWhichOfItsSizesIsSaved() {
             let saved = FolderViewSizes(
-                iconSizes: .iconDefaults, compactListWidths: .compactListDefaults, previewSizes: .defaults)
+                iconSize: AppPreferenceLimits.iconSizeDefault,
+                compactListWidth: AppPreferenceLimits.compactListWidthDefault, previewSizes: .defaults)
             var shown = saved
-            shown.previewSizes.rows.standard = 320
+            shown.previewSizes.rows = 320
             var view = FolderViewOnScreen(
                 FolderViewUse(view: FolderView(path: "/a", keeps: FolderViewKeeps(size: saved)), own: true))
             view.shown.size = shown
             // In Icons, the icon size is the same: Preview Rows' size is what changed.
-            let text = FolderViewText.saved(.size, of: view, mode: .icons, density: .standard)
+            let text = FolderViewText.saved(.size, of: view, mode: .icons)
             #expect(text == "Saved: Preview Rows 192 pt, no captions")
             #expect(
-                FolderViewText.value(.size, of: view.shown, mode: .previewRows, density: .standard)
+                FolderViewText.value(.size, of: view.shown, mode: .previewRows)
                     == "Icon size 64 pt, Column width 292 pt, Preview Grid 160 pt, name under, "
                     + "Preview Rows 320 pt, no captions")
             // Only the background changed: the note names it, the view's own.
             view.shown.size = saved
             view.shown.size?.previewLooks.grid.background = .black
             #expect(
-                FolderViewText.saved(.size, of: view, mode: .previewGrid, density: .standard)
+                FolderViewText.saved(.size, of: view, mode: .previewGrid)
                     == "Saved: Preview Grid 160 pt, name under")
             #expect(
-                FolderViewText.value(.size, of: view.shown, mode: .previewGrid, density: .standard)
+                FolderViewText.value(.size, of: view.shown, mode: .previewGrid)
                     .contains("Preview Grid 160 pt, name under, on black, Preview Rows"))
         }
 
@@ -1264,10 +1265,10 @@ extension ExplorerWindowlessTests {
             let views = pane.folderViews.views
             let alpha = try #require(views.own(real(harness, "Alpha"))?.keeps)
             #expect(alpha.columns?.widths.name == 1000 && alpha.columns?.widths.size == 60)
-            #expect(alpha.size?.iconSizes.standard == 40 && alpha.size?.compactListWidths.standard == 600)
+            #expect(alpha.size?.iconSize == 40 && alpha.size?.compactListWidth == 600)
             let beta = try #require(views.own(real(harness, "Beta"))?.keeps)
             #expect(beta.columns?.widths.name == 140)
-            #expect(beta.size?.iconSizes.standard == 128 && beta.size?.compactListWidths.standard == 200)
+            #expect(beta.size?.iconSize == 128 && beta.size?.compactListWidth == 200)
             #expect(try FolderViews.read(Data(views.serialize().utf8)) == views)
             await harness.close()
         }

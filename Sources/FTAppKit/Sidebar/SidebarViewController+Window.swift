@@ -171,14 +171,17 @@ extension SidebarViewController {
     /// One of the tree's options turned on or off (View ▸ Folder Tree, the options bar): the app's, so every window
     /// takes it.
     func toggleOption(_ option: FolderTreeOption) {
-        let singleClick = preferences().singleClickExpandTreeItems
+        let before = preferences()
+        var next = before
+        option.set(!option.isOn(in: before), in: &next)
+        // Only the preference the option is: the others are no change for the other tabs.
         updatePreferences { preferences in
-            if option == .singleClickExpands {
-                preferences.singleClickExpandTreeItems = !singleClick
-            } else {
-                var options = preferences.folderTree
-                option.set(!option.isOn(in: options, singleClick: singleClick), in: &options)
-                preferences.folderTree = options
+            if next.folderTree != before.folderTree { preferences.folderTree = next.folderTree }
+            if next.singleClickExpandTreeItems != before.singleClickExpandTreeItems {
+                preferences.singleClickExpandTreeItems = next.singleClickExpandTreeItems
+            }
+            if next.favoritesPlacement != before.favoritesPlacement {
+                preferences.favoritesPlacement = next.favoritesPlacement
             }
         }
         applyPreferences()
@@ -212,6 +215,36 @@ extension SidebarViewController {
 
     func isFavorite(_ path: String) -> Bool {
         Favorites.contains(model.favorites, path: path)
+    }
+
+    /// Change Icon…: the icon picker beside the favorite's row. What is chosen is the favorite's icon in every window.
+    func changeIcon(ofFavorite path: String) {
+        guard let favorite = model.favorites.first(where: { JSString.equals($0.path, path) }) else { return }
+        let name = FavoriteLabel.label(for: path, homePath: model.homePath, startupDiskName: model.startupDiskName())
+        let popover = FavoriteIconPopover(name: name, current: favorite.icon) { [weak self] icon in
+            self?.setIcon(icon, ofFavorite: path)
+        }
+        if let place = favoriteRowPlace(path) { popover.show(relativeTo: place.rect, of: place.view) }
+        shownIconPopover?(popover)
+    }
+
+    /// The favorite at `path` takes `icon`; nothing is saved when it has it already, or is no longer a favorite.
+    func setIcon(_ icon: FavoriteIconID, ofFavorite path: String) {
+        guard let next = Favorites.changingIcon(of: path, to: icon, in: model.favorites) else { return }
+        model.favorites = next
+        updatePreferences { $0.favorites = next }
+        refresh()
+    }
+
+    /// Where the favorite's row is in view, in the list that shows it: the tree, or Favorites in their own section.
+    func favoriteRowPlace(_ path: String) -> (rect: NSRect, view: NSView)? {
+        for list in [sections, tree] {
+            guard let index = list.index(ofItem: .favorite(path)) else { continue }
+            let visible = list.outline.visibleRect
+            let rect = list.frame(ofRow: index)
+            return rect.intersects(visible) ? (rect.intersection(visible), list.outline) : nil
+        }
+        return nil
     }
 
     /// `revealFavoriteInTree`: the menu's Reveal in Tree, and taking a favorite out from its own menu.

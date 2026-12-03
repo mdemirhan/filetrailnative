@@ -183,10 +183,10 @@ final class DetailsBarView: NSView {
     let sizeCell = SizeCellView()
     private var labels: [DetailColumn: RowTextLabel] = [:]
 
-    private(set) var layoutMetrics = DesignTokens.details(density: .standard)
+    private(set) var layoutMetrics = DesignTokens.details
     private var columnSet = DetailsColumnSet(columns: [.name], widths: [:])
     private var colors = RowColors.make(
-        theme: AppearanceModel.shared.theme, layout: DesignTokens.details(density: .standard), selected: false,
+        theme: AppearanceModel.shared.theme, layout: DesignTokens.details, selected: false,
         odd: false, paneFocused: false, windowActive: true)
     private weak var host: (any ContentPaneHost)?
     private(set) var entry: DirectoryEntry?

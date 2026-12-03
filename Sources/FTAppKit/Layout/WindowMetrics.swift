@@ -1,16 +1,11 @@
 import AppKit
 import FTFoundation
 
-/// The one place the UI builds its `Metrics`: every view of the explorer window takes its sizes from here, so a
-/// change to how metrics are made (density) is one line.
+/// The one place the UI builds its `Metrics`: every view of the explorer window takes its sizes from here.
 @MainActor
 enum WindowMetrics {
-    /// The metrics for a density, at 100% sizes (there is no UI zoom).
-    static func metrics(density: Density = .standard) -> Metrics {
-        Metrics(density: density)
-    }
-
-    static let standard = metrics()
+    /// The metrics at 100% sizes (there is no UI zoom).
+    static let standard = Metrics()
 }
 
 /// The theme's and the accent's colors for a view, as drawn in its appearance, with the accent the preferences chose.

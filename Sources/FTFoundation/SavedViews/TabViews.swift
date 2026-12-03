@@ -32,8 +32,8 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
     public var columns: SearchColumnVisibility
     public var columnOrder: [OptionalSearchColumnKey]
     public var columnWidths: SearchColumnWidths
-    public var iconSizes: DensitySizes
-    public var compactListWidths: DensitySizes
+    public var iconSize: Int
+    public var compactListWidth: Int
     /// The Previews view's sizes, Grid's and Rows'.
     public var previewSizes: PreviewSizes
     public var previewLooks: PreviewLooks
@@ -50,8 +50,8 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
         columns = preferences.searchColumns
         columnOrder = preferences.searchColumnOrder
         columnWidths = preferences.searchColumnWidths
-        iconSizes = preferences.searchIconSizes
-        compactListWidths = preferences.searchCompactListWidths
+        iconSize = preferences.searchIconSize
+        compactListWidth = preferences.searchCompactListWidth
         previewSizes = preferences.searchPreviewSizes
         previewLooks = preferences.searchPreviewLooks
     }
@@ -82,8 +82,8 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
         next.searchColumns = columns
         next.searchColumnOrder = columnOrder
         next.searchColumnWidths = columnWidths
-        next.searchIconSizes = iconSizes
-        next.searchCompactListWidths = compactListWidths
+        next.searchIconSize = iconSize
+        next.searchCompactListWidth = compactListWidth
         next.searchPreviewSizes = previewSizes
         next.searchPreviewLooks = previewLooks
         return next

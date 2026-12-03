@@ -7,9 +7,8 @@ import FTFoundation
 /// The Icon view: large icons that read left to right and scroll down, in columns that share the pane's width. Files show
 /// the Quick Look preview of their content where there is one.
 class IconViewController: ItemGridPane {
-    private(set) var density = Density.standard
-    private(set) var layout = DesignTokens.iconGrid(density: .standard)
-    private(set) var style = IconItemStyle.make(density: .standard)
+    private(set) var layout = DesignTokens.iconGrid
+    let style = IconItemStyle.standard
     /// Where the items on screen were, while the Info panel opens or closes the pane's width changes in one step.
     private var placesBefore: [DiskPath: NSPoint]?
 
@@ -204,31 +203,17 @@ class IconViewController: ItemGridPane {
         collection.wantsLayer = true
     }
 
-    /// Another grid for the items: the Previews view fits its own to the pane.
-    func setGrid(density: Density, layout: IconGridLayout) {
-        let changed =
-            layout.labelFontSize != self.layout.labelFontSize
-            || layout.labelTextWidth != self.layout.labelTextWidth
-        self.density = density
-        self.layout = layout
-        style = IconItemStyle.make(density: density)
-        if changed { fitNamesAhead() }
-    }
-
-    /// The density's grid, at the icon size saved for it.
+    /// The grid at the icon size saved.
     override func metricsChanged() -> Bool {
-        let next = host?.columnState.density ?? .standard
-        let size = Double(host?.columnState.iconSizes[next] ?? DensitySizes.iconDefaults[next])
-        guard next != density || size != layout.iconSize else { return false }
-        density = next
-        layout = DesignTokens.iconGrid(density: next).sized(iconSize: size)
-        style = IconItemStyle.make(density: next)
+        let size = Double(host?.columnState.iconSize ?? AppPreferenceLimits.iconSizeDefault)
+        guard size != layout.iconSize else { return false }
+        layout = DesignTokens.iconGrid.sized(iconSize: size)
         collection.collectionViewLayout?.invalidateLayout()
         fitNamesAhead()
         return true
     }
 
-    /// A new icon size or density keeps the item at the top left of the view where it is on screen: the rows before
+    /// A new icon size keeps the item at the top left of the view where it is on screen: the rows before
     /// it grow or shrink, and its own row may hold more or fewer items.
     override func scrollAnchor() -> (() -> Void)? {
         guard !entries.isEmpty else { return nil }
@@ -426,7 +411,7 @@ class IconViewController: ItemGridPane {
 
     // MARK: Rename
 
-    /// The rename field over an icon: the label's width, 20 tall (19 with Finder's sizes), under the tile.
+    /// The rename field over an icon: the label's width, 20 tall, under the tile.
     override func renameFrame(at index: Int) -> NSRect {
         let item = itemFrame(at: index, viewport: viewport)
         let label = layout.labelFrame(textWidth: layout.labelWidth, lines: 1)

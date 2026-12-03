@@ -108,7 +108,7 @@ struct ContentSelectionGoldenTests {
     /// The icon layout the golden recorded: ours, compared token by token, or its compact grid, which File Trail no
     /// longer has and is taken as recorded.
     private static func iconLayout(_ recorded: [String: Double]) -> IconGridLayout {
-        var layout = DesignTokens.iconGrid(density: .standard)
+        var layout = DesignTokens.iconGrid
         if recorded["rowHeight"] != layout.rowHeight {
             layout.iconSize = recorded["iconSize"] ?? layout.iconSize
             layout.cellMinWidth = recorded["cellMinWidth"] ?? layout.cellMinWidth

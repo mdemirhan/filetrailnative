@@ -699,7 +699,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         }
         var right = drawn.maxX - inset
         if !clipboardBadge.isHidden {
-            let size = CGFloat(DesignTokens.iconGrid(density: .standard).clipboardBadgeSize)
+            let size = CGFloat(DesignTokens.iconGrid.clipboardBadgeSize)
             clipboardBadge.frame = NSRect(x: right - size, y: drawn.minY + inset, width: size, height: size)
             right -= size + 4
         }

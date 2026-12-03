@@ -391,6 +391,23 @@ struct ContextMenuRulesTests {
                 && !inTrash.contains(.emptyTrash))
     }
 
+    // Change Icon… is on a favorite's row alone: not on a place under Locations that is also a favorite, nor on a
+    // favorite's row once it is no longer one.
+    @Test func changeIconIsOnAFavoritesRowAlone() {
+        let path = "/Users/me/Projects"
+        let row = ContextMenuSubject(surface: .favorite, paths: [path], targetPath: path)
+        let place = ContextMenuSubject(surface: .favorite, paths: [path], targetPath: path, isLocation: true)
+        #expect(!hidden(row, world(favorites: [path])).contains(.changeIcon))
+        #expect(hidden(row, world()).contains(.changeIcon))
+        #expect(hidden(place, world(favorites: [path])).contains(.changeIcon))
+        // A folder of the tree has no Change Icon… at all.
+        #expect(
+            !ContextMenuItems.items(surface: .treeFolder, options: ContextMenuOptions()).contains { item in
+                if case .action(let id, _, _, _, _) = item { return id == .changeIcon }
+                return false
+            })
+    }
+
     @Test func separatorsThatWouldStandFirstLastOrTwiceInARowAreDropped() {
         let items = ContextMenuItems.visibleItems(
             surface: .favorite, hidden: [.newFolder, .eject, .emptyTrash, .toggleFavorite, .paste, .copyPath])

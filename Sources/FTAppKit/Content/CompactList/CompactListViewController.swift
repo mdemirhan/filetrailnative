@@ -6,10 +6,9 @@ import FTFoundation
 /// The Compact List: each column is filled top to bottom, then the next one to the right; the list scrolls sideways,
 /// and the wheel's up and down scroll it sideways too.
 final class CompactListViewController: ItemGridPane {
-    private(set) var density = Density.standard
-    private(set) var layout = DesignTokens.flowList(density: .standard)
+    private(set) var layout = DesignTokens.flowList
     let style = FlowItemStyle.make()
-    private(set) var nameFont = ThemeFonts.sans(DesignTokens.flowList(density: .standard).fontSize)
+    let nameFont = ThemeFonts.sans(DesignTokens.flowList.fontSize)
     /// The widths of names measured in the list's font.
     private let nameWidths = NameWidths()
 
@@ -27,18 +26,11 @@ final class CompactListViewController: ItemGridPane {
         scroll.verticalScrollElasticity = .none
     }
 
-    /// The density's sizes, at the column width saved for it.
+    /// The column width saved.
     override func metricsChanged() -> Bool {
-        let next = host?.columnState.density ?? .standard
-        let width = Double(host?.columnState.compactListWidths[next] ?? DensitySizes.compactListDefaults[next])
-        guard next != density || width != layout.itemWidth else { return false }
-        if next != density {
-            density = next
-            nameWidths.removeAll()
-        }
-        layout = DesignTokens.flowList(density: next)
+        let width = Double(host?.columnState.compactListWidth ?? AppPreferenceLimits.compactListWidthDefault)
+        guard width != layout.itemWidth else { return false }
         layout.itemWidth = width
-        nameFont = ThemeFonts.sans(layout.fontSize)
         collection.collectionViewLayout?.invalidateLayout()
         return true
     }
@@ -224,7 +216,7 @@ final class CompactListViewController: ItemGridPane {
 
     /// A new column width (the status bar's slider) resizes the columns in place, the column at the left of the view
     /// keeping its left edge where it is, then the lead brought back into view if it was in view, and an item out of
-    /// view left there; a new density lays the list out again, the lead kept in view as well.
+    /// view left there.
     override func columnsChanged() {
         guard let restoreScroll = scrollAnchor() else {
             super.columnsChanged()
@@ -239,7 +231,6 @@ final class CompactListViewController: ItemGridPane {
     }
 
     override func scrollAnchor() -> (() -> Void)? {
-        guard (host?.columnState.density ?? .standard) == density else { return nil }
         let startWidth = layout.itemWidth
         let startScroll = Double(scroll.contentView.bounds.origin.x)
         let column = layout.column(atScrollLeft: startScroll)
@@ -312,7 +303,7 @@ final class CompactListViewController: ItemGridPane {
             x: x, y: item.minY + (item.height - rename.height) / 2, width: max(0, right - x), height: rename.height)
     }
 
-    /// The name's font size in both densities.
+    /// The name's font size.
     override func renameFont() -> NSFont { ThemeFonts.sans(DesignTokens.typeScale.name) }
 }
 

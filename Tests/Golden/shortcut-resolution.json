@@ -192,6 +192,7 @@
           "toggleTreePinnedParents": [],
           "toggleTreeBackButton": [],
           "toggleTreeSingleClickExpand": [],
+          "toggleTreeFavoritesApart": [],
           "customizeToolbar": [],
           "showCommandPalette": ["Cmd+Shift+P"],
           "openHelp": ["?"],

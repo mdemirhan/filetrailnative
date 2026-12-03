@@ -196,7 +196,7 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         return made
     }
     private(set) var columnSet = DetailsColumnSet(columns: [.name], widths: [:])
-    private(set) var layoutMetrics = DesignTokens.details(density: .standard)
+    let layoutMetrics = DesignTokens.details
     private var isSyncing = false
     /// Whether the table's selection is being set from the model (and not from outside).
     var isSyncingSelection: Bool { isSyncing }
@@ -279,10 +279,6 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
 
     // MARK: Pane
 
-    private var metrics: DetailsLayout {
-        DesignTokens.details(density: host?.columnState.density ?? .standard)
-    }
-
     func reload(scrollToTop: Bool) {
         reload(scrollToTop: scrollToTop, change: .list)
     }
@@ -299,8 +295,6 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         readEntries()
         makeRows()
         rowsCache = nil
-        layoutMetrics = metrics
-        table.rowHeight = CGFloat(layoutMetrics.rowHeight)
         sizeColumns()
         configureHeader()
         isSyncing = true
@@ -398,11 +392,6 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     }
 
     func columnsChanged() {
-        let density = host?.columnState.density
-        if density != nil, DesignTokens.details(density: density ?? .standard) != layoutMetrics {
-            reload(scrollToTop: false, change: .layout)
-            return
-        }
         sizeColumns()
         configureHeader()
         reconfigureVisibleBars()

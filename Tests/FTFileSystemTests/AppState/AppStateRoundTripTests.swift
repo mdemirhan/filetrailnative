@@ -19,14 +19,15 @@ struct AppStateRoundTripTests {
             "sortBy": "modified",
             "sortDirection": "desc",
             "foldersFirst": false,
-            "density": "finder",
             "detailColumns": {"modified": true, "size": false, "kind": true, "category": true, "created": true, "added": true, "lastOpened": false, "dateTaken": true, "permissions": true, "tags": true},
             "detailColumnOrder": ["size", "added", "modified", "kind", "category", "created", "lastOpened", "dateTaken", "permissions", "tags"],
             "detailColumnWidths": {"name": 400, "modified": 160, "size": 120, "kind": 150, "category": 130, "created": 170, "added": 165, "lastOpened": 175, "dateTaken": 180, "permissions": 110, "tags": 220},
             "searchColumns": {"folder": true, "modified": false, "size": true, "kind": true, "category": false, "created": false, "added": true, "lastOpened": true, "dateTaken": false, "permissions": false, "tags": true},
             "searchColumnOrder": ["modified", "folder", "size", "kind", "category", "created", "added", "lastOpened", "dateTaken", "permissions", "tags"],
             "searchColumnWidths": {"name": 310, "folder": 250, "modified": 150, "size": 110, "kind": 140, "category": 125, "created": 150, "added": 145, "lastOpened": 155, "dateTaken": 160, "permissions": 100, "tags": 230},
-            "previewPointSizes": {"grid": {"standard": 240, "finder": 96}, "rows": {"standard": 320, "finder": 128}},
+            "compactListWidth": 360,
+            "iconSize": 96,
+            "previewPointSizes": {"grid": 240, "rows": 320},
             "previewLooks": {"grid": {"caption": "details", "captionPlace": "over", "background": "neutralGrey"}, "rows": {"caption": "name", "captionPlace": "under", "background": "black"}},
             "previewSidecars": {"grid": "fold", "rows": "files"},
             "notificationsEnabled": false,
@@ -66,7 +67,7 @@ struct AppStateRoundTripTests {
             "treeRootPath": "/Users/demo",
             "lastVisitedPath": "/Users/demo/work",
             "lastVisitedFavoritePath": null,
-            "favorites": [{"path": "/Users/demo/Desktop", "icon": "desktop"}],
+            "favorites": [{"path": "/Users/demo/Desktop", "icon": "folder", "symbol": "leaf"}],
             "favoritesPlacement": "separate",
             "favoritesExpanded": false,
             "locationsExpanded": false,
@@ -132,8 +133,8 @@ struct AppStateRoundTripTests {
         }
     }
 
-    // One Previews size saved before each layout had its own is written back as both layouts', each layout's at a
-    // density in the order of the densities; nothing jumps after the update.
+    // One Previews size saved before each layout had its own is written back as both layouts'; nothing jumps after the
+    // update.
     @Test func oneSavedPreviewsSizeIsWrittenBackAsBothLayouts() throws {
         try Kit.withFolder { folder in
             let path = Kit.statePath(folder)
@@ -142,22 +143,20 @@ struct AppStateRoundTripTests {
                 .write(toFile: path, atomically: true, encoding: .utf8)
             let store = Kit.store(path)
             #expect(
-                store.preferences().previewPointSizes == PreviewSizes(both: DensitySizes(standard: 240, finder: 96)))
+                store.preferences().previewPointSizes == PreviewSizes(both: 240))
             store.update { $0.propertiesOpen = !$0.propertiesOpen }
             store.flush()
             let written = Kit.readFile(path)["preferences"]
             #expect(
                 written?["previewPointSizes"]
-                    == Kit.json(
-                        #"{"grid": {"standard": 240, "finder": 96}, "rows": {"standard": 240, "finder": 96}}"#))
+                    == Kit.json(#"{"grid": 240, "rows": 240}"#))
             #expect(
                 written?["searchPreviewSizes"]
-                    == Kit.json(
-                        #"{"grid": {"standard": 320, "finder": 160}, "rows": {"standard": 320, "finder": 192}}"#))
+                    == Kit.json(#"{"grid": 320, "rows": 320}"#))
             let text = try String(contentsOfFile: path, encoding: .utf8)
             #expect(
                 text.contains(
-                    "\"previewPointSizes\": {\n      \"grid\": {\n        \"standard\": 240,\n        \"finder\": 96\n      },\n      \"rows\": {"
+                    "\"previewPointSizes\": {\n      \"grid\": 240,\n      \"rows\": 240\n    }"
                 ))
         }
     }

@@ -233,8 +233,8 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         state.columns = DetailsColumns.visible(
             visibility: preferences.searchColumns, order: preferences.searchColumnOrder)
         state.widths = DetailsColumns.widths(preferences.searchColumnWidths)
-        state.iconSizes = preferences.searchIconSizes
-        state.compactListWidths = preferences.searchCompactListWidths
+        state.iconSize = preferences.searchIconSize
+        state.compactListWidth = preferences.searchCompactListWidth
         state.previewSizes = preferences.searchPreviewSizes
         state.previewLooks = preferences.searchPreviewLooks
         return state

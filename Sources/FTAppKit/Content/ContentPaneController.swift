@@ -107,10 +107,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The List header's right-click menu, for the column clicked (nil: between columns).
     var onHeaderMenu: ((DetailColumn?) -> NSMenu?)?
     var onColumnMoved: ((DetailColumn, DetailColumn?) -> Void)?
-    var onCompactListWidthChanged: ((Density, Int) -> Void)?
-    var onIconSizeChanged: ((Density, Int) -> Void)?
-    /// The Previews view's size was set, for the layout it shows at the density on screen.
-    var onPreviewSizeChanged: ((PreviewsLayout, Density, Int) -> Void)?
+    var onCompactListWidthChanged: ((Int) -> Void)?
+    var onIconSizeChanged: ((Int) -> Void)?
+    /// The Previews view's size was set, for the layout it shows.
+    var onPreviewSizeChanged: ((PreviewsLayout, Int) -> Void)?
     var onPreviewLookChanged: ((PreviewsLayout, PreviewLook) -> Void)?
     /// How sidecars show was chosen in the pane (View ▸ Sidecar Files, the status bar): the pane keeps it.
     var onSidecarModeChanged: ((PreviewsLayout, SidecarMode) -> Void)?
@@ -1987,29 +1987,27 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The status bar's slider set the Compact List's column width: the columns follow it while it moves, and the
     /// width is saved once it is let go (or set by a click or a key).
     func compactListWidthChanged(_ width: Double, save: Bool) {
-        let density = columnState.density
         let clamped = AppPreferenceLimits.clampPaneWidth(width, AppPreferenceLimits.compactListWidthRange)
         shell.pathBarRow.sizeValue = clamped
-        if clamped != columnState.compactListWidths[density] {
-            columnState.compactListWidths[density] = clamped
+        if clamped != columnState.compactListWidth {
+            columnState.compactListWidth = clamped
             pane?.columnsChanged()
         }
-        if save { onCompactListWidthChanged?(density, clamped) }
+        if save { onCompactListWidthChanged?(clamped) }
     }
 
     /// The status bar's slider set the Icons view's icon size, in steps of 8 points: the icons follow it while it
     /// moves, and the size is saved once it is let go (or set by a click or a key).
     func iconSizeChanged(_ size: Double, save: Bool) {
-        let density = columnState.density
         let stepped = AppPreferenceLimits.clampIconSize(size)
         shell.pathBarRow.sizeValue = stepped
-        if stepped != columnState.iconSizes[density] {
-            columnState.iconSizes[density] = stepped
+        if stepped != columnState.iconSize {
+            columnState.iconSize = stepped
             pane?.columnsChanged()
         }
         if save {
             syncSizeSlider()
-            onIconSizeChanged?(density, stepped)
+            onIconSizeChanged?(stepped)
         }
     }
 
@@ -2017,22 +2015,21 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// it shows, as each layout has its own. The previews follow it while it moves, and the size is saved once it is
     /// let go (or set by a click or a key).
     func previewSizeChanged(_ size: Double, save: Bool) {
-        let density = columnState.density
         let layout = shownLayout
         let stepped = AppPreferenceLimits.clampPreviewSize(size)
         shell.pathBarRow.sizeValue = stepped
-        if stepped != columnState.previewSizes[layout][density] {
-            columnState.previewSizes[layout][density] = stepped
+        if stepped != columnState.previewSizes[layout] {
+            columnState.previewSizes[layout] = stepped
             pane?.columnsChanged()
         }
         if save {
             syncSizeSlider()
-            onPreviewSizeChanged?(layout, density, stepped)
+            onPreviewSizeChanged?(layout, stepped)
         }
     }
 
-    /// The Previews view's size in the layout it shows, at the density on screen.
-    var previewSize: Int { columnState.previewSizes[shownLayout][columnState.density] }
+    /// The Previews view's size in the layout it shows.
+    var previewSize: Int { columnState.previewSizes[shownLayout] }
 
     func previewSizePinched(to size: Double, done: Bool) {
         guard mode.isPreviews else { return }
@@ -2069,9 +2066,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The size of the view on screen, which View ▸ Make Bigger, Make Smaller and Default Size change; nil in the List.
     var viewSize: ViewSize? {
         ViewSize.of(
-            mode, density: columnState.density, iconSizes: columnState.iconSizes,
-            compactListWidths: columnState.compactListWidths,
-            previewSizes: columnState.previewSizes[shownLayout])
+            mode, iconSize: columnState.iconSize, compactListWidth: columnState.compactListWidth,
+            previewSize: columnState.previewSizes[shownLayout])
     }
 
     /// View ▸ Make Bigger, Make Smaller or Default Size: the icons or the columns go a step bigger or smaller, or back
@@ -2110,12 +2106,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The pane, while it shows the Previews view.
     private var previews: PreviewsViewController? { pane as? PreviewsViewController }
 
-    /// The slider shows the icon size in the Icons view and the column width in the Compact List, for the density on
-    /// screen; the List has none.
+    /// The slider shows the icon size in the Icons view and the column width in the Compact List; the List has none.
     private func syncSizeSlider() {
         let bar = shell.pathBarRow
         let slider = bar.sizeSlider
-        let density = columnState.density
         bar.previewLook = mode.isPreviews ? previewLook : nil
         bar.sidecarMode = columnState.previewSidecars[shownLayout]
         bar.sidecarsOffered = searchDisplay == nil
@@ -2124,16 +2118,16 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let range = AppPreferenceLimits.iconSizeRange
             slider.minValue = Double(range.lowerBound)
             slider.maxValue = Double(range.upperBound)
-            slider.doubleValue = Double(columnState.iconSizes[density])
-            bar.sizeValue = columnState.iconSizes[density]
+            slider.doubleValue = Double(columnState.iconSize)
+            bar.sizeValue = columnState.iconSize
             slider.toolTip = Tooltips.sizeSliderTooltip(.icons, shortcuts: sizeShortcuts)
             bar.showsSizeSlider = true
         case .list:
             let range = AppPreferenceLimits.compactListWidthRange
             slider.minValue = Double(range.lowerBound)
             slider.maxValue = Double(range.upperBound)
-            slider.doubleValue = Double(columnState.compactListWidths[density])
-            bar.sizeValue = columnState.compactListWidths[density]
+            slider.doubleValue = Double(columnState.compactListWidth)
+            bar.sizeValue = columnState.compactListWidth
             slider.toolTip = Tooltips.sizeSliderTooltip(.list, shortcuts: sizeShortcuts)
             bar.showsSizeSlider = true
         case .previewGrid, .previewRows:
@@ -2183,7 +2177,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         didSet { if memoryForSpeed != oldValue { pane?.memoryForSpeedChanged() } }
     }
 
-    /// The columns and the density, from the preferences.
+    /// The columns and the views' sizes, from the preferences.
     func setColumns(_ state: ListColumnState) {
         guard state != columnState else { return }
         let foldedBefore = foldsSidecars

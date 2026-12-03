@@ -2,8 +2,7 @@
     import AppKit
     import FTFoundation
 
-    /// The `prefs` keys of the views of the folder: the order, the List's columns and their widths, each view's density, and
-    /// the view.
+    /// The `prefs` keys of the views of the folder: the order, the List's columns and their widths, and the view.
     @MainActor
     enum AutomationContentPrefs {
         private static var registered = false
@@ -51,16 +50,6 @@
                     controller.refreshColumns()
                     return .applied
                 }
-            }
-            AutomationPrefs.register(.density) { value, context in
-                guard let controller = context.controller else { return .unsupported("density") }
-                guard let density = value.string.flatMap(Density.init(rawValue:)) else {
-                    return .failed("density \(value)")
-                }
-                controller.updatePreferences { $0.density = density }
-                controller.refreshColumns()
-                controller.sidebarController.revealSelectionFromTheTop()
-                return .applied
             }
         }
     }

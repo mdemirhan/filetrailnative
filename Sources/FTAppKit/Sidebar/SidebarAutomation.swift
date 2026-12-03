@@ -8,14 +8,6 @@
             guard let selected = model.selected else { return false }
             return tree.index(ofItem: selected) != nil
         }
-
-        /// The density comes after the tree has been filled in, so the folder is revealed again with the row heights of
-        /// that density.
-        func revealSelectionFromTheTop() {
-            guard let selected = model.selected, let index = tree.index(ofItem: selected) else { return }
-            tree.scrollTop = 0
-            tree.reveal(index)
-        }
     }
 
     /// The `prefs` keys of the sidebar: where Favorites are, single-click expand, the favorites and

@@ -103,11 +103,11 @@ extension BrowserPane {
         }
         if let sizes {
             changeOwnSettings {
-                if let icons = sizes.iconSizes { $0.iconSizes = icons }
-                if let widths = sizes.compactListWidths { $0.compactListWidths = widths }
+                if let icon = sizes.iconSize { $0.iconSize = icon }
+                if let width = sizes.compactListWidth { $0.compactListWidth = width }
                 for layout in PreviewsLayout.allCases {
                     guard let kept = sizes[layout] else { continue }
-                    $0.previewSizes[layout] = kept.sizes
+                    $0.previewSizes[layout] = kept.size
                     $0.previewLooks[layout] = kept.look
                     $0.previewSidecars[layout] = kept.sidecars
                 }

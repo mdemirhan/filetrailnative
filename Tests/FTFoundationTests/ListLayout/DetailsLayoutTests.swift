@@ -5,15 +5,13 @@ import Testing
 @testable import FTFoundation
 
 struct DetailsLayoutTests {
-    static let layout = DesignTokens.details(density: .standard)
-    static let finder = DesignTokens.details(density: .finder)
+    static let layout = DesignTokens.details
     static let defaults = DetailsColumns.widths(DetailColumnWidths.defaults)
 
     // MARK: Layout cases
 
-    @Test func rowHeightsFollowTheDensity() {
+    @Test func rowsAre28PointsHigh() {
         #expect(Self.layout.rowHeight == 28)
-        #expect(Self.finder.rowHeight == 24)
         #expect(Self.layout.rowInset == 10)
         #expect(Self.layout.columnGap == 12)
     }
@@ -183,9 +181,7 @@ struct DetailsLayoutTests {
         default:
             let l = layout
             return .constants([
-                "regularRowHeight": DesignTokens.details(density: .standard).rowHeight,
-                // Finder's sizes have the golden's compact rows.
-                "compactRowHeight": DesignTokens.details(density: .finder).rowHeight, "columnGap": l.columnGap,
+                "regularRowHeight": DesignTokens.details.rowHeight, "columnGap": l.columnGap,
                 "rowPadding": l.rowPadding, "rowInset": l.rowInset,
             ])
         }

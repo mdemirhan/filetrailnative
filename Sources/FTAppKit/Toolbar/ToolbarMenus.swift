@@ -258,8 +258,7 @@ extension ExplorerToolbar {
                 items.append(
                     AppMenuItem(
                         title: option.title,
-                        checked: option.isOn(
-                            in: preferences.folderTree, singleClick: preferences.singleClickExpandTreeItems),
+                        checked: option.isOn(in: preferences),
                         action: { [weak self] in self?.context?.perform(option.command) }))
             }
         }
@@ -391,8 +390,7 @@ extension ExplorerToolbar {
             for (index, group) in FolderTreeOption.groups.enumerated() {
                 if index > 0 { items.append(.separator()) }
                 for option in group.options {
-                    let on = option.isOn(
-                        in: preferences.folderTree, singleClick: preferences.singleClickExpandTreeItems)
+                    let on = option.isOn(in: preferences)
                     items.append(overflowItem(option.title, checked: on, run: run(option.command)))
                 }
             }

@@ -1,4 +1,4 @@
-// The system's popover for the app's own panels (the clipboard list, the favorite icon picker)
+// The system's popover for the app's own panels (the clipboard list, the folder tree's options)
 import AppKit
 
 /// An `NSPopover` under a control. The app closes it (a press outside the control's own toggle has to go on to where it

@@ -66,15 +66,11 @@ struct SearchResultsKeepsTests {
         #expect(read.columnOrder.count == OptionalSearchColumnKey.allCases.count)
         #expect(read.columnWidths.name == SearchColumnKey.name.widthLimits.upperBound)
         #expect(read.columnWidths.folder == SearchColumnKey.folder.widthLimits.lowerBound)
-        #expect(read.iconSizes.standard == AppPreferenceLimits.iconSizeRange.upperBound)
-        #expect(read.iconSizes.finder == defaults.iconSizes.finder)
-        #expect(read.compactListWidths == defaults.compactListWidths)
-        // Grid's size is held to the sizes there are, and Rows', which the file doesn't say, is Grid's; at the density
-        // neither says, each is as it first is.
-        #expect(read.previewSizes.grid.standard == AppPreferenceLimits.previewSizeRange.lowerBound)
-        #expect(read.previewSizes.rows.standard == AppPreferenceLimits.previewSizeRange.lowerBound)
-        #expect(read.previewSizes.grid.finder == defaults.previewSizes.grid.finder)
-        #expect(read.previewSizes.rows.finder == defaults.previewSizes.rows.finder)
+        #expect(read.iconSize == AppPreferenceLimits.iconSizeRange.upperBound)
+        #expect(read.compactListWidth == defaults.compactListWidth)
+        // Grid's size is held to the sizes there are, and Rows', which the file doesn't say, is Grid's.
+        #expect(read.previewSizes.grid == AppPreferenceLimits.previewSizeRange.lowerBound)
+        #expect(read.previewSizes.rows == AppPreferenceLimits.previewSizeRange.lowerBound)
         #expect(read.previewLooks == PreviewLooks(both: PreviewLook(caption: .name, captionPlace: .under)))
         // What is no record at all is not kept.
         let none = try JSONDecoder().decode(PaneKeeps.self, from: Data(#"{"searchResults": 3}"#.utf8))
@@ -94,12 +90,12 @@ struct SearchResultsKeepsTests {
         after.detailColumns[.size].toggle()
         // Set elsewhere meanwhile: stays.
         app.searchColumns[.kind].toggle()
-        app.iconSizes[.standard] = 96
+        app.iconSize = 96
         let written = after.changes(from: before, appliedTo: app)
         #expect(written.searchRecursive == after.searchRecursive)
         #expect(written.detailColumns == after.detailColumns)
         #expect(written.searchColumns == app.searchColumns)
-        #expect(written.iconSizes == app.iconSizes)
+        #expect(written.iconSize == app.iconSize)
     }
 
     // A pane's Read or Edit starts at the app's, the one chosen last, and a change of it is the app's too; its Follow

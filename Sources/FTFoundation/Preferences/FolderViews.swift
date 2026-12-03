@@ -70,7 +70,7 @@ public struct FolderViewColumns: Codable, Equatable, Sendable {
     }
 }
 
-/// A key of `folder-views.json` read by its name: a column's, or a density's.
+/// A key of `folder-views.json` read by its name: a column's, or another the types don't name.
 private struct FolderViewFileKey: CodingKey {
     var stringValue: String
     var intValue: Int? { nil }
@@ -80,11 +80,11 @@ private struct FolderViewFileKey: CodingKey {
     init?(intValue: Int) { nil }
 }
 
-/// The views' sizes, each at both densities, and each preview view's captions and sidecar files: kept together, as Make
-/// Bigger changes the one of the view on screen.
+/// The views' sizes, and each preview view's captions and sidecar files: kept together, as Make Bigger changes the one
+/// of the view on screen.
 public struct FolderViewSizes: Codable, Equatable, Sendable {
-    public var iconSizes: DensitySizes
-    public var compactListWidths: DensitySizes
+    public var iconSize: Int
+    public var compactListWidth: Int
     /// Preview Grid's and Preview Rows' sizes.
     public var previewSizes: PreviewSizes
     public var previewLooks: PreviewLooks
@@ -92,30 +92,32 @@ public struct FolderViewSizes: Codable, Equatable, Sendable {
     public var previewSidecars: PreviewSidecars
 
     private enum CodingKeys: String, CodingKey {
-        case iconSizes, compactListWidths, previewSizes, previewLooks, previewSidecars
+        case iconSize, compactListWidth, previewSizes, previewLooks, previewSidecars
         /// The one Previews view's, in a file written before it was two.
         case previewLook, sidecars
+        /// The sizes in a file written before December 2026 (`SavedSize`).
+        case iconSizes, compactListWidths
     }
 
     public init(
-        iconSizes: DensitySizes, compactListWidths: DensitySizes, previewSizes: PreviewSizes,
-        previewLooks: PreviewLooks = .defaults, previewSidecars: PreviewSidecars = .defaults
+        iconSize: Int, compactListWidth: Int, previewSizes: PreviewSizes, previewLooks: PreviewLooks = .defaults,
+        previewSidecars: PreviewSidecars = .defaults
     ) {
-        self.iconSizes = iconSizes
-        self.compactListWidths = compactListWidths
+        self.iconSize = iconSize
+        self.compactListWidth = compactListWidth
         self.previewSizes = previewSizes
         self.previewLooks = previewLooks
         self.previewSidecars = previewSidecars
     }
 
-    /// Read size by size and density by density, each checked as the app's own sizes are; one the file doesn't have
-    /// is as it first is. An earlier build's count of previews at a time is read as a size, one Previews size saved
-    /// before each layout had its own as both preview views', and the one Previews view's captions and sidecars as
-    /// both views'.
+    /// Read size by size, each checked as the app's own sizes are; one the file doesn't have is as it first is. An
+    /// earlier build's count of previews at a time is read as a size, one Previews size saved before each layout had
+    /// its own as both preview views', and the one Previews view's captions and sidecars as both views'.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        func read(_ size: ViewSizeKind, _ key: CodingKeys) -> DensitySizes {
-            ViewSizeKind.read(size, from: container, key) ?? size.defaults
+        func read(_ size: ViewSizeKind, _ key: CodingKeys, earlier: CodingKeys) -> Int {
+            ViewSizeKind.read(size, from: container, key) ?? ViewSizeKind.read(size, from: container, earlier)
+                ?? size.defaultValue
         }
         let looks =
             (try? container.decode(PreviewLooks.self, forKey: .previewLooks))
@@ -124,34 +126,35 @@ public struct FolderViewSizes: Codable, Equatable, Sendable {
             (try? container.decode(PreviewSidecars.self, forKey: .previewSidecars))
             ?? (try? container.decode(SidecarMode.self, forKey: .sidecars)).map { PreviewSidecars(both: $0) }
         self.init(
-            iconSizes: read(.icons, .iconSizes), compactListWidths: read(.compactList, .compactListWidths),
+            iconSize: read(.icons, .iconSize, earlier: .iconSizes),
+            compactListWidth: read(.compactList, .compactListWidth, earlier: .compactListWidths),
             previewSizes: ViewSizeKind.readPreviews(from: decoder, container, .previewSizes) ?? .defaults,
             previewLooks: looks ?? .defaults, previewSidecars: sidecars ?? .defaults)
     }
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(iconSizes, forKey: .iconSizes)
-        try container.encode(compactListWidths, forKey: .compactListWidths)
+        try container.encode(iconSize, forKey: .iconSize)
+        try container.encode(compactListWidth, forKey: .compactListWidth)
         try container.encode(previewSizes, forKey: .previewSizes)
         try container.encode(previewLooks, forKey: .previewLooks)
         if previewSidecars != .defaults { try container.encode(previewSidecars, forKey: .previewSidecars) }
     }
 
     /// A view's size.
-    public subscript(size: ViewSizeKind) -> DensitySizes {
+    public subscript(size: ViewSizeKind) -> Int {
         get {
             switch size {
-            case .icons: iconSizes
-            case .compactList: compactListWidths
+            case .icons: iconSize
+            case .compactList: compactListWidth
             case .previewGrid: previewSizes.grid
             case .previewRows: previewSizes.rows
             }
         }
         set {
             switch size {
-            case .icons: iconSizes = newValue
-            case .compactList: compactListWidths = newValue
+            case .icons: iconSize = newValue
+            case .compactList: compactListWidth = newValue
             case .previewGrid: previewSizes.grid = newValue
             case .previewRows: previewSizes.rows = newValue
             }
@@ -184,12 +187,12 @@ public enum ViewSizeKind: String, CaseIterable, Sendable, Hashable {
     }
 
     /// As it first is.
-    public var defaults: DensitySizes {
+    public var defaultValue: Int {
         switch self {
-        case .icons: .iconDefaults
-        case .compactList: .compactListDefaults
-        case .previewGrid: .previewSizeDefaults(.grid)
-        case .previewRows: .previewSizeDefaults(.rows)
+        case .icons: AppPreferenceLimits.iconSizeDefault
+        case .compactList: AppPreferenceLimits.compactListWidthDefault
+        case .previewGrid: AppPreferenceLimits.previewSizeDefault(.grid)
+        case .previewRows: AppPreferenceLimits.previewSizeDefault(.rows)
         }
     }
 
@@ -212,47 +215,29 @@ public enum ViewSizeKind: String, CaseIterable, Sendable, Hashable {
             return PreviewSizes.sanitize(saved, .defaults)
         }
         guard let named = try? decoder.container(keyedBy: FolderViewFileKey.self),
-            let counts = try? named.nestedContainer(
-                keyedBy: FolderViewFileKey.self, forKey: FolderViewFileKey("previewCounts"))
+            let count = SavedSize.number(try? named.decode(JSONNode.self, forKey: FolderViewFileKey("previewCounts")))
         else { return nil }
-        var sizes = PreviewSizes.defaults
-        for density in Density.allCases {
-            if let count = try? counts.decode(Double.self, forKey: FolderViewFileKey(density.rawValue)) {
-                for layout in PreviewsLayout.allCases {
-                    sizes[layout][density] = AppPreferenceLimits.previewSize(fromCount: count, layout)
-                }
-            }
-        }
-        return sizes
+        return PreviewSizes(
+            grid: AppPreferenceLimits.previewSize(fromCount: count, .grid),
+            rows: AppPreferenceLimits.previewSize(fromCount: count, .rows))
     }
 
-    /// `size` read density by density from `key` of `container`, each checked; a density the file doesn't have is as
-    /// it first is. Nil when the file has no such key.
+    /// `size` read from `key` of `container` (`SavedSize`), checked. Nil when the file has no size there.
     static func read<Key: CodingKey>(_ size: ViewSizeKind, from container: KeyedDecodingContainer<Key>, _ key: Key)
-        -> DensitySizes?
+        -> Int?
     {
-        guard let saved = try? container.nestedContainer(keyedBy: FolderViewFileKey.self, forKey: key) else {
-            return nil
-        }
-        var sizes = size.defaults
-        for density in Density.allCases {
-            if let value = try? saved.decode(Double.self, forKey: FolderViewFileKey(density.rawValue)) {
-                sizes[density] = size.valid(value)
-            }
-        }
-        return sizes
+        SavedSize.number(try? container.decode(JSONNode.self, forKey: key)).map(size.valid)
     }
 }
 
-/// What a tab view keeps of one preview view: its size, at each density, its captions and how it shows sidecar files,
-/// all together.
+/// What a tab view keeps of one preview view: its size, its captions and how it shows sidecar files, all together.
 public struct PreviewViewKeeps: Codable, Equatable, Sendable {
-    public var sizes: DensitySizes
+    public var size: Int
     public var look: PreviewLook
     public var sidecars: SidecarMode
 
-    public init(sizes: DensitySizes, look: PreviewLook, sidecars: SidecarMode = .files) {
-        self.sizes = sizes
+    public init(size: Int, look: PreviewLook, sidecars: SidecarMode = .files) {
+        self.size = size
         self.look = look
         self.sidecars = sidecars
     }
@@ -260,11 +245,14 @@ public struct PreviewViewKeeps: Codable, Equatable, Sendable {
     /// `layout`'s view as `sizes` has it.
     public init(_ sizes: FolderViewSizes, _ layout: PreviewsLayout) {
         self.init(
-            sizes: sizes.previewSizes[layout], look: sizes.previewLooks[layout], sidecars: sizes.previewSidecars[layout]
-        )
+            size: sizes.previewSizes[layout], look: sizes.previewLooks[layout], sidecars: sizes.previewSidecars[layout])
     }
 
-    private enum CodingKeys: String, CodingKey { case sizes, look, sidecars }
+    private enum CodingKeys: String, CodingKey {
+        case size, look, sidecars
+        /// The size in a file written before December 2026 (`SavedSize`).
+        case sizes
+    }
 
     /// Preview Grid's, each part checked as `init(from:_:)` checks it.
     public init(from decoder: any Decoder) throws {
@@ -275,14 +263,16 @@ public struct PreviewViewKeeps: Codable, Equatable, Sendable {
     init(from decoder: any Decoder, _ layout: PreviewsLayout) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            sizes: ViewSizeKind.read(.previews(layout), from: container, .sizes) ?? .previewSizeDefaults(layout),
+            size: ViewSizeKind.read(.previews(layout), from: container, .size)
+                ?? ViewSizeKind.read(.previews(layout), from: container, .sizes)
+                ?? AppPreferenceLimits.previewSizeDefault(layout),
             look: (try? container.decode(PreviewLook.self, forKey: .look)) ?? PreviewLooks.defaults[layout],
             sidecars: (try? container.decode(SidecarMode.self, forKey: .sidecars)) ?? .files)
     }
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(sizes, forKey: .sizes)
+        try container.encode(size, forKey: .size)
         try container.encode(look, forKey: .look)
         if sidecars != .files { try container.encode(sidecars, forKey: .sidecars) }
     }
@@ -291,23 +281,25 @@ public struct PreviewViewKeeps: Codable, Equatable, Sendable {
 /// The views' sizes a tab view keeps, each only if kept: nil follows the pane. Each preview view's size is kept with its
 /// captions and sidecar files.
 public struct ViewSizesKeeps: Codable, Equatable, Sendable {
-    public var iconSizes: DensitySizes?
-    public var compactListWidths: DensitySizes?
+    public var iconSize: Int?
+    public var compactListWidth: Int?
     public var previewGrid: PreviewViewKeeps?
     public var previewRows: PreviewViewKeeps?
 
     private enum CodingKeys: String, CodingKey {
-        case iconSizes, compactListWidths, previewGrid, previewRows
+        case iconSize, compactListWidth, previewGrid, previewRows
         /// The one Previews view's, in a file written before it was two: both views' sizes, captions and sidecars.
         case previewSizes, previewLook, sidecars
+        /// The sizes in a file written before December 2026 (`SavedSize`).
+        case iconSizes, compactListWidths
     }
 
     public init(
-        iconSizes: DensitySizes? = nil, compactListWidths: DensitySizes? = nil, previewGrid: PreviewViewKeeps? = nil,
+        iconSize: Int? = nil, compactListWidth: Int? = nil, previewGrid: PreviewViewKeeps? = nil,
         previewRows: PreviewViewKeeps? = nil
     ) {
-        self.iconSizes = iconSizes
-        self.compactListWidths = compactListWidths
+        self.iconSize = iconSize
+        self.compactListWidth = compactListWidth
         self.previewGrid = previewGrid
         self.previewRows = previewRows
     }
@@ -315,8 +307,8 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
     /// The sizes in `only` as `sizes` has them, each preview view's with its captions, background and sidecars.
     public init(_ sizes: FolderViewSizes, only: Set<ViewSizeKind> = Set(ViewSizeKind.allCases)) {
         self.init()
-        if only.contains(.icons) { iconSizes = sizes.iconSizes }
-        if only.contains(.compactList) { compactListWidths = sizes.compactListWidths }
+        if only.contains(.icons) { iconSize = sizes.iconSize }
+        if only.contains(.compactList) { compactListWidth = sizes.compactListWidth }
         for layout in PreviewsLayout.allCases where only.contains(.previews(layout)) {
             self[layout] = PreviewViewKeeps(sizes, layout)
         }
@@ -333,8 +325,10 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            iconSizes: ViewSizeKind.read(.icons, from: container, .iconSizes),
-            compactListWidths: ViewSizeKind.read(.compactList, from: container, .compactListWidths),
+            iconSize: ViewSizeKind.read(.icons, from: container, .iconSize)
+                ?? ViewSizeKind.read(.icons, from: container, .iconSizes),
+            compactListWidth: ViewSizeKind.read(.compactList, from: container, .compactListWidth)
+                ?? ViewSizeKind.read(.compactList, from: container, .compactListWidths),
             previewGrid: Self.read(.grid, from: container, .previewGrid),
             previewRows: Self.read(.rows, from: container, .previewRows))
         if previewGrid == nil, previewRows == nil,
@@ -343,15 +337,15 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
             let look = (try? container.decode(PreviewLook.self, forKey: .previewLook)) ?? PreviewLooks.defaults.grid
             let sidecars = (try? container.decode(SidecarMode.self, forKey: .sidecars)) ?? .files
             for layout in PreviewsLayout.allCases {
-                self[layout] = PreviewViewKeeps(sizes: sizes[layout], look: look, sidecars: sidecars)
+                self[layout] = PreviewViewKeeps(size: sizes[layout], look: look, sidecars: sidecars)
             }
         }
     }
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encodeIfPresent(iconSizes, forKey: .iconSizes)
-        try container.encodeIfPresent(compactListWidths, forKey: .compactListWidths)
+        try container.encodeIfPresent(iconSize, forKey: .iconSize)
+        try container.encodeIfPresent(compactListWidth, forKey: .compactListWidth)
         try container.encodeIfPresent(previewGrid, forKey: .previewGrid)
         try container.encodeIfPresent(previewRows, forKey: .previewRows)
     }
@@ -367,8 +361,8 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
     /// Whether `size` is kept.
     public func keeps(_ size: ViewSizeKind) -> Bool {
         switch size {
-        case .icons: iconSizes != nil
-        case .compactList: compactListWidths != nil
+        case .icons: iconSize != nil
+        case .compactList: compactListWidth != nil
         case .previewGrid: previewGrid != nil
         case .previewRows: previewRows != nil
         }
@@ -382,11 +376,11 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
     /// `sizes` with the ones kept here in place of theirs.
     public func applied(to sizes: FolderViewSizes) -> FolderViewSizes {
         var next = sizes
-        if let iconSizes { next.iconSizes = iconSizes }
-        if let compactListWidths { next.compactListWidths = compactListWidths }
+        if let iconSize { next.iconSize = iconSize }
+        if let compactListWidth { next.compactListWidth = compactListWidth }
         for layout in PreviewsLayout.allCases {
             guard let kept = self[layout] else { continue }
-            next.previewSizes[layout] = kept.sizes
+            next.previewSizes[layout] = kept.size
             next.previewLooks[layout] = kept.look
             next.previewSidecars[layout] = kept.sidecars
         }

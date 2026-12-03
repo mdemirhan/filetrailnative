@@ -19,7 +19,7 @@ extension ExplorerWindowlessTests {
             let items = probe.iconItems
             #expect(Set(items.keys) == ["Alpha", "Beta", "Gamma", "note.txt"])
             let width = Double(icons.viewport.width)
-            let layout = DesignTokens.iconGrid(density: .standard)
+            let layout = DesignTokens.iconGrid
             let columns = layout.columns(containerWidth: width)
             #expect(icons.columns == columns && icons.itemsPerLine == columns)
             let columnWidth = (width - 32) / Double(columns)
@@ -44,25 +44,6 @@ extension ExplorerWindowlessTests {
                 #expect(pixels.allSatisfy { $0 == $0.rounded() })
                 #expect(item.label.font?.pointSize == 13)
             }
-            await harness.close()
-        }
-
-        // Finder's sizes keep the icons and the grid, with Finder's 12 point names.
-        @Test func findersSizesKeepTheGridAndTakeSmallerNames() async throws {
-            let harness = try ExplorerHarness.windowless()
-            let (tab, probe) = try await harness.openGrid(.viewAsIcons)
-            let regular = try #require(probe.icons).columns
-            tab.updatePreferences { $0.density = .finder }
-            tab.refreshColumns()
-            probe.layout()
-            let icons = try #require(probe.icons)
-            #expect(icons.density == .finder)
-            #expect(icons.columns == regular)
-            let item = try #require(probe.iconItems["Alpha"])
-            #expect(item.view.frame.size == NSSize(width: 104, height: 114))
-            #expect(item.tile.frame == NSRect(x: 16, y: 5, width: 72, height: 72))
-            #expect(item.label.font?.pointSize == 12)
-            #expect(item.label.frame.height == 17)
             await harness.close()
         }
 
@@ -125,7 +106,7 @@ extension ExplorerWindowlessTests {
             let icons = try #require(probe.icons)
             let grid = try #require(probe.grid)
             let columns = icons.columns
-            let layout = DesignTokens.iconGrid(density: .standard)
+            let layout = DesignTokens.iconGrid
             #expect(Double(grid.frame.height) == layout.contentHeight(itemCount: 600, columns: columns))
             let shown = grid.indexPathsForVisibleItems().count
             #expect(shown > 0 && shown < 600)
@@ -148,7 +129,7 @@ extension ExplorerWindowlessTests {
             #expect(probe.selectedNames == [String(format: "item-%03d.txt", 1 + columns)])
             probe.key("End")
             #expect(probe.selectedNames == ["item-299.txt"])
-            let layout = DesignTokens.iconGrid(density: .standard)
+            let layout = DesignTokens.iconGrid
             let clip = icons.scroll.contentView.bounds
             let lastRow = 299 / columns
             let bottom = layout.paddingTop + Double(lastRow + 1) * layout.rowHeight + layout.paddingBottom
@@ -202,13 +183,13 @@ extension ExplorerWindowlessTests {
         @Test func longNamesAreShortenedInTheMiddle() {
             let name = "Panorama of the Miradouro da Senhora do Monte at sunset.jpeg"
             let fitted = IconLabelText.fit(
-                name: name, extension: "jpeg", layout: DesignTokens.iconGrid(density: .standard))
+                name: name, extension: "jpeg", layout: DesignTokens.iconGrid)
             #expect(fitted != name)
             #expect(fitted.contains(IconLabel.ellipsis))
             #expect(fitted.hasSuffix("unset.jpeg"))
-            #expect(IconLabelText.lines(fitted, layout: DesignTokens.iconGrid(density: .standard)).count == 2)
+            #expect(IconLabelText.lines(fitted, layout: DesignTokens.iconGrid).count == 2)
             #expect(
-                IconLabelText.fit(name: "note.txt", extension: "txt", layout: DesignTokens.iconGrid(density: .standard))
+                IconLabelText.fit(name: "note.txt", extension: "txt", layout: DesignTokens.iconGrid)
                     == "note.txt")
         }
 
@@ -260,7 +241,7 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A change of the layout (a narrower pane, a lower one, the density) keeps the lead in view,
+        // A change of the layout (a narrower pane, a lower one) keeps the lead in view,
         // unless the grid was scrolled since.
         @Test func keepsTheLeadInViewWhenTheLayoutChangesUnlessScrolledSince() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -280,10 +261,6 @@ extension ExplorerWindowlessTests {
             #expect(icons.isWhollyInView(index: lead))
             window.setContentSize(NSSize(width: window.frame.width, height: window.frame.height - 200))
             harness.layout(tab)
-            probe.layout()
-            #expect(icons.isWhollyInView(index: lead))
-            tab.updatePreferences { $0.density = .finder }
-            tab.refreshColumns()
             probe.layout()
             #expect(icons.isWhollyInView(index: lead))
             // Scrolled away since: the grid stays where it was scrolled.
@@ -373,7 +350,7 @@ extension ExplorerWindowlessTests {
             probe.layout()
             let icons = try #require(probe.icons)
             #expect(icons.layout.iconSize == 128)
-            #expect(tab.preferences.iconSizes.standard == 64)
+            #expect(tab.preferences.iconSize == 64)
             let item = try #require(probe.iconItems["Alpha"])
             #expect(item.view.frame.size == NSSize(width: 168, height: 178))
             #expect(item.tile.frame == NSRect(x: 16, y: 5, width: 136, height: 136))
@@ -392,7 +369,7 @@ extension ExplorerWindowlessTests {
             timers.advance(0.1)
             #expect(await waitUntil { bar.sizeLabel.isHidden })
             #expect(bar.status.alphaValue == 1)
-            #expect(tab.preferences.iconSizes == DensitySizes(standard: 40, finder: 64))
+            #expect(tab.preferences.iconSize == 40)
             // The Compact List's slider is the column width; the List has none.
             tab.perform(.viewAsList)
             #expect(slider.toolTip == "Column Width (⌘+ wider, ⌘- narrower, ⌘0 default)" && slider.doubleValue == 292)
@@ -401,10 +378,10 @@ extension ExplorerWindowlessTests {
             slider.doubleValue = 279
             _ = slider.sendAction(slider.action, to: slider.target)
             #expect(slider.doubleValue == 280 && bar.sizeLabel.stringValue == "280 pt")
-            #expect(tab.preferences.compactListWidths.standard == 280)
+            #expect(tab.preferences.compactListWidth == 280)
             // Default Size still gives the width between steps.
             tab.perform(.resetSize)
-            #expect(slider.doubleValue == 292 && tab.preferences.compactListWidths.standard == 292)
+            #expect(slider.doubleValue == 292 && tab.preferences.compactListWidth == 292)
             tab.perform(.viewAsDetails)
             #expect(!bar.showsSizeSlider && slider.isHidden && bar.sizeLabel.isHidden)
             await harness.close()
@@ -423,19 +400,19 @@ extension ExplorerWindowlessTests {
             tab.perform(.increaseSize)
             probe.layout()
             #expect(icons.layout.iconSize == 72 && bar.sizeSlider.doubleValue == 72)
-            #expect(tab.preferences.iconSizes == DensitySizes(standard: 72, finder: 64))
+            #expect(tab.preferences.iconSize == 72)
             #expect(bar.sizeLabel.stringValue == "72 pt" && !bar.sizeLabel.isHidden && bar.status.alphaValue == 0)
             for _ in 0..<5 { tab.perform(.decreaseSize) }
-            #expect(tab.preferences.iconSizes.standard == 32 && bar.sizeLabel.stringValue == "32 pt")
+            #expect(tab.preferences.iconSize == 32 && bar.sizeLabel.stringValue == "32 pt")
             #expect(tab.menuState.disabledCommands.contains(.decreaseSize))
             #expect(!tab.menuState.disabledCommands.contains(.increaseSize))
             // At its end the size still shows, and stays.
             tab.perform(.decreaseSize)
-            #expect(tab.preferences.iconSizes.standard == 32 && !bar.sizeLabel.isHidden)
+            #expect(tab.preferences.iconSize == 32 && !bar.sizeLabel.isHidden)
             tab.perform(.resetSize)
             probe.layout()
             #expect(icons.layout.iconSize == 64 && bar.sizeSlider.doubleValue == 64)
-            #expect(tab.preferences.iconSizes.standard == 64 && bar.sizeLabel.stringValue == "64 pt")
+            #expect(tab.preferences.iconSize == 64 && bar.sizeLabel.stringValue == "64 pt")
             timers.advance(PathBarRowView.sizeValueLinger - 0.1)
             #expect(!bar.sizeLabel.isHidden)
             timers.advance(0.1)
@@ -444,7 +421,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsDetails)
             #expect(Set(tab.menuState.disabledCommands).isSuperset(of: [.increaseSize, .decreaseSize, .resetSize]))
             tab.perform(.increaseSize)
-            #expect(tab.preferences.iconSizes.standard == 64 && bar.sizeLabel.isHidden)
+            #expect(tab.preferences.iconSize == 64 && bar.sizeLabel.isHidden)
             await harness.close()
         }
     }

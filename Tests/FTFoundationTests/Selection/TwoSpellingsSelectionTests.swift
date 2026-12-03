@@ -95,7 +95,7 @@ struct TwoSpellingsSelectionTests {
 
     // A size measured for one spelling's item is not the other's.
     @Test func aMeasuredSizeBelongsToTheSpellingItWasMeasuredFor() {
-        let layout = DesignTokens.flowList(density: .standard)
+        let layout = DesignTokens.flowList
         let narrow = DragSelectionSize(width: 10, height: layout.rowHeight)
         let box = DragSelectionBox(left: 40, top: 0, right: 60, bottom: 2 * layout.rowHeight)
         let hits = DragSelection.flowListItems(

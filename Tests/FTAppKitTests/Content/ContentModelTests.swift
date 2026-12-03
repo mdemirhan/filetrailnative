@@ -100,7 +100,7 @@ struct ContentModelTests {
     // The selection is the accent in the focused list of the front window, grey otherwise.
     @Test func selectionColorsFollowFocus() {
         let theme = Theme(appearance: .light, accentHex: "#007aff")
-        let layout = DesignTokens.details(density: .standard)
+        let layout = DesignTokens.details
         func colors(_ selected: Bool, odd: Bool = false, focused: Bool, active: Bool) -> RowColors {
             RowColors.make(
                 theme: theme, layout: layout, selected: selected, odd: odd, paneFocused: focused, windowActive: active)

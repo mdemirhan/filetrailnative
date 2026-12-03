@@ -1,15 +1,5 @@
 import Foundation
 
-extension Density {
-    /// The Sizes setting's name for the density.
-    public var settingsLabel: String {
-        switch self {
-        case .standard: "Default"
-        case .finder: "Match Finder"
-        }
-    }
-}
-
 public enum SettingsValues {
     /// `describeKeys`: the keys a sentence names, or nothing when none of them is set, as "⌘O and ⌘↓ always open.".
     public static func describeKeys(_ labels: [String?], before: String, after: String, separator: String = ", ")
@@ -60,12 +50,8 @@ public enum SettingsValues {
 /// The texts of the Settings window that are not labels of a control.
 public enum SettingsText {
     public static let loadFailed = "Couldn’t load the settings."
-    public static let chooseFolderFailed = "Couldn’t choose a folder."
     public static let chooseAppFailed = "Couldn’t choose an app."
     public static let chooseTerminalFailed = "Couldn’t choose the terminal app."
     public static let chooseTextEditorFailed = "Couldn’t choose the text editor."
     public static let missingApp = "Not found · "
-
-    /// A folder chosen for Add or Change… that is a favorite already.
-    public static func alreadyFavorite(_ name: String) -> String { "\u{201C}\(name)\u{201D} is already a favorite." }
 }

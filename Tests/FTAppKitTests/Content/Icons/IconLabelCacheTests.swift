@@ -26,18 +26,16 @@ struct IconLabelCacheTests {
 
     // Remembered, at every size, a name is fitted, wrapped and measured as it is the first time.
     @Test func aNameRememberedIsLaidOutAsAfresh() {
-        for density in [Density.standard, .finder] {
-            for iconSize in [32.0, 64.0, 128.0] {
-                var layout = DesignTokens.iconGrid(density: density)
-                layout.iconSize = iconSize
-                IconLabelText.forgetNames()
-                let afresh = layOut(layout)
-                let remembered = layOut(layout)
-                for name in Self.names {
-                    #expect(remembered[name]?.fitted == afresh[name]?.fitted, "\(name) at \(iconSize)")
-                    #expect(remembered[name]?.lines == afresh[name]?.lines, "\(name) at \(iconSize)")
-                    #expect(remembered[name]?.width == afresh[name]?.width, "\(name) at \(iconSize)")
-                }
+        for iconSize in [32.0, 64.0, 128.0] {
+            var layout = DesignTokens.iconGrid
+            layout.iconSize = iconSize
+            IconLabelText.forgetNames()
+            let afresh = layOut(layout)
+            let remembered = layOut(layout)
+            for name in Self.names {
+                #expect(remembered[name]?.fitted == afresh[name]?.fitted, "\(name) at \(iconSize)")
+                #expect(remembered[name]?.lines == afresh[name]?.lines, "\(name) at \(iconSize)")
+                #expect(remembered[name]?.width == afresh[name]?.width, "\(name) at \(iconSize)")
             }
         }
     }

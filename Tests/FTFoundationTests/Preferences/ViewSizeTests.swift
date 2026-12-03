@@ -3,9 +3,8 @@ import Testing
 @testable import FTFoundation
 
 struct ViewSizeTests {
-    static func size(_ mode: ExplorerViewMode, _ value: Int, density: Density = .standard) -> ViewSize? {
-        let sizes = DensitySizes(standard: value, finder: value)
-        return ViewSize.of(mode, density: density, iconSizes: sizes, compactListWidths: sizes)
+    static func size(_ mode: ExplorerViewMode, _ value: Int) -> ViewSize? {
+        ViewSize.of(mode, iconSize: value, compactListWidth: value)
     }
 
     // Icons go in steps of 8, from 32 to 128, and back to 64.
@@ -33,8 +32,6 @@ struct ViewSizeTests {
         #expect(nearTheTop.bigger == 600)
         let nearTheBottom = try #require(Self.size(.list, 170))
         #expect(nearTheBottom.smaller == 160)
-        let finder = try #require(Self.size(.list, 400, density: .finder))
-        #expect(finder.defaultValue == 252 && finder.stepped(.reset) == 252)
     }
 
     // The List has no size; its commands are dimmed.

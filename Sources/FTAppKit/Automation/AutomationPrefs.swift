@@ -157,13 +157,6 @@
                     by: "name", ascending: direction == "asc", controller: controller, window: context.window)
                     ? .applied : .unsupported("sortDirection")
             },
-            .density: { value, _ in
-                switch value.string {
-                case "standard": .applied
-                case "finder": .unsupported("density finder")
-                default: .failed("density \(describe(value))")
-                }
-            },
             .accent: { value, _ in
                 // Only the app's blue applies here, which is also what System paints in a scripted run.
                 let painted = [AppPreferenceLimits.blueAccent, AppPreferenceLimits.systemAccent]

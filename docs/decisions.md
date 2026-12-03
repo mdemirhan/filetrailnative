@@ -49,6 +49,9 @@ The longer story is in git.
   Replaced "Nothing is read before it is needed" (the owner, 2026-11-20), which read details only for the rows on screen and nothing ahead "in case it is asked for".
   It was there to keep the app from needless background work; the details and previews of a folder being looked at are needed as it is scrolled, and reading them only as rows came on screen left the rows waiting for them (`docs/plans/performance.md`).
 - **Font sizes and row heights are the app's own, not Finder's**: sidebar 14 pt, icon labels 13, list 14, path bar 12.
+  There is no choice of them (the owner, 2026-12-03): Settings → Browsing → Sizes, Default or Match Finder (Finder's View Options' text and icon sizes, and the folder tree at the sidebar size of System Settings → Appearance), is gone.
+  It changed a few points for what it cost: every size was kept twice, once for each choice, in the panes, folder views, tab views and the state file.
+  A size set while Match Finder was on is not kept.
   From Finder the app takes the Favorites and Locations icons as system symbols, the Locations icon color, the unfocused selected fill and the toolbar's sizes.
   Favorites icons use the accent.
   The search field keeps its own 200 pt width rather than Finder's, and widens to 380 pt while it has the keyboard, so a long search shows as it is typed (the owner, 2026-11-24; replaced 200 pt always).

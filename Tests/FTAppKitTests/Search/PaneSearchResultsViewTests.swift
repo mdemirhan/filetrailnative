@@ -103,7 +103,7 @@ extension ExplorerWindowlessTests {
             own.searchResultsSortBy = .kind
             own.searchResultsSortDirection = .desc
             own.searchColumns[.kind].toggle()
-            own.searchIconSizes[tab.preferences.density] = 96
+            own.searchIconSize = 96
             let results = SearchResultsKeeps(own, view: .icons, groupBy: .kind, groupReversed: true)
             tab.updatePreferences {
                 $0.tabViews = [
@@ -160,22 +160,22 @@ extension ExplorerWindowlessTests {
                     TabView(
                         id: "tv", name: "Sizes",
                         keeps: TabViewKeeps(
-                            pane: PaneKeeps(sizes: ViewSizesKeeps(iconSizes: DensitySizes(standard: 96, finder: 96)))))
+                            pane: PaneKeeps(sizes: ViewSizesKeeps(iconSize: 96))))
                 ]
             }
             tab.applyTabView(id: "tv")
             let pane = tab.activePane
-            #expect(await waitUntil { pane.shownPreferences(tab.preferences).iconSizes.standard == 96 })
+            #expect(await waitUntil { pane.shownPreferences(tab.preferences).iconSize == 96 })
             try search("no", opened)
             #expect(pane.showsSearchResults)
-            pane.content.onIconSizeChanged?(.standard, 48)
-            pane.content.onCompactListWidthChanged?(.standard, 400)
-            pane.content.onPreviewSizeChanged?(.rows, .standard, 9)
+            pane.content.onIconSizeChanged?(48)
+            pane.content.onCompactListWidthChanged?(400)
+            pane.content.onPreviewSizeChanged?(.rows, 9)
             let own = pane.shownPreferences(tab.preferences)
-            #expect(own.searchIconSizes.standard == 48 && own.iconSizes.standard == 96)
-            #expect(own.searchCompactListWidths.standard == 400 && own.searchPreviewSizes.rows.standard == 9)
+            #expect(own.searchIconSize == 48 && own.iconSize == 96)
+            #expect(own.searchCompactListWidth == 400 && own.searchPreviewSizes.rows == 9)
             // Each layout its own: Grid's results' size, and the folders' Rows, are as they were.
-            #expect(own.searchPreviewSizes.grid.standard == 160 && own.previewPointSizes.rows.standard == 192)
+            #expect(own.searchPreviewSizes.grid == 160 && own.previewPointSizes.rows == 192)
             await opened.harness.close()
         }
 

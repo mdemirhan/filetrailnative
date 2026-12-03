@@ -3,7 +3,7 @@
     {
       "name": "constants",
       "input": {"op": "constants"},
-      "output": {"regularRowHeight": 28, "compactRowHeight": 24, "columnGap": 12, "rowPadding": 24, "rowInset": 10}
+      "output": {"regularRowHeight": 28, "columnGap": 12, "rowPadding": 24, "rowInset": 10}
     },
     {
       "name": "visible 1",

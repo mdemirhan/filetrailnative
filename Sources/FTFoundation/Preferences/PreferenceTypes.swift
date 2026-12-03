@@ -504,34 +504,11 @@ public struct DetailColumnWidths: Codable, Equatable, Sendable {
     }
 }
 
-/// A size kept for each density: the Compact List's column width, the Icons view's icon size.
-public struct DensitySizes: Codable, Equatable, Sendable {
-    public var standard: Int
-    public var finder: Int
-
-    public init(standard: Int, finder: Int) {
-        self.standard = standard
-        self.finder = finder
-    }
-
-    /// The Compact List's column widths before they are changed.
-    public static let compactListDefaults = DensitySizes(standard: 292, finder: 252)
-    /// The Icons view's icon sizes before they are changed.
-    public static let iconDefaults = DensitySizes(standard: 64, finder: 64)
-
-    public subscript(density: Density) -> Int {
-        get {
-            switch density {
-            case .standard: standard
-            case .finder: finder
-            }
-        }
-        set {
-            switch density {
-            case .standard: standard = newValue
-            case .finder: finder = newValue
-            }
-        }
+/// A view's size as a file has it: a number, or as files before December 2026 kept it, one for each of two sets of
+/// sizes the app had (`{"standard": 64, "finder": 64}`), of which `standard` is the app's sizes today.
+public enum SavedSize {
+    public static func number(_ value: JSONNode?) -> Double? {
+        value?.number ?? value?.object?["standard"]?.number
     }
 }
 
@@ -667,14 +644,8 @@ public struct OpenWithApplication: Codable, Equatable, Sendable {
     }
 }
 
-/// The icons a favorite can have, in the order Settings offers them.
-public enum FavoriteIconID: String, Codable, CaseIterable, Sendable, Hashable {
-    case home, applications, desktop, documents, downloads, trash, folder, star, drive, code, terminal, globe, music
-    case photos, videos, archive, cloud, server, projects, books, camera, toolbox, network
-
-    public var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
-}
-
+/// A favorite: its folder and its icon. The file keeps the icon's symbol (`symbol`) and, for a release from before
+/// any symbol could be chosen, the nearest of the icons there were then (`icon`, `FavoriteIconID.savedName`).
 public struct FavoritePreference: Codable, Equatable, Sendable {
     @SavedPath public var path: String
     public var icon: FavoriteIconID
@@ -682,6 +653,30 @@ public struct FavoritePreference: Codable, Equatable, Sendable {
     public init(path: String, icon: FavoriteIconID) {
         self.path = path
         self.icon = icon
+    }
+
+    private enum CodingKeys: String, CodingKey { case path, icon, symbol }
+
+    /// The symbol, or for a file written before there was one, the icon it names; a folder for one it doesn't know.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        _path = try container.decode(SavedPath.self, forKey: .path)
+        icon = Self.icon(
+            symbol: try? container.decode(String.self, forKey: .symbol),
+            saved: try? container.decode(String.self, forKey: .icon))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(_path, forKey: .path)
+        try container.encode(icon.savedName, forKey: .icon)
+        try container.encode(icon.symbolName, forKey: .symbol)
+    }
+
+    /// The icon a file gives: its `symbol` where a favorite can have it, else the icon `saved` names, else a folder.
+    public static func icon(symbol: String?, saved: String?) -> FavoriteIconID {
+        symbol.flatMap { FavoriteSymbols.symbol(named: $0)?.icon } ?? saved.flatMap(FavoriteIconID.init(savedName:))
+            ?? .folder
     }
 }
 
@@ -710,22 +705,22 @@ public struct NullEncoded<Value: Codable & Equatable & Sendable>: Codable, Equat
 }
 
 /// What a pane keeps of its own and the app keeps as set last: its sizes (the Icons view's icon size, the Compact
-/// List's column width and the Previews view's sizes, Grid's and Rows', at each density, with the Previews view's
+/// List's column width and the Previews view's sizes, Grid's and Rows', with the Previews view's
 /// layout and captions), a folder's List
 /// columns (which are shown, their order and widths), and its search results' own: their sizes, columns, order, and
 /// the options its searches start with, and how a viewer in it starts. Every pane has its own; the app's (in the
 /// preferences) are the ones set last
 /// in any pane, which a pane with nothing to copy starts from, and a pane opened from another takes that pane's.
 public struct PaneViewSizes: Codable, Equatable, Sendable {
-    public var iconSizes: DensitySizes
-    public var compactListWidths: DensitySizes
+    public var iconSize: Int
+    public var compactListWidth: Int
     public var previewSizes: PreviewSizes
     public var previewLooks: PreviewLooks
     public var detailColumns: DetailColumnVisibility
     public var detailColumnOrder: [OptionalDetailColumnKey]
     public var detailColumnWidths: DetailColumnWidths
-    public var searchIconSizes: DensitySizes
-    public var searchCompactListWidths: DensitySizes
+    public var searchIconSize: Int
+    public var searchCompactListWidth: Int
     public var searchPreviewSizes: PreviewSizes
     public var searchPreviewLooks: PreviewLooks
     public var searchColumns: SearchColumnVisibility
@@ -750,15 +745,15 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
 
     /// The app's own: those set last.
     public init(_ preferences: AppPreferences) {
-        iconSizes = preferences.iconSizes
-        compactListWidths = preferences.compactListWidths
+        iconSize = preferences.iconSize
+        compactListWidth = preferences.compactListWidth
         previewSizes = preferences.previewPointSizes
         previewLooks = preferences.previewLooks
         detailColumns = preferences.detailColumns
         detailColumnOrder = preferences.detailColumnOrder
         detailColumnWidths = preferences.detailColumnWidths
-        searchIconSizes = preferences.searchIconSizes
-        searchCompactListWidths = preferences.searchCompactListWidths
+        searchIconSize = preferences.searchIconSize
+        searchCompactListWidth = preferences.searchCompactListWidth
         searchPreviewSizes = preferences.searchPreviewSizes
         searchPreviewLooks = preferences.searchPreviewLooks
         searchColumns = preferences.searchColumns
@@ -778,25 +773,20 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
 
     /// `preferences` with what differs between `before` and these set to these: what a change from `before` writes
     /// to the app's, leaving the rest as it is there. Columns, their widths and the sizes go one by one (a column, a
-    /// density, a layout of the Previews view), so a column shown from another pane meanwhile stays shown.
+    /// size, a layout of the Previews view), so a column shown from another pane meanwhile stays shown.
     public func changes(from before: PaneViewSizes, appliedTo preferences: AppPreferences) -> AppPreferences {
         var next = preferences
         func take<Value: Equatable>(_ own: KeyPath<PaneViewSizes, Value>, _ app: WritableKeyPath<AppPreferences, Value>)
         {
             if before[keyPath: own] != self[keyPath: own] { next[keyPath: app] = self[keyPath: own] }
         }
-        func sizes(_ own: KeyPath<PaneViewSizes, DensitySizes>, _ app: WritableKeyPath<AppPreferences, DensitySizes>) {
-            for density in Density.allCases where before[keyPath: own][density] != self[keyPath: own][density] {
-                next[keyPath: app][density] = self[keyPath: own][density]
-            }
-        }
-        sizes(\.iconSizes, \.iconSizes)
-        sizes(\.compactListWidths, \.compactListWidths)
-        sizes(\.searchIconSizes, \.searchIconSizes)
-        sizes(\.searchCompactListWidths, \.searchCompactListWidths)
+        take(\.iconSize, \.iconSize)
+        take(\.compactListWidth, \.compactListWidth)
+        take(\.searchIconSize, \.searchIconSize)
+        take(\.searchCompactListWidth, \.searchCompactListWidth)
         for layout in PreviewsLayout.allCases {
-            sizes(\.previewSizes[layout], \.previewPointSizes[layout])
-            sizes(\.searchPreviewSizes[layout], \.searchPreviewSizes[layout])
+            take(\.previewSizes[layout], \.previewPointSizes[layout])
+            take(\.searchPreviewSizes[layout], \.searchPreviewSizes[layout])
             // Each preview view's own, so one changed in another pane meanwhile stays.
             take(\.previewLooks[layout], \.previewLooks[layout])
             take(\.searchPreviewLooks[layout], \.searchPreviewLooks[layout])
@@ -832,15 +822,15 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     /// `preferences` with these in place of the app's.
     public func applied(to preferences: AppPreferences) -> AppPreferences {
         var shown = preferences
-        shown.iconSizes = iconSizes
-        shown.compactListWidths = compactListWidths
+        shown.iconSize = iconSize
+        shown.compactListWidth = compactListWidth
         shown.previewPointSizes = previewSizes
         shown.previewLooks = previewLooks
         shown.detailColumns = detailColumns
         shown.detailColumnOrder = detailColumnOrder
         shown.detailColumnWidths = detailColumnWidths
-        shown.searchIconSizes = searchIconSizes
-        shown.searchCompactListWidths = searchCompactListWidths
+        shown.searchIconSize = searchIconSize
+        shown.searchCompactListWidth = searchCompactListWidth
         shown.searchPreviewSizes = searchPreviewSizes
         shown.searchPreviewLooks = searchPreviewLooks
         shown.searchColumns = searchColumns
@@ -1027,13 +1017,17 @@ public enum AppPreferenceLimits {
     public static let compactListWidthRange = 160...600
     /// View ▸ Make Bigger and Make Smaller widen and narrow the Compact List's columns by this many points.
     public static let compactListWidthStep = 40
+    /// The Compact List's column width before it is changed.
+    public static let compactListWidthDefault = 292
     public static let iconSizeRange = 32...128
     /// Icon sizes go in steps of this many points.
     public static let iconSizeStep = 8
+    /// The Icons view's icon size before it is changed.
+    public static let iconSizeDefault = 64
 
     /// An icon size within its range, at a whole step.
     /// A Compact List column width the status bar's slider sets: the nearest step of 40 points, within the range.
-    /// Only the slider steps it: Default Size's widths (292 and 252) are between steps.
+    /// Only the slider steps it: Default Size's width (292) is between steps.
     public static func stepCompactListWidth(_ value: Double) -> Int {
         let step = Double(compactListWidthStep)
         let stepped = (value / step).rounded() * step

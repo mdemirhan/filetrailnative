@@ -16,7 +16,6 @@ enum IconThumbnails {
 /// what it shows changes: drawn by AppKit, it was drawn a strip at a time as it scrolled in, and a frame of a scroll
 /// took twice as long.
 final class IconNameLabel: PictureLabel {
-    var density = Density.standard
     var pillColor: NSColor? {
         didSet { needsDisplay = true }
     }
@@ -40,7 +39,7 @@ final class IconNameLabel: PictureLabel {
     /// Puts the dots before the first line, as centered with them.
     func placeTagDots() {
         guard !tagDots.colors.isEmpty, let font, let first = lines.first else { return }
-        let layout = DesignTokens.iconGrid(density: density)
+        let layout = DesignTokens.iconGrid
         let inset = CGFloat(layout.labelPaddingHorizontal)
         let room = max(0, bounds.width - inset * 2)
         let indent = firstLineIndent
@@ -52,7 +51,7 @@ final class IconNameLabel: PictureLabel {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let layout = DesignTokens.iconGrid(density: density)
+        let layout = DesignTokens.iconGrid
         if let pillColor {
             pillColor.setFill()
             let radius = CGFloat(layout.labelRadius)
@@ -174,7 +173,7 @@ final class ClipboardBadgeView: PassThroughView {
     var theme = AppearanceModel.shared.theme {
         didSet { needsDisplay = true }
     }
-    var style = IconItemStyle.make(density: .standard)
+    var style = IconItemStyle.standard
 
     override func draw(_ dirtyRect: NSRect) {
         let border = CGFloat(style.badgeBorderWidth)
@@ -272,10 +271,9 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
     /// in how an accent is encoded.
     private(set) var key: DiskPath?
     var path: String? { key?.string }
-    private var density = Density.standard
     /// The pane's grid and look, at its icon size.
-    private var layout = DesignTokens.iconGrid(density: .standard)
-    private var style = IconItemStyle.make(density: .standard)
+    private var layout = DesignTokens.iconGrid
+    private var style = IconItemStyle.standard
     private var iconRequest: LoadHandle?
     private var thumbnailRequest: LoadHandle?
     private var hasThumbnail = false
@@ -322,7 +320,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         guard let host = pane.host else { return }
         let changed = self.key != key
         self.key = key
-        density = pane.density
         layout = pane.layout
         style = pane.style
         nameField.stringValue = entry.name
@@ -349,7 +346,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         let indent = label.firstLineIndent
         let fitted = IconLabelText.fit(
             name: entry.name, extension: entry.fileExtension, layout: layout, firstLineIndent: indent)
-        label.density = density
         label.font = IconLabelText.font(layout)
         label.stringValue = fitted
         label.lines = IconLabelText.lines(fitted, layout: layout, firstLineIndent: indent)
@@ -568,7 +564,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         guard let path, let host = pane.host, host.clipboardMarks?.flashes(path) == true else { return }
         ClipboardFlash.flash(
             root, color: ClipboardMarkGlyph.color(theme: host.theme, onSelection: false),
-            radius: CGFloat(IconItemStyle.make(density: density).tileRadius))
+            radius: CGFloat(style.tileRadius))
     }
 
     /// Where the picture and the name are drawn, in `view`'s coordinates, for the drag's images.

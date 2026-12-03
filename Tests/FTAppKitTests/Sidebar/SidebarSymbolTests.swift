@@ -10,14 +10,14 @@ import Testing
 @Suite struct SidebarSymbolTests {
     private func cell(
         _ kind: TreeItemKind, id: TreeItemID, icon: FavoriteIconID?, path: String?,
-        selection: SidebarRowState.Selection = .none, density: SidebarDensity = .standard
+        selection: SidebarRowState.Selection = .none
     ) -> SidebarItemCell {
         let item = TreePresentationItem(
             id: id, kind: kind, label: "Row", depth: 0, path: path, parentID: nil, expanded: false, canExpand: false,
             icon: icon)
         let state = SidebarRowState(
             item: item, subview: .favorites, selection: selection, menuTarget: false, drop: nil, ejecting: false,
-            dragging: false, dropLine: nil, showsLoading: false, density: density, hasDisclosure: false)
+            dragging: false, dropLine: nil, showsLoading: false, hasDisclosure: false)
         let cell = SidebarItemCell(frame: NSRect(x: 0, y: 0, width: 240, height: 26))
         cell.configure(state, width: 240)
         cell.layoutSubtreeIfNeeded()
@@ -44,20 +44,25 @@ import Testing
         return (name, pointSize, color)
     }
 
-    // The mapping the user approved, every symbol there on this system.
-    @Test func everyIconHasTheApprovedSymbol() {
-        let approved: [FavoriteIconID: String] = [
-            .home: "house", .applications: "square.grid.2x2", .desktop: "menubar.dock.rectangle", .documents: "doc",
-            .downloads: "arrow.down.circle", .trash: "trash", .folder: "folder", .star: "star",
-            .drive: "externaldrive", .code: "chevron.left.forwardslash.chevron.right", .terminal: "terminal",
-            .globe: "globe", .music: "music.note", .photos: "photo", .videos: "film", .archive: "archivebox",
-            .cloud: "icloud", .server: "server.rack", .projects: "square.stack.3d.up", .books: "books.vertical",
-            .camera: "camera", .toolbox: "wrench.and.screwdriver", .network: "network",
+    // The icons a file names from before any symbol could be chosen have the symbols the user approved; every symbol
+    // a favorite can be given is there on this system.
+    @Test func everyIconHasItsSymbol() {
+        let approved: [String: String] = [
+            "home": "house", "applications": "square.grid.2x2", "desktop": "menubar.dock.rectangle",
+            "documents": "doc", "downloads": "arrow.down.circle", "trash": "trash", "folder": "folder", "star": "star",
+            "drive": "externaldrive", "code": "chevron.left.forwardslash.chevron.right", "terminal": "terminal",
+            "globe": "globe", "music": "music.note", "photos": "photo", "videos": "film", "archive": "archivebox",
+            "cloud": "icloud", "server": "server.rack", "projects": "square.stack.3d.up", "books": "books.vertical",
+            "camera": "camera", "toolbox": "wrench.and.screwdriver", "network": "network",
         ]
-        #expect(approved.count == FavoriteIconID.allCases.count)
-        for icon in FavoriteIconID.allCases {
-            #expect(SidebarIcons.symbolName(for: icon) == approved[icon])
-            #expect(SidebarIcons.symbol(SidebarIcons.symbolName(for: icon), pointSize: 16) != nil)
+        for (name, symbol) in approved {
+            let icon = FavoriteIconID(savedName: name)
+            #expect(icon?.symbolName == symbol, "\(name)")
+            #expect(icon?.savedName == name, "\(name)")
+            #expect(FavoriteSymbols.symbol(named: symbol) != nil, "\(symbol)")
+        }
+        for symbol in FavoriteSymbols.all {
+            #expect(SidebarIcons.symbol(symbol.icon.symbolName, pointSize: 16) != nil, "\(symbol.icon.symbolName)")
         }
         #expect(SidebarIcons.symbol("internaldrive", pointSize: 16) != nil)
     }
@@ -104,11 +109,7 @@ import Testing
 
     @Test func aSymbolIsTheRowsIconSizeAsItsPointSize() throws {
         #expect(try symbol(favorite(.folder)).pointSize == 16)
-        // At the system's sidebar sizes, a source list's: the size of the text.
-        for (density, size) in [(SidebarDensity.small, 11.0), (.medium, 13), (.large, 15)] {
-            let row = cell(.favorite, id: .favorite("/x"), icon: .folder, path: "/x", density: density)
-            #expect(try symbol(row).pointSize == size)
-        }
+        #expect(try symbol(favorite(FavoriteIconID("leaf"))).name == "leaf")
         // Centered over the 16 pt box, which keeps its size.
         let row = location(.drive, "/")
         let view = try iconView(row)
@@ -185,20 +186,17 @@ import Testing
         }
     }
 
-    // The picker's fixed boxes hold every symbol whole.
+    // The icon picker's cells hold every symbol whole, inside the 18 point box at their middle.
     @Test func thePickersSymbolsFitTheirBoxes() throws {
-        final class Box: NSView {
-            var icon = FavoriteIconID.home
-            override var isFlipped: Bool { true }
-            override func draw(_ dirtyRect: NSRect) {
-                SidebarIcons.drawFavorite(icon, in: NSRect(x: 6, y: 6, width: 18, height: 18), color: .black)
-            }
-        }
-        let box = Box(frame: NSRect(x: 0, y: 0, width: 30, height: 30))
-        for icon in FavoriteIconID.allCases {
-            box.icon = icon
-            let ink = try #require(InkScan.ink(box), "no ink for \(icon)")
-            #expect(ink.minX >= 5.5 && ink.maxX <= 24.5 && ink.minY >= 5.5 && ink.maxY <= 24.5, "\(icon): \(ink)")
+        let side = FavoriteIconGridView.cell
+        let inset = (side - FavoriteIconGridView.symbolSize) / 2 - 0.5
+        for symbol in FavoriteSymbols.all {
+            let cell = FavoriteIconCell(symbol: symbol, isCurrent: false)
+            cell.frame = NSRect(x: 0, y: 0, width: side, height: side)
+            let ink = try #require(InkScan.ink(cell), "no ink for \(symbol.icon.symbolName)")
+            #expect(
+                ink.minX >= inset && ink.maxX <= side - inset && ink.minY >= inset && ink.maxY <= side - inset,
+                "\(symbol.icon.symbolName): \(ink)")
         }
     }
 
@@ -219,7 +217,7 @@ import Testing
                 parentID: nil, expanded: false, canExpand: false, isSymlink: true)
             let state = SidebarRowState(
                 item: item, subview: .tree, selection: .none, menuTarget: false, drop: nil, ejecting: false,
-                dragging: false, dropLine: nil, showsLoading: false, density: .standard, hasDisclosure: false)
+                dragging: false, dropLine: nil, showsLoading: false, hasDisclosure: false)
             let cell = SidebarItemCell(frame: NSRect(x: 0, y: 0, width: 240, height: 26))
             cell.configure(state, width: 240)
             let before = try shownFolder(cell)

@@ -26,12 +26,13 @@ import Testing
 
 @MainActor
 @Suite struct ReviewExpectTextTests {
-    // An expect step reads a pop-up's text from its label ("Sizes"), not the value it shows ("Match Finder").
+    // An expect step reads a pop-up's text from its label ("Open disk images and archives in"), not the value it shows
+    // ("New Tab").
     @Test func expectReadsAPopupByItsLabel() throws {
-        let preferences = AppPreferences.defaults(theme: .light).with { $0.density = .finder }
-        let (controller, _) = SettingsTestKit.make(tab: .browsing, preferences: preferences)
-        let popup = try SettingsTestKit.control("Sizes", SettingsPopup.self, in: controller)
-        #expect(ElementFinder.text(of: popup) == "Match Finder")
+        let preferences = AppPreferences.defaults(theme: .light).with { $0.diskImageOpensIn = .tab }
+        let (controller, _) = SettingsTestKit.make(tab: .files, preferences: preferences)
+        let popup = try SettingsTestKit.control("Open disk images and archives in", SettingsPopup.self, in: controller)
+        #expect(ElementFinder.text(of: popup) == "New Tab")
         let spec = Data(
             """
             {"elements": {
@@ -40,8 +41,12 @@ import Testing
             """.utf8)
         let elements = try AutomationElements.parse(spec)
         #expect(elements.labelled == ["settings popup"])
-        #expect(ElementFinder.text(of: popup, named: "settings popup", elements: elements) == "Sizes")
-        let title = try SettingsTestKit.row("Sizes", in: controller).titleText
-        #expect(ElementFinder.text(of: title, named: "settings row title", elements: elements) == "Sizes")
+        #expect(
+            ElementFinder.text(of: popup, named: "settings popup", elements: elements)
+                == "Open disk images and archives in")
+        let title = try SettingsTestKit.row("Open disk images and archives in", in: controller).titleText
+        #expect(
+            ElementFinder.text(of: title, named: "settings row title", elements: elements)
+                == "Open disk images and archives in")
     }
 }

@@ -275,48 +275,6 @@
                 await harness.close()
             }
 
-            // A density change reveals nothing (the tree's reveal doesn't depend on it): the tree stays at its offset,
-            // unless the rows no longer reach that far, where it stands at their end.
-            @Test func aDensityChangeLeavesTheTreeWhereItStands() async throws {
-                // Finder's sizes at the system's small sidebar size: rows shorter than File Trail's.
-                let system = SystemSidebarSize.shared.size
-                SystemSidebarSize.shared.size = .small
-                defer { SystemSidebarSize.shared.size = system }
-                let harness = try ExplorerHarness.windowless()
-                for index in 0..<120 {
-                    try FileManager.default.createDirectory(
-                        at: harness.folder.appending(String(format: "folder-%03d", index)),
-                        withIntermediateDirectories: true)
-                }
-                let tab = try await harness.open(harness.folder.path)
-                let sidebar = tab.sidebarController
-                sidebar.model.rootTree(at: tab.folderPath)
-                harness.layout(tab)
-                tab.go(to: URL(fileURLWithPath: tab.folderPath).appendingPathComponent("folder-050").path)
-                #expect(await waitUntil { sidebar.model.selected?.filesystemPath?.hasSuffix("folder-050") == true })
-                harness.layout(tab)
-                let selected = try #require(sidebar.model.selected)
-                let index = try #require(sidebar.tree.index(ofItem: selected))
-                #expect(sidebar.tree.isFullyVisible(index))
-                let before = sidebar.tree.scrollTop
-                #expect(before > 0)
-                tab.updatePreferences { $0.density = .finder }
-                harness.layout(tab)
-                await settle()
-                #expect(sidebar.tree.scrollTop == before)
-                // Back, and from the end of the rows, where the shorter rows don't reach the offset.
-                tab.updatePreferences { $0.density = .standard }
-                harness.layout(tab)
-                sidebar.tree.scrollTop = sidebar.tree.contentHeight - sidebar.tree.visibleHeight
-                let end = sidebar.tree.scrollTop
-                tab.updatePreferences { $0.density = .finder }
-                harness.layout(tab)
-                await settle()
-                #expect(sidebar.tree.scrollTop < end)
-                #expect(abs(sidebar.tree.scrollTop - (sidebar.tree.contentHeight - sidebar.tree.visibleHeight)) < 1)
-                await harness.close()
-            }
-
             // The prefs before the first step that needs the window are the seeded preferences: its
             // tree reveals the folder with them, and the row stands last in view. The window made smaller after that
             // leaves the tree where it stands, the row below the fold.
@@ -338,12 +296,12 @@
                 defer { scratch.remove() }
                 let steps = try runner(
                     #"{"step": "window", "width": 760, "height": 520}, "#
-                        + #"{"step": "prefs", "prefs": {"density": "finder"}}, {"step": "open", "path": "/"}"#,
+                        + #"{"step": "prefs", "prefs": {"viewMode": "details"}}, {"step": "open", "path": "/"}"#,
                     tab: tab, in: scratch)
                 let seeded = await steps.seedPreferences()
                 #expect(Array(seeded.keys) == [1])
                 #expect(seeded[1]?.status == .ok)
-                #expect(tab.preferences.density == .finder)
+                #expect(tab.activePane.shownMode == .details)
                 harness.layout(tab)
                 let selected = try #require(sidebar.model.selected)
                 let index = try #require(sidebar.tree.index(ofItem: selected))

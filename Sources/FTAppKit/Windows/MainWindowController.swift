@@ -1554,48 +1554,40 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // from. The other panes keep theirs. Over search results it is the results' own size.
         // In a folder whose view keeps the size, a size set is a change of that view, unsaved until Update.
         // A size set over results is none of the folder's: a tab view's hold on the folder's size stays.
-        content.onCompactListWidthChanged = { [weak self, weak pane] density, width in
+        content.onCompactListWidthChanged = { [weak self, weak pane] width in
             guard let pane else { return }
             if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
-                pane.changeShownFolderView { $0.size?.compactListWidths[density] = width }
+                pane.changeShownFolderView { $0.size?.compactListWidth = width }
                 return
             }
             let results = pane.showsSearchResults
             pane.changeOwnSettings {
-                if results {
-                    $0.searchCompactListWidths[density] = width
-                } else {
-                    $0.compactListWidths[density] = width
-                }
+                if results { $0.searchCompactListWidth = width } else { $0.compactListWidth = width }
             }
             if let self { self.group?.tabChanged(self) }
         }
-        content.onIconSizeChanged = { [weak self, weak pane] density, size in
+        content.onIconSizeChanged = { [weak self, weak pane] size in
             guard let pane else { return }
             if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
-                pane.changeShownFolderView { $0.size?.iconSizes[density] = size }
+                pane.changeShownFolderView { $0.size?.iconSize = size }
                 return
             }
             let results = pane.showsSearchResults
             pane.changeOwnSettings {
-                if results { $0.searchIconSizes[density] = size } else { $0.iconSizes[density] = size }
+                if results { $0.searchIconSize = size } else { $0.iconSize = size }
             }
             if let self { self.group?.tabChanged(self) }
         }
         // Each preview view has its own size.
-        content.onPreviewSizeChanged = { [weak self, weak pane] layout, density, size in
+        content.onPreviewSizeChanged = { [weak self, weak pane] layout, size in
             guard let pane else { return }
             if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
-                pane.changeShownFolderView { $0.size?.previewSizes[layout][density] = size }
+                pane.changeShownFolderView { $0.size?.previewSizes[layout] = size }
                 return
             }
             let results = pane.showsSearchResults
             pane.changeOwnSettings {
-                if results {
-                    $0.searchPreviewSizes[layout][density] = size
-                } else {
-                    $0.previewSizes[layout][density] = size
-                }
+                if results { $0.searchPreviewSizes[layout] = size } else { $0.previewSizes[layout] = size }
             }
             if let self { self.group?.tabChanged(self) }
         }
@@ -1682,7 +1674,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         group?.saveSession()
     }
 
-    /// The columns and the density again, from the preferences (Settings changed them, or a scenario did).
+    /// The columns and the views' sizes again, from the preferences (Settings changed them, or a scenario did).
     /// The keys of the size commands, which the status bar's slider names.
     var sizeShortcuts: ShortcutDisplay {
         ShortcutDisplay(shortcuts: ShortcutCommands.resolve(preferences.shortcutOverrides))
@@ -1878,7 +1870,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             clipboardCopiedCount: services.clipboard.contents.copiedPaths.count,
             fileShown: context.paneShowsFile, fileShowsText: activePane.viewer?.isText == true,
             sidecarMode: content.columnState.previewSidecars[content.shownLayout],
-            folderTree: preferences.folderTree, treeSingleClickExpand: preferences.singleClickExpandTreeItems
+            folderTree: preferences.folderTree, treeSingleClickExpand: preferences.singleClickExpandTreeItems,
+            treeFavoritesApart: preferences.favoritesPlacement == .separate
         ) { CommandAvailability.canRun($0, context) }
     }
 
@@ -2437,7 +2430,7 @@ extension MainWindowController: ExplorerWindowHandle {
         case .toggleInfoPanel: toggleInfoPanel()
         case .toggleInfoRow: updatePanels { $0.detailRowOpen.toggle() }
         case .toggleTreeFolding, .toggleTreeShortening, .toggleTreePinnedParents,
-            .toggleTreeBackButton, .toggleTreeSingleClickExpand:
+            .toggleTreeBackButton, .toggleTreeSingleClickExpand, .toggleTreeFavoritesApart:
             if let option = FolderTreeOption(command: command) { sidebar.toggleOption(option) }
         case .focusContentPane: content.focusList()
         case .renameSelection: renameSelected()
