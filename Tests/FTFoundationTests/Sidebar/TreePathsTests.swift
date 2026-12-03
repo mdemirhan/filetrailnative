@@ -1,8 +1,58 @@
+import Foundation
 import Testing
 
 @testable import FTFoundation
 
 struct TreePathsTests {
+    private static let composed = "/Users/demo/Caf\u{E9}"
+    private static let decomposed = "/Users/demo/Cafe\u{301}"
+    /// Paths that begin alike: a folder and the one inside it, a name that only starts like another, a name's two
+    /// spellings, the top of the disk, a path ending in "/", and the empty path.
+    private static let paths = [
+        "", "/", "/Users", "/Users/", "/Users/demo", "/Users/demo2", "/Users/de", "/Users/demo/a", "/Users/demo/a/b",
+        "/Users/demo/a b", composed, decomposed, composed + "/x", decomposed + "/x", "/Volumes/Backup",
+        "/Volumes/Backup 2", "/Volumes/Backup/Photos",
+    ]
+
+    /// `isWithinRoot`'s rule, written out plainly: the folder itself, or the folder then "/", by UTF-8 code units;
+    /// everything is within "/".
+    private static func within(_ path: String, _ root: String) -> Bool {
+        let path = Array(path.utf8)
+        let root = Array(root.utf8)
+        if root == Array("/".utf8) { return true }
+        return path == root
+            || (path.count > root.count && Array(path[..<root.count]) == root && path[root.count] == 0x2F)
+    }
+
+    @Test func aPathIsWithinAFolderByCodeUnitsTheFolderOrTheFolderThenASlash() {
+        for path in Self.paths {
+            for root in Self.paths {
+                #expect(TreePaths.isWithinRoot(path, root) == Self.within(path, root), "\(path) in \(root)")
+            }
+        }
+        // A path that came through Foundation, held as UTF-16, is compared by the same code units.
+        let bridged = NSString(string: Self.decomposed + "/x") as String
+        #expect(TreePaths.isWithinRoot(bridged, Self.decomposed))
+        #expect(!TreePaths.isWithinRoot(bridged, Self.composed))
+        #expect(TreePaths.same(bridged, Self.decomposed + "/x"))
+        #expect(!TreePaths.same(Self.composed, Self.decomposed))
+    }
+
+    /// The folders holding a few paths are those each path is within, the paths themselves too: one lookup tells
+    /// whether a folder is on the way to any of them.
+    @Test func theFoldersHoldingPathsAreThoseEachIsWithin() {
+        for ways in [
+            ["/Users/demo/a/b"], [Self.decomposed + "/x", "/Volumes/Backup"], ["/Users/", "/Users/demo2"], [],
+        ] {
+            let holding = TreePaths.foldersHolding(ways)
+            for root in Self.paths where root != "/" {
+                #expect(
+                    holding.contains(DiskPath(root)) == ways.contains { TreePaths.isWithinRoot($0, root) },
+                    "\(root) holding \(ways)")
+            }
+        }
+    }
+
     @Test func rootsTheTreeAtHomeForPathsInsideHome() {
         #expect(
             TreePaths.resolveRootPath(for: "/Users/demo/projects/filetrail", homePath: "/Users/demo") == "/Users/demo")

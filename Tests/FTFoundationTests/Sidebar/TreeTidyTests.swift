@@ -1,5 +1,6 @@
 // How the folder tree folds the folders left and shortens long folders
 import FTFoundation
+import FTTestSupport
 import Foundation
 import Testing
 
@@ -200,6 +201,51 @@ struct TreeTidyTests {
             rows == [.more(count: 7, first: 0)] + (7...17).map { .folder(Self.children[$0]) } + [
                 .more(count: 2, first: 18)
             ])
+    }
+
+    /// The run takes in the way to each folder shown, however many there are: one inside a subfolder, one that is a
+    /// subfolder, none for a folder elsewhere or one whose name only starts like a subfolder's.
+    @Test func theRunTakesInTheWayToEachFolderShown() {
+        var tidy = TreeTidy()
+        tidy.moved(to: Self.path("big/f10"), ownRowOpen: false)
+        tidy.moved(to: Self.path("Desktop"), ownRowOpen: false)
+        let showing = [
+            Self.children[4] + "/deep/er", Self.children[13], Self.path("Desktop/x"), Self.path("big/f1"),
+            Self.path("big/f19 copy"),
+        ]
+        let rows = tidy.rows(
+            of: Self.path("big"), children: Self.children, onScreen: Self.path("Desktop"), otherPane: nil,
+            showing: showing)
+        #expect(
+            rows == [.more(count: 4, first: 0)] + (4...13).map { .folder(Self.children[$0]) } + [
+                .more(count: 6, first: 14)
+            ])
+    }
+
+    /// A folder of 3,000 with hundreds of folders shown in it lists its run in a time that doesn't grow with each
+    /// folder shown: each subfolder is looked up once, not held against every folder shown. Walking a long folder with
+    /// the arrows shows each folder stepped on, so the tree drew slower at every step (0.4 s, then over 1 s each).
+    @Test func aLongFolderWithHundredsOfFoldersShownListsQuickly() {
+        let parent = Self.path("huge")
+        let children = (0..<3_000).map { "\(parent)/" + String(format: "project-%04d", $0) }
+        let showing = stride(from: 1_000, to: 1_500, by: 1).map { children[$0] + "/src" }
+        var tidy = TreeTidy()
+        tidy.moved(to: children[1_000], ownRowOpen: false)
+        tidy.moved(to: Self.path("Desktop"), ownRowOpen: false)
+        let (rows, seconds) = CPUTime.measureThread {
+            (0..<10).map { _ in
+                tidy.rows(
+                    of: parent, children: children, onScreen: Self.path("Desktop"), otherPane: children[2_000] + "/x",
+                    showing: showing)
+            }
+        }
+        #expect(rows.allSatisfy { $0 == rows[0] })
+        #expect(rows[0].first == .more(count: 998, first: 0))
+        #expect(rows[0].last == .more(count: 999, first: 2_001))
+        #expect(rows[0].count == 2 + (998...2_000).count)
+        // Ten of them take 0.03 s; holding each subfolder against every folder shown took 1.1 s with paths compared
+        // as bytes, and longer with them compared as characters.
+        #expect(seconds < 0.3)
     }
 
     /// A closed folder far from the path is left out like the others; an open one isn't.

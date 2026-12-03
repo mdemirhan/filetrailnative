@@ -89,15 +89,41 @@ public enum TreeItemID: Hashable, Sendable {
     }
 
     /// Two rows are one when their raw forms are, byte for byte: the two spellings of an accent in a path are two
-    /// folders, and two rows.
+    /// folders, and two rows. Each kind's raw form has a prefix of its own, so that is the same kind with the same
+    /// path, byte for byte, told without making either raw form.
     public static func == (left: TreeItemID, right: TreeItemID) -> Bool {
-        left.rawValue.utf8.elementsEqual(right.rawValue.utf8)
+        switch (left, right) {
+        case (.favoritesRoot, .favoritesRoot), (.locationsRoot, .locationsRoot):
+            true
+        case (.favorite(let left), .favorite(let right)), (.location(let left), .location(let right)),
+            (.filesystem(let left), .filesystem(let right)):
+            ExactBytes.equal(left, right)
+        case (.more(let left, let leftFirst), .more(let right, let rightFirst)):
+            leftFirst == rightFirst && ExactBytes.equal(left, right)
+        default:
+            false
+        }
     }
 
-    /// By the raw form's bytes, given at once: two rows `==` calls one have the same bytes, and the same hash.
+    /// By the kind and the path's bytes: two rows `==` calls one have the same hash.
     public func hash(into hasher: inout Hasher) {
-        var raw = rawValue
-        raw.withUTF8 { hasher.combine(bytes: UnsafeRawBufferPointer($0)) }
+        switch self {
+        case .favoritesRoot: hasher.combine(0 as UInt8)
+        case .locationsRoot: hasher.combine(1 as UInt8)
+        case .favorite(let path):
+            hasher.combine(2 as UInt8)
+            ExactBytes.hash(path, into: &hasher)
+        case .location(let path):
+            hasher.combine(3 as UInt8)
+            ExactBytes.hash(path, into: &hasher)
+        case .filesystem(let path):
+            hasher.combine(4 as UInt8)
+            ExactBytes.hash(path, into: &hasher)
+        case .more(let parent, let first):
+            hasher.combine(5 as UInt8)
+            hasher.combine(first)
+            ExactBytes.hash(parent, into: &hasher)
+        }
     }
 }
 

@@ -18,14 +18,25 @@ final class BehaviourRig {
     static let home = "/Users/demo"
     static let long = (1...20).map { String(format: "f%02d", $0) }
 
-    init(folds: Bool = false, shortens: Bool = false, integrated: Bool = false, favorites: [String] = []) {
+    /// `more`: folders added to the disk, each parent's path with its subfolders' names; a parent in Home is listed in
+    /// Home too.
+    init(
+        folds: Bool = false, shortens: Bool = false, integrated: Bool = false, favorites: [String] = [],
+        more: [String: [String]] = [:]
+    ) {
         controller.view.frame = NSRect(x: 0, y: 0, width: 260, height: 1400)
-        let folders: [String: [String]] = [
+        var folders: [String: [String]] = [
             "/": ["Applications", "Users"], "/Users": ["demo"],
             Self.home: ["Desktop", "Documents", "big", "src", "tmp"],
             Self.home + "/Documents": ["Taxes", "Invoices"], Self.home + "/big": Self.long,
             Self.home + "/big/f10": ["deep"], Self.home + "/src": ["app", "lib"], Self.home + "/src/app": ["ui"],
         ]
+        for (parent, names) in more {
+            folders[parent] = names
+            if TreePaths.parent(of: parent) == Self.home, let name = parent.split(separator: "/").last {
+                folders[Self.home]?.append(String(name))
+            }
+        }
         controller.model.homePath = Self.home
         controller.model.placement = integrated ? .integrated : .separate
         controller.model.favorites = favorites.map { FavoritePreference(path: $0, icon: .folder) }

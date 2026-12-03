@@ -73,7 +73,7 @@ public enum JSString {
 
     /// Whether the two are the same code units; Swift's `==` takes the NFC and NFD spellings as equal.
     public static func equals(_ left: String, _ right: String) -> Bool {
-        left.utf8.elementsEqual(right.utf8)
+        ExactBytes.equal(left, right)
     }
 
     /// Where `needle` first starts in `haystack` at or after `start`, in UTF-16 units; nil when it doesn't.

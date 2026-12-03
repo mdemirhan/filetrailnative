@@ -412,11 +412,15 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         tree.fadesTop = showsSections
         optionsBar.apply(optionsBarState, theme: SidebarColors.theme(for: view))
         let wasFiltered = !filterBar.isHidden
+        // The counts walk every row: only while the bar shows them.
         filterBar.show(
             model.isFiltering,
-            state: TreeFilterBarState(
-                query: model.filter.query, mode: model.filterMode, shown: TreeFilter.matches(in: presentation).count,
-                total: shaped.visibleItems.filter(TreeFilter.isCandidate).count),
+            state: model.isFiltering
+                ? TreeFilterBarState(
+                    query: model.filter.query, mode: model.filterMode,
+                    shown: TreeFilter.matches(in: presentation).count,
+                    total: shaped.visibleItems.filter(TreeFilter.isCandidate).count)
+                : TreeFilterBarState(mode: model.filterMode),
             theme: SidebarColors.theme(for: view))
         if wasFiltered == filterBar.isHidden { root.needsLayout = true }
         // While the tree is filtered the parents of each row are drawn over it, and the way to the folder on screen is

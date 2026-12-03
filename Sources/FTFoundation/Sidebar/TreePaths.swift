@@ -12,9 +12,37 @@ public enum TreePaths {
 
     /// Whether `path` is `rootPath` or inside it, by code units; everything is within "/".
     public static func isWithinRoot(_ path: String, _ rootPath: String) -> Bool {
-        if JSString.equals(rootPath, "/") { return true }
-        return JSString.equals(path, rootPath) || path.utf8.starts(with: (rootPath + "/").utf8)
+        var path = path
+        var root = rootPath
+        return path.withUTF8 { path in
+            root.withUTF8 { root in
+                if root.count == 1, root[0] == slash { return true }
+                // `root` itself, or `root` then "/".
+                guard path.count >= root.count,
+                    root.isEmpty || memcmp(path.baseAddress, root.baseAddress, root.count) == 0
+                else { return false }
+                return path.count == root.count || path[root.count] == slash
+            }
+        }
     }
+
+    /// Every folder that holds one of `paths`, each of them included: the roots other than "/" that `isWithinRoot`
+    /// holds each path within, by code units. Whether a folder is on the way to any of the paths is then one lookup,
+    /// however many paths there are.
+    public static func foldersHolding(_ paths: [String]) -> Set<DiskPath> {
+        var folders = Set<DiskPath>()
+        for path in paths {
+            folders.insert(DiskPath(path))
+            // Each part of the path before a "/": `isWithinRoot(path, part)`.
+            let bytes = path.utf8
+            for index in bytes.indices where bytes[index] == slash {
+                folders.insert(DiskPath(String(decoding: bytes[..<index], as: UTF8.self)))
+            }
+        }
+        return folders
+    }
+
+    private static let slash = UInt8(ascii: "/")
 
     /// Whether the folder tree rooted at `rootPath` holds `path`. Rooted at the startup disk ("/") it
     /// holds the startup disk's own folders only: another disk, though mounted inside it at /Volumes, is shown from

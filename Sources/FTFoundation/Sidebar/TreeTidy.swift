@@ -103,11 +103,11 @@ public struct TreeTidy: Equatable, Sendable {
     ) -> ClosedRange<Int> {
         var low = min(base.lowerBound, through ?? base.lowerBound)
         var high = max(base.upperBound, through ?? base.upperBound)
-        let ways = ([otherPane].compactMap { $0 } + showing).filter { !$0.isEmpty }
-        for (index, child) in children.enumerated()
-        where isOpen(child) || revealed.contains(DiskPath(child))
-            || ways.contains(where: { TreePaths.isWithinRoot($0, child) })
-        {
+        // The folders on the ways, in one set: a child is looked up once, however many folders were opened.
+        let ways = TreePaths.foldersHolding(([otherPane].compactMap { $0 } + showing).filter { !$0.isEmpty })
+        for (index, child) in children.enumerated() {
+            let key = DiskPath(child)
+            guard isOpen(child) || revealed.contains(key) || ways.contains(key) else { continue }
             low = min(low, index)
             high = max(high, index)
         }
