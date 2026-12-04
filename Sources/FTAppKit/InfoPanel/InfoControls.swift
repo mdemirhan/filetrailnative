@@ -285,4 +285,12 @@ final class DelayedFlag {
         work = item
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
     }
+
+    /// Clears the flag and its wait without telling: the view sets its state anew right after, and the next `update`
+    /// counts its delay from then.
+    func reset() {
+        work?.cancel()
+        work = nil
+        value = false
+    }
 }

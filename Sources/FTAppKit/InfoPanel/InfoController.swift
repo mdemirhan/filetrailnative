@@ -707,7 +707,7 @@ final class InfoController {
             return InfoPanelDisplay(
                 body: .selection(
                     .init(
-                        summary: summary,
+                        paths: selection.entries.map(\.path), summary: summary,
                         sections: InfoPanelModel.selectionContent(
                             summary, facts: selection.facts, hasFolderSize: hasFolders,
                             folderSize: selection.size.folderSizeEntry, homePath: homePath,

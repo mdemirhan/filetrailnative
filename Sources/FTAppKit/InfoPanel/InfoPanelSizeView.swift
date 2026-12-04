@@ -62,8 +62,23 @@ final class InfoPanelSizeView: NSView {
 
     override var isFlipped: Bool { true }
 
-    /// `sameItem`: the panel shows the item it showed, so a size it had stays while it is measured again.
-    func update(_ entry: FolderSizeEntry, sameItem: Bool) {
+    /// What a size is of: an item, by its path, or the items of a selection.
+    enum Subject: Equatable {
+        case item(String)
+        case selection([String])
+    }
+
+    /// What the size shown is of; nil before any, and once the panel shows something without a size.
+    private var subject: Subject?
+
+    /// The size of `subject`. Of the item shown before, a size it had stays while it is measured again; a selection
+    /// may be measured again over other items of the same kinds, so its size isn't kept. Of anything else, the value
+    /// starts from the new one's own state, with nothing of the last one's.
+    func update(_ entry: FolderSizeEntry, of subject: Subject) {
+        let isNew = subject != self.subject
+        self.subject = subject
+        var sameItem = false
+        if case .item = subject { sameItem = !isNew }
         if !sameItem { measuredBefore = false }
         guard entry != cell.entry || !sameItem else { return }
         var measuringAgain = false
@@ -92,7 +107,12 @@ final class InfoPanelSizeView: NSView {
         needsLayout = true
         applyColors()
         // Last: the cell tells the owner its size changed, and the owner then lays out what was set above.
-        cell.update(entry)
+        cell.update(entry, newItem: isNew)
+    }
+
+    /// The panel shows something without a size: the next size shown is of a new item.
+    func forgetItem() {
+        subject = nil
     }
 
     private func showMeasured(_ measured: Bool) {

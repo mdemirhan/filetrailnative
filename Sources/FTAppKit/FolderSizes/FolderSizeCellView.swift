@@ -155,22 +155,29 @@ final class FolderSizeCellView: NSView {
     /// Told when the cell's natural size changes, so its owner lays it out again.
     var onSizeChange: (() -> Void)?
 
-    /// The last state that wasn't a measurement: Calculate, or a failure and Try Again, stays through a measurement's
-    /// first moment, so a click doesn't empty the value and fill it again (the owner, 2026-12-03).
-    private var settled = FolderSizeEntry.idle
+    /// The item's last state that wasn't a measurement: Calculate, or a failure and Try Again, stays through a
+    /// measurement's first moment, so a click doesn't empty the value and fill it again (the owner, 2026-12-03). Nil for
+    /// an item shown first while it is measured, which has no such state.
+    private var settled: FolderSizeEntry? = .idle
 
     /// What the cell shows: the measurement once it has run `InfoMetrics.calculatingDelay`, Calculate or Try Again
     /// until then where that was what stood there.
     private var shown: FolderSizeEntry {
-        guard case .calculating = entry, !delay.value else { return entry }
+        guard case .calculating = entry, !delay.value, let settled else { return entry }
         switch settled {
         case .idle, .error: return settled
         case .ready, .calculating: return entry
         }
     }
 
-    func update(_ next: FolderSizeEntry) {
-        guard next != entry else { return }
+    /// `newItem`: the cell shows another item now, which starts from its own state: nothing of the last item's
+    /// Calculate or Try Again, and a measurement's first moment counted from now, even when the entry is the same.
+    func update(_ next: FolderSizeEntry, newItem: Bool = false) {
+        guard next != entry || newItem else { return }
+        if newItem {
+            settled = nil
+            delay.reset()
+        }
         if case .calculating = next {} else { settled = next }
         entry = next
         apply()
@@ -187,7 +194,8 @@ final class FolderSizeCellView: NSView {
         delay.update(active: calculating, delay: InfoMetrics.calculatingDelay)
         stop.isWaiting = waiting
         // Through a measurement's first moment, the text of what stood there.
-        if case .error(let message) = calculating ? settled : entry {
+        let standing: FolderSizeEntry? = calculating ? settled : entry
+        if case .error(let message)? = standing {
             calculate.text = "Try Again"
             failedLine.toolTip = message
         } else {

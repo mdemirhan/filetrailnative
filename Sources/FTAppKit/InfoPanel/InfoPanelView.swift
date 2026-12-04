@@ -26,6 +26,8 @@ struct InfoPanelDisplay: Equatable {
     }
 
     struct Selection: Equatable {
+        /// The items selected, which tell one selection from another.
+        var paths: [String]
         var summary: InfoSelection
         var sections: [InfoSection]
         var folderSize: FolderSizeEntry?

@@ -150,6 +150,61 @@ struct FolderSizeCellTests {
         view.layout()
         #expect(link.text == "Try Again" && !link.isHidden)
     }
+
+    // Another item starts from its own state: measured, it shows nothing of the last item's Try Again or Calculate,
+    // its error's tooltip neither, through its measurement's first moment, which is counted from it, even where its
+    // entry is the same as the last item's.
+    @Test func anotherItemShowsNothingOfTheLastOnes() async throws {
+        let view = cell()
+        let link = try #require(view.subviews.compactMap { $0 as? TextLinkView }.first)
+        let failed = try #require(view.subviews.first { $0.accessibilityIdentifier() == "test.cell.failed" })
+        let stop = try #require(view.subviews.compactMap { $0 as? SizeStopRing }.first)
+        view.update(.error(message: "EIO"))
+        view.update(.calculating(jobID: ""), newItem: true)
+        view.layout()
+        #expect(link.isHidden && failed.isHidden && stop.isHidden && failed.toolTip == nil)
+        #expect(view.naturalSize == .zero)
+        #expect(await waitUntil { Double(view.naturalSize.width) == FolderSizeCellView.stopSide })
+        view.layout()
+        #expect(!stop.isHidden)
+        // The same entry for another item: the ring goes for the new item's first moment, then comes back.
+        view.update(.calculating(jobID: ""), newItem: true)
+        view.layout()
+        #expect(stop.isHidden && view.naturalSize == .zero)
+        #expect(await waitUntil { Double(view.naturalSize.width) == FolderSizeCellView.stopSide })
+        // Calculate for the next item, then its own measurement keeps it through the first moment, as for one item.
+        view.update(.idle, newItem: true)
+        view.update(.calculating(jobID: "j"))
+        view.layout()
+        #expect(!link.isHidden && link.text == "Calculate")
+    }
+
+    // The Info panel's Size value tells its cell when the item changes: from a folder that couldn't be measured to
+    // another being measured, nothing of the first shows; the same folder measured again keeps its Try Again.
+    @Test func theSizeValueStartsEachItemFromItsOwnState() throws {
+        let view = laidOut(InfoPanelSizeView(identifier: "test.size"), width: 200, height: 20)
+        let shown = { findViews("test.size.calculate", in: view).map(fieldText) }
+        view.update(.error(message: "EIO"), of: .item("/a"))
+        view.layoutSubtreeIfNeeded()
+        #expect(shown() == ["Try Again"])
+        view.update(.calculating(jobID: "j"), of: .item("/a"))
+        view.layoutSubtreeIfNeeded()
+        #expect(shown() == ["Try Again"])
+        view.update(.calculating(jobID: "k"), of: .item("/b"))
+        view.layoutSubtreeIfNeeded()
+        #expect(shown().isEmpty && findViews("test.size.failed", in: view).isEmpty)
+        // A selection is told apart by its items.
+        view.update(.error(message: "EIO"), of: .selection(["/a", "/b"]))
+        view.update(.calculating(jobID: "k"), of: .selection(["/c", "/d"]))
+        view.layoutSubtreeIfNeeded()
+        #expect(shown().isEmpty)
+        // Something without a size between: the same item after it is a new one.
+        view.update(.error(message: "EIO"), of: .item("/a"))
+        view.forgetItem()
+        view.update(.calculating(jobID: "j"), of: .item("/a"))
+        view.layoutSubtreeIfNeeded()
+        #expect(shown().isEmpty)
+    }
 }
 
 @MainActor
@@ -422,7 +477,7 @@ struct InfoPanelViewTests {
         let selection = InfoPanelDisplay(
             body: .selection(
                 .init(
-                    summary: summary,
+                    paths: ["/Users/demo/a", "/Users/demo/b.txt"], summary: summary,
                     sections: InfoPanelModel.selectionContent(
                         summary, facts: .init(), hasFolderSize: true, folderSize: .idle),
                     folderSize: .idle)),
@@ -439,7 +494,7 @@ struct InfoPanelViewTests {
         let selection = InfoPanelDisplay(
             body: .selection(
                 .init(
-                    summary: summary,
+                    paths: ["/Users/demo/a", "/Users/demo/b", "/Users/demo/c", "/Users/demo/d"], summary: summary,
                     sections: InfoPanelModel.selectionContent(
                         summary, facts: .init(), hasFolderSize: false, folderSize: nil), folderSize: nil)
             ),
