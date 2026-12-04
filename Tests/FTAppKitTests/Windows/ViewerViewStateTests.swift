@@ -300,6 +300,35 @@ extension ExplorerWindowlessTests {
             #expect(!pane.viewerIsPassing && tab.shownViewMode == .details)
         }
 
+        // Over search results, which come without their tags, the strip asks for the tags of its places on screen and
+        // shows their dots, as the results' lists do.
+        @Test func theStripShowsTheTagsOfSearchResults() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try TestPictures.writeJPEG(width: 60, height: 40, color: .red, to: harness.folder.appending("q.jpg"))
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: harness.folder.appending("q.jpg").path)
+            let tab = try await opened(harness)
+            let engine = FakeSearchEngine()
+            tab.search.session.engine = engine
+            tab.search.session.timers = ManualTimers()
+            engine.finds = { _ in (["p1.jpg", "q.jpg"], false, false) }
+            let pane = tab.activePane
+            tab.search.session.submit("p")
+            #expect(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 2 })
+            pane.content.select(paths: [pane.content.entries[0].path])
+            #expect(tab.viewFile())
+            harness.layout(tab)
+            let viewer = try #require(tab.viewerInView)
+            let shownBefore = viewer.filmstrip.listsShown
+            // The dots come as the tags are read, in place: the strip neither made again nor scrolled back.
+            #expect(
+                await waitUntil {
+                    viewer.strip?.filmstripItems.contains { $0.path.hasSuffix("q.jpg") && $0.tagColors == [.red] }
+                        == true
+                })
+            #expect(viewer.filmstrip.listsShown == shownBefore)
+        }
+
         // A saved record of the Viewer view keeps the view before it; an earlier version's record has none, and a
         // record beside a list never keeps one.
         @Test func theViewerRecordKeepsTheViewBefore() throws {

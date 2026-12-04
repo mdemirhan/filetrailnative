@@ -108,8 +108,8 @@ public enum ShortcutSettingsText {
         case .duplicatePane: "Opens a copy of this pane beside it, in place of the other pane if there is one."
         case .nextViewerFile, .previousViewerFile: "Text being edited keeps the arrows for its caret."
         case .viewerExtendSurveyRight, .viewerExtendSurveyLeft:
-            "Pictures only, the other files passed over; six at most. Text being edited keeps the keys."
-        case .compare:
+            "Over pictures, cards and Survey; Survey shows six at most. Text and PDFs keep the keys."
+        case .compare, .survey:
             "From the list, the pictures selected. The viewer’s key is its only while it has the keyboard."
         case .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
             .viewerHistogram,

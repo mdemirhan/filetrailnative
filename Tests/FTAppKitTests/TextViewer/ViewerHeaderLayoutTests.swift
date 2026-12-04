@@ -522,7 +522,7 @@ struct ViewerHeaderLayoutTests {
             menu.items.map(\.title) == [
                 "Picture Tools", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
                 "Embedded Preview or RAW", "Compare and Survey", "Compare", "Make Select", "Swap Select and Candidate",
-                "Link Pictures Again", "Extend Survey", "Zoom and Turn", "Zoom to Faces", "Zoom", "Rotate",
+                "Link Pictures Again", "Extend Selection", "Zoom and Turn", "Zoom to Faces", "Zoom", "Rotate",
                 "Every File", "Filmstrip", "Show Next File After a Tag Key", "", "Restore Default Toolbar",
             ])
         func checked(_ menu: NSMenu) -> [String] { menu.items.filter { $0.state == .on }.map(\.title) }

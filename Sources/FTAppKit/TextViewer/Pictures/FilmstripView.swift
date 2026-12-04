@@ -4,8 +4,8 @@ import FTFileSystem
 import FTFoundation
 import UniformTypeIdentifiers
 
-/// How a file of the filmstrip was clicked, as a list takes its clicks: a plain click shows it, a ⌘-click puts it in
-/// Survey or takes it out, a ⇧-click extends Survey to it.
+/// How a file of the filmstrip was clicked, as a list takes its clicks: a plain click selects it alone, a ⌘-click adds
+/// it to the selection or takes it out, a ⇧-click extends the selection to it.
 enum FilmstripClick: Equatable {
     case plain
     case toggle
@@ -36,7 +36,7 @@ struct FilmstripItem: Equatable {
 
 /// The folder's files after the filter bar's choices, in a strip under the picture, as the list orders them: each a
 /// small preview with its tags, the file shown ringed in the accent, and in Survey each of its pictures ringed more
-/// lightly. A click shows that file (with ⌘ or ⇧, Survey takes it), and a right-click opens the list's menu for it.
+/// lightly. A click selects that file (with ⌘ or ⇧, as a list's), and a right-click opens the list's menu for it.
 /// It never takes the keyboard, which stays the viewer's. Only the places on
 /// screen and a screen's width either side are drawn and asked for their previews, which come from the Icons view's
 /// cache of Quick Look's previews, so a folder of thousands costs what a screen of it does.
@@ -52,6 +52,11 @@ final class FilmstripView: NSView {
     var onMenu: (Int) -> NSMenu? = { _ in nil }
     /// An item was double-clicked, by its place in `items`, after its first click chose it.
     var onOpen: (Int) -> Void = { _ in }
+    /// An item was pressed and the pointer moved away with the button down: a drag of it, or of the selection it was
+    /// in before the press (`selected`), begins from the event; whether a drag session began.
+    var onBeginDrag: (_ index: Int, _ event: NSEvent, _ selected: Bool) -> Bool = { _, _, _ in false }
+    /// The places on screen, and a screen's width either side, as they come into view: their tags are asked for.
+    var onShown: (Range<Int>) -> Void = { _ in }
     private let scroll = NSScrollView()
     private let strip = FilmstripStrip()
 
@@ -71,6 +76,12 @@ final class FilmstripView: NSView {
         strip.onChoose = { [weak self] index, click in self?.onChoose(index, click) }
         strip.onMenu = { [weak self] index in self?.onMenu(index) }
         strip.onOpen = { [weak self] index in self?.onOpen(index) }
+        strip.onBeginDrag = { [weak self] index, event, selected in self?.onBeginDrag(index, event, selected) ?? false }
+        // Only while the strip shows: hidden (F off), its places' tags aren't asked for.
+        strip.onShown = { [weak self] range in
+            guard let self, !self.isHidden else { return }
+            self.onShown(range)
+        }
         NotificationCenter.default.addObserver(
             self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
     }
@@ -81,8 +92,36 @@ final class FilmstripView: NSView {
 
     var items: [FilmstripItem] { strip.items }
     var current: Int? { strip.current }
+
+    /// The middle of the place of the item at `index`, in the window's coordinates, where a press on it goes.
+    func windowPoint(of index: Int) -> NSPoint {
+        let place = strip.rect(of: index)
+        return strip.convert(NSPoint(x: place.midX, y: place.midY), to: nil)
+    }
+
+    /// The strip's own view, which takes the presses on its items.
+    var pressTarget: NSView { strip }
+
+    /// The place of the item under `point`, in the window's coordinates; nil off the strip, between items or past them.
+    func index(atWindowPoint point: NSPoint) -> Int? {
+        guard !isHidden, bounds.contains(convert(point, from: nil)) else { return nil }
+        return strip.index(at: strip.convert(point, from: nil))
+    }
     /// The places of Survey's pictures, ringed more lightly than the current one; none outside Survey.
     var members: IndexSet { strip.members }
+
+    /// The tags of the items at these places are now these: their dots are drawn again, nothing else changing (the
+    /// previews, the scroll).
+    func retag(_ changes: [(index: Int, colors: [FinderTagColor])]) { strip.retag(changes) }
+
+    /// The place a drag of files is over, a folder taking them, and what a drop would do: drawn as a list draws its
+    /// drop target; nil for none.
+    var dropMark: (index: Int, state: DropTargetState)? {
+        get { strip.dropMark }
+        set { strip.dropMark = newValue }
+    }
+    /// The place of Compare's select, marked with a small "S"; nil outside Compare.
+    var selectMark: Int? { strip.selectMark }
 
     /// What is drawn behind the strip; nil for the viewer's own background.
     var background: NSColor? {
@@ -100,15 +139,20 @@ final class FilmstripView: NSView {
 
     /// Shows `items`, `current` ringed and brought on screen: a new list with the file shown in its middle. `members`:
     /// the places of Survey's pictures.
-    func show(_ items: [FilmstripItem], current: Int?, members: IndexSet = []) {
-        let changed = items != strip.items
+    func show(_ items: [FilmstripItem], current: Int?, members: IndexSet = [], selectMark: Int? = nil) {
+        // Other items: a new list, its previews asked for anew and the file shown in its middle. The same items with
+        // other tags: their dots drawn again, the previews and the scroll kept.
+        let changed = !items.elementsEqual(strip.items) { $0.path == $1.path && $0.icon == $1.icon }
         if changed {
             strip.items = items
             listsShown += 1
+        } else if items != strip.items {
+            strip.retag(all: items)
         }
         let moved = current != strip.current
         strip.current = current
         strip.members = members
+        strip.selectMark = selectMark
         if changed {
             layoutStrip()
             centerCurrent()
@@ -120,8 +164,9 @@ final class FilmstripView: NSView {
 
     /// Rings `current` among the files shown already, and Survey's pictures at `members`, the strip moving only as
     /// the current one nears an edge: a step costs the same in a folder of thousands.
-    func ring(_ current: Int?, members: IndexSet = []) {
+    func ring(_ current: Int?, members: IndexSet = [], selectMark: Int? = nil) {
         strip.members = members
+        strip.selectMark = selectMark
         guard current != strip.current else { return }
         strip.current = current
         followCurrent()
@@ -240,6 +285,9 @@ final class FilmstripView: NSView {
 private final class FilmstripStrip: NSView {
     var items: [FilmstripItem] = [] {
         didSet {
+            guard !retagging else { return }
+            tags = [:]
+            dropMark = nil
             previews = [:]
             for handle in loads.values { handle.cancel() }
             loads = [:]
@@ -255,9 +303,41 @@ private final class FilmstripStrip: NSView {
     var members: IndexSet = [] {
         didSet { if members != oldValue { needsDisplay = true } }
     }
+    var selectMark: Int? {
+        didSet { if selectMark != oldValue { needsDisplay = true } }
+    }
+    /// The tags of places read after the items were given, by place: drawn in place of the items' own.
+    private var tags: [Int: [FinderTagColor]] = [:]
+    /// The items given anew with only their tags changed: nothing they had (previews, loads) is let go.
+    private var retagging = false
+    var dropMark: (index: Int, state: DropTargetState)? {
+        didSet {
+            guard dropMark?.index != oldValue?.index || dropMark?.state != oldValue?.state else { return }
+            for index in [oldValue?.index, dropMark?.index].compactMap({ $0 }) where items.indices.contains(index) {
+                setNeedsDisplay(rect(of: index).insetBy(dx: -2, dy: -2))
+            }
+        }
+    }
+
+    func retag(_ changes: [(index: Int, colors: [FinderTagColor])]) {
+        for change in changes where items.indices.contains(change.index) {
+            tags[change.index] = change.colors
+            setNeedsDisplay(rect(of: change.index).insetBy(dx: -2, dy: -14))
+        }
+    }
+
+    func retag(all next: [FilmstripItem]) {
+        retagging = true
+        items = next
+        retagging = false
+        tags = [:]
+        needsDisplay = true
+    }
     var onChoose: (Int, FilmstripClick) -> Void = { _, _ in }
     var onMenu: (Int) -> NSMenu? = { _ in nil }
     var onOpen: (Int) -> Void = { _ in }
+    var onBeginDrag: (Int, NSEvent, Bool) -> Bool = { _, _, _ in false }
+    var onShown: (Range<Int>) -> Void = { _ in }
     private(set) var previews: [String: NSImage] = [:]
     /// The icons of the kinds of file in the strip, by extension.
     private var icons: [String: NSImage] = [:]
@@ -288,6 +368,7 @@ private final class FilmstripStrip: NSView {
     /// one back at once when its place comes on screen again.
     func askForShown() {
         let range = shownRange
+        if !range.isEmpty { onShown(range) }
         let wanted = Set(items[range].map(\.path))
         for (path, handle) in loads where !wanted.contains(path) {
             handle.cancel()
@@ -348,6 +429,12 @@ private final class FilmstripStrip: NSView {
             let place = rect(of: index)
             guard place.intersects(dirtyRect) else { continue }
             let item = items[index]
+            let drop = dropMark.flatMap { $0.index == index ? $0.state : nil }
+            if let drop {
+                let look = DropHighlight.iconLook(drop, theme: AppearanceModel.shared.theme)
+                NSColor(look.fill).setFill()
+                NSBezierPath(roundedRect: place, xRadius: 6, yRadius: 6).fill()
+            }
             let picture = picture(of: item)
             let drawn = Self.fitted(picture.size, in: place.insetBy(dx: 3, dy: 3))
             picture.draw(in: drawn, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
@@ -363,17 +450,47 @@ private final class FilmstripStrip: NSView {
                 accent.withAlphaComponent(0.55).setStroke()
                 ring.stroke()
             }
+            if index == selectMark { drawSelectMark(in: place, accent: accent) }
+            if let drop {
+                let look = DropHighlight.iconLook(drop, theme: AppearanceModel.shared.theme)
+                let edge = NSBezierPath(
+                    roundedRect: place.insetBy(dx: look.edgeWidth / 2, dy: look.edgeWidth / 2), xRadius: 6, yRadius: 6)
+                edge.lineWidth = look.edgeWidth
+                NSColor(look.edge).setStroke()
+                edge.stroke()
+            }
+            let tagColors = tags[index] ?? item.tagColors
             // The dots are round, so drawn in the flipped strip they look as they would upright.
-            if !item.tagColors.isEmpty,
+            if !tagColors.isEmpty,
                 let dots = TagDotsView.picture(
-                    item.tagColors, scale: window?.backingScaleFactor ?? 2, appearance: effectiveAppearance)
+                    tagColors, scale: window?.backingScaleFactor ?? 2, appearance: effectiveAppearance)
             {
-                let width = TagDotsView.width(count: item.tagColors.count)
+                let width = TagDotsView.width(count: tagColors.count)
                 let at = NSRect(
                     x: place.midX - width / 2, y: place.maxY + 3, width: width, height: TagDotsView.diameter)
                 NSGraphicsContext.current?.cgContext.draw(dots, in: at)
             }
         }
+    }
+
+    /// Compare's select: a small "S" on the accent in the place's top left corner, as Lightroom marks its select, the
+    /// candidate having the accent's ring.
+    private func drawSelectMark(in place: NSRect, accent: NSColor) {
+        let side: CGFloat = 16
+        let badge = NSRect(x: place.minX + 2, y: place.minY + 2, width: side, height: side)
+        accent.setFill()
+        NSBezierPath(roundedRect: badge, xRadius: 4, yRadius: 4).fill()
+        // White on the accent, black on a light one (Yellow), as the system writes on an accent.
+        let rgb = accent.usingColorSpace(.sRGB)
+        let light = rgb.map { 0.2126 * $0.redComponent + 0.7152 * $0.greenComponent + 0.0722 * $0.blueComponent > 0.6 }
+        let letter = NSAttributedString(
+            string: "S",
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 11, weight: .bold),
+                .foregroundColor: light == true ? NSColor.black : NSColor.white,
+            ])
+        let size = letter.size()
+        letter.draw(at: NSPoint(x: badge.midX - size.width / 2, y: badge.midY - size.height / 2))
     }
 
     /// What a place draws: the file's preview, or its icon.
@@ -420,12 +537,29 @@ private final class FilmstripStrip: NSView {
             height: fitted.height)
     }
 
+    /// A press chooses at once, as a list's does, but a plain press on one of several selected waits for the button
+    /// to go up, so the whole selection can be dragged; the pointer moved with the button down drags the selection, or
+    /// the item pressed alone.
     override func mouseDown(with event: NSEvent) {
         guard let index = index(at: convert(event.locationInWindow, from: nil)) else { return }
         // The second click of a plain double-click opens what the first chose, as a list's does.
         let click = FilmstripClick(event.modifierFlags)
         if event.clickCount == 2, click == .plain { return onOpen(index) }
-        onChoose(index, click)
+        let selected = index == current || members.contains(index)
+        let waits = click == .plain && selected && !members.isEmpty
+        if !waits { onChoose(index, click) }
+        let start = event.locationInWindow
+        while let window, let next = PointerTracker.next(in: window, matching: [.leftMouseUp, .leftMouseDragged]) {
+            guard next.type == .leftMouseDragged else {
+                if waits { onChoose(index, click) }
+                return
+            }
+            let here = next.locationInWindow
+            if hypot(here.x - start.x, here.y - start.y) >= DragSelection.threshold {
+                _ = onBeginDrag(index, next, selected)
+                return
+            }
+        }
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {

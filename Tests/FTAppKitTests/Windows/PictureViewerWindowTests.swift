@@ -1242,8 +1242,8 @@ extension ExplorerWindowlessTests {
                 picture == [
                     "", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
                     "Embedded Preview or RAW", "Compare", "Make Select", "Swap Select and Candidate",
-                    "Link Pictures Again", "Extend Survey Right", "Extend Survey Left", "Rotate Right", "Rotate Left",
-                    "RAW Files Show", "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only",
+                    "Link Pictures Again", "Survey", "Extend Selection Right", "Extend Selection Left", "Rotate Right",
+                    "Rotate Left", "RAW Files Show", "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only",
                 ])
             let pictureItems = titles()
             #expect(

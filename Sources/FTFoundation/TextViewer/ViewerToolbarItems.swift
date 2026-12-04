@@ -42,7 +42,7 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
         case .makeSelect: "Make Select"
         case .swapCompare: "Swap Select and Candidate"
         case .linkAgain: "Link Pictures Again"
-        case .extendSurvey: "Extend Survey"
+        case .extendSurvey: "Extend Selection"
         case .filmstrip: "Filmstrip"
         case .nextAfterTagKey: "Show Next File After a Tag Key"
         case .faces: "Zoom to Faces"

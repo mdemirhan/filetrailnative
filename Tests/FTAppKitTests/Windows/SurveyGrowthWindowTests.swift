@@ -249,6 +249,185 @@ extension ExplorerWindowlessTests {
             #expect(selected(tab) == [pictures[1], text, pictures[2], pictures[5]])
         }
 
+        // Return over a picture shown alone does nothing (the owner, 2026-12-04): no rename, no file opened, the picture
+        // kept; N shows the selected pictures in Survey and shows the lead alone again.
+        @Test func returnOverAPictureDoesNothingAndNTogglesSurvey() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness)
+            let viewer = try open(pictures[2], in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try press("\r", 36, in: tab)
+            #expect(tab.frontAlert == nil && viewer.path == pictures[2] && selected(tab) == [pictures[2]])
+            #expect(!viewer.pictureCommandApplies(.viewerSurvey), "one picture selected")
+            try shiftArrow(right: true, in: tab)
+            #expect(viewer.isSurveying)
+            try press("n", 45, in: tab)
+            #expect(!viewer.isSurveying && viewer.pictures.survey == nil)
+            #expect(selected(tab) == [pictures[2], pictures[3]], "the selection kept")
+            try press("n", 45, in: tab)
+            #expect(viewer.isSurveying && viewer.pictures.survey?.paths == [pictures[2], pictures[3]])
+        }
+
+        /// A press on the strip's item at `index`, as the system sends it: the button down, the pointer moved `drag`
+        /// points with it down (0: not moved), the button up.
+        private func pressStrip(
+            _ index: Int, drag: Double = 0, modifiers: NSEvent.ModifierFlags = [],
+            in viewer: TextViewerController
+        ) throws {
+            let window = try #require(viewer.view.window)
+            let point = viewer.filmstrip.windowPoint(of: index)
+            var queue: [NSEvent] = []
+            if drag > 0,
+                let moved = MouseEvents.event(
+                    .leftMouseDragged, at: NSPoint(x: point.x + drag, y: point.y - drag), in: window,
+                    modifiers: modifiers)
+            {
+                queue.append(moved)
+            }
+            if let up = MouseEvents.event(.leftMouseUp, at: point, in: window, clickCount: 1, modifiers: modifiers) {
+                queue.append(up)
+            }
+            PointerTracker.source = { _, _, _ in queue.isEmpty ? nil : queue.removeFirst() }
+            defer {
+                PointerTracker.source = { window, mask, until in
+                    window.nextEvent(
+                        matching: mask, until: until ?? .distantFuture, inMode: .eventTracking, dequeue: true)
+                }
+            }
+            let down = try #require(
+                MouseEvents.event(.leftMouseDown, at: point, in: window, clickCount: 1, modifiers: modifiers))
+            viewer.filmstrip.pressTarget.mouseDown(with: down)
+        }
+
+        // Dragging from the strip drags the selection, where the item pressed is one of it, without narrowing it to
+        // the item; another item is selected alone as it is pressed, and dragged alone. A press let go without moving
+        // narrows the selection to it, as in a list.
+        @Test func aDragFromTheStripCarriesTheSelection() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness)
+            let viewer = try open(pictures[2], in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            harness.layout(tab)
+            let strip = viewer.filmstrip
+            func place(_ path: String) throws -> Int { try #require(strip.items.firstIndex { $0.path == path }) }
+            var dragged: [[String]] = []
+            tab.activePane.content.dragHooks.beginDrag = { entries, _, _ in
+                dragged.append(entries.map(\.path))
+                return true
+            }
+            strip.onChoose(try place(pictures[3]), .toggle)
+            #expect(selected(tab) == [pictures[2], pictures[3]])
+            try pressStrip(try place(pictures[2]), drag: 20, in: viewer)
+            #expect(dragged.last == [pictures[2], pictures[3]] && selected(tab) == [pictures[2], pictures[3]])
+            try pressStrip(try place(pictures[5]), drag: 20, in: viewer)
+            #expect(dragged.last == [pictures[5]] && selected(tab) == [pictures[5]])
+            strip.onChoose(try place(pictures[6]), .toggle)
+            // Survey shows the two; in the one-file layout a press let go narrows the selection to the item pressed.
+            viewer.endSurvey()
+            try pressStrip(try place(pictures[6]), in: viewer)
+            #expect(selected(tab) == [pictures[6]], "a press let go narrows the selection to it")
+            #expect(dragged.count == 2)
+        }
+
+        // Files dragged onto the Viewer view go into the folder shown; onto a folder of the strip, or a folder whose
+        // card shows, into that folder.
+        @Test func filesDroppedOnTheViewerGoWhereThePointerSays() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness)
+            let viewer = try open(pictures[2], in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            harness.layout(tab)
+            let content = tab.activePane.content
+            let strip = viewer.filmstrip
+            let folderPlace = try #require(content.entries.firstIndex { $0.isDirectoryLike })
+            let filePlace = try #require(strip.items.firstIndex { $0.path == pictures[4] })
+            let over = { (point: NSPoint) in
+                MainWindowController.viewerDropFolder(at: point, viewer: viewer, content: content)?.path
+            }
+            #expect(over(strip.windowPoint(of: folderPlace)) == content.entries[folderPlace].path)
+            #expect(over(strip.windowPoint(of: filePlace)) == nil, "a file of the strip: the folder shown")
+            let middle = viewer.view.convert(NSPoint(x: viewer.view.bounds.midX, y: viewer.view.bounds.midY), to: nil)
+            #expect(over(middle) == nil, "the large area over a picture: the folder shown")
+            content.select(paths: [content.entries[folderPlace].path])
+            #expect(await waitUntil { viewer.shownCard == .folder })
+            #expect(over(middle) == content.entries[folderPlace].path, "a folder's card: into it")
+            let stripEnd = strip.convert(NSPoint(x: strip.bounds.maxX - 4, y: strip.bounds.midY), to: nil)
+            #expect(strip.index(atWindowPoint: stripEnd) == nil)
+            #expect(over(stripEnd) == nil, "the strip's empty part is the folder shown's, the card showing")
+            // Nothing in the viewer takes a drag of files before the Viewer view does: its text being read, a
+            // picture, a card.
+            func takers(_ view: NSView) -> [NSView] {
+                (view.registeredDraggedTypes.contains(.fileURL) ? [view] : []) + view.subviews.flatMap(takers)
+            }
+            #expect(takers(viewer.view).isEmpty, "\(takers(viewer.view))")
+            // Nor a text being read (in Edit the text takes a drop as text, a name typed in it).
+            content.select(paths: [real(harness, "2b.txt")])
+            #expect(await waitUntil { viewer.isText })
+            #expect(takers(viewer.view).isEmpty, "\(takers(viewer.view))")
+        }
+
+        // Compare's select carries the "S" in the strip from ⌃⌘Y on, before the select is read too; Make Select moves
+        // it; Compare's end takes it off. In Compare a picture pressed that wasn't selected is dragged alone.
+        @Test func compareMarksItsSelectInTheStrip() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [pictures[2], pictures[3]])
+            tab.perform(.viewAsIcons)
+            tab.perform(.compare)
+            let viewer = try #require(tab.viewerInView)
+            func place(_ path: String) throws -> Int {
+                try #require(viewer.filmstrip.items.firstIndex { $0.path == path })
+            }
+            #expect(viewer.filmstrip.selectMark == (try place(pictures[2])), "marked from the start")
+            #expect(await waitUntil { viewer.isComparing })
+            #expect(viewer.filmstrip.selectMark == (try place(pictures[2])))
+            #expect(viewer.filmstrip.current == (try place(pictures[3])))
+            #expect(viewer.runPictureCommand(.viewerMakeSelect))
+            #expect(await waitUntil { viewer.filmstrip.selectMark == (try? place(pictures[3])) })
+            var dragged: [[String]] = []
+            pane.content.dragHooks.beginDrag = { entries, _, _ in
+                dragged.append(entries.map(\.path))
+                return true
+            }
+            harness.layout(tab)
+            try pressStrip(try place(pictures[6]), drag: 20, in: viewer)
+            #expect(dragged.last == [pictures[6]], "a picture not selected before the press goes alone")
+            viewer.endCompare()
+            #expect(await waitUntil { viewer.filmstrip.selectMark == nil })
+        }
+
+        // N back into a Survey waiting behind Return, after C, shows Survey again with its active picture leading,
+        // Compare's marks gone; ⇧⌘Y in the Viewer goes into Survey and out again, as N does; the Picture menu checks
+        // Survey while it shows.
+        @Test func surveyComesBackWithItsActivePictureLeading() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness)
+            let viewer = try open(pictures[2], in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try shiftArrow(right: true, times: 2, in: tab)
+            #expect(viewer.isSurveying && viewer.surveyActivePath == pictures[4])
+            #expect(viewer.pictureMenuTools[.viewerSurvey]?.on == true)
+            try press("\r", 36, in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            #expect(viewer.runPictureCommand(.viewerCompare))
+            #expect(await waitUntil { viewer.isComparing })
+            try press("n", 45, in: tab)
+            #expect(viewer.isSurveying && !viewer.isComparing)
+            #expect(tab.activePane.content.selection.leadPath == pictures[4])
+            #expect(viewer.filmstrip.selectMark == nil)
+            tab.perform(.survey)
+            #expect(!viewer.isSurveying && viewer.pictures.survey == nil, "⇧⌘Y ends Survey in the Viewer")
+            #expect(viewer.pictureMenuTools[.viewerSurvey]?.on == false)
+            tab.perform(.survey)
+            #expect(viewer.isSurveying)
+        }
+
         // A right-click in the filmstrip on a picture selected keeps Survey and the selection, its menu the list's for
         // the selection; on another file that file is selected alone first, as in a list.
         @Test func aRightClickInTheStripFollowsTheListsRule() async throws {

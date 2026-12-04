@@ -31,6 +31,8 @@ extension TextViewerController {
         if command == .viewerFilmstrip { return filmstripApplies }
         // The selection, which runs to the next or previous file whatever shows.
         if Self.surveyChangeCommands.contains(command) { return mode == .inPlace && canExtendSelection() }
+        // Survey of the selected pictures, which shows whatever the file shown is, or Survey itself to end.
+        if command == .viewerSurvey { return mode == .inPlace && (pictures.survey != nil || canSurvey()) }
         // A Survey of two compares them, as C does there.
         if command == .viewerCompare, pictures.isSurveying {
             return mode == .inPlace && pictures.survey?.paths.count == 2
@@ -70,6 +72,18 @@ extension TextViewerController {
             onCompareMove(.swap)
         case .viewerExtendSurveyRight, .viewerExtendSurveyLeft:
             return onExtendSelection(command == .viewerExtendSurveyRight)
+        case .viewerSurvey:
+            // N goes into Survey and out of it again, as ⇧⌘Y and Esc do; waiting behind its active picture shown
+            // alone (Return), Survey shows again.
+            if pictures.isSurveying {
+                endSurvey()
+            } else if pictures.survey != nil {
+                // As Return brings it back: its active picture leads the selection again.
+                showSurvey()
+                onSurveyActivated()
+            } else {
+                onSurvey()
+            }
         default:
             pictures.run(command)
         }
@@ -161,12 +175,12 @@ extension TextViewerController {
 
     /// The list's items in the filmstrip, `current`, the lead, ringed in the accent, and the rest of the selection at
     /// `members` more lightly. A step among the items it shows already moves its rings alone.
-    func showFilmstrip(_ strip: ViewerStrip, current: Int?, members: IndexSet = []) {
+    func showFilmstrip(_ strip: ViewerStrip, current: Int?, members: IndexSet = [], selectMark: Int? = nil) {
         if filmstripItems === strip {
-            filmstrip.ring(current, members: members)
+            filmstrip.ring(current, members: members, selectMark: selectMark)
         } else {
             filmstripItems = strip
-            filmstrip.show(strip.filmstripItems, current: current, members: members)
+            filmstrip.show(strip.filmstripItems, current: current, members: members, selectMark: selectMark)
         }
         updateFilmstripShown()
     }
@@ -207,8 +221,10 @@ extension TextViewerController {
             let on =
                 command == .viewerNavigator
                 ? settings.pictureTools.navigator
-                : tool.map(pictures.isOn)
-                    ?? (command == .viewerRawPreview && pictures.badge == .embedded && showsPicture)
+                : command == .viewerSurvey
+                    ? pictures.isSurveying
+                    : tool.map(pictures.isOn)
+                        ?? (command == .viewerRawPreview && pictures.badge == .embedded && showsPicture)
             tools[command] = ViewerHeaderView.Tool(enabled: pictureCommandApplies(command), on: on)
         }
         return tools

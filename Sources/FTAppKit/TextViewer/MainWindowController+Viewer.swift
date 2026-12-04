@@ -547,11 +547,15 @@ extension MainWindowController {
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return false }
             return self.extendViewerSelection(forward: forward, in: pane)
         }
-        // Over a picture, Compare's or Survey's: over text or a PDF ⇧→ and ⇧← are theirs, extending a selection of text.
+        // Over a picture, Compare's or Survey's, and a card (a folder's, an app's): over text or a PDF ⇧→ and ⇧← are
+        // theirs, extending a selection of text, and a movie's and a document's are their own.
         viewer.canExtendSelection = { [weak self, weak pane, weak viewer] in
-            guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer,
-                viewer.shownBodyIsPicture || viewer.pictures.survey != nil || viewer.isComparing
-            else { return false }
+            guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return false }
+            // A folder's card isn't one of the files: one file is enough to extend to.
+            if let card = viewer.shownCard {
+                return self.viewerStrip(of: pane).fileCount > (card == .folder ? 0 : 1)
+            }
+            guard viewer.shownBodyIsPicture || viewer.pictures.survey != nil || viewer.isComparing else { return false }
             return self.viewerStrip(of: pane).pictures.count > 1
         }
         viewer.onCompareMove = { [weak self, weak pane, weak viewer] move in
@@ -576,6 +580,15 @@ extension MainWindowController {
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return }
             self.surveyEnded(in: pane)
         }
+        // N, in the Viewer view: Survey of the pictures the pane selects.
+        viewer.onSurvey = { [weak self, weak pane, weak viewer] in
+            guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return }
+            self.survey(in: pane)
+        }
+        viewer.canSurvey = { [weak self, weak pane, weak viewer] in
+            guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return false }
+            return self.hasPicturesToSurvey(in: pane)
+        }
         viewer.canCompare = { [weak self, weak pane, weak viewer] in
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return false }
             return self.viewerStrip(of: pane).pictures.count > 1
@@ -583,6 +596,17 @@ extension MainWindowController {
         viewer.onFilmstripChoice = { [weak self, weak pane] index, click in
             guard let self, let pane else { return }
             self.filmstripChose(index, click: click, in: pane)
+        }
+        // The tags of the strip's places on screen, read as the lists read theirs (search results come without them).
+        viewer.onFilmstripShown = { [weak self, weak pane, weak viewer] range in
+            guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return }
+            let entries = pane.content.entries
+            let shown = range.clamped(to: entries.indices)
+            pane.content.requestTags(for: entries[shown].map(\.path))
+        }
+        viewer.onFilmstripDrag = { [weak self, weak pane] index, event, selected in
+            guard let self, let pane else { return false }
+            return self.filmstripDragged(index, event: event, wasSelected: selected, in: pane)
         }
         viewer.onFilmstripOpen = { [weak self, weak pane] index in
             guard let self, let pane else { return }

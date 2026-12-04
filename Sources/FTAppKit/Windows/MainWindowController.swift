@@ -2368,7 +2368,13 @@ extension MainWindowController: ExplorerWindowHandle {
         case .viewAsPreviewRows: setMode(.previewRows)
         case .viewAsViewer: setMode(.viewer)
         case .compare: compareSelection()
-        case .survey: survey()
+        case .survey:
+            // In the Viewer view, as N does there: Survey begins, or ends, or comes back after Return.
+            if let viewer = viewerInView {
+                if !viewer.runPictureCommand(.viewerSurvey) { NSSound.beep() }
+            } else {
+                survey()
+            }
         case .togglePreviewLayout:
             // From one preview view to the other.
             guard let layout = shownViewMode.previewsLayout else { return NSSound.beep() }

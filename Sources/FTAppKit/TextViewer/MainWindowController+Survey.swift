@@ -17,8 +17,11 @@ extension MainWindowController {
 
     /// Whether two of the pictures `surveyPictures(of:)` gives are selected: for the menus, which ask at every change, so
     /// counted from the selection up to two, not from the whole list.
-    var hasPicturesToSurvey: Bool {
-        let content = activePane.content
+    var hasPicturesToSurvey: Bool { hasPicturesToSurvey(in: activePane) }
+
+    /// Whether `pane` selects two pictures, counted from the selection up to two.
+    func hasPicturesToSurvey(in pane: BrowserPane) -> Bool {
+        let content = pane.content
         guard content.selection.paths.count >= 2 else { return false }
         var found = 0
         for path in content.selection.paths {

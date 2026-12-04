@@ -100,7 +100,7 @@ final class ViewerHeaderView: NSView {
             .viewerRawPreview,
         ],
         [.viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerLinkAgain],
-        [.viewerExtendSurveyRight, .viewerExtendSurveyLeft],
+        [.viewerSurvey, .viewerExtendSurveyRight, .viewerExtendSurveyLeft],
         [.viewerRotateRight, .viewerRotateLeft],
     ]
 

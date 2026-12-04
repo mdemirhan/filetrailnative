@@ -136,8 +136,8 @@ extension TextViewerController {
     /// Survey's keys, while it shows: the arrows move the active picture, ⌫ takes it out, Return shows it alone and
     /// back, C with two left compares them, Z zooms them all together; false for any other key.
     func surveyKey(_ event: NSEvent) -> Bool {
-        // ⇧→ and ⇧← (Extend Survey Right and Left, or the keys Settings gives them) change Survey's pictures, as the
-        // picture tools' keys run: not the active picture.
+        // ⇧→ and ⇧← (Extend Selection Right and Left, or the keys Settings gives them) change the selection, and so
+        // Survey's pictures, as the picture tools' keys run: not the active picture.
         if let command = commandForKey(event), Self.surveyChangeCommands.contains(command) { return false }
         let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
         if !pictures.isSurveying {

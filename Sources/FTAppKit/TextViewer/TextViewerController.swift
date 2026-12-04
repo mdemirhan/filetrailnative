@@ -153,6 +153,15 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onExtendSelection: (_ forward: Bool) -> Bool = { _ in false }
     /// Whether the selection can run to another file (⇧→ and ⇧←): the Viewer view shows a file with another beside it.
     var canExtendSelection: () -> Bool = { false }
+    /// The filmstrip's places on screen, as they come into view: the window asks for their tags.
+    var onFilmstripShown: (Range<Int>) -> Void = { _ in }
+    /// An item of the filmstrip dragged, by its place, from the event: the window drags it, or the selection it was in
+    /// before the press.
+    var onFilmstripDrag: (Int, NSEvent, Bool) -> Bool = { _, _, _ in false }
+    /// N: Survey of the pictures selected begins (`MainWindowController.survey`).
+    var onSurvey: () -> Void = {}
+    /// Whether two pictures or more are selected, for Survey to show.
+    var canSurvey: () -> Bool = { false }
     /// The candidate Compare begins with once the select, the file shown, is read as a picture: Compare may begin
     /// before the file it opened on was read.
     var compareWhenShown: String?
@@ -399,6 +408,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         filmstrip.onChoose = { [weak self] index, click in self?.onFilmstripChoice(index, click) }
         filmstrip.onMenu = { [weak self] index in self?.onFilmstripMenu(index) }
         filmstrip.onOpen = { [weak self] index in self?.onFilmstripOpen(index) }
+        filmstrip.onBeginDrag = { [weak self] index, event, selected in
+            self?.onFilmstripDrag(index, event, selected) ?? false
+        }
+        filmstrip.onShown = { [weak self] range in self?.onFilmstripShown(range) }
         filmstrip.isHidden = true
         pictures.settings = settings
         findBar.isHidden = true
@@ -436,6 +449,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         applyLook()
         showMessage(nothingShown)
     }
+
+    /// Whether `point`, in the window's coordinates, is over the card shown (not the bar or the strip).
+    func cardContains(windowPoint point: NSPoint) -> Bool {
+        !card.isHidden && card.bounds.contains(card.convert(point, from: nil))
+    }
+
+    /// A drag of files over the folder whose card shows, and what a drop would do: the card marks it; nil for none.
+    func showCardDrop(_ state: DropTargetState?) { card.dropState = shownCard == .folder ? state : nil }
 
     /// The title of the message shown in place of a file ("No Files Here"); nil while a file shows.
     var messageTitle: String? { shownBody == .message ? message.shownTitle : nil }
@@ -1603,7 +1624,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerHistogram,
         .viewerExposureWarnings,
         .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
-        .viewerLinkAgain, .viewerExtendSurveyRight, .viewerExtendSurveyLeft, .viewerFilmstrip, .viewerRotateRight,
+        .viewerLinkAgain, .viewerSurvey, .viewerExtendSurveyRight, .viewerExtendSurveyLeft, .viewerFilmstrip,
+        .viewerRotateRight,
         .viewerRotateLeft,
     ]
 

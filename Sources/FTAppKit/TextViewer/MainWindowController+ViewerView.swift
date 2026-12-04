@@ -29,15 +29,51 @@ extension MainWindowController {
             }
             self.viewerSelectionChanged(in: pane)
         }
-        folderPane.onDetailsChange = { [weak self, weak pane] in
+        folderPane.onDetailsChange = { [weak self, weak pane] paths in
             guard let self, let pane else { return }
-            self.viewerDetailsChanged(in: pane)
+            self.viewerDetailsChanged(in: pane, paths: paths)
+        }
+        folderPane.dropFolder = { [weak pane, weak viewer] point in
+            guard let pane, let viewer else { return nil }
+            return Self.viewerDropFolder(at: point, viewer: viewer, content: pane.content)
         }
         folderPane.onFilesChange = { [weak viewer] paths in
             guard let viewer else { return }
             viewer.sidecarsChanged(paths.map { $0.map(\.string) } ?? [])
         }
         return folderPane
+    }
+
+    /// The folder files dragged over the Viewer view at `point` go into: a folder of the strip under the pointer, or the
+    /// folder whose card shows; nil for the folder shown, wherever else they are let go.
+    static func viewerDropFolder(
+        at point: NSPoint, viewer: TextViewerController, content: ContentPaneController
+    ) -> DirectoryEntry? {
+        // A folder, or a link to one, as a list takes drops on its rows (an alias of a folder is no folder to drop into).
+        func takes(_ entry: DirectoryEntry) -> Bool { entry.kind == .directory || entry.kind == .symlinkDirectory }
+        if let index = viewer.filmstrip.index(atWindowPoint: point) {
+            guard content.entries.indices.contains(index) else { return nil }
+            let entry = content.entries[index]
+            return takes(entry) ? entry : nil
+        }
+        // The card's folder over the card alone: the strip's empty part and the bar are the folder shown's.
+        guard viewer.shownCard == .folder, viewer.cardContains(windowPoint: point), let path = viewer.path,
+            let entry = content.listedEntry(at: path), takes(entry)
+        else { return nil }
+        return entry
+    }
+
+    /// An item of the strip dragged: the selection, where it was one of it before the press, else the item alone, as
+    /// from a list (a picture pressed in Compare, which makes it the candidate beside the select, goes alone).
+    func filmstripDragged(_ index: Int, event: NSEvent, wasSelected: Bool, in pane: BrowserPane) -> Bool {
+        guard let viewer = viewerOfView(in: pane) else { return false }
+        let content = pane.content
+        guard content.entries.indices.contains(index) else { return false }
+        let entry = content.entries[index]
+        let carried =
+            wasSelected && content.selection.paths.contains { samePath($0, entry.path) }
+            ? content.selectedEntries : [entry]
+        return content.dragHooks.beginDrag?(carried, event, viewer.filmstrip) ?? false
     }
 
     /// The Viewer view's pane went: another view shows the folder, after its edits were asked about.
@@ -235,12 +271,26 @@ extension MainWindowController {
         return true
     }
 
-    /// The tags or other details of the list's items changed: the strip and the bar say them as they are now.
-    private func viewerDetailsChanged(in pane: BrowserPane) {
+    /// The tags or other details of the list's items changed, or a drag of files went over them: the strip, the card
+    /// and the bar say them as they are now. Of known items, in the list as it was, the strip's tags change in place,
+    /// its previews and its scroll kept, as a list draws its rows again; any item changing makes it again.
+    private func viewerDetailsChanged(in pane: BrowserPane, paths: Set<DiskPath>?) {
         guard let viewer = viewerOfView(in: pane) else { return }
-        // The strip's items carry their tags: made again for the list as it is.
-        pane.viewer?.strip = nil
-        showStrip(of: viewer, in: pane)
+        let content = pane.content
+        if let paths, let strip = viewer.strip, strip.isOf(content.entries) {
+            let places = paths.compactMap { content.position(of: $0.string) }
+            viewer.filmstrip.retag(strip.retag(places))
+        } else {
+            pane.viewer?.strip = nil
+            showStrip(of: viewer, in: pane)
+        }
+        // A drag over a folder of the strip, or over the folder whose card shows: drawn as a list draws its target.
+        let drop = content.dropTarget
+        viewer.filmstrip.dropMark = drop.flatMap { target in
+            content.position(of: target.path).map { ($0, target.state) }
+        }
+        viewer.showCardDrop(
+            drop.flatMap { target in viewer.path.map { samePath($0, target.path) } == true ? target.state : nil })
         viewer.refreshChrome()
         viewer.labelPicture()
         viewer.lookSurvey()
@@ -324,7 +374,9 @@ extension MainWindowController {
     func showStrip(of viewer: TextViewerController, in pane: BrowserPane) {
         let content = pane.content
         let strip = viewerStrip(of: pane)
-        let lead = viewer.surveyActivePath ?? viewer.comparePath ?? viewer.path
+        // Compare waiting for its select to be read is Compare already: its candidate leads, its select marked.
+        let comparing = viewer.isComparing || viewer.compareWhenShown != nil
+        let lead = viewer.surveyActivePath ?? viewer.comparePath ?? viewer.compareWhenShown ?? viewer.path
         let current = lead.flatMap { content.position(of: $0) }
         let selected = content.selection.paths
         var members = IndexSet()
@@ -332,7 +384,10 @@ extension MainWindowController {
             guard let place = content.position(of: path), place != current else { continue }
             members.insert(place)
         }
-        viewer.showFilmstrip(strip, current: current, members: members)
+        // Compare's select, marked as such (the owner, 2026-12-04), and ringed among the selection.
+        let selectMark = comparing ? viewer.path.flatMap { content.position(of: $0) } : nil
+        if let selectMark, selectMark != current { members.insert(selectMark) }
+        viewer.showFilmstrip(strip, current: current, members: members, selectMark: selectMark)
         showViewerStatus(of: pane)
         // "3 of 12", or with several selected "2 of 5 selected": among the files the arrows step through. Compare's
         // candidate stepping through the folder's pictures, its select and it the selection, says its place in the
@@ -606,7 +661,12 @@ extension MainWindowController {
         let selection = content.selection
         guard let lead = viewerLead(of: pane), let place = content.position(of: lead) else { return false }
         let way = forward ? 1 : -1
-        guard viewer.pictures.survey != nil || viewer.isComparing || Self.isListedPicture(lead, in: content) else {
+        // Pictures' run where it began on a picture (or Compare or Survey shows); else the list's, as from a card.
+        let anchorsOnPicture = selection.anchorPath.map { Self.isListedPicture($0, in: content) } ?? true
+        guard
+            viewer.pictures.survey != nil || viewer.isComparing
+                || (Self.isListedPicture(lead, in: content) && anchorsOnPicture)
+        else {
             guard let target = strip.file(from: place, by: way) else { return false }
             return growViewerSelection(in: pane, to: selection.extended(entryPaths: content.entryPaths, to: target))
         }
@@ -880,7 +940,7 @@ extension MainWindowController {
     /// where it is one of them.
     func survey() { survey(in: activePane) }
 
-    private func survey(in pane: BrowserPane) {
+    func survey(in pane: BrowserPane) {
         let content = pane.content
         let pictures = surveyPictures(of: pane)
         guard pictures.count >= 2 else { return NSSound.beep() }
@@ -1039,6 +1099,18 @@ final class ViewerStrip {
     }
     /// An item's tag colors, as the strip shows them.
     private let tagColors: (DirectoryEntry) -> [FinderTagColor]
+
+    /// The items at `places` take their tags as they are now: those whose dots change, with them.
+    func retag(_ places: [Int]) -> [(index: Int, colors: [FinderTagColor])] {
+        var changed: [(index: Int, colors: [FinderTagColor])] = []
+        for place in places where list.indices.contains(place) {
+            let colors = tagColors(list[place])
+            guard filmstripItems[place].tagColors != colors else { continue }
+            filmstripItems[place].tagColors = colors
+            changed.append((place, colors))
+        }
+        return changed
+    }
 
     init(_ list: [DirectoryEntry], tagColors: @escaping (DirectoryEntry) -> [FinderTagColor] = { $0.tagColors ?? [] }) {
         self.list = list

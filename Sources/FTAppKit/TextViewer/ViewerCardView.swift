@@ -14,6 +14,27 @@ final class ViewerCardView: NSView {
         didSet { if background != oldValue { applyBackground() } }
     }
 
+    /// A drag of files over the folder the card is of, and what a drop would do: a ring and a wash inside the card's
+    /// edge, as the Icons view marks a folder taking a drop; nil for none.
+    var dropState: DropTargetState? {
+        didSet { if dropState != oldValue { showDrop() } }
+    }
+    private let dropRing = CALayer()
+
+    private func showDrop() {
+        guard let dropState else {
+            dropRing.isHidden = true
+            return
+        }
+        let look = DropHighlight.iconLook(dropState, theme: AppearanceModel.shared.theme)
+        dropRing.isHidden = false
+        dropRing.borderWidth = look.edgeWidth * 2
+        dropRing.borderColor = NSColor(look.edge).cgColor
+        dropRing.backgroundColor = NSColor(look.fill).withAlphaComponent(0.35).cgColor
+        dropRing.cornerRadius = 12
+        needsLayout = true
+    }
+
     private let icon = NSImageView()
     private let nameLabel = FlushTextField(labelWithString: "")
     private let detailsLabel = FlushTextField(labelWithString: "")
@@ -26,6 +47,8 @@ final class ViewerCardView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
+        dropRing.isHidden = true
+        layer?.addSublayer(dropRing)
         setAccessibilityIdentifier("textViewer.card")
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.setAccessibilityIdentifier("textViewer.card.icon")
@@ -111,6 +134,7 @@ final class ViewerCardView: NSView {
 
     override func layout() {
         super.layout()
+        dropRing.frame = bounds.insetBy(dx: 8, dy: 8)
         let width = min(Double(bounds.width) - 40, 480)
         let x = (Double(bounds.width) - width) / 2
         let lineHeight = 18.0

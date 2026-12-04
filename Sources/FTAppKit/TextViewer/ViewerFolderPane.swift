@@ -13,10 +13,13 @@ final class ViewerFolderPane: NSViewController, FolderPane {
     let viewer: TextViewerController
     /// The items or the selection changed: the window shows what they say now. `itemsChanged`: the list itself.
     var onChange: (_ itemsChanged: Bool) -> Void = { _ in }
-    /// The details of items changed (their tags): the strip draws them again.
-    var onDetailsChange: () -> Void = {}
+    /// The details of items changed (their tags, or a drag over them): the strip draws them again; nil for any item.
+    var onDetailsChange: (Set<DiskPath>?) -> Void = { _ in }
     /// The files of the folder changed on disk, though their entries didn't (an edit): their pictures are made again.
     var onFilesChange: (Set<DiskPath>?) -> Void = { _ in }
+    /// The folder files dragged over the Viewer view at a point (the window's coordinates) would go into: one in the
+    /// strip, or the one whose card shows; nil for the folder shown.
+    var dropFolder: (NSPoint) -> DirectoryEntry? = { _ in nil }
 
     init(viewer: TextViewerController) {
         self.viewer = viewer
@@ -28,7 +31,9 @@ final class ViewerFolderPane: NSViewController, FolderPane {
     /// A view of its own holding the viewer's: each view has one controller, so the viewer is told when it appears
     /// and goes as any child is (its bars given back in full screen as it goes).
     override func loadView() {
-        let container = NSView()
+        let container = ViewerDropView()
+        container.dropFolder = { [weak self] point in self?.dropFolder(point) }
+        container.hooks = { [weak self] in self?.host?.dragHooks }
         addChild(viewer)
         viewer.view.frame = container.bounds
         viewer.view.autoresizingMask = [.width, .height]
@@ -44,9 +49,9 @@ final class ViewerFolderPane: NSViewController, FolderPane {
 
     func reload(scrollToTop: Bool) { onChange(true) }
 
-    func refresh(paths: Set<DiskPath>?) { onDetailsChange() }
+    func refresh(paths: Set<DiskPath>?) { onDetailsChange(paths) }
 
-    func reloadRows(paths: Set<DiskPath>) { onDetailsChange() }
+    func reloadRows(paths: Set<DiskPath>) { onDetailsChange(paths) }
 
     func syncSelection() { onChange(false) }
 
@@ -55,4 +60,40 @@ final class ViewerFolderPane: NSViewController, FolderPane {
     func clipboardMarksChanged() {}
 
     var itemsBackground: PictureBackground { viewer.shownBodyIsPicture ? viewer.pictureBackground : .window }
+}
+
+/// The Viewer view's own view, holding the viewer's: files dragged onto it go into the folder shown, or into a folder
+/// under the pointer, one in the strip or the one whose card shows (the owner, 2026-12-04), as a drop on a list goes
+/// into the folder on screen or into a folder's row. The pane's drag hooks decide, copy or move, as for a list.
+final class ViewerDropView: NSView {
+    var dropFolder: (NSPoint) -> DirectoryEntry? = { _ in nil }
+    var hooks: () -> ContentDragHooks? = { nil }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { dragOver(sender) }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { dragOver(sender) }
+
+    override func wantsPeriodicDraggingUpdates() -> Bool { true }
+
+    private func dragOver(_ info: any NSDraggingInfo) -> NSDragOperation {
+        hooks()?.dragUpdated?(info, dropFolder(info.draggingLocation)) ?? []
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        hooks()?.dragExited?()
+    }
+
+    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool { true }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        defer { hooks()?.dragExited?() }
+        return hooks()?.performDrop?(sender, dropFolder(sender.draggingLocation)) ?? false
+    }
 }

@@ -578,10 +578,31 @@ extension ExplorerWindowlessTests {
             #expect(!tab.textFieldKeepsKey(try commandArrow(up: true)))
         }
 
-        // MARK: Edits
+        // ⇧→ over a card (an archive's) extends the selection to the next file, as a list's ⇧ and an arrow do; over
+        // ⇧→ over a card (an archive's) extends the selection to the next file, as a list's ⇧ and an arrow do, and ⇧←
+        // takes it back, the run the list's from the card; over text the keys are the text's.
+        @Test func shiftArrowExtendsOverACard() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try Data([0x50, 0x4B, 0x05, 0x06] + [UInt8](repeating: 0, count: 18)).write(
+                to: harness.folder.appending("o.zip"))
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "o.zip")) != nil })
+            pane.content.select(paths: [real(harness, "o.zip")])
+            tab.perform(.viewAsViewer)
+            let viewer = try viewer(tab)
+            #expect(await waitUntil { viewer.shownCard != nil })
+            #expect(viewer.runPictureCommand(.viewerExtendSurveyRight))
+            #expect(names(pane.content.selection.paths) == ["o.zip", "p1.jpg"])
+            #expect(await waitUntil { viewer.shownBodyIsPicture })
+            #expect(viewer.runPictureCommand(.viewerExtendSurveyLeft))
+            #expect(names(pane.content.selection.paths) == ["o.zip"])
+            pane.content.select(paths: [real(harness, "note.txt")])
+            #expect(await waitUntil { viewer.isText })
+            #expect(!viewer.pictureCommandApplies(.viewerExtendSurveyRight), "over text the keys are the text's")
+        }
 
-        // Going to another folder over a text with edits not saved asks about them first; after Don't Save the pane
-        // stays in the Viewer view, a view of the folder it went to, as it does without edits.
         @Test func goingElsewhereWithEditsStaysInTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

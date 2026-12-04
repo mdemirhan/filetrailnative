@@ -246,6 +246,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerMakeSelect
     case viewerSwapCompare
     case viewerLinkAgain
+    case viewerSurvey
     case viewerExtendSurveyRight
     case viewerExtendSurveyLeft
     case viewerFilmstrip
@@ -876,7 +877,7 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .viewerFocusPeaking, label: "Focus Peaking", group: .viewer, defaults: ["Ctrl+P"]),
         ShortcutCommandDefinition(id: .viewerInfo, label: "Info over Picture", group: .viewer, defaults: ["I"]),
-        // No key: N, the free letter its name gives, is Lightroom's Survey, which the viewer is to have.
+        // No key: N, the free letter its name gives, is Lightroom's Survey, which the viewer has.
         ShortcutCommandDefinition(id: .viewerNavigator, label: "Navigator", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerCompare, label: "Compare", group: .viewer, defaults: ["C"]),
         // Compare's moves, Lightroom's Make Select and Swap: S for Select, and ⇧S beside it.
@@ -887,12 +888,14 @@ extension ShortcutCommands {
         // given it in Settings, as an ⌥-drag unlinks the pictures.
         ShortcutCommandDefinition(
             id: .viewerLinkAgain, label: "Link Pictures Again", group: .viewer, defaults: ["L"], optionIsEnough: true),
-        // ⇧ and an arrow extend Survey as they extend a list's selection (the owner, 2026-12-04): from the picture
-        // shown, the next picture comes in, and back toward it the last goes.
+        // N, Lightroom's Survey, inside the Viewer, beside ⇧⌘Y (the owner, 2026-12-04).
+        ShortcutCommandDefinition(id: .viewerSurvey, label: "Survey", group: .viewer, defaults: ["N"]),
+        // ⇧ and an arrow extend the selection as they extend a list's (the owner, 2026-12-04): from the file shown, the
+        // next comes in, and back toward it the last goes; over pictures, Survey shows them.
         ShortcutCommandDefinition(
-            id: .viewerExtendSurveyRight, label: "Extend Survey Right", group: .viewer, defaults: ["Shift+Right"]),
+            id: .viewerExtendSurveyRight, label: "Extend Selection Right", group: .viewer, defaults: ["Shift+Right"]),
         ShortcutCommandDefinition(
-            id: .viewerExtendSurveyLeft, label: "Extend Survey Left", group: .viewer, defaults: ["Shift+Left"]),
+            id: .viewerExtendSurveyLeft, label: "Extend Selection Left", group: .viewer, defaults: ["Shift+Left"]),
         ShortcutCommandDefinition(id: .viewerFilmstrip, label: "Filmstrip", group: .viewer, defaults: ["F"]),
         // ⌘R is Refresh, so Preview's rotate keys can't be used.
         ShortcutCommandDefinition(id: .viewerRotateRight, label: "Rotate Right", group: .viewer, defaults: ["R"]),
