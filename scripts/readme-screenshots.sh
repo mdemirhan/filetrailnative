@@ -64,6 +64,14 @@ trap 'rm -rf "$project" "$home_root"' EXIT
 cp -cpR "$fixture" "$project"
 swiftc -o "build/readme-photos" tools/capture/readme/photos.swift
 build/readme-photos "$project/photos" tools/capture/readme/photos
+# The photos folder holds photos alone in every picture: the contact sheet, a PDF the fixture puts beside them, goes to
+# the design folder, where the PDF's own scene opens it. Both folders keep their dates.
+mkdir -p "$out"
+touch -r "$project/photos" "$out/photos-time"
+touch -r "$project/design" "$out/design-time"
+mv "$project/photos/Contact sheet.pdf" "$project/design/"
+touch -r "$out/photos-time" "$project/photos"
+touch -r "$out/design-time" "$project/design"
 # The paste-conflict scene pastes design/screens into mobile, which has a screens folder of its own with two of the
 # five pictures. The folder around it keeps its date, which the folder-sizes scene shows.
 mkdir "$project/mobile/screens"
