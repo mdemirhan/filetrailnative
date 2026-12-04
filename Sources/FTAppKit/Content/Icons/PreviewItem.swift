@@ -221,10 +221,15 @@ final class PreviewBadgeLabel: PictureLabel {
 
     /// The size the badge takes for its text.
     var badgeSize: NSSize {
+        if let known = Self.sizes[stringValue] { return known }
         let text = (stringValue as NSString).size(withAttributes: [.font: Self.badgeFont])
-        return NSSize(
+        let size = NSSize(
             width: ceil(text.width) + Self.padding.width * 2, height: ceil(text.height) + Self.padding.height * 2)
+        if Self.sizes.count < 64 { Self.sizes[stringValue] = size }
+        return size
     }
+    /// The badges' sizes by their texts, measured once: a handful of formats, asked for at every layout of every item.
+    private static var sizes: [String: NSSize] = [:]
 
     override func draw(_ dirtyRect: NSRect) {
         NSColor.black.withAlphaComponent(0.6).setFill()
@@ -272,10 +277,16 @@ final class PreviewRatingLabel: PictureLabel {
 
     /// The size the box takes for its stars.
     var badgeSize: NSSize {
+        if let known = Self.sizes[stringValue] { return known }
         let text = (stringValue as NSString).size(withAttributes: attributes)
-        return NSSize(
+        let size = NSSize(
             width: ceil(text.width) + Self.padding.width * 2, height: ceil(text.height) + Self.padding.height * 2)
+        Self.sizes[stringValue] = size
+        return size
     }
+    /// The badge's sizes by what it says, measured once: eleven texts in all (one to five stars, "★1" to "★5", ✕),
+    /// asked for at every layout of every item, which measuring them each time made the cost of a scroll.
+    private static var sizes: [String: NSSize] = [:]
 
     /// The pictures of the stars drawn, by what they say and the screen's scale: a handful in all (one to five stars,
     /// "★1" to "★5", ✕), drawn once and reused as items scroll in with other ratings, so a fast scroll draws no text.
