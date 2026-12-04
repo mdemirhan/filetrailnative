@@ -215,6 +215,66 @@ struct SearchSidecarsWalkTests {
         }
     }
 
+    // A dot-named result, found with hidden items, is stamped as any other, though nothing the search asks reads it.
+    @Test func aDotNamedResultIsStamped() throws {
+        let runtime = WalkSearchRuntime()
+        defer { runtime.close() }
+        try withTemporaryDirectory { folder in
+            let top = folder.path
+            try makeSearchFile(top + "/.IMG_0009.JPG", "picture")
+            let started = runtime.startSearch(SearchRequest(rootPath: top, query: "IMG", includeHidden: true))
+            var items: [SearchResultItem] = []
+            var done = false
+            let deadline = Date().addingTimeInterval(60)
+            while Date() < deadline, !done {
+                let next = try runtime.getUpdate(jobId: started.jobId, cursor: items.count, companionCursor: 0)
+                items += next.items
+                done = next.done
+                if !done { Thread.sleep(forTimeInterval: 0.002) }
+            }
+            #expect(items.map(\.name) == [".IMG_0009.JPG"])
+            #expect(items.first?.modifiedMs != nil && items.first?.sizeBytes == 7)
+        }
+    }
+
+    // A link to a picture is a picture beside its sidecars, as a folder's listing pairs it, though links aren't
+    // searched for: a sidecar a RAW found shares with it brings it, and the link itself is no result. Neither has a
+    // time and size, which would be the link's own.
+    @Test func aLinkedPictureIsNotedBesideItsSidecars() throws {
+        let runtime = WalkSearchRuntime()
+        defer { runtime.close() }
+        try withTemporaryDirectory { folder in
+            let top = folder.path
+            try makeSearchFolder(top + "/elsewhere")
+            for name in ["IMG_0010.ARW", "IMG_0010.xmp", "elsewhere/picture.dat", "elsewhere/edits.dat"] {
+                try makeSearchFile(top + "/" + name, "x")
+            }
+            #expect(symlink(top + "/elsewhere/picture.dat", top + "/IMG_0010.JPG") == 0)
+            #expect(symlink(top + "/elsewhere/edits.dat", top + "/IMG_0011.xmp") == 0)
+            try makeSearchFile(top + "/IMG_0011.ARW", "x")
+            let started = runtime.startSearch(
+                SearchRequest(rootPath: top, query: "IMG", conditions: [.fileExtension(["arw", "jpg"])]))
+            var items: [SearchResultItem] = []
+            var companions: [SearchResultItem] = []
+            var update: SearchUpdate?
+            let deadline = Date().addingTimeInterval(60)
+            while Date() < deadline, update?.done != true {
+                let next = try runtime.getUpdate(
+                    jobId: started.jobId, cursor: items.count, companionCursor: update?.nextCompanionCursor ?? 0)
+                items += next.items
+                companions += next.companions
+                update = next
+                if !next.done { Thread.sleep(forTimeInterval: 0.002) }
+            }
+            #expect(Set(items.map(\.name)) == ["IMG_0010.ARW", "IMG_0011.ARW"])
+            #expect(Set(companions.map(\.name)) == ["IMG_0010.xmp", "IMG_0010.JPG", "IMG_0011.xmp"])
+            for link in companions where link.name != "IMG_0010.xmp" {
+                #expect(link.modifiedMs == nil && link.sizeBytes == nil, "\(link.name)")
+            }
+            #expect(companions.first { $0.name == "IMG_0010.xmp" }?.modifiedMs != nil)
+        }
+    }
+
     // A name's extension, lowercased, from its bytes; and whether it is a picture's or a movie's, as a thread asks it.
     @Test func aPicturesExtensionIsKnownFromItsBytes() {
         func key(_ path: String, _ nameOffset: Int) -> String? {

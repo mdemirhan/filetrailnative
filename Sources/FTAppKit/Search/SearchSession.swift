@@ -113,7 +113,7 @@ final class SearchSession {
     var listFolder: @Sendable (String) throws -> [DirectoryRecord] = { try NativeFileSystem().readDirectory($0) }
     /// Results kept from the previous search because they also match the new one; the new search finds them again,
     /// and they are not listed twice.
-    private var keptResultPaths: Set<String> = []
+    private var keptResultPaths: Set<DiskPath> = []
     /// The results were put away while the search ran: it runs again when they are shown.
     private(set) var interrupted = false
     /// The hidden-files setting the results were found with.
@@ -430,7 +430,7 @@ final class SearchSession {
             // is listed a second time, nor is one the write removed listed again.
             if !keptResultPaths.isEmpty, !write.renamed.isEmpty {
                 let renames = SearchResultRenames(write.renamed)
-                keptResultPaths.formUnion(keptResultPaths.compactMap(renames.path))
+                keptResultPaths.formUnion(keptResultPaths.compactMap { renames.path($0.string).map(DiskPath.init) })
             }
             refinedCache = nil
             resultsChanged()
@@ -447,7 +447,15 @@ final class SearchSession {
         }
         if !written.isEmpty {
             change.insert(.results)
-            for folder in written { relist(folder) }
+            // The results of those folders, gone through once for them all.
+            var found: [DiskPath: [(name: String, isFolder: Bool)]] = [:]
+            for result in results {
+                let folder = DiskPath(result.parentPath)
+                guard written.contains(folder) else { continue }
+                found[folder, default: []].append(
+                    (result.name, result.kind.isDirectoryKind || result.kind == .bundle))
+            }
+            for folder in written { relist(folder, found: found[folder] ?? []) }
         }
         if !mayBeMissingItems, write.addsInside(rootPath) || (isRunning && !change.isEmpty) {
             mayBeMissingItems = true
@@ -462,14 +470,12 @@ final class SearchSession {
     /// trashed from the other pane) changes what the results fold.
     var resultAndCompanionPaths: Set<ExactPath> { resultPaths.union(companionPaths) }
 
-    /// Lists `folder` again, off the main thread, for what lies beside its results now: once it is listed, what lay
-    /// beside them there is replaced and its sidecars are paired again, unless another write put names there meanwhile
-    /// (which lists it again itself) or another search began.
-    private func relist(_ folder: DiskPath) {
+    /// Lists `folder` again, off the main thread, for what lies beside its results now (`found`, their names): once it
+    /// is listed, what lay beside them there is replaced and its sidecars are paired again, unless another write put
+    /// names there meanwhile (which lists it again itself) or another search began.
+    private func relist(_ folder: DiskPath, found: [(name: String, isFolder: Bool)]) {
         guard let writes = sidecarFolders.folders[folder]?.writes else { return }
         let run = runNumber
-        let found = results.filter { DiskPath($0.parentPath) == folder }
-            .map { (name: $0.name, isFolder: $0.kind.isDirectoryKind || $0.kind == .bundle) }
         let root = rootPath
         let hidden = SearchCompanions.listsHidden(includeHidden: searchedHidden, conditions: conditions)
         let caseSensitive = resultsCaseSensitive
@@ -792,7 +798,7 @@ final class SearchSession {
         // The names folded are those of the results kept, or of none.
         if kept.isEmpty { foldedNames.removeAll() }
         refinedCache = nil
-        keptResultPaths = Set(kept.map(\.path))
+        keptResultPaths = Set(kept.lazy.map { DiskPath($0.path) })
         results = kept
         // What lay beside the results is the new walk's to find: until it has listed a folder to its end, the results
         // kept there pair no sidecars.
@@ -880,7 +886,8 @@ final class SearchSession {
 
     private func apply(_ update: SearchUpdate) {
         let newItems =
-            keptResultPaths.isEmpty ? update.items : update.items.filter { !keptResultPaths.contains($0.path) }
+            keptResultPaths.isEmpty
+            ? update.items : update.items.filter { !keptResultPaths.contains(DiskPath($0.path)) }
         // A poll that found nothing new and changed nothing tells the tab nothing: showing the results again costs
         // as much as there are of them, every poll of a long search.
         var change: Change =

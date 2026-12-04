@@ -74,4 +74,32 @@ import Testing
         #expect(sidecars.byPicture[DiskPath("/top/a/Trip.JPG")] == nil)
         #expect(sidecars.byPicture[DiskPath("/top/a/IMG.JPG")]?.map(\.name) == ["IMG.xmp"])
     }
+
+    // A poll that brought something to one folder pairs that folder anew and says so: only its pictures, as they were
+    // and as they are, can have changed, and a poll that changed nothing says none. A folder let go of says its
+    // pictures too.
+    @Test func aPollSaysThePicturesOfTheFoldersItPairedAnew() {
+        var folders = ResultsSidecarFolders()
+        for folder in ["/top/a", "/top/b"] { folders.listed(folder) }
+        var cache = ResultsPairing()
+        func poll(_ shown: [String], _ companions: [String], _ folders: ResultsSidecarFolders) -> ListingSidecars {
+            ListingSidecars.ofResults(
+                shown.map { SearchResults.entry(item($0)) }, found: shown.map(item), companions: companions.map(item),
+                folders: folders, caseSensitive: false, cache: &cache)
+        }
+        let shown = ["/top/a/IMG.JPG", "/top/b/DSC.JPG"]
+        _ = poll(shown, ["/top/a/IMG.xmp", "/top/b/DSC.xmp"], folders)
+        #expect(cache.repaired == [DiskPath("/top/a/IMG.JPG"), DiskPath("/top/b/DSC.JPG")])
+        _ = poll(shown, ["/top/a/IMG.xmp", "/top/b/DSC.xmp"], folders)
+        #expect(cache.repaired.isEmpty)
+        // The RAW found beside b's JPEG: b alone is paired anew.
+        let now = poll(shown, ["/top/a/IMG.xmp", "/top/b/DSC.xmp", "/top/b/DSC.ARW"], folders)
+        #expect(cache.repaired == [DiskPath("/top/b/DSC.JPG")])
+        #expect(now.picturesOf[DiskPath("/top/b/DSC.xmp")]?.count == 2)
+        // b written to: unpaired, its picture said.
+        folders.put("/top/b/DSC.JPG")
+        _ = poll(shown, ["/top/a/IMG.xmp", "/top/b/DSC.xmp", "/top/b/DSC.ARW"], folders)
+        #expect(cache.repaired.contains(DiskPath("/top/b/DSC.JPG")))
+        #expect(!cache.repaired.contains(DiskPath("/top/a/IMG.JPG")))
+    }
 }

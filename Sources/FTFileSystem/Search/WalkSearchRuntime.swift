@@ -166,9 +166,12 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 var item = SearchResults.item(
                     rootPath: rootPath, path: prefix + name, name: name, parentPath: folder, isFolder: false,
                     isHidden: name.hasPrefix("."))
-                // Read as the results are, for the stamp what is read of a picture's sidecars is kept under.
+                // Read as the results are, for the stamp what is read of a picture's sidecars is kept under; a link
+                // has none, as in a folder's listing: its own time and size aren't its target's.
                 var info = stat()
-                if lstat(item.path, &info) == 0 { SearchCompanions.stamp(&item, info) }
+                if lstat(item.path, &info) == 0, info.st_mode & S_IFMT != S_IFLNK {
+                    SearchCompanions.stamp(&item, info)
+                }
                 return item
             }
             lock.withLock { settled.append(SettledFolder(folder: folder, companions: items)) }
@@ -185,8 +188,9 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 return Int32(FT_SEARCH_SKIP)
             }
             // A sidecar's name, or a picture's, matched or not, is noted: its picture may be, or a picture it shares a
-            // sidecar with (`folderDone`). Its name alone; its path is made only for one kept.
-            if !isFolder, !isLink {
+            // sidecar with (`folderDone`). Its name alone; its path is made only for one kept. A link is noted as a
+            // file, as a folder's listing pairs it.
+            if !isFolder {
                 let noted = notes[worker % notes.count]
                 if Self.hasSidecarExtension(pathBytes, nameOffset: nameOffset) {
                     noted.sidecars.append(String(decoding: pathBytes[nameOffset...], as: UTF8.self))
@@ -342,8 +346,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         let options = ft_search_options(
             recursive: request.recursive ? 1 : 0, include_hidden: request.includeHidden ? 1 : 0,
             skip_git: request.skipGitFolders ? 1 : 0, skip_system_volumes: rootPath == "/" ? 1 : 0,
-            threads: Int32(threads), qos_class: 0, include_links: conditions.wantsLinks ? 1 : 0,
-            wants_stat: conditions.needsStat ? 1 : 0)
+            threads: Int32(threads), qos_class: 0, include_links: conditions.wantsLinks ? 1 : 0)
         let handle = ft_search_create(
             rootPath, options, Self.match, Self.keep, Self.folderDone, Unmanaged.passUnretained(walk).toOpaque())
         guard let handle else {

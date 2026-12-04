@@ -752,6 +752,44 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // A shared sidecar that is a link has no time and size to tell a change by: what it said it is for narrows it
+        // while the search runs, and the search run again reads it again, following what it says now.
+        @Test func aLinkedSidecarIsReadAgainWhenTheSearchRunsAgain() async throws {
+            let window = try await open()
+            let tab = window.tab
+            let shoot = URL(fileURLWithPath: tab.folderPath)
+            let target = shoot.deletingLastPathComponent().appendingPathComponent("edits.dat")
+            func says(_ ext: String) throws {
+                try Data(
+                    """
+                    <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                    <rdf:Description rdf:about="" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+                     photoshop:SidecarForExtension="\(ext)"/></rdf:RDF></x:xmpmeta>
+                    """.utf8
+                ).write(to: target)
+            }
+            try says("ARW")
+            let sidecar = shoot.appendingPathComponent("IMG_0003.xmp")
+            try FileManager.default.removeItem(at: sidecar)
+            try FileManager.default.createSymbolicLink(at: sidecar, withDestinationURL: target)
+            try await search("IMG_0003", in: tab)
+            if tab.content.mode != .previewGrid { await show(tab, .viewAsPreviewGrid, .previewGrid) }
+            tab.perform(.sidecarsFolded)
+            let jpeg = DiskPath(tab.folderPath).appending("IMG_0003.JPG")
+            let raw = DiskPath(tab.folderPath).appending("IMG_0003.ARW")
+            #expect(
+                await waitUntil {
+                    tab.content.sidecarMark(for: raw) == "XMP" && tab.content.sidecarMark(for: jpeg) == nil
+                })
+            try says("JPG")
+            tab.search.session.rerun()
+            #expect(
+                await waitUntil(timeout: .seconds(30)) {
+                    tab.content.sidecarMark(for: jpeg) == "XMP" && tab.content.sidecarMark(for: raw) == nil
+                })
+            await window.close()
+        }
+
         // Rename gives the sidecars the picture's new name, each in its own form, in one step of Undo.
         @Test func renameRenamesTheSidecarsInOneUndo() async throws {
             let window = try await open()

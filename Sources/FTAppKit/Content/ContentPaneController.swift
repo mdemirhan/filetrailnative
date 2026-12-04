@@ -188,18 +188,19 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private(set) var listedWhole: [DirectoryEntry] = []
     private(set) var sidecars = ListingSidecars.none
     /// The pictures of a folder read again whose sidecars changed: those of each sidecar among `changedPaths` (nil:
-    /// every sidecar's) before and now, and those whose sidecars came or went.
+    /// every sidecar's) before and now, and those whose sidecars came or went, of `among` alone where it is given (the
+    /// only pictures whose pairing may have changed).
     static func picturesTouched(
-        by changedPaths: [String]?, before: ListingSidecars, now: ListingSidecars
+        by changedPaths: [String]?, before: ListingSidecars, now: ListingSidecars, among: Set<DiskPath>? = nil
     ) -> Set<DiskPath> {
         var touched = Set<DiskPath>()
         let changed = changedPaths.map { Set($0.lazy.map(DiskPath.init)) }
-        for sidecars in [before, now] {
+        for sidecars in [before, now] where changed?.isEmpty != true {
             for (sidecar, pictures) in sidecars.picturesOf where changed?.contains(sidecar) != false {
                 touched.formUnion(pictures)
             }
         }
-        for picture in Set(before.byPicture.keys).union(now.byPicture.keys) {
+        for picture in among ?? Set(before.byPicture.keys).union(now.byPicture.keys) {
             let was = Set((before.byPicture[picture] ?? []).map(\.path))
             let isNow = Set((now.byPicture[picture] ?? []).map(\.path))
             if was != isNow { touched.insert(picture) }
@@ -626,6 +627,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let sidecarsBefore = sidecars
         listedWhole = whole
         sidecars = found
+        // A listing is read again as it is now: what was read of a sidecar with no time and size (a link) holds no
+        // longer.
+        forgetUnstampedNames()
         narrowSharedSidecars()
         // The pictures whose sidecars changed on disk, came or went: their stars, turn and mark are of their sidecars,
         // so they are drawn again too, though the pictures themselves didn't change.
@@ -1637,7 +1641,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let known = cache.known(key, stamp)
         if case .read(let facts) = known { return FilterValue.ratings(facts?.rating) }
         if let kept { return FilterValue.ratings(kept.rating) }
-        if case .inCloudOnly(let facts) = known { return FilterValue.ratings(facts?.rating) }
+        if case .forNow(let facts) = known { return FilterValue.ratings(facts?.rating) }
         if let last = cache.lastFacts(of: key) { return FilterValue.ratings(last?.rating) }
         guard let kept = ratingsKept[key] else { return [] }
         return FilterValue.ratings(kept.rating)
@@ -1662,7 +1666,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             // the sidecar down: its stamp is the same either way.
             switch cache.known(key, stamp) {
             case .read: continue
-            case .inCloudOnly: guard ratingsAskedThisListing.insert(key).inserted else { continue }
+            case .forNow: guard ratingsAskedThisListing.insert(key).inserted else { continue }
             case .unknown:
                 guard ratingsAskedThisListing.insert(key).inserted || kept == nil else { continue }
                 if cache.lastFacts(of: key) == nil, ratingsKept[key] == nil { neverRead = true }
@@ -2046,6 +2050,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // pictures the walk found; without the sidecars while the results' own choice folds them.
         listedWhole = display.results.map(SearchResults.entry)
         if newList || runAgain { resultsPairing = ResultsPairing() }
+        // Run again, the results are found as they are now: what was read of a sidecar with no time and size holds no
+        // longer.
+        if runAgain { forgetUnstampedNames() }
         let sidecarsBefore = sidecars
         sidecars = ListingSidecars.ofResults(
             listedWhole, found: display.found, companions: display.companions, folders: display.sidecarFolders,
@@ -2054,19 +2061,31 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // The pictures shown whose sidecars came or went since (a folder listed whole on a later poll, a write), or,
         // run again, any picture with sidecars, which may have changed: their rows are drawn again and their facts
         // read with their sidecars, as a folder read again does.
+        // A poll compares only the pictures of the folders it paired anew.
         let picturesTouched =
-            newList ? [] : Self.picturesTouched(by: runAgain ? nil : [], before: sidecarsBefore, now: sidecars)
+            newList
+            ? []
+            : Self.picturesTouched(
+                by: runAgain ? nil : [], before: sidecarsBefore, now: sidecars,
+                among: runAgain ? nil : resultsPairing.repaired)
         listed = foldedListing
         rowsCache = nil
         reorder()
         readSearchValues()
+        // Run again, the results with no time and size (links) are read again too: nothing would tell they changed.
+        var readAgain = picturesTouched
+        if runAgain {
+            for entry in listed where entry.modifiedMs == nil && entry.sizeBytes == nil && !entry.isDirectoryLike {
+                readAgain.insert(DiskPath(entry.path))
+            }
+        }
         // The views see the results' columns and order.
         if newList || previousKeys != entryKeys || groups != groupsBefore {
             selection = selection.sanitized(entryPaths: entryPaths)
             reloadPane(scrollToTop: newList)
         } else {
             pane?.refreshLook()
-            if !picturesTouched.isEmpty { pane?.reloadRows(paths: picturesTouched) }
+            if !readAgain.isEmpty { pane?.reloadRows(paths: readAgain) }
         }
         if !picturesTouched.isEmpty { onSidecarsChanged?(picturesTouched.map(\.string)) }
         pane?.syncSelection()
@@ -2598,7 +2617,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let key = DiskPath(entry.path)
         switch PreviewFactsCache.shared.known(key, factsStamp(of: entry, key: key)) {
         case .read(let facts): return facts?.dateTaken ?? created
-        case .inCloudOnly(let facts):
+        case .forNow(let facts):
             // Its own date, or its creation date, for now; read again once a new listing may have brought it down, as
             // Previews reads it, but once a listing, so the rows drawn again as dates come don't ask for it over and
             // over.
@@ -2999,16 +3018,21 @@ extension ContentPaneController {
         var unread: [DiskPath] = []
         for sidecar in shared {
             let entry = entries[sidecar]
-            // Search results' entries have no time or size: what was read of the sidecar holds for them.
-            if let read = sidecarsNamed[sidecar],
-                entry?.modifiedMs == nil || (read.modified == entry?.modifiedMs && read.size == entry?.sizeBytes)
-            {
+            // Read under the time and size it has now. One with neither (a link) holds until the folder is listed, or
+            // the search run, again (`forgetUnstampedNames`).
+            if let read = sidecarsNamed[sidecar], read.modified == entry?.modifiedMs, read.size == entry?.sizeBytes {
                 if let ext = read.ext { known[sidecar] = ext }
             } else {
                 unread.append(sidecar)
             }
         }
         return (known, unread, entries)
+    }
+
+    /// What was read of the sidecars with no time and size goes: nothing would tell it changed.
+    private func forgetUnstampedNames() {
+        guard sidecarsNamed.values.contains(where: { $0.modified == nil && $0.size == nil }) else { return }
+        sidecarsNamed = sidecarsNamed.filter { $0.value.modified != nil || $0.value.size != nil }
     }
 
     /// The pairing shown narrowed by what is known of its shared sidecars, reading none.

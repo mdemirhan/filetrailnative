@@ -170,7 +170,7 @@ import Testing
         let key = DiskPath(entry.path)
         reading.read(wanted(["cloud.jpg"]))
         #expect(await waitUntil { !reading.isReading })
-        guard case .inCloudOnly = cache.known(key, PreviewFactsCache.Stamp(entry)) else {
+        guard case .forNow = cache.known(key, PreviewFactsCache.Stamp(entry)) else {
             Issue.record("not kept as in iCloud only")
             return
         }
@@ -179,6 +179,27 @@ import Testing
         reading.read(wanted(["cloud.jpg"]))
         #expect(await waitUntil { !reading.isReading })
         #expect(cache.facts(of: key, PreviewFactsCache.Stamp(entry))??.width == 4)
+    }
+
+    // What was read of a file with no time and no size (a link, which a listing gives neither) is for now: nothing
+    // would tell it changed, so the next list holds it again. A file with either is read for good.
+    @Test func factsOfAFileWithNoTimeOrSizeAreForNow() {
+        let cache = PreviewFactsCache()
+        let link = ContentModelTests.entry("link.jpg")
+        let stamp = PreviewFactsCache.Stamp(link)
+        #expect(stamp.modifiedMs == nil && stamp.sizeBytes == nil)
+        cache.keep(.facts(PreviewFacts(width: 4, height: 3)), of: DiskPath(link.path), stamp: stamp)
+        guard case .forNow(let now) = cache.known(DiskPath(link.path), stamp) else {
+            Issue.record("kept as final")
+            return
+        }
+        #expect(now?.width == 4)
+        let file = stamped("file.jpg")
+        cache.keep(.facts(PreviewFacts(width: 4, height: 3)), of: DiskPath(file.path), stamp: .init(file))
+        guard case .read = cache.known(DiskPath(file.path), .init(file)) else {
+            Issue.record("not kept as read")
+            return
+        }
     }
 
     // A picture whose sidecar is in iCloud only has its own facts for now: its shape is known at once, but they are
@@ -192,7 +213,7 @@ import Testing
         let key = DiskPath(entry.path)
         reading.read(wanted(["raw.jpg"]))
         #expect(await waitUntil { !reading.isReading })
-        guard case .inCloudOnly(let now) = cache.known(key, PreviewFactsCache.Stamp(entry)) else {
+        guard case .forNow(let now) = cache.known(key, PreviewFactsCache.Stamp(entry)) else {
             Issue.record("not kept as in iCloud only")
             return
         }

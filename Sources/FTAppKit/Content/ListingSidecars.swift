@@ -100,16 +100,25 @@ struct ListingSidecars: Sendable {
     /// where the picture is shown too, and stays an item where it isn't; only the results shown are items and have
     /// sidecars of their own (`byPicture`), while a shared sidecar knows every picture it belongs to, so a picture
     /// moved alone takes a copy and one trashed leaves it. A folder the walk didn't list to its end pairs nothing, nor
-    /// does a sidecar whose pictures a write may have changed since (`ResultsSidecarFolders.unpairedKeys`).
+    /// does a sidecar whose pictures a write may have changed since (`ResultsSidecarFolders.unpairedKeys`). The
+    /// pictures of the folders paired anew, or no longer paired, as they were and as they are, are left in `cache`
+    /// (`ResultsPairing.repaired`): only theirs can have changed since the last call.
     static func ofResults(
         _ results: [DirectoryEntry], found: [SearchResultItem], companions: [SearchResultItem],
         folders: ResultsSidecarFolders, caseSensitive: Bool, cache: inout ResultsPairing
     ) -> ListingSidecars {
         guard !folders.isEmpty else {
+            cache.repaired = Set(cache.folders.values.lazy.flatMap(\.pictures))
             cache.folders = [:]
             return .none
         }
-        if cache.caseSensitive != caseSensitive { cache = ResultsPairing(caseSensitive: caseSensitive) }
+        if cache.caseSensitive != caseSensitive {
+            let before = cache.folders.values.flatMap(\.pictures)
+            cache = ResultsPairing(caseSensitive: caseSensitive)
+            cache.repaired = Set(before)
+        } else {
+            cache.repaired = []
+        }
         // Only the results in those folders are looked at again, whatever the number of results.
         var shownByFolder: [DiskPath: [DirectoryEntry]] = [:]
         for entry in results {
@@ -145,11 +154,15 @@ struct ListingSidecars: Sendable {
             } else {
                 paired = ResultsPairing.pair(
                     shownHere, besideHere, caseSensitive: caseSensitive, unpaired: unpaired, stamp: stamp)
+                cache.repaired.formUnion(paired.pictures)
+                if let was = cache.folders[folder] { cache.repaired.formUnion(was.pictures) }
             }
             kept[folder] = paired
             byPicture.merge(paired.byPicture) { first, _ in first }
             picturesOf.merge(paired.picturesOf) { first, _ in first }
         }
+        // Folders paired no longer: their pictures lost their sidecars.
+        for (folder, was) in cache.folders where kept[folder] == nil { cache.repaired.formUnion(was.pictures) }
         cache.folders = kept
         guard !byPicture.isEmpty else { return .none }
         return ListingSidecars(folded: [], byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive)
@@ -253,9 +266,15 @@ struct ResultsPairing {
         /// The folder's results' sidecars, and every sidecar's pictures there, results or not.
         var byPicture: [DiskPath: [DirectoryEntry]]
         var picturesOf: [DiskPath: [DiskPath]]
+
+        /// The pictures whose sidecars the folder's pairing says.
+        var pictures: Dictionary<DiskPath, [DirectoryEntry]>.Keys { byPicture.keys }
     }
 
     var folders: [DiskPath: Folder] = [:]
+    /// The pictures of the folders the last `ofResults` paired anew or let go of, as they were paired and as they are:
+    /// a picture elsewhere is paired as it was.
+    var repaired = Set<DiskPath>()
     /// Whether they were paired telling case apart: paired the other way, every folder is paired again.
     var caseSensitive = false
 

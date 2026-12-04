@@ -64,7 +64,8 @@ struct SearchConditionCheck: Sendable {
     /// Whether an item kept by its name is read further.
     let readsEachItem: Bool
     /// Whether a condition needs what reading the item's details gives (`lstat`): its size, the dates modified and
-    /// created, or the flag that locks it (locked, read-only), or a file's size (empty). The walk reads it then.
+    /// created, or the flag that locks it (locked, read-only), or a file's size (empty). The walk reads every item it
+    /// keeps; it is read again here only where the walk's read failed.
     let needsStat: Bool
 
     init(

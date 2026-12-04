@@ -268,9 +268,10 @@ static void search_list(search_worker *worker, int fd, const char *folder, size_
             /* A device, a socket or a pipe is none of the three, and is passed over as one listed with its type. */
             type = S_ISDIR(info.st_mode) ? DT_DIR : S_ISREG(info.st_mode) ? DT_REG : S_ISLNK(info.st_mode) ? DT_LNK : DT_UNKNOWN;
         }
-        /* Files and folders, and links when asked for: no link is followed. */
+        /* Files, folders and links: no link is followed, and one is kept only when asked for, but each is matched,
+           which notes a linked picture beside its sidecars as a folder's listing pairs it. */
         int is_link = type == DT_LNK;
-        if (type != DT_REG && type != DT_DIR && !(is_link && options->include_links)) continue;
+        if (type != DT_REG && type != DT_DIR && !is_link) continue;
         int is_folder = type == DT_DIR;
         int dotted = name[0] == '.';
         if (dotted && !options->include_hidden) continue;
@@ -302,12 +303,13 @@ static void search_list(search_worker *worker, int fd, const char *folder, size_
         }
         /* A folder the search leaves out: not listed, and not gone into. */
         if (matched == FT_SEARCH_SKIP) continue;
-        if (matched == FT_SEARCH_MATCH) {
-            /* Hidden by its flag, read now it is wanted: one read, from the folder, that the conditions get too. */
+        if (matched == FT_SEARCH_MATCH && (!is_link || options->include_links)) {
+            /* Hidden by its flag, read now it is wanted: one read, from the folder, that gives the result its time and
+               size, and the conditions what they ask, dot-named or not. */
             int is_hidden = dotted;
             struct stat info;
             int read = 0;
-            if ((!is_hidden || options->wants_stat) && fstatat(fd, listed_name, &info, AT_SYMLINK_NOFOLLOW) == 0) {
+            if (fstatat(fd, listed_name, &info, AT_SYMLINK_NOFOLLOW) == 0) {
                 read = 1;
                 if ((info.st_flags & UF_HIDDEN) != 0) is_hidden = 1;
             }

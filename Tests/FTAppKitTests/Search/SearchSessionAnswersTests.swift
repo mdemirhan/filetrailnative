@@ -108,6 +108,25 @@ private final class FailingSearchEngine: SearchEngine {
         #expect(names(search).sorted() == ["soup.md", "source.txt"])
     }
 
+    // A kept result is told from the new walk's by its path's bytes: its accent twin, another file beside it, is
+    // listed too.
+    @Test func aKeptResultsAccentTwinIsListedToo() {
+        let composed = "souffl\u{E9}.txt"
+        let decomposed = "souffle\u{301}.txt"
+        engine.finds = { request in
+            request.query == "so" ? ([composed], false, true) : ([composed, decomposed], false, false)
+        }
+        let search = session()
+        search.updateDraft("so")
+        timers.advance(0.4)
+        search.updateDraft("sou")
+        timers.advance(0.4)
+        #expect(engine.starts.count == 2)
+        #expect(
+            names(search).map { Array($0.utf8) }.sorted { $0.lexicographicallyPrecedes($1) }
+                == [composed, decomposed].map { Array($0.utf8) }.sorted { $0.lexicographicallyPrecedes($1) })
+    }
+
     // A search that can't start ends in an error with its message.
     @Test func aSearchThatCantStartEndsInAnError() {
         let failing = FailingSearchEngine()

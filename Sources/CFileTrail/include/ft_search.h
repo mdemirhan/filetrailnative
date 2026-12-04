@@ -21,11 +21,9 @@ typedef struct {
     int threads;
     /// The threads' quality of service, a `qos_class_t`; 0 for user-initiated.
     int qos_class;
-    /// Symbolic links are listed too (never followed), for a search that asks for them.
+    /// Symbolic links are kept too (never followed), for a search that asks for them; matched either way, so the
+    /// matcher sees every name of a folder.
     int include_links;
-    /// Each item kept is read (`fstatat`, from its folder) and the read passed to `ft_search_keep`, for conditions
-    /// that need what it holds. Otherwise an item is read only for the flag that hides it, when its name doesn't.
-    int wants_stat;
 } ft_search_options;
 
 /// What `ft_search_match` answers of an item.
@@ -36,7 +34,7 @@ typedef struct {
 /// A folder the search leaves out: it is no match, and what is in it isn't walked.
 #define FT_SEARCH_SKIP 3
 
-/// Called on a worker thread for each file and folder the walk passes, with its whole path (NUL-terminated, `length`
+/// Called on a worker thread for each file, folder and symbolic link the walk passes, with its whole path (NUL-terminated, `length`
 /// bytes without the NUL), where its name starts in it, and whether it is a folder or a symbolic link: whether it is
 /// what the search looks for by what its folder lists of it (`FT_SEARCH_…`). Many threads call it at once, each with
 /// its own `worker`, from 0 up to the number of threads.
@@ -44,8 +42,8 @@ typedef int (*ft_search_match)(void *context, int worker, const char *path, size
                                int is_folder, int is_link);
 
 /// Called on a worker thread for each item matched that the walk keeps, with whether it is hidden (a name starting
-/// with a dot, or the flag that hides one), whether it is a symbolic link, and what reading it gave (NULL when it
-/// wasn't read, or couldn't be). `folder` is its folder, open, for the length of the call: an item whose path is too
+/// with a dot, or the flag that hides one), whether it is a symbolic link, and what reading it gave (`fstatat` from
+/// its folder, each item kept read once; NULL when it couldn't be). `folder` is its folder, open, for the length of the call: an item whose path is too
 /// long for a call by path is reached from it. Returns 0 to go on, 1 to end the walk.
 typedef int (*ft_search_keep)(void *context, int worker, const char *path, size_t length, size_t name_offset,
                               int is_folder, int is_hidden, int is_link, const struct stat *info, int folder);

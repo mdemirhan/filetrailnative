@@ -310,9 +310,9 @@ final class PreviewsViewController: IconViewController {
                     case .read(let facts):
                         aspect = facts?.aspect
                         if kind == .picture { takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp) }
-                    case .inCloudOnly(let facts):
+                    case .forNow(let facts):
                         // In iCloud only, it has no shape to come for now, or its own without a sidecar in iCloud
-                        // only: its row doesn't wait for it, and it is read again.
+                        // only, or the one read of a link: its row doesn't wait for it, and it is read again.
                         aspect = facts?.aspect
                         if kind == .picture, let facts {
                             takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp)
@@ -1382,7 +1382,7 @@ final class PreviewsViewController: IconViewController {
                     case .read(let facts):
                         aspect = facts?.aspect ?? aspect
                         if isPicture(entry) { takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp) }
-                    case .inCloudOnly(let facts):
+                    case .forNow(let facts):
                         aspect = facts?.aspect ?? aspect
                         if isPicture(entry), let facts {
                             takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp)
@@ -1517,7 +1517,7 @@ final class PreviewsViewController: IconViewController {
             case .read:
                 // Read as it is now already, by another pane on the folder: taken as if read here.
                 known.append(key)
-            case .inCloudOnly:
+            case .forNow:
                 // Its facts for now are taken, and it is read again.
                 known.append(key)
                 wanted.append(read)

@@ -6,9 +6,10 @@ import os
 
 /// The facts read of pictures and PDFs (their shape, exposure, pages), for the app: kept by path with the file's
 /// modification time and size as the folder read gave them, so a file changed since is read again. Fifty thousand at
-/// most, or a quarter more than the largest folder shown, up to 200,000; the least recently used let go first; what a file has none of is kept too, so it isn't read again. A file in
-/// iCloud only has none for now, and a picture whose sidecar is has its own facts for now: either is read again by the
-/// next list of files to read that holds it.
+/// most, or a quarter more than the largest folder shown, up to 200,000; the least recently used let go first; what a
+/// file has none of is kept too, so it isn't read again. A file in iCloud only has none for now, a picture whose
+/// sidecar is has its own facts for now, and a file with no time and size (a link) has what was read of it for now:
+/// each is read again by the next list of files to read that holds it.
 @MainActor
 final class PreviewFactsCache {
     static let shared = PreviewFactsCache()
@@ -68,9 +69,10 @@ final class PreviewFactsCache {
     enum Known {
         /// Read: its facts, nil when it has none.
         case read(PreviewFacts?)
-        /// In iCloud only when it was looked at, the file or a sidecar of it: the picture's own facts for now (nil for a
-        /// file in iCloud only), to be read again.
-        case inCloudOnly(PreviewFacts?)
+        /// Read for now, to be read again by the next list of files that holds it: in iCloud only when it was looked
+        /// at, the file or a sidecar of it, the picture's own facts for now (nil for a file in iCloud only); or with no
+        /// time and size to tell a change by (a link, which a listing gives none), what was read of it.
+        case forNow(PreviewFacts?)
         case unknown
     }
 
@@ -78,11 +80,13 @@ final class PreviewFactsCache {
     /// screen's are the last to go.
     func known(_ key: DiskPath, _ stamp: Stamp) -> Known {
         guard let found = kept.read(key), found.stamp == stamp else { return .unknown }
+        // Without a time or a size, the stamp would match whatever became of the file: never final.
+        if stamp.modifiedMs == nil && stamp.sizeBytes == nil { return .forNow(found.found.facts) }
         switch found.found {
         case .facts(let facts): return .read(facts)
         case .none: return .read(nil)
-        case .inCloudOnly: return .inCloudOnly(nil)
-        case .forNow(let facts): return .inCloudOnly(facts)
+        case .inCloudOnly: return .forNow(nil)
+        case .forNow(let facts): return .forNow(facts)
         }
     }
 
@@ -91,7 +95,7 @@ final class PreviewFactsCache {
     func facts(of key: DiskPath, _ stamp: Stamp) -> PreviewFacts?? {
         switch known(key, stamp) {
         case .read(let facts): .some(facts)
-        case .inCloudOnly(let facts): .some(facts)
+        case .forNow(let facts): .some(facts)
         case .unknown: nil
         }
     }
