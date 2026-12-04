@@ -46,7 +46,7 @@ If you know Finder, you already know File Trail: the familiar shortcuts, Quick L
 Keep your place in deep directory hierarchies without juggling windows.
 
 - **A real folder tree.** Expand any folder in place beside the file list, or focus the tree on a single project folder while you work (`⇧⌘H` returns to Home). Optional tree controls automatically fold branches you have left, shorten crowded directories around your path, pin parent folders while scrolling, and wait to tidy until your pointer or keyboard leaves so nothing shifts mid-click. Type in the tree to filter it, Fuzzy or Contains, as in a file list.
-- **Split any tab (`⌘\`).** Each pane keeps its own folder, history, view, filter, and search. Press `F5` to copy or `F6` to move the selection to the other pane, `⌥⌘↓` to open a folder there, `⌘U` to swap panes, or `⌥⌘\` to duplicate the current pane.
+- **Split any tab (`⌘\`).** Each pane keeps its own folder, history, view, filter, and search. Press `F5` to copy or `F6` to move the selection to the other pane, `⌥⌘↓` to open a folder there, `⌘U` to swap panes, or View ▸ Duplicate Pane to duplicate the current pane.
 - **Stay on the keyboard.** `Tab` cycles through the tree and both panes, and a subtle line along the top edge marks which pane has focus.
 
 ## Customizable views for folders, tabs, and windows
@@ -211,7 +211,7 @@ File Trail is signed and notarized by Apple.
 ## FAQ
 
 **Why does File Trail use its own clipboard for files?**
-macOS's system pasteboard stores a static list of file references and has no native Cut state. File Trail's clipboard tracks whether each item is cut or copied, lets you gather items across multiple folders into a single paste, follows files if you rename or move them, and lets you inspect or edit the queue (`⌃⌘V`) before pasting. To move files between File Trail and other apps, drag and drop them. To move content in and out of other apps via the system clipboard, use **Paste as File (`⇧⌘V`)** (or right-click any folder to paste directly into it), **Copy Contents (`⇧⌘C`)**, and **Copy Path**.
+macOS's system pasteboard stores a static list of file references and has no native Cut state. File Trail's clipboard tracks whether each item is cut or copied, lets you gather items across multiple folders into a single paste, follows files if you rename or move them, and lets you inspect or edit the queue from the toolbar's Clipboard button before pasting. To move files between File Trail and other apps, drag and drop them. To move content in and out of other apps via the system clipboard, use **Paste as File (`⇧⌘V`)** (or right-click any folder to paste directly into it), **Copy Contents (`⇧⌘C`)**, and **Copy Path**.
 
 **Why is there no built-in SFTP/FTP client or automatic update checker?**
 By design, File Trail makes zero network connections of its own — no telemetry, no update pings, and no remote image fetches inside Markdown previews. Any SMB, AFP, WebDAV, or FUSE volume mounted through macOS appears in the sidebar under Locations and works natively, as do iCloud and other cloud-synced folders.

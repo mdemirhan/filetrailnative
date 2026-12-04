@@ -28,7 +28,7 @@ extension MainWindowController {
         }
     }
 
-    /// View ▸ Duplicate Pane (⌥⌘\): the second pane opens as a copy of the active one, never where a pane was last
+    /// View ▸ Duplicate Pane: the second pane opens as a copy of the active one, never where a pane was last
     /// closed, the room shared evenly. With two panes already, the other one is put in its place as that copy, on its
     /// side and at its width. A list is what is copied, never a viewer: with the viewer beside the list active, the
     /// list is copied in the viewer's place (`paneDuplicatePaneReplaces` asks about its edits first).

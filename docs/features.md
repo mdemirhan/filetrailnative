@@ -58,7 +58,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
 - **Two panes** in any tab (`⌘\`), each with its own folder, history, view, filter, and search.
   `F5` copies the selection to the other pane and `F6` moves it;
   `⌥⌘↓` opens the selected folder in the other pane, and `⌘U` swaps the two panes.
-- **Duplicate Pane (`⌥⌘\`)**, in the View menu and available as a toolbar button, opens a copy of the active pane beside it with the same folder, view, and history, replacing the other pane if two are already open.
+- **Duplicate Pane**, in the View menu and available as a toolbar button (with no key to begin with; one can be given in Settings → Shortcuts), opens a copy of the active pane beside it with the same folder, view, and history, replacing the other pane if two are already open.
 - **Working across panes**: `Tab` cycles through the folder tree, left pane, and right pane;
   `⌥`-click a folder in the tree to open it in the other pane;
   drag files straight across;
