@@ -75,4 +75,29 @@ struct XMPLookupTests {
         try FileManager.default.removeItem(at: xmp)
         #expect(SidecarTurnedRenderer.version(ofPath: raw.path) == FileThumbnailService.fileVersion(ofPath: raw.path))
     }
+
+    // The sidecars of other apps beside a picture: a RawTherapee profile's rank and label below an XMP's, and the app a
+    // Photos adjustments file says edited it; a profile alone rates the picture, in the Previews views' facts too.
+    @Test func otherAppsSidecarsAreReadBelowAnXMPs() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let raw = root.appending("IMG_0150.CR2")
+        #expect(TestPictures.write(raw.path, type: UTType.jpeg.identifier, width: 60, height: 40))
+        let profile = root.appending("IMG_0150.CR2.pp3")
+        try Data("[Version]\nAppVersion=5.10\n\n[General]\nRank=2\nColorLabel=1\n".utf8).write(to: profile)
+        try Data("<plist/>".utf8).write(to: root.appending("IMG_0150.AAE"))
+        try Data("[General]\nRank=5\n".utf8).write(to: root.appending("IMG_0151.pp3"))
+        #expect(
+            XMPLookup.otherSidecars(ofPicture: raw.path).map { NodePath.basename($0) } == [
+                "IMG_0150.CR2.pp3", "IMG_0150.AAE",
+            ])
+        let alone = try #require(XMPLookup.summary(ofPicture: raw.path))
+        #expect(alone.rating == .stars(2) && alone.labels.map(\.color) == [.red] && alone.editedWith == "Photos")
+        try sidecar(root.appending("IMG_0150.xmp"), #"xmp:Rating="4""#)
+        let both = try #require(XMPLookup.summary(ofPicture: raw.path))
+        #expect(both.rating == .stars(4) && both.labels.map(\.color) == [.red])
+        // A profile too large to be one isn't read.
+        try Data(count: XMPLookup.otherSidecarLimit + 1).write(to: profile)
+        #expect(XMPLookup.otherSidecar(at: profile.path) == nil)
+    }
 }

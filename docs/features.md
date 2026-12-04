@@ -240,6 +240,10 @@ How to use each command is in File Trail's built-in Help, which also lists every
   A sidecar shared by a RAW and its JPEG stays with whichever is left: moving or renaming only one of them gives it a copy, and moving one to the Trash leaves the sidecar with the other.
 - **Ratings from Lightroom, Capture One, Bridge and others**: the stars and rejections written in a photo's XMP (its sidecar or its own) show at each picture's bottom left in Preview Grid and Rows, in the viewer's bar, Compare's captions and the info over a picture; labels, keywords, title, caption, creator and copyright are in the Info panel's Rating & Keywords. They are read, never written.
 - **Survey (`⇧⌘Y`, View ▸ Survey)**: two to six selected pictures side by side, laid out so the smallest is as large as it can be; the arrows choose the active one, `⌫` takes it out (the rest slide to fill the room), `Z` zooms them all together, Return shows the active one alone, and the tag keys and `⌘⌫` act on it.
+- **Zoom to Next Face (`⇧Z`)**: 100% on the eyes of each face in turn, found on the Mac by Vision; in Compare both pictures go to their own face of the same rank.
+- **Focus Peaking (`⌃P`)**: the edges in focus marked in green over the picture, at any zoom.
+- **One picture moved alone**: an ⌥-drag in Compare or Survey moves one picture on its own, the difference kept as they move together; `⌥Z` links them again.
+- **Other apps' sidecars**: RawTherapee's rank and label, the app a Photos, DxO, ON1, Capture One or Camera Raw file says edited a picture, and a drone movie's place from its flight log.
 - **RAWs turned in Lightroom or Bridge show turned** everywhere: the turn their sidecar records takes the place of the camera's, in the previews, the viewer, the Icons view and the filmstrip.
 
 ### Grouping, sorting and tags

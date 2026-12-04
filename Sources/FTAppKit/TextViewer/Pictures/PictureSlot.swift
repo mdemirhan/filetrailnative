@@ -55,6 +55,13 @@ final class PictureSlot {
     /// for waiting (`LatestWork`).
     private let detailWork = LatestWork()
     private let analysisWork = LatestWork()
+    /// Focus peaking's marks: one made at a time, the latest asked for; those made of the picture drawn and of the
+    /// part shown, by the picture each was made of.
+    private let peakingWork = LatestWork()
+    private var peaked: (image: ObjectIdentifier, marks: CGImage?)?
+    private var detailPeaked: (image: ObjectIdentifier, rect: CGRect, marks: CGImage?)?
+    /// The faces found in the picture drawn, in Zoom to Next Face's order: nil until looked for, for this file.
+    private var faces: [PictureFace]?
     /// How many parts at their own pixels were begun, for a test.
     var partsBegun: Int { detailWork.startedCount }
     /// The part drawn now: where in the picture, at what share of its pixels, and its own size, for a test.
@@ -109,7 +116,11 @@ final class PictureSlot {
     init(panel: PicturePanel, loader: PictureLoader) {
         self.panel = panel
         self.loader = loader
-        imageView.onSettled = { [weak self] in self?.settled() }
+        imageView.onSettled = { [weak self] in
+            self?.settled()
+            // Focus peaking's marks of the part follow the place where it rests.
+            self?.updatePeaking()
+        }
         imageView.onViewChange = { [weak self] in
             self?.updateNavigator()
             self?.panel.placeSurveyPicture()
@@ -163,6 +174,10 @@ final class PictureSlot {
         analysisWork.cancel()
         analysis = nil
         analysed = nil
+        peakingWork.cancel()
+        peaked = nil
+        detailPeaked = nil
+        if !again { faces = nil }
         self.rawFiles = rawFiles
         prefersEmbedded = rawFiles == .embeddedOnly
         if again, let path { loader.forget(path) }
@@ -300,6 +315,8 @@ final class PictureSlot {
         // The part at its own pixels is the RAW rendered's: one drawn over the embedded JPEG would hide it.
         imageView.setDetail(nil, rect: .zero)
         partShown = nil
+        // Another file's focus peaking isn't drawn over this one while its own are made.
+        if first { imageView.peaking = nil }
         if first, let opening {
             // Drawn once shown: the picture shown anew, upright at its opening zoom, isn't one a picture compared
             // beside it follows; `onFirstDrawn` sets where it opens, as the other one shows.
@@ -431,6 +448,7 @@ final class PictureSlot {
             self.imageView.setDetail(part, rect: wanted.integral)
             self.partShown = Part(
                 path: path, rect: wanted.integral, resolution: resolution, picture: part, image: drawn.image)
+            self.updatePeaking()
         }
     }
 
@@ -458,6 +476,21 @@ final class PictureSlot {
         return needed > drawn * 1.05 && drawn < pixelWidth * 0.95
     }
 
+    // MARK: Faces
+
+    /// The faces in the picture drawn, in Zoom to Next Face's order, found off the main thread the first time they are
+    /// asked for and kept with the file: none before a picture is drawn, or where Vision finds none. A picture drawn
+    /// again larger (the RAW rendered after its embedded JPEG) keeps the faces of the first, the same scene.
+    func findFaces() async -> [PictureFace] {
+        if let faces { return faces }
+        guard let drawn, let path else { return [] }
+        let image = drawn.image
+        let found = await PictureWork.run { FaceFinder.faces(in: image) }
+        guard self.path == path else { return [] }
+        if faces == nil { faces = found }
+        return faces ?? found
+    }
+
     // MARK: The tools
 
     private func toolsChanged() {
@@ -465,6 +498,7 @@ final class PictureSlot {
         panel.info.isHidden = !tools.info || drawn == nil
         updateNavigator()
         showInfo()
+        updatePeaking()
         guard tools.histogram || tools.exposureWarnings, let drawn else {
             imageView.marks = nil
             return
@@ -483,6 +517,67 @@ final class PictureSlot {
             self.analysis = made
             self.analysed = (id, withMarks)
             self.showAnalysis()
+        }
+    }
+
+    /// Focus peaking's marks over the picture drawn, and over the part at its own pixels while one shows: of the part
+    /// shown and a quarter more on each side, as a RAW's part is made, so a picture made whole at its own pixels
+    /// isn't marked whole; made again once the place rests outside them. Each is made off the main thread once for
+    /// what it marks; none with the tool off.
+    private func updatePeaking() {
+        guard tools.focusPeaking, let drawn else {
+            peakingWork.cancel()
+            imageView.peaking = nil
+            imageView.setDetailPeaking(nil, rect: .zero)
+            return
+        }
+        let whole = drawn.image
+        let wholeID = ObjectIdentifier(whole)
+        if let peaked, peaked.image == wholeID { imageView.peaking = peaked.marks }
+        let wantsWhole = peaked?.image != wholeID
+        // The part shown, and the share of it to mark: what shows of it and a quarter more on each side.
+        var part: (image: CGImage, crop: CGRect, rect: CGRect)?
+        if let shown = partShown, shown.image === whole {
+            let visible = imageView.visiblePixelRect.intersection(shown.rect)
+            if !visible.isEmpty {
+                if let detailPeaked, detailPeaked.image == ObjectIdentifier(shown.picture.image),
+                    detailPeaked.rect.contains(visible)
+                {
+                    imageView.setDetailPeaking(detailPeaked.marks, rect: detailPeaked.rect)
+                } else {
+                    let rect = visible.insetBy(dx: -visible.width / 4, dy: -visible.height / 4)
+                        .intersection(shown.rect).integral
+                    let image = shown.picture.image
+                    let scale = CGFloat(image.width) / max(1, shown.rect.width)
+                    let crop = CGRect(
+                        x: (rect.minX - shown.rect.minX) * scale, y: (rect.minY - shown.rect.minY) * scale,
+                        width: rect.width * scale, height: rect.height * scale
+                    ).integral
+                    part = (image, crop, rect)
+                }
+            }
+        }
+        guard wantsWhole || part != nil else { return }
+        let path = self.path
+        let marking = part
+        peakingWork.run { [weak self] isCurrent in
+            let made = await PictureWork.run {
+                (
+                    wantsWhole ? PictureAnalysis.focusMarks(of: whole) : nil,
+                    marking.flatMap { $0.image.cropping(to: $0.crop) }.flatMap(PictureAnalysis.focusMarks)
+                )
+            }
+            guard isCurrent(), let self, self.path == path, self.drawn?.image === whole, self.tools.focusPeaking else {
+                return
+            }
+            if wantsWhole {
+                self.peaked = (wholeID, made.0)
+                self.imageView.peaking = made.0
+            }
+            if let part = marking, let shown = self.partShown, shown.picture.image === part.image {
+                self.detailPeaked = (ObjectIdentifier(part.image), part.rect, made.1)
+                self.imageView.setDetailPeaking(made.1, rect: part.rect)
+            }
         }
     }
 

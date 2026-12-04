@@ -210,6 +210,11 @@
           },
           {
             "group": "files",
+            "shortcut": "Shift+Z",
+            "description": "Zoom the picture in a file shown to its next face’s eyes; after the last, fit it"
+          },
+          {
+            "group": "files",
             "shortcut": "J",
             "description": "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"
           },
@@ -223,6 +228,7 @@
             "shortcut": "E",
             "description": "Mark the picture’s blown highlights in red and blocked shadows in blue"
           },
+          {"group": "files", "shortcut": "Ctrl+P", "description": "Mark the edges in focus over the picture in green"},
           {
             "group": "files",
             "shortcut": "I",
@@ -242,6 +248,11 @@
             "group": "files",
             "shortcut": "Shift+S",
             "description": "Swap Compare’s select and candidate, left and right"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+Z",
+            "description": "Move the pictures of Compare or Survey together again, after one was moved alone"
           },
           {
             "group": "files",
@@ -1730,6 +1741,11 @@
           },
           {
             "group": "files",
+            "shortcut": "Shift+Z",
+            "description": "Zoom the picture in a file shown to its next face’s eyes; after the last, fit it"
+          },
+          {
+            "group": "files",
             "shortcut": "J",
             "description": "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"
           },
@@ -1743,6 +1759,7 @@
             "shortcut": "E",
             "description": "Mark the picture’s blown highlights in red and blocked shadows in blue"
           },
+          {"group": "files", "shortcut": "Ctrl+P", "description": "Mark the edges in focus over the picture in green"},
           {
             "group": "files",
             "shortcut": "I",
@@ -1762,6 +1779,11 @@
             "group": "files",
             "shortcut": "Shift+S",
             "description": "Swap Compare’s select and candidate, left and right"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+Z",
+            "description": "Move the pictures of Compare or Survey together again, after one was moved alone"
           },
           {
             "group": "files",

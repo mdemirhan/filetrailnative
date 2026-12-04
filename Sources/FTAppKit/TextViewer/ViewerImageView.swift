@@ -65,7 +65,13 @@ final class ViewerImageView: NSScrollView {
             guard let self, self.clickZooms else { return }
             self.zoomToggle(at: point)
         }
-        canvas.onDrag = { [weak self] delta in self?.drag(by: delta) }
+        canvas.onDrag = { [weak self] delta, alone in
+            guard let self else { return }
+            // An ⌥-drag moves this picture alone: what follows its moves hears that it moves alone.
+            self.movesAlone = alone
+            defer { self.movesAlone = false }
+            self.drag(by: delta)
+        }
         canvas.canDrag = { [weak self] in self?.isLargerThanPane ?? false }
         canvas.canHold = { [weak self] in self.map { $0.image != nil && $0.fit != .none && !$0.isActualSize } ?? false }
         canvas.onHold = { [weak self] phase in self?.hold(phase) }
@@ -143,6 +149,15 @@ final class ViewerImageView: NSScrollView {
         set { canvas.marks = newValue }
     }
 
+    /// Focus peaking's marks over the picture, and over the part at its own pixels; nil takes them away.
+    var peaking: CGImage? {
+        get { canvas.peaking }
+        set { canvas.peaking = newValue }
+    }
+    var detailPeaking: CGImage? { canvas.detailPeaking }
+    var detailPeakingRect: CGRect? { canvas.detailPeakingRect }
+    func setDetailPeaking(_ marks: CGImage?, rect: CGRect) { canvas.setDetailPeaking(marks, rect: rect) }
+
     private func layOutCanvas() {
         canvas.frame = NSRect(origin: .zero, size: shownSize)
         canvas.layOut(pixelSize: pixelSize, rotation: rotation)
@@ -184,6 +199,9 @@ final class ViewerImageView: NSScrollView {
         refit()
         onChange()
     }
+
+    /// The picture is being moved on its own, by an ⌥-drag: Compare's and Survey's other pictures stay where they are.
+    private(set) var movesAlone = false
 
     /// Whether a click zooms, as it does on the picture shown; in Survey a click chooses the picture, and Z zooms.
     var clickZooms = true
@@ -435,7 +453,8 @@ final class ViewerImageView: NSScrollView {
 private final class PictureCanvas: NSView {
     var onKey: (NSEvent) -> Bool = { _ in false }
     var onClick: (NSPoint) -> Void = { _ in }
-    var onDrag: (NSSize) -> Void = { _ in }
+    /// A drag moved the picture by a distance; true with ⌥ held, to move it alone.
+    var onDrag: (NSSize, Bool) -> Void = { _, _ in }
     var canDrag: () -> Bool = { false }
     /// Whether the mouse held shows 100% while held: on a picture shown fitted.
     var canHold: () -> Bool = { false }
@@ -458,6 +477,9 @@ private final class PictureCanvas: NSView {
     private let detailLayer = CALayer()
     /// The exposure warnings, over both.
     private let marksLayer = CALayer()
+    /// Focus peaking's marks of the picture drawn, and of the part at its own pixels over the part, over the rest.
+    private let peakingLayer = CALayer()
+    private let detailPeakingLayer = CALayer()
     private(set) var detailRect: CGRect?
     var detailImage: CGImage? { detailLayer.contents.map { $0 as! CGImage } }
     private var pressedAt: NSPoint?
@@ -478,15 +500,19 @@ private final class PictureCanvas: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layerContentsRedrawPolicy = .never
-        for layer in [pictureLayer, detailLayer, marksLayer] {
+        for layer in [pictureLayer, detailLayer, marksLayer, peakingLayer, detailPeakingLayer] {
             layer.contentsGravity = .resize
             layer.minificationFilter = .trilinear
             layer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(), "transform": NSNull()]
         }
         // The marks stay sharp, a block of color for each pixel marked, however far the picture is zoomed.
         marksLayer.magnificationFilter = .nearest
+        peakingLayer.magnificationFilter = .nearest
+        detailPeakingLayer.magnificationFilter = .nearest
         pictureLayer.addSublayer(detailLayer)
         pictureLayer.addSublayer(marksLayer)
+        pictureLayer.addSublayer(peakingLayer)
+        pictureLayer.addSublayer(detailPeakingLayer)
         layer?.addSublayer(pictureLayer)
     }
 
@@ -508,11 +534,31 @@ private final class PictureCanvas: NSView {
         set { marksLayer.contents = newValue }
     }
 
-    /// The part `rect` of the picture, in its upright pixels from its top left, drawn over that place of it.
+    /// Focus peaking's marks of the picture drawn, the picture's shape.
+    var peaking: CGImage? {
+        get { peakingLayer.contents.map { $0 as! CGImage } }
+        set { peakingLayer.contents = newValue }
+    }
+
+    /// Focus peaking's marks of the part at its own pixels, of `rect` of it, in the picture's upright pixels from its
+    /// top left: those of the picture drawn, made at a smaller size, give way to them while they show.
+    private(set) var detailPeakingRect: CGRect?
+    var detailPeaking: CGImage? { detailPeakingLayer.contents.map { $0 as! CGImage } }
+
+    func setDetailPeaking(_ marks: CGImage?, rect: CGRect) {
+        detailPeakingLayer.contents = marks
+        detailPeakingRect = marks == nil ? nil : rect
+        detailPeakingLayer.frame = marks == nil ? .zero : Self.layerRect(of: rect, height: pictureLayer.bounds.height)
+        peakingLayer.isHidden = marks != nil
+    }
+
+    /// The part `rect` of the picture, in its upright pixels from its top left, drawn over that place of it. Its
+    /// focus peaking's marks are another part's no more.
     func setDetail(_ picture: DecodedPicture?, rect: CGRect) {
         detailLayer.contents = picture?.image
         detailLayer.preferredDynamicRange = picture?.isHDR == true ? .high : .standard
         detailLayer.frame = picture == nil ? .zero : Self.layerRect(of: rect, height: pictureLayer.bounds.height)
+        setDetailPeaking(nil, rect: .zero)
         detailRect = picture == nil ? nil : rect
     }
 
@@ -533,10 +579,14 @@ private final class PictureCanvas: NSView {
         // shown is found for (`uprightRect`).
         pictureLayer.setAffineTransform(CGAffineTransform(rotationAngle: -rotation.radians))
         marksLayer.frame = pictureLayer.bounds
+        peakingLayer.frame = pictureLayer.bounds
         // Flipped against the canvas, which AppKit flips already, so its contents show upright; the parts made of it
         // are placed for that (`layerRect`), at its size now.
         pictureLayer.isGeometryFlipped = true
         if let detailRect { detailLayer.frame = Self.layerRect(of: detailRect, height: pixelSize.height) }
+        if let detailPeakingRect {
+            detailPeakingLayer.frame = Self.layerRect(of: detailPeakingRect, height: pixelSize.height)
+        }
     }
 
     /// `rect` of the canvas, in the picture's upright pixels from its top left.
@@ -609,7 +659,7 @@ private final class PictureCanvas: NSView {
         if !dragged, !moved { return }
         dragged = true
         NSCursor.closedHand.set()
-        onDrag(NSSize(width: now.x - pressedAt.x, height: now.y - pressedAt.y))
+        onDrag(NSSize(width: now.x - pressedAt.x, height: now.y - pressedAt.y), event.modifierFlags.contains(.option))
         self.pressedAt = now
     }
 

@@ -181,10 +181,11 @@ public enum CommandPalette {
         case .hideOthers: return .system(.hideOthers)
         case .quit: return .system(.quit)
         case .pageUp, .pageDown, .halfPageUp, .halfPageDown, .openSelectedItem, .saveViewerFile, .nextViewerFile,
-            .previousViewerFile, .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo,
-            .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerFilmstrip,
-            .viewerRotateRight, .viewerRotateLeft, .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing,
-            .viewerFollow, .viewerZoom50, .viewerZoom200:
+            .previousViewerFile, .viewerZoom, .viewerZoomToFace, .viewerRawPreview, .viewerHistogram,
+            .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare,
+            .viewerMakeSelect, .viewerSwapCompare, .viewerLinkAgain, .viewerFilmstrip, .viewerRotateRight,
+            .viewerRotateLeft, .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing, .viewerFollow,
+            .viewerZoom50, .viewerZoom200:
             return .windowKey(id)
         default:
             return AppCommand(rawValue: id.rawValue).map { .menuItem($0.rawValue) }

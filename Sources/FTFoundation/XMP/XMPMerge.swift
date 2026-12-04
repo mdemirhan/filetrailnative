@@ -73,16 +73,22 @@ public struct XMPSummary: Equatable, Sendable {
     /// The packets of the picture named `pictureName`, put together. A sidecar that names another picture's extension
     /// (`photoshop:SidecarForExtension`) is left out; of the rest, one that names this picture's comes first, then the
     /// newer. Between the sidecars and the picture's own XMP, the newer `xmp:MetadataDate` wins; where either has no
-    /// date, the sidecar for a RAW and the picture's own for any other, as the app that wrote it meant. Each field is
-    /// the first packet's, in that order, that says it.
+    /// date, the sidecar for a RAW and the picture's own for any other, as the app that wrote it meant. The sidecars of
+    /// other apps (`OtherSidecars`: a `.pp3`, a `.aae`…) come after all of those, in the order given. Each field is the
+    /// first packet's, in that order, that says it.
     public init(packets: [XMPPacket], pictureName: String, isRaw: Bool) {
         let ownExtension = (pictureName as NSString).pathExtension.lowercased()
         var sidecars: [XMPPacket] = []
+        var others: [XMPPacket] = []
         var own: XMPPacket?
         for packet in packets {
             switch packet.origin {
             case .file: own = packet
-            case .sidecar:
+            case .sidecar(let name):
+                guard (name as NSString).pathExtension.lowercased() == "xmp" else {
+                    others.append(packet)
+                    continue
+                }
                 if let named = packet.fields.sidecarForExtension, !named.isEmpty, named != ownExtension { continue }
                 sidecars.append(packet)
             }
@@ -101,7 +107,7 @@ public struct XMPSummary: Equatable, Sendable {
                 if let sidecarDate, let ownDate { ownDate > sidecarDate } else { !isRaw }
             if ownFirst { ordered.insert(own, at: 0) } else { ordered.append(own) }
         }
-        self.init(ordered: ordered, isRaw: isRaw)
+        self.init(ordered: ordered + others, isRaw: isRaw)
     }
 
     private init(ordered packets: [XMPPacket], isRaw: Bool) {

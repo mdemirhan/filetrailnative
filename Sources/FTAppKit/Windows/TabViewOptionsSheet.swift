@@ -397,7 +397,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
     /// The picture tools, kept all together: each one on or off, in the order of the bar, Navigator last.
     private static let pictureTools: [(title: String, tool: WritableKeyPath<PictureToolsShown, Bool>)] = [
         ("Filmstrip", \.filmstrip), ("Histogram", \.histogram), ("Exposure Warnings", \.exposureWarnings),
-        ("Info over Picture", \.info), ("Navigator", \.navigator),
+        ("Focus Peaking", \.focusPeaking), ("Info over Picture", \.info), ("Navigator", \.navigator),
     ]
     private lazy var pictureToolsDetail = note("")
     private lazy var pictureToolsRow = keepRow("Picture Tools", pictureToolsDetail) { [weak self] on in

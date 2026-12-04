@@ -14,8 +14,10 @@ extension TextViewerController {
     var surveyTitle: String? {
         guard pictures.isSurveying, let survey = pictures.survey else { return nil }
         let shown = FormatLocale.count(survey.paths.count)
-        guard survey.leftOut > 0 else { return "Survey \u{00B7} \(shown) pictures" }
-        return "Survey \u{00B7} \(shown) of \(FormatLocale.count(survey.chosenCount)) pictures"
+        // One moved on its own (⌥-drag): ⌥Z links them again.
+        let unlinked = pictures.isUnlinked ? " \u{00B7} Unlinked" : ""
+        guard survey.leftOut > 0 else { return "Survey \u{00B7} \(shown) pictures\(unlinked)" }
+        return "Survey \u{00B7} \(shown) of \(FormatLocale.count(survey.chosenCount)) pictures\(unlinked)"
     }
 
     /// Survey begins with `chosen` (2 or more pictures, the first six shown), the first one active.

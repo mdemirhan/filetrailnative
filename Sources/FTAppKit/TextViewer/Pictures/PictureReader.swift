@@ -349,6 +349,27 @@ struct PictureAnalysis: @unchecked Sendable {
         return PictureAnalysis(histogram: histogram, marks: image)
     }
 
+    /// The longest side focus peaking's marks are made at, for the picture drawn and for a part at its own pixels.
+    static let peakingSide = 8192
+
+    /// Focus peaking's marks of `image`, its shape, made at its own size up to `peakingSide`; nil with nothing marked.
+    static func focusMarks(of image: CGImage) -> CGImage? {
+        guard let source = pixels(of: image, longestSide: peakingSide) else { return nil }
+        var marks = Data(count: source.width * source.height * 4)
+        let marked = marks.withUnsafeMutableBytes { target in
+            source.data.withUnsafeBytes { rgba in
+                FocusPeaking.draw(
+                    rgba: rgba, width: source.width, height: source.height, bytesPerRow: source.width * 4, into: target)
+            }
+        }
+        guard marked > 0, let provider = CGDataProvider(data: marks as CFData) else { return nil }
+        return CGImage(
+            width: source.width, height: source.height, bitsPerComponent: 8, bitsPerPixel: 32,
+            bytesPerRow: source.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider,
+            decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+
     /// `image` drawn in 8-bit sRGB, no larger than `longestSide`: what a histogram and the marks read, light above
     /// white counted as white.
     private static func pixels(of image: CGImage, longestSide: Int) -> (data: Data, width: Int, height: Int)? {

@@ -1197,6 +1197,153 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // MARK: Moving one picture alone, faces and focus peaking
+
+        /// Drags the picture `view` shows by `by`, in the window's points, with ⌥ held or not: the events the mouse
+        /// gives, handed to the view under the pointer, as the window would.
+        private func drag(
+            _ view: ViewerImageView, by: NSSize, option: Bool, in tab: MainWindowController
+        ) throws {
+            let window = try #require(tab.window)
+            let start = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+            let modifiers: NSEvent.ModifierFlags = option ? [.option] : []
+            let end = NSPoint(x: start.x + by.width, y: start.y + by.height)
+            // The window's frame view, whose own coordinates are the window's: what a hit test is asked in.
+            let frameView = try #require(window.contentView?.superview)
+            let target = try #require(frameView.hitTest(start))
+            #expect(target.isDescendant(of: view), "\(target)")
+            target.mouseDown(
+                with: try #require(MouseEvents.event(.leftMouseDown, at: start, in: window, modifiers: modifiers)))
+            for step in 1...4 {
+                let share = CGFloat(step) / 4
+                let point = NSPoint(x: start.x + by.width * share, y: start.y + by.height * share)
+                target.mouseDragged(
+                    with: try #require(
+                        MouseEvents.event(.leftMouseDragged, at: point, in: window, modifiers: modifiers)))
+            }
+            target.mouseUp(
+                with: try #require(MouseEvents.event(.leftMouseUp, at: end, in: window, modifiers: modifiers)))
+        }
+
+        // In Compare at 100%, an ⌥-drag moves the candidate alone and the captions say Unlinked; a plain drag of the
+        // select then moves both, the difference kept; ⌥Z links them again, each showing the same part.
+        @Test func compareOptionDragMovesOnePictureAloneAndOptionZLinksThem() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "2.jpg") {
+                for (index, color) in [TestPictures.Color.red, .green].enumerated() {
+                    try TestPictures.writeJPEG(
+                        width: 3000, height: 2000, color: color, to: harness.folder.appending("\(index + 1).jpg"))
+                }
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing && viewer.pictures.candidate.drawn != nil })
+            try press("z", 6, in: tab)
+            let select = viewer.pictures.main.imageView
+            let candidate = viewer.pictures.candidate.imageView
+            #expect(select.isActualSize && candidate.isActualSize)
+            #expect(!viewer.pictureCommandApplies(.viewerLinkAgain))
+            let before = (select.place.middle, candidate.place.middle)
+            #expect(abs(before.0.x - before.1.x) < 0.001)
+
+            try drag(candidate, by: NSSize(width: 120, height: 0), option: true, in: tab)
+            #expect(abs(select.place.middle.x - before.0.x) < 0.0001, "\(select.place.middle)")
+            #expect(candidate.place.middle.x < before.1.x - 0.01, "\(candidate.place.middle)")
+            #expect(viewer.pictures.isUnlinked && viewer.pictureCommandApplies(.viewerLinkAgain))
+            #expect(viewer.pictures.candidate.panel.caption.stringValue == "Candidate: 2.jpg \u{00B7} Unlinked")
+            #expect(viewer.pictures.main.panel.caption.stringValue == "Select: 1.jpg \u{00B7} Unlinked")
+            let difference = candidate.place.middle.x - select.place.middle.x
+
+            try drag(select, by: NSSize(width: -80, height: 0), option: false, in: tab)
+            #expect(select.place.middle.x > before.0.x + 0.005)
+            #expect(abs(candidate.place.middle.x - select.place.middle.x - difference) < 0.002)
+
+            try press("z", 6, .option, in: tab)
+            #expect(!viewer.pictures.isUnlinked)
+            #expect(abs(candidate.place.middle.x - select.place.middle.x) < 0.001)
+            #expect(viewer.pictures.candidate.panel.caption.stringValue == "Candidate: 2.jpg")
+            // Unlinked again, Z fits them, linked.
+            try drag(candidate, by: NSSize(width: 60, height: 0), option: true, in: tab)
+            #expect(viewer.pictures.isUnlinked)
+            try press("z", 6, in: tab)
+            #expect(!select.isActualSize && !viewer.pictures.isUnlinked)
+        }
+
+        // ⌃P marks the edges in focus over the picture, from the picture drawn; a picture of one color has none to
+        // mark; ⌃P again takes them away, and the pane keeps the tool on or off.
+        @Test func focusPeakingMarksTheEdgesOfThePictureShown() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "2.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 1600, height: 1200, color: .grey, blackColumns: 400, to: harness.folder.appending("1.jpg"))
+                try TestPictures.writeJPEG(
+                    width: 1600, height: 1200, color: .grey, to: harness.folder.appending("2.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            #expect(viewer.pictureCommandApplies(.viewerFocusPeaking))
+            #expect(viewer.pictures.main.imageView.peaking == nil)
+            try press("p", 35, .control, in: tab)
+            #expect(viewer.settings.pictureTools.focusPeaking)
+            #expect(await waitUntil { viewer.pictures.main.imageView.peaking != nil })
+            // The next picture, of one color: nothing marked.
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && viewer.pictures.main.drawn != nil })
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(viewer.pictures.main.imageView.peaking == nil)
+            try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
+            #expect(await waitUntil { viewer.pictures.main.imageView.peaking != nil })
+            try press("p", 35, .control, in: tab)
+            #expect(!viewer.settings.pictureTools.focusPeaking && viewer.pictures.main.imageView.peaking == nil)
+        }
+
+        // A picture larger than the screen zoomed to 100%: the part shown is marked at its own pixels, the part on
+        // screen and a margin, not the whole picture, and the marks of the picture drawn give way to them.
+        @Test func focusPeakingMarksThePartShownAtItsOwnPixels() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "big.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 8000, height: 5000, color: .grey, blackColumns: 4000, to: harness.folder.appending("big.jpg")
+                )
+            }
+            let viewer = try open(real(harness, "big.jpg"), in: tab)
+            let view = viewer.pictures.main.imageView
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            try press("p", 35, .control, in: tab)
+            #expect(await waitUntil { view.peaking != nil })
+            try press("z", 6, in: tab)
+            #expect(await waitUntil(timeout: .seconds(60)) { view.detailPeaking != nil })
+            let rect = try #require(view.detailPeakingRect)
+            #expect(
+                rect.contains(view.visiblePixelRect.integral.insetBy(dx: 1, dy: 1)), "\(rect) \(view.visiblePixelRect)")
+            #expect(rect.width < 8000 && rect.height <= 5000)
+            try press("p", 35, .control, in: tab)
+            #expect(view.detailPeaking == nil && view.peaking == nil)
+        }
+
+        // ⇧Z on a picture with no face: nothing moves, and the walk hasn't begun.
+        @Test func zoomToNextFaceWithNoFaceLeavesThePictureFitted() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 1600, height: 1200, color: .blue, to: harness.folder.appending("1.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            #expect(viewer.pictureCommandApplies(.viewerZoomToFace))
+            #expect(FaceFinder.faces(in: try #require(viewer.pictures.main.drawn?.image)).isEmpty)
+            try press("Z", 6, .shift, in: tab)
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(viewer.pictures.main.imageView.fit != .none && viewer.pictures.faceRank == nil)
+        }
+
         // MARK: Survey
 
         private func arrow(_ scalar: Int) -> String { String(UnicodeScalar(UInt16(scalar)).map(Character.init) ?? " ") }
@@ -1315,6 +1462,20 @@ extension ExplorerWindowlessTests {
 
             try press("z", 6, in: tab)
             #expect(viewer.pictures.surveyShown.allSatisfy { $0.imageView.isActualSize })
+            // An ⌥-drag moves one alone, the bar saying Unlinked; a plain drag moves all, the difference kept; ⌥Z links.
+            let shown = viewer.pictures.surveyShown.map(\.imageView)
+            let middles = { shown.map(\.place.middle.x) }
+            let before = middles()
+            try drag(shown[1], by: NSSize(width: 40, height: 0), option: true, in: tab)
+            #expect(middles()[0] == before[0] && middles()[2] == before[2] && middles()[1] < before[1] - 0.01)
+            #expect(viewer.pictures.isUnlinked && viewer.surveyTitle == "Survey \u{00B7} 3 pictures \u{00B7} Unlinked")
+            // The first, the row's whole width, is narrower than its place at 100%: it can't move across; the third can.
+            let difference = middles()[1] - middles()[0]
+            try drag(shown[2], by: NSSize(width: -30, height: 0), option: false, in: tab)
+            #expect(middles()[2] > before[2] + 0.01 && abs(middles()[1] - middles()[2] - difference) < 0.002)
+            try press("z", 6, .option, in: tab)
+            #expect(!viewer.pictures.isUnlinked && viewer.surveyTitle == "Survey \u{00B7} 3 pictures")
+            #expect(abs(middles()[1] - middles()[0]) < 0.002)
             try press("z", 6, in: tab)
             #expect(viewer.pictures.surveyShown.allSatisfy { !$0.imageView.isActualSize })
 

@@ -164,6 +164,10 @@ public struct InfoDetails: Equatable, Sendable {
         public var title: String?
         public var artist: String?
         public var album: String?
+        /// Where a movie began, from the flight log beside it (a drone's `.srt`), and that log's name.
+        public var latitude: Double?
+        public var longitude: Double?
+        public var placeLog: String?
 
         public init() {}
 

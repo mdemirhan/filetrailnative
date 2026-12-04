@@ -288,7 +288,32 @@ public enum InfoDetailsReader {
         var media = InfoDetails.Media()
         if readFile { fillFromAsset(&media, path: path, cancel: cancel) }
         if media.seconds == nil { fillFromSpotlight(&media, Spotlight(path)) }
+        if media.isVideo { fillFromFlightLog(&media, path: path) }
         return media.isEmpty ? nil : media
+    }
+
+    /// How much of a flight log is read for its first position: a log has a line for each frame, the first near its top.
+    static let flightLogHead = 64 * 1024
+
+    /// The place a drone's flight log beside the movie (`DJI_0001.SRT` beside `DJI_0001.MP4`) gives for its start.
+    static func fillFromFlightLog(_ media: inout InfoDetails.Media, path: String) {
+        let movie = DiskPath(path)
+        let stem = (movie.name as NSString).deletingPathExtension
+        for spelled in ["srt", "SRT"] {
+            let log = movie.parent.appending("\(stem).\(spelled)").string
+            var info = stat()
+            guard lstat(log, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_flags & UInt32(SF_DATALESS) == 0,
+                let handle = FileHandle(forReadingAtPath: log)
+            else { continue }
+            defer { try? handle.close() }
+            guard let data = try? handle.read(upToCount: flightLogHead),
+                let place = FlightLog.firstPlace(String(decoding: data, as: UTF8.self))
+            else { return }
+            media.latitude = place.latitude
+            media.longitude = place.longitude
+            media.placeLog = DiskPath.nameOnDisk(log) ?? NodePath.basename(log)
+            return
+        }
     }
 
     private static func fillFromSpotlight(_ media: inout InfoDetails.Media, _ spotlight: Spotlight) {

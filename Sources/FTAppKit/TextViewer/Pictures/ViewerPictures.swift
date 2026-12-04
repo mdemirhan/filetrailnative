@@ -22,6 +22,15 @@ final class ViewerPictures {
     /// The select's turn, zoom and place as Make Select or Swap found them, for the picture that becomes the select
     /// once it is drawn: the two go on as they were shown.
     private var selectView: SelectView?
+    /// How Compare's two pictures move together: the select's place 0, the candidate's 1.
+    private(set) var compareLinks = PictureLinks(count: 2)
+    /// The rank of the face ⇧Z went to last in the picture shown (and Compare's candidate), nil before it or once the
+    /// picture fits again.
+    private(set) var faceRank: Int?
+    /// ⇧Z looking for faces.
+    private var facesWork: Task<Void, Never>?
+    /// The names Compare's captions show.
+    private var captionNames: (select: String, candidate: String)?
 
     /// How the select is shown: its turn, how it is sized, and its scale and middle.
     private struct SelectView {
@@ -54,6 +63,8 @@ final class ViewerPictures {
         candidate.onFirstDrawn = { [weak self] in
             guard let self, self.isComparing else { return }
             self.link(from: self.main, to: self.candidate)
+            // A step of the candidate keeps the face's rank.
+            if let rank = self.faceRank { self.centerCandidate(onFace: rank) }
         }
         main.onFirstDrawn = { [weak self] in self?.selectDrawn() }
     }
@@ -83,6 +94,10 @@ final class ViewerPictures {
         again: Bool = false, keepsCompare: Bool = false
     ) {
         if !again, !keepsCompare, isComparing { endCompare() }
+        if !again {
+            faceRank = nil
+            facesWork?.cancel()
+        }
         // Taken before the slot shows the new select, which may come at once from what is kept of it.
         selectView = nil
         if keepsCompare, isComparing {
@@ -145,6 +160,7 @@ final class ViewerPictures {
     /// Compare begins: the picture shown stays on the left, and `path` shows on the right as the candidate.
     func beginCompare(candidate path: String, modified: Date? = nil) {
         isComparing = true
+        compareLinks.relink()
         stage.comparing = true
         stage.layoutSubtreeIfNeeded()
         candidate.show(path, modified: modified, rawFiles: settings.rawFiles, fit: main.imageView.fit, scale: 1)
@@ -161,6 +177,9 @@ final class ViewerPictures {
     /// ← and → in Compare: the candidate steps to `path`, at the select's zoom and place.
     func stepCandidate(to path: String) {
         guard isComparing else { return }
+        // Another candidate is linked again: the face's rank, kept, places it again once drawn.
+        compareLinks.relink()
+        updateCaptions()
         candidate.show(path, modified: nil, rawFiles: settings.rawFiles, fit: main.imageView.fit, scale: 1)
         candidate.confirmWithDisk()
         loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
@@ -172,6 +191,8 @@ final class ViewerPictures {
         guard isComparing else { return }
         isComparing = false
         selectView = nil
+        compareLinks.relink()
+        captionNames = nil
         stage.comparing = false
         candidate.clear()
         main.panel.caption.isHidden = true
@@ -184,8 +205,16 @@ final class ViewerPictures {
 
     /// The names over the two pictures.
     func setCaptions(select: String, candidate name: String) {
-        main.panel.caption.stringValue = "Select: \(select)"
-        candidate.panel.caption.stringValue = "Candidate: \(name)"
+        captionNames = (select, name)
+        updateCaptions()
+    }
+
+    /// The captions say "Unlinked" while one picture was moved on its own.
+    private func updateCaptions() {
+        guard let names = captionNames else { return }
+        let unlinked = compareLinks.isUnlinked ? " \u{00B7} Unlinked" : ""
+        main.panel.caption.stringValue = "Select: \(names.select)\(unlinked)"
+        candidate.panel.caption.stringValue = "Candidate: \(names.candidate)\(unlinked)"
         main.panel.needsLayout = true
         candidate.panel.needsLayout = true
     }
@@ -202,17 +231,126 @@ final class ViewerPictures {
         link(from: main, to: candidate)
     }
 
-    /// The other picture shows the part `from` shows, at its scale and turned as it is.
+    /// The other picture shows the part `from` shows, at its scale and turned as it is, but for how far one was moved
+    /// on its own; moved alone itself (⌥-drag), the other stays, and the difference is kept. Fitted, they are linked
+    /// again.
     private func link(from: PictureSlot?, to: PictureSlot?) {
         guard isComparing, !linking, let from, let to, from.drawn != nil, to.drawn != nil else { return }
+        let index = from === main ? 0 : 1
+        if from.imageView.fit != .none, compareLinks.isUnlinked {
+            compareLinks.relink()
+            faceRank = nil
+            updateCaptions()
+            onChange()
+        }
+        if from.imageView.movesAlone, from.imageView.fit == .none {
+            compareLinks.movedAlone(
+                index, to: from.imageView.place.middle, beside: 1 - index, at: to.imageView.place.middle)
+            updateCaptions()
+            onChange()
+            return
+        }
         linking = true
         defer { linking = false }
         if to.imageView.rotation != from.imageView.rotation { to.imageView.rotation = from.imageView.rotation }
         if from.imageView.fit != .none {
             to.imageView.fit(like: from.imageView)
         } else {
-            to.imageView.show(place: from.imageView.place)
+            let place = from.imageView.place
+            to.imageView.show(
+                place: (place.scale, compareLinks.middle(of: 1 - index, whenMoved: index, to: place.middle)))
         }
+    }
+
+    // MARK: Faces and links
+
+    /// ⇧Z: the next face of the picture, centered on its eyes at 100% (at the zoom chosen, zoomed in already); after
+    /// the last, the picture fits again. In Compare each picture goes to its own face of the same rank, so a subject
+    /// that moved lines up, and the two then move together with the difference kept. No face: a beep.
+    func zoomToNextFace() {
+        let shown = slots
+        guard shown.allSatisfy({ $0.drawn != nil }) else { return NSSound.beep() }
+        // Fitted again since (Z, a click): the walk starts over.
+        if main.imageView.fit != .none { faceRank = nil }
+        facesWork?.cancel()
+        let paths = shown.map(\.path)
+        facesWork = Task { [weak self] in
+            var found: [[PictureFace]] = []
+            for slot in shown { found.append(await slot.findFaces()) }
+            guard let self, !Task.isCancelled, shown.elementsEqual(self.slots, by: ===), paths == shown.map(\.path)
+            else { return }
+            self.goToFace(after: self.faceRank, found: found)
+        }
+    }
+
+    /// Goes to the face after `rank` among `found`, each slot's faces in order.
+    private func goToFace(after rank: Int?, found: [[PictureFace]]) {
+        let shown = slots
+        guard let faces = found.first, !faces.isEmpty else { return NSSound.beep() }
+        guard let next = PictureFaces.next(after: rank, count: faces.count) else {
+            faceRank = nil
+            compareLinks.relink()
+            main.imageView.fitToPane()
+            if isComparing { link(from: main, to: candidate) }
+            updateCaptions()
+            onChange()
+            return
+        }
+        faceRank = next
+        let view = main.imageView
+        let scale = view.fit == .none ? view.scale : 1
+        linking = true
+        var middles: [CGPoint] = []
+        for (slot, faces) in zip(shown, found) {
+            let imageView = slot.imageView
+            if imageView.rotation != view.rotation { imageView.rotation = view.rotation }
+            // A candidate with fewer faces follows the select as linked.
+            let face = faces.indices.contains(next) ? faces[next] : nil
+            let middle = face.map { PictureFaces.middle(of: $0, turned: imageView.rotation) } ?? view.place.middle
+            imageView.show(place: (scale, middle))
+            middles.append(imageView.place.middle)
+        }
+        linking = false
+        if isComparing { compareLinks.placed(middles) }
+        updateCaptions()
+        onChange()
+    }
+
+    /// The candidate stepped to with a face's rank kept: centered on its own face of that rank, once found.
+    private func centerCandidate(onFace rank: Int) {
+        let path = candidate.path
+        facesWork?.cancel()
+        facesWork = Task { [weak self] in
+            guard let self else { return }
+            let faces = await self.candidate.findFaces()
+            guard !Task.isCancelled, self.isComparing, self.candidate.path == path, self.faceRank == rank,
+                faces.indices.contains(rank)
+            else { return }
+            let view = self.candidate.imageView
+            self.linking = true
+            view.show(place: (self.main.imageView.scale, PictureFaces.middle(of: faces[rank], turned: view.rotation)))
+            self.linking = false
+            self.compareLinks.placed([self.main.imageView.place.middle, view.place.middle])
+            self.updateCaptions()
+            self.onChange()
+        }
+    }
+
+    /// Whether one of the pictures shown together was moved on its own: ⌥Z links them again.
+    var isUnlinked: Bool { isSurveying ? surveyLinks.isUnlinked : isComparing && compareLinks.isUnlinked }
+
+    /// ⌥Z: the pictures move together again, each showing the part the select (Survey's active picture) shows.
+    func linkAgain() {
+        if isSurveying {
+            surveyLinks.relink()
+            linkSurvey(from: surveyActiveSlot ?? surveyShown.first)
+        } else if isComparing {
+            compareLinks.relink()
+            faceRank = nil
+            link(from: main, to: candidate)
+            updateCaptions()
+        }
+        onChange()
     }
 
     // MARK: The tools
@@ -224,13 +362,16 @@ final class ViewerPictures {
     func applies(_ command: ShortcutCommandID, canCompare: Bool) -> Bool {
         // Survey: its pictures zoom and turn together, the navigator on each; the other tools are off.
         if isSurveying {
+            if command == .viewerLinkAgain { return surveyLinks.isUnlinked }
             return [.viewerZoom, .viewerRotateRight, .viewerRotateLeft, .viewerNavigator].contains(command)
                 && showsPicture
         }
         return switch command {
-        case .viewerZoom, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerNavigator, .viewerRotateRight,
-            .viewerRotateLeft:
+        case .viewerZoom, .viewerZoomToFace, .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking,
+            .viewerInfo,
+            .viewerNavigator, .viewerRotateRight, .viewerRotateLeft:
             showsPicture
+        case .viewerLinkAgain: isComparing && compareLinks.isUnlinked
         case .viewerRawPreview: showsPicture && slots.contains { $0.switchesRaw }
         case .viewerCompare: isComparing || (showsPicture && canCompare)
         case .viewerMakeSelect, .viewerSwapCompare: isComparing
@@ -249,6 +390,7 @@ final class ViewerPictures {
             switch command {
             case .viewerZoom: zoomSurveyAtPointer()
             case .viewerRotateRight, .viewerRotateLeft: turnSurvey(right: command == .viewerRotateRight)
+            case .viewerLinkAgain: linkAgain()
             default: break
             }
             onChange()
@@ -256,6 +398,8 @@ final class ViewerPictures {
         }
         switch command {
         case .viewerZoom: main.imageView.zoomToggle()
+        case .viewerZoomToFace: zoomToNextFace()
+        case .viewerLinkAgain: linkAgain()
         case .viewerRawPreview: for slot in slots where slot.switchesRaw { slot.switchRaw() }
         case .viewerRotateRight, .viewerRotateLeft:
             // Both turn together, by the select's turn.
@@ -294,16 +438,21 @@ final class ViewerPictures {
     }
     /// One of Survey's pictures moving the others, so their moves don't move it again.
     private var linkingSurvey = false
+    /// How Survey's pictures move together, in the order shown.
+    private(set) var surveyLinks = PictureLinks(count: 0)
+    /// The pictures `surveyLinks` is of, in its order.
+    private var surveyLinked: [String] = []
     /// A click on Survey's picture at a place: it becomes active.
     var onSurveyClick: (Int) -> Void = { _ in }
     private var clickTarget: SurveyClickTarget?
 
-    /// The tools Survey's pictures have: the navigator as the pane chose it, the histogram, the warnings and the info
-    /// off.
+    /// The tools Survey's pictures have: the navigator as the pane chose it, the histogram, the warnings, focus peaking
+    /// and the info off.
     private var surveyTools: PictureToolsShown {
         var tools = settings.pictureTools
         tools.histogram = false
         tools.exposureWarnings = false
+        tools.focusPeaking = false
         tools.info = false
         tools.filmstrip = false
         return tools
@@ -346,6 +495,13 @@ final class ViewerPictures {
                 slot.header.map { Double($0.pixelSize.width / max(1, $0.pixelSize.height)) }
             } ?? []
         }
+        // Each picture still shown keeps how far it was moved on its own.
+        let kept = surveyLinked
+        surveyLinks = PictureLinks(
+            offsets: paths.map { path in
+                kept.firstIndex(of: path).map { surveyLinks.offsets[$0] } ?? .zero
+            })
+        surveyLinked = paths
         stage.slidesNextLayout = slides
         stage.surveyCount = paths.count
         stage.needsLayout = true
@@ -368,6 +524,8 @@ final class ViewerPictures {
     func endSurvey() {
         guard isSurveying else { return }
         isSurveying = false
+        surveyLinks = PictureLinks(count: 0)
+        surveyLinked = []
         for slot in surveySlots where slot.path != nil { slot.clear() }
         stage.surveyCount = 0
         loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
@@ -381,29 +539,57 @@ final class ViewerPictures {
         linkingSurvey = true
         defer { linkingSurvey = false }
         if slot.imageView.rotation != shown.imageView.rotation { slot.imageView.rotation = shown.imageView.rotation }
-        if shown.imageView.fit == .none {
+        if shown.imageView.fit == .none, let index = surveyIndex(of: slot), let other = surveyIndex(of: shown) {
             slot.rendersRaw()
-            slot.imageView.show(place: shown.imageView.place)
+            let place = shown.imageView.place
+            slot.imageView.show(
+                place: (place.scale, surveyLinks.middle(of: index, whenMoved: other, to: place.middle)))
         }
     }
 
     /// Every picture of Survey shows the part `from` shows, by the share of its width and height, at its scale and
     /// turned as it is: one zoom, one place, one turn, as Compare's two.
     private func linkSurvey(from: PictureSlot?) {
-        guard isSurveying, !linkingSurvey, let from, from.drawn != nil else { return }
+        guard isSurveying, !linkingSurvey, let from, from.drawn != nil, let index = surveyIndex(of: from) else {
+            return
+        }
+        // Fitted, they are linked again.
+        if from.imageView.fit != .none, surveyLinks.isUnlinked {
+            surveyLinks.relink()
+            onChange()
+        }
+        // Moved alone (⌥-drag): the others stay, and the difference is kept.
+        if from.imageView.movesAlone, from.imageView.fit == .none,
+            let other = surveyShown.firstIndex(where: { $0 !== from && $0.drawn != nil })
+        {
+            let wasUnlinked = surveyLinks.isUnlinked
+            surveyLinks.movedAlone(
+                index, to: from.imageView.place.middle, beside: other,
+                at: surveyShown[other].imageView.place.middle)
+            from.rendersRaw()
+            if surveyLinks.isUnlinked != wasUnlinked { onChange() }
+            return
+        }
         linkingSurvey = true
         defer { linkingSurvey = false }
-        for slot in surveyShown where slot !== from && slot.drawn != nil {
+        let place = from.imageView.place
+        for (each, slot) in surveyShown.enumerated() where slot !== from && slot.drawn != nil {
             if slot.imageView.rotation != from.imageView.rotation { slot.imageView.rotation = from.imageView.rotation }
             if from.imageView.fit != .none {
                 slot.imageView.fit(like: from.imageView)
             } else {
                 slot.rendersRaw()
-                slot.imageView.show(place: from.imageView.place)
+                slot.imageView.show(
+                    place: (place.scale, surveyLinks.middle(of: each, whenMoved: index, to: place.middle)))
             }
         }
         if from.imageView.fit == .none { from.rendersRaw() }
         stage.needsLayout = true
+    }
+
+    /// The place of `slot` among the pictures Survey shows.
+    private func surveyIndex(of slot: PictureSlot) -> Int? {
+        surveyShown.firstIndex { $0 === slot }
     }
 
     /// Z in Survey: every picture between fit and 100% together, at `point` in the picture `at` (in its view), or

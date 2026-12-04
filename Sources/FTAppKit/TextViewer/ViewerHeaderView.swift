@@ -79,8 +79,9 @@ final class ViewerHeaderView: NSView {
 
     /// The tools of the ⋯ menu, in its order, with the separator before Rotate.
     static let menuTools: [ShortcutCommandID] = [
-        .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerNavigator,
-        .viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
+        .viewerZoom, .viewerZoomToFace, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings,
+        .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
+        .viewerLinkAgain, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
     ]
 
     struct Position: Equatable {
@@ -566,7 +567,8 @@ final class ViewerHeaderView: NSView {
         }
         // The groups of buttons that belong together sit closer, a group's gap between them.
         let groups: [[NSView]] = [
-            [toolButtons[.histogram], toolButtons[.exposureWarnings], toolButtons[.info]].compactMap { $0 },
+            [toolButtons[.histogram], toolButtons[.exposureWarnings], toolButtons[.focusPeaking], toolButtons[.info]]
+                .compactMap { $0 },
             [toolButtons[.compare], toolButtons[.filmstrip]].compactMap { $0 },
             zoomGroup, rotateGroup,
         ]
@@ -596,9 +598,16 @@ final class ViewerHeaderView: NSView {
                 return sum + width(of: item.element) + (spaced ? spacing(after: item.element, before: next) : style.gap)
             }
         }
+        // Focus peaking's button first of the tools, kept only where the bar has room for it: ⌃P and the ⋯ menu
+        // have it.
+        let peaking: [NSView] = toolButtons[.focusPeaking].map { [$0] } ?? []
+        let firstOut: [[NSView]] = [
+            peaking, rotateGroup, [zoomOutButton, zoomInButton], [zoomLevelButton], [previewSwitch], [spinner, badge],
+        ]
+        let tools: [NSView] = groups[0].reversed().filter { tool in !peaking.contains { $0 === tool } }
+        let others: [NSView] = groups[1].reversed()
         let leftOut: [[NSView]] =
-            [rotateGroup, [zoomOutButton, zoomInButton], [zoomLevelButton], [previewSwitch], [spinner, badge]]
-            + groups[0].reversed().map { [$0] } + groups[1].reversed().map { [$0] }
+            firstOut + tools.map { [$0] } + others.map { [$0] }
             + [[tagsView, ratingLabel], [positionLabel], [previousButton, nextButton]]
         for views in leftOut {
             if 24 + total(rightViews, spaced: true) + total(beforeName) + total(afterName) + nameMinimum

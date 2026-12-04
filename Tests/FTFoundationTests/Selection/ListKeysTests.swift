@@ -121,9 +121,9 @@ struct ContentKeysTests {
     @Test func typingFiltersAQuestionMarkToo() {
         #expect(action("t", code: "KeyT") == .filter(.type("t")))
         #expect(action("T", code: "KeyT", shift: true) == .filter(.type("T")))
-        // ⌘, ⌃ and ⌥ with a letter are not typing: ⌘T is New Tab.
+        // ⌘, ⌃ and ⌥ with a letter are not typing: ⌘T is New Tab, ⌥Q no command's.
         #expect(action("t", code: "KeyT", meta: true) == .command(.newTab))
-        #expect(action("z", code: "KeyZ", alt: true) == nil)
+        #expect(action("q", code: "KeyQ", alt: true) == nil)
         // ? is no command's key: it is typed, as any other character.
         #expect(action("?", code: "Slash", shift: true) == .filter(.type("?")))
     }

@@ -340,9 +340,9 @@ This replaces "Search results show sidecars as files, and View ▸ Sidecar Files
 1. The batch: Make Select and Swap (done), the tag keys' defaults, All Metadata's filter, the dark bars, hold to zoom, Convert Images' folder (1–6).
 2. The mock pages, made: ratings (A chosen) and Survey (A chosen, the captions and zoom since).
 3. XMP read: the parser and the apps' fields with their tests; `SidecarForExtension` in the index; the cache, the facts store and the watcher; the Info panel; the turn applied where pictures are drawn; the stars in Preview Grid and Rows, in folders and search results, and in the viewer, Compare and Survey; the Rating filter; the measurements; Help's "Culling a shoot" (7).
-4. Survey (8).
-5. Faces, sidecars folded in search results (9–10).
-6. Focus peaking, the other sidecars, moving one picture in Compare (11–13).
+4. Survey (8) (done).
+5. Faces (done), sidecars folded in search results (9–10).
+6. Focus peaking, the other sidecars, moving one picture in Compare (11–13) (done; `.thm` and `.lrv` not used, as Quick Look was measured fast for movies).
 
 Each step is checked by `scripts/ci.sh` with its scope, and by hand in a scratch `--automation` scenario where it is drawn (`tools/capture/README.md`); the full run at the end of each.
 

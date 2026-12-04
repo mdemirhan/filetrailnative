@@ -33,13 +33,13 @@ extension TextViewerController {
         return pictures.applies(command, canCompare: command == .viewerCompare && mode == .inPlace && canCompare())
     }
 
-    /// Runs a picture tool's command: Z, J, H, E, I, C, R and ⇧R, the navigator and the filmstrip. False when it
+    /// Runs a picture tool's command: Z, ⇧Z, J, H, E, ⌃P, I, C, ⌥Z, R and ⇧R, the navigator and the filmstrip. False when it
     /// doesn't apply now, for the key to beep.
     @discardableResult
     func runPictureCommand(_ command: ShortcutCommandID) -> Bool {
         guard pictureCommandApplies(command) else { return false }
         switch command {
-        case .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerFilmstrip:
+        case .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerFilmstrip:
             guard let tool = PictureTool.allCases.first(where: { $0.command == command }) else { return false }
             var next = settings
             next.pictureTools[tool].toggle()

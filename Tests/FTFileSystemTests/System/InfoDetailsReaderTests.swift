@@ -210,4 +210,30 @@ struct InfoDetailsReaderTests {
         #expect(InfoText.camera(make: "Canon", model: "Canon EOS R5") == "Canon EOS R5")
         #expect(InfoText.camera(make: nil, model: nil) == nil)
     }
+
+    // A drone's movie: the flight log beside it, by the movie's name and any case of .srt, gives where it began; a log
+    // with no position, or none beside it, gives nothing.
+    @Test func aMoviesFlightLogGivesWhereItBegan() throws {
+        try withTemporaryDirectory { folder in
+            let movie = folder.appending("DJI_0001.MP4").path
+            write("", to: movie)
+            write(
+                "1\n00:00:00,000 --> 00:00:00,033\n[iso: 100] [latitude: 46.5197] [longitude: 6.6323]\n",
+                to: folder.appending("DJI_0001.SRT").path)
+            var media = InfoDetails.Media()
+            media.width = 3840
+            media.height = 2160
+            InfoDetailsReader.fillFromFlightLog(&media, path: movie)
+            #expect(media.latitude == 46.5197 && media.longitude == 6.6323 && media.placeLog == "DJI_0001.SRT")
+            let other = folder.appending("DJI_0002.MP4").path
+            write("", to: other)
+            write("1\n00:00:00,000 --> 00:00:00,033\nno position yet\n", to: folder.appending("DJI_0002.srt").path)
+            var none = InfoDetails.Media()
+            InfoDetailsReader.fillFromFlightLog(&none, path: other)
+            #expect(none.latitude == nil && none.placeLog == nil)
+            var alone = InfoDetails.Media()
+            InfoDetailsReader.fillFromFlightLog(&alone, path: folder.appending("DJI_0003.MP4").path)
+            #expect(alone.latitude == nil)
+        }
+    }
 }

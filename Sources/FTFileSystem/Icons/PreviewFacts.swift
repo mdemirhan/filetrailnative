@@ -111,7 +111,11 @@ public struct PreviewFacts: Sendable, Hashable {
     /// What the picture's sidecars and its own XMP say, put together; nil where neither says anything.
     static func xmpSummary(of source: CGImageSource, name: String, sidecars: [String]) -> XMPSummary? {
         var packets: [XMPPacket] = sidecars.compactMap { path in
-            XMPReader.sidecar(at: path).map { XMPPacket(origin: .sidecar(NodePath.basename(path)), fields: $0) }
+            let name = NodePath.basename(path)
+            let fields =
+                (name as NSString).pathExtension.lowercased() == "xmp"
+                ? XMPReader.sidecar(at: path) : XMPLookup.otherSidecar(at: path)
+            return fields.map { XMPPacket(origin: .sidecar(name), fields: $0) }
         }
         if let own = XMPReader.embedded(in: source) { packets.append(XMPPacket(origin: .file, fields: own)) }
         guard !packets.isEmpty else { return nil }

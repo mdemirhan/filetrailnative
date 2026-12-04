@@ -266,7 +266,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Pictures in the viewer",
                             description:
-                                "A picture shows on the background the preview views use, fitted to the pane; {viewerZoom} shows it at 100% from its middle, and fits it again. A RAW shows the JPEG the camera put in it at once, then the RAW itself, and {viewerRawPreview} switches between them; a RAW from a camera macOS can’t read yet shows its JPEG; one whose sidecar turns it shows turned. The stars its XMP gives it follow its name in the bar. {viewerHistogram} shows the histogram, {viewerExposureWarnings} marks blown highlights in red and blocked shadows in blue, {viewerInfo} shows the camera, lens, exposure and time over the picture, and {viewerRotateRight} and {viewerRotateLeft} turn it on screen only. Zoomed past the pane, a small view of the whole picture at its top left marks the part on screen: drag the mark to move it, or turn it off with Navigator in the ⋯ menu. {viewerFilmstrip} shows the folder’s files in a strip under the picture, with the list’s right-click menu. {viewerCompare} keeps the picture shown at the left and steps through the others at the right, zoomed, moved and turned together, to choose between them. {viewerMakeSelect} makes the one at the right the select and goes on to the next, and {viewerSwapCompare} swaps the two. These keys act while the viewer has the keyboard, and Settings → Shortcuts changes them. Each pane keeps its tools on or off, and a tab view can keep them too."
+                                "A picture shows on the background the preview views use, fitted to the pane; {viewerZoom} shows it at 100% from its middle, and fits it again. A RAW shows the JPEG the camera put in it at once, then the RAW itself, and {viewerRawPreview} switches between them; a RAW from a camera macOS can’t read yet shows its JPEG; one whose sidecar turns it shows turned. The stars its XMP gives it follow its name in the bar. {viewerHistogram} shows the histogram, {viewerExposureWarnings} marks blown highlights in red and blocked shadows in blue, {viewerInfo} shows the camera, lens, exposure and time over the picture, and {viewerRotateRight} and {viewerRotateLeft} turn it on screen only. Zoomed past the pane, a small view of the whole picture at its top left marks the part on screen: drag the mark to move it, or turn it off with Navigator in the ⋯ menu. {viewerFilmstrip} shows the folder’s files in a strip under the picture, with the list’s right-click menu. {viewerCompare} keeps the picture shown at the left and steps through the others at the right, zoomed, moved and turned together, to choose between them. {viewerMakeSelect} makes the one at the right the select and goes on to the next, and {viewerSwapCompare} swaps the two. {viewerZoomToFace} zooms to the next face, on its eyes, found on the Mac and sent nowhere, and fits the picture again after the last; in Compare each picture goes to its own face, so a subject that moved lines up. {viewerFocusPeaking} marks in green the edges sharp enough to be in focus. In Compare and Survey, dragging a picture with Option held moves it on its own, the captions saying Unlinked, and {viewerLinkAgain} moves them together again. These keys act while the viewer has the keyboard, and Settings → Shortcuts changes them. Each pane keeps its tools on or off, and a tab view can keep them too."
                         ),
                         HelpRow(
                             label: "Open in Terminal",
@@ -838,7 +838,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Info panel",
                             description:
-                                "Everything the selected item has, at the right, in sections: General, Dates, then what it is (a picture’s size, camera, lens and exposure, a movie’s length, a document’s pages, an app’s version and who signed it, a disk image’s format and file system), Sharing & Permissions, where a download came from, and More. Click a section’s title to fold it; it stays folded for every item, also the next time you open File Trail. Right-click a row’s title to copy its value. All Metadata… under a picture lists every field its file keeps, EXIF, GPS and IPTC among them; right-click one to copy it. Click Edit… beside Sharing & Permissions to change Read, Write and Run (Open for a folder) for the owner, the group and everyone, type a mode such as 644, or set Locked and the Hidden flag, for the item or every selected item: each change is written as you make it, and one Undo puts back all you changed. Only items that are yours can be changed. The button beside its close button puts the panel in a window of its own, which follows the window in front; {toggleInfoPanel} then shows it there. A picture whose XMP says something has Rating & Keywords after Image: its rating, label, keywords, title, caption, creator and copyright, the app that edited it, the turn a sidecar gives a RAW, and where they came from."
+                                "Everything the selected item has, at the right, in sections: General, Dates, then what it is (a picture’s size, camera, lens and exposure, a movie’s length, a document’s pages, an app’s version and who signed it, a disk image’s format and file system), Sharing & Permissions, where a download came from, and More. Click a section’s title to fold it; it stays folded for every item, also the next time you open File Trail. Right-click a row’s title to copy its value. All Metadata… under a picture lists every field its file keeps, EXIF, GPS and IPTC among them; right-click one to copy it. Click Edit… beside Sharing & Permissions to change Read, Write and Run (Open for a folder) for the owner, the group and everyone, type a mode such as 644, or set Locked and the Hidden flag, for the item or every selected item: each change is written as you make it, and one Undo puts back all you changed. Only items that are yours can be changed. The button beside its close button puts the panel in a window of its own, which follows the window in front; {toggleInfoPanel} then shows it there. A picture whose XMP says something has Rating & Keywords after Image: its rating, label, keywords, title, caption, creator and copyright, the app that edited it, the turn a sidecar gives a RAW, and where they came from. A RawTherapee profile beside it gives its rank and label where no XMP does, and a Photos, DxO, ON1, Capture One or Camera Raw file beside it says that app edited it. A drone’s movie shows where it began, from the flight log beside it."
                         ),
                         HelpRow(
                             label: "Folder sizes",
@@ -1017,6 +1017,9 @@ extension HelpContent {
         HelpShortcutItem(
             group: .files, .command(.viewerZoom200), "Show the picture, PDF or document in the viewer at 200%"),
         HelpShortcutItem(
+            group: .files, .command(.viewerZoomToFace),
+            "Zoom the picture in a file shown to its next face’s eyes; after the last, fit it"),
+        HelpShortcutItem(
             group: .files, .command(.viewerRawPreview),
             "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"),
         HelpShortcutItem(
@@ -1024,6 +1027,8 @@ extension HelpContent {
         HelpShortcutItem(
             group: .files, .command(.viewerExposureWarnings),
             "Mark the picture’s blown highlights in red and blocked shadows in blue"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerFocusPeaking), "Mark the edges in focus over the picture in green"),
         HelpShortcutItem(
             group: .files, .command(.viewerInfo),
             "Show or hide the camera, lens, exposure and time over the picture in the viewer"),
@@ -1038,6 +1043,9 @@ extension HelpContent {
             "Make Compare’s candidate the select, and the picture after it the candidate"),
         HelpShortcutItem(
             group: .files, .command(.viewerSwapCompare), "Swap Compare’s select and candidate, left and right"),
+        HelpShortcutItem(
+            group: .files, .command(.viewerLinkAgain),
+            "Move the pictures of Compare or Survey together again, after one was moved alone"),
         HelpShortcutItem(
             group: .files, .command(.viewerFilmstrip),
             "Show or hide the folder’s files in a strip under the file shown in the viewer"),

@@ -1,0 +1,120 @@
+// What the sidecars other than XMP say: RawTherapee's rank and label, the editing apps' files, a drone's flight log
+import Foundation
+
+/// The sidecars of other apps, read only: a `.pp3`'s rank and color label (RawTherapee), the app a `.aae`, `.dop`,
+/// `.on1`, `.cos` or `.acr` beside a picture says edited it, and a `.srt` flight log's first position for its movie.
+public enum OtherSidecars {
+    /// The extensions read for a picture, besides `xmp`, in the order they are looked for.
+    public static let pictureExtensions = ["pp3", "aae", "dop", "on1", "cos", "acr"]
+
+    /// The app whose edits a sidecar with `fileExtension` holds, as the Info panel names it; nil for any other.
+    public static func editingApp(extension fileExtension: String) -> String? {
+        switch fileExtension.lowercased() {
+        case "aae": "Photos"
+        case "dop": "DxO PhotoLab"
+        case "on1": "ON1 Photo RAW"
+        case "cos": "Capture One"
+        case "acr": "Adobe Camera Raw"
+        default: nil
+        }
+    }
+
+    /// What the sidecar named `name` with `text` in it says, as the fields an XMP packet has: a `.pp3`'s rating and
+    /// label, an editing app's file's edits; nil for a sidecar that says nothing read here.
+    public static func fields(name: String, text: String?) -> XMPFields? {
+        let fileExtension = (name as NSString).pathExtension.lowercased()
+        if fileExtension == "pp3" {
+            guard let text else { return nil }
+            let profile = RawTherapeeProfile(text)
+            var fields = XMPFields()
+            fields.rating = profile.rating
+            fields.labels = profile.label.map { [$0] } ?? []
+            return fields.isEmpty ? nil : fields
+        }
+        guard let app = editingApp(extension: fileExtension) else { return nil }
+        var fields = XMPFields()
+        fields.hasDevelopSettings = true
+        fields.creatorTool = app
+        return fields
+    }
+}
+
+/// A RawTherapee processing profile's `[General]` section: `Rank`, 0 to 5 stars (0, none), and `ColorLabel`, 0 for
+/// none, then red, yellow, green, blue and purple.
+public struct RawTherapeeProfile: Equatable, Sendable {
+    public var rating: XMPRating?
+    public var label: XMPLabel?
+
+    public init(_ text: String) {
+        var inGeneral = false
+        for raw in text.split(whereSeparator: \.isNewline) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("[") {
+                inGeneral = line == "[General]"
+                continue
+            }
+            guard inGeneral, let equals = line.firstIndex(of: "=") else { continue }
+            let key = line[..<equals].trimmingCharacters(in: .whitespaces)
+            let value = line[line.index(after: equals)...].trimmingCharacters(in: .whitespaces)
+            guard let number = Int(value) else { continue }
+            switch key {
+            case "Rank" where (1...5).contains(number): rating = .stars(number)
+            case "ColorLabel":
+                let colors: [XMPLabel.Color] = [.red, .yellow, .green, .blue, .purple]
+                if (1...colors.count).contains(number) {
+                    let color = colors[number - 1]
+                    label = XMPLabel(color: color, name: color.title)
+                }
+            default: break
+            }
+        }
+    }
+}
+
+/// A drone's flight log beside its movie (DJI's `.srt`): where the movie began, from the log's first position.
+public enum FlightLog {
+    /// The first latitude and longitude the log gives, in any of the forms DJI's drones write: `[latitude: 22.5]
+    /// [longitude: 113.9]` (`longtitude` on some), `GPS(113.9,22.5,…)` with the longitude first, or `GPS: 22.5,
+    /// 113.9`; nil where it gives none, or none on Earth.
+    public static func firstPlace(_ text: String) -> (latitude: Double, longitude: Double)? {
+        for raw in text.split(whereSeparator: \.isNewline) {
+            let line = String(raw)
+            if let latitude = number(after: ["latitude"], in: line),
+                let longitude = number(after: ["longitude", "longtitude"], in: line),
+                let place = valid(latitude, longitude)
+            {
+                return place
+            }
+            if let range = line.range(of: "GPS(") {
+                let inside = line[range.upperBound...].prefix { $0 != ")" }
+                let parts = inside.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+                if parts.count >= 2, let place = valid(parts[1], parts[0]) { return place }
+            }
+            if let range = line.range(of: "GPS:") {
+                let parts = line[range.upperBound...].split(separator: ",").prefix(2)
+                    .compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+                if parts.count == 2, let place = valid(parts[0], parts[1]) { return place }
+            }
+        }
+        return nil
+    }
+
+    /// A place on Earth, and not the 0, 0 a drone writes before it has found its position.
+    private static func valid(_ latitude: Double, _ longitude: Double) -> (latitude: Double, longitude: Double)? {
+        guard abs(latitude) <= 90, abs(longitude) <= 180, latitude != 0 || longitude != 0 else { return nil }
+        return (latitude, longitude)
+    }
+
+    /// The number after `keys` and a colon in `line` ("latitude : 22.5", "latitude: 22.5").
+    private static func number(after keys: [String], in line: String) -> Double? {
+        for key in keys {
+            guard let range = line.range(of: key, options: .caseInsensitive) else { continue }
+            var rest = line[range.upperBound...].drop { $0 == " " }
+            guard rest.first == ":" else { continue }
+            rest = rest.dropFirst().drop { $0 == " " }
+            let digits = rest.prefix { $0.isNumber || $0 == "." || $0 == "-" }
+            if let value = Double(digits) { return value }
+        }
+        return nil
+    }
+}

@@ -104,13 +104,14 @@ struct ViewerHeaderLayoutTests {
         header.update(picture)
         header.layoutSubtreeIfNeeded()
         let tools = try PictureTool.allCases.map { try frame("textViewer.tool.\($0.rawValue)", in: header) }
-        // Histogram, Warnings and Info together; Compare and Filmstrip together, a group's gap apart.
+        // Histogram, Warnings, Focus Peaking and Info together; Compare and Filmstrip together, a group's gap apart.
         let style = ViewerBarStyle.current
         #expect(
             near(tools[0].maxX + style.inGroupGap, tools[1].minX)
-                && near(tools[1].maxX + style.inGroupGap, tools[2].minX))
-        #expect(near(tools[2].maxX + style.groupGap, tools[3].minX))
-        #expect(near(tools[3].maxX + style.inGroupGap, tools[4].minX))
+                && near(tools[1].maxX + style.inGroupGap, tools[2].minX)
+                && near(tools[2].maxX + style.inGroupGap, tools[3].minX))
+        #expect(near(tools[3].maxX + style.groupGap, tools[4].minX))
+        #expect(near(tools[4].maxX + style.inGroupGap, tools[5].minX))
         #expect(try tools.last!.maxX <= frame("textViewer.menu", in: header).minX)
         #expect(try frame("textViewer.name", in: header).maxX <= frame("textViewer.badge", in: header).minX)
         let histogram = try #require(
@@ -140,6 +141,18 @@ struct ViewerHeaderLayoutTests {
         #expect(item("Pictures") == nil)
         #expect(item("RAW Files Show") != nil && item("Embedded JPEG, Then RAW")?.state == .on)
         #expect(item("RAW Only")?.state == .off && item("RAW Only")?.submenu == nil)
+
+        // Focus Peaking's button is the first left out as the bar narrows, before Rotate: ⌃P and the menu have it.
+        func hidden(_ id: String) -> Bool? { header.subviews.first { $0.accessibilityIdentifier() == id }?.isHidden }
+        var width = 900.0
+        while width > 420, hidden("textViewer.tool.focusPeaking") == false {
+            width -= 4
+            header.setFrameSize(NSSize(width: width, height: ViewerHeaderView.height))
+            header.layoutSubtreeIfNeeded()
+        }
+        #expect(width > 420 && hidden("textViewer.tool.focusPeaking") == true)
+        #expect(hidden("textViewer.rotateRight") == false && hidden("textViewer.tool.exposureWarnings") == false)
+        #expect(item("Focus Peaking") != nil)
 
         header.setFrameSize(NSSize(width: 420, height: ViewerHeaderView.height))
         header.layoutSubtreeIfNeeded()

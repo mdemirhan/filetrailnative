@@ -394,7 +394,15 @@ extension InfoPanelModel {
             row("Codecs", media.flatMap { $0.codecs.isEmpty ? nil : $0.codecs.joined(separator: ", ") }),
             row("Bit rate", media?.bitRate.map(InfoText.bitRate)),
             row("Audio", media.flatMap { InfoText.audio(sampleRate: $0.sampleRate, channels: $0.channels) }),
+            row("Location", media.flatMap(movieLocation)),
         ]
+    }
+
+    /// Where the movie began, as its flight log says: "22.54° N, 113.95° E, from DJI_0001.SRT".
+    private static func movieLocation(_ media: InfoDetails.Media) -> String? {
+        guard let latitude = media.latitude, let longitude = media.longitude else { return nil }
+        let place = InfoText.location(latitude: latitude, longitude: longitude)
+        return media.placeLog.map { "\(place), from \($0)" } ?? place
     }
 
     private static func soundRows(_ media: InfoDetails.Media?) -> [InfoRow] {

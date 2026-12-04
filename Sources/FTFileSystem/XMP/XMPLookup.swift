@@ -33,6 +33,51 @@ public enum XMPLookup {
         return found
     }
 
+    /// The sidecars of other apps beside the picture at `path` (`OtherSidecars.pictureExtensions`), by its whole name
+    /// and by its name without its extension, each file once, in that order, by the name it has on its disk (a disk
+    /// that ignores case finds `IMG_0001.AAE` asked for as `IMG_0001.aae`).
+    public static func otherSidecars(ofPicture path: String) -> [String] {
+        let picture = DiskPath(path)
+        let name = picture.name
+        guard !(name as NSString).pathExtension.isEmpty else { return [] }
+        let stem = (name as NSString).deletingPathExtension
+        var found: [String] = []
+        var seen = Set<UInt64>()
+        for sidecarExtension in OtherSidecars.pictureExtensions {
+            for base in [name, stem] {
+                for spelled in [sidecarExtension, sidecarExtension.uppercased()] {
+                    let candidate = picture.parent.appending("\(base).\(spelled)").string
+                    var info = stat()
+                    guard lstat(candidate, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+                        seen.insert(UInt64(info.st_ino)).inserted
+                    else { continue }
+                    let named = DiskPath.nameOnDisk(candidate).map { picture.parent.appending($0).string }
+                    found.append(named ?? candidate)
+                }
+            }
+        }
+        return found
+    }
+
+    /// The largest `.pp3` read: a processing profile is a few kilobytes.
+    static let otherSidecarLimit = 1 << 20
+
+    /// What the sidecar of another app at `path` says (`OtherSidecars.fields`): a `.pp3` is read, the editing apps'
+    /// files only named. Reads a file: off the main thread.
+    public static func otherSidecar(at path: String) -> XMPFields? {
+        let name = NodePath.basename(path)
+        var text: String?
+        if (name as NSString).pathExtension.lowercased() == "pp3" {
+            var info = stat()
+            guard stat(path, &info) == 0, info.st_size <= otherSidecarLimit,
+                info.st_flags & UInt32(SF_DATALESS) == 0,
+                let data = FileManager.default.contents(atPath: path)
+            else { return nil }
+            text = String(decoding: data, as: UTF8.self)
+        }
+        return OtherSidecars.fields(name: name, text: text)
+    }
+
     /// What the picture at `path` says, its sidecars' and its own XMP put together; nil where neither says anything, or
     /// it can't be read (a file in iCloud only isn't). Reads files: off the main thread.
     public static func summary(ofPicture path: String) -> XMPSummary? {
@@ -40,6 +85,9 @@ public enum XMPLookup {
         guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         var packets = sidecars(ofPicture: path).compactMap { sidecar in
             cachedSidecar(sidecar).map { XMPPacket(origin: .sidecar(NodePath.basename(sidecar)), fields: $0) }
+        }
+        packets += otherSidecars(ofPicture: path).compactMap { sidecar in
+            otherSidecar(at: sidecar).map { XMPPacket(origin: .sidecar(NodePath.basename(sidecar)), fields: $0) }
         }
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         if let source = CGImageSourceCreateWithURL(DiskPath(path).fileURL() as CFURL, options),

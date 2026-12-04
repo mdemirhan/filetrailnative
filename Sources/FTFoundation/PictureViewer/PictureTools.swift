@@ -4,13 +4,14 @@ import Foundation
 /// A tool the viewer has for pictures. The bar shows each one's symbol while a picture is shown; the ⋯ menu lists
 /// them all for every file, dimmed where they don't apply.
 public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
-    case histogram, exposureWarnings, info, compare, filmstrip
+    case histogram, exposureWarnings, focusPeaking, info, compare, filmstrip
 
     /// The name in the bar's tooltips and the ⋯ menu.
     public var label: String {
         switch self {
         case .histogram: "Histogram"
         case .exposureWarnings: "Exposure Warnings"
+        case .focusPeaking: "Focus Peaking"
         case .info: "Info over Picture"
         case .compare: "Compare"
         case .filmstrip: "Filmstrip"
@@ -22,6 +23,7 @@ public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
         switch self {
         case .histogram: "chart.bar.xaxis"
         case .exposureWarnings: "exclamationmark.triangle"
+        case .focusPeaking: "scope"
         case .info: "info.circle"
         case .compare: "rectangle.split.2x1"
         case .filmstrip: "film"
@@ -33,6 +35,7 @@ public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
         switch self {
         case .histogram: .viewerHistogram
         case .exposureWarnings: .viewerExposureWarnings
+        case .focusPeaking: .viewerFocusPeaking
         case .info: .viewerInfo
         case .compare: .viewerCompare
         case .filmstrip: .viewerFilmstrip
@@ -41,12 +44,13 @@ public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
 }
 
 /// Which of the tools that stay on are shown: the filmstrip and the navigator at first, the histogram, the exposure
-/// warnings and the info over the picture not. Each pane has its own (`PaneViewSizes.pictureTools`), and the app's,
+/// warnings, focus peaking and the info over the picture not. Each pane has its own (`PaneViewSizes.pictureTools`), and the app's,
 /// kept with the viewer's settings, are those chosen last in any pane. Compare isn't kept: it is begun for a picture,
 /// and ends with it.
 public struct PictureToolsShown: Codable, Equatable, Sendable {
     public var histogram = false
     public var exposureWarnings = false
+    public var focusPeaking = false
     public var info = false
     public var filmstrip = true
     /// The overview of the whole picture over a corner of it while it is zoomed past the pane, with the part shown
@@ -60,6 +64,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
             switch tool {
             case .histogram: histogram
             case .exposureWarnings: exposureWarnings
+            case .focusPeaking: focusPeaking
             case .info: info
             case .filmstrip: filmstrip
             case .compare: false
@@ -69,6 +74,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
             switch tool {
             case .histogram: histogram = newValue
             case .exposureWarnings: exposureWarnings = newValue
+            case .focusPeaking: focusPeaking = newValue
             case .info: info = newValue
             case .filmstrip: filmstrip = newValue
             case .compare: break
@@ -81,7 +87,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
     public func changes(from before: PictureToolsShown, appliedTo app: PictureToolsShown) -> PictureToolsShown {
         var next = app
         for tool: WritableKeyPath<PictureToolsShown, Bool> in [
-            \.histogram, \.exposureWarnings, \.info, \.filmstrip, \.navigator,
+            \.histogram, \.exposureWarnings, \.focusPeaking, \.info, \.filmstrip, \.navigator,
         ] where before[keyPath: tool] != self[keyPath: tool] {
             next[keyPath: tool] = self[keyPath: tool]
         }
@@ -92,7 +98,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
     public var summary: String {
         let on = [
             (filmstrip, "filmstrip"), (histogram, "histogram"), (exposureWarnings, "exposure warnings"),
-            (info, "info"), (navigator, "navigator"),
+            (focusPeaking, "focus peaking"), (info, "info"), (navigator, "navigator"),
         ].filter(\.0).map(\.1)
         return on.isEmpty ? "none" : on.joined(separator: ", ")
     }

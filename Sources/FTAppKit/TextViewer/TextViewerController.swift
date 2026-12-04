@@ -1445,8 +1445,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// The commands of the picture's tools, taken while the viewer has the keyboard.
     static let pictureCommands: Set<ShortcutCommandID> = [
-        .viewerZoom, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerNavigator,
-        .viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
+        .viewerZoom, .viewerZoomToFace, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings,
+        .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
+        .viewerLinkAgain, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
     ]
 
     /// What the viewer's bar does with a click, and Esc, which keys can be given in Settings → Shortcuts (none has one

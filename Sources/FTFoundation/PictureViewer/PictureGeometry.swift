@@ -47,6 +47,14 @@ public struct PictureRotation: Equatable, Sendable, Hashable {
         return point
     }
 
+    /// A point of the picture upright, a share of its width and height from its top left, on the picture as it shows
+    /// turned so: the inverse of `upright`.
+    public func shown(_ share: CGPoint) -> CGPoint {
+        var point = share
+        for _ in 0..<quarters { point = CGPoint(x: 1 - point.y, y: point.x) }
+        return point
+    }
+
     /// The angle to turn it by, in radians, counter-clockwise as Core Animation turns a layer.
     public var radians: Double { -Double(quarters) * Double.pi / 2 }
 }

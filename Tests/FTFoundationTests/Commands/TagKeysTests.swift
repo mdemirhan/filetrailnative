@@ -22,10 +22,12 @@ struct TagKeysTests {
         for name in ["tagKey6", "tagKey7", "tagKey8", "tagKey9"] {
             #expect(ShortcutCommandID(rawValue: name) == nil)
         }
-        // Remove All Tags, beside them, takes ⌥ and a letter too, and so do the viewer's rows of them all.
+        // Remove All Tags, beside them, takes ⌥ and a letter too, and so do the viewer's rows of them all, and Link
+        // Pictures Again, ⌥Z, as an ⌥-drag unlinks them.
         #expect(
             ShortcutCommands.all.filter(\.optionIsEnough).map(\.id)
-                == [.removeAllTags] + TagKeys.slotCommands + TagKeys.viewerCommands + [.viewerRemoveAllTags])
+                == [.removeAllTags] + TagKeys.slotCommands + [.viewerLinkAgain] + TagKeys.viewerCommands
+                + [.viewerRemoveAllTags])
         #expect(ShortcutGroup.tags.label == "Tags")
     }
 

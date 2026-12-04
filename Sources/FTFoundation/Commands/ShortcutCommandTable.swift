@@ -230,14 +230,17 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerZoom
     case viewerZoom50
     case viewerZoom200
+    case viewerZoomToFace
     case viewerRawPreview
     case viewerHistogram
     case viewerExposureWarnings
+    case viewerFocusPeaking
     case viewerInfo
     case viewerNavigator
     case viewerCompare
     case viewerMakeSelect
     case viewerSwapCompare
+    case viewerLinkAgain
     case viewerFilmstrip
     case viewerRotateRight
     case viewerRotateLeft
@@ -835,11 +838,17 @@ extension ShortcutCommands {
         // Two scales of their own, with no keys to begin with: 200% to look closer than 100%, 50% to see more.
         ShortcutCommandDefinition(id: .viewerZoom50, label: "Zoom to 50%", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerZoom200, label: "Zoom to 200%", group: .viewer, defaults: []),
+        // ⇧ beside Z, as ⇧S is beside S: no other app's key for it to follow.
+        ShortcutCommandDefinition(
+            id: .viewerZoomToFace, label: "Zoom to Next Face", group: .viewer, defaults: ["Shift+Z"]),
         ShortcutCommandDefinition(
             id: .viewerRawPreview, label: "Embedded Preview or RAW", group: .viewer, defaults: ["J"]),
         ShortcutCommandDefinition(id: .viewerHistogram, label: "Histogram", group: .viewer, defaults: ["H"]),
         ShortcutCommandDefinition(
             id: .viewerExposureWarnings, label: "Exposure Warnings", group: .viewer, defaults: ["E"]),
+        // ⌃P: P is left for a Pick, and no command has ⌃P; never over text being edited, as it shows over a picture.
+        ShortcutCommandDefinition(
+            id: .viewerFocusPeaking, label: "Focus Peaking", group: .viewer, defaults: ["Ctrl+P"]),
         ShortcutCommandDefinition(id: .viewerInfo, label: "Info over Picture", group: .viewer, defaults: ["I"]),
         // No key: N, the free letter its name gives, is Lightroom's Survey, which the viewer is to have.
         ShortcutCommandDefinition(id: .viewerNavigator, label: "Navigator", group: .viewer, defaults: []),
@@ -848,6 +857,10 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(id: .viewerMakeSelect, label: "Make Select", group: .viewer, defaults: ["S"]),
         ShortcutCommandDefinition(
             id: .viewerSwapCompare, label: "Swap Select and Candidate", group: .viewer, defaults: ["Shift+S"]),
+        // ⌥ with Z, as an ⌥-drag moves one picture on its own.
+        ShortcutCommandDefinition(
+            id: .viewerLinkAgain, label: "Link Pictures Again", group: .viewer, defaults: ["Option+Z"],
+            optionIsEnough: true),
         ShortcutCommandDefinition(id: .viewerFilmstrip, label: "Filmstrip", group: .viewer, defaults: ["F"]),
         // ⌘R is Refresh, so Preview's rotate keys can't be used.
         ShortcutCommandDefinition(id: .viewerRotateRight, label: "Rotate Right", group: .viewer, defaults: ["R"]),
