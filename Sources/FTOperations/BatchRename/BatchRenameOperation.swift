@@ -57,7 +57,8 @@ extension WriteCoordinator {
             let name = InlineRenameRules.trimmedName(copy.destinationName)
             guard !sameText(NodePath.basename(source), name) else { return nil }
             if let refusal = ItemNames.error(for: name) { throw WriteCoordinatorError(refusal) }
-            return BatchRenameRequest.Copy(sourcePath: source, destinationName: name)
+            return BatchRenameRequest.Copy(
+                sourcePath: source, destinationName: name, picturePaths: copy.picturePaths.map(NodePath.resolve))
         }
         let sourcePaths = request.items.map(\.sourcePath)
         let copied = request.copies.map(\.sourcePath)
@@ -118,7 +119,7 @@ extension WriteCoordinator {
             (source: $0.sourcePath, destination: NodePath.join(NodePath.dirname($0.sourcePath), $0.destinationName))
         }
         let disk = fileSystem.disk
-        let made =
+        let copiesMade =
             copies.isEmpty
             ? [] : await LocalOperations.onDisk { LocalOperations.copyFiles(copies, disk, signal: signal) }
         var run: BatchRenameRun
@@ -136,6 +137,16 @@ extension WriteCoordinator {
                         error: "The rename stopped unexpectedly: \(errorMessage(error))")
                 },
                 completedItemCount: 0, cancelled: false)
+        }
+        // A copy whose pictures were none of them renamed (a rename that failed, the batch stopped) is taken away
+        // again: it would be a copy under a name no picture has.
+        let renamed = Set(
+            run.items.filter { $0.status == .completed }.compactMap { $0.sourcePath.map(NameKeys.Exact.init) })
+        let pictures = request.copies.map(\.picturePaths)
+        let made = await LocalOperations.onDisk {
+            zip(copiesMade, pictures).map { copy, pictures in
+                LocalOperations.keptCopy(copy, for: pictures, renamed: renamed, disk)
+            }
         }
         let copiedCount = made.filter { $0.item.status == .completed }.count
         let allItems = run.items + made.map(\.item)

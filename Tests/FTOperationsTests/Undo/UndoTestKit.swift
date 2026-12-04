@@ -23,6 +23,7 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
     var setFlagsImpl: ((String, UInt32) throws -> Void)?
     var isPackageImpl: ((String) throws -> Bool?)?
     var rmImpl: ((String, Bool, Bool) throws -> Void)?
+    var mkdirImpl: ((String) throws -> Void)?
     var itemSizeImpl: ((String) throws -> ItemSize)?
     var chmodImpl: ((String, UInt32) throws -> Void)?
 
@@ -72,7 +73,10 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
         if let renameExclusiveImpl = impl(\.renameExclusiveImpl) { return try renameExclusiveImpl(from, to) }
         try base.renameExclusive(from, to)
     }
-    func mkdir(_ path: String) throws { try base.mkdir(path) }
+    func mkdir(_ path: String) throws {
+        if let mkdirImpl = impl(\.mkdirImpl) { return try mkdirImpl(path) }
+        try base.mkdir(path)
+    }
     func rm(_ path: String, recursive: Bool, force: Bool) throws {
         if let rmImpl = impl(\.rmImpl) { return try rmImpl(path, recursive, force) }
         try base.rm(path, recursive: recursive, force: force)

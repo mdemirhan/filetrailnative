@@ -23,10 +23,14 @@ public struct BatchRenameRequest: Equatable, Sendable {
     public struct Copy: Equatable, Sendable {
         public var sourcePath: String
         public var destinationName: String
+        /// The pictures of the request whose new name the copy takes: it is kept only where one of them was renamed,
+        /// and taken away again where none was. Empty for a copy kept whatever becomes of the items.
+        public var picturePaths: [String]
 
-        public init(sourcePath: String, destinationName: String) {
+        public init(sourcePath: String, destinationName: String, picturePaths: [String] = []) {
             self.sourcePath = sourcePath
             self.destinationName = destinationName
+            self.picturePaths = picturePaths
         }
     }
 

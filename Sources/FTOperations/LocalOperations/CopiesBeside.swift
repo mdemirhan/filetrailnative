@@ -35,6 +35,24 @@ extension LocalOperations {
             step: step)
     }
 
+    /// `copy`, made for `pictures`, kept where one of them went (`went`), or where it was made for none of them in
+    /// particular; otherwise the copy is removed again, which was made in this write and is its source's twin, and
+    /// said not made, with no step of Undo. One that can't be removed is kept, with its step. Blocks on the disk.
+    static func keptCopy(
+        _ copy: MadeCopy, for pictures: [String], renamed went: Set<NameKeys.Exact>,
+        _ fileSystem: any LocalWriteFileSystem
+    ) -> MadeCopy {
+        guard copy.step != nil, !pictures.isEmpty, !pictures.contains(where: { went.contains(NameKeys.Exact($0)) }),
+            let destination = copy.item.destinationPath,
+            (try? fileSystem.rm(destination, recursive: false, force: false)) != nil
+        else { return copy }
+        var item = copy.item
+        item.status = .skipped
+        let names = pictures.map { "\u{201C}\(NodePath.basename($0))\u{201D}" }.joined(separator: ", ")
+        item.error = "Not made: \(names) didn\u{2019}t go."
+        return MadeCopy(item: item, step: nil)
+    }
+
     /// Each of `copies` (a source and the path of its copy) made in turn, until `signal` stops them; those not begun
     /// are said so.
     static func copyFiles(

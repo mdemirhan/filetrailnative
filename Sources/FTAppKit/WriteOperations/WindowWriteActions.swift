@@ -404,8 +404,15 @@ final class WindowWriteActions {
     /// items of that folder moved into it; its name is then edited in its row.
     func newFolderWithSelection(_ items: [String], in folder: String) async -> CopyLikeOutcome {
         let listedNames = tab?.content.listedWhole.map(\.name) ?? []
-        // A sidecar a picture left outside shares is copied in, so each keeps one.
+        // A sidecar a picture left outside shares is copied in, so each keeps one, for the pictures of it that go in.
         let (moved, copied) = tab?.sidecarsCarriedByMove(items) ?? ([], [])
+        let going = Set(items.map(DiskPath.init))
+        let owners = Dictionary(
+            (tab?.sidecarsWithPictures(of: items) ?? []).map { (DiskPath($0.sidecar.path), $0.pictures) }
+        ) { first, _ in first }
+        let copies = copied.map { path in
+            NewFolderCopy(path: path, pictures: (owners[DiskPath(path)] ?? []).filter(going.contains).map(\.string))
+        }
         let items = items + moved
         let name = LocalWriteRules.freeNewFolderName(listedNames)
         if refuseWhileBusy(.operation(.newFolderWithSelection)) { return .cancelled }
@@ -419,7 +426,7 @@ final class WindowWriteActions {
             showsRefusal: false,
             start: { [coordinator, session] in
                 try await coordinator.newFolderWithSelection(
-                    parentDirectoryPath: folder, itemPaths: items, copiedPaths: copied, folderName: name,
+                    parentDirectoryPath: folder, itemPaths: items, copies: copies, folderName: name,
                     window: session)
             })
         if case .queued = outcome { return outcome }
@@ -928,7 +935,7 @@ final class WindowWriteActions {
             guard !copyName.utf8.elementsEqual(sidecar.name.utf8),
                 caseSensitive || !NameKeys.namesMatchIgnoringCase(copyName, sidecar.name)
             else { return nil }
-            return BatchRenameRequest.Copy(sourcePath: sidecar.path, destinationName: copyName)
+            return BatchRenameRequest.Copy(sourcePath: sidecar.path, destinationName: copyName, picturePaths: [path])
         }
         // A name taken by another item refuses it before anything is renamed: whatever is there, a link that leads
         // nowhere too, unless it is the item itself under a name that differs only in case or accents, as the disk
@@ -1071,8 +1078,16 @@ final class WindowWriteActions {
                         caseSensitive: caseSensitive)
                 },
                 kept: renamed.count < owners.count, caseSensitive: caseSensitive)
-            next.copies += parting.copiedTo.map {
-                BatchRenameRequest.Copy(sourcePath: sidecar.path, destinationName: $0)
+            // Each copy for the pictures whose new name it takes: kept only once one of them is renamed.
+            next.copies += parting.copiedTo.map { copyName in
+                let pictures = renamed.filter { owner in
+                    SidecarNames.renamed(
+                        sidecar.name, picture: NodePath.basename(owner.owner.string), to: owner.2,
+                        caseSensitive: caseSensitive
+                    ).utf8.elementsEqual(copyName.utf8)
+                }
+                return BatchRenameRequest.Copy(
+                    sourcePath: sidecar.path, destinationName: copyName, picturePaths: pictures.map(\.owner.string))
             }
             if let name = parting.renamedTo {
                 next.items.append(

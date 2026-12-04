@@ -203,7 +203,8 @@ struct UndoExecutionTests {
             let before = t.snapshot()
             let made = try await t.finish(
                 t.coordinator.newFolderWithSelection(
-                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG"], copiedPaths: ["\(root)/IMG_1.xmp"],
+                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG"],
+                    copies: [.init(path: "\(root)/IMG_1.xmp")],
                     folderName: "untitled folder", window: t.window))
             #expect(made.status == .completed)
             #expect(made.result?.items.map(\.mode) == [nil, .copy])
@@ -221,6 +222,58 @@ struct UndoExecutionTests {
         }
     }
 
+    // A copy goes in only with a picture of its: one whose picture couldn't be moved isn't made, while the rest go
+    // in as asked, and one Undo takes back what was done.
+    @Test func aCopyGoesInOnlyWithItsPicture() async throws {
+        try await withUndoFolder { root, trashDir in
+            for name in ["IMG_1.JPG", "IMG_1.ARW", "IMG_1.xmp", "IMG_2.JPG", "IMG_2.ARW", "IMG_2.xmp"] {
+                try UndoDisk.write("\(root)/\(name)", name)
+            }
+            let disk = NativeWriteFileSystem()
+            let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
+                fileSystem.renameExclusiveImpl = { from, to in
+                    if from.hasSuffix("/IMG_1.JPG") { throw codedError(.errno(EACCES), "EACCES: permission denied") }
+                    try disk.renameExclusive(from, to)
+                }
+            }
+            let before = t.snapshot()
+            let made = try await t.finish(
+                t.coordinator.newFolderWithSelection(
+                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG", "\(root)/IMG_2.JPG"],
+                    copies: [
+                        .init(path: "\(root)/IMG_1.xmp", pictures: ["\(root)/IMG_1.JPG"]),
+                        .init(path: "\(root)/IMG_2.xmp", pictures: ["\(root)/IMG_2.JPG"]),
+                    ],
+                    folderName: "untitled folder", window: t.window))
+            #expect(made.status == .partial)
+            #expect(UndoDisk.names("\(root)/untitled folder") == ["IMG_2.JPG", "IMG_2.xmp"])
+            #expect(made.result?.items.map(\.status) == [.failed, .completed, .skipped, .completed])
+            #expect(try await t.undo().status == .completed)
+            #expect(t.snapshot() == before)
+            await t.shutDown()
+        }
+    }
+
+    // A folder that can't be made makes nothing: the copies are said not begun with the items.
+    @Test func aFolderThatCantBeMadeSaysItsCopiesNotBegunToo() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.write("\(root)/IMG_1.JPG", "jpeg")
+            try UndoDisk.write("\(root)/IMG_1.xmp", "edits")
+            let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
+                fileSystem.mkdirImpl = { _ in throw codedError(.errno(EACCES), "EACCES: permission denied") }
+            }
+            let made = try await t.finish(
+                t.coordinator.newFolderWithSelection(
+                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG"],
+                    copies: [.init(path: "\(root)/IMG_1.xmp", pictures: ["\(root)/IMG_1.JPG"])],
+                    folderName: "untitled folder", window: t.window))
+            #expect(made.status == .failed)
+            #expect(made.result?.items.map(\.sourcePath) == ["\(root)/IMG_1.JPG", "\(root)/IMG_1.xmp"])
+            #expect(made.result?.items.last?.mode == .copy)
+            await t.shutDown()
+        }
+    }
+
     // Nothing moved in: no copy is made, and the empty folder goes.
     @Test func makesNoCopyWhenNothingWentIntoTheNewFolder() async throws {
         try await withUndoFolder { root, trashDir in
@@ -234,7 +287,8 @@ struct UndoExecutionTests {
             let before = t.snapshot()
             let made = try await t.finish(
                 t.coordinator.newFolderWithSelection(
-                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG"], copiedPaths: ["\(root)/IMG_1.xmp"],
+                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG"],
+                    copies: [.init(path: "\(root)/IMG_1.xmp")],
                     folderName: "untitled folder", window: t.window))
             #expect(made.status == .failed)
             #expect(t.snapshot() == before)
@@ -721,6 +775,50 @@ struct UndoExecutionTests {
             #expect(t.snapshot() == before)
             #expect(try await t.undo(.redo).status == .completed)
             #expect(t.snapshot() == after)
+            await t.shutDown()
+        }
+    }
+
+    // A copy made for a picture whose own rename then fails is taken away again: no copy is left under a name no
+    // picture has, and nothing is left for Undo to do of it. A copy for a picture renamed is kept.
+    @Test func aCopyWhosePictureWasntRenamedIsTakenAway() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.write("\(root)/IMG_1.ARW", "raw")
+            try UndoDisk.write("\(root)/IMG_1.JPG", "jpeg")
+            try UndoDisk.write("\(root)/IMG_1.xmp", "edits")
+            try UndoDisk.write("\(root)/IMG_2.ARW", "raw")
+            try UndoDisk.write("\(root)/IMG_2.JPG", "jpeg")
+            try UndoDisk.write("\(root)/IMG_2.xmp", "edits")
+            let disk = NativeWriteFileSystem()
+            let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
+                fileSystem.renameExclusiveImpl = { from, to in
+                    if from.hasSuffix("/IMG_1.ARW") { throw codedError(.errno(EACCES), "EACCES: permission denied") }
+                    try disk.renameExclusive(from, to)
+                }
+            }
+            let renamed = try await t.batchRename(
+                BatchRenameRequest(
+                    items: [
+                        .init(sourcePath: "\(root)/IMG_1.ARW", destinationName: "Trip.ARW", isFolder: false),
+                        .init(sourcePath: "\(root)/IMG_2.ARW", destinationName: "Walk.ARW", isFolder: false),
+                    ],
+                    onConflict: .block,
+                    copies: [
+                        .init(
+                            sourcePath: "\(root)/IMG_1.xmp", destinationName: "Trip.xmp",
+                            picturePaths: ["\(root)/IMG_1.ARW"]),
+                        .init(
+                            sourcePath: "\(root)/IMG_2.xmp", destinationName: "Walk.xmp",
+                            picturePaths: ["\(root)/IMG_2.ARW"]),
+                    ]))
+            #expect(items(renamed).map(\.status) == [.failed, .completed, .skipped, .completed])
+            #expect(!UndoDisk.exists("\(root)/Trip.xmp") && UndoDisk.exists("\(root)/IMG_1.ARW"))
+            #expect(UndoDisk.exists("\(root)/Walk.xmp") && UndoDisk.exists("\(root)/Walk.ARW"))
+            #expect(try await t.undo().status == .completed)
+            #expect(
+                UndoDisk.names(root).filter { !$0.hasPrefix(".") } == [
+                    "IMG_1.ARW", "IMG_1.JPG", "IMG_1.xmp", "IMG_2.ARW", "IMG_2.JPG", "IMG_2.xmp",
+                ])
             await t.shutDown()
         }
     }

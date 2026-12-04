@@ -298,7 +298,9 @@ final class BatchRenameSheetModel {
                 case .renamed(let name):
                     sidecars.append(.init(sourcePath: sidecar.path, destinationName: name, isFolder: false))
                 case .copied(let name, _):
-                    copies.append(.init(sourcePath: sidecar.path, destinationName: name))
+                    copies.append(
+                        .init(
+                            sourcePath: sidecar.path, destinationName: name, picturePaths: [sheet.targets[index].path]))
                 case .held, .keeps, .withAnother:
                     break
                 }
