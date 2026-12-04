@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reading and editing files · File Trail Help</title>
+  <meta name="description" content="Code, Markdown, PDFs, Office files and media open right in the pane. Step through a folder, follow the selection in the other pane, and make a quick edit without leaving.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://mdemirhan.github.io/filetrailnative/reading.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Reading and editing files · File Trail Help">
+  <meta property="og:description" content="Code, Markdown, PDFs, Office files and media open right in the pane. Step through a folder, follow the selection in the other pane, and make a quick edit without leaving.">
+  <meta property="og:url" content="https://mdemirhan.github.io/filetrailnative/reading.html">
+  <meta property="og:image" content="https://mdemirhan.github.io/filetrailnative/img/two-panes.webp">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=0f90ae38a2">
+  <script src="site.js?v=0f90ae38a2" defer></script>
+</head>
+<body class="layout-guide">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"><span>File Trail <em>Help</em></span></a>
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a>
+        <form class="search" role="search" hidden>
+          <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+          <div class="search-results" id="search-results" role="listbox" hidden></div>
+        </form>
+        <a class="download" href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="content">
+    <div class="page-head">
+      <h1>Reading and editing files</h1>
+      <p class="lead">Code, Markdown, PDFs, Office files and media open right in the pane. Step through a folder, follow the selection in the other pane, and make a quick edit without leaving.</p>
+    </div>
+    <div class="page-body">
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li class="current"><a href="reading.html" aria-current="page">Reading Files</a><ul class="toc"><li><a href="#open-a-file-in-the-pane">Open a file in the pane</a></li><li><a href="#code-and-text">Code and text</a></li><li><a href="#follow">Follow the selection in the other pane</a></li><li><a href="#markdown">Markdown</a></li><li><a href="#pdfs-office-files-and-media">PDFs, Office files and media</a></li><li><a href="#everything-else">Everything else</a></li></ul></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li></ul></nav>
+      <article class="prose">
+        <h2 id="open-a-file-in-the-pane">Open a file in the pane</h2>
+<p>Select a file and press <kbd>Space</kbd>. It opens in the pane instead of the list, ready for the keyboard. <kbd>→</kbd> and <kbd>←</kbd> step to the next and previous file, of any kind, and <kbd>Esc</kbd> goes back to the folder with that file selected. Back and Forward include the files you opened.</p>
+<figure class="switcher"><div class="switcher-tabs" role="tablist" aria-label="Kinds of file"><button role="tab" type="button" id="switcher-3-tab-0" aria-controls="switcher-3-panel-0" aria-selected="true" tabindex="0">Code</button><button role="tab" type="button" id="switcher-3-tab-1" aria-controls="switcher-3-panel-1" aria-selected="false" tabindex="-1">Markdown</button><button role="tab" type="button" id="switcher-3-tab-2" aria-controls="switcher-3-panel-2" aria-selected="false" tabindex="-1">PDF</button></div><div class="switcher-panels"><div role="tabpanel" id="switcher-3-panel-0" aria-labelledby="switcher-3-tab-0"><button class="zoom" type="button" aria-label="Show larger"><img src="img/viewer.webp" alt="A components folder on the left with TripCard.jsx selected, and its code highlighted in the other pane" width="1000" height="628" loading="lazy" decoding="async"></button><p class="switcher-caption">Code highlighted for its language, here followed in the second pane.</p></div><div role="tabpanel" id="switcher-3-panel-1" aria-labelledby="switcher-3-tab-1" hidden><button class="zoom" type="button" aria-label="Show larger"><img src="img/markdown-pane.webp" alt="A project folder on the left with README.md selected, and the Markdown rendered in the right pane with headings, a list and a table" width="1000" height="628" loading="lazy" decoding="async"></button><p class="switcher-caption">Markdown rendered, its links working.</p></div><div role="tabpanel" id="switcher-3-panel-2" aria-labelledby="switcher-3-tab-2" hidden><button class="zoom" type="button" aria-label="Show larger"><img src="img/viewer-pdf.webp" alt="A PDF contact sheet open in the viewer, fitted to the pane's width" width="1000" height="659" loading="lazy" decoding="async"></button><p class="switcher-caption">A PDF, fitted to the width and ready to scroll, search and zoom.</p></div></div></figure>
+<aside class="note"><p><strong>Quick Look is still there</strong> on <kbd>⌘Y</kbd>. If you'd rather <kbd>Space</kbd> opened Quick Look, give it <kbd>Space</kbd> in Settings → Shortcuts.</p></aside>
+
+<h2 id="code-and-text">Code and text</h2>
+<ul>
+  <li><strong>Highlighted for nearly 80 languages and formats</strong>, including the scripts and styles inside HTML, Vue, Svelte and Markdown code blocks.</li>
+  <li><strong>Make a quick fix.</strong> Switch from Read to Edit in the viewer's bar, change what you need, and <kbd>⌘S</kbd> saves. File Trail asks before leaving a file with unsaved changes.</li>
+  <li><strong>The ⋯ menu</strong> has Find (<kbd>⌘F</kbd>), the language, a light or dark look with three themes each, the text size, line wrapping and line numbers.</li>
+  <li><strong>For bigger edits</strong>, <kbd>⌘E</kbd> opens the file in your own text editor, which you choose in Settings.</li>
+</ul>
+
+<h2 id="follow">Follow the selection in the other pane</h2>
+<p>Select a file and press <kbd>⌥⌘↓</kbd>. It opens in the other pane with <strong>Follow</strong> on: as you move through the list with the arrow keys, the other pane shows each file in turn, even while you edit one (it asks before leaving unsaved changes). A tab view keeps Follow, and so does a relaunch.</p>
+
+<h2 id="markdown">Markdown</h2>
+<ul>
+  <li>Links go to local files, folders and headings in the same document, or open web pages in your browser. Back returns to the document.</li>
+  <li>Images on your disk show in place. Images on the web are never fetched, for your privacy: their description shows instead.</li>
+  <li><kbd>Return</kbd> switches to editing at the line you're reading, and <kbd>Esc</kbd> back to the rendered page at the same place.</li>
+</ul>
+
+<h2 id="pdfs-office-files-and-media">PDFs, Office files and media</h2>
+<table class="wrap">
+  <thead><tr><th>Keys</th><th>What they do</th></tr></thead>
+  <tbody>
+    <tr><td><kbd>⌘F</kbd></td><td>Find, with every match highlighted, in text, PDFs, Word, Excel, OpenDocument, RTF and Markdown</td></tr>
+    <tr><td><kbd>⌥⌘G</kbd></td><td>Go to a page</td></tr>
+    <tr><td><kbd>⌘+</kbd> <kbd>⌘−</kbd> <kbd>⌘0</kbd> <kbd>⌘9</kbd></td><td>Zoom in, out, to 100%, and to fit, which stays as you step to the next file</td></tr>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>The previous and next slide of a presentation</td></tr>
+    <tr><td><kbd>Space</kbd></td><td>Play or pause a movie or a sound</td></tr>
+    <tr><td><kbd>⌥←</kbd> <kbd>⌥→</kbd></td><td>Pan a wide page, or seek five seconds in a movie</td></tr>
+  </tbody>
+</table>
+<p>Text can be selected and copied from PDFs, Word files and spreadsheets.</p>
+
+<h2 id="everything-else">Everything else</h2>
+<p>Apps, installers, disk images, archives, web links and aliases show a card with their icon, the details that matter (an app's version, a link's address, where an alias points) and one button: Open, Mount, Extract or Show Original. So stepping through a folder never skips a file. <kbd>⌘O</kbd> opens the file shown in its own app.</p>
+<ul>
+  <li><strong>Step through a few.</strong> Select some files and press <kbd>Space</kbd> to step through just those, “3 of 12 selected”.</li>
+  <li><strong>Choose what a double-click does.</strong> Settings → Files → Opening Files sets what a double-click and <kbd>Return</kbd> do, apart for the file views and the preview views: open, rename, or show in the viewer. <kbd>⌥</kbd>-double-click does the other one, once.</li>
+</ul>
+
+        <a class="next-page" href="renaming.html"><span>Next</span>Rename & Convert →</a>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p><img src="icon.svg" alt="" width="20" height="20"> File Trail is a native file and photo browser for macOS 26 and Apple Silicon. Free and open source under the MIT License.</p>
+      <ul>
+        <li><a href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a></li>
+        <li><a href="https://github.com/mdemirhan/filetrailnative">Source on GitHub</a></li>
+        <li><a href="https://github.com/mdemirhan/filetrailnative/issues">Report an issue</a></li>
+        <li><a href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/privacy.md">Privacy</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" aria-label="Screenshot">
+    <form method="dialog"><button class="lightbox-close" aria-label="Close">×</button></form>
+    <img alt="">
+    <p class="lightbox-caption"></p>
+  </dialog>
+</body>
+</html>

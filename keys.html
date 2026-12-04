@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keys and settings · File Trail Help</title>
+  <meta name="description" content="Run any command by name, give any command the keys you want, and make File Trail look and behave the way you work.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://mdemirhan.github.io/filetrailnative/keys.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Keys and settings · File Trail Help">
+  <meta property="og:description" content="Run any command by name, give any command the keys you want, and make File Trail look and behave the way you work.">
+  <meta property="og:url" content="https://mdemirhan.github.io/filetrailnative/keys.html">
+  <meta property="og:image" content="https://mdemirhan.github.io/filetrailnative/img/two-panes.webp">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=0f90ae38a2">
+  <script src="site.js?v=0f90ae38a2" defer></script>
+</head>
+<body class="layout-guide">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"><span>File Trail <em>Help</em></span></a>
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a>
+        <form class="search" role="search" hidden>
+          <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+          <div class="search-results" id="search-results" role="listbox" hidden></div>
+        </form>
+        <a class="download" href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="content">
+    <div class="page-head">
+      <h1>Keys and settings</h1>
+      <p class="lead">Run any command by name, give any command the keys you want, and make File Trail look and behave the way you work.</p>
+    </div>
+    <div class="page-body">
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li class="current"><a href="keys.html" aria-current="page">Keys & Settings</a><ul class="toc"><li><a href="#the-command-palette">The command palette</a></li><li><a href="#your-own-keys">Your own keys</a></li><li><a href="#everyday-keys">Everyday keys</a></li><li><a href="#look-and-feel">Look and feel</a></li><li><a href="#settings-worth-knowing">Settings worth knowing</a></li></ul></li><li><a href="features.html">All Features</a></li></ul></nav>
+      <article class="prose">
+        <h2 id="the-command-palette">The command palette</h2>
+<p>Press <kbd>⇧⌘P</kbd> and type part of a command's name. Every command is there, including those with no menu item, each with where it is in the menus, its keys, and a line on what it does. <kbd>Return</kbd> runs it.</p>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/command-palette.webp" alt="The command palette with pane typed, listing matching commands with their menu places, keys and a description of the selected one" width="1000" height="663" loading="lazy" decoding="async"></button><figcaption>Typing “pane” lists every command about panes, with its keys.</figcaption></figure>
+<ul>
+  <li><strong>Few letters are enough.</strong> “go doc” finds Go ▸ Documents. A command named just what you typed comes first, then the ones you ran lately.</li>
+  <li><strong>Commands that can't run now</strong> are dimmed and listed last, rather than hidden, so you can still find them.</li>
+</ul>
+
+<h2 id="your-own-keys">Your own keys</h2>
+<p>Settings → Shortcuts lists every command. Give any of them up to two keys of your own.</p>
+<figure class="shot shot-narrow"><button class="zoom" type="button" aria-label="Show larger"><img src="img/settings-shortcuts.webp" alt="The Shortcuts page of Settings, listing commands with two key places each and a search field" width="760" height="598" loading="lazy" decoding="async"></button><figcaption>Each command has two places for keys. ↺ puts back the ones it started with.</figcaption></figure>
+<ul>
+  <li><strong>Find a command</strong> by typing its name, or click the keyboard button and press keys to see which command has them, or that they're free.</li>
+  <li><strong>Nothing is taken by accident.</strong> Giving a key that another command has asks first.</li>
+  <li><strong>The viewer has keys of its own</strong> (Settings → Shortcuts → Viewer), such as <kbd>H</kbd> for the histogram, and so do the tag keys (→ Tags). See <a href="photos.html#culling">sorting a shoot with tag keys</a>.</li>
+  <li>Only the keys macOS itself relies on, such as <kbd>⌘C</kbd>, <kbd>⌘V</kbd>, <kbd>⌘Z</kbd> and <kbd>⌘Q</kbd>, can't be changed.</li>
+</ul>
+<aside class="tip"><p><strong>See all your keys at once</strong> in Help ▸ Keyboard Shortcuts, which shows the keys you gave too. It's in the app, so it works offline.</p></aside>
+
+<h2 id="everyday-keys">Everyday keys</h2>
+<table class="wrap">
+  <thead><tr><th>Keys</th><th>What they do</th></tr></thead>
+  <tbody>
+    <tr><td><kbd>⌘↑</kbd> <kbd>⌘↓</kbd></td><td>Up a folder, and open the selection</td></tr>
+    <tr><td><kbd>⌘[</kbd> <kbd>⌘]</kbd></td><td>Back and Forward</td></tr>
+    <tr><td><kbd>Tab</kbd></td><td>Move between the folder tree and the panes</td></tr>
+    <tr><td><kbd>⌃D</kbd> <kbd>⌃U</kbd></td><td>Half a page down and up</td></tr>
+    <tr><td><kbd>⌘A</kbd> <kbd>⌥⌘A</kbd></td><td>Select all, and deselect all. Edit ▸ Invert Selection selects the rest: pick the few to leave out, then invert</td></tr>
+    <tr><td><kbd>⇧⌘.</kbd></td><td>Show or hide hidden files</td></tr>
+    <tr><td><kbd>⌘R</kbd></td><td>Read the folder again</td></tr>
+    <tr><td><kbd>⌥⌘C</kbd></td><td>Copy the selection's paths</td></tr>
+    <tr><td><kbd>⌥⌘T</kbd></td><td>Open the folder in your terminal</td></tr>
+    <tr><td><kbd>⌃⌘T</kbd></td><td>Add the folder to Favorites</td></tr>
+  </tbody>
+</table>
+
+<h2 id="look-and-feel">Look and feel</h2>
+<ul>
+  <li><strong>Light, Dark and accent color</strong> (Settings → General): follow macOS or keep File Trail light or dark, with your system's accent color or a color of your own.</li>
+  <li><strong>The toolbar:</strong> right-click it, or choose View ▸ Customize Toolbar…, to drag buttons in, out and around, as in Finder.</li>
+  <li><strong>Text and icon size:</strong> File Trail's own sizes, or Finder's.</li>
+  <li><strong>Favorites</strong> are reordered by dragging, and each can have an icon of your choice: right-click ▸ <em>Change Icon…</em> and type a word for it.</li>
+</ul>
+
+<h2 id="settings-worth-knowing">Settings worth knowing</h2>
+<table class="wrap">
+  <thead><tr><th>Where</th><th>What you can choose</th></tr></thead>
+  <tbody>
+    <tr><td>General</td><td>The look, reopening your windows when File Trail starts, and using more memory and disk for speed with big folders of pictures</td></tr>
+    <tr><td>Previews</td><td>Which kinds of file show a preview instead of an icon, and the format badge on pictures</td></tr>
+    <tr><td>Files</td><td>What a double-click and <kbd>Return</kbd> do, your text editor and terminal, the apps listed first in Open With, and whether disk images and archives open in a tab or a window</td></tr>
+    <tr><td>Shortcuts</td><td>Every command's keys, the viewer's, and the tag keys</td></tr>
+  </tbody>
+</table>
+
+        
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p><img src="icon.svg" alt="" width="20" height="20"> File Trail is a native file and photo browser for macOS 26 and Apple Silicon. Free and open source under the MIT License.</p>
+      <ul>
+        <li><a href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a></li>
+        <li><a href="https://github.com/mdemirhan/filetrailnative">Source on GitHub</a></li>
+        <li><a href="https://github.com/mdemirhan/filetrailnative/issues">Report an issue</a></li>
+        <li><a href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/privacy.md">Privacy</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" aria-label="Screenshot">
+    <form method="dialog"><button class="lightbox-close" aria-label="Close">×</button></form>
+    <img alt="">
+    <p class="lightbox-caption"></p>
+  </dialog>
+</body>
+</html>

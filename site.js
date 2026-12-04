@@ -151,3 +151,109 @@ for (const clip of document.querySelectorAll(".clip")) {
   } else visible = true;
   setPlaying(playing);
 }
+
+// On a narrow screen, the sidebar shows the page's own sections; its button lists every guide.
+for (const sidebar of document.querySelectorAll(".sidebar")) {
+  const toggle = sidebar.querySelector(".sidebar-toggle");
+  toggle?.addEventListener("click", () => {
+    const open = sidebar.classList.toggle("open");
+    toggle.setAttribute("aria-expanded", String(open));
+  });
+}
+
+// Search: the index is read the first time the field is used, and every word typed has to be in a section for it to
+// be listed, its heading counting most. Nothing typed leaves this page.
+(() => {
+  const form = document.querySelector(".search");
+  if (!form) return;
+  form.hidden = false;
+  const input = form.querySelector("input");
+  const list = form.querySelector(".search-results");
+  let index = null;
+  let selected = -1;
+  const fold = (text) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const load = async () => {
+    if (index) return index;
+    const response = await fetch("search.json");
+    index = (await response.json()).map((entry) => ({
+      ...entry,
+      foldedSection: fold(entry.section),
+      foldedPage: fold(entry.page),
+      foldedText: fold(entry.text),
+    }));
+    return index;
+  };
+  const snippet = (entry, words) => {
+    const at = Math.max(0, entry.foldedText.indexOf(words[0]));
+    const start = Math.max(0, at - 50);
+    let text = escape((start > 0 ? "…" : "") + entry.text.slice(start, start + 150) + (start + 150 < entry.text.length ? "…" : ""));
+    for (const word of words) {
+      if (word.length < 2) continue;
+      text = text.replace(new RegExp(`(${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi"), "<mark>$1</mark>");
+    }
+    return text;
+  };
+  const close = () => {
+    list.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    selected = -1;
+  };
+  const show = async () => {
+    const words = fold(input.value).split(/\s+/).filter(Boolean);
+    if (!words.length || input.value.trim().length < 2) return close();
+    const entries = await load();
+    const found = entries
+      .map((entry) => {
+        let score = 0;
+        for (const word of words) {
+          const inSection = entry.foldedSection.includes(word);
+          const inPage = entry.foldedPage.includes(word);
+          const inText = entry.foldedText.includes(word);
+          if (!inSection && !inPage && !inText) return null;
+          score += (inSection ? 6 : 0) + (inPage ? 2 : 0) + (inText ? 1 : 0);
+        }
+        return { entry, score };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 8);
+    selected = -1;
+    list.innerHTML = found.length
+      ? found
+          .map(
+            ({ entry }) =>
+              `<a role="option" href="${entry.href}"><span>${escape(entry.page)}</span><strong>${escape(entry.section)}</strong><p>${snippet(entry, words)}</p></a>`,
+          )
+          .join("")
+      : `<div class="search-empty">Nothing found for “${escape(input.value.trim())}”.</div>`;
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+  };
+  input.addEventListener("input", show);
+  input.addEventListener("focus", () => {
+    load();
+    if (input.value.trim().length >= 2) show();
+  });
+  input.addEventListener("keydown", (event) => {
+    const options = [...list.querySelectorAll('[role="option"]')];
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (!options.length) return;
+      event.preventDefault();
+      selected = (selected + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+      options.forEach((option, i) => option.setAttribute("aria-selected", String(i === selected)));
+      options[selected].scrollIntoView({ block: "nearest" });
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const option = options[Math.max(0, selected)];
+      if (option) window.location.href = option.href;
+    } else if (event.key === "Escape") {
+      input.value = "";
+      close();
+    }
+  });
+  form.addEventListener("submit", (event) => event.preventDefault());
+  document.addEventListener("click", (event) => {
+    if (!form.contains(event.target)) close();
+  });
+})();

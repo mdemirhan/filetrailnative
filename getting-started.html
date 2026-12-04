@@ -13,8 +13,8 @@
   <meta property="og:url" content="https://mdemirhan.github.io/filetrailnative/getting-started.html">
   <meta property="og:image" content="https://mdemirhan.github.io/filetrailnative/img/two-panes.webp">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=7401f1461b">
-  <script src="site.js?v=7401f1461b" defer></script>
+  <link rel="stylesheet" href="style.css?v=0f90ae38a2">
+  <script src="site.js?v=0f90ae38a2" defer></script>
 </head>
 <body class="layout-guide">
   <a class="skip" href="#content">Skip to content</a>
@@ -24,9 +24,12 @@
       <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
-      <nav class="site-nav" id="site-nav" aria-label="Guides">
-        <a href="./">Home</a><a href="getting-started.html" aria-current="page">Getting Started</a><a href="finding-files.html">Finding Files</a><a href="copy-and-move.html">Copying & Moving</a><a href="views.html">Views</a><a href="photos.html">Photos</a>
-        <a href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/features.md" class="external">All features</a>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a>
+        <form class="search" role="search" hidden>
+          <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+          <div class="search-results" id="search-results" role="listbox" hidden></div>
+        </form>
         <a class="download" href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a>
       </nav>
     </div>
@@ -38,7 +41,7 @@
       <p class="lead">Install File Trail, learn your way around its window, and pick up the few keys that make it fast.</p>
     </div>
     <div class="page-body">
-      <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#install-file-trail">Install File Trail</a></li><li><a href="#the-window-at-a-glance">The window at a glance</a></li><li><a href="#your-first-five-minutes">Your first five minutes</a></li><li><a href="#the-keys-worth-learning-first">The keys worth learning first</a></li><li><a href="#coming-from-finder">Coming from Finder</a></li><li><a href="#make-it-yours">Make it yours</a></li></ul></nav>
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li class="current"><a href="getting-started.html" aria-current="page">Getting Started</a><ul class="toc"><li><a href="#install-file-trail">Install File Trail</a></li><li><a href="#the-window-at-a-glance">The window at a glance</a></li><li><a href="#your-first-five-minutes">Your first five minutes</a></li><li><a href="#the-keys-worth-learning-first">The keys worth learning first</a></li><li><a href="#coming-from-finder">Coming from Finder</a></li><li><a href="#make-it-yours">Make it yours</a></li></ul></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li></ul></nav>
       <article class="prose">
         <h2 id="install-file-trail">Install File Trail</h2>
 <ol class="steps">
@@ -99,6 +102,7 @@
 </table>
 
 <h2 id="make-it-yours">Make it yours</h2>
+<p>A few places to start; <a href="keys.html">Keys and settings</a> has the rest.</p>
 <ul>
   <li><strong>Light, Dark and accent color.</strong> Follow macOS, or keep File Trail light or dark, with your system accent color or one of your own. Settings → General.</li>
   <li><strong>The toolbar.</strong> Right-click the toolbar, or choose View ▸ Customize Toolbar, to add, remove and reorder buttons as in Finder.</li>

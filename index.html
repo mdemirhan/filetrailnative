@@ -13,8 +13,8 @@
   <meta property="og:url" content="https://mdemirhan.github.io/filetrailnative/">
   <meta property="og:image" content="https://mdemirhan.github.io/filetrailnative/img/two-panes.webp">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=7401f1461b">
-  <script src="site.js?v=7401f1461b" defer></script>
+  <link rel="stylesheet" href="style.css?v=0f90ae38a2">
+  <script src="site.js?v=0f90ae38a2" defer></script>
 </head>
 <body class="layout-home">
   <a class="skip" href="#content">Skip to content</a>
@@ -24,9 +24,12 @@
       <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
-      <nav class="site-nav" id="site-nav" aria-label="Guides">
-        <a href="./" aria-current="page">Home</a><a href="getting-started.html">Getting Started</a><a href="finding-files.html">Finding Files</a><a href="copy-and-move.html">Copying & Moving</a><a href="views.html">Views</a><a href="photos.html">Photos</a>
-        <a href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/features.md" class="external">All features</a>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <a href="./#guides">Guides</a><a href="features.html">All Features</a>
+        <form class="search" role="search" hidden>
+          <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+          <div class="search-results" id="search-results" role="listbox" hidden></div>
+        </form>
         <a class="download" href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a>
       </nav>
     </div>
@@ -79,14 +82,14 @@
 </div>
 
 <h2 class="section-title" id="capabilities">What File Trail can do</h2>
-<p class="section-lead">A tour of the main capabilities. More guides are on the way; until then, each tile links to its part of the complete feature reference.</p>
+<p class="section-lead">A tour of the main capabilities, each with a guide of its own. <a href="features.html">All features</a> lists everything, area by area.</p>
 
 <div class="tiles">
-  <a class="tile" href="getting-started.html#two-panes">
+  <a class="tile" href="tabs.html">
     <div class="tile-icon">◫</div>
     <h3 id="two-panes-and-a-real-folder-tree">Two panes and a real folder tree</h3>
-    <p>Split any tab with <kbd>⌘\</kbd> and work in two folders at once. Expand folders in the tree without leaving where you are.</p>
-    <span class="more">Getting started →</span>
+    <p>Split any tab with <kbd>⌘\</kbd> and work in two folders at once. Save layouts and bring them back with a key.</p>
+    <span class="more">Tabs, panes and windows →</span>
   </a>
   <a class="tile" href="finding-files.html#search">
     <div class="tile-icon">🔍</div>
@@ -112,11 +115,11 @@
     <p>Press <kbd>Space</kbd> on a photo. Check focus, exposure and the histogram, compare two shots, and tag picks with one key.</p>
     <span class="more">Viewing and culling photos →</span>
   </a>
-  <a class="tile" href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/features.md#code-markdown-pdfs-and-documents">
+  <a class="tile" href="reading.html">
     <div class="tile-icon">📄</div>
     <h3 id="read-and-edit-in-place">Read and edit in place</h3>
     <p>Highlighted code in nearly 80 languages, rendered Markdown, PDFs and Office files, right in the pane.</p>
-    <span class="more external">Feature reference</span>
+    <span class="more">Reading and editing files →</span>
   </a>
   <a class="tile" href="views.html#a-view-for-each-folder">
     <div class="tile-icon">🗂️</div>
@@ -124,11 +127,23 @@
     <p>Give a folder its own view, sort and grouping with <kbd>⌘J</kbd>, and save whole tabs and windows as layouts.</p>
     <span class="more">Views and photos →</span>
   </a>
-  <a class="tile" href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/features.md#renaming">
+  <a class="tile" href="renaming.html">
     <div class="tile-icon">✏️</div>
     <h3 id="batch-rename-and-convert">Batch rename and convert</h3>
     <p>Rename a shoot with counters or the date taken, and convert images to JPEG, HEIC, PNG, TIFF or AVIF.</p>
-    <span class="more external">Feature reference</span>
+    <span class="more">Renaming, converting and archives →</span>
+  </a>
+  <a class="tile" href="sizes.html">
+    <div class="tile-icon">📊</div>
+    <h3 id="folder-sizes-and-full-info">Folder sizes and full info</h3>
+    <p>Measure a folder and everything in it in one pass, and read every detail of a file in the Info panel.</p>
+    <span class="more">Sizes and information →</span>
+  </a>
+  <a class="tile" href="keys.html">
+    <div class="tile-icon">⌨️</div>
+    <h3 id="your-keys-your-way">Your keys, your way</h3>
+    <p>Run any command by name with <kbd>⇧⌘P</kbd>, and give any command up to two keys of your own.</p>
+    <span class="more">Keys and settings →</span>
   </a>
 </div>
 

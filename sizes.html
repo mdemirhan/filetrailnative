@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sizes and information · File Trail Help</title>
+  <meta name="description" content="Measure a folder and every folder inside it in one pass, see where the space went, and read everything a file can tell you in the Info panel.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://mdemirhan.github.io/filetrailnative/sizes.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sizes and information · File Trail Help">
+  <meta property="og:description" content="Measure a folder and every folder inside it in one pass, see where the space went, and read everything a file can tell you in the Info panel.">
+  <meta property="og:url" content="https://mdemirhan.github.io/filetrailnative/sizes.html">
+  <meta property="og:image" content="https://mdemirhan.github.io/filetrailnative/img/two-panes.webp">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=0f90ae38a2">
+  <script src="site.js?v=0f90ae38a2" defer></script>
+</head>
+<body class="layout-guide">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"><span>File Trail <em>Help</em></span></a>
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a>
+        <form class="search" role="search" hidden>
+          <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+          <div class="search-results" id="search-results" role="listbox" hidden></div>
+        </form>
+        <a class="download" href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="content">
+    <div class="page-head">
+      <h1>Sizes and information</h1>
+      <p class="lead">Measure a folder and every folder inside it in one pass, see where the space went, and read everything a file can tell you in the Info panel.</p>
+    </div>
+    <div class="page-body">
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li class="current"><a href="sizes.html" aria-current="page">Sizes & Info</a><ul class="toc"><li><a href="#folder-sizes">Folder sizes</a></li><li><a href="#the-info-panel">The Info panel</a></li><li><a href="#permissions-locked-and-hidden">Permissions, locked and hidden</a></li></ul></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li></ul></nav>
+      <article class="prose">
+        <h2 id="folder-sizes">Folder sizes</h2>
+<p>File Trail never measures folders behind your back, so large folders open at once. When you want to know, ask: File ▸ Calculate Size, or <em>Calculate size</em> in the status bar, measures the folder and every folder inside it in a single pass.</p>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/folder-sizes.webp" alt="A project folder in List view sorted by size, each row with a bar for its share of the size, and the Info panel open on the right" width="1000" height="589" loading="lazy" decoding="async"></button><figcaption>Sorted by Size, each row draws a bar for its share, so the heavy folders stand out.</figcaption></figure>
+<ul>
+  <li><strong>Sort by Size</strong> in List view, and each row draws a bar for its share.</li>
+  <li><strong>Measured sizes are kept</strong> and shown in every window. A refresh button beside a size measures it again, the old size staying until the new one is ready.</li>
+  <li><strong>With the Info panel open</strong>, a folder you select inside your home folder is measured by itself. Settings can turn that off.</li>
+  <li><strong>Honest numbers.</strong> A folder you can't read counts as empty, as in Finder, and one that changes while it's measured is left out rather than guessed. A folder changed by another app waits for you to measure it again.</li>
+  <li><strong>Free space:</strong> the status bar shows what's left on a disk at its top folder, or in every folder if you turn that on in Settings.</li>
+</ul>
+<aside class="tip"><p><strong>Watch what's running.</strong> A ring at the end of the toolbar's title fills while files are copied, moved, deleted or measured. Click it to see every task, and stop any of them.</p></aside>
+
+<h2 id="the-info-panel">The Info panel</h2>
+<p><kbd>⌘I</kbd> shows the Info panel beside the files, or in a window of its own that follows the window in front. Its sections fold away, and stay folded.</p>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/dark-mode.webp" alt="Photos in Preview Rows in Dark Mode with the Info panel open, showing the selected photo's camera, lens, exposure, focal length and date taken" width="1000" height="690" loading="lazy" decoding="async"></button><figcaption>A photo's camera, lens, exposure and date taken, in Dark Mode.</figcaption></figure>
+<table class="wrap">
+  <thead><tr><th>For</th><th>It shows</th></tr></thead>
+  <tbody>
+    <tr><td>Every item</td><td>Kind, the exact size in bytes and on disk, where it is (with a button that copies the path), tags, dates, permissions, and the site it was downloaded from</td></tr>
+    <tr><td>Photos</td><td>Dimensions, color profile, camera, lens, focal length and its 35 mm equivalent, exposure, metering, white balance, flash, place, and stars, labels and keywords from Lightroom and others. <em>All Metadata…</em> lists every EXIF, TIFF, GPS and IPTC field, with a filter</td></tr>
+    <tr><td>Other files</td><td>A movie's length, a PDF's pages, an app's version and who signed it, a disk image's format and size without mounting it, and where an alias or link points</td></tr>
+    <tr><td>Several items</td><td>A summary, one line per section</td></tr>
+  </tbody>
+</table>
+<p>Every value fits on one line and shows in full under the pointer. Right-click any of them and choose Copy to copy it whole, an exact byte count or a full download address.</p>
+
+<h2 id="permissions-locked-and-hidden">Permissions, locked and hidden</h2>
+<p>Click <em>Edit…</em> beside Sharing &amp; Permissions in the Info panel to change who can read and write, the numeric mode, and whether items are Locked or Hidden, for one item or many at once. Changes apply as you make them, and <kbd>⌘Z</kbd> undoes them in one step.</p>
+
+        <a class="next-page" href="keys.html"><span>Next</span>Keys & Settings →</a>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p><img src="icon.svg" alt="" width="20" height="20"> File Trail is a native file and photo browser for macOS 26 and Apple Silicon. Free and open source under the MIT License.</p>
+      <ul>
+        <li><a href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a></li>
+        <li><a href="https://github.com/mdemirhan/filetrailnative">Source on GitHub</a></li>
+        <li><a href="https://github.com/mdemirhan/filetrailnative/issues">Report an issue</a></li>
+        <li><a href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/privacy.md">Privacy</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" aria-label="Screenshot">
+    <form method="dialog"><button class="lightbox-close" aria-label="Close">×</button></form>
+    <img alt="">
+    <p class="lightbox-caption"></p>
+  </dialog>
+</body>
+</html>
