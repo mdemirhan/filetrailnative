@@ -78,25 +78,81 @@ struct FolderSizeCellTests {
     }
 
     // The stop ring: a ring that turns about a ✕ that stands still, the size of the refresh button it replaces, which
-    // never takes the keyboard; with Reduce Motion on it stands still.
+    // never takes the keyboard. It turns only while it shows: hidden, in a hidden row, or out of its window it stands
+    // still and forgets the pointer over it. With Reduce Motion on it stands still, and follows the setting as macOS
+    // says it changes.
     @Test func theStopRingTurnsAndStops() throws {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.borderless], backing: .buffered,
             defer: true)
         window.isReleasedWhenClosed = false
         let host = try #require(window.contentView)
+        let row = NSView(frame: NSRect(x: 0, y: 0, width: 100, height: 40))
+        host.addSubview(row)
         let ring = SizeStopRing(diameter: 13, identifier: "test.ring")
         var stopped = 0
         ring.onClick = { stopped += 1 }
+        ring.reducesMotion = { false }
         ring.frame = NSRect(x: 10, y: 10, width: 14, height: 14)
-        host.addSubview(ring)
+        row.addSubview(ring)
         #expect(ring.isTurning && !ring.acceptsFirstResponder)
         #expect(ring.accessibilityPerformPress() && stopped == 1)
+
+        // Hidden under the pointer, then shown again: still while hidden, without the hover it had.
+        let entered = try #require(
+            NSEvent.enterExitEvent(
+                with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                eventNumber: 0, trackingNumber: 0, userData: nil))
+        ring.mouseEntered(with: entered)
+        #expect(ring.showsHover)
+        ring.isHidden = true
+        #expect(!ring.isTurning && !ring.showsHover)
+        ring.isHidden = false
+        #expect(ring.isTurning)
+        // Its row hidden, and shown again.
+        row.isHidden = true
+        #expect(!ring.isTurning)
+        row.isHidden = false
+        #expect(ring.isTurning)
+        // Out of its window, and back.
+        ring.removeFromSuperview()
+        #expect(!ring.isTurning)
+        row.addSubview(ring)
+        #expect(ring.isTurning)
+
+        // Reduce Motion turned on while it shows, as macOS says it: it stops; turned off, it turns again.
+        var reduces = true
+        ring.reducesMotion = { reduces }
+        #expect(!ring.isTurning)
+        reduces = false
+        NSWorkspace.shared.notificationCenter.post(
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        #expect(ring.isTurning)
+        reduces = true
+        NSWorkspace.shared.notificationCenter.post(
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        #expect(!ring.isTurning)
+
         let still = SizeStopRing(diameter: 13, identifier: "test.still")
         still.reducesMotion = { true }
         host.addSubview(still)
         #expect(!still.isTurning)
         window.close()
+    }
+
+    // The refresh button, hidden under the pointer, shows again without the hover it had.
+    @Test func aButtonHiddenUnderThePointerForgetsIt() throws {
+        let button = InfoIconButton(
+            glyph: .refresh, iconSize: 11, cornerRadius: 0, identifier: "test.refresh", label: "Recalculate")
+        let entered = try #require(
+            NSEvent.enterExitEvent(
+                with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                eventNumber: 0, trackingNumber: 0, userData: nil))
+        button.mouseEntered(with: entered)
+        #expect(button.showsHover)
+        button.isHidden = true
+        button.isHidden = false
+        #expect(!button.showsHover)
     }
 
     // A spinner turns in place: about its own center, wherever it is put and however often, and never by the view's

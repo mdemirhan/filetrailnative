@@ -137,6 +137,26 @@ final class InfoIconButton: NSView {
         isHovered = false
     }
 
+    /// Hidden, or its row hidden, under the pointer: no exit comes, so it forgets the pointer, and shows again
+    /// without the hover it had.
+    override func viewDidHide() {
+        super.viewDidHide()
+        letGoOfThePointer()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { letGoOfThePointer() }
+    }
+
+    private func letGoOfThePointer() {
+        isHovered = false
+        pressed = false
+    }
+
+    /// Hovered: a test seam.
+    var showsHover: Bool { isHovered }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) { pressed = isEnabled }
 

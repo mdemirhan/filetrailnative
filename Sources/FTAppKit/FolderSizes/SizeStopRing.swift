@@ -17,8 +17,11 @@ final class SizeStopRing: NSView {
     }
     /// The ring's width and height, inside the view's bounds.
     var diameter: Double { didSet { needsLayout = true } }
-    /// Whether macOS asks for less motion (tests put their own).
-    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    /// Whether macOS asks for less motion (tests put their own), asked again each time it says the setting changed.
+    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion } {
+        didSet { syncSpin() }
+    }
+    private var displayOptions: NSObjectProtocol?
 
     private let ring = CALayer()
     private let track = CAShapeLayer()
@@ -50,15 +53,26 @@ final class SizeStopRing: NSView {
         setAccessibilityIdentifier(identifier)
         syncWaiting()
         applyColors()
+        // Reduce Motion turned on or off while it shows: the ring stops or turns.
+        displayOptions = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncSpin() }
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    isolated deinit {
+        if let displayOptions { NSWorkspace.shared.notificationCenter.removeObserver(displayOptions) }
+    }
+
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { false }
 
-    /// Whether the ring turns: a test seam.
+    /// Whether the ring turns, and whether it shows the pointer over it: test seams.
     var isTurning: Bool { ring.animation(forKey: "spin") != nil }
+    var showsHover: Bool { isHovered }
 
     private func syncWaiting() {
         alphaValue = isWaiting ? 0.45 : 1
@@ -106,8 +120,32 @@ final class SizeStopRing: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        ring.removeAnimation(forKey: "spin")
-        guard window != nil, !reducesMotion() else { return }
+        if window == nil { letGoOfThePointer() }
+        syncSpin()
+    }
+
+    /// Hidden, or its pane or row hidden: it stops turning, and forgets the pointer, which can leave it unseen.
+    override func viewDidHide() {
+        super.viewDidHide()
+        letGoOfThePointer()
+        syncSpin()
+    }
+
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        syncSpin()
+    }
+
+    private func letGoOfThePointer() {
+        isHovered = false
+        pressed = false
+    }
+
+    /// The ring turns only while it shows in a window and Reduce Motion is off: a hidden one costs nothing.
+    private func syncSpin() {
+        let turns = window != nil && !isHiddenOrHasHiddenAncestor && !reducesMotion()
+        guard turns != isTurning else { return }
+        guard turns else { return ring.removeAnimation(forKey: "spin") }
         let spin = CABasicAnimation(keyPath: "transform.rotation.z")
         spin.fromValue = 0
         spin.toValue = -2 * Double.pi
