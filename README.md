@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/mdemirhan/filetrailnative/releases/latest"><strong>Download for Mac</strong></a>
+  &nbsp;·&nbsp; <a href="https://mdemirhan.github.io/filetrailnative/"><strong>User Guide</strong></a>
   &nbsp;·&nbsp; macOS 26 Tahoe or later &nbsp;·&nbsp; Apple Silicon
   &nbsp;·&nbsp; <a href="docs/features.md">All features</a>
   &nbsp;·&nbsp; <a href="#faq">FAQ</a>
@@ -23,7 +24,7 @@
 | **True cut & gather clipboard** — `⌘X` / `⌘V` moves files, `⌃⌘C` / `⌃⌘X` gathers items from many folders, and `⇧⌘V` pastes screenshots or text straight to disk. | **Batch rename & image conversion** — rename shoots with regex or Date Taken presets, and convert to JPEG, HEIC, PNG, TIFF, or AVIF without extra apps. |
 | **Per-folder, tab & window views** — save Folder Views (`⌘J`) with subfolder inheritance (no `.DS_Store` files written to disk), plus reusable Tab (`⌥⌘1`–`5`) and Window layouts. | **Set your Photos tree once** — save Preview Grid + Date Taken on your root photos folder and every shoot subfolder inherits it automatically, while other folders stay in List view. |
 
-If you know Finder, you already know File Trail: the familiar shortcuts, Quick Look, tabs, drag and drop, Finder tags, and sidebar Locations work the way you expect.
+If you know Finder, you already know File Trail: the familiar shortcuts, Quick Look, tabs, drag and drop, Finder tags, and sidebar Locations work the way you expect. **[The User Guide](https://mdemirhan.github.io/filetrailnative/)** shows the rest, with screenshots you can click through and short clips of each feature at work.
 
 ## At a glance
 
