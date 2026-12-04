@@ -355,7 +355,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **Light, Dark, and Accent Color**: follow macOS or lock Light or Dark mode, using Finder's native Dark Mode palette and either your System Settings accent or a custom color.
 - **Customizable toolbar**: choose View ▸ Customize Toolbar (or right-click the toolbar) to drag controls in, reorder them, or remove them just as in Finder.
 - **Middle-truncating menus**: long names in menus truncate in the middle so menus stay compact and readable.
-- **Everyday preferences**: choose your preferred text editor and terminal app, prioritize apps in Open With, configure double-click and Return behavior separately for file views and preview views (open, rename, or open in viewer), choose whether mounted disk images and extracted archives open in a new tab or window, toggle session restore, and pick File Trail's or Finder's text and icon scale.
+- **Everyday preferences**: choose your preferred text editor and terminal app, prioritize apps in Open With, configure double-click and Return behavior separately for file views and preview views (open, rename, or open in viewer), choose whether mounted disk images and extracted archives open in a new tab or window, and toggle session restore.
 
 ## With the rest of the Mac
 
