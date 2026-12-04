@@ -64,6 +64,47 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pictures(tab) == ["c.jpg"] })
         }
 
+        // A folder of more pictures than the facts kept for the app hold, and more than they grow to: the filter is
+        // settled once every rating is read, by what was read, and nothing is read again and again.
+        @Test func aFolderPastTheFactsKeptIsFilteredOnce() async throws {
+            let cache = PreviewFactsCache.shared
+            let (capacity, largest) = (cache.capacity, PreviewFactsCache.largestCapacity)
+            cache.removeAll()
+            cache.limit(to: 2, largest: 2)
+            defer { cache.limit(to: capacity, largest: largest) }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open(try shoot(harness))
+            tab.perform(.toggleFilterBar)
+            tab.content.toggleFilterValue(FilterValue.rating(atLeast: 2).id, in: .rating)
+            #expect(await waitUntil { pictures(tab) == ["a.jpg", "b.jpg"] && !tab.content.readingRatings })
+            #expect(cache.capacity == 2)
+            // Nothing more is read: the list stays as it is.
+            await settle()
+            #expect(pictures(tab) == ["a.jpg", "b.jpg"] && !tab.content.readingRatings)
+            let rows = Dictionary(
+                uniqueKeysWithValues: tab.content.filterMenuRows(.rating).map { ($0.value.title, $0.count) })
+            #expect(rows["Unrated"] == 1 && rows["Rejected"] == 1)
+        }
+
+        // A name typed narrows the pictures whose ratings are read: the menu's counts show once those are, though the
+        // pictures the name hides were never read.
+        @Test func theCountsShowForThePicturesATypedNameShows() async throws {
+            PreviewFactsCache.shared.removeAll()
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open(try shoot(harness))
+            tab.perform(.toggleFilterBar)
+            tab.content.setFilter("a")
+            #expect(await waitUntil { pictures(tab) == ["a.jpg"] }, "\(pictures(tab))")
+            tab.content.toggleFilterValue(FilterValue.rating(atLeast: 2).id, in: .rating)
+            #expect(await waitUntil { pictures(tab) == ["a.jpg"] && !tab.content.readingRatings })
+            #expect(
+                await waitUntil {
+                    tab.content.filterMenuRows(.rating).allSatisfy(\.countKnown)
+                })
+        }
+
         // A rating another app changes while the filter is chosen shows or hides that picture alone.
         @Test func aRatingChangedElsewhereShowsOrHidesItsPicture() async throws {
             let harness = try ExplorerHarness.windowless()

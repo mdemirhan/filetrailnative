@@ -639,7 +639,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             typedNameEnded()
             startDetailsOver()
             forgetDatesTakenWanted()
-            if !ratingsWaiting.isEmpty { forgetRatingsWaiting() }
+            if !ratingsWaiting.isEmpty || !ratingsKept.isEmpty { forgetRatingsWaiting() }
             hiddenItemCount = 0
         } else {
             // The items that changed have their details read again, and those being read are read once more after.
@@ -749,7 +749,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func showError(folder path: String, error: FolderReadError) {
         let sameFolder = DiskPath(path) == DiskPath(folderPath)
         ListedXMPSidecars.left(by: ObjectIdentifier(self))
-        if !ratingsWaiting.isEmpty { forgetRatingsWaiting() }
+        if !ratingsWaiting.isEmpty || !ratingsKept.isEmpty { forgetRatingsWaiting() }
         if searchDisplay != nil, var kept = keptFolder, sameFolder {
             kept.listedWhole = []
             kept.sidecars = .none
@@ -1113,9 +1113,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             group, items: all.map { filterFacts($0, groups: groups, dates: dates) },
             counted: typed.map { matcher in all.map { matcher.matches($0.name, cache: foldedNames) } },
             titles: chosenTitles, cache: foldedNames, listing: group == .rating ? FilterValue.ratingChoices : [])
-        // The Rating menu's choices are there before the ratings are read, which they are only once one is chosen:
-        // until then its counts aren't every picture's, and none is shown.
-        if group == .rating, all.contains(where: ratingUnknown) {
+        // The Rating menu's choices are there before the ratings are read, which they are only once one is chosen,
+        // and then of the items the typed name shows: until those are read its counts aren't every picture's, and none
+        // is shown. One the typed name hides isn't waited for.
+        let counted = typed.map { matcher in all.filter { matcher.matches($0.name, cache: foldedNames) } } ?? all
+        if group == .rating, counted.contains(where: ratingUnknown) {
             rows = rows.map { row in
                 var row = row
                 row.countKnown = false
@@ -1562,7 +1564,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // The ratings are read only while a rating is chosen, of a folder: taken off, hidden, or search results shown,
         // what is left to read stops.
         let ratingChosen = paneFilters.isFiltering && !paneFilters.chosenIDs(.rating).isEmpty && searchDisplay == nil
-        if !ratingChosen, !ratingsWaiting.isEmpty { forgetRatingsWaiting() }
+        if !ratingChosen, !ratingsWaiting.isEmpty || !ratingsKept.isEmpty { forgetRatingsWaiting() }
         guard paneFilters.isFiltering else { return }
         var filters = paneFilters
         if !filters.chosenIDs(.rating).isEmpty, searchDisplay == nil {
@@ -1583,8 +1585,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// Whether the Rating filter waits for pictures whose ratings were never read.
     private(set) var readingRatings = false
-    /// The pictures whose ratings are being read for the Rating filter.
-    private var ratingsWaiting = Set<DiskPath>()
+    /// The pictures whose ratings are being read for the Rating filter, by the stamp they are read for.
+    private var ratingsWaiting: [DiskPath: PreviewFactsCache.Stamp] = [:]
+    /// The ratings the Rating filter read of the folder's pictures, by the stamp they were read for, kept while a
+    /// rating is chosen: a folder of more pictures than the facts kept for the app hold (`PreviewFactsCache`), or those
+    /// facts halved as macOS is short of memory, is filtered by what was read, and a picture is read again only once it
+    /// changed, never over and over.
+    private var ratingsKept: [DiskPath: (stamp: PreviewFactsCache.Stamp, rating: XMPRating?)] = [:]
     private lazy var ratingsReading: PreviewFactsReading = {
         let reading = PreviewFactsReading(disk: PreviewThumbnails.factsDisk)
         reading.onRead = { [weak self] read in self?.ratingsRead(read) }
@@ -1602,6 +1609,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let key = DiskPath(entry.path)
         let cache = PreviewFactsCache.shared
         return cache.facts(of: key, factsStamp(of: entry, key: key)) == nil && cache.lastFacts(of: key) == nil
+            && ratingsKept[key] == nil
     }
 
     private func ratingValues(of entry: DirectoryEntry) -> [FilterValue] {
@@ -1610,17 +1618,22 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         let key = DiskPath(entry.path)
         let cache = PreviewFactsCache.shared
-        if let facts = cache.facts(of: key, factsStamp(of: entry, key: key)) {
+        let stamp = factsStamp(of: entry, key: key)
+        if let kept = ratingsKept[key], kept.stamp == stamp { return FilterValue.ratings(kept.rating) }
+        if let facts = cache.facts(of: key, stamp) {
             return FilterValue.ratings(facts?.rating)
         }
-        guard let last = cache.lastFacts(of: key) else { return [] }
-        return FilterValue.ratings(last?.rating)
+        if let last = cache.lastFacts(of: key) { return FilterValue.ratings(last?.rating) }
+        guard let kept = ratingsKept[key] else { return [] }
+        return FilterValue.ratings(kept.rating)
     }
 
     /// Reads the ratings of the pictures among `items` not known as they are now, at the facts' priority; says whether
     /// any was never read, which holds the Rating filter off until it is.
     private func readRatings(of items: [DirectoryEntry]) -> Bool {
         let cache = PreviewFactsCache.shared
+        // Room for the facts of every picture of the folder, as Previews makes it.
+        cache.makeRoom(for: items.count)
         var wanted: [PreviewFactsReading.Wanted] = []
         var neverRead = false
         for entry in items where !entry.isDirectoryLike {
@@ -1628,9 +1641,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let key = DiskPath(entry.path)
             let sidecars = sidecarFiles(for: key)
             let stamp = PreviewFactsCache.Stamp(entry, sidecars: sidecars)
+            if let kept = ratingsKept[key], kept.stamp == stamp { continue }
             guard case .unknown = cache.known(key, stamp) else { continue }
-            if cache.lastFacts(of: key) == nil { neverRead = true }
-            guard ratingsWaiting.insert(key).inserted else { continue }
+            if cache.lastFacts(of: key) == nil, ratingsKept[key] == nil { neverRead = true }
+            guard ratingsWaiting[key] != stamp else { continue }
+            ratingsWaiting[key] = stamp
             wanted.append(.init(key: key, path: entry.path, stamp: stamp, sidecars: sidecars.map(\.path)))
         }
         // Those kept on disk from a read before come from there at once, the rest are read.
@@ -1641,7 +1656,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Ratings came: once none is left to read the list is filtered again, in one change; a rating that changed shows
     /// or hides its picture alone.
     private func ratingsRead(_ read: [DiskPath]) {
-        for key in read { ratingsWaiting.remove(key) }
+        let cache = PreviewFactsCache.shared
+        for key in read {
+            guard let stamp = ratingsWaiting.removeValue(forKey: key) else { continue }
+            // Kept here as read, whatever the facts kept for the app let go of since.
+            if let facts = cache.facts(of: key, stamp) { ratingsKept[key] = (stamp, facts?.rating) }
+        }
         guard ratingsWaiting.isEmpty, searchDisplay == nil, !paneFilters.chosenIDs(.rating).isEmpty else { return }
         filterChanged(.keptWhereShown(previousPaths: entryPaths))
     }
@@ -1649,6 +1669,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The pictures' ratings left to read go with the folder.
     private func forgetRatingsWaiting() {
         ratingsWaiting.removeAll()
+        ratingsKept.removeAll()
         ratingsReading.stop()
     }
 
@@ -1959,7 +1980,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func showSearch(_ display: ContentSearchDisplay) {
         let entering = searchDisplay == nil
         // The Rating filter narrows folders alone: what it was reading stops.
-        if !ratingsWaiting.isEmpty { forgetRatingsWaiting() }
+        if !ratingsWaiting.isEmpty || !ratingsKept.isEmpty { forgetRatingsWaiting() }
         let newList = entering || searchDisplay.map { NameKeys.Exact($0.viewKey) } != NameKeys.Exact(display.viewKey)
         if newList { restoredScroll = nil }
         if entering {

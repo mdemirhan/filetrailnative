@@ -40,12 +40,20 @@ final class PreviewFactsCache {
 
     /// How many files' facts it keeps at most now.
     var capacity: Int { kept.capacity }
+    /// The most `makeRoom` grows it to (`largestCapacity`; a test's own, smaller).
+    private(set) var largest = PreviewFactsCache.largestCapacity
 
     /// A pane takes in a folder of `count` files: the facts of all of them, and a quarter more of other folders', are
     /// kept, up to `largestCapacity`, so that a folder of more than 50,000 isn't read again whole each time it is read.
     func makeRoom(for count: Int) {
-        let wanted = min(Self.largestCapacity, count + count / 4)
+        let wanted = min(largest, count + count / 4)
         if wanted > kept.capacity { kept.capacity = wanted }
+    }
+
+    /// Keeps `capacity` files' facts at most, and grows to `largest` at most, for a test of a folder past them.
+    func limit(to capacity: Int, largest: Int) {
+        kept.capacity = capacity
+        self.largest = largest
     }
 
     init() {
