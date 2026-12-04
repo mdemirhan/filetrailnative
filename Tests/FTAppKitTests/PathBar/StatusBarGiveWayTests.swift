@@ -142,7 +142,7 @@ struct StatusBarGiveWayTests {
         bar.onStopSize = { asked.append("stop") }
         bar.onFocusContent = { asked.append("focus") }
         // Other items than the size shown before (`sizeOf`): nothing of theirs stood there, so nothing stays.
-        bar.statusLine = .init(text: "120 items", size: .calculating(waiting: false), sizeOf: 1)
+        bar.statusLine = .init(text: "120 items", size: .calculating(waiting: false), sizeOf: .folder("/f1"))
         bar.layoutSubtreeIfNeeded()
         #expect(bar.status.stringValue == "120 items" && bar.stopButton.isHidden)
         #expect(
@@ -155,11 +155,12 @@ struct StatusBarGiveWayTests {
         #expect(bar.stopButton.toolTip == "Stop Calculating" && !bar.stopButton.acceptsFirstResponder)
         bar.stopButton.onClick?()
         #expect(asked == ["stop", "focus"])
-        bar.statusLine = .init(text: "120 items", size: .calculating(waiting: true), sizeOf: 1)
+        bar.statusLine = .init(text: "120 items", size: .calculating(waiting: true), sizeOf: .folder("/f1"))
         bar.layoutSubtreeIfNeeded()
         #expect(bar.status.stringValue == "120 items · Calculate size" && bar.stopButton.toolTip == "Stop Waiting")
         #expect(bar.stopButton.alphaValue < 1)
-        bar.statusLine = .init(text: "120 items", size: .size(sizeBytes: 3000, canRefresh: true), sizeOf: 1)
+        bar.statusLine = .init(
+            text: "120 items", size: .size(sizeBytes: 3000, canRefresh: true), sizeOf: .folder("/f1"))
         bar.layoutSubtreeIfNeeded()
         #expect(bar.stopButton.isHidden && !bar.refreshButton.isHidden)
     }
@@ -170,12 +171,13 @@ struct StatusBarGiveWayTests {
     // moment, then as text with the ring after it.
     @Test func theSameItemsKeepTheirSizeWhileMeasuredAgain() async {
         let bar = bar(width: 1400)
-        bar.statusLine = .init(text: "120 items", size: .size(sizeBytes: 3000, canRefresh: true), sizeOf: 7)
+        bar.statusLine = .init(
+            text: "120 items", size: .size(sizeBytes: 3000, canRefresh: true), sizeOf: .folder("/f7"))
         bar.layoutSubtreeIfNeeded()
         #expect(bar.status.stringValue == "120 items · 3.0 KB" && !bar.refreshButton.isHidden)
         let statusFrame = bar.status.frame
         let refreshFrame = bar.refreshButton.frame
-        bar.statusLine = .init(text: "120 items", size: .calculating(waiting: false), sizeOf: 7)
+        bar.statusLine = .init(text: "120 items", size: .calculating(waiting: false), sizeOf: .folder("/f7"))
         bar.layoutSubtreeIfNeeded()
         #expect(bar.status.stringValue == "120 items · 3.0 KB" && bar.status.frame == statusFrame)
         #expect(!bar.refreshButton.isHidden && bar.stopButton.isHidden)
@@ -186,15 +188,16 @@ struct StatusBarGiveWayTests {
             })
         #expect(bar.status.stringValue == "120 items · 3.0 KB" && bar.status.frame == statusFrame)
         #expect(bar.stopButton.frame.minX == refreshFrame.minX && bar.stopButton.frame.width == refreshFrame.width)
-        bar.statusLine = .init(text: "120 items", size: .size(sizeBytes: 3100, canRefresh: true), sizeOf: 7)
+        bar.statusLine = .init(
+            text: "120 items", size: .size(sizeBytes: 3100, canRefresh: true), sizeOf: .folder("/f7"))
         bar.layoutSubtreeIfNeeded()
         #expect(
             bar.status.stringValue == "120 items · 3.1 KB" && !bar.refreshButton.isHidden && bar.stopButton.isHidden)
         // A folder not measured yet.
-        bar.statusLine = .init(text: "4 items", size: .calculate(failure: nil), sizeOf: 8)
+        bar.statusLine = .init(text: "4 items", size: .calculate(failure: nil), sizeOf: .folder("/f8"))
         bar.layoutSubtreeIfNeeded()
         #expect(!bar.calculateLink.isHidden)
-        bar.statusLine = .init(text: "4 items", size: .calculating(waiting: false), sizeOf: 8)
+        bar.statusLine = .init(text: "4 items", size: .calculating(waiting: false), sizeOf: .folder("/f8"))
         bar.layoutSubtreeIfNeeded()
         #expect(bar.status.stringValue == "4 items ·" && !bar.calculateLink.isHidden && bar.stopButton.isHidden)
         #expect(

@@ -44,13 +44,13 @@ public enum StatusSummary {
         }
     }
 
-    /// One line of search status: the result count, and the selection with its size when known. While a search with
-    /// conditions that read items runs, how many it has looked at. That folders couldn't be read isn't said, as Finder
-    /// doesn't say it. `withSidecars`: how many results are pictures with their sidecars folded into them, said after
-    /// the count while nothing is selected, as in a folder.
+    /// One line of search status: the result count, and how many are selected; the selection's size comes after it in
+    /// the size's place, as in a folder (`selectionSlot`). While a search with conditions that read items runs, how
+    /// many it has looked at. That folders couldn't be read isn't said, as Finder doesn't say it. `withSidecars`: how
+    /// many results are pictures with their sidecars folded into them, said after the count while nothing is selected,
+    /// as in a folder.
     public static func search(
-        isSearching: Bool, shown: Int, totalCount: Int, selectedCount: Int, selectionSize: StatusSizeSlot? = nil,
-        itemsRead: Int = 0, withSidecars: Int = 0
+        isSearching: Bool, shown: Int, totalCount: Int, selectedCount: Int, itemsRead: Int = 0, withSidecars: Int = 0
     ) -> String {
         let noun = totalCount == 1 ? "result" : "results"
         let total = FormatLocale.count(totalCount)
@@ -60,12 +60,7 @@ public enum StatusSummary {
         if isSearching && itemsRead > 0 {
             parts.append("\(FormatLocale.count(itemsRead)) \(itemsRead == 1 ? "item" : "items") checked")
         }
-        if selectedCount > 0 {
-            parts.append("\(FormatLocale.count(selectedCount)) selected")
-            if let text = selectionSize?.text {
-                parts.append(text)
-            }
-        }
+        if selectedCount > 0 { parts.append("\(FormatLocale.count(selectedCount)) selected") }
         return parts.joined(separator: " · ")
     }
 }
@@ -79,12 +74,12 @@ public enum StatusSizeSlot: Equatable, Sendable {
     /// A folder in it is being measured, or `waiting` for another measurement to end first: with Stop.
     case calculating(waiting: Bool)
 
-    /// What it says as text: the size, "Calculating…" or "Waiting…"; nil for Calculate size, which is a link.
+    /// What it says as text: the size; nil for Calculate size, a link, and for a measurement, which the status bar shows
+    /// by the size or Calculate size that stood there and the stop ring after it.
     public var text: String? {
         switch self {
         case .size(let sizeBytes, _): SizeText.size(sizeBytes)
-        case .calculate: nil
-        case .calculating(let waiting): waiting ? "Waiting…" : "Calculating…"
+        case .calculate, .calculating: nil
         }
     }
 }

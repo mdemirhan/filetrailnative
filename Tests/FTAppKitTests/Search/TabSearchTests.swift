@@ -159,6 +159,27 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // A folder selected in the results has its size in the status bar's size place, as in a folder: not words in
+        // the text, so a measurement shows with Stop and the size it had, and the place is the selection's own.
+        @Test func aResultsSelectionHasTheSizePlace() async throws {
+            let (harness, tab, engine, timers) = try await open()
+            engine.finds = { _ in (["Alpha/"], true, false) }
+            try type("Al", in: tab)
+            timers.advance(0.4)
+            #expect(await waitUntil { tab.content.entries.count == 1 })
+            let found = try #require(tab.content.entries.first?.path)
+            tab.content.folderSizes.calculate(found)
+            #expect(await waitUntil { tab.content.folderSizes.readySize(found) != nil })
+            let bytes = try #require(tab.content.folderSizes.readySize(found))
+            tab.content.select(paths: [found])
+            let bar = tab.content.contentShell.pathBarRow
+            #expect(await waitUntil { bar.statusLine.size != nil })
+            #expect(bar.statusLine.text == "Searching… 1 result · 1 selected")
+            #expect(bar.statusLine.size == .size(sizeBytes: bytes, canRefresh: false))
+            #expect(bar.statusLine.sizeOf == .items([DiskPath(found)]))
+            await harness.close()
+        }
+
         // With the search field focused, the edit commands are the field's.
         @Test func editCommandsGoToTheSearchFieldWhileItHasTheKeyboard() async throws {
             let (harness, tab, _, _) = try await open()

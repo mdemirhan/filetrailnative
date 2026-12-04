@@ -30,13 +30,14 @@ final class AvailableSpace {
     /// The least time between two reads for a folder read again.
     var readAgainGap = 2.0
 
-    /// What was read of each disk a status bar shows, by its mount point; let go of once none shows it.
-    private var known: [String: Int64?] = [:]
-    private var reading: Set<String> = []
+    /// What was read of each disk a status bar shows, by its mount point; let go of once none shows it. Paths are told
+    /// apart byte for byte (`DiskPath`).
+    private var known: [DiskPath: Int64?] = [:]
+    private var reading: Set<DiskPath> = []
     /// Disks to read again once the read under way ends.
-    private var again: Set<String> = []
+    private var again: Set<DiskPath> = []
     /// Each status bar showing a path, the disk it is on, and what it does when that disk's room is read.
-    private var watchers: [ObjectIdentifier: (path: String, disk: String, changed: () -> Void)] = [:]
+    private var watchers: [ObjectIdentifier: (path: DiskPath, disk: DiskPath, changed: () -> Void)] = [:]
     /// When a folder read again last read the room again (`systemUptime`, which a clock set back doesn't move), and
     /// whether one waits for the gap to pass.
     private var lastFolderRead: TimeInterval?
@@ -64,18 +65,20 @@ final class AvailableSpace {
     var readsOnActivation: Bool { activation != nil }
 
     /// The mount point of the disk `path` is on: the deepest mount the path is in.
-    func disk(of path: String) -> String {
-        let path = DiskPath(path)
+    func disk(of path: String) -> String { disk(of: DiskPath(path)).string }
+
+    private func disk(of path: DiskPath) -> DiskPath {
         var deepest: DiskPath?
         for mount in mountPoints().map(DiskPath.init) where path.isAtOrInside(mount) {
             if deepest.map({ mount.isInside($0) }) ?? true { deepest = mount }
         }
-        return deepest?.string ?? "/"
+        return deepest ?? DiskPath("/")
     }
 
     /// The room left on `path`'s disk, as last read; nil until a read of that disk answers, or when it can't be told.
     /// Asks for a read the first time.
     func bytes(for path: String) -> Int64? {
+        let path = DiskPath(path)
         let disk = watchers.values.first { $0.path == path }?.disk ?? disk(of: path)
         if known[disk] == nil { start(disk) }
         return known[disk] ?? nil
@@ -84,6 +87,7 @@ final class AvailableSpace {
     /// `owner` shows `path`'s room, and is told each time its disk's is read. A status bar going to another path reads
     /// its disk again, as what was read may be old, and says what was read until the answer comes.
     func watch(_ owner: AnyObject, path: String, changed: @escaping () -> Void) {
+        let path = DiskPath(path)
         let id = ObjectIdentifier(owner)
         let before = watchers[id]
         guard before?.path != path else {
@@ -106,6 +110,7 @@ final class AvailableSpace {
     /// on the disk another status bar shows if it is the same. Every disk shown is read again, at most every
     /// `readAgainGap`.
     func folderReadAgain(_ path: String) {
+        let path = DiskPath(path)
         guard watchers.values.contains(where: { $0.path == path }), !folderReadWaits else { return }
         let now = ProcessInfo.processInfo.systemUptime
         let since = lastFolderRead.map { now - $0 } ?? .infinity
@@ -129,15 +134,15 @@ final class AvailableSpace {
         for disk in Set(watchers.values.map(\.disk)) { readAgain(disk) }
     }
 
-    private func isShown(_ disk: String) -> Bool { watchers.values.contains { $0.disk == disk } }
+    private func isShown(_ disk: DiskPath) -> Bool { watchers.values.contains { $0.disk == disk } }
 
-    private func letGoIfUnseen(_ disk: String) {
+    private func letGoIfUnseen(_ disk: DiskPath) {
         guard !isShown(disk) else { return }
         known[disk] = nil
         again.remove(disk)
     }
 
-    private func readAgain(_ disk: String) {
+    private func readAgain(_ disk: DiskPath) {
         guard !reading.contains(disk) else {
             again.insert(disk)
             return
@@ -145,17 +150,17 @@ final class AvailableSpace {
         start(disk)
     }
 
-    private func start(_ disk: String) {
+    private func start(_ disk: DiskPath) {
         guard !reading.contains(disk) else { return }
         reading.insert(disk)
         let read = read
         Task { [weak self] in
-            let bytes = await BlockingWork.run(qos: .utility) { read(disk) }
+            let bytes = await BlockingWork.run(qos: .utility) { read(disk.string) }
             self?.answered(disk, bytes)
         }
     }
 
-    private func answered(_ disk: String, _ bytes: Int64?) {
+    private func answered(_ disk: DiskPath, _ bytes: Int64?) {
         reading.remove(disk)
         // No status bar shows it any more: nothing is kept.
         guard isShown(disk) else { return letGoIfUnseen(disk) }

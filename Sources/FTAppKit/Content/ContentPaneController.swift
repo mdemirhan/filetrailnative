@@ -2696,17 +2696,19 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     // MARK: Status
 
     /// "240 items", "3 of 240 items" while the typed name or the bar's filters hide some, "2 of 240 selected", then
-    /// what stands in the size's place: the size, Calculate size, or "Calculating…" with Stop.
+    /// what stands in the size's place: the size, Calculate size, or Stop while it is measured. Search results have
+    /// the same place for their selection's size, with no Calculate size.
     func updateStatus() {
         var line: PathBarRowView.StatusLine
+        let selectedItems = PathBarRowView.StatusSizeOf.items(Set(selection.paths.map(DiskPath.init)))
         if let searchDisplay {
             line = .init(
                 text: StatusSummary.search(
                     isSearching: searchDisplay.isRunning, shown: entries.count, totalCount: listed.count,
-                    selectedCount: selection.paths.count,
-                    selectionSize: selection.isEmpty
-                        ? nil : StatusSummary.selectionSlot(selectionSize(), offersCalculate: false),
-                    itemsRead: searchDisplay.itemsRead, withSidecars: sidecarPicturesShown))
+                    selectedCount: selection.paths.count, itemsRead: searchDisplay.itemsRead,
+                    withSidecars: sidecarPicturesShown),
+                size: selection.isEmpty ? nil : StatusSummary.selectionSlot(selectionSize(), offersCalculate: false),
+                sizeOf: selectedItems)
         } else {
             let text = StatusSummary.content(
                 itemCount: listed.count,
@@ -2720,7 +2722,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 }
                 line = .init(
                     text: text, size: size, calculateTooltip: "Calculate the Size of This Folder",
-                    sizeOf: folderPath.hashValue)
+                    sizeOf: .folder(DiskPath(folderPath)))
             } else {
                 let summary = selectionSize()
                 var size = StatusSummary.selectionSlot(
@@ -2737,7 +2739,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                     text: text, size: size,
                     calculateTooltip: summary.folderPaths.count == 1
                         ? "Calculate the Size of the Selected Folder" : "Calculate the Size of the Selected Folders",
-                    sizeOf: Set(selection.paths).hashValue)
+                    sizeOf: selectedItems)
             }
         }
         if let space = availableSpacePath {

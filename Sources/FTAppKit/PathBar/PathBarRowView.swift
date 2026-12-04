@@ -105,9 +105,15 @@ final class PathBarRowView: NSView {
         var calculateTooltip = "Calculate Size"
         /// The room left on the disk ("1.3 TB available"), after the size: the first of the details to give way.
         var available: String?
-        /// Whose size the place says (a key of the folder on screen, or of the items selected): what stood there stays
-        /// through a measurement's first moment only for the same.
-        var sizeOf = 0
+        /// Whose size the place says: what stood there stays through a measurement's first moment only for the same.
+        var sizeOf: StatusSizeOf?
+    }
+
+    /// Whose size the status bar's place says: the folder on screen, or the items selected, each path told apart byte
+    /// for byte, as two names that differ only in how an accent is spelled are two items.
+    enum StatusSizeOf: Equatable {
+        case folder(DiskPath)
+        case items(Set<DiskPath>)
     }
 
     /// The status text; it shows whole, its first part, or not at all, as the room allows. The size's place has its
@@ -161,8 +167,8 @@ final class PathBarRowView: NSView {
 
     /// What follows the status text (the size's control and the room left), fading and hiding with it.
     private var afterStatus: [NSView] { [calculateLink, refreshButton, stopButton, availableField] }
-    /// A measurement shows ("Calculating…" and Stop) once it has run `InfoMetrics.calculatingDelay`, so a quick one
-    /// shows only its size.
+    /// A measurement shows (the stop ring, after the size or Calculate size that stood there) once it has run
+    /// `InfoMetrics.calculatingDelay`, so a quick one shows only its size.
     private let calculatingShown = DelayedFlag()
     /// The refresh button's box and its arrow, and the gap before it and Stop.
     static let refreshWidth = 14.0
@@ -189,7 +195,7 @@ final class PathBarRowView: NSView {
     }
 
     /// What stood in the size's place last, other than a measurement, and for whose size.
-    private var settled: (sizeOf: Int, slot: StatusSizeSlot)?
+    private var settled: (sizeOf: StatusSizeOf?, slot: StatusSizeSlot)?
 
     /// What the size's place shows now. While the same folder or selection is measured, what stood there stays and
     /// only the control after it changes, so the line doesn't move (the owner, 2026-12-03). For the measurement's
@@ -673,8 +679,8 @@ final class PathBarRowView: NSView {
             status.frame = NSRect(
                 x: left + split.path + statusSpacing, y: contentTop + ((contentHeight - size.height) / 2),
                 width: max(0, split.status - controlWidth - availableWidth), height: size.height)
-            // The control right after the text: Calculate size a space after its dot, a button its gap after the
-            // size or "Calculating…".
+            // The control right after the text: Calculate size a space after its dot, the refresh button or the stop
+            // ring its gap after the size, or after Calculate size as plain text while that is measured.
             let after = status.frame.maxX
             func centered(_ side: Double) -> Double { contentTop + ((contentHeight - side) / 2) }
             switch control {

@@ -121,25 +121,23 @@ struct SelectionStatusTests {
                 == .calculating(waiting: true))
     }
 
-    @Test func theSizePlaceSaysTheSizeOrTheMeasurement() {
+    // The size place's text is the size alone: Calculate size and a measurement show as controls, never as words.
+    @Test func theSizePlaceSaysOnlyTheSizeAsText() {
         #expect(StatusSizeSlot.size(sizeBytes: 3000, canRefresh: true).text == "3.0 KB")
-        #expect(StatusSizeSlot.calculating(waiting: false).text == "Calculating…")
-        #expect(StatusSizeSlot.calculating(waiting: true).text == "Waiting…")
+        #expect(StatusSizeSlot.calculating(waiting: false).text == nil)
+        #expect(StatusSizeSlot.calculating(waiting: true).text == nil)
         #expect(StatusSizeSlot.calculate(failure: nil).text == nil)
     }
 
+    // The count and the selection; the selection's size is the status bar's size place, as in a folder.
     @Test func searchStatus() {
         #expect(
-            StatusSummary.search(
-                isSearching: true, shown: 12, totalCount: 12, selectedCount: 2,
-                selectionSize: .size(sizeBytes: 1_200_000, canRefresh: false))
-                == "Searching… 12 results · 2 selected · 1.2 MB")
+            StatusSummary.search(isSearching: true, shown: 12, totalCount: 12, selectedCount: 2)
+                == "Searching… 12 results · 2 selected")
         #expect(StatusSummary.search(isSearching: false, shown: 1, totalCount: 1, selectedCount: 0) == "1 result")
         #expect(
-            StatusSummary.search(
-                isSearching: false, shown: 3, totalCount: 40, selectedCount: 1,
-                selectionSize: .calculating(waiting: false))
-                == "3 of 40 results · 1 selected · Calculating…")
+            StatusSummary.search(isSearching: false, shown: 3, totalCount: 40, selectedCount: 1)
+                == "3 of 40 results · 1 selected")
         // The items a search's conditions have read, while it runs only.
         #expect(
             StatusSummary.search(isSearching: true, shown: 120, totalCount: 120, selectedCount: 1, itemsRead: 3880)
