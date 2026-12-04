@@ -16,6 +16,9 @@ struct ListColumnState: Equatable {
     var previewLooks = PreviewLooks.defaults
     /// How each preview view shows a picture's sidecar files.
     var previewSidecars = PreviewSidecars.defaults
+    /// The Viewer view's own background behind pictures, and how its strip shows sidecar files.
+    var viewerBackground = PictureBackground.window
+    var viewerSidecars = SidecarMode.files
 
     /// A folder's columns, from Settings, at the widths and sizes in `preferences` (a pane puts its own there).
     init(preferences: AppPreferences) {
@@ -27,6 +30,8 @@ struct ListColumnState: Equatable {
         previewSizes = preferences.previewPointSizes
         previewLooks = preferences.previewLooks
         previewSidecars = preferences.previewSidecars
+        viewerBackground = preferences.viewerBackground
+        viewerSidecars = preferences.viewerSidecars
     }
 
     init(columns: [DetailColumn], widths: [DetailColumn: Double]) {

@@ -160,6 +160,8 @@ public enum PreferencesSanitizer {
         }
         sizes.previewSidecars = previewSidecars(record, sizes.previewSidecars)
         sizes.searchPreviewSidecars = previewSidecars(record, sizes.searchPreviewSidecars, key: "searchPreviewSidecars")
+        sizes.viewerBackground = choice(record, "viewerBackground", sizes.viewerBackground)
+        sizes.viewerSidecars = choice(record, "viewerSidecars", sizes.viewerSidecars)
         return sizes
     }
 
@@ -411,6 +413,8 @@ public enum PreferencesSanitizer {
             previewSidecars: previewSidecars(record, defaults.previewSidecars),
             searchPreviewSidecars: previewSidecars(
                 record, defaults.searchPreviewSidecars, key: "searchPreviewSidecars"),
+            viewerBackground: choice(record, "viewerBackground", defaults.viewerBackground),
+            viewerSidecars: choice(record, "viewerSidecars", defaults.viewerSidecars),
             notificationsEnabled: bool(record, "notificationsEnabled", defaults.notificationsEnabled),
             markClipboardItems: bool(record, "markClipboardItems", defaults.markClipboardItems),
             iconPreviewKindsOff: choices(record["iconPreviewKindsOff"], defaults.iconPreviewKindsOff),

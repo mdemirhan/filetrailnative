@@ -223,9 +223,9 @@ extension ExplorerWindowlessTests {
             }
         }
 
-        // A file opened in place from search results, edited, and the folder the search looked in chosen in the tree:
-        // the pane moves from the results to the folder, so the edits are asked about first; Don't Save closes the
-        // viewer and the folder shows, the results put away.
+        // A file opened in the Viewer view from search results, edited, and the folder the search looked in chosen in the
+        // tree: the pane moves from the results to the folder, so the edits are asked about first; after Don't Save the
+        // folder shows, the results put away, the Viewer view going on over it.
         @Test func choosingTheFolderOfSearchResultsAsksAboutTheEdits() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -250,7 +250,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == asked })
             let alert = try #require(tab.frontAlert)
             try #require(alert.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
-            #expect(await waitUntil { pane.viewer == nil && pane.content.searchDisplay == nil })
+            // The folder shows, the results put away; the Viewer view stays, a view of the folder now.
+            #expect(await waitUntil { pane.content.searchDisplay == nil })
+            #expect(pane.content.mode == .viewer && pane.viewer?.isDirty == false)
             await settled(pane)
             #expect(pane.content.listedEntry(at: real(harness, "b.json")) != nil)
             #expect(try String(contentsOfFile: real(harness, "a.swift"), encoding: .utf8) == "let a = 1\n")

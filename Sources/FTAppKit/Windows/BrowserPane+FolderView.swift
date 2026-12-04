@@ -165,6 +165,10 @@ extension BrowserPane {
     /// The content shows the pane's view. One taking away a Viewer view whose file has edits not saved asks about
     /// them first, the Viewer view staying meanwhile; Cancel keeps it as the pane's view, as if chosen again.
     private func showShownMode() {
+        // The folder's own view is the Viewer view (kept by it, or come with it): a look over it is no look any more.
+        if viewerIsPassing, carriedMode == .viewer { viewerIsPassing = false }
+        // A folder's own view bringing the Viewer view: the view it was in is the one Esc goes back to.
+        if shownMode == .viewer, content.mode != .viewer { viewBeforeViewer = content.mode }
         guard content.mode == .viewer, shownMode != .viewer, let tab else { return content.setMode(shownMode) }
         let now = tab.viewerViewMayGo(
             in: self,
@@ -174,8 +178,11 @@ extension BrowserPane {
                 self.folderViewChanged()
             },
             stay: { [weak self] in
+                // Cancel keeps the Viewer view as a passing look over the view now underneath, nothing written.
                 guard let self, self.searchStore?.showsResults != true, self.shownMode != .viewer else { return }
-                self.setMode(.viewer)
+                self.viewBeforeViewer = self.carriedMode
+                self.viewerIsPassing = true
+                self.folderViewChanged()
             })
         if now { content.setMode(shownMode) }
     }
@@ -248,8 +255,10 @@ extension BrowserPane {
     /// The six settings as on screen now.
     var shownKeeps: FolderViewKeeps {
         let preferences = shownPreferences(tab.preferences)
+        // A passing look at the Viewer view is no view of the folder's: Remember View, Keep and a tab view saved meanwhile
+        // keep the view under it (the owner, 2026-12-05: a passing look saves nothing).
         return FolderViewKeeps(
-            view: shownMode, groupBy: shownGroupBy, groupReversed: shownGroupReversed,
+            view: carriedMode, groupBy: shownGroupBy, groupReversed: shownGroupReversed,
             sort: FolderViewSort(by: shownSortBy, direction: shownSortDirection),
             foldersFirst: shownFoldersFirst,
             columns: FolderViewColumns(
@@ -495,10 +504,17 @@ extension BrowserPane {
     /// The value already on screen, chosen again, is no change: it doesn't start keeping the setting, and Save stays
     /// dimmed, as a setting changed back by hand is no change (a Keep box checked does keep it).
     func setFolderViewValue(_ setting: FolderViewSetting, _ change: (inout FolderViewKeeps) -> Void) {
+        // A view chosen there over a passing look is the folder's: the look gives way to it, as any view's change comes
+        // (`showShownMode`, which asks about edits not saved), also where it is the view under the look already.
+        let endsLook = setting == .view && viewerIsPassing
+        if endsLook { viewerIsPassing = false }
         let current = shownKeeps
         var keeps = current
         change(&keeps)
-        guard keeps != current else { return }
+        guard keeps != current else {
+            if endsLook { showFolderView() }
+            return
+        }
         changeOnScreen { $0.shown.take(setting, from: keeps) }
     }
 

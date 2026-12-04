@@ -80,7 +80,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         didSet { if showsNextAfterTagKey != oldValue { refreshChrome() } }
     }
     var onShowsNextAfterTagKeyChange: (Bool) -> Void = { _ in }
-    /// What is drawn behind pictures: the pane's preview view's, Preview Grid's from the other views.
+    /// What is drawn behind pictures: the Viewer view's own; beside a list, the pane's preview view's, Preview Grid's
+    /// from the other views.
     var pictureBackground = PictureBackground.window {
         didSet { if pictureBackground != oldValue { applyLook() } }
     }
@@ -118,6 +119,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onEditingChosen: (Bool) -> Void = { _ in }
     /// What a file opens to, Edit or Read, where nothing else says: its pane's.
     var opensForEditing: Bool
+    /// Read or Edit for one file the next time it shows, as a saved tab had it (a pane brought back in the Viewer
+    /// view), apart from `opensForEditing`, the pane's own, for the files after it.
+    var editingWhenShown: (path: String, editing: Bool)?
     var onOpenInEditor: (String) -> Void = { _ in }
     var onFocusChange: () -> Void = {}
     /// The line, column, language and format, for the pane's bottom bar.
@@ -842,7 +846,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         _ path: String?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil, keepsCompare: Bool = false,
         keepsSurvey: Bool = false
     ) {
-        let editing = editing ?? opensForEditing
+        // A saved file's own Read or Edit, once, where this is that file.
+        let once = editingWhenShown
+        editingWhenShown = nil
+        let savedEditing = once.flatMap { saved in path.flatMap { samePath($0, saved.path) ? saved.editing : nil } }
+        let editing = editing ?? savedEditing ?? opensForEditing
         if !keepsSurvey, pictures.survey != nil { leaveSurveyPictures(forget: true) }
         textView.stopGliding()
         previewView.stopGliding()

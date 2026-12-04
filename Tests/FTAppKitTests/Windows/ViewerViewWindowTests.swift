@@ -634,7 +634,8 @@ extension ExplorerWindowlessTests {
         }
 
         // A folder's view taking the Viewer view away (Revert, to the Icons it keeps) over a text with edits not saved
-        // asks about them first: Cancel keeps the Viewer view, as the pane's view, as if chosen; Don't Save goes on.
+        // asks about them first: Cancel keeps the Viewer view as a passing look over Icons, nothing written; leaving it
+        // asks again.
         @Test func aFolderViewAsksAboutEditsBeforeItTakesTheViewerAway() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -652,11 +653,14 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.frontAlert != nil })
             #expect(pane.content.mode == .viewer, "the Viewer stays while it asks")
             try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
-            #expect(await waitUntil { pane.shownMode == .viewer })
+            #expect(await waitUntil { pane.viewerIsPassing })
             #expect(pane.content.mode == .viewer && viewer.isDirty)
-            pane.revertFolderView()
+            #expect(pane.folderView?.hasUnsavedChanges == false, "reverted, nothing written on Cancel")
+            // Leaving the look asks again; Don't Save shows the folder's view.
+            let leaving = Task { await tab.closeViewer(in: pane) }
             #expect(await waitUntil { tab.frontAlert != nil })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
+            #expect(await leaving.value)
             #expect(await waitUntil { pane.content.mode == .icons })
             #expect(tab.viewerInView == nil)
         }

@@ -273,9 +273,9 @@ extension MainWindowController {
     /// its file and its edits.
     func showTabViewViewerInPlace(_ setting: PaneViewer, in pane: BrowserPane) {
         guard pane.viewer == nil else { return }
+        pane.keepsOwnViewerEditing(setting.editing)
         pane.viewBeforeViewer = pane.shownViewMode
-        pane.changeOwnSettings { $0.viewerEditing = setting.editing }
-        pane.setMode(.viewer)
+        pane.showViewerPassing()
         notify(.panels)
     }
 
@@ -511,8 +511,8 @@ extension MainWindowController {
             // The viewer's own letters and arrows too, which are no other command's.
             return self.windowShortcuts.shortcuts.viewerCommand(pressed: pressed)
         }
-        // The background of the pane's preview view (Preview Grid's from the other views), which follows it, and the
-        // captions Survey takes from it.
+        // The background behind pictures: the Viewer view's own, or beside a list its pane's preview view's (Preview
+        // Grid's from the other views), which follows it; and the captions Survey takes from it.
         viewer.pictureBackground = pane.content.pictureBackground
         pane.content.onViewerLookChanged = { [weak pane] in
             guard let pane, let viewer = pane.viewer else { return }
@@ -632,6 +632,9 @@ extension MainWindowController {
     func closeViewerLeft(_ viewer: TextViewerController, in pane: BrowserPane) {
         guard pane.viewer === viewer else { return }
         if viewerOfView(in: pane) === viewer {
+            // A passing look gives way to the view the pane carries, nothing written; a Viewer view chosen to the view
+            // before it, or with none (a folder that opens in it by its own view) to List.
+            if pane.viewerIsPassing, pane.viewUnderLook != .viewer { return pane.leaveViewerPassing() }
             let before = pane.viewBeforeViewer.flatMap { $0 == .viewer ? nil : $0 } ?? .details
             pane.setMode(before)
             return
@@ -861,9 +864,12 @@ extension MainWindowController {
 
     func savedViewer(of pane: BrowserPane) -> ViewerPreference? {
         guard let viewer = pane.viewer else { return nil }
+        // Search results aren't brought back: nor is the Viewer view over them, whose file the folder may not list.
+        if viewerOfView(in: pane) === viewer, pane.searchStore?.showsResults == true { return nil }
         if viewer.mode != .following && viewer.path == nil { return nil }
         return ViewerPreference(
-            mode: viewer.mode, path: viewer.path, preview: viewer.showsPreview, editing: viewer.isEditing)
+            mode: viewer.mode, path: viewer.path, preview: viewer.showsPreview, editing: viewer.isEditing,
+            before: viewer.mode == .inPlace ? pane.viewBeforeViewer : nil)
     }
 
     /// A pane comes back with the file it showed, read or edited as it was. A following viewer's file is selected
@@ -874,7 +880,7 @@ extension MainWindowController {
         // A file in place of the folder, as an earlier version kept it: the Viewer view on it, once the folder is
         // read, the view the pane had the one Esc goes back to.
         if saved.mode == .inPlace {
-            return restoreViewerView(on: saved.path, editing: saved.editing, preview: saved.preview, in: pane)
+            return restoreViewerView(saved, in: pane)
         }
         let viewer = makeViewer(in: pane, mode: saved.mode)
         viewer.setPreview(saved.preview)
@@ -888,19 +894,32 @@ extension MainWindowController {
         }
     }
 
-    /// The Viewer view on `path`, selected once the pane's folder is read, read or edited, its Preview or its source,
-    /// as it was saved.
-    private func restoreViewerView(on path: String?, editing: Bool, preview: Bool, in pane: BrowserPane) {
+    /// The pane saved in the Viewer view chosen as its view comes back in it; saved over another view (a passing look,
+    /// or a file in place as an earlier version kept it) it comes back as a passing look over that view. A selection
+    /// carried with the tab is kept, the file leading it.
+    private func restoreViewerView(_ saved: ViewerPreference, in pane: BrowserPane) {
         if pane.shownViewMode != .viewer {
-            pane.viewBeforeViewer = pane.shownViewMode
-            pane.changeOwnSettings { $0.viewerEditing = editing }
-            pane.setMode(.viewer)
+            pane.viewBeforeViewer = saved.before ?? pane.shownViewMode
+            pane.showViewerPassing()
+        } else if let before = saved.before {
+            pane.viewBeforeViewer = before
         }
-        viewerOfView(in: pane)?.setPreview(preview)
-        guard let path else { return }
+        guard let path = saved.path else { return }
+        // The file read or edited as it was; the files after it as the pane's own choice has them, which its saved
+        // settings bring back.
+        if let viewer = viewerOfView(in: pane) {
+            viewer.editingWhenShown = (path, saved.editing)
+            viewer.setPreview(saved.preview)
+        }
         pane.whenFirstReadFinished { [weak pane] read in
             guard read, let pane, pane.content.listedEntry(at: path) != nil else { return }
-            pane.content.select(paths: [path])
+            let content = pane.content
+            guard content.selection.paths.contains(where: { samePath($0, path) }) else {
+                return content.select(paths: [path])
+            }
+            var selection = content.selection
+            selection.leadPath = path
+            content.selectionChanged(selection)
         }
     }
 

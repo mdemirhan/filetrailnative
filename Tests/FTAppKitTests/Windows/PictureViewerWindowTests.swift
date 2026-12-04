@@ -1345,7 +1345,9 @@ extension ExplorerWindowlessTests {
             #expect(tab.canPerform(.pictureBackgroundBlack))
             tab.perform(.pictureBackgroundBlack)
             #expect(await waitUntil { stage.layer?.backgroundColor == PictureBackground.black.color?.cgColor })
-            #expect(tab.activePane.content.columnState.previewLooks.grid.background == .black)
+            // The Viewer view's own, Preview Grid's left as it was.
+            #expect(tab.activePane.content.columnState.viewerBackground == .black)
+            #expect(tab.activePane.content.columnState.previewLooks.grid.background == .window)
             tab.perform(.pictureBackgroundNeutralGrey)
             #expect(await waitUntil { (stage.layer?.backgroundColor?.components?.first ?? 0) > 0.45 })
             #expect(menuItem("Pictures", in: viewer) == nil && menuItem("Neutral Grey", in: viewer) == nil)

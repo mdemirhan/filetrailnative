@@ -1,0 +1,320 @@
+// The Viewer view's getting in and out and what is kept of it: Space, Return and a double-click a passing look that
+// saves no view, ⌘6 a view chosen as any is; Esc and the ✕ back to the view before; a duplicated or reopened tab
+// back in the Viewer view on its file, read or edited as it was, its selection kept.
+import AppKit
+import FTFileSystem
+import FTFoundation
+import FTTestSupport
+import Foundation
+import Testing
+
+@testable import FTAppKit
+
+extension ExplorerWindowlessTests {
+    @MainActor
+    @Suite struct ViewerViewStateTests {
+        private func real(_ harness: ExplorerHarness, _ name: String = "") -> String {
+            guard let resolved = realpath(harness.folder.path, nil) else { return harness.folder.path + "/" + name }
+            defer { free(resolved) }
+            let folder = String(cString: resolved)
+            return name.isEmpty ? folder : folder + "/" + name
+        }
+
+        /// A tab on the harness's folder with three pictures and a text, read, in Icons.
+        private func opened(_ harness: ExplorerHarness) async throws -> MainWindowController {
+            for (index, color) in [TestPictures.Color.blue, .green, .red].enumerated() {
+                try TestPictures.writeJPEG(
+                    width: 60, height: 40, color: color, to: harness.folder.appending("p\(index + 1).jpg"))
+            }
+            try "words\n".write(to: harness.folder.appending("t.txt"), atomically: true, encoding: .utf8)
+            let tab = try await harness.open()
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "t.txt")) != nil })
+            tab.perform(.viewAsIcons)
+            return tab
+        }
+
+        // Space is a passing look: the pane's view stays Icons underneath, saved so; Esc shows it again, nothing
+        // written. ⌘6 over the look chooses the Viewer view, which is then the pane's view, and Esc goes back to the
+        // view before, Icons.
+        @Test func spaceIsAPassingLookAndCommandSixChoosesTheViewer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            #expect(pane.viewerIsPassing && tab.shownViewMode == .viewer && pane.content.mode == .viewer)
+            #expect(pane.viewMode == .icons, "the pane's own view is left as it was")
+            #expect(tab.savedPane(pane).viewMode == .icons)
+            #expect(await tab.closeViewer(in: pane))
+            #expect(!pane.viewerIsPassing && tab.shownViewMode == .icons && pane.viewMode == .icons)
+
+            #expect(tab.viewFile())
+            tab.perform(.viewAsViewer)
+            #expect(!pane.viewerIsPassing && pane.viewMode == .viewer && tab.shownViewMode == .viewer)
+            #expect(pane.viewBeforeViewer == .icons)
+            #expect(await tab.closeViewer(in: pane))
+            #expect(tab.shownViewMode == .icons && pane.viewMode == .icons)
+        }
+
+        // Space on a search result is a passing look too: the results' view, the pane's and the app's, isn't written,
+        // so the next search opens in the view it had; a search started over a passing look at a folder opens in the
+        // results' own view.
+        @Test func spaceOnSearchResultsWritesNoResultsView() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let engine = FakeSearchEngine()
+            tab.search.session.engine = engine
+            tab.search.session.timers = ManualTimers()
+            engine.finds = { _ in (["p1.jpg", "p2.jpg"], false, false) }
+            let pane = tab.activePane
+            let before = (pane: pane.searchViewMode, app: tab.preferences.searchViewMode)
+            #expect(before.pane != .viewer)
+            tab.search.session.submit("p")
+            #expect(await waitUntil { pane.searchStore?.showsResults == true && !pane.content.entries.isEmpty })
+            pane.content.select(paths: [pane.content.entries[0].path])
+            #expect(tab.viewFile())
+            #expect(pane.viewerIsPassing && tab.shownViewMode == .viewer)
+            #expect(pane.searchViewMode == before.pane && tab.preferences.searchViewMode == before.app)
+            #expect(await tab.closeViewer(in: pane))
+            #expect(pane.content.mode == before.pane && tab.shownViewMode == before.pane)
+
+            // A passing look at a folder: a search starts, its results show in their own view.
+            tab.search.session.hideResults()
+            #expect(await waitUntil { pane.searchStore?.showsResults == false })
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            tab.search.session.submit("p")
+            #expect(await waitUntil { pane.searchStore?.showsResults == true })
+            #expect(!pane.viewerIsPassing && pane.content.mode == before.pane)
+        }
+
+        // In a folder whose own view keeps the view, a passing look leaves it unchanged (no mark of a change); ⌘6
+        // changes it on screen, as choosing any view does.
+        @Test func aPassingLookLeavesTheFoldersViewUnchanged() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.rememberFolderView()
+            #expect(pane.folderView?.hasUnsavedChanges == false)
+            pane.content.select(paths: [real(harness, "p2.jpg")])
+            #expect(tab.viewFile())
+            #expect(pane.folderView?.hasUnsavedChanges == false && pane.folderView?.shown.view == .icons)
+            tab.perform(.viewAsViewer)
+            #expect(pane.folderView?.hasUnsavedChanges == true && pane.folderView?.shown.view == .viewer)
+        }
+
+        // A tab duplicated in a passing look comes back in it, over Icons, on the same file and selection, read or
+        // edited as it was, without changing what the app's next pane opens files in.
+        @Test func aDuplicatedTabComesBackInTheViewer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let chosen = [real(harness, "p1.jpg"), real(harness, "t.txt")]
+            pane.content.selectionChanged(ContentSelection(paths: chosen, anchorPath: chosen[0], leadPath: chosen[1]))
+            #expect(tab.viewFile())
+            let viewer = try #require(tab.viewerInView)
+            #expect(await waitUntil { viewer.isText })
+            viewer.setEditing(true)
+            let appEdits = tab.preferences.textViewerSettings.opensForEditing
+            let saved = try #require(tab.savedViewer(of: pane))
+            #expect(saved.mode == .inPlace && saved.before == .icons && saved.editing)
+            let group = try #require(tab.group)
+            group.duplicateTab(tab)
+            #expect(await waitUntil { group.tabs.count == 2 })
+            let copy = group.tabs[1]
+            copy.servicesOverride = tab.servicesOverride
+            let copied = copy.activePane
+            #expect(await waitUntil { copied.loaded && !copied.isNavigating })
+            #expect(await waitUntil { copy.viewerInView?.path == chosen[1] })
+            #expect(copied.viewerIsPassing && copied.viewMode == .icons && copied.viewBeforeViewer == .icons)
+            #expect(copied.content.selection.paths == chosen, "the selection carried, not narrowed to the file")
+            #expect(await waitUntil { copy.viewerInView?.isEditing == true }, "edited as it was")
+            #expect(tab.preferences.textViewerSettings.opensForEditing == appEdits, "the app's own left as it was")
+            #expect(copied.viewerDefaults.editing == pane.viewerDefaults.editing, "the pane's own choice as it was")
+        }
+
+        // The Viewer view has its own Background Behind Pictures: chosen there, its pictures show on it, and Preview
+        // Grid's stays as it was; the pane keeps it, and the app's next pane starts with it.
+        @Test func theViewerHasItsOwnBackground() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let gridBefore = pane.content.columnState.previewLooks.grid.background
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            let viewer = try #require(tab.viewerInView)
+            #expect(tab.canPerform(.pictureBackgroundBlack))
+            tab.perform(.pictureBackgroundBlack)
+            #expect(viewer.pictureBackground == .black && pane.content.pictureBackground == .black)
+            #expect(pane.content.columnState.previewLooks.grid.background == gridBefore, "Preview Grid's own kept")
+            #expect(pane.viewSizes?.viewerBackground == .black && tab.preferences.viewerBackground == .black)
+            let checked = ApplicationMenu.itemStates(tab.menuState, window: .init(explorerFocused: true))
+                .first { $0.id == AppCommand.pictureBackgroundBlack.rawValue }?.checked
+            #expect(checked == true)
+            tab.perform(.viewAsPreviewGrid)
+            #expect(pane.content.pictureBackground == gridBefore)
+        }
+
+        // The Viewer view folds sidecars by its own choice (View ▸ Sidecar Files there): folded, the strip shows the
+        // picture alone and a write on it carries its sidecar, as the Previews view does.
+        @Test func theViewerFoldsSidecarsByItsOwnChoice() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "<x/>".write(to: harness.folder.appending("p1.xmp"), atomically: true, encoding: .utf8)
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "p1.xmp")) != nil })
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            #expect(pane.content.entryPaths.contains(real(harness, "p1.xmp")), "as files at first")
+            #expect(tab.canPerform(.sidecarsFolded))
+            tab.perform(.sidecarsFolded)
+            #expect(await waitUntil { !pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
+            #expect(pane.content.foldsSidecars && tab.preferences.viewerSidecars == .fold)
+            let carried = pane.content.sidecarsCarried(with: [real(harness, "p1.jpg")], onlyWhenAllGo: false)
+            #expect(carried.map(\.name) == ["p1.xmp"])
+            let checked = ApplicationMenu.itemStates(tab.menuState, window: .init(explorerFocused: true))
+                .first { $0.id == AppCommand.sidecarsFolded.rawValue }?.checked
+            #expect(checked == true)
+            // Icons shows every sidecar as a file, whatever the Viewer's choice.
+            tab.perform(.viewAsIcons)
+            #expect(await waitUntil { pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
+        }
+
+        // A name typed in the list shows in the Viewer view's filter bar as an item, nothing typed into it: no Fuzzy and
+        // Contains, an ✕ that takes it off; Add Name to Filters keeps it as one of the bar's filters.
+        @Test func aNameTypedShowsInTheViewersBar() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let content = tab.activePane.content
+            content.setFilter("p")
+            content.applyPendingFilter()
+            #expect(content.filterBarShows)
+            content.select(paths: [real(harness, "p2.jpg")])
+            tab.perform(.viewAsViewer)
+            let bar = content.container.filterBar
+            #expect(!bar.isHidden && bar.modes.isHidden && !bar.clearName.isHidden && !bar.add.isHidden)
+            #expect(!content.entryPaths.contains(real(harness, "t.txt")), "the strip filtered")
+            #expect(tab.canPerform(.togglePinFilter))
+            bar.clearName.performClick(nil)
+            #expect(await waitUntil { content.filter.isEmpty && bar.isHidden })
+            #expect(content.entryPaths.contains(real(harness, "t.txt")))
+            // Typed again in the list, then kept as a filter from the Viewer view.
+            tab.perform(.viewAsIcons)
+            content.setFilter("p")
+            content.applyPendingFilter()
+            tab.perform(.viewAsViewer)
+            tab.perform(.togglePinFilter)
+            #expect(content.filter.isEmpty && content.paneFilters.names.map(\.text) == ["p"])
+            #expect(!bar.isHidden && bar.clearName.isHidden)
+        }
+
+        // A filter of the bar that comes to hide the file shown moves the lead on to the next file the strip shows.
+        @Test func aFilterHidingTheFileShownMovesTheLeadOn() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let content = tab.activePane.content
+            content.setPaneFilters(PaneFilters(isShown: true, names: [NameFilter(text: "p", mode: .contains)]))
+            content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            let viewer = try #require(tab.viewerInView)
+            #expect(await waitUntil { viewer.path == real(harness, "p1.jpg") })
+            content.setNameFilter(at: 0, to: NameFilter(text: "p2", mode: .contains))
+            #expect(await waitUntil { content.selection.paths == [real(harness, "p2.jpg")] })
+            #expect(await waitUntil { viewer.path == real(harness, "p2.jpg") })
+        }
+
+        // Over a passing look, Remember View, a tab view saved and the Keep box keep the view under it, not the Viewer;
+        // a tab view saved from a Viewer view chosen keeps the Viewer as the pane's view, opening no viewer beside.
+        @Test func aPassingLookIsNeverSavedAsAView() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            #expect(pane.shownKeeps.view == .icons)
+            #expect(pane.tabViewState.settings.view == .icons && pane.tabViewState.viewerInPlace)
+            pane.rememberFolderView()
+            #expect(pane.folderView?.shown.view == .icons, "Remember View keeps the view under the look")
+            #expect(pane.viewerIsPassing && tab.shownViewMode == .viewer)
+            tab.perform(.viewAsViewer)
+            #expect(pane.tabViewState.settings.view == .viewer && !pane.tabViewState.viewerInPlace)
+        }
+
+        // A view chosen in Folder View Options over a passing look with edits not saved asks about them first: Cancel
+        // keeps the look, over the view now chosen; Don't Save shows that view.
+        @Test func aViewChosenInFolderViewOptionsOverALookAsksFirst() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.rememberFolderView()
+            pane.content.select(paths: [real(harness, "t.txt")])
+            #expect(tab.viewFile())
+            let viewer = try #require(tab.viewerInView)
+            #expect(await waitUntil { viewer.isText })
+            viewer.setEditing(true)
+            viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+            pane.setFolderViewValue(.view) { $0.view = .details }
+            #expect(await waitUntil { tab.frontAlert != nil })
+            #expect(pane.content.mode == .viewer, "the Viewer stays while it asks")
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await waitUntil { pane.viewerIsPassing })
+            #expect(pane.content.mode == .viewer && viewer.isDirty && pane.carriedMode == .details)
+            // The same view chosen again, the one under the look now: it asks again, and Don't Save shows it.
+            pane.setFolderViewValue(.view) { $0.view = .details }
+            #expect(await waitUntil { tab.frontAlert != nil })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
+            #expect(await waitUntil { pane.content.mode == .details })
+            #expect(!pane.viewerIsPassing && tab.viewerInView == nil)
+        }
+
+        // A passing look into a folder that keeps a view of its own gives way to it, as the Viewer view chosen does;
+        // over search results the toolbar's view and the right-click's say the Viewer.
+        @Test func aFoldersOwnViewWinsOverAPassingLook() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            try "inside\n".write(to: harness.folder.appending("Alpha/a.txt"), atomically: true, encoding: .utf8)
+            tab.go(to: real(harness, "Alpha"))
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "Alpha/a.txt")) != nil })
+            pane.setFolderViewValue(.view) { $0.view = .details }
+            pane.rememberFolderView()
+            tab.go(to: real(harness))
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "p1.jpg")) != nil })
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            tab.go(to: real(harness, "Alpha"))
+            #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Alpha")) })
+            #expect(await waitUntil { pane.content.mode == .details })
+            #expect(!pane.viewerIsPassing && tab.shownViewMode == .details)
+        }
+
+        // A saved record of the Viewer view keeps the view before it; an earlier version's record has none, and a
+        // record beside a list never keeps one.
+        @Test func theViewerRecordKeepsTheViewBefore() throws {
+            let kept = ViewerPreference(mode: .inPlace, path: "/a/b.txt", before: .icons)
+            let data = try JSONEncoder().encode(kept)
+            #expect(try JSONDecoder().decode(ViewerPreference.self, from: data) == kept)
+            let node = try JSONDecoder().decode(JSONNode.self, from: data)
+            #expect(ViewerPreference.sanitize(node)?.before == .icons)
+            let earlier = try JSONDecoder().decode(
+                JSONNode.self, from: Data(#"{"mode":"inPlace","path":"/a/b.txt","preview":true,"editing":false}"#.utf8))
+            #expect(ViewerPreference.sanitize(earlier) == ViewerPreference(mode: .inPlace, path: "/a/b.txt"))
+            let beside = try JSONDecoder().decode(
+                JSONNode.self, from: Data(#"{"mode":"pinned","path":"/a/b.txt","before":"icons"}"#.utf8))
+            #expect(ViewerPreference.sanitize(beside)?.before == nil)
+            #expect(ViewerPreference(mode: .inPlace, path: "/a", before: .viewer).before == nil)
+        }
+    }
+}

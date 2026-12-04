@@ -550,6 +550,8 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     func openNewWindow(from tab: MainWindowController, path: String?, openedItem: OpenedItem? = nil) {
         // A new window has one pane: the active one's.
         var preference = tab.activePaneTab
+        // The window opens on the folder, as a new tab does: not on the file a Viewer view shows.
+        preference.viewer = nil
         if let path {
             preference.path = path
             preference.favoritePath = nil

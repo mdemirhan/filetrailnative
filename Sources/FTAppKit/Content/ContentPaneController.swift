@@ -114,6 +114,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onPreviewLookChanged: ((PreviewsLayout, PreviewLook) -> Void)?
     /// How sidecars show was chosen in the pane (View ▸ Sidecar Files, the status bar): the pane keeps it.
     var onSidecarModeChanged: ((PreviewsLayout, SidecarMode) -> Void)?
+    /// The Viewer view's sidecars were chosen: the pane keeps the choice, and the app's from then on.
+    var onViewerSidecarsChanged: ((SidecarMode) -> Void)?
     /// The keys the size slider's tooltip names, as chosen in Settings.
     var sizeShortcuts = ShortcutDisplay.defaults {
         didSet { if sizeShortcuts != oldValue { syncSizeSlider() } }
@@ -389,6 +391,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         bar.onFocusList = { [weak self] in self?.focusList() }
         bar.onClear = { [weak self] in self?.clearFilters() }
         bar.onAddName = { [weak self] in self?.togglePin() }
+        bar.onClearName = { [weak self] in self?.clearFilter() }
         // Of two ways of matching, choosing the other is switching.
         bar.onChooseMode = { [weak self] _ in self?.onToggleFilterMode?() }
         bar.onToggleValue = { [weak self] group, id in self?.toggleFilterValue(id, in: group) }
@@ -458,9 +461,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard newMode != mode || pane == nil else { return }
         let foldedBefore = foldsSidecars
         let lookBefore = previewLook
+        let backgroundBefore = pictureBackground
         // The other preview view may have another background and captions: the viewer takes them whichever way the
-        // pane goes.
-        defer { lookMayHaveChanged(from: lookBefore) }
+        // pane goes. The bar shows a name typed as the view has it (read only in the Viewer view).
+        defer {
+            lookMayHaveChanged(from: lookBefore, background: backgroundBefore)
+            updateFilterBar()
+        }
         // Preview Grid and Preview Rows are one pane laid out two ways: the other lays it out again with its own size
         // and captions, keeping its place and its selection, as a size changed does.
         let staysPreviews = mode.isPreviews && newMode.isPreviews && pane is PreviewsViewController
@@ -474,8 +481,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             rowsCache = nil
             reorder()
         }
-        // Into a preview view: the shared sidecars not read yet are read now, which the stars and the marks need.
-        if newMode.isPreviews, !staysPreviews { narrowSharedSidecars() }
+        // Into a preview view or the Viewer view: the shared sidecars not read yet are read now, which the stars, the
+        // marks and the writes that carry them need.
+        if newMode.isPreviews || newMode == .viewer, !staysPreviews { narrowSharedSidecars() }
         if staysPreviews {
             if refolds {
                 // Other items now: as in a view of another kind, the view starts at the top and then brings the
@@ -1741,6 +1749,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // Rating where there are pictures, in a folder: the bar's menus never apply to search results.
         if !(searchDisplay == nil && offersRating) { state.offered.remove(.rating) }
         state.spaceCommand = spaceCommandOverFilter
+        state.typedIsReadOnly = mode == .viewer
         let titles = chosenTitles
         state.title = { titles[$0] }
         container.filterBar.show(filterBarShows, state: state, theme: theme)
@@ -2361,8 +2370,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let layout = shownLayout
         guard look != columnState.previewLooks[layout] else { return }
         let lookBefore = previewLook
+        let backgroundBefore = pictureBackground
         columnState.previewLooks[layout] = look
-        lookMayHaveChanged(from: lookBefore)
+        lookMayHaveChanged(from: lookBefore, background: backgroundBefore)
         pane?.columnsChanged()
         syncSizeSlider()
         onPreviewLookChanged?(layout, look)
@@ -2474,21 +2484,36 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// What is behind the pictures of the preview view on screen, or Preview Grid's in the other views: the pane keeps
-    /// it with the view's captions, and the viewer shows its pictures on it too.
-    var pictureBackground: PictureBackground { previewLook.background }
+    /// it with the view's captions, and the viewer beside a list shows its pictures on it too. The Viewer view has its
+    /// own (the owner, 2026-12-04).
+    var pictureBackground: PictureBackground { mode == .viewer ? columnState.viewerBackground : previewLook.background }
+
+    /// View ▸ Background Behind Pictures in the Viewer view: its own, which the pane keeps, as it keeps a preview
+    /// view's with its captions.
+    func viewerBackgroundChanged(_ background: PictureBackground) {
+        guard background != columnState.viewerBackground else { return }
+        let lookBefore = previewLook
+        let backgroundBefore = pictureBackground
+        columnState.viewerBackground = background
+        lookMayHaveChanged(from: lookBefore, background: backgroundBefore)
+        onViewerBackgroundChanged?(background)
+    }
+
+    /// The Viewer view's background was chosen: the pane keeps it, and the app's from then on.
+    var onViewerBackgroundChanged: ((PictureBackground) -> Void)?
 
     /// What the viewer takes from the preview view changed (another look, another view): the background behind its
     /// pictures, and the captions Survey shows.
     var onViewerLookChanged: (() -> Void)?
 
-    private func lookMayHaveChanged(from before: PreviewLook) {
+    private func lookMayHaveChanged(from before: PreviewLook, background backgroundBefore: PictureBackground) {
         // Another view may draw over another background, the same as before or not: the messages are written on it.
         container.stateView.setBackground(pane?.itemsBackground ?? .window)
         let now = previewLook
-        if now.background != before.background { pane?.pictureBackgroundChanged() }
+        let background = pictureBackground
+        if background != backgroundBefore { pane?.pictureBackgroundChanged() }
         guard
-            now.background != before.background || now.caption != before.caption
-                || now.captionPlace != before.captionPlace
+            background != backgroundBefore || now.caption != before.caption || now.captionPlace != before.captionPlace
         else { return }
         onViewerLookChanged?()
     }
@@ -2518,8 +2543,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard state != columnState else { return }
         let foldedBefore = foldsSidecars
         let lookBefore = previewLook
+        let backgroundBefore = pictureBackground
         columnState = state
-        lookMayHaveChanged(from: lookBefore)
+        lookMayHaveChanged(from: lookBefore, background: backgroundBefore)
         pane?.columnsChanged()
         syncSizeSlider()
         if foldsSidecars != foldedBefore { refold() }
@@ -2929,12 +2955,20 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
 extension ContentPaneController {
     /// Whether the pane folds sidecars into their pictures now: View ▸ Sidecar Files says so, for a folder or for search
-    /// results, each with its own choice, and the pane shows the Previews view. The other views are about files, and
-    /// show every sidecar as one, whatever the pane's choice, which is kept for Previews.
+    /// results, each with its own choice, and the pane shows the Previews view; or the Viewer view's own choice, while it
+    /// shows. The other views are about files, and show every sidecar as one, whatever the pane's choice.
     var foldsSidecars: Bool { foldsInView }
 
-    /// The view on screen is a preview view, the only ones that fold, and its own choice is to fold.
-    private var foldsInView: Bool { mode.previewsLayout.map { columnState.previewSidecars[$0] == .fold } ?? false }
+    /// The view on screen is a preview view or the Viewer view, the only ones that fold, and its own choice is to fold.
+    private var foldsInView: Bool {
+        if mode == .viewer { return columnState.viewerSidecars == .fold }
+        return mode.previewsLayout.map { columnState.previewSidecars[$0] == .fold } ?? false
+    }
+
+    /// How the view on screen shows sidecars: the preview view's own, or the Viewer view's.
+    var sidecarModeShown: SidecarMode {
+        mode == .viewer ? columnState.viewerSidecars : columnState.previewSidecars[shownLayout]
+    }
 
     /// The folder's items as the pane shows them: without their sidecars while it folds them.
     fileprivate var foldedListing: [DirectoryEntry] {
@@ -2979,10 +3013,20 @@ extension ContentPaneController {
         return sidecars.sidecarsWithPictures(of: paths)
     }
 
-    /// View ▸ Sidecar Files or the status bar's toggle chose how the pane shows sidecars: in the Previews view the
-    /// folder's items are shown again with or without them, the selection and the scroll kept, and the pane keeps the
-    /// choice.
+    /// View ▸ Sidecar Files or the status bar's toggle chose how the pane shows sidecars: in the Previews view and the
+    /// Viewer view the folder's items are shown again with or without them, the selection and the scroll kept, and the
+    /// pane keeps the choice, each view's its own.
     func sidecarModeChanged(_ mode: SidecarMode) {
+        // The Viewer view's own: its strip folds them, or shows them, as the list would.
+        if self.mode == .viewer {
+            guard mode != columnState.viewerSidecars else { return }
+            let foldedBefore = foldsSidecars
+            columnState.viewerSidecars = mode
+            if foldsSidecars != foldedBefore { refold() }
+            if foldsSidecars { narrowSharedSidecars() }
+            onViewerSidecarsChanged?(mode)
+            return
+        }
         let layout = shownLayout
         guard mode != columnState.previewSidecars[layout] else { return }
         let foldedBefore = foldsSidecars
@@ -2996,11 +3040,12 @@ extension ContentPaneController {
     /// that picture's alone, for its stars, its mark and the writes that carry it. What was read of each before narrows
     /// them at once (`sidecarsNamed`); the rest are read after they show, away from the main thread, each once while it
     /// is unchanged and once at a time (a search's next poll, or the folder read again, doesn't read again those being
-    /// read), in the preview views only, where the narrowing shows; nothing waits for them.
+    /// read), in the preview views and the Viewer view only, where the narrowing shows or what is carried follows it;
+    /// nothing waits for them.
     private func narrowSharedSidecars() {
         let (known, unread, entries) = namesKnown()
         applyNarrowing(known)
-        guard mode.isPreviews else { return }
+        guard mode.isPreviews || mode == .viewer else { return }
         let toRead = unread.filter { !sidecarsReading.contains($0) }
         guard !toRead.isEmpty else { return }
         sidecarsReading.formUnion(toRead)

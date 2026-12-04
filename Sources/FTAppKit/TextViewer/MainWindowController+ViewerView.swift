@@ -71,8 +71,16 @@ extension MainWindowController {
             selection.leadPath = first.path
             content.selectionChanged(selection)
         }
-        switchView(of: pane, to: .viewer)
+        enterViewerPassing(pane)
         return true
+    }
+
+    /// `pane` shows the Viewer view as a passing look (`BrowserPane.viewerIsPassing`), its view before the one Esc goes
+    /// back to; the keyboard in it, as in a view switched to.
+    private func enterViewerPassing(_ pane: BrowserPane) {
+        pane.viewBeforeViewer = pane.shownViewMode
+        pane.showViewerPassing()
+        focusViewerView(of: pane)
     }
 
     /// The selection's lead among `files`, the selected files, where it is one; else the first of them in the list's
@@ -93,6 +101,8 @@ extension MainWindowController {
     /// `pane` shows the folder in `mode`. Into the Viewer view, the view it leaves is the one Esc and ✕ go back to;
     /// out of it, a file with edits not saved is asked about first, and Cancel keeps it.
     func switchView(of pane: BrowserPane, to mode: ExplorerViewMode) {
+        // ⌘6 over a passing look makes it the pane's view, saved as any view chosen is.
+        if mode == .viewer, pane.viewerIsPassing { return pane.setMode(.viewer) }
         guard mode != pane.shownViewMode else { return }
         if mode == .viewer {
             // A pane that is a viewer beside the other pane's list shows a file already, not a folder.
@@ -366,7 +376,11 @@ extension MainWindowController {
             parts.append(
                 StatusSummary.content(itemCount: content.entries.count, selectedCount: content.selection.paths.count))
         }
-        content.contentShell.pathBarRow.fileStatus = parts.joined(separator: " \u{00B7} ")
+        // The Viewer view with nothing to say of what shows (no file, a folder's card): the folder's own status and path
+        // bar, as in any view. Beside a list the pane shows a file whatever is said of it.
+        let inView = viewerOfView(in: pane) === viewer
+        content.contentShell.pathBarRow.fileStatus =
+            parts.isEmpty && inView ? nil : parts.joined(separator: " \u{00B7} ")
     }
 
     // MARK: Stepping
@@ -875,7 +889,7 @@ extension MainWindowController {
             if let lead = content.selection.leadPath, !pictures.contains(where: { samePath($0, lead) }) {
                 content.selectionChanged(Self.leading(content.selection, with: pictures[0]))
             }
-            switchView(of: pane, to: .viewer)
+            enterViewerPassing(pane)
         }
         guard let viewer = viewerOfView(in: pane) else { return }
         // Begun over a file with edits not saved (a text leading the selection), they are asked about first.

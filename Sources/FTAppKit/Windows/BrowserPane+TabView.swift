@@ -43,9 +43,11 @@ extension BrowserPane {
             viewer.mode == .inPlace
                 ? nil : PaneViewer(follows: viewer.mode == .following, editing: viewer.isEditing)
         }
+        // The Viewer view chosen is the pane's view (`settings.view`); a passing look over another view is that view,
+        // opening the Viewer over it (`viewerInPlace`), as a saved session brings it back.
         return PaneState(
             folder: folderLetGo ? nil : folderPath, settings: settings, viewer: viewer,
-            viewerInPlace: self.viewer?.mode == .inPlace, viewerDefaults: viewerDefaults,
+            viewerInPlace: self.viewer?.mode == .inPlace && viewerIsPassing, viewerDefaults: viewerDefaults,
             searchResults: searchResultsState, filters: content.keptFilters,
             pictureTools: tab.map { viewerSettings($0.preferences).pictureTools } ?? PictureToolsShown())
     }
@@ -74,6 +76,7 @@ extension BrowserPane {
         guard let search = searchStore else { return }
         search.session.setSort(keeps.sortBy, keeps.sortDirection)
         guard search.showsResults else { return }
+        viewerIsPassing = false
         content.setMode(keeps.view)
         content.setSearchGroupBy(keeps.groupBy)
         content.setSearchGroupReversed(keeps.groupReversed)
@@ -84,7 +87,12 @@ extension BrowserPane {
     /// carries whatever the folder's view keeps: the view, order, grouping and Folders First are the pane's; columns
     /// and each view's size kept the pane's own and the app's from now on, as ones set by hand are.
     func takeTabViewSettings(_ keeps: FolderViewKeeps, sizes: ViewSizesKeeps?) {
-        if let view = keeps.view { viewMode = view }
+        if let view = keeps.view {
+            // A view a tab view gives the folder is chosen: a passing look at the folder gives way to it; one at search
+            // results, which the folder's view doesn't show, stays.
+            if searchStore?.showsResults != true { viewerIsPassing = false }
+            viewMode = view
+        }
         if let field = keeps.groupBy {
             groupBy = field
             groupReversed = keeps.groupReversed == true

@@ -41,6 +41,10 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var previewSidecars: PreviewSidecars
     /// The same for search results, apart from folders': as files at first.
     public var searchPreviewSidecars: PreviewSidecars
+    /// The Viewer view's own background behind pictures and how its strip shows sidecar files, as set last in any
+    /// pane: the window's background and the files at first.
+    public var viewerBackground: PictureBackground
+    public var viewerSidecars: SidecarMode
     public var notificationsEnabled: Bool
     /// Items that were copied or cut flash and keep a mark, in the folder tree and the file list.
     public var markClipboardItems: Bool
@@ -150,6 +154,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             searchPreviewLooks: .defaults,
             previewSidecars: .defaults,
             searchPreviewSidecars: .defaults,
+            viewerBackground: .window, viewerSidecars: .files,
             notificationsEnabled: true,
             markClipboardItems: true, iconPreviewKindsOff: [], previewFormatBadges: false,
             autoCalculateFolderSizes: true, showAvailableSpace: false, folderTreeOpen: true, propertiesOpen: false,

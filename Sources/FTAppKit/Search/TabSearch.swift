@@ -195,6 +195,9 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
                         stay: { [weak self] in self?.session.showCachedResults() })
             else { return }
             showsResults = false
+            // A passing look goes on over the folder (going to a folder keeps the Viewer view), over the folder's view
+            // now: that is the view Esc goes back to.
+            if pane.viewerIsPassing { pane.viewBeforeViewer = pane.carriedMode }
             content.endSearch()
             content.contentShell.searchHeader = nil
             // The folder's view, where one covers it, shows again.
@@ -215,6 +218,8 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         }
         if opening {
             showsResults = true
+            // A passing look at the folder gives way to the results, in their own view.
+            pane.viewerIsPassing = false
             content.setMode(pane.searchViewMode)
             content.contentShell.searchHeader = header
             // Results are no folder: the folder view's symbol goes while they show.

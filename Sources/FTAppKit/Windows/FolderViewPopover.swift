@@ -325,6 +325,14 @@ final class FolderViewPopover {
                         ? FolderViewText.saved(setting, of: view, mode: pane.shownMode) : nil
                 }
             let row = keepRow(setting, control, pane: pane, kept: keeps, changed: note)
+            // The Viewer view has no size of its own (the file's zoom isn't the folder's): its row's place is left
+            // empty, so the popover keeps its height from view to view.
+            if setting == .size, pane.shownMode == .viewer {
+                let blank = NSView()
+                blank.heightAnchor.constraint(equalToConstant: row.fittingSize.height).isActive = true
+                rows.append(blank)
+                continue
+            }
             // A preview view's captions, background and sidecars, kept with its size, on lines of their own under it.
             if setting == .size, let layout = pane.shownMode.previewsLayout, let sizes = current.size {
                 let group = NSStackView(
@@ -505,7 +513,7 @@ final class FolderViewPopover {
     ) -> NSView? {
         switch setting {
         case .view:
-            // The five views with the toolbar's symbols; a preview view's count is the size row's.
+            // The six views with the toolbar's symbols; a preview view's count is the size row's.
             let modes = ExplorerViewMode.menuOrder
             let popup = popUp(
                 modes.map(\.menuName), selected: modes.firstIndex(of: current.view ?? .details) ?? 0,

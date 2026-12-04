@@ -196,7 +196,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
                 returnKeyAction: preferences.returnKeyAction(in: tab.openingViews)),
             textEditorName: preferences.defaultTextEditor.appName,
             pinnedApps: preferences.openWithApplications,
-            viewMode: tab.searchRootPath != nil ? tab.searchViewMode : tab.activePane.shownMode,
+            // The view on screen: search results' own, the folder's, or the Viewer view over either.
+            viewMode: tab.activePane.shownViewMode,
             sortBy: tab.activePane.shownSortBy)
         if tab.showsTwoPanes { request.otherPane = otherPaneItems(subject, request.shortcuts) }
         if subject.surface == .background {

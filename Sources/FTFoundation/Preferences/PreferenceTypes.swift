@@ -746,6 +746,9 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     public var previewSidecars: PreviewSidecars
     /// The same for search results, apart from folders'.
     public var searchPreviewSidecars: PreviewSidecars
+    /// The Viewer view's own background behind pictures, and how its strip shows sidecar files.
+    public var viewerBackground: PictureBackground
+    public var viewerSidecars: SidecarMode
 
     /// The app's own: those set last.
     public init(_ preferences: AppPreferences) {
@@ -774,6 +777,8 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         pictureTools = preferences.textViewerSettings.pictureTools
         previewSidecars = preferences.previewSidecars
         searchPreviewSidecars = preferences.searchPreviewSidecars
+        viewerBackground = preferences.viewerBackground
+        viewerSidecars = preferences.viewerSidecars
     }
 
     /// `preferences` with what differs between `before` and these set to these: what a change from `before` writes
@@ -818,6 +823,8 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         take(\.searchMatchScope, \.searchMatchScope)
         take(\.searchRecursive, \.searchRecursive)
         take(\.searchSkipGitFolders, \.searchSkipGitFolders)
+        take(\.viewerBackground, \.viewerBackground)
+        take(\.viewerSidecars, \.viewerSidecars)
         // Follow is the pane's alone: the app has none.
         if before.viewerEditing != viewerEditing { next.textViewerSettings.opensForEditing = viewerEditing }
         next.textViewerSettings.pictureTools = pictureTools.changes(
@@ -850,6 +857,8 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         shown.searchSkipGitFolders = searchSkipGitFolders
         shown.previewSidecars = previewSidecars
         shown.searchPreviewSidecars = searchPreviewSidecars
+        shown.viewerBackground = viewerBackground
+        shown.viewerSidecars = viewerSidecars
         return shown
     }
 }

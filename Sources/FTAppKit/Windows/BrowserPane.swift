@@ -93,6 +93,10 @@ final class BrowserPane {
     /// The view the pane was in before the Viewer view, which Esc's last step and the bar's ✕ go back to; nil before it
     /// was ever in one.
     var viewBeforeViewer: ExplorerViewMode?
+    /// The Viewer view shows as a passing look (Space, Return, a double-click, Compare or Survey from a list): the view
+    /// the pane carries, its folder's own or its results', stays as it was and is saved as it was; it is what shows
+    /// again as the Viewer view is left. A view chosen (⌘6 too) ends it (the owner, 2026-12-05).
+    var viewerIsPassing = false
     /// The Viewer view, left with nothing selected, selects a file once the change that left nothing is over: not nil
     /// while it waits to, the items a write let go of meanwhile, still listed until the folder is read again.
     var viewerFileSoonSkips: Set<DiskPath>?
@@ -275,11 +279,19 @@ final class BrowserPane {
     /// (`FolderWatches.watch`). Nil when the folder couldn't be read.
     private(set) var listedModifiedTime: Double?
 
-    /// The view on screen: search results have one of their own.
-    var shownViewMode: ExplorerViewMode { searchStore?.showsResults == true ? searchViewMode : shownMode }
+    /// The view on screen: search results have one of their own; a passing Viewer view is over either.
+    var shownViewMode: ExplorerViewMode {
+        if viewerIsPassing { return .viewer }
+        return searchStore?.showsResults == true ? searchViewMode : shownMode
+    }
 
-    /// The folder's view, order and Folders First as on screen: its view's where it keeps them, else the pane's.
-    var shownMode: ExplorerViewMode { folderViewShown(.view)?.view ?? viewMode }
+    /// The folder's view, order and Folders First as on screen: its view's where it keeps them, else the pane's; the
+    /// Viewer view while it is a passing look over them.
+    var shownMode: ExplorerViewMode { viewerIsPassing ? .viewer : carriedMode }
+    /// The view the pane carries, its folder's own where it keeps one: what a passing Viewer view leaves as it is.
+    var carriedMode: ExplorerViewMode { folderViewShown(.view)?.view ?? viewMode }
+    /// What a passing look is over: the results' view while they show, else the view the pane carries.
+    var viewUnderLook: ExplorerViewMode { searchStore?.showsResults == true ? searchViewMode : carriedMode }
     var shownSortBy: SortByPreference { folderViewShown(.sort)?.sort?.by ?? sortBy }
     var shownSortDirection: SortDirectionPreference { folderViewShown(.sort)?.sort?.direction ?? sortDirection }
     var shownFoldersFirst: Bool { folderViewShown(.foldersFirst)?.foldersFirst ?? foldersFirst }
@@ -314,7 +326,7 @@ final class BrowserPane {
     /// What the toolbar and the menus show: the view on screen.
     var viewState: ExplorerViewState {
         var state = ExplorerViewState(
-            viewMode: shownMode, searchViewMode: searchViewMode, sortBy: shownSortBy,
+            viewMode: shownMode, searchViewMode: viewerIsPassing ? .viewer : searchViewMode, sortBy: shownSortBy,
             sortDirection: shownSortDirection, includeHidden: includeHidden, foldersFirst: shownFoldersFirst,
             groupBy: shownGroupBy, searchGroupBy: searchGroupBy, groupReversed: shownGroupReversed,
             searchGroupReversed: searchGroupReversed)
@@ -1173,6 +1185,8 @@ final class BrowserPane {
         // Nothing to show where neither the folder left nor this one has a view: the common case does no more work.
         if opensAnotherFolder, folderView != nil || view != nil {
             folderView = view
+            // A folder's own view wins over a passing look, as it wins over a view chosen.
+            if viewerIsPassing, folderViewShown(.view) != nil { viewerIsPassing = false }
             showFolderView()
         } else if opensAnotherFolder {
             folderViewChanged()
@@ -1284,6 +1298,8 @@ final class BrowserPane {
     /// The view search results show in, whether they show now or not. It is the pane's, and the app's from now on
     /// (as their groups are, below): what a pane with none to copy starts from.
     func setSearchViewMode(_ mode: ExplorerViewMode) {
+        // Over results a passing look gives way to the view chosen for them; over a folder it stays.
+        if searchStore?.showsResults == true { viewerIsPassing = false }
         searchViewMode = mode
         tab.updatePreferences { $0.searchViewMode = mode }
         if let search = searchStore, search.showsResults { content.setMode(mode) }
@@ -1292,6 +1308,8 @@ final class BrowserPane {
     }
 
     func setMode(_ mode: ExplorerViewMode) {
+        // A view chosen, the Viewer view too, is the pane's own from now on.
+        viewerIsPassing = false
         // Search results have a view of their own in each pane (`searchViewMode`).
         if let search = searchStore, search.showsResults {
             searchViewMode = mode
@@ -1303,6 +1321,36 @@ final class BrowserPane {
             viewMode = mode
         }
         content.setMode(mode)
+        tab.paneChanged(.view, in: self)
+        tab.group?.tabChanged(tab)
+        folderViewChanged()
+    }
+
+    /// The passing look ends, the view the pane carries showing again, nothing written (Esc, the ✕).
+    func leaveViewerPassing() {
+        guard viewerIsPassing else { return }
+        viewerIsPassing = false
+        content.setMode(shownViewMode)
+        tab.paneChanged(.view, in: self)
+        tab.group?.tabChanged(tab)
+        folderViewChanged()
+    }
+
+    /// Read or Edit, as a saved pane or a tab view has it, for this pane alone: brought back, it changes no other
+    /// pane's, nor what the app's next pane starts with (as a choice in the viewer's bar does).
+    func keepsOwnViewerEditing(_ editing: Bool) {
+        guard let tab else { return }
+        var own = viewSizes ?? PaneViewSizes(tab.preferences)
+        own.viewerEditing = editing
+        viewSizes = own
+    }
+
+    /// Space, Return or a double-click: the Viewer view as a passing look, nothing of it saved as the pane's view, its
+    /// folder's or its results' (`viewerIsPassing`).
+    func showViewerPassing() {
+        guard shownViewMode != .viewer else { return }
+        viewerIsPassing = true
+        content.setMode(.viewer)
         tab.paneChanged(.view, in: self)
         tab.group?.tabChanged(tab)
         folderViewChanged()

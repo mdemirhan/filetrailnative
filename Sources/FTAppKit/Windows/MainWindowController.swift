@@ -1671,6 +1671,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 self.commandsChanged()
             }
         }
+        // The Viewer view's background and sidecars: the pane's own, and the app's as set last.
+        content.onViewerBackgroundChanged = { [weak self, weak pane] background in
+            guard let pane else { return }
+            pane.changeOwnSettings { $0.viewerBackground = background }
+            if let self { self.group?.tabChanged(self) }
+        }
+        content.onViewerSidecarsChanged = { [weak self, weak pane] mode in
+            guard let pane else { return }
+            pane.changeOwnSettings { $0.viewerSidecars = mode }
+            if let self {
+                self.group?.tabChanged(self)
+                self.commandsChanged()
+            }
+        }
         // A preview view's captions go with its size: a folder's view that keeps the size keeps them.
         content.onPreviewLookChanged = { [weak self, weak pane] layout, look in
             guard let pane else { return }
@@ -1946,7 +1960,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             // The size commands are the zoom's over a file, the Viewer view's or a viewer's beside the list.
             fileShown: context.paneShowsFile || context.viewerViewShown,
             fileShowsText: activePane.viewer?.isText == true,
-            sidecarMode: content.columnState.previewSidecars[content.shownLayout],
+            sidecarMode: content.sidecarModeShown,
             folderTree: preferences.folderTree, treeSingleClickExpand: preferences.singleClickExpandTreeItems,
             treeFavoritesApart: preferences.favoritesPlacement == .separate
         ) { CommandAvailability.canRun($0, context) }
@@ -2365,8 +2379,16 @@ extension MainWindowController: ExplorerWindowHandle {
             PreviewLook.apply(command, to: &look)
             content.previewLookChanged(look)
         case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
-            // The preview view's own, kept with its captions: on screen, or Preview Grid's under a file shown from
-            // another view, whose background the viewer borrows.
+            // The Viewer view's own.
+            if content.mode == .viewer {
+                var look = content.previewLook
+                look.background = content.pictureBackground
+                PreviewLook.apply(command, to: &look)
+                content.viewerBackgroundChanged(look.background)
+                return
+            }
+            // The preview view's own, kept with its captions: on screen, or Preview Grid's under a viewer beside a list,
+            // which borrows it.
             var look = content.previewLook
             PreviewLook.apply(command, to: &look)
             content.previewLookChanged(look)

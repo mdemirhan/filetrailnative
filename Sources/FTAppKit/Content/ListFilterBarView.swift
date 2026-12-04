@@ -17,6 +17,9 @@ struct FilterBarState {
     /// The menus the items here offer: Rating only where there are pictures. A menu with something chosen shows all
     /// the same, so it can be taken off.
     var offered: Set<FilterGroup> = Set(FilterGroup.allCases)
+    /// The name typed shows as an item, nothing typed into it (the Viewer view, whose letters are its own tools): no
+    /// Fuzzy and Contains, no word on typing a space, and an ✕ that takes it off, as Esc does in a list.
+    var typedIsReadOnly = false
 }
 
 /// The pane's filter bar, across the top of the list. From the left: the name typed (it has no caret, as typing goes on
@@ -42,6 +45,8 @@ final class ListFilterBarView: NSView, TextStyleSource {
     let modes = ListFilterBarView.button("listFilter.mode")
     /// Add to Filters: the name typed becomes one of the bar's filters.
     let add = NSButton()
+    /// Takes the name typed off, where it shows as an item (`FilterBarState.typedIsReadOnly`).
+    let clearName = NSButton()
     /// The names added: one by its text, several by their count; a menu of each.
     let names = ListFilterBarView.button("listFilter.names")
     /// A button each for Tags, Kind, Date and Extension, opening its popover.
@@ -78,6 +83,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
     var onFocusList: () -> Void = {}
     var onChooseMode: (NameMatchMode) -> Void = { _ in }
     var onAddName: () -> Void = {}
+    var onClearName: () -> Void = {}
     var onClear: () -> Void = {}
     var onHide: () -> Void = {}
     var onToggleValue: (FilterGroup, String) -> Void = { _, _ in }
@@ -149,6 +155,8 @@ final class ListFilterBarView: NSView, TextStyleSource {
         modes.action = #selector(openedModes(_:))
         iconButton(add, "plus.circle", "Add to Filters: keep this name as a filter in every folder", "listFilter.add")
         add.action = #selector(addedName(_:))
+        iconButton(clearName, "xmark.circle.fill", "Clear the name typed", "listFilter.clearName")
+        clearName.action = #selector(clearedName(_:))
         iconButton(close, "xmark", "Hide Filters", "listFilter.close")
         close.action = #selector(hid(_:))
         clear.toolTip = "Clear Filters: take every name and value off the bar"
@@ -171,7 +179,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
             button.action = #selector(openedGroup(_:))
             groupButtons[group] = button
         }
-        for view in [symbol, value, count, spaceHint, modes, add, names] as [NSView] { addSubview(view) }
+        for view in [symbol, value, count, spaceHint, modes, clearName, add, names] as [NSView] { addSubview(view) }
         for group in FilterGroup.allCases { if let button = groupButtons[group] { addSubview(button) } }
         for view in [overflow, clear, close] as [NSView] { addSubview(view) }
         setAccessibilityElement(true)
@@ -243,7 +251,8 @@ final class ListFilterBarView: NSView, TextStyleSource {
         count.stringValue = typed ? "\(FormatLocale.count(state.shown)) of \(FormatLocale.count(state.total))" : ""
         modes.title = state.mode.label
         add.isHidden = !typed
-        wantsSpaceHint = typed && state.spaceCommand != nil
+        clearName.isHidden = !typed || !state.typedIsReadOnly
+        wantsSpaceHint = typed && !state.typedIsReadOnly && state.spaceCommand != nil
         spaceHint.toolTip = state.spaceCommand.map { "Space: \($0). \(Self.spaceHintText) into the filter." }
         applyColors()
         needsLayout = true
@@ -383,6 +392,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
         spaceHint.textColor = NSColor(palette.textSecondary)
         add.contentTintColor = NSColor(theme.accent.solid)
         close.contentTintColor = NSColor(palette.textSecondary)
+        clearName.contentTintColor = NSColor(palette.textSecondary)
         clear.applyTheme(theme)
         let wash =
             nothingMatches ? palette.danger.withAlpha(SelectionLayout.FilterBar.dangerWashAlpha) : theme.accent.softBg
@@ -413,6 +423,11 @@ final class ListFilterBarView: NSView, TextStyleSource {
     @objc private func addedName(_ sender: Any?) {
         onFocusList()
         onAddName()
+    }
+
+    @objc private func clearedName(_ sender: Any?) {
+        onFocusList()
+        onClearName()
     }
 
     @objc private func openedGroup(_ sender: NSButton) {
@@ -676,6 +691,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
         let controlHeight = CGFloat(SystemButton.height)
         let iconSide: CGFloat = 22
         let typed = !shownState.query.isEmpty
+        let readOnly = shownState.typedIsReadOnly
         let hasNames = !shownState.filters.names.isEmpty
         let groups = FilterGroup.allCases.filter {
             shownState.offered.contains($0) || !shownState.filters.chosenIDs($0).isEmpty
@@ -696,7 +712,8 @@ final class ListFilterBarView: NSView, TextStyleSource {
         let fixedRight = iconSide + gap + clearSize.width + gap
         func leftWidth(_ stage: Stage) -> CGFloat {
             leftStart + symbolSide + 6 + nameLeast + (typed && stage.count ? gap + count.textWidth : 0)
-                + (typed && stage.modes ? gap + modesWidth : 0) + (typed ? gap + iconSide : 0) + gap
+                + (typed && !readOnly && stage.modes ? gap + modesWidth : 0) + (typed && readOnly ? gap + iconSide : 0)
+                + (typed ? gap + iconSide : 0) + gap
         }
         func rightWidth(_ stage: Stage) -> CGFloat {
             let kept = menuItems.dropLast(stage.overflowed)
@@ -715,7 +732,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
         for group in FilterGroup.allCases { groupButtons[group]?.isHidden = !kept.contains(.group(group)) }
         overflow.isHidden = overflowed.isEmpty
         let countShown = typed && chosen.count
-        let modesShown = typed && chosen.modes
+        let modesShown = typed && !readOnly && chosen.modes
         count.isHidden = !countShown
         modes.isHidden = !modesShown
         // From the right: the close button, Clear, », the menus.
@@ -743,11 +760,15 @@ final class ListFilterBarView: NSView, TextStyleSource {
         var tail: CGFloat = 0
         if countShown { tail += gap + count.textWidth }
         if modesShown { tail += gap + modesWidth }
+        if typed && readOnly { tail += gap + iconSide }
         if typed { tail += gap + iconSide }
         let valueWidth = max(0, min(value.textWidth, right - x - tail))
         spaceHint.isHidden = !wantsSpaceHint || right - x - tail - valueWidth < spaceHint.textWidth + gap
-        // A name too narrow for even a few of its letters isn't drawn at all.
-        value.isHidden = valueWidth < min(value.textWidth, 24)
+        // A name too narrow for even a few of its letters isn't drawn at all; where nothing is typed into the bar (the
+        // Viewer view), neither its field's place nor its symbol shows until a name typed in a list does.
+        let typingPlace = !readOnly || typed
+        symbol.isHidden = !typingPlace
+        value.isHidden = !typingPlace || valueWidth < min(value.textWidth, 24)
         place(value, x: x, width: valueWidth, height: value.lineHeight)
         x += valueWidth
         if countShown {
@@ -761,6 +782,10 @@ final class ListFilterBarView: NSView, TextStyleSource {
         if modesShown {
             place(modes, x: x + gap, width: modesWidth, height: controlHeight)
             x += gap + modesWidth
+        }
+        if typed && readOnly {
+            place(clearName, x: x + gap, width: iconSide, height: iconSide)
+            x += gap + iconSide
         }
         if typed { place(add, x: x + gap, width: iconSide, height: iconSide) }
     }

@@ -179,11 +179,11 @@ extension ExplorerToolbar {
                 action: { [weak self] in self?.context?.perform(command) })
         }
         var rows: [AppMenuItem] = []
-        if mode.isPreviews {
-            for group in PreviewOptionGroup.all {
-                rows += [.separator] + (group.heading.map { [.heading($0)] } ?? [])
-                rows += group.choices.map { row($0.title, $0.command) }
-            }
+        // The Viewer view's own background and sidecars, which it has as the preview views do (not their captions).
+        let groups = mode == .viewer ? PreviewOptionGroup.viewer : mode.isPreviews ? PreviewOptionGroup.all : []
+        for group in groups {
+            rows += [.separator] + (group.heading.map { [.heading($0)] } ?? [])
+            rows += group.choices.map { row($0.title, $0.command) }
         }
         if mode == .icons || mode == .list || mode.isPreviews {
             rows += [.separator, row("Make Bigger", .increaseSize), row("Make Smaller", .decreaseSize)]

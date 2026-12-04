@@ -300,6 +300,10 @@ extension MainWindowController {
                 // The view and columns now carried show as the folder arrives: arriving in a folder with no view of
                 // its own shows nothing new by itself.
                 pane.refreshColumns()
+                // Into the Viewer view, the view it leaves is the one Esc goes back to.
+                if pane.shownViewMode == .viewer, pane.content.mode != .viewer {
+                    pane.viewBeforeViewer = pane.content.mode
+                }
                 pane.content.setMode(pane.shownViewMode)
                 pane.go(to: folder, cause: .command)
             } else {

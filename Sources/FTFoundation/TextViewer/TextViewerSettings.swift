@@ -93,12 +93,18 @@ public struct ViewerPreference: Codable, Equatable, Sendable {
     public var preview: Bool
     /// The file was being edited, not only read.
     public var editing: Bool
+    /// The Viewer view's (`inPlace`): the view the pane was in before it, which Esc and the ✕ go back to; nil for none
+    /// (a folder that opens in the Viewer view by its own view) and beside a list.
+    public var before: ExplorerViewMode?
 
-    public init(mode: Mode, path: String?, preview: Bool = true, editing: Bool = false) {
+    public init(
+        mode: Mode, path: String?, preview: Bool = true, editing: Bool = false, before: ExplorerViewMode? = nil
+    ) {
         self.mode = mode
         self.path = path
         self.preview = preview
         self.editing = editing
+        self.before = before == .viewer ? nil : before
     }
 
     /// A saved record read back, or nil for none or one not understood.
@@ -110,6 +116,7 @@ public struct ViewerPreference: Codable, Equatable, Sendable {
         if mode != .following && path == nil { return nil }
         return ViewerPreference(
             mode: mode, path: path, preview: record["preview"]?.bool ?? true,
-            editing: record["editing"]?.bool ?? false)
+            editing: record["editing"]?.bool ?? false,
+            before: mode == .inPlace ? record["before"]?.string.flatMap(ExplorerViewMode.init(rawValue:)) : nil)
     }
 }
