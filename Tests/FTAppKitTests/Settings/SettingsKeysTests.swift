@@ -143,6 +143,20 @@ import Testing
         }
     }
 
+    // Tab reaches the format on pictures before the icon previews' kinds, as the page shows them.
+    @Test func tabReachesTheFormatOnPicturesBeforeTheKinds() throws {
+        let (controller, _) = Kit.make(tab: .previews)
+        Kit.layout(controller)
+        let stops = try walk(controller)
+        let format = try Kit.control("Show the format on pictures", SettingsSwitch.self, in: controller)
+        let kinds = try PreviewKind.allCases.map { try Kit.control($0.label, SettingsSwitch.self, in: controller) }
+        let formatStop = try #require(stops.firstIndex { $0 === format })
+        let kindStops = kinds.compactMap { kind in stops.firstIndex { $0 === kind } }
+        #expect(kindStops.count == kinds.count)
+        #expect(kindStops == kindStops.sorted())
+        #expect(kindStops.allSatisfy { formatStop < $0 })
+    }
+
     // Settings scrolls what the keyboard reached into view.
     @Test func tabScrollsTheControlIntoView() throws {
         let (controller, _) = Kit.make(tab: .shortcuts)

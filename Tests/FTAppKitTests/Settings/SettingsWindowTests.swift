@@ -346,6 +346,21 @@ import Testing
         #expect(recorder.saved["previewFormatBadges"] == .bool(false))
     }
 
+    // The format on pictures has its group first on the page, above the icon previews' kinds, 20 apart as every group.
+    @Test func theFormatOnPicturesComesAboveTheIconPreviews() throws {
+        let (controller, _) = Kit.make(tab: .previews)
+        Kit.layout(controller)
+        let page = try Kit.page(controller)
+        let sections = page.blocks.compactMap { $0 as? SettingsSectionView }
+        #expect(sections.map { $0.titleText?.stringValue } == ["Preview Grid and Preview Rows", "Icon previews"])
+        #expect(sections[0].frame.minY == 0)
+        #expect(sections[1].frame.minY == sections[0].frame.maxY + SettingsMetrics.sectionGap)
+        let format = try Kit.control("Show the format on pictures", SettingsSwitch.self, in: controller)
+        let first = try Kit.control(PreviewKind.allCases[0].label, SettingsSwitch.self, in: controller)
+        #expect(format.isDescendant(of: sections[0]))
+        #expect(first.isDescendant(of: sections[1]))
+    }
+
     // With no row selected (the selection cleared), ⌫, Return and Space act on no row; an arrow selects the first.
     @Test func keysActOnNoRowWhileNoneIsSelected() async throws {
         let preferences = AppPreferences.defaults(theme: .light).with {
