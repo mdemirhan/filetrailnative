@@ -76,12 +76,22 @@ extension ExplorerWindowlessTests {
             color.map { $0.red > 0.6 && $0.red > $0.green + 0.3 } ?? false
         }
 
-        /// The ⋯ menu's item called `title`.
+        /// The bar's menu `id` names: the Picture menu (`textViewer.pictureMenu`) or ⋯ (`textViewer.menu`); nil for the
+        /// Picture menu while no picture shows.
+        private func barMenu(_ id: String, in viewer: TextViewerController) -> NSMenu? {
+            (identified(id, in: viewer.view).first as? NSPopUpButton).flatMap { $0.isHidden ? nil : $0.menu }
+        }
+
+        /// The item called `title` of the bar's menus, the Picture menu's first, then ⋯'s.
         private func menuItem(_ title: String, in viewer: TextViewerController) -> NSMenuItem? {
-            let button = identified("textViewer.menu", in: viewer.view).first as? NSPopUpButton
-            return button?.menu?.items.first {
-                $0.title == title || $0.attributedTitle?.string.hasPrefix(title) == true
-            }
+            ["textViewer.pictureMenu", "textViewer.menu"].compactMap { barMenu($0, in: viewer) }.flatMap(\.items)
+                .first { $0.title == title || $0.attributedTitle?.string.hasPrefix(title) == true }
+        }
+
+        /// The titles of a bar's menu, without separators, a title with a key cut before the tab that holds it.
+        private func menuTitles(_ id: String, in viewer: TextViewerController) -> [String] {
+            barMenu(id, in: viewer)?.items.filter { !$0.isSeparatorItem }.map { String($0.title.prefix { $0 != "\t" }) }
+                ?? []
         }
 
         // A RAW shows its embedded JPEG at once, the badge saying so, then the RAW rendered in its place; J switches
@@ -1063,9 +1073,11 @@ extension ExplorerWindowlessTests {
             #expect(viewer.textView.string == "zabc\n")
         }
 
-        // The ⋯ menu holds what applies to the file shown: a picture's tools under a picture, text's items under text,
-        // and for both the filmstrip and Show Next File After a Tag Key, which Settings keeps. The filmstrip is every
-        // file's: it shows under text as under a picture, and F hides and shows it there too.
+        // The bar's menus hold what applies to the file shown: under a picture the Picture menu has its tools, Compare's
+        // and Survey's moves, the turn and what RAW files show, and ⋯ the zoom with the faces; under text ⋯ has text's
+        // items and there is no Picture menu; for both ⋯ has the filmstrip, Show Next File After a Tag Key, which
+        // Settings keeps, and Show in Toolbar. The filmstrip is every file's: it shows under text as under a picture,
+        // and F hides and shows it there too.
         @Test func theMenuHoldsWhatAppliesAndTheFilmstripIsEveryFiles() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1075,22 +1087,22 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "p.jpg"), in: tab)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
-            func titles() -> [String] {
-                let button = identified("textViewer.menu", in: viewer.view).first as? NSPopUpButton
-                // A title with a key holds it after a tab.
-                return button?.menu?.items.filter { !$0.isSeparatorItem }.map { String($0.title.prefix { $0 != "\t" }) }
-                    ?? []
-            }
+            func titles() -> [String] { menuTitles("textViewer.menu", in: viewer) }
+            let picture = menuTitles("textViewer.pictureMenu", in: viewer)
+            #expect(
+                picture == [
+                    "", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
+                    "Embedded Preview or RAW", "Compare", "Make Select", "Swap Select and Candidate",
+                    "Link Pictures Again", "Extend Survey Right", "Extend Survey Left", "Rotate Right", "Rotate Left",
+                    "RAW Files Show", "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only",
+                ])
             let pictureItems = titles()
-            for title in [
-                "Histogram", "Compare", "Make Select", "Swap Select and Candidate", "Rotate Right", "RAW Files Show",
-                "RAW Only", "Filmstrip", "Close Viewer",
-            ] {
-                #expect(pictureItems.contains(title), "\(title) in \(pictureItems)")
-            }
-            for title in ["Save", "Wrap Lines", "Bigger Text", "Appearance", "Edit in Text Editor", "Language"] {
-                #expect(!pictureItems.contains(title), "\(title) in \(pictureItems)")
-            }
+            #expect(
+                pictureItems == [
+                    "", "Next File", "Previous File", "Zoom In", "Zoom Out", "Actual Size", "Zoom to Fit",
+                    "Zoom to Fit or Last Zoom", "Zoom to 100% or to Fit", "Zoom to Next Face", "Zoom to Previous Face",
+                    "Filmstrip", "Show Next File After a Tag Key", "Toolbar", "Close Viewer",
+                ])
             #expect(!pictureItems.contains { $0.hasPrefix("Set Keys") })
             #expect(!viewer.filmstrip.isHidden)
 
@@ -1104,6 +1116,8 @@ extension ExplorerWindowlessTests {
             for title in ["Histogram", "Compare", "Pictures", "Rotate Right"] {
                 #expect(!textItems.contains(title), "\(title) in \(textItems)")
             }
+            #expect(textItems.contains("Toolbar") && textItems.last == "Close Viewer")
+            #expect(menuTitles("textViewer.pictureMenu", in: viewer).isEmpty)
             // The filmstrip under the text, its button in the bar; F turns it off and on.
             #expect(!viewer.filmstrip.isHidden)
             let button = try #require(identified("textViewer.tool.filmstrip", in: viewer.view).first as? NSButton)
@@ -1165,8 +1179,8 @@ extension ExplorerWindowlessTests {
         }
 
         // The viewer draws the background of the pane's preview view behind the picture: from the other views,
-        // Preview Grid's, which View ▸ Background Behind Pictures sets while the file shows. The ⋯ menu has no
-        // background, and lists what a RAW shows in the menu itself.
+        // Preview Grid's, which View ▸ Background Behind Pictures sets while the file shows. The bar's menus have no
+        // background, and the Picture menu lists what a RAW shows in the menu itself.
         @Test func theBackgroundBehindPicturesIsDrawnBehindThePicture() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1234,7 +1248,7 @@ extension ExplorerWindowlessTests {
         }
 
         // The navigator shows while the picture is zoomed past the pane, from the picture drawn already, its mark
-        // following the place and the turn; it goes when the picture fits again, and the ⋯ menu's Navigator, which
+        // following the place and the turn; it goes when the picture fits again, and the Picture menu's Navigator, which
         // Settings keeps, turns it off. Stepping at 100% keeps it, with the next picture; in Compare each picture has
         // its own.
         @Test func theNavigatorShowsWhileZoomedFromThePictureDrawn() async throws {
@@ -1613,9 +1627,9 @@ extension ExplorerWindowlessTests {
             #expect(!tab.canPerform(.survey))
             let active = { viewer.pictures.surveyShown.map(\.panel.survey.look.isActive) }
             #expect(active() == [true, false, false])
-            // The bar has no tools in Survey, the ⋯ menu has them: those Survey has enabled, the others dimmed.
-            let menu = try #require((identified("textViewer.menu", in: viewer.view).first as? NSPopUpButton)?.menu)
-            func item(_ title: String) -> NSMenuItem? { menu.items.first { $0.title.hasPrefix(title) } }
+            // The bar has no tools in Survey, the Picture menu and ⋯ have them: those Survey has enabled, the others
+            // dimmed.
+            func item(_ title: String) -> NSMenuItem? { menuItem(title, in: viewer) }
             for title in [
                 "Navigator", "Zoom to Fit or Last Zoom", "Zoom to 100% or to Fit", "Rotate Right", "Rotate Left",
             ] {

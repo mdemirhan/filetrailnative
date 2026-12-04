@@ -140,7 +140,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// shows it in place, as a step does, and with `selects` the list selects it, as one file's viewer has it; nil
     /// shows it here alone.
     var onSurveyShows: ((_ path: String, _ selects: Bool) -> Void)?
-    /// Survey's pictures to change, by ⇧→ and ⇧← or from the ⋯ menu and the palette, or by a click with ⌘ or ⇧ in the
+    /// Survey's pictures to change, by ⇧→ and ⇧← or from the Picture menu and the palette, or by a click with ⌘ or ⇧ in the
     /// filmstrip: the window, which knows the pictures stepped through, works out what Survey is next and shows it
     /// (`showSurvey(_:)`).
     var onChangeSurvey: (SurveyChange) -> Void = { _ in }
@@ -993,6 +993,18 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// A picture shows, the viewer's own: what is around it takes the background behind pictures.
     var shownBodyIsPicture: Bool { shownBody == .image }
 
+    /// What shows, for which buttons the bar can show: text as its source or its Preview, a picture (Survey's too), a
+    /// PDF, a movie or a sound, and the rest (Quick Look's documents, a card, a message in place of a file).
+    var shownKind: ViewerFileKind {
+        switch shownBody {
+        case .text, .preview: .text
+        case .image: .picture
+        case .pdf: .pdf
+        case .media: .media
+        case .quickLook, .message, .card: .other
+        }
+    }
+
     private func showBody(_ shown: Body) {
         let before = shownBody
         // Anything but a picture in the viewer (the file under Survey gone, or another kind of file) ends Survey: its
@@ -1487,8 +1499,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerRotateLeft,
     ]
 
-    /// Extend Survey Right and Left (⇧→ and ⇧←), which change Survey's pictures; picture commands too, for the ⋯ menu and
-    /// the palette, but run at each press of a key held down, as a step is.
+    /// Extend Survey Right and Left (⇧→ and ⇧←), which change Survey's pictures; picture commands too, for the Picture menu
+    /// and the palette, but run at each press of a key held down, as a step is.
     static let surveyChangeCommands: Set<ShortcutCommandID> = [.viewerExtendSurveyRight, .viewerExtendSurveyLeft]
 
     /// What the viewer's bar does with a click, and Esc, which keys can be given in Settings → Shortcuts (none has one
@@ -2060,7 +2072,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                     : position.map {
                         ViewerHeaderView.Position(index: $0.index, count: $0.count, ofSelection: positionIsOfSelection)
                     },
-                settings: settings, zoom: isText || surveying ? nil : zoomSteps, canFind: canFind,
+                kind: shownKind, settings: settings, zoom: isText || surveying ? nil : zoomSteps, canFind: canFind,
                 keys: ViewerHeaderView.Keys(
                     save: keyLabel(.saveViewerFile), next: keyLabel(.nextViewerFile),
                     previous: keyLabel(.previousViewerFile),

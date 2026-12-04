@@ -1,0 +1,139 @@
+// The buttons the viewer's bar can show, and which of them Show in Toolbar has ticked
+import Foundation
+
+/// What a viewer shows, for which buttons can go on its bar: Show in Toolbar lists those of the kind shown.
+public enum ViewerFileKind: Sendable, Equatable, CaseIterable {
+    case picture
+    case text
+    case pdf
+    /// A movie or a sound.
+    case media
+    /// What Quick Look shows (a document, a font, an app) and what isn't shown (a folder, a file too large).
+    case other
+}
+
+/// A button, or a pair of them, that the viewer's bar shows where it applies and Show in Toolbar has it ticked. The
+/// case order is the bar's order from left to right, and Show in Toolbar's within each section.
+public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable {
+    // The picture's tools.
+    case histogram, exposureWarnings, focusPeaking, info, navigator, rawPreview
+    // Text's.
+    case find, wrapLines, lineNumbers, textSize, openInEditor
+    // Compare's and Survey's, then what every file in place of a folder has.
+    case compare, makeSelect, swapCompare, linkAgain, extendSurvey, filmstrip, nextAfterTagKey
+    // The zoom and the turn.
+    case faces, zoom, rotate
+
+    /// Its name in Show in Toolbar.
+    public var label: String {
+        switch self {
+        case .histogram: "Histogram"
+        case .exposureWarnings: "Exposure Warnings"
+        case .focusPeaking: "Focus Peaking"
+        case .info: "Info over Picture"
+        case .navigator: "Navigator"
+        case .rawPreview: "Embedded Preview or RAW"
+        case .find: "Find"
+        case .wrapLines: "Wrap Lines"
+        case .lineNumbers: "Line Numbers"
+        case .textSize: "Text Size"
+        case .openInEditor: "Edit in Text Editor"
+        case .compare: "Compare"
+        case .makeSelect: "Make Select"
+        case .swapCompare: "Swap Select and Candidate"
+        case .linkAgain: "Link Pictures Again"
+        case .extendSurvey: "Extend Survey"
+        case .filmstrip: "Filmstrip"
+        case .nextAfterTagKey: "Show Next File After a Tag Key"
+        case .faces: "Zoom to Faces"
+        case .zoom: "Zoom"
+        case .rotate: "Rotate"
+        }
+    }
+
+    /// The kinds of file whose bar it can be on, and whose Show in Toolbar lists it.
+    public var kinds: Set<ViewerFileKind> {
+        switch self {
+        case .histogram, .exposureWarnings, .focusPeaking, .info, .navigator, .rawPreview, .compare, .makeSelect,
+            .swapCompare, .linkAgain, .extendSurvey, .faces, .rotate:
+            [.picture]
+        case .wrapLines, .lineNumbers, .textSize: [.text]
+        // And a document Quick Look shows with text to find in it.
+        case .find: [.text, .pdf, .other]
+        // RTF and the documents a text editor edits are shown by Quick Look.
+        case .openInEditor: [.text, .other]
+        // Quick Look's documents that zoom (a Word document, a spreadsheet) as well.
+        case .zoom: [.picture, .pdf, .other]
+        case .filmstrip, .nextAfterTagKey: Set(ViewerFileKind.allCases)
+        }
+    }
+
+    /// The buttons of a new install, and of a bar never changed in Show in Toolbar: the picture's tools, Compare and
+    /// the filmstrip, the faces, the zoom and the turn.
+    public static let defaults: Set<ViewerToolbarItem> = [
+        .histogram, .exposureWarnings, .focusPeaking, .info, .compare, .filmstrip, .faces, .zoom, .rotate,
+    ]
+}
+
+/// A heading of Show in Toolbar, with its items in the bar's order.
+public struct ViewerToolbarSection: Sendable, Equatable {
+    public var title: String
+    public var items: [ViewerToolbarItem]
+
+    /// Every section, in Show in Toolbar's order: what belongs to the kind of file first, what every file has last.
+    public static let all: [ViewerToolbarSection] = [
+        ViewerToolbarSection(
+            title: "Picture Tools",
+            items: [.histogram, .exposureWarnings, .focusPeaking, .info, .navigator, .rawPreview]),
+        ViewerToolbarSection(
+            title: "Compare and Survey", items: [.compare, .makeSelect, .swapCompare, .linkAgain, .extendSurvey]),
+        ViewerToolbarSection(title: "Text", items: [.find, .wrapLines, .lineNumbers, .textSize, .openInEditor]),
+        ViewerToolbarSection(title: "Zoom and Turn", items: [.faces, .zoom, .rotate]),
+        ViewerToolbarSection(title: "Every File", items: [.filmstrip, .nextAfterTagKey]),
+    ]
+
+    /// The sections Show in Toolbar lists for a kind of file, each with only the items that kind can show; a PDF's
+    /// Find comes under Text, its zoom under Zoom and Turn. A section left with no items isn't listed.
+    public static func sections(for kind: ViewerFileKind) -> [ViewerToolbarSection] {
+        all.compactMap { section in
+            let items = section.items.filter { $0.kinds.contains(kind) }
+            return items.isEmpty ? nil : ViewerToolbarSection(title: section.title, items: items)
+        }
+    }
+}
+
+/// Which buttons Show in Toolbar has ticked, as the app keeps them (`TextViewerSettings.toolbarItems`): nil for a bar
+/// never changed, which follows `ViewerToolbarItem.defaults` as later versions add to it; otherwise the items ticked,
+/// in the case order.
+public enum ViewerToolbar {
+    /// The items ticked, from what is kept.
+    public static func shown(_ kept: [ViewerToolbarItem]?) -> Set<ViewerToolbarItem> {
+        kept.map(Set.init) ?? ViewerToolbarItem.defaults
+    }
+
+    /// What is kept once `item` is ticked or unticked: nil again when the ticks come back to the default's, so the bar
+    /// follows the default from then on as if never changed.
+    public static func setting(
+        _ item: ViewerToolbarItem, shown on: Bool, in kept: [ViewerToolbarItem]?
+    ) -> [ViewerToolbarItem]? {
+        var next = shown(kept)
+        if on { next.insert(item) } else { next.remove(item) }
+        return next == ViewerToolbarItem.defaults ? nil : ordered(next)
+    }
+
+    /// What is kept once `item` is ticked if it wasn't, or unticked if it was.
+    public static func toggling(_ item: ViewerToolbarItem, in kept: [ViewerToolbarItem]?) -> [ViewerToolbarItem]? {
+        setting(item, shown: !shown(kept).contains(item), in: kept)
+    }
+
+    /// A saved value read back: a list of the items' names in any order, unknown and repeated names left out; nil for
+    /// none or anything that isn't a list, which is the default. An empty list is kept: every button unticked.
+    public static func sanitize(_ value: JSONNode?) -> [ViewerToolbarItem]? {
+        guard let names = value?.array else { return nil }
+        return ordered(Set(names.compactMap { $0.string.flatMap(ViewerToolbarItem.init(rawValue:)) }))
+    }
+
+    private static func ordered(_ items: Set<ViewerToolbarItem>) -> [ViewerToolbarItem] {
+        ViewerToolbarItem.allCases.filter(items.contains)
+    }
+}

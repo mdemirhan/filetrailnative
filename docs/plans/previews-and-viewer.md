@@ -130,9 +130,7 @@ The same keys for every file: a tool that doesn't apply is dimmed in the ⋯ men
 
 ## Later
 
-- **The viewer's bar is customizable** (the owner, 2026-11-29): "Customize Viewer Toolbar…", a sheet like the window's Customize Toolbar (drag items in and out, Restore Default), one arrangement for every viewer, items that don't apply to the file shown hidden.
-  AppKit's palette works only for an `NSToolbar`, which lives in the window's title bar, so the sheet is the app's own.
-  First the bar takes a toolbar's look, smaller, with its look kept apart from its items so another look can be tried without touching them.
+- Nothing: the customizable bar once planned here gave way to Show in Toolbar (`docs/decisions/views.md`, 2026-12-04).
 
 ## The Info panel
 

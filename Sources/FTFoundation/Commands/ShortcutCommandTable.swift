@@ -822,7 +822,7 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .openKeyboardShortcuts, label: "Keyboard Shortcuts", group: .view, defaults: [],
             menuPath: "Help > Keyboard Shortcuts", keyless: true),
-        // The viewer's own keys, taken while it has the keyboard; its ⋯ menu shows them. A letter on its own and ← →
+        // The viewer's own keys, taken while it has the keyboard; its Picture menu and ⋯ show them. A letter on its own and ← →
         // are theirs only there (`ShortcutCommands.isViewerOnlyKey`), and text being edited keeps them.
         ShortcutCommandDefinition(id: .saveViewerFile, label: "Save File", group: .viewer, defaults: ["Cmd+S"]),
         ShortcutCommandDefinition(

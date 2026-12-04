@@ -272,8 +272,8 @@ public enum ContextMenuItems {
             ]
         case .viewer:
             // The file a pane shows (the owner, 2026-11-30): the list's items for what is done to the file itself,
-            // and the picture's turns; the zoom and the viewer's tools stay in its ⋯ menu. Open first, as ⌘O opens
-            // the file shown, and as a card's button does.
+            // and the picture's turns; the zoom and the viewer's tools stay in its Picture menu and ⋯. Open first, as
+            // ⌘O opens the file shown, and as a card's button does.
             return [
                 item(.open, "Open", .openFile),
                 item(.openWith, "Open With", .openWith, submenu: true),

@@ -6439,6 +6439,24 @@
       "base": "0: empty object",
       "input": {"defaultTheme": null, "text": "{\"preferences\":{\"previewFormatBadges\":1}}"},
       "changes": {}
+    },
+    {
+      "name": "319: the viewer's toolbar buttons are kept in the bar's order, unknown and repeated names left out",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"textViewerSettings\":{\"toolbarItems\":[\"zoom\",\"find\",\"nope\",\"find\",\"navigator\"]}}}"},
+      "changes": {"preferences": {"textViewerSettings": {"toolbarItems": ["navigator", "find", "zoom"]}}}
+    },
+    {
+      "name": "320: no viewer toolbar button kept is every button off",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"textViewerSettings\":{\"toolbarItems\":[]}}}"},
+      "changes": {"preferences": {"textViewerSettings": {"toolbarItems": []}}}
+    },
+    {
+      "name": "321: viewer toolbar buttons that aren't a list are the default, which isn't kept",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"textViewerSettings\":{\"toolbarItems\":\"zoom\"}}}"},
+      "changes": {}
     }
   ]
 }

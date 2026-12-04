@@ -48,7 +48,7 @@ import Testing
             #expect(ShortcutCommands.definition(tool.command).label == tool.label)
             #expect(!tool.symbol.isEmpty)
         }
-        // The navigator is the ⋯ menu's, with no button in the bar and no key at first.
+        // The navigator is the Picture menu's, with no button in the default bar and no key at first.
         #expect(ShortcutCommands.definition(.viewerNavigator).group == .viewer)
         #expect(ShortcutCommands.definition(.viewerNavigator).label == "Navigator")
         #expect(ShortcutCommands.definition(.viewerNavigator).defaults.isEmpty)

@@ -5,9 +5,11 @@ import FTFoundation
 /// The bar over a file in a pane. It holds only what applies now: the file's name and whether it has unsaved edits;
 /// for a file in place, the steps to the previous and next file and its place among the folder's files, first, so the
 /// steps stay where they are whatever the name or the count is, and a click after click goes on; for a file beside
-/// the list, Follow; Save while there are edits; Source or Preview for Markdown; Read or Edit; the viewer's own menu
-/// (⋯), which holds the rest with its keys; and last, at the right end where it never moves, the button that closes
-/// the viewer, as Esc does. The system's controls at the regular size, as the panes' bars have them.
+/// the list, Follow; Save while there are edits; Source or Preview for Markdown; Read or Edit; the buttons Show in
+/// Toolbar has ticked, where they apply (a right-click on the bar ticks them); for a picture its own menu, which holds
+/// what acts on it; the viewer's menu (⋯), which holds the rest with its keys; and last, at the right end where it
+/// never moves, the button that closes the viewer, as Esc does. The system's controls at the regular size, as the
+/// panes' bars have them.
 final class ViewerHeaderView: NSView {
     struct State: Equatable {
         var name: String
@@ -19,6 +21,8 @@ final class ViewerHeaderView: NSView {
         var showsPreview: Bool
         var languageID: String
         var position: Position?
+        /// What shows, for what Show in Toolbar lists.
+        var kind = ViewerFileKind.other
         var settings: TextViewerSettings
         /// Which of Zoom In, Zoom Out, Actual Size and Zoom to Fit would change a PDF or Quick Look's preview; nil for
         /// a file that doesn't zoom, whose menu has none of them.
@@ -32,8 +36,8 @@ final class ViewerHeaderView: NSView {
         var pictureBar: PictureBar?
         /// The picture's tools in the ⋯ menu, while a picture shows: dimmed where they don't apply to it.
         var tools: [ShortcutCommandID: Tool] = [:]
-        /// The ⋯ menu has the picture's tools and what RAW files show: while a picture shows, Survey's pictures too,
-        /// whose bar has no tools.
+        /// The Picture menu shows, with the picture's tools and what RAW files show, and ⋯ the picture's zooms: while a
+        /// picture shows, Survey's pictures too, whose bar has no tools.
         var pictureMenu = false
         /// The filmstrip, in the bar and the menu for every kind of file in place of a folder; nil beside the list,
         /// where the list is the strip.
@@ -80,15 +84,25 @@ final class ViewerHeaderView: NSView {
         var rendering: Bool
     }
 
-    /// The tools of the ⋯ menu, in its order, with the separator before Rotate.
-    static let menuTools: [ShortcutCommandID] = [
-        .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
-        .viewerHistogram,
-        .viewerExposureWarnings,
-        .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
-        .viewerLinkAgain, .viewerExtendSurveyRight, .viewerExtendSurveyLeft, .viewerFilmstrip, .viewerRotateRight,
-        .viewerRotateLeft,
+    /// The picture's zooms, which ⋯ lists after the zoom's steps.
+    static let pictureZooms: [ShortcutCommandID] = [
+        .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace,
     ]
+
+    /// The Picture menu's tools, a group between separators each: how the picture is looked at, Compare's moves,
+    /// Survey's, the turn. What RAW files show follows them.
+    static let pictureMenuGroups: [[ShortcutCommandID]] = [
+        [
+            .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerNavigator,
+            .viewerRawPreview,
+        ],
+        [.viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerLinkAgain],
+        [.viewerExtendSurveyRight, .viewerExtendSurveyLeft],
+        [.viewerRotateRight, .viewerRotateLeft],
+    ]
+
+    /// Every picture tool the two menus and the bar list, each with its state and its key (`State.tools`).
+    static let menuTools: [ShortcutCommandID] = pictureZooms + pictureMenuGroups.flatMap { $0 } + [.viewerFilmstrip]
 
     struct Position: Equatable {
         var index: Int
@@ -141,7 +155,16 @@ final class ViewerHeaderView: NSView {
     private let menuButton = ViewerMenuButton(frame: .zero, pullsDown: true)
     /// The ⋯ menu's items' titles, for a test.
     var menuTitles: [String] { menuButton.menu?.items.map(\.title) ?? [] }
+    /// The Picture menu, left of ⋯ while a picture shows: the picture's tools, Compare's and Survey's moves, the turn
+    /// and what RAW files show.
+    private let pictureMenuButton = ViewerMenuButton(frame: .zero, pullsDown: true)
+    /// The Picture menu's items' titles, for a test; none while it isn't shown.
+    var pictureMenuTitles: [String] {
+        pictureMenuButton.isHidden ? [] : pictureMenuButton.menu?.items.map(\.title) ?? []
+    }
     private let closeButton = NSButton()
+    /// Zoom to Next Face, before the zoom, for a picture: ⌥-click for the previous face, as ⌥⇧Z is.
+    private let facesButton = NSButton()
     /// Zoom Out, the zoom (100% or Fit, as Z), Zoom In: for a picture, a PDF or a document that zooms.
     private let zoomOutButton = NSButton()
     private let zoomLevelButton = NSButton(title: "", target: nil, action: nil)
@@ -149,6 +172,9 @@ final class ViewerHeaderView: NSView {
     /// Turn the picture on screen, left and right.
     private let rotateLeftButton = NSButton()
     private let rotateRightButton = NSButton()
+    /// The buttons of the items that have no button of their own above, each with what its click does.
+    private var itemButtons: [ViewerToolbarItem: [NSButton]] = [:]
+    private var presses: [ObjectIdentifier: (NSButton) -> Void] = [:]
     private let style = ViewerBarStyle.current
     /// The picture's tools, in the order the bar shows them.
     private let toolButtons: [PictureTool: NSButton] = Dictionary(
@@ -160,16 +186,48 @@ final class ViewerHeaderView: NSView {
     private var menuIsStale = false
     /// The controls the state shows; layout leaves out those that don't fit.
     private var stateShown = Set<ObjectIdentifier>()
-    private var tools: [NSView] { PictureTool.allCases.compactMap { toolButtons[$0] } }
     private var managed: [NSView] {
         [
             editedLabel, tagsView, ratingLabel, previousButton, positionLabel, nextButton, followButton, saveButton,
             previewSwitch,
-            editSwitch, menuButton, closeButton, badge, spinner,
-        ] + tools + zoomGroup + rotateGroup
+            editSwitch, pictureMenuButton, menuButton, closeButton, badge, spinner,
+        ] + itemViews
     }
     private var zoomGroup: [NSView] { [zoomOutButton, zoomLevelButton, zoomInButton] }
     private var rotateGroup: [NSView] { [rotateLeftButton, rotateRightButton] }
+
+    /// The controls of `item` on the bar, from left to right.
+    private func controls(_ item: ViewerToolbarItem) -> [NSView] {
+        switch item {
+        case .histogram: toolButtons[.histogram].map { [$0] } ?? []
+        case .exposureWarnings: toolButtons[.exposureWarnings].map { [$0] } ?? []
+        case .focusPeaking: toolButtons[.focusPeaking].map { [$0] } ?? []
+        case .info: toolButtons[.info].map { [$0] } ?? []
+        case .compare: toolButtons[.compare].map { [$0] } ?? []
+        case .filmstrip: toolButtons[.filmstrip].map { [$0] } ?? []
+        case .faces: [facesButton]
+        case .zoom: zoomGroup
+        case .rotate: rotateGroup
+        case .navigator, .rawPreview, .find, .wrapLines, .lineNumbers, .textSize, .openInEditor, .makeSelect,
+            .swapCompare, .linkAgain, .extendSurvey, .nextAfterTagKey:
+            itemButtons[item] ?? []
+        }
+    }
+
+    /// Every item's controls, in the bar's order from left to right.
+    private var itemViews: [NSView] { ViewerToolbarItem.allCases.flatMap(controls) }
+
+    /// The cluster of buttons an item sits in: those of one cluster side by side sit closer, a group's gap between
+    /// clusters. The menus are one of their own.
+    private func cluster(_ item: ViewerToolbarItem) -> Int {
+        switch item {
+        case .histogram, .exposureWarnings, .focusPeaking, .info, .navigator, .rawPreview: 0
+        case .find, .wrapLines, .lineNumbers, .textSize, .openInEditor: 1
+        case .compare, .makeSelect, .swapCompare, .linkAgain, .extendSurvey, .filmstrip, .nextAfterTagKey: 2
+        case .faces, .zoom: 3
+        case .rotate: 4
+        }
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -221,12 +279,19 @@ final class ViewerHeaderView: NSView {
         editSwitch.setToolTip("Show the text without changing it", forSegment: 0)
         editSwitch.setToolTip("Change the text; Save writes it", forSegment: 1)
 
-        menuButton.controlSize = .regular
-        menuButton.bezelStyle = .push
-        menuButton.toolTip = "Save, other files, find, zoom, the picture’s tools, language and the viewer’s look"
-        menuButton.setAccessibilityIdentifier("textViewer.menu")
-        menuButton.setAccessibilityLabel("Viewer")
-        addSubview(menuButton)
+        for (button, id, label) in [
+            (pictureMenuButton, "textViewer.pictureMenu", "Picture"), (menuButton, "textViewer.menu", "Viewer"),
+        ] {
+            button.controlSize = .regular
+            button.bezelStyle = .push
+            button.setAccessibilityIdentifier(id)
+            button.setAccessibilityLabel(label)
+            ViewerMenuButton.prepare(button)
+            addSubview(button)
+        }
+        menuButton.toolTip = "Save, other files, find, zoom, the filmstrip, language and the viewer’s look"
+        pictureMenuButton.toolTip = "The picture’s tools, Compare and Survey, rotating, and what RAW files show"
+        pictureMenuButton.isHidden = true
 
         for tool in PictureTool.allCases {
             guard let button = toolButtons[tool] else { continue }
@@ -253,10 +318,14 @@ final class ViewerHeaderView: NSView {
         zoomLevelButton.target = self
         zoomLevelButton.action = #selector(zoomLevelPressed)
         addSubview(zoomLevelButton)
+        configure(
+            facesButton, symbol: "person.crop.rectangle", tip: "Zoom to Next Face", action: #selector(facesPressed))
+        makeItemButtons()
         configure(rotateLeftButton, symbol: "rotate.left", tip: "Rotate Left", action: #selector(rotateLeft))
         configure(rotateRightButton, symbol: "rotate.right", tip: "Rotate Right", action: #selector(rotateRight))
         for (button, id) in [
-            (zoomOutButton, "zoomOut"), (zoomLevelButton, "zoomLevel"), (zoomInButton, "zoomIn"),
+            (facesButton, "zoomToFace"), (zoomOutButton, "zoomOut"), (zoomLevelButton, "zoomLevel"),
+            (zoomInButton, "zoomIn"),
             (rotateLeftButton, "rotateLeft"), (rotateRightButton, "rotateRight"),
         ] {
             button.setAccessibilityIdentifier("textViewer.\(id)")
@@ -267,6 +336,174 @@ final class ViewerHeaderView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override var isFlipped: Bool { true }
+
+    /// The buttons of the items with none above, each with its symbol, its accessibility identifier and what its click
+    /// asks of the viewer. A button that is on or off shows what the viewer says, as a picture tool's does.
+    private func makeItemButtons() {
+        func button(
+            _ item: ViewerToolbarItem, _ part: String? = nil, symbol: String, tip: String, toggles: Bool = false,
+            press: @escaping (NSButton) -> Void
+        ) -> NSButton {
+            let button = NSButton()
+            configure(button, symbol: symbol, tip: tip, action: #selector(itemPressed(_:)))
+            if toggles { button.setButtonType(.pushOnPushOff) }
+            button.setAccessibilityIdentifier("textViewer.item.\(item.rawValue)" + (part.map { ".\($0)" } ?? ""))
+            button.isHidden = true
+            presses[ObjectIdentifier(button)] = press
+            return button
+        }
+        func command(_ id: ShortcutCommandID) -> (NSButton) -> Void { { [weak self] _ in self?.onAction(.tool(id)) } }
+        func label(_ id: ShortcutCommandID) -> String { ShortcutCommands.definition(id).label }
+        func textSize(by step: Double) -> (NSButton) -> Void {
+            { [weak self] _ in
+                self?.onAction(
+                    .settings { settings in
+                        let sizes = TextViewerSettings.fontSizes
+                        settings.fontSize = min(sizes.upperBound, max(sizes.lowerBound, settings.fontSize + step))
+                    })
+            }
+        }
+        itemButtons = [
+            .navigator: [
+                button(
+                    .navigator, symbol: "rectangle.inset.topleft.filled", tip: label(.viewerNavigator), toggles: true,
+                    press: command(.viewerNavigator))
+            ],
+            .rawPreview: [
+                button(
+                    .rawPreview, symbol: "arrow.triangle.2.circlepath.camera", tip: label(.viewerRawPreview),
+                    toggles: true, press: command(.viewerRawPreview))
+            ],
+            .find: [button(.find, symbol: "magnifyingglass", tip: "Find") { [weak self] _ in self?.onAction(.find) }],
+            .wrapLines: [
+                button(.wrapLines, symbol: "arrow.turn.down.left", tip: "Wrap Lines", toggles: true) { [weak self] _ in
+                    self?.onAction(.settings { $0.wrapLines.toggle() })
+                }
+            ],
+            .lineNumbers: [
+                button(.lineNumbers, symbol: "list.number", tip: "Line Numbers", toggles: true) { [weak self] _ in
+                    self?.onAction(.settings { $0.lineNumbers.toggle() })
+                }
+            ],
+            .textSize: [
+                button(
+                    .textSize, "smaller", symbol: "textformat.size.smaller", tip: "Smaller Text",
+                    press: textSize(by: -1)),
+                button(
+                    .textSize, "bigger", symbol: "textformat.size.larger", tip: "Bigger Text", press: textSize(by: 1)),
+            ],
+            .openInEditor: [
+                button(.openInEditor, symbol: "square.and.pencil", tip: "Edit in Text Editor") { [weak self] _ in
+                    self?.onAction(.openInEditor)
+                }
+            ],
+            .makeSelect: [
+                button(
+                    .makeSelect, symbol: "checkmark.rectangle", tip: label(.viewerMakeSelect),
+                    press: command(.viewerMakeSelect))
+            ],
+            .swapCompare: [
+                button(
+                    .swapCompare, symbol: "arrow.left.arrow.right", tip: label(.viewerSwapCompare),
+                    press: command(.viewerSwapCompare))
+            ],
+            .linkAgain: [
+                button(.linkAgain, symbol: "link", tip: label(.viewerLinkAgain), press: command(.viewerLinkAgain))
+            ],
+            .extendSurvey: [
+                button(
+                    .extendSurvey, "left", symbol: "rectangle.lefthalf.inset.filled.arrow.left",
+                    tip: label(.viewerExtendSurveyLeft), press: command(.viewerExtendSurveyLeft)),
+                button(
+                    .extendSurvey, "right", symbol: "rectangle.righthalf.inset.filled.arrow.right",
+                    tip: label(.viewerExtendSurveyRight), press: command(.viewerExtendSurveyRight)),
+            ],
+            .nextAfterTagKey: [
+                button(.nextAfterTagKey, symbol: "forward", tip: "Show Next File After a Tag Key", toggles: true) {
+                    [weak self] _ in
+                    guard let self, let state = self.state else { return }
+                    self.onAction(.nextAfterTagKey(!state.showsNextAfterTagKey))
+                }
+            ],
+        ]
+    }
+
+    /// A click on an item's button: it keeps showing what the viewer says, which the viewer's next state sets, so a
+    /// click that does nothing leaves it as it was.
+    @objc private func itemPressed(_ sender: NSButton) {
+        guard let press = presses[ObjectIdentifier(sender)] else { return }
+        if let state, let on = itemIsOn(sender, in: state) { sender.state = on ? .on : .off }
+        press(sender)
+    }
+
+    /// Whether the item `button` belongs to is on, for one that is on or off; nil for one that is only clicked.
+    private func itemIsOn(_ button: NSButton, in state: State) -> Bool? {
+        guard let item = itemButtons.first(where: { $0.value.contains { $0 === button } })?.key else { return nil }
+        return switch item {
+        case .navigator: state.tools[.viewerNavigator]?.on ?? false
+        case .rawPreview: state.tools[.viewerRawPreview]?.on ?? false
+        case .wrapLines: state.settings.wrapLines
+        case .lineNumbers: state.settings.lineNumbers
+        case .nextAfterTagKey: state.showsNextAfterTagKey
+        default: nil
+        }
+    }
+
+    /// Whether `item`, ticked, shows on the bar for `state`: the picture's buttons over a picture outside Survey, and
+    /// those Survey has too (the navigator, the turn, linking again, extending it) over Survey's pictures as well; the
+    /// zoom over what zooms, text's over text, Find where it finds, the filmstrip in place of a folder.
+    private static func applies(_ item: ViewerToolbarItem, to state: State) -> Bool {
+        switch item {
+        case .histogram, .exposureWarnings, .focusPeaking, .info, .rawPreview, .compare, .makeSelect, .swapCompare,
+            .faces:
+            state.pictureBar != nil
+        case .navigator, .rotate, .linkAgain, .extendSurvey: state.pictureMenu
+        case .zoom: state.zoom != nil && !state.isText
+        case .find: state.canFind
+        case .wrapLines, .lineNumbers, .textSize: state.isText
+        case .openInEditor: state.opensInEditor
+        case .filmstrip: state.filmstrip != nil
+        case .nextAfterTagKey: true
+        }
+    }
+
+    /// The state, tooltip and whether it can be clicked now of each button of the items with none above.
+    private func showItemButtons(_ next: State) {
+        func show(_ item: ViewerToolbarItem, _ index: Int = 0, enabled: Bool = true, on: Bool? = nil, key: String?) {
+            guard let button = itemButtons[item]?[index] else { return }
+            button.isEnabled = enabled
+            if let on { button.state = on ? .on : .off }
+            let tip = button.accessibilityLabel() ?? ""
+            button.toolTip = Tooltips.format(tip, shortcutLabel: key)
+        }
+        func tool(_ id: ShortcutCommandID) -> Tool { next.tools[id] ?? Tool(enabled: false, on: false) }
+        show(
+            .navigator, enabled: tool(.viewerNavigator).enabled, on: tool(.viewerNavigator).on,
+            key: next.keys.tools[.viewerNavigator])
+        show(
+            .rawPreview, enabled: tool(.viewerRawPreview).enabled, on: tool(.viewerRawPreview).on,
+            key: next.keys.tools[.viewerRawPreview])
+        show(.find, key: "⌘F")
+        show(.wrapLines, on: next.settings.wrapLines, key: nil)
+        show(.lineNumbers, on: next.settings.lineNumbers, key: nil)
+        let sizes = TextViewerSettings.fontSizes
+        show(.textSize, 0, enabled: next.settings.fontSize > sizes.lowerBound, key: next.keys.zoom[.zoomOut])
+        show(.textSize, 1, enabled: next.settings.fontSize < sizes.upperBound, key: next.keys.zoom[.zoomIn])
+        show(.openInEditor, key: nil)
+        for (item, id) in [
+            (ViewerToolbarItem.makeSelect, ShortcutCommandID.viewerMakeSelect), (.swapCompare, .viewerSwapCompare),
+            (.linkAgain, .viewerLinkAgain),
+        ] {
+            show(item, enabled: tool(id).enabled, key: next.keys.tools[id])
+        }
+        show(
+            .extendSurvey, 0, enabled: tool(.viewerExtendSurveyLeft).enabled,
+            key: next.keys.tools[.viewerExtendSurveyLeft])
+        show(
+            .extendSurvey, 1, enabled: tool(.viewerExtendSurveyRight).enabled,
+            key: next.keys.tools[.viewerExtendSurveyRight])
+        show(.nextAfterTagKey, on: next.showsNextAfterTagKey, key: nil)
+    }
 
     private func configure(_ button: NSButton, symbol: String, tip: String, action: Selector) {
         style.configure(button)
@@ -333,27 +570,38 @@ final class ViewerHeaderView: NSView {
             guard let button = toolButtons[tool] else { continue }
             if tool == .filmstrip {
                 // Every file's, in place of a folder.
-                button.isHidden = next.filmstrip == nil
                 button.state = next.filmstrip?.on == true ? .on : .off
                 button.isEnabled = next.filmstrip?.enabled == true
             } else {
-                button.isHidden = next.pictureBar == nil
                 button.state = next.pictureBar?.on.contains(tool) == true ? .on : .off
                 button.isEnabled = next.pictureBar?.enabled.contains(tool) == true
             }
             button.toolTip = Tooltips.format(tool.label, shortcutLabel: next.keys.tools[tool.command])
         }
+        showItemButtons(next)
         badge.stringValue = next.pictureBar?.badge ?? ""
         badge.isHidden = next.pictureBar?.badge == nil
         spinner.isHidden = next.pictureBar?.rendering != true
         if spinner.isHidden { spinner.stopAnimation(nil) } else { spinner.startAnimation(nil) }
         // Rotate, for a picture: its keys in the tooltips.
-        rotateLeftButton.isHidden = next.pictureBar == nil
-        rotateRightButton.isHidden = next.pictureBar == nil
         rotateLeftButton.toolTip = Tooltips.format("Rotate Left", shortcutLabel: next.keys.tools[.viewerRotateLeft])
         rotateRightButton.toolTip = Tooltips.format("Rotate Right", shortcutLabel: next.keys.tools[.viewerRotateRight])
+        // The faces: ⌥-click is the previous face.
+        facesButton.isEnabled = next.tools[.viewerZoomToFace]?.enabled ?? false
+        facesButton.toolTip =
+            Tooltips.format("Zoom to Next Face", shortcutLabel: next.keys.tools[.viewerZoomToFace])
+            + "; Option-click for the previous face"
+        // Each item ticked where it applies; the zoom's three also with `showZoom`, which a zoom alone changes.
+        let ticked = ViewerToolbar.shown(next.settings.toolbarItems)
+        for item in ViewerToolbarItem.allCases {
+            let shows = ticked.contains(item) && Self.applies(item, to: next)
+            for view in controls(item) { view.isHidden = !shows }
+        }
         menuButton.menu = viewerMenu(next)
         menuButton.menu?.delegate = self
+        pictureMenuButton.isHidden = !next.pictureMenu
+        pictureMenuButton.menu = next.pictureMenu ? pictureMenu(next) : nil
+        pictureMenuButton.menu?.delegate = self
         menuIsStale = false
         stateShown = Set(managed.filter { !$0.isHidden }.map(ObjectIdentifier.init))
         needsLayout = true
@@ -362,7 +610,8 @@ final class ViewerHeaderView: NSView {
     /// The zoom group, for a picture, a PDF or a document that zooms (text's size is in the ⋯ menu): Zoom Out and In
     /// dimmed where they can't go further, and the zoom, which a click sets to 100% or back to fit, as Z does.
     private func showZoom(_ next: State) {
-        let zooms = next.zoom != nil && !next.isText
+        let zooms =
+            Self.applies(.zoom, to: next) && ViewerToolbar.shown(next.settings.toolbarItems).contains(.zoom)
         for button in zoomGroup { button.isHidden = !zooms }
         guard zooms, let steps = next.zoom else { return }
         zoomOutButton.isEnabled = steps.contains(.zoomOut)
@@ -380,13 +629,25 @@ final class ViewerHeaderView: NSView {
 
     // MARK: The viewer's menu
 
-    private func viewerMenu(_ state: State) -> NSMenu {
+    /// A menu of the bar's: its first item is the button's face, and its items are added by `add`, each with its key
+    /// shown while the menu is open.
+    @MainActor private struct BarMenu {
         let menu = NSMenu()
-        let title = NSMenuItem()
-        title.image = NSImage(systemSymbolName: "ellipsis.circle", accessibilityDescription: "Viewer")
-        menu.addItem(title)
+        let onAction: (Action) -> Void
+
+        init(face: NSImage?, onAction: @escaping (Action) -> Void) {
+            self.onAction = onAction
+            // The face shows on the button alone: the item has no title for the button or VoiceOver to read, the
+            // button's own label naming it.
+            let title = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+            title.image = face
+            menu.addItem(title)
+            menu.autoenablesItems = false
+        }
+
         func add(_ title: String, _ action: Action, key: String? = nil, enabled: Bool = true, on: Bool = false) {
-            let item = ClosureMenuItem(title: title) { [weak self] in self?.onAction(action) }
+            let onAction = onAction
+            let item = ClosureMenuItem(title: title) { onAction(action) }
             // The key is the item's only while the menu is open, shown as every menu shows keys, lined up with the
             // submenus' arrows: a pop-up button's menu takes its items' keys wherever the keyboard is in the window,
             // so ⌘S in the list saved and ⌘F found in the text. The viewer takes its keys itself while it has the
@@ -395,38 +656,52 @@ final class ViewerHeaderView: NSView {
                 if let equivalent = MenuKeyEquivalent.fromLabel(key) {
                     item.shownKey = equivalent
                 } else {
-                    item.attributedTitle = Self.titleWithKey(title, key: key)
+                    item.attributedTitle = ViewerHeaderView.titleWithKey(title, key: key)
                 }
             }
             item.isEnabled = enabled
             item.state = on ? .on : .off
             menu.addItem(item)
         }
-        menu.autoenablesItems = false
-        // Only what applies to the file shown: text's items for text, a picture's for a picture.
+
+        /// A picture tool's item: its name, its key, dimmed where it doesn't apply, checked where it is on.
+        func add(_ command: ShortcutCommandID, in state: State) {
+            let tool = state.tools[command] ?? Tool(enabled: false, on: false)
+            add(
+                ShortcutCommands.definition(command).label, .tool(command), key: state.keys.tools[command],
+                enabled: tool.enabled, on: tool.on)
+        }
+
+        /// A separator, unless the menu has no item yet past its face or ends with one.
         func separate() {
             if let last = menu.items.last, !last.isSeparatorItem, menu.items.count > 1 { menu.addItem(.separator()) }
         }
+    }
+
+    private func viewerMenu(_ state: State) -> NSMenu {
+        let bar = BarMenu(face: ViewerMenuButton.face("ellipsis", "Viewer")) { [weak self] in self?.onAction($0) }
+        let menu = bar.menu
+        // Only what applies to the file shown: text's items for text, a picture's zooms for a picture.
         if state.isText {
-            add("Save", .save, key: state.keys.save, enabled: state.isDirty)
-            add("Revert to Saved", .revert, enabled: state.isDirty)
+            bar.add("Save", .save, key: state.keys.save, enabled: state.isDirty)
+            bar.add("Revert to Saved", .revert, enabled: state.isDirty)
         }
         // Markdown's Source or Preview, which a narrow bar leaves out.
         if state.hasPreview, !state.isEditing {
-            separate()
-            add("Source", .preview(false), on: !state.showsPreview)
-            add("Preview", .preview(true), on: state.showsPreview)
+            bar.separate()
+            bar.add("Source", .preview(false), on: !state.showsPreview)
+            bar.add("Preview", .preview(true), on: state.showsPreview)
         }
         if state.mode == .inPlace {
-            separate()
+            bar.separate()
             let atLast = state.position.map { $0.index >= $0.count - 1 } ?? true
             let atFirst = state.position.map { $0.index <= 0 } ?? true
-            add("Next File", .next, key: state.keys.next, enabled: !atLast)
-            add("Previous File", .previous, key: state.keys.previous, enabled: !atFirst)
+            bar.add("Next File", .next, key: state.keys.next, enabled: !atLast)
+            bar.add("Previous File", .previous, key: state.keys.previous, enabled: !atFirst)
         }
         if state.canFind {
-            separate()
-            add("Find…", .find, key: "⌘F")
+            bar.separate()
+            bar.add("Find…", .find, key: "⌘F")
         }
         if state.isText {
             let language = NSMenuItem(title: "Language", action: nil, keyEquivalent: "")
@@ -438,58 +713,102 @@ final class ViewerHeaderView: NSView {
             }
             menu.addItem(language)
         }
+        // The zoom's steps for what zooms, then a picture's own zooms (Survey's too, whose zoom has no steps), the
+        // faces among them.
+        if state.zoom != nil || state.pictureMenu { bar.separate() }
         if let zoom = state.zoom {
-            separate()
             for each in ViewerZoom.allCases {
-                add(each.title, .zoom(each), key: state.keys.zoom[each], enabled: zoom.contains(each))
+                bar.add(each.title, .zoom(each), key: state.keys.zoom[each], enabled: zoom.contains(each))
             }
         }
-        // A picture's tools while a picture shows, dimmed where they don't apply to it, then what pictures show.
         if state.pictureMenu {
-            separate()
-            for command in Self.menuTools where command != .viewerFilmstrip {
-                if command == .viewerRotateRight { menu.addItem(.separator()) }
-                let tool = state.tools[command] ?? Tool(enabled: false, on: false)
-                add(
-                    ShortcutCommands.definition(command).label, .tool(command), key: state.keys.tools[command],
-                    enabled: tool.enabled, on: tool.on)
-            }
-            // What a RAW shows, in the menu itself rather than a submenu, to be found.
-            separate()
-            menu.addItem(.sectionHeader(title: "RAW Files Show"))
-            for shown in RawFilesShow.allCases {
-                add(shown.label, .settings { $0.rawFiles = shown }, on: state.rawFiles == shown)
-            }
+            for command in Self.pictureZooms { bar.add(command, in: state) }
         }
         // What every file has.
-        separate()
+        bar.separate()
         if let filmstrip = state.filmstrip {
-            add(
+            bar.add(
                 ShortcutCommands.definition(.viewerFilmstrip).label, .tool(.viewerFilmstrip),
                 key: state.keys.tools[.viewerFilmstrip], enabled: filmstrip.enabled, on: filmstrip.on)
         }
-        add(
+        bar.add(
             "Show Next File After a Tag Key", .nextAfterTagKey(!state.showsNextAfterTagKey),
             on: state.showsNextAfterTagKey)
         if state.isText {
-            separate()
+            bar.separate()
             menu.addItem(appearanceItem(state.settings))
             // View ▸ Zoom In and Zoom Out's keys while text shows.
-            add(
+            bar.add(
                 "Bigger Text",
                 .settings { $0.fontSize = min(TextViewerSettings.fontSizes.upperBound, $0.fontSize + 1) },
                 key: state.keys.zoom[.zoomIn])
-            add(
+            bar.add(
                 "Smaller Text",
                 .settings { $0.fontSize = max(TextViewerSettings.fontSizes.lowerBound, $0.fontSize - 1) },
                 key: state.keys.zoom[.zoomOut])
-            add("Wrap Lines", .settings { $0.wrapLines.toggle() }, on: state.settings.wrapLines)
-            add("Line Numbers", .settings { $0.lineNumbers.toggle() }, on: state.settings.lineNumbers)
+            bar.add("Wrap Lines", .settings { $0.wrapLines.toggle() }, on: state.settings.wrapLines)
+            bar.add("Line Numbers", .settings { $0.lineNumbers.toggle() }, on: state.settings.lineNumbers)
         }
-        separate()
-        if state.opensInEditor { add("Edit in Text Editor", .openInEditor) }
-        add("Close Viewer", .close, key: "⎋")
+        // Show in Toolbar, so it is found without a right-click on the bar.
+        bar.separate()
+        let toolbar = NSMenuItem(title: "Toolbar", action: nil, keyEquivalent: "")
+        toolbar.submenu = toolbarMenu(state)
+        menu.addItem(toolbar)
+        bar.separate()
+        if state.opensInEditor { bar.add("Edit in Text Editor", .openInEditor) }
+        bar.add("Close Viewer", .close, key: "⎋")
         return menu
+    }
+
+    /// The Picture menu, while a picture shows: its tools in groups, dimmed where they don't apply to it and checked
+    /// where they are on, then what RAW files show, in the menu itself rather than a submenu, to be found.
+    private func pictureMenu(_ state: State) -> NSMenu {
+        let bar = BarMenu(face: ViewerMenuButton.face("camera.aperture", "Picture")) { [weak self] in
+            self?.onAction($0)
+        }
+        for group in Self.pictureMenuGroups {
+            bar.separate()
+            for command in group { bar.add(command, in: state) }
+        }
+        bar.separate()
+        bar.menu.addItem(.sectionHeader(title: "RAW Files Show"))
+        for shown in RawFilesShow.allCases {
+            bar.add(shown.label, .settings { $0.rawFiles = shown }, on: state.rawFiles == shown)
+        }
+        return bar.menu
+    }
+
+    /// Show in Toolbar: the buttons the bar can show for the kind of file shown, each under its section's heading and
+    /// checked while ticked; then Restore Default Toolbar, while the bar isn't the default. A click ticks or unticks
+    /// for every viewer, as the app keeps it.
+    func toolbarMenu(_ state: State) -> NSMenu {
+        let menu = NSMenu(title: "Toolbar")
+        menu.autoenablesItems = false
+        let ticked = ViewerToolbar.shown(state.settings.toolbarItems)
+        for section in ViewerToolbarSection.sections(for: state.kind) {
+            menu.addItem(.sectionHeader(title: section.title))
+            for item in section.items {
+                let entry = ClosureMenuItem(title: item.label) { [weak self] in
+                    self?.onAction(.settings { $0.toolbarItems = ViewerToolbar.toggling(item, in: $0.toolbarItems) })
+                }
+                entry.state = ticked.contains(item) ? .on : .off
+                menu.addItem(entry)
+            }
+        }
+        menu.addItem(.separator())
+        let restore = ClosureMenuItem(title: "Restore Default Toolbar") { [weak self] in
+            self?.onAction(.settings { $0.toolbarItems = nil })
+        }
+        restore.isEnabled = state.settings.toolbarItems != nil
+        menu.addItem(restore)
+        return menu
+    }
+
+    /// A right-click anywhere on the bar, its buttons too, shows Show in Toolbar, as a right-click on a Mac's toolbar
+    /// does.
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let state else { return nil }
+        return toolbarMenu(state)
     }
 
     private func appearanceItem(_ settings: TextViewerSettings) -> NSMenuItem {
@@ -529,6 +848,14 @@ final class ViewerHeaderView: NSView {
     @objc private func zoomLevelPressed() {
         onAction(.zoom(state?.zoom?.contains(.actualSize) == true ? .actualSize : .fit))
     }
+    /// The next face, or with ⌥ held as it is clicked the one before: only a click's ⌥ counts, not a key's left in
+    /// the event at hand (VoiceOver's ⌃⌥ pressing the button).
+    @objc private func facesPressed() {
+        let event = NSApp.currentEvent
+        let clicked = event.map { [.leftMouseDown, .leftMouseUp].contains($0.type) } ?? false
+        let back = clicked && event?.modifierFlags.contains(.option) == true
+        onAction(.tool(back ? .viewerZoomToPreviousFace : .viewerZoomToFace))
+    }
     @objc private func rotateLeft() { onAction(.tool(.viewerRotateLeft)) }
     @objc private func rotateRight() { onAction(.tool(.viewerRotateRight)) }
     @objc private func previous() { onAction(.previous) }
@@ -560,37 +887,33 @@ final class ViewerHeaderView: NSView {
             view.frame = NSRect(x: x.rounded(), y: (centerY - height / 2).rounded(), width: width, height: height)
         }
         func fitting(_ view: NSView) -> Double { Double(ceil(view.fittingSize.width)) }
-        let iconButtons =
-            tools + [previousButton, nextButton, closeButton, zoomOutButton, zoomInButton]
-            + rotateGroup
+        let iconButtons = itemViews.filter { $0 !== zoomLevelButton } + [previousButton, nextButton, closeButton]
         func width(of view: NSView) -> Double {
-            if view === menuButton { return style.menuWidth }
+            if view === menuButton || view === pictureMenuButton { return style.menuWidth }
             if view === spinner { return 16 }
             if view === zoomLevelButton { return zoomLevelWidth(fitting: fitting(view)) }
             if view === tagsView { return Double(tagsView.fittingWidth) }
             if iconButtons.contains(where: { $0 === view }) { return style.buttonWidth }
             return fitting(view)
         }
-        // The groups of buttons that belong together sit closer, a group's gap between them.
-        let groups: [[NSView]] = [
-            [toolButtons[.histogram], toolButtons[.exposureWarnings], toolButtons[.focusPeaking], toolButtons[.info]]
-                .compactMap { $0 },
-            [toolButtons[.compare], toolButtons[.filmstrip]].compactMap { $0 },
-            zoomGroup, rotateGroup,
-        ]
-        func group(of view: NSView) -> Int? { groups.firstIndex { $0.contains { $0 === view } } }
+        // The buttons of one cluster sit closer, a group's gap between clusters; the two menus are a cluster too.
+        let menus: [NSView] = [pictureMenuButton, menuButton]
+        func group(of view: NSView) -> Int? {
+            if menus.contains(where: { $0 === view }) { return -1 }
+            return ViewerToolbarItem.allCases.first { item in controls(item).contains { $0 === view } }.map(cluster)
+        }
         // Right to left: the gap after placing `view` before the next shown one.
         func spacing(after view: NSView, before next: NSView?) -> Double {
             guard let next, let mine = group(of: view) else { return style.gap }
             return group(of: next) == mine ? style.inGroupGap : style.groupGap
         }
-        // The name keeps at least this much; what doesn't fit beside it is left out a group at a time, the least
-        // needed first: Rotate, the zoom's steps, the zoom, Source or Preview, the badge, each picture tool, the file's
-        // tags with its stars, the place among the folder's files and its steps. The ⋯ menu holds all of it. Close Viewer is never left out.
+        // The name keeps at least this much; what doesn't fit beside it is left out a step at a time, the least
+        // needed first (`leftOut`). The Picture menu and ⋯ hold all of it, so they and Close Viewer are never left
+        // out.
         let nameMinimum = 90.0
         let rightViews: [NSView] =
-            [closeButton, menuButton] + rotateGroup.reversed() + zoomGroup.reversed()
-            + groups[1].reversed() + groups[0].reversed() + [editSwitch, saveButton, previewSwitch]
+            [closeButton, menuButton, pictureMenuButton] + itemViews.reversed()
+            + [editSwitch, saveButton, previewSwitch]
         // The steps to the previous and next file come first, at a place that doesn't move: after them the count and
         // the name, whose widths change from file to file.
         let beforeName: [NSView] = [previousButton, nextButton, positionLabel]
@@ -604,17 +927,18 @@ final class ViewerHeaderView: NSView {
                 return sum + width(of: item.element) + (spaced ? spacing(after: item.element, before: next) : style.gap)
             }
         }
-        // Focus peaking's button first of the tools, kept only where the bar has room for it: ⌃P and the ⋯ menu
-        // have it.
-        let peaking: [NSView] = toolButtons[.focusPeaking].map { [$0] } ?? []
-        let firstOut: [[NSView]] = [
-            peaking, rotateGroup, [zoomOutButton, zoomInButton], [zoomLevelButton], [previewSwitch], [spinner, badge],
+        // Focus Peaking first, then the buttons Show in Toolbar adds to the default's, Rotate, text's buttons, the
+        // zoom's steps, the faces, the zoom, Source or Preview, the badge, Find, the picture's tools, the filmstrip,
+        // Compare, the file's tags with its stars, the place among the folder's files and its steps.
+        let leftOut: [[NSView]] = [
+            controls(.focusPeaking), controls(.navigator), controls(.rawPreview), controls(.makeSelect),
+            controls(.swapCompare), controls(.linkAgain), controls(.extendSurvey), controls(.nextAfterTagKey),
+            controls(.rotate), controls(.textSize), controls(.lineNumbers), controls(.wrapLines),
+            controls(.openInEditor), [zoomOutButton, zoomInButton], controls(.faces), [zoomLevelButton],
+            [previewSwitch], [spinner, badge], controls(.find), controls(.info), controls(.exposureWarnings),
+            controls(.histogram), controls(.filmstrip), controls(.compare), [tagsView, ratingLabel], [positionLabel],
+            [previousButton, nextButton],
         ]
-        let tools: [NSView] = groups[0].reversed().filter { tool in !peaking.contains { $0 === tool } }
-        let others: [NSView] = groups[1].reversed()
-        let leftOut: [[NSView]] =
-            firstOut + tools.map { [$0] } + others.map { [$0] }
-            + [[tagsView, ratingLabel], [positionLabel], [previousButton, nextButton]]
         for views in leftOut {
             if 24 + total(rightViews, spaced: true) + total(beforeName) + total(afterName) + nameMinimum
                 <= Double(bounds.width)
@@ -674,6 +998,48 @@ final class ViewerHeaderView: NSView {
 /// (⌘F, Find Files; ⌘S) never reaches an item of this menu.
 final class ViewerMenuButton: NSPopUpButton {
     override func performKeyEquivalent(with event: NSEvent) -> Bool { false }
+
+    /// A right-click shows the bar's Show in Toolbar, as on its other buttons, not the button's own menu.
+    override func menu(for event: NSEvent) -> NSMenu? { superview?.menu(for: event) }
+
+    /// The button shows its menu's first item's image alone, centered (`face`), with no arrow of the pop-up's own at
+    /// its far edge.
+    static func prepare(_ button: NSPopUpButton) {
+        button.imagePosition = .imageOnly
+        button.imageScaling = .scaleNone
+        (button.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
+    }
+
+    /// A menu button's face: `symbol` at the size of the bar's other symbols and, close beside it, a small chevron that
+    /// says a menu opens, the two centered as one, as a toolbar's menu draws them. A template, so it takes the
+    /// button's color, dimmed and in either appearance.
+    static func face(_ symbol: String, _ description: String) -> NSImage? {
+        if let made = faces[symbol] { return made }
+        let size = NSFont.systemFontSize(for: .regular)
+        guard
+            let main = NSImage(systemSymbolName: symbol, accessibilityDescription: description)?
+                .withSymbolConfiguration(.init(pointSize: size, weight: .regular)),
+            let chevron = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: size * 0.62, weight: .semibold))
+        else { return nil }
+        let gap = 3.0
+        let whole = NSSize(
+            width: main.size.width + gap + chevron.size.width, height: max(main.size.height, chevron.size.height))
+        let image = NSImage(size: whole, flipped: false) { _ in
+            main.draw(in: NSRect(origin: NSPoint(x: 0, y: (whole.height - main.size.height) / 2), size: main.size))
+            chevron.draw(
+                in: NSRect(
+                    origin: NSPoint(x: main.size.width + gap, y: (whole.height - chevron.size.height) / 2),
+                    size: chevron.size))
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = description
+        faces[symbol] = image
+        return image
+    }
+
+    @MainActor private static var faces: [String: NSImage] = [:]
 }
 
 extension ViewerHeaderView {
@@ -890,7 +1256,7 @@ struct ViewerBarStyle: Sendable {
     var controlSize: NSControl.ControlSize = .regular
     var buttonWidth = 28.0
     var buttonHeight = 24.0
-    var menuWidth = 44.0
+    var menuWidth = 38.0
     var zoomLevelMinWidth = 52.0
     /// Between buttons of one group (the picture's tools, the zoom, Rotate), between groups, and between the rest.
     var inGroupGap = 4.0
@@ -909,7 +1275,7 @@ extension ViewerHeaderView: NSMenuDelegate {
     /// The ⋯ menu's items take their keys as it opens, to show them, and give them up as it closes: closed, the
     /// viewer acts on them itself.
     func menuWillOpen(_ menu: NSMenu) {
-        guard menu === menuButton.menu else { return }
+        guard menu === menuButton.menu || menu === pictureMenuButton.menu else { return }
         for case let item as ClosureMenuItem in menu.items {
             item.keyEquivalent = item.shownKey?.key ?? ""
             item.keyEquivalentModifierMask = item.shownKey?.modifiers ?? []
@@ -917,7 +1283,7 @@ extension ViewerHeaderView: NSMenuDelegate {
     }
 
     func menuDidClose(_ menu: NSMenu) {
-        guard menu === menuButton.menu else { return }
+        guard menu === menuButton.menu || menu === pictureMenuButton.menu else { return }
         for case let item as ClosureMenuItem in menu.items { item.keyEquivalent = "" }
     }
 

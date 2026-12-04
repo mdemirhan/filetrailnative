@@ -87,9 +87,9 @@ struct ViewerHeaderLayoutTests {
         #expect(abs(try frame("textViewer.close", in: header).maxX - (260 - 12)) < 0.5)
     }
 
-    // Over a picture the bar shows the tools' symbols, in one group before the ⋯ menu, each key in its tooltip, and the
-    // RAW's badge after the name; a narrow bar leaves them out before the steps to the other files, and the ⋯ menu
-    // lists every tool for every file, dimmed where it doesn't apply.
+    // Over a picture the bar shows the tools' symbols, in one group before the menus, each key in its tooltip, and the
+    // RAW's badge after the name; a narrow bar leaves them out before the steps to the other files, and the Picture
+    // menu lists every tool, dimmed where it doesn't apply, the filmstrip staying in ⋯.
     @Test func thePicturesToolsSitBeforeTheMenuAndGoFirstFromANarrowBar() throws {
         let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 900, height: ViewerHeaderView.height))
         var picture = state("IMG_0001.CR3", 3, of: 40)
@@ -113,15 +113,17 @@ struct ViewerHeaderLayoutTests {
                 && near(tools[2].maxX + style.inGroupGap, tools[3].minX))
         #expect(near(tools[3].maxX + style.groupGap, tools[4].minX))
         #expect(near(tools[4].maxX + style.inGroupGap, tools[5].minX))
-        #expect(try tools.last!.maxX <= frame("textViewer.menu", in: header).minX)
+        #expect(try tools.last!.maxX <= frame("textViewer.pictureMenu", in: header).minX)
         #expect(try frame("textViewer.name", in: header).maxX <= frame("textViewer.badge", in: header).minX)
         let histogram = try #require(
             header.subviews.first { $0.accessibilityIdentifier() == "textViewer.tool.histogram" } as? NSButton)
         #expect(histogram.state == .on && histogram.toolTip == "Histogram (H)")
         let menu = try #require(
-            (header.subviews.first { $0.accessibilityIdentifier() == "textViewer.menu" } as? NSPopUpButton)?.menu)
+            (header.subviews.first { $0.accessibilityIdentifier() == "textViewer.pictureMenu" } as? NSPopUpButton)?
+                .menu)
         let titles = menu.items.map { $0.attributedTitle?.string ?? $0.title }
-        #expect(titles.contains("Histogram") && titles.contains("Filmstrip"))
+        #expect(titles.contains("Histogram") && !titles.contains("Filmstrip"))
+        #expect(header.menuTitles.contains("Filmstrip") && !header.menuTitles.contains("Histogram"))
         func item(_ title: String) -> NSMenuItem? {
             menu.items.first { ($0.attributedTitle?.string ?? $0.title).hasPrefix(title) }
         }
@@ -171,18 +173,21 @@ struct ViewerHeaderLayoutTests {
             })
     }
 
-    // Over a picture: Zoom Out, the zoom and Zoom In, then Rotate, after the tools and before ⋯; the zoom's click sets
-    // 100%, or fit at 100%. A narrow bar leaves out Rotate first, then the zoom's steps, then the zoom. A zoom changing
-    // alone writes the zoom and doesn't make the menu again; it is made as it opens.
+    // Over a picture: Zoom to Next Face, Zoom Out, the zoom and Zoom In, then Rotate, after the tools and before ⋯; the
+    // zoom's click sets 100%, or fit at 100%, and the faces' click goes to the next face. A narrow bar leaves out Rotate
+    // first, then the zoom's steps, then the faces, then the zoom. A zoom changing alone writes the zoom and doesn't
+    // make the menu again; it is made as it opens.
     @Test func theZoomAndRotateGroupsSitBeforeTheMenuAndGoFirst() throws {
         let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1000, height: ViewerHeaderView.height))
         var picture = state("IMG_0001.JPG", 3, of: 40)
         picture.isText = false
         picture.pictureBar = .init(on: [], enabled: Set(PictureTool.allCases), badge: nil, rendering: false)
+        picture.pictureMenu = true
         picture.filmstrip = .init(enabled: true, on: false)
         picture.zoom = [.zoomIn, .actualSize]
         picture.zoomPercent = 39
-        picture.keys.tools = [.viewerZoom: "Z", .viewerRotateRight: "R"]
+        picture.keys.tools = [.viewerZoom: "Z", .viewerRotateRight: "R", .viewerZoomToFace: "⇧Z"]
+        picture.tools = [.viewerZoomToFace: .init(enabled: true, on: false)]
         var actions: [String] = []
         header.onAction = { action in
             switch action {
@@ -195,32 +200,40 @@ struct ViewerHeaderLayoutTests {
         header.layoutSubtreeIfNeeded()
         let style = ViewerBarStyle.current
         let filmstrip = try frame("textViewer.tool.filmstrip", in: header)
+        let faces = try frame("textViewer.zoomToFace", in: header)
         let zoomOut = try frame("textViewer.zoomOut", in: header)
         let level = try frame("textViewer.zoomLevel", in: header)
         let zoomIn = try frame("textViewer.zoomIn", in: header)
         let left = try frame("textViewer.rotateLeft", in: header)
         let right = try frame("textViewer.rotateRight", in: header)
-        #expect(near(filmstrip.maxX + style.groupGap, zoomOut.minX))
+        #expect(near(filmstrip.maxX + style.groupGap, faces.minX) && near(faces.maxX + style.inGroupGap, zoomOut.minX))
         #expect(near(zoomOut.maxX + style.inGroupGap, level.minX) && near(level.maxX + style.inGroupGap, zoomIn.minX))
         #expect(near(zoomIn.maxX + style.groupGap, left.minX) && near(left.maxX + style.inGroupGap, right.minX))
-        #expect(try right.maxX <= frame("textViewer.menu", in: header).minX)
+        #expect(try right.maxX <= frame("textViewer.pictureMenu", in: header).minX)
         func button(_ id: String) -> NSButton? {
             header.subviews.first { $0.accessibilityIdentifier() == "textViewer.\(id)" } as? NSButton
         }
         #expect(button("zoomLevel")?.title == "39%" && button("zoomLevel")?.toolTip == "Actual Size (100%) (Z)")
         #expect(button("zoomOut")?.isEnabled == false && button("zoomIn")?.isEnabled == true)
         #expect(button("rotateRight")?.toolTip == "Rotate Right (R)")
+        #expect(
+            button("zoomToFace")?.toolTip == "Zoom to Next Face (⇧Z); Option-click for the previous face"
+                && button("zoomToFace")?.isEnabled == true)
         button("zoomLevel")?.performClick(nil)
         button("rotateRight")?.performClick(nil)
-        #expect(actions == ["zoom actualSize", "viewerRotateRight"])
+        button("zoomToFace")?.performClick(nil)
+        #expect(actions == ["zoom actualSize", "viewerRotateRight", "viewerZoomToFace"])
 
         // Only the zoom changed: its level is written, the menu kept as it is until it opens.
-        let menu = try #require((header.subviews.first { $0 is ViewerMenuButton } as? NSPopUpButton)?.menu)
+        let menu = try #require(
+            (header.subviews.first { $0.accessibilityIdentifier() == "textViewer.menu" } as? NSPopUpButton)?.menu)
         picture.zoomPercent = 100
         picture.zoom = [.zoomIn, .zoomOut, .fit]
         header.update(picture)
         #expect(button("zoomLevel")?.title == "100%")
-        #expect((header.subviews.first { $0 is ViewerMenuButton } as? NSPopUpButton)?.menu === menu)
+        #expect(
+            (header.subviews.first { $0.accessibilityIdentifier() == "textViewer.menu" } as? NSPopUpButton)?.menu
+                === menu)
         #expect(button("zoomOut")?.isEnabled == true)
         // Nothing beside the zoom moves as its level gets longer.
         for percent in [100, 1600, 2] {
@@ -237,12 +250,12 @@ struct ViewerHeaderLayoutTests {
         for width in stride(from: 1000.0, through: 300, by: -20) {
             header.setFrameSize(NSSize(width: width, height: ViewerHeaderView.height))
             header.layoutSubtreeIfNeeded()
-            for id in ["rotateRight", "zoomIn", "zoomLevel", "tool.histogram"]
+            for id in ["rotateRight", "zoomIn", "zoomToFace", "zoomLevel", "tool.histogram"]
             where button(id)?.isHidden == true && !gone.contains(id) {
                 gone.append(id)
             }
         }
-        #expect(gone == ["rotateRight", "zoomIn", "zoomLevel", "tool.histogram"])
+        #expect(gone == ["rotateRight", "zoomIn", "zoomToFace", "zoomLevel", "tool.histogram"])
 
         // Text has no zoom group: its size is in the ⋯ menu.
         header.setFrameSize(NSSize(width: 1000, height: ViewerHeaderView.height))
@@ -251,6 +264,16 @@ struct ViewerHeaderLayoutTests {
         header.update(text)
         header.layoutSubtreeIfNeeded()
         #expect(button("zoomLevel")?.isHidden == true && button("rotateLeft")?.isHidden == true)
+        #expect(button("zoomToFace")?.isHidden == true)
+
+        // A PDF zooms, with no faces: they are a picture's.
+        var pdf = state("guide.pdf", 0, of: 1)
+        pdf.isText = false
+        pdf.kind = .pdf
+        pdf.zoom = [.zoomIn, .zoomOut]
+        header.update(pdf)
+        header.layoutSubtreeIfNeeded()
+        #expect(button("zoomIn")?.isHidden == false && button("zoomToFace")?.isHidden == true)
     }
 
     // The steps stop at the ends of the files: Previous is dimmed at the first, Next at the last, in the bar and in
@@ -261,15 +284,276 @@ struct ViewerHeaderLayoutTests {
             header.subviews.first { $0.accessibilityIdentifier() == "textViewer.\(id)" } as? NSButton
         }
         func item(_ title: String) -> NSMenuItem? {
-            (header.subviews.first { $0 is ViewerMenuButton } as? NSPopUpButton)?.menu?.items.first {
-                $0.title == title
-            }
+            (header.subviews.first { $0.accessibilityIdentifier() == "textViewer.menu" } as? NSPopUpButton)?.menu?.items
+                .first {
+                    $0.title == title
+                }
         }
         for (index, previous, next) in [(0, false, true), (5, true, true), (39, true, false)] {
             header.update(state("abc.txt", index, of: 40))
             #expect(button("previous")?.isEnabled == previous && button("next")?.isEnabled == next)
             #expect(item("Previous File")?.isEnabled == previous && item("Next File")?.isEnabled == next)
         }
+    }
+
+    /// A picture shown in place, its tools usable, as the viewer gives it.
+    private func picture(_ name: String = "IMG_0001.JPG") -> ViewerHeaderView.State {
+        var picture = state(name, 3, of: 40)
+        picture.isText = false
+        picture.kind = .picture
+        picture.pictureBar = .init(on: [], enabled: Set(PictureTool.allCases), badge: nil, rendering: false)
+        picture.pictureMenu = true
+        picture.filmstrip = .init(enabled: true, on: false)
+        picture.zoom = [.zoomIn, .actualSize]
+        picture.tools = Dictionary(
+            uniqueKeysWithValues: ViewerHeaderView.menuTools.map {
+                ($0, ViewerHeaderView.Tool(enabled: true, on: false))
+            })
+        return picture
+    }
+
+    private func view(_ id: String, in header: ViewerHeaderView) -> NSView? {
+        header.subviews.first { $0.accessibilityIdentifier() == "textViewer.\(id)" }
+    }
+
+    private func shown(_ id: String, in header: ViewerHeaderView) -> Bool { view(id, in: header)?.isHidden == false }
+
+    /// The settings after the item called `title` of `menu` is chosen, from `settings`.
+    private func choosing(
+        _ title: String, in menu: NSMenu?, of header: ViewerHeaderView, from settings: TextViewerSettings
+    ) throws -> TextViewerSettings {
+        let item = try #require(menu?.items.first { $0.title == title }, "\(title)")
+        var next = settings
+        header.onAction = { if case .settings(let change) = $0 { change(&next) } }
+        _ = (item.target as? NSObject)?.perform(item.action, with: item)
+        return next
+    }
+
+    // The Picture menu and ⋯ are two pull-downs side by side at the right end, before ✕: each shows its symbol and a
+    // small chevron as one centered face, with no arrow of the pop-up's own at its edge. The Picture menu is only over
+    // a picture, Survey's too, where the bar has no tools and no faces.
+    @Test func thePictureMenuSitsBesideTheMenuOverAPicture() throws {
+        let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1100, height: ViewerHeaderView.height))
+        header.update(picture())
+        header.layoutSubtreeIfNeeded()
+        let style = ViewerBarStyle.current
+        let picture = try frame("textViewer.pictureMenu", in: header)
+        let menu = try frame("textViewer.menu", in: header)
+        let close = try frame("textViewer.close", in: header)
+        #expect(near(picture.maxX + style.inGroupGap, menu.minX) && menu.maxX <= close.minX)
+        #expect(picture.width == style.menuWidth && menu.width == style.menuWidth)
+        #expect(try frame("textViewer.rotateRight", in: header).maxX + style.groupGap <= picture.minX + 0.01)
+        for id in ["pictureMenu", "menu"] {
+            let button = try #require(view(id, in: header) as? NSPopUpButton)
+            #expect((button.cell as? NSPopUpButtonCell)?.arrowPosition == .noArrow)
+            #expect(button.imagePosition == .imageOnly)
+            let face = try #require(button.menu?.items.first?.image)
+            #expect(face.isTemplate && face.size.width > face.size.height, "the symbol and the chevron beside it")
+        }
+        #expect(view("pictureMenu", in: header)?.accessibilityLabel() == "Picture")
+        #expect(header.pictureMenuTitles.contains("Rotate Right") && !header.menuTitles.contains("Rotate Right"))
+        #expect(header.menuTitles.contains("Zoom to Next Face") && !header.pictureMenuTitles.contains("Zoom In"))
+
+        // Survey: the menus, and no tools or faces in the bar.
+        var survey = self.picture()
+        survey.pictureBar = nil
+        survey.zoom = nil
+        survey.position = nil
+        header.update(survey)
+        header.layoutSubtreeIfNeeded()
+        #expect(shown("pictureMenu", in: header) && shown("menu", in: header))
+        #expect(!shown("tool.histogram", in: header) && !shown("zoomToFace", in: header))
+        #expect(!shown("zoomIn", in: header) && !shown("tool.compare", in: header))
+        // What acts in Survey shows there, ticked: the turn by default, and Survey's own buttons.
+        #expect(shown("rotateLeft", in: header) && shown("rotateRight", in: header))
+        #expect(!shown("item.extendSurvey.right", in: header))
+        survey.settings.toolbarItems = [.navigator, .linkAgain, .extendSurvey, .histogram]
+        header.update(survey)
+        header.layoutSubtreeIfNeeded()
+        for id in ["item.navigator", "item.linkAgain", "item.extendSurvey.left", "item.extendSurvey.right"] {
+            #expect(shown(id, in: header), "\(id)")
+        }
+        #expect(!shown("tool.histogram", in: header) && !shown("rotateLeft", in: header))
+        #expect(header.menuTitles.contains("Zoom to Fit or Last Zoom") && !header.menuTitles.contains("Zoom In"))
+
+        // Text has ⋯ alone.
+        header.update(state("notes.txt", 0, of: 1))
+        header.layoutSubtreeIfNeeded()
+        #expect(!shown("pictureMenu", in: header) && header.pictureMenuTitles.isEmpty)
+        #expect(
+            near(
+                try frame("textViewer.menu", in: header).maxX + style.gap,
+                try frame("textViewer.close", in: header).minX))
+    }
+
+    // The bar shows what Show in Toolbar has ticked where it applies, each in its place: unticked, Focus Peaking and
+    // Rotate go; ticked, the Navigator comes after Info, and text's Find and Wrap Lines after Read or Edit. A button that
+    // is on or off says what the viewer says.
+    @Test func theBarShowsWhatShowInToolbarTicked() throws {
+        let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1200, height: ViewerHeaderView.height))
+        var custom = picture()
+        custom.settings.toolbarItems = ViewerToolbar.setting(
+            .navigator, shown: true,
+            in: ViewerToolbar.setting(
+                .rotate, shown: false, in: ViewerToolbar.setting(.focusPeaking, shown: false, in: nil)))
+        custom.tools[.viewerNavigator] = .init(enabled: true, on: true)
+        custom.keys.tools = [.viewerNavigator: "N"]
+        header.update(custom)
+        header.layoutSubtreeIfNeeded()
+        #expect(!shown("tool.focusPeaking", in: header) && !shown("rotateLeft", in: header))
+        #expect(!shown("rotateRight", in: header))
+        let style = ViewerBarStyle.current
+        let info = try frame("textViewer.tool.info", in: header)
+        let navigator = try frame("textViewer.item.navigator", in: header)
+        #expect(near(info.maxX + style.inGroupGap, navigator.minX))
+        #expect(near(navigator.maxX + style.groupGap, try frame("textViewer.tool.compare", in: header).minX))
+        let button = try #require(view("item.navigator", in: header) as? NSButton)
+        #expect(button.state == .on && button.toolTip == "Navigator (N)")
+        // Ticked, a button that doesn't apply to the file shown stays off the bar: Find, under a picture.
+        custom.settings.toolbarItems = ViewerToolbar.setting(.find, shown: true, in: custom.settings.toolbarItems)
+        header.update(custom)
+        header.layoutSubtreeIfNeeded()
+        #expect(!shown("item.find", in: header))
+
+        var text = state("notes.txt", 0, of: 1)
+        text.kind = .text
+        text.canFind = true
+        text.filmstrip = .init(enabled: true, on: true)
+        text.settings.toolbarItems = [.find, .wrapLines, .filmstrip]
+        header.update(text)
+        header.layoutSubtreeIfNeeded()
+        let edit = try frame("textViewer.edit", in: header)
+        let find = try frame("textViewer.item.find", in: header)
+        let wrap = try frame("textViewer.item.wrapLines", in: header)
+        #expect(edit.maxX <= find.minX && near(find.maxX + style.inGroupGap, wrap.minX))
+        #expect(near(wrap.maxX + style.groupGap, try frame("textViewer.tool.filmstrip", in: header).minX))
+        #expect((view("item.wrapLines", in: header) as? NSButton)?.state == .on)
+        #expect(!shown("item.lineNumbers", in: header) && !shown("item.textSize.bigger", in: header))
+        // Every button off: the bar keeps what the file's state shows, the menu and ✕.
+        text.settings.toolbarItems = []
+        header.update(text)
+        header.layoutSubtreeIfNeeded()
+        #expect(!shown("tool.filmstrip", in: header) && !shown("item.find", in: header))
+        #expect(shown("edit", in: header) && shown("menu", in: header) && shown("close", in: header))
+    }
+
+    // Each new button asks the viewer what its menu item does; one that is on or off keeps showing what the viewer
+    // says until the viewer's next state, and one that can't act now is dimmed.
+    @Test func theNewButtonsActAsTheirMenuItems() throws {
+        let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1400, height: ViewerHeaderView.height))
+        var custom = picture()
+        custom.settings.toolbarItems = [
+            .makeSelect, .swapCompare, .linkAgain, .extendSurvey, .rawPreview, .nextAfterTagKey,
+        ]
+        custom.tools[.viewerMakeSelect] = .init(enabled: false, on: false)
+        header.update(custom)
+        header.layoutSubtreeIfNeeded()
+        var asked: [String] = []
+        header.onAction = { action in
+            switch action {
+            case .tool(let command): asked.append(command.rawValue)
+            case .nextAfterTagKey(let on): asked.append("next \(on)")
+            default: break
+            }
+        }
+        #expect((view("item.makeSelect", in: header) as? NSButton)?.isEnabled == false)
+        for id in [
+            "swapCompare", "linkAgain", "extendSurvey.left", "extendSurvey.right", "rawPreview", "nextAfterTagKey",
+        ] {
+            (view("item.\(id)", in: header) as? NSButton)?.performClick(nil)
+        }
+        #expect(
+            asked == [
+                "viewerSwapCompare", "viewerLinkAgain", "viewerExtendSurveyLeft", "viewerExtendSurveyRight",
+                "viewerRawPreview", "next true",
+            ])
+        // The viewer hasn't said it changed: the toggles show what they showed.
+        #expect((view("item.rawPreview", in: header) as? NSButton)?.state == .off)
+        #expect((view("item.nextAfterTagKey", in: header) as? NSButton)?.state == .off)
+
+        var text = state("notes.txt", 0, of: 1)
+        text.kind = .text
+        text.opensInEditor = true
+        text.settings.fontSize = TextViewerSettings.fontSizes.lowerBound
+        text.settings.toolbarItems = [.textSize, .lineNumbers, .openInEditor]
+        header.update(text)
+        header.layoutSubtreeIfNeeded()
+        #expect((view("item.textSize.smaller", in: header) as? NSButton)?.isEnabled == false)
+        var settings = text.settings
+        var opened = false
+        header.onAction = { action in
+            if case .settings(let change) = action { change(&settings) }
+            if case .openInEditor = action { opened = true }
+        }
+        (view("item.textSize.bigger", in: header) as? NSButton)?.performClick(nil)
+        (view("item.lineNumbers", in: header) as? NSButton)?.performClick(nil)
+        (view("item.openInEditor", in: header) as? NSButton)?.performClick(nil)
+        #expect(settings.fontSize == TextViewerSettings.fontSizes.lowerBound + 1 && !settings.lineNumbers && opened)
+    }
+
+    // A right-click anywhere on the bar shows Show in Toolbar for the kind of file shown: its sections' headings, each
+    // button checked while ticked, and Restore Default Toolbar while the bar isn't the default. A choice ticks or
+    // unticks for the app; ⋯ has the same list as its Toolbar submenu.
+    @Test func aRightClickOnTheBarShowsShowInToolbar() throws {
+        let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1100, height: ViewerHeaderView.height))
+        let shown = picture()
+        header.update(shown)
+        let event = try #require(
+            NSEvent.mouseEvent(
+                with: .rightMouseDown, location: NSPoint(x: 300, y: 20), modifierFlags: [], timestamp: 0,
+                windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        let menu = try #require(header.menu(for: event))
+        #expect(
+            menu.items.map(\.title) == [
+                "Picture Tools", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
+                "Embedded Preview or RAW", "Compare and Survey", "Compare", "Make Select", "Swap Select and Candidate",
+                "Link Pictures Again", "Extend Survey", "Zoom and Turn", "Zoom to Faces", "Zoom", "Rotate",
+                "Every File", "Filmstrip", "Show Next File After a Tag Key", "", "Restore Default Toolbar",
+            ])
+        func checked(_ menu: NSMenu) -> [String] { menu.items.filter { $0.state == .on }.map(\.title) }
+        #expect(
+            checked(menu) == [
+                "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Compare", "Zoom to Faces",
+                "Zoom", "Rotate", "Filmstrip",
+            ])
+        #expect(menu.items.last?.isEnabled == false)
+        let unticked = try choosing("Rotate", in: menu, of: header, from: shown.settings)
+        #expect(unticked.toolbarItems?.contains(.rotate) == false && unticked.toolbarItems?.contains(.zoom) == true)
+        let ticked = try choosing("Navigator", in: menu, of: header, from: shown.settings)
+        #expect(ViewerToolbar.shown(ticked.toolbarItems) == ViewerToolbarItem.defaults.union([.navigator]))
+
+        // The ticks the viewer then gives the bar: Rotate unchecked, Restore Default Toolbar there to choose.
+        var changed = shown
+        changed.settings = unticked
+        header.update(changed)
+        let again = try #require(header.menu(for: event))
+        #expect(!checked(again).contains("Rotate") && again.items.last?.isEnabled == true)
+        #expect(try choosing("Restore Default Toolbar", in: again, of: header, from: unticked).toolbarItems == nil)
+
+        // A right-click on the menus shows the same rather than their own menu; a button has no menu of its own, so the
+        // right-click goes on to the bar.
+        for id in ["menu", "pictureMenu"] {
+            let button = try #require(view(id, in: header))
+            #expect(button.menu(for: event)?.items.map(\.title) == again.items.map(\.title), "\(id)")
+        }
+        for id in ["tool.histogram", "zoomLevel", "rotateLeft"] {
+            #expect(try #require(view(id, in: header)).menu(for: event) == nil, "\(id)")
+        }
+        // ⋯'s Toolbar submenu lists the same, before Close Viewer.
+        let menuButton = try #require(view("menu", in: header) as? NSPopUpButton)
+        let toolbar = try #require(menuButton.menu?.items.first { $0.title == "Toolbar" }?.submenu)
+        #expect(toolbar.items.map(\.title) == again.items.map(\.title) && checked(toolbar) == checked(again))
+        #expect(header.menuTitles.filter { !$0.isEmpty }.suffix(2) == ["Toolbar", "Close Viewer"])
+
+        // A text file lists text's buttons.
+        var text = state("notes.md", 0, of: 1)
+        text.kind = .text
+        header.update(text)
+        #expect(
+            try #require(header.menu(for: event)).items.map(\.title) == [
+                "Text", "Find", "Wrap Lines", "Line Numbers", "Text Size", "Edit in Text Editor", "Every File",
+                "Filmstrip", "Show Next File After a Tag Key", "", "Restore Default Toolbar",
+            ])
     }
 
     @Test func theCloseButtonAsksTheViewerToClose() throws {

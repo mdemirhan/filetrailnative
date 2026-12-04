@@ -60,6 +60,45 @@ extension ExplorerWindowlessTests {
             return new
         }
 
+        // Unlike the tools, what Show in Toolbar ticks is the app's: a button ticked from one pane's bar shows in the
+        // other pane's at once, and the app keeps it; Restore Default Toolbar, from either, keeps nothing again.
+        @Test func showInToolbarIsTheAppsNotThePanes() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithPictures(harness)
+            let left = tab.activePane
+            let right = tab.openSecondPane(at: real(harness))
+            await arrived(right)
+            let leftViewer = try await view("p.jpg", in: left, of: tab, harness)
+            let rightViewer = try await view("q.jpg", in: right, of: tab, harness)
+            func header(_ viewer: TextViewerController) throws -> ViewerHeaderView {
+                try #require(identified("textViewer.header", in: viewer.view).first as? ViewerHeaderView)
+            }
+            func navigatorShown(_ viewer: TextViewerController) -> Bool {
+                identified("textViewer.item.navigator", in: viewer.view).first?.isHidden == false
+            }
+            func choose(_ title: String, from viewer: TextViewerController) throws {
+                let event = try #require(
+                    NSEvent.mouseEvent(
+                        with: .rightMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                        context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+                let item = try #require(try header(viewer).menu(for: event)?.items.first { $0.title == title })
+                _ = (item.target as? NSObject)?.perform(item.action, with: item)
+            }
+            #expect(!navigatorShown(leftViewer) && !navigatorShown(rightViewer))
+
+            try choose("Navigator", from: leftViewer)
+            #expect(tab.preferences.textViewerSettings.toolbarItems?.contains(.navigator) == true)
+            #expect(await waitUntil { navigatorShown(leftViewer) && navigatorShown(rightViewer) })
+            #expect(rightViewer.settings.toolbarItems == tab.preferences.textViewerSettings.toolbarItems)
+            // The panes' own tools are untouched by it.
+            #expect(left.viewSizes?.pictureTools == right.viewSizes?.pictureTools)
+
+            try choose("Restore Default Toolbar", from: rightViewer)
+            #expect(tab.preferences.textViewerSettings.toolbarItems == nil)
+            #expect(await waitUntil { !navigatorShown(leftViewer) && !navigatorShown(rightViewer) })
+        }
+
         // A tool turned on in one pane leaves the other pane's as they were; the app's take each tool as chosen last,
         // in whichever pane.
         @Test func aToolTurnedOnInOnePaneLeavesTheOtherPanesAlone() async throws {
@@ -92,7 +131,7 @@ extension ExplorerWindowlessTests {
             let app = tab.preferences.textViewerSettings.pictureTools
             #expect(app.histogram && app.info && !app.filmstrip && !app.exposureWarnings && app.navigator)
 
-            // The navigator, from the ⋯ menu, is the pane's too.
+            // The navigator, from the Picture menu, is the pane's too.
             #expect(leftViewer.runPictureCommand(.viewerNavigator))
             #expect(left.viewSizes?.pictureTools.navigator == false && right.viewSizes?.pictureTools.navigator == true)
             #expect(rightViewer.settings.pictureTools.navigator)

@@ -52,7 +52,7 @@ extension MainWindowController {
     }
     // MARK: Growing and shrinking in the viewer
 
-    /// Whether Survey's pictures can change in `viewer` now (for the ⋯ menu, the palette and the keys): in place of
+    /// Whether Survey's pictures can change in `viewer` now (for the Picture menu, the palette and the keys): in place of
     /// the folder, with a picture shown alone, Compare's two or Survey's pictures, and another picture among those
     /// stepped through to put in. Asked at every change of the menus: the pictures are worked out once for each list.
     func canChangeSurvey(in viewer: TextViewerController, of pane: BrowserPane) -> Bool {

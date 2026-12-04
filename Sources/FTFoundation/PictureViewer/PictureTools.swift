@@ -1,12 +1,12 @@
 // The viewer's tools for pictures, and what of them the app keeps
 import Foundation
 
-/// A tool the viewer has for pictures. The bar shows each one's symbol while a picture is shown; the ⋯ menu lists
-/// them all for every file, dimmed where they don't apply.
+/// A tool the viewer has for pictures. The bar shows each one's symbol while a picture is shown, where Show in Toolbar
+/// has it ticked; the Picture menu lists them all, dimmed where they don't apply.
 public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
     case histogram, exposureWarnings, focusPeaking, info, compare, filmstrip
 
-    /// The name in the bar's tooltips and the ⋯ menu.
+    /// The name in the bar's tooltips and the Picture menu.
     public var label: String {
         switch self {
         case .histogram: "Histogram"
@@ -54,7 +54,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
     public var info = false
     public var filmstrip = true
     /// The overview of the whole picture over a corner of it while it is zoomed past the pane, with the part shown
-    /// marked: the ⋯ menu's Navigator, with no button in the bar.
+    /// marked: the Picture menu's Navigator, with a button in the bar where Show in Toolbar has it ticked.
     public var navigator = true
 
     public init() {}
@@ -122,7 +122,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
 public enum RawFilesShow: String, CaseIterable, Codable, Sendable {
     case embeddedThenRaw, embeddedOnly, rawOnly
 
-    /// The name in Settings and the ⋯ menu.
+    /// The name in Settings and the Picture menu.
     public var label: String {
         switch self {
         case .embeddedThenRaw: "Embedded JPEG, Then RAW"

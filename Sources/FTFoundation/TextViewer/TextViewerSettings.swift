@@ -15,6 +15,9 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
     public var pictureTools: PictureToolsShown
     /// What a camera's RAW file shows: its embedded JPEG, the RAW rendered, or the one then the other.
     public var rawFiles: RawFilesShow
+    /// The buttons Show in Toolbar has ticked, for every viewer's bar: nil for a bar never changed, which follows
+    /// today's default (`ViewerToolbar`).
+    public var toolbarItems: [ViewerToolbarItem]?
 
     public static let fontSizes: ClosedRange<Double> = 9...32
     public static let defaults = TextViewerSettings()
@@ -23,7 +26,7 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
         appearance: TextViewerAppearance = .matchApp, lightTheme: String = TextViewerTheme.defaultLightID,
         darkTheme: String = TextViewerTheme.defaultDarkID, fontSize: Double = 13, wrapLines: Bool = true,
         lineNumbers: Bool = true, opensForEditing: Bool = false, pictureTools: PictureToolsShown = PictureToolsShown(),
-        rawFiles: RawFilesShow = .embeddedThenRaw
+        rawFiles: RawFilesShow = .embeddedThenRaw, toolbarItems: [ViewerToolbarItem]? = nil
     ) {
         self.appearance = appearance.rawValue
         self.lightTheme = lightTheme
@@ -34,6 +37,7 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
         self.opensForEditing = opensForEditing
         self.pictureTools = pictureTools
         self.rawFiles = rawFiles
+        self.toolbarItems = toolbarItems
     }
 
     public var viewerAppearance: TextViewerAppearance {
@@ -66,7 +70,8 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
             lineNumbers: record["lineNumbers"]?.bool ?? d.lineNumbers,
             opensForEditing: record["opensForEditing"]?.bool ?? d.opensForEditing,
             pictureTools: PictureToolsShown.sanitize(record["pictureTools"]),
-            rawFiles: record["rawFiles"]?.string.flatMap(RawFilesShow.init(rawValue:)) ?? d.rawFiles)
+            rawFiles: record["rawFiles"]?.string.flatMap(RawFilesShow.init(rawValue:)) ?? d.rawFiles,
+            toolbarItems: ViewerToolbar.sanitize(record["toolbarItems"]))
     }
 }
 

@@ -172,7 +172,7 @@ extension TextViewerController {
             on: on, enabled: enabled, badge: pictures.badge?.text, rendering: pictures.isRendering)
     }
 
-    /// Every tool in the ⋯ menu, dimmed where it doesn't apply, checked where it is on.
+    /// Every tool of the Picture menu and ⋯ and the bar, dimmed where it doesn't apply, checked where it is on.
     var pictureMenuTools: [ShortcutCommandID: ViewerHeaderView.Tool] {
         var tools: [ShortcutCommandID: ViewerHeaderView.Tool] = [:]
         for command in ViewerHeaderView.menuTools {
