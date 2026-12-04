@@ -81,13 +81,15 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onChromeLookChange: (Bool) -> Void = { _ in }
     /// The look the bars were last given: dark, the theme's, or none yet.
     private var chromeDark: Bool?
-    /// Z pressed over a picture: how it was sized before, and when, so a Z held past the key's repeat delay gives that
-    /// back when let go (the owner, 2026-12-03); a tap toggles as it always has.
+    /// Z pressed over a picture: the picture it zoomed, how it was sized before, and when, so a Z held past the key's
+    /// repeat delay gives that back when let go (the owner, 2026-12-03); a tap toggles as it always has. While Z is
+    /// down, a picture zoomed from fitted follows the pointer (the owner, 2026-12-04).
     private var zoomPress: ZoomPress?
 
     private struct ZoomPress {
         var time: TimeInterval
         var keyCode: UInt16
+        weak var view: ViewerImageView?
         var fit: ViewerImageView.Fit
         var place: (scale: CGFloat, middle: CGPoint)
     }
@@ -406,7 +408,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         message.onOpenInEditor = { [weak self] in
             if let path = self?.path { self?.onOpenInEditor(path) }
         }
-        root.onMouseMoved = { [weak self] point in self?.updateFullScreenBars(pointer: point) }
+        root.onMouseMoved = { [weak self] point in
+            guard let self else { return }
+            self.updateFullScreenBars(pointer: point)
+            // Z down: the picture it zoomed from fitted follows the pointer.
+            self.zoomPress?.view?.keyZoomMoved(to: self.view.convert(point, to: nil))
+        }
         for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(fullScreenChanged(_:)), name: name, object: nil)
@@ -1381,16 +1388,18 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // The picture's tools, for every file: a tool that doesn't apply beeps.
         if let command, Self.pictureCommands.contains(command), hasKeyboard, !keyStaysWithText(event) {
             guard !event.isARepeat else { return true }
-            let zoomed = pictures.surveyActiveSlot?.imageView ?? imageView
-            let before = (fit: zoomed.fit, place: zoomed.place)
-            if runPictureCommand(command) {
-                if command == .viewerZoom, showsPicture {
+            // Z over a picture: at the pointer, following it while held.
+            if command == .viewerZoom, showsPicture {
+                if let pressed = pressPictureZoom() {
                     zoomPress = ZoomPress(
-                        time: event.timestamp, keyCode: event.keyCode, fit: before.fit, place: before.place)
+                        time: event.timestamp, keyCode: event.keyCode, view: pressed.view, fit: pressed.fit,
+                        place: pressed.place)
+                } else {
+                    NSSound.beep()
                 }
-            } else {
-                NSSound.beep()
+                return true
             }
+            if !runPictureCommand(command) { NSSound.beep() }
             return true
         }
         // What the bar does with a click, given a key: as the picture's tools, for every file.
@@ -1472,7 +1481,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// The commands of the picture's tools, taken while the viewer has the keyboard.
     static let pictureCommands: Set<ShortcutCommandID> = [
-        .viewerZoom, .viewerZoomToFace, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings,
+        .viewerZoom, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview, .viewerHistogram,
+        .viewerExposureWarnings,
         .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
         .viewerLinkAgain, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
     ]
@@ -2166,9 +2176,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private func releaseZoom(at time: TimeInterval) {
         guard let press = zoomPress else { return }
         zoomPress = nil
-        guard time - press.time >= NSEvent.keyRepeatDelay, showsPicture else { return }
-        // In Survey, its pictures together, the active one leading.
-        (pictures.surveyActiveSlot?.imageView ?? imageView).restore(fit: press.fit, place: press.place)
+        guard let view = press.view else { return }
+        let held = time - press.time >= NSEvent.keyRepeatDelay && showsPicture
+        // Zoomed from fitted: the following ends, fitted again if held, left where the pointer took it if tapped.
+        if view.keyZoomEnded(springsBack: held) { return }
+        // In Compare and Survey, the others follow the picture pressed, as they are linked.
+        guard held else { return }
+        view.restore(fit: press.fit, place: press.place)
     }
 
     /// The window lost the keyboard, or another picture shows: a Z held, and the mouse held on a picture (Survey's

@@ -211,7 +211,12 @@
           {
             "group": "files",
             "shortcut": "Shift+Z",
-            "description": "Zoom the picture in a file shown to its next face’s eyes; after the last, fit it"
+            "description": "Zoom the picture in a file shown to its next face’s eyes, keeping its zoom"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+Shift+Z",
+            "description": "Zoom the picture in a file shown to its previous face’s eyes, keeping its zoom"
           },
           {
             "group": "files",
@@ -1743,7 +1748,12 @@
           {
             "group": "files",
             "shortcut": "Shift+Z",
-            "description": "Zoom the picture in a file shown to its next face’s eyes; after the last, fit it"
+            "description": "Zoom the picture in a file shown to its next face’s eyes, keeping its zoom"
+          },
+          {
+            "group": "files",
+            "shortcut": "Option+Shift+Z",
+            "description": "Zoom the picture in a file shown to its previous face’s eyes, keeping its zoom"
           },
           {
             "group": "files",

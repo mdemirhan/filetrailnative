@@ -82,7 +82,8 @@ final class ViewerHeaderView: NSView {
 
     /// The tools of the ⋯ menu, in its order, with the separator before Rotate.
     static let menuTools: [ShortcutCommandID] = [
-        .viewerZoom, .viewerZoomToFace, .viewerRawPreview, .viewerHistogram, .viewerExposureWarnings,
+        .viewerZoom, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview, .viewerHistogram,
+        .viewerExposureWarnings,
         .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
         .viewerLinkAgain, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
     ]

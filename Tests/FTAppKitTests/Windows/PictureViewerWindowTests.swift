@@ -707,6 +707,99 @@ extension ExplorerWindowlessTests {
             #expect(!image.isActualSize && image.fit != .none)
         }
 
+        /// A key event for Z, down or up, at `time`.
+        private func zKey(_ type: NSEvent.EventType, at time: TimeInterval, in window: NSWindow) throws -> NSEvent {
+            try #require(
+                NSEvent.keyEvent(
+                    with: type, location: .zero, modifierFlags: [], timestamp: time,
+                    windowNumber: window.windowNumber, context: nil, characters: "z",
+                    charactersIgnoringModifiers: "z", isARepeat: false, keyCode: 6))
+        }
+
+        /// The pointer moved to `point` in the window, over the viewer, as its root view is told.
+        private func movePointer(to point: NSPoint, over viewer: TextViewerController, in window: NSWindow) throws {
+            viewer.pictures.pointer = { point }
+            let event = try #require(
+                NSEvent.mouseEvent(
+                    with: .mouseMoved, location: point, modifierFlags: [], timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
+            viewer.view.mouseMoved(with: event)
+        }
+
+        /// Where a share of the picture `image` shows, fitted, in the window.
+        private func onPicture(_ image: ViewerImageView, x: CGFloat, y: CGFloat = 0.5) throws -> NSPoint {
+            let canvas = try #require(image.documentView)
+            let fitted = canvas.convert(canvas.bounds, to: nil)
+            return NSPoint(x: fitted.minX + fitted.width * x, y: fitted.minY + fitted.height * y)
+        }
+
+        // Z zooms at the point under the pointer; held, the part shown follows the pointer over the picture and fits
+        // again when let go; tapped, it stays where the pointer took it, and the pointer moves it no more. With the
+        // pointer off the picture, the middle.
+        @Test func zZoomsAtThePointerAndHeldFollowsIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "p.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 3000, height: 2000, color: .blue, to: harness.folder.appending("p.jpg"))
+            }
+            let viewer = try open(real(harness, "p.jpg"), in: tab)
+            let image = viewer.imageView
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            let window = try #require(tab.window)
+            window.layoutIfNeeded()
+            let (left, right) = (try onPicture(image, x: 0.2), try onPicture(image, x: 0.8))
+            try movePointer(to: left, over: viewer, in: window)
+            window.sendEvent(try zKey(.keyDown, at: 100, in: window))
+            #expect(image.isActualSize && image.place.middle.x < 0.4)
+            try movePointer(to: right, over: viewer, in: window)
+            #expect(image.place.middle.x > 0.6)
+            tab.viewerKeyUp(try zKey(.keyUp, at: 100 + NSEvent.keyRepeatDelay + 0.2, in: window))
+            #expect(!image.isActualSize && image.fit != .none)
+            // A tap: zoomed at the pointer, and left where it took it.
+            window.sendEvent(try zKey(.keyDown, at: 200, in: window))
+            try movePointer(to: left, over: viewer, in: window)
+            tab.viewerKeyUp(try zKey(.keyUp, at: 200.05, in: window))
+            #expect(image.isActualSize && image.place.middle.x < 0.4)
+            try movePointer(to: right, over: viewer, in: window)
+            #expect(image.place.middle.x < 0.4)
+            // At 100%, a tap fits again; with the pointer off the picture, Z zooms at the middle.
+            try press("z", 6, in: tab)
+            #expect(!image.isActualSize)
+            viewer.pictures.pointer = { nil }
+            try press("z", 6, in: tab)
+            #expect(image.isActualSize && abs(image.place.middle.x - 0.5) < 0.02)
+        }
+
+        // In Compare, Z over the candidate zooms both at that point of it, and held, both follow the pointer.
+        @Test func zHeldOverTheCandidateZoomsBothAndFollowsThePointer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "q.jpg") {
+                for name in ["p.jpg", "q.jpg"] {
+                    try TestPictures.writeJPEG(
+                        width: 3000, height: 2000, color: .blue, to: harness.folder.appending(name))
+                }
+            }
+            let viewer = try open(real(harness, "p.jpg"), in: tab)
+            let pictures = viewer.pictures
+            #expect(await waitUntil { pictures.main.drawn != nil })
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing && pictures.candidate.drawn != nil })
+            let window = try #require(tab.window)
+            window.layoutIfNeeded()
+            let (main, candidate) = (pictures.main.imageView, pictures.candidate.imageView)
+            let (left, right) = (try onPicture(candidate, x: 0.2), try onPicture(candidate, x: 0.8))
+            try movePointer(to: left, over: viewer, in: window)
+            window.sendEvent(try zKey(.keyDown, at: 100, in: window))
+            #expect(candidate.isActualSize && candidate.place.middle.x < 0.4)
+            #expect(main.isActualSize && main.place.middle.x < 0.4)
+            try movePointer(to: right, over: viewer, in: window)
+            #expect(candidate.place.middle.x > 0.6 && main.place.middle.x > 0.6)
+            tab.viewerKeyUp(try zKey(.keyUp, at: 100 + NSEvent.keyRepeatDelay + 0.2, in: window))
+            #expect(!candidate.isActualSize && !main.isActualSize)
+        }
+
         // The mouse held on a fitted picture shows 100% at the point pressed, following the pointer, and fits again
         // when let go; a click zooms and stays, as always.
         @Test func theMouseHeldOnAFittedPictureShowsItAtActualSizeWhileHeld() async throws {
@@ -1422,6 +1515,49 @@ extension ExplorerWindowlessTests {
             #expect(viewer.pictures.main.imageView.fit != .none && viewer.pictures.faceRank == nil)
         }
 
+        // ⇧Z goes round the faces at the zoom the picture has, ⌥⇧Z the other way; a picture fitted takes the zoom last
+        // used for faces, at first 100%.
+        @Test func theFacesGoRoundAtTheZoomChosen() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 1600, height: 1200, color: .blue, to: harness.folder.appending("1.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let pictures = viewer.pictures
+            let image = pictures.main.imageView
+            #expect(await waitUntil { pictures.main.drawn != nil })
+            pictures.main.takeFaces([
+                PictureFace(box: CGRect(x: 0.1, y: 0.4, width: 0.1, height: 0.1)),
+                PictureFace(box: CGRect(x: 0.7, y: 0.4, width: 0.1, height: 0.1)),
+            ])
+            #expect(viewer.pictureCommandApplies(.viewerZoomToPreviousFace))
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 0 })
+            #expect(abs(image.scale - 1) < 0.001 && image.place.middle.x < 0.5)
+            #expect(viewer.zoom(to: 2))
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 1 })
+            #expect(abs(image.scale - 2) < 0.001 && image.place.middle.x > 0.5)
+            // After the last, the first again, still at 200%.
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 0 })
+            #expect(abs(image.scale - 2) < 0.001)
+            // Fitted (Z from 200% is 100%, and again fits), then ⇧Z: at the zoom last used for faces; ⌥⇧Z goes back
+            // round to the last.
+            try press("z", 6, in: tab)
+            try press("z", 6, in: tab)
+            #expect(image.fit != .none && pictures.faceRank == nil)
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 0 })
+            #expect(abs(image.scale - 2) < 0.001)
+            try press("Z", 6, [.shift, .option], in: tab)
+            #expect(await waitUntil { pictures.faceRank == 1 })
+            try press("Z", 6, [.shift, .option], in: tab)
+            #expect(await waitUntil { pictures.faceRank == 0 })
+        }
+
         // ⇧Z, then Z fitting the picture again: the walk starts over, and Compare begun after it opens both pictures
         // fitted, the candidate not sent to a face of the rank left from before.
         @Test func aPictureFittedAgainStartsTheFacesOver() async throws {
@@ -1463,6 +1599,30 @@ extension ExplorerWindowlessTests {
             let chosen = ["1.jpg", "2.jpg", "3.jpg"].map { real(harness, $0) }
             tab.activePane.content.select(paths: chosen)
             return (tab, chosen)
+        }
+
+        // In Survey, Z held over a picture zooms them all at that point of it, and they follow the pointer together
+        // until it is let go.
+        @Test func surveyZHeldFollowsThePointerTogether() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, _) = try await surveyed(harness)
+            tab.perform(.survey)
+            let viewer = try #require(tab.activePane.viewer)
+            let shown = viewer.pictures.surveyShown
+            #expect(await waitUntil { shown.allSatisfy { $0.drawn != nil } })
+            let window = try #require(tab.window)
+            window.layoutIfNeeded()
+            let third = shown[2].imageView
+            let (left, right) = (try onPicture(third, x: 0.2), try onPicture(third, x: 0.8))
+            try movePointer(to: left, over: viewer, in: window)
+            window.sendEvent(try zKey(.keyDown, at: 100, in: window))
+            #expect(shown.allSatisfy { $0.imageView.isActualSize })
+            let before = (third.place.middle.x, shown[1].imageView.place.middle.x)
+            try movePointer(to: right, over: viewer, in: window)
+            #expect(third.place.middle.x > before.0 + 0.05 && shown[1].imageView.place.middle.x > before.1 + 0.05)
+            tab.viewerKeyUp(try zKey(.keyUp, at: 100 + NSEvent.keyRepeatDelay + 0.2, in: window))
+            #expect(shown.allSatisfy { !$0.imageView.isActualSize })
         }
 
         // ⇧⌘Y shows the pictures selected together, the first active and the bar saying how many; → and ← move the

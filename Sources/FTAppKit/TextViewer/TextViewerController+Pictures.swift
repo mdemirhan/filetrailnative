@@ -63,6 +63,16 @@ extension TextViewerController {
         return true
     }
 
+    /// Z's key over a picture: zoomed at the pointer (`ViewerPictures.zoomAtPointer`); the picture that took it and how
+    /// it was sized before, nil when Z doesn't apply.
+    func pressPictureZoom() -> (
+        view: ViewerImageView, fit: ViewerImageView.Fit, place: (scale: CGFloat, middle: CGPoint)
+    )? {
+        guard pictureCommandApplies(.viewerZoom), let pressed = pictures.zoomAtPointer() else { return nil }
+        refreshChrome()
+        return pressed
+    }
+
     // MARK: Compare
 
     var isComparing: Bool { pictures.isComparing }

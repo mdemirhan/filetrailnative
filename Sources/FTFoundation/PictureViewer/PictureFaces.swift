@@ -1,4 +1,4 @@
-// The faces Zoom to Next Face goes to, in their order, and where each picture of Compare is placed on one
+// The faces Zoom to Next Face and Zoom to Previous Face go to, in their order, and where each picture of Compare is placed on one
 import Foundation
 
 /// A face found in a picture, as a share of the upright picture's width and height from its top left.
@@ -41,11 +41,19 @@ public enum PictureFaces {
         }
     }
 
-    /// The rank after `rank` among `count` faces: the first from none, none after the last (the picture fits again).
-    public static func next(after rank: Int?, count: Int) -> Int? {
+    /// The rank a step of `step` (1 the next, -1 the one before) goes to from `rank` among `count` faces, round from
+    /// the last to the first and back (the owner, 2026-12-04): from none, the first, or the last going back. None
+    /// without a face.
+    public static func step(from rank: Int?, by step: Int, count: Int) -> Int? {
         guard count > 0 else { return nil }
-        guard let rank else { return 0 }
-        return rank + 1 < count ? rank + 1 : nil
+        guard let rank, rank < count else { return step < 0 ? count - 1 : 0 }
+        return ((rank + step) % count + count) % count
+    }
+
+    /// The zoom a face is shown at: the picture's own, zoomed in already (`zoomed`, nil while it fits); else the zoom
+    /// last used for faces in this viewer (`remembered`), else 100%.
+    public static func scale(zoomed: CGFloat?, remembered: CGFloat?) -> CGFloat {
+        zoomed ?? remembered ?? 1
     }
 
     /// The middle of what shows, as a share of the picture as it shows turned by `rotation`, to center `face`.

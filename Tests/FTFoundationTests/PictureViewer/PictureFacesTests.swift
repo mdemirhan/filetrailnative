@@ -26,12 +26,25 @@ struct PictureFacesTests {
         #expect(PictureFaces.ordered([apart, small]) == [small, apart])
     }
 
-    // From none to the first, on to the last, then none: the picture fits again; no face, none at all.
-    @Test func theWalkEndsInFittingAgain() {
-        #expect(PictureFaces.next(after: nil, count: 3) == 0)
-        #expect(PictureFaces.next(after: 0, count: 3) == 1)
-        #expect(PictureFaces.next(after: 2, count: 3) == nil)
-        #expect(PictureFaces.next(after: nil, count: 0) == nil)
+    // From none to the first, or back to the last; on round from the last to the first and back; no face, none.
+    @Test func theWalkGoesRound() {
+        #expect(PictureFaces.step(from: nil, by: 1, count: 3) == 0)
+        #expect(PictureFaces.step(from: nil, by: -1, count: 3) == 2)
+        #expect(PictureFaces.step(from: 0, by: 1, count: 3) == 1)
+        #expect(PictureFaces.step(from: 2, by: 1, count: 3) == 0)
+        #expect(PictureFaces.step(from: 0, by: -1, count: 3) == 2)
+        #expect(PictureFaces.step(from: 1, by: -1, count: 3) == 0)
+        #expect(PictureFaces.step(from: 0, by: 1, count: 1) == 0)
+        // A rank past the faces found (a candidate with fewer) starts again.
+        #expect(PictureFaces.step(from: 4, by: 1, count: 3) == 0)
+        #expect(PictureFaces.step(from: nil, by: 1, count: 0) == nil)
+    }
+
+    // A face is shown at the zoom the picture has; fitted, at the one last used for faces, else 100%.
+    @Test func aFaceIsShownAtTheZoomChosen() {
+        #expect(PictureFaces.scale(zoomed: 0.5, remembered: 2) == 0.5)
+        #expect(PictureFaces.scale(zoomed: nil, remembered: 2) == 2)
+        #expect(PictureFaces.scale(zoomed: nil, remembered: nil) == 1)
     }
 
     // Centered on the eyes where they were found, else the face's middle; in the picture as it shows, turned.

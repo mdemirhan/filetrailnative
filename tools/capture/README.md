@@ -35,6 +35,10 @@ by a scratch scenario:
   drawn, watched every frame, and the rows gone; `wheelTree` (`{"step": "wheelTree", "by": 40}`) turns the wheel over
   it and says how far the rows moved; `pointerOffTree` takes the pointer off it and says how far the selected row
   moved as the tree tidied, at worst and frame by frame as drawn.
+- The viewer's Z has steps of its own: `viewerPointer` (`{"step": "viewerPointer", "picture": 1, "x": 0.3, "y": 0.5}`)
+  tells the active pane's viewer the pointer is over a picture (0 the select, 1 Compare's candidate, or Survey's in
+  order) at shares of it as it was last shown fitted, without moving the real pointer; `viewerZoomDown` and
+  `viewerZoomUp` (`"held": true` for past the key's repeat delay) press and let go of Z.
 - No before and after pictures for the owner, and no waiting for a look to be approved: look, say in the report what was
   checked and anything that seems off, and commit.
 - While trying, build and run; the full `scripts/ci.sh` is for once the behavior is right, before committing.

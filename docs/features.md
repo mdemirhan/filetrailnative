@@ -241,7 +241,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
   Search results have their own choice: folded, each picture found takes its sidecars, found by the search's walk though it didn't match them.
 - **Ratings from Lightroom, Capture One, Bridge and others**: the stars and rejections written in a photo's XMP (its sidecar or its own) show at each picture's bottom left in Preview Grid and Rows, in the viewer's bar, Compare's captions and the info over a picture; labels, keywords, title, caption, creator and copyright are in the Info panel's Rating & Keywords. They are read, never written.
 - **Survey (`⇧⌘Y`, View ▸ Survey)**: two to six selected pictures side by side, laid out so the smallest is as large as it can be; the arrows choose the active one, `⌫` takes it out (the rest slide to fill the room), `Z` zooms them all together, Return shows the active one alone, and the tag keys and `⌘⌫` act on it.
-- **Zoom to Next Face (`⇧Z`)**: 100% on the eyes of each face in turn, found on the Mac by Vision; in Compare both pictures go to their own face of the same rank.
+- **Zoom to Next Face (`⇧Z`) and Previous Face (`⌥⇧Z`)**: the eyes of each face in turn, round and round, at the zoom the picture has (100% at first, then the zoom last used for faces), found on the Mac by Vision; in Compare both pictures go to their own face of the same rank.
 - **Focus Peaking (`⌃P`)**: the edges in focus marked in green over the picture, at any zoom.
 - **One picture moved alone**: an ⌥-drag in Compare or Survey moves one picture on its own, the difference kept as they move together; `⌥Z` links them again.
 - **Other apps' sidecars**: RawTherapee's rank and label, the app a Photos, DxO, ON1, Capture One or Camera Raw file says edited a picture, and a drone movie's place from its flight log.
@@ -301,7 +301,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
   press `J` to switch between them, or choose *Embedded, then RAW*, *Embedded only*, or *RAW only* in Settings.
   RAWs from cameras macOS does not yet decode still display their embedded JPEG.
 - **Single-key photography tools** (all customizable in Settings → Shortcuts → Viewer):
-  - `Z`: toggle 100% zoom and fit (or click a point to zoom there and drag to pan); hold `Z`, or hold the mouse on the photo, for a quick look at 100% that springs back when let go.
+  - `Z`: toggle 100% zoom and fit at the point under the pointer (or click a point to zoom there and drag to pan); hold `Z`, or hold the mouse on the photo, for a loupe at 100% that follows the pointer and springs back when let go.
   - **Navigator**: when zoomed past the pane, a top-left overview shows the full frame with the visible region outlined — drag the box or click anywhere in it to jump (can be hidden from the `⋯` menu).
   - `H`: RGB histogram with shadow and highlight clipping percentages.
   - `E`: exposure warnings highlighting blown highlights in red and blocked shadows in blue.

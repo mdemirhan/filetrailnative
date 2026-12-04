@@ -231,6 +231,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerZoom50
     case viewerZoom200
     case viewerZoomToFace
+    case viewerZoomToPreviousFace
     case viewerRawPreview
     case viewerHistogram
     case viewerExposureWarnings
@@ -841,6 +842,10 @@ extension ShortcutCommands {
         // ⇧ beside Z, as ⇧S is beside S: no other app's key for it to follow.
         ShortcutCommandDefinition(
             id: .viewerZoomToFace, label: "Zoom to Next Face", group: .viewer, defaults: ["Shift+Z"]),
+        // ⌥ for the other way, as ⌥⇥ goes back where ⇥ goes on in many apps; no command has ⌥⇧Z.
+        ShortcutCommandDefinition(
+            id: .viewerZoomToPreviousFace, label: "Zoom to Previous Face", group: .viewer,
+            defaults: ["Option+Shift+Z"]),
         ShortcutCommandDefinition(
             id: .viewerRawPreview, label: "Embedded Preview or RAW", group: .viewer, defaults: ["J"]),
         ShortcutCommandDefinition(id: .viewerHistogram, label: "Histogram", group: .viewer, defaults: ["H"]),
