@@ -1,0 +1,87 @@
+{
+  "name": "backgrounds",
+  "description": "Preview Rows on the window's background, a neutral grey and black",
+  "setup": [
+    "hideRaw"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1100,
+      "height": 660
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "viewMode": "icons",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false,
+        "previewPointSizes": {
+          "grid": 180,
+          "rows": 180
+        }
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "viewAsPreviewRows"
+    },
+    {
+      "step": "wait",
+      "ms": 2000
+    },
+    {
+      "step": "command",
+      "id": "pictureBackgroundWindow"
+    },
+    {
+      "step": "wait",
+      "ms": 1200
+    },
+    {
+      "step": "windowShot",
+      "name": "background-window"
+    },
+    {
+      "step": "command",
+      "id": "pictureBackgroundNeutralGrey"
+    },
+    {
+      "step": "wait",
+      "ms": 1200
+    },
+    {
+      "step": "windowShot",
+      "name": "background-grey"
+    },
+    {
+      "step": "command",
+      "id": "pictureBackgroundBlack"
+    },
+    {
+      "step": "wait",
+      "ms": 1200
+    },
+    {
+      "step": "windowShot",
+      "name": "background-black"
+    }
+  ]
+}

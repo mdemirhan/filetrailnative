@@ -329,3 +329,61 @@ figcaption, .switcher-caption { font-size: 14.5px; color: var(--text-2); margin:
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* A picture not taken yet, in a local preview only */
+
+.missing-shot {
+  display: grid; place-items: center; aspect-ratio: 16 / 10; width: 100%;
+  border: 2px dashed var(--border); border-radius: 14px; background: var(--bg-soft);
+  color: var(--text-2); font: 500 14px/1.4 ui-monospace, "SF Mono", Menlo, monospace; padding: 16px; text-align: center;
+}
+
+/* Before and after: a divider dragged across shows the second picture over the first */
+
+.beforeafter-frame { position: relative; display: grid; margin-top: 40px; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+.beforeafter-before, .beforeafter-after { grid-area: 1 / 1; position: relative; }
+.beforeafter-before img, .beforeafter-after img { display: block; width: 100%; }
+.beforeafter-after { clip-path: inset(0 0 0 var(--position)); }
+.beforeafter-label {
+  position: absolute; top: -36px; padding: 4px 12px; border-radius: 980px; font-size: 13px; font-weight: 600;
+  background: var(--bg-soft); border: 1px solid var(--border); color: var(--text); pointer-events: none;
+}
+.beforeafter-label.left { left: 0; }
+.beforeafter-label.right { right: 0; }
+.beforeafter-divider {
+  position: absolute; top: 0; bottom: 0; left: var(--position); width: 2px; margin-left: -1px;
+  background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); pointer-events: none;
+}
+.beforeafter-divider span {
+  position: absolute; top: 50%; left: 50%; width: 36px; height: 36px; transform: translate(-50%, -50%);
+  border-radius: 50%; background: #fff; box-shadow: 0 2px 10px rgb(0 0 0 / 0.35);
+}
+.beforeafter-divider span::before {
+  content: "‹ ›"; position: absolute; inset: 0; display: grid; place-items: center;
+  color: #1f2328; font: 700 15px/1 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: 2px;
+}
+.beforeafter input[type="range"] {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize;
+}
+.beforeafter-frame:has(input:focus-visible) .beforeafter-divider span {
+  outline: 3px solid var(--accent-bright); outline-offset: 2px;
+}
+
+/* Clips: pictures played in turn */
+
+.clip-frames { display: grid; }
+.clip-frame { grid-area: 1 / 1; opacity: 0; transition: opacity 0.35s ease; }
+.clip-frame.current { opacity: 1; }
+.clip-frame img { display: block; width: 100%; }
+.clip-controls { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; }
+.clip-play {
+  width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-raised);
+  color: var(--text); font-size: 13px; cursor: pointer; box-shadow: var(--shadow);
+}
+.clip-dots { display: flex; gap: 6px; }
+.clip-dot {
+  width: 22px; height: 6px; border-radius: 3px; border: 0; padding: 0; background: var(--border); cursor: pointer;
+  transition: background 0.2s, width 0.2s;
+}
+.clip-dot[aria-current="step"] { background: var(--accent-bright); width: 34px; }
+.clip-caption { min-height: 1.5em; }

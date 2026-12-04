@@ -1,18 +1,33 @@
 #!/bin/bash
 # Takes the README's screenshots of a real window with its shadow, showing the Lighthouse demo project in
 # /Users/Shared and a home folder called "demo". Nothing of the real home folder or settings shows.
-# Usage: scripts/readme-screenshots.sh [scene...]   (no scene: all of tools/capture/readme/*.json)
+# Usage: scripts/readme-screenshots.sh [--guide] [scene...]   (no scene: all of the folder's scenes)
+#   the README's: tools/capture/readme/*.json, into docs/screenshots (committed)
+#   --guide: the guide on the web's own, tools/capture/help/*.json, into build/help-shots, which isn't committed: only
+#   the site published to gh-pages holds them (scripts/help-site.sh), so main's history stays small
 # The app needs Screen Recording once: macOS asks, or allow "File Trail" in Privacy & Security. A scene with a sheet or a
 # popover takes the screen as well, and macOS may ask again over the window: answer Allow and the picture is taken
 # again; a window still over it after two minutes fails the scene. Leave the Mac alone otherwise while it runs (about 2
 # minutes): the windows have to stay in front. A disk other than the startup disk shows in the
 # sidebar, so eject those first.
-# A new picture is a new scene: tools/capture/readme/<name>.json ends in a windowShot (or marqueeShot) called <name>,
-# and lands in docs/screenshots/<name>.png. When the UI changes, run this again and every picture is taken again; a
+# A README picture is a new scene: tools/capture/readme/<name>.json ends in a windowShot (or marqueeShot) called <name>,
+# and lands in docs/screenshots/<name>.png. A scene of the guide's may take several pictures, each windowShot by its
+# own name, so that pictures to compare are of one window. A scene's "setup" list asks for what the project needs
+# beyond the fixture: hideRaw (the empty raw/ folder out of photos), sidecars (XMP sidecars and tags on five photos),
+# gather (two shoots and a Keepers folder to gather into), portfolio (a Portfolio folder of six photos, as two-panes has). When the UI changes, run this again and every picture is
+# taken again; a
 # scene whose step no longer works fails by name. At the end it names any picture README.md, docs/features.md or the
 # guide on the web (site/pages) shows that no scene makes, and any picture in docs/screenshots that none of them shows.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+scenes_dir=tools/capture/readme
+dest=docs/screenshots
+if [ "${1:-}" = --guide ]; then
+    scenes_dir=tools/capture/help
+    dest=build/help-shots
+    shift
+fi
 
 project=/Users/Shared/Lighthouse
 cache="${FILETRAIL_DEV_CACHE:-$HOME/Library/Caches/filetrail-dev}"
@@ -81,15 +96,22 @@ PY
 
 scenes=("$@")
 if [ ${#scenes[@]} -eq 0 ]; then
-    for file in tools/capture/readme/*.json; do
+    for file in "$scenes_dir"/*.json; do
         name="$(basename "$file" .json)"
         [ "$name" = visited-folders ] || scenes+=("$name")
     done
 fi
 
-mkdir -p "$out" docs/screenshots
+# The pictures a scene takes: the names of its windowShot and marqueeShot steps. Its setup: the words of its "setup".
+shots_of() { python3 -c 'import json, sys; print(" ".join(s["name"] for s in json.load(open(sys.argv[1]))["steps"] if s["step"] in ("windowShot", "marqueeShot")))' "$1"; }
+setup_of() { python3 -c 'import json, sys; print(" ".join(json.load(open(sys.argv[1])).get("setup", [])))' "$1"; }
+
+mkdir -p "$out" "$dest"
 status=0
 for scene in "${scenes[@]}"; do
+    file="$scenes_dir/$scene.json"
+    setup=" $(setup_of "$file") "
+    has() { [[ "$setup" == *" $1 "* ]]; }
     home="$home_root/demo"
     rm -rf "$home_root" "$out/$scene"
     mkdir -p "$out/$scene" "$home/Desktop" "$home/Documents" "$home/Downloads"
@@ -121,7 +143,7 @@ if scene in ("markdown-pane", "folder-view", "two-panes"):
 json.dump({"preferences": prefs}, open(target.replace("visited-folders", "app-state"), "w"))
 PY
     # The two-panes scene copies three photos into a folder that holds six already. Only that scene has the folder.
-    if [ "$scene" = two-panes ]; then
+    if [ "$scene" = two-panes ] || has portfolio; then
         touch -r "$project" "$out/project-time"
         mkdir "$project/Portfolio"
         for name in "Desert dusk" "Douro valley" "Fjord morning" "Fuji at dawn" "Lake Wanaka" "Milford Sound"; do
@@ -137,12 +159,12 @@ PY
         done
     fi
     # Photo preview scenes hide the empty raw/ subfolder so the grid starts cleanly with photos.
-    if [ "$scene" = preview-grid ] || [ "$scene" = previews ] || [ "$scene" = dark-mode ]; then
+    if [ "$scene" = preview-grid ] || [ "$scene" = previews ] || [ "$scene" = dark-mode ] || has hideRaw; then
         touch -r "$project/photos" "$out/photos-time"
         mv "$project/photos/raw" "$out/raw-stash"
     fi
     # The preview-grid scene shows folded XMP sidecar badges and Finder tag dots on several photos.
-    if [ "$scene" = preview-grid ]; then
+    if [ "$scene" = preview-grid ] || has sidecars; then
         for name in "Alpine lake" "Arrabida coast" "Cape Point" "Coast road" "Desert dusk"; do
             printf '<x:xmpmeta xmlns:x="adobe:ns:meta/"/>\n' > "$project/photos/$name.xmp"
             touch -r "$project/photos/$name.jpg" "$project/photos/$name.xmp"
@@ -150,17 +172,28 @@ PY
         build/readme-photos --tag Green "$project/photos/Cape Point.jpg" "$project/photos/Desert dusk.jpg" "$project/photos/Milford Sound.jpg"
         build/readme-photos --tag Yellow "$project/photos/Alpine lake.jpg" "$project/photos/Coast road.jpg"
     fi
+    # The gather clip collects photos from two shoots into Keepers. Only that scene has these folders.
+    if has gather; then
+        touch -r "$project" "$out/project-time"
+        mkdir -p "$project/Shoots/Monday" "$project/Shoots/Tuesday" "$project/Keepers"
+        for name in "Alpine lake" "Biwa shore" "Cape Point" "Coast road"; do
+            cp -p "$project/photos/$name.jpg" "$project/Shoots/Monday/"
+        done
+        for name in "Fjord morning" "Fuji at dawn" "Lake Wanaka" "Milford Sound"; do
+            cp -p "$project/photos/$name.jpg" "$project/Shoots/Tuesday/"
+        done
+    fi
     # By `open`, so that macOS asks about Screen Recording for this app, not for whatever started the script.
     # Launch Services can refuse while the scene before is still going away.
     # Dates and numbers follow the region; the pictures show US English's formats whatever this Mac is set to.
     for attempt in 1 2 3 4 5; do
         open -W -n --env "CFFIXED_USER_HOME=$home" --env "FILETRAIL_NOW=2026-10-13T14:46:00" \
             --stdout "$PWD/$out/$scene/app.log" --stderr "$PWD/$out/$scene/app.log" "$app" --args \
-            --automation "$PWD/tools/capture/readme/$scene.json" --out "$PWD/$out/$scene" \
+            --automation "$PWD/$file" --out "$PWD/$out/$scene" \
             --elements "$PWD/tools/capture/elements.json" --user-data-dir "$data" -AppleLocale en_US && break
         sleep 2
     done
-    if [ "$scene" = two-panes ]; then
+    if [ "$scene" = two-panes ] || has portfolio; then
         rm -rf "$project/Portfolio"
         touch -r "$out/project-time" "$project"
     fi
@@ -168,41 +201,57 @@ PY
         rm -rf "$project/photos/Coastline"
         touch -r "$out/photos-time" "$project/photos"
     fi
-    if [ "$scene" = preview-grid ]; then
+    if has gather; then
+        rm -rf "$project/Shoots" "$project/Keepers"
+        touch -r "$out/project-time" "$project"
+    fi
+    if [ "$scene" = preview-grid ] || has sidecars; then
         for name in "Alpine lake" "Arrabida coast" "Cape Point" "Coast road" "Desert dusk"; do
             rm -f "$project/photos/$name.xmp"
         done
         build/readme-photos --clear-tags "$project/photos/Cape Point.jpg" "$project/photos/Desert dusk.jpg" \
             "$project/photos/Milford Sound.jpg" "$project/photos/Alpine lake.jpg" "$project/photos/Coast road.jpg"
     fi
-    if [ "$scene" = preview-grid ] || [ "$scene" = previews ] || [ "$scene" = dark-mode ]; then
+    if [ "$scene" = preview-grid ] || [ "$scene" = previews ] || [ "$scene" = dark-mode ] || has hideRaw; then
         mv "$out/raw-stash" "$project/photos/raw"
         touch -r "$out/photos-time" "$project/photos"
     fi
     # A step the app couldn't do as asked (unsupported) leaves a picture that isn't the scene: that fails too.
-    if [ -f "$out/$scene/$scene.png" ] && ! grep -qE '"status" *: *"(failed|timeout|unsupported)"' "$out/$scene/report.json"; then
-        cp "$out/$scene/$scene.png" "docs/screenshots/$scene.png"
-        echo "PASS $scene"
+    shots="$(shots_of "$file")"
+    missing=""
+    for shot in $shots; do [ -f "$out/$scene/$shot.png" ] || missing="$missing $shot"; done
+    if [ -n "$shots" ] && [ -z "$missing" ] && ! grep -qE '"status" *: *"(failed|timeout|unsupported)"' "$out/$scene/report.json"; then
+        for shot in $shots; do cp "$out/$scene/$shot.png" "$dest/$shot.png"; done
+        echo "PASS $scene ($shots)"
     else
-        echo "FAIL $scene: see $out/$scene"
+        echo "FAIL $scene: see $out/$scene${missing:+ (not taken:$missing)}"
         status=1
     fi
 done
 
+# Every picture some scene makes, of either folder.
+made="$(for f in tools/capture/readme/*.json tools/capture/help/*.json; do
+    if [ -f "$f" ] && [ "$(basename "$f")" != visited-folders.json ]; then shots_of "$f"; fi
+done | tr ' ' '\n' | sort -u)"
+
 # What the pages show against what the scenes make: the README, features.md, and the guide on the web (site/pages,
 # whose <shot> and <tour> elements name a picture, and whose cards show its WebP).
-shown="$(
+readme_shown="$(grep -ohE 'screenshots/[a-z0-9-]+\.png' README.md docs/features.md | sed 's|.*/||; s|\.png$||' | sort -u)"
+guide_shown="$(
     {
-        grep -ohE 'screenshots/[a-z0-9-]+\.png' README.md docs/features.md | sed 's|.*/||; s|\.png$||'
         grep -ohE '<(shot|tour) [^>]*name="[a-z0-9-]+"' site/pages/*.html | sed -E 's/.*name="([a-z0-9-]+)"/\1/'
         grep -ohE 'img/[a-z0-9-]+\.webp' site/pages/*.html | sed 's|img/||; s|\.webp$||'
     } | sort -u
 )"
+shown="$(printf '%s\n%s\n' "$readme_shown" "$guide_shown" | sort -u)"
 for name in $shown; do
-    if [ ! -f "tools/capture/readme/$name.json" ] || [ ! -f "docs/screenshots/$name.png" ]; then
+    if ! echo "$made" | grep -qx "$name"; then
         echo "FAIL $name is shown in README.md, docs/features.md or the guide, and no scene makes it"
         status=1
     fi
+done
+for name in $readme_shown; do
+    [ -f "docs/screenshots/$name.png" ] || { echo "FAIL docs/screenshots/$name.png is shown in README.md or docs/features.md, and isn't there"; status=1; }
 done
 for file in docs/screenshots/*.png; do
     name="$(basename "$file" .png)"

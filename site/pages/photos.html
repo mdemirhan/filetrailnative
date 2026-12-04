@@ -1,0 +1,71 @@
+<!--
+title: Viewing and culling photos
+description: Look at photos and RAW files at full speed, check focus and exposure with one key, compare shots side by side, and sort a shoot with tag keys.
+nav: 6
+navTitle: Photos
+-->
+<h2>Open a photo</h2>
+<p>Select a photo and press <kbd>Space</kbd>. It opens right in the pane, on the background its preview view uses. <kbd>→</kbd> and <kbd>←</kbd> step through the folder, the files on either side already loading, and <kbd>Esc</kbd> goes back to the list with that photo selected.</p>
+<ul>
+  <li><strong>RAW files show at once.</strong> A camera RAW first shows the JPEG the camera put inside it, then the full RAW as soon as it's ready. <kbd>J</kbd> switches between the two.</li>
+  <li><strong>The filmstrip</strong> along the bottom jumps to any shot. <kbd>F</kbd> shows or hides it.</li>
+  <li><strong>Select a few, see only those.</strong> Select some photos and press <kbd>Space</kbd> to step through just that selection.</li>
+</ul>
+
+<h2>Check a shot with one key</h2>
+<p>Each tool is a single key, and stays on as you step from photo to photo. Click the tabs to see what each one adds.</p>
+<switcher label="Viewer tools">
+  <shot name="viewer-plain" tab="The photo" alt="A photo in the viewer on black, with the filmstrip under it" caption="The photo, on black, with the filmstrip under it."></shot>
+  <shot name="viewer-histogram" tab="Histogram H" alt="The same photo with its RGB histogram at the top right" caption="H: the RGB histogram, with how much of the picture is clipped in the shadows and the highlights."></shot>
+  <shot name="viewer-exposure" tab="Exposure E" alt="The same photo with blown highlights marked in red and blocked shadows in blue" caption="E: blown highlights in red, blocked shadows in blue."></shot>
+  <shot name="viewer-info" tab="Info I" alt="The same photo with its file name, camera, lens and exposure over it" caption="I: the name, camera, lens, focal length, exposure, time taken and tags over the picture."></shot>
+</switcher>
+<table>
+  <thead><tr><th>Key</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><kbd>Z</kbd></td><td>Zoom in, to the zoom you last chose (100% at first), and back to fit</td></tr>
+    <tr><td><kbd>⌃Z</kbd></td><td>Zoom to 100%, and back to fit</td></tr>
+    <tr><td><kbd>⇧Z</kbd></td><td>Zoom to the next face's eyes; <kbd>⌥⇧Z</kbd> the one before</td></tr>
+    <tr><td><kbd>H</kbd></td><td>Histogram</td></tr>
+    <tr><td><kbd>E</kbd></td><td>Exposure warnings</td></tr>
+    <tr><td><kbd>⌃P</kbd></td><td>Focus peaking: the edges in focus marked in green</td></tr>
+    <tr><td><kbd>I</kbd></td><td>Info over the picture</td></tr>
+    <tr><td><kbd>R</kbd> <kbd>⇧R</kbd></td><td>Turn right or left, on screen only: the file isn't changed</td></tr>
+    <tr><td><kbd>J</kbd></td><td>The JPEG inside a RAW, or the RAW itself</td></tr>
+  </tbody>
+</table>
+<p>Click a point to zoom right there, and drag to move around. Hold the mouse down on a photo for a loupe that follows the pointer and springs back when you let go. Zoomed in, a small overview at the top left shows where you are: drag its box to move.</p>
+<aside class="tip"><p><strong>Every one of these keys can be changed</strong> in Settings → Shortcuts → Viewer. The viewer's Picture menu lists them all, and a right-click on its bar chooses which buttons it shows.</p></aside>
+
+<h2>Compare two shots</h2>
+<p>Press <kbd>C</kbd> in the viewer. The photo you were on stays on the left as the <em>select</em>, and the next one comes in on the right as the <em>candidate</em>. Zoom, pan and turn move both together, so the same detail is side by side.</p>
+<shot name="picture-compare" alt="Two consecutive shots of a lighthouse side by side, the select on the left and the candidate on the right, with the filmstrip under them" caption="Two frames of a burst. → and ← change the candidate; the select stays put."></shot>
+<table class="wrap">
+  <thead><tr><th>Key</th><th>In Compare</th></tr></thead>
+  <tbody>
+    <tr><td><kbd>→</kbd> <kbd>←</kbd></td><td>The next or previous candidate</td></tr>
+    <tr><td><kbd>S</kbd></td><td>The candidate is better: it becomes the select, and the next shot comes in</td></tr>
+    <tr><td><kbd>⇧S</kbd></td><td>Swap the two</td></tr>
+    <tr><td><kbd>⌥</kbd>-drag</td><td>Move one picture on its own; <kbd>L</kbd> links them again</td></tr>
+  </tbody>
+</table>
+<p>So a whole burst is narrowed to its best frame in one pass: keep pressing <kbd>S</kbd> on the better one. From the list, <kbd>⌃⌘Y</kbd> opens the selected photos in Compare.</p>
+
+<h2>Survey several at once</h2>
+<p>Select two to six photos and press <kbd>⇧⌘Y</kbd>. They're laid out side by side, as large as they can be.</p>
+<shot name="survey" alt="Three photos side by side in Survey on black" caption="Three shots in Survey. The arrows choose the active one."></shot>
+<ul>
+  <li><kbd>⌫</kbd> takes the active photo out of Survey, and the rest grow to fill the room.</li>
+  <li><kbd>Z</kbd> zooms them all together, and <kbd>Return</kbd> shows the active one alone.</li>
+  <li>From the viewer, <kbd>⇧→</kbd> brings the next photo in beside the one shown, and <kbd>⇧←</kbd> the one before.</li>
+</ul>
+
+<h2 id="culling">Sort a shoot with tag keys</h2>
+<p>File Trail marks picks with Finder tags, so they show in Finder, in Spotlight and in any app that reads tags.</p>
+<ol class="steps">
+  <li><strong>Choose your keys</strong> <kbd>⌥1</kbd> to <kbd>⌥5</kbd> put Red, Orange, Yellow, Green and Blue on the selection, and <kbd>⌥0</kbd> removes all tags. In Settings → Shortcuts → Tags, change the tags, and give each one a plain letter that works in the viewer only, such as <kbd>P</kbd> for a pick.</li>
+  <li><strong>Turn on Show Next File After a Tag Key</strong> in the viewer's ⋯ menu. Each tag key then moves on to the next photo by itself.</li>
+  <li><strong>Go through the shoot</strong> Open the first photo with <kbd>Space</kbd> and press one key per photo. <kbd>⌘⌫</kbd> moves a reject to the Trash and shows the next one.</li>
+  <li><strong>See what's left</strong> Back in the folder, open the Filter Bar with <kbd>⇧⌘F</kbd> and choose the tag, to show only the picks.</li>
+</ol>
+<p>A tag key only ever adds its tag; it never takes one away. Every press is one step that <kbd>⌘Z</kbd> undoes. Stars and rejections from Lightroom and other apps show on the pictures, and the Filter Bar's Rating menu narrows by them too: File Trail reads them, and never writes them.</p>

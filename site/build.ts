@@ -1,11 +1,16 @@
 // Builds File Trail's help site from site/pages into build/site (or the folder given): each page wrapped in
-// site/template.html, its screenshots taken from docs/screenshots and made into WebP for the web, its links checked.
-// Usage: bun site/build.ts [out-folder]
-// A page is HTML with a header comment of `key: value` lines (title, description, nav, navTitle, layout). Three
+// site/template.html, its screenshots taken from docs/screenshots (the README's, committed) or build/help-shots (the
+// guide's own, which only the published site keeps) and made into WebP for the web, its links checked.
+// Usage: bun site/build.ts [--allow-missing] [out-folder]
+// --allow-missing, for looking at it locally only: a picture not taken yet shows as a box naming it instead of failing.
+// A page is HTML with a header comment of `key: value` lines (title, description, nav, navTitle, layout). These
 // elements of the site's own are expanded here, so pages stay short and every picture is checked:
 //   <shot name="filter" alt="…" caption="…"></shot>            a screenshot, opened larger on a click
 //   <switcher label="…"><shot … tab="Go To"></shot>…</switcher>  screenshots behind tabs, one shown at a time
 //   <tour name="two-panes" alt="…"><spot x="12" y="46" title="…">…</spot>…</tour>  numbered places on a screenshot
+//   <beforeafter label="…"><shot … tab="Off"></shot><shot … tab="On"></shot></beforeafter>  two pictures, a divider
+//                                                                       dragged across shows one over the other
+//   <clip label="…"><shot … caption="…"></shot>…</clip>               pictures played in turn, like a short movie
 // It fails, naming each, on a screenshot no scene makes, a link to a page that isn't there, or an anchor no page has.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -13,8 +18,11 @@ import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
 const siteDir = join(root, "site");
-const out = resolve(process.argv[2] ?? join(root, "build/site"));
-const shotsDir = join(root, "docs/screenshots");
+const args = process.argv.slice(2);
+const allowMissing = args.includes("--allow-missing");
+const out = resolve(args.find((arg) => !arg.startsWith("--")) ?? join(root, "build/site"));
+/// Where a screenshot is looked for: the README's first, then the guide's own.
+const shotsDirs = [join(root, "docs/screenshots"), join(root, "build/help-shots")];
 const cacheDir = join(root, "build/site-cache");
 /// Where the site is published; the pages' share previews name it in full.
 const siteURL = "https://mdemirhan.github.io/filetrailnative/";
@@ -34,7 +42,9 @@ type Page = {
 };
 
 const problems: string[] = [];
-const usedShots = new Set<string>();
+/// Each screenshot a page shows, by name, and the PNG it is made from.
+const usedShots = new Map<string, string>();
+const missingShots = new Set<string>();
 
 function escapeHTML(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -63,12 +73,16 @@ function pngSize(path: string): { width: number; height: number } {
 
 /// The screenshot as the page shows it: its WebP's path and its size in points (the PNGs are taken at 2x).
 function shotImage(name: string, page: string): { src: string; width: number; height: number } | undefined {
-  const png = join(shotsDir, `${name}.png`);
-  if (!existsSync(png)) {
-    problems.push(`${page}: no screenshot docs/screenshots/${name}.png`);
+  const png = shotsDirs.map((dir) => join(dir, `${name}.png`)).find(existsSync);
+  if (!png) {
+    if (allowMissing) missingShots.add(name);
+    else
+      problems.push(
+        `${page}: no screenshot ${name}.png in docs/screenshots or build/help-shots (scripts/readme-screenshots.sh --guide takes the guide's)`,
+      );
     return undefined;
   }
-  usedShots.add(name);
+  usedShots.set(name, png);
   const size = pngSize(png);
   const scale = Math.min(1, maxShotWidth / size.width);
   return {
@@ -84,7 +98,10 @@ function imageTag(name: string | undefined, alt: string, page: string, extra = "
     return "";
   }
   const image = shotImage(name, page);
-  if (!image) return "";
+  if (!image)
+    return missingShots.has(name)
+      ? `<span class="missing-shot" role="img" aria-label="${escapeHTML(alt)}">${name}.png isn't taken yet</span>`
+      : "";
   return `<img src="${image.src}" alt="${escapeHTML(alt)}" width="${image.width}" height="${image.height}" loading="lazy" decoding="async"${extra}>`;
 }
 
@@ -132,6 +149,39 @@ function expandTour(attrs: Record<string, string>, inner: string, page: string):
     )
     .join("");
   return `<figure class="tour"><div class="tour-picture">${imageTag(attrs.name, attrs.alt ?? "", page)}${pins}</div><ol class="tour-legend">${legend}</ol></figure>`;
+}
+
+function shotsIn(inner: string): Record<string, string>[] {
+  return [...inner.matchAll(/<shot\b((?:[^>"]|"[^"]*")*)><\/shot>/g)].map((match) => attributes(match[1]));
+}
+
+function expandBeforeAfter(attrs: Record<string, string>, inner: string, page: string): string {
+  const shots = shotsIn(inner);
+  if (shots.length !== 2) problems.push(`${page}: a beforeafter needs two shots`);
+  const [before, after] = shots;
+  const label = escapeHTML(attrs.label ?? "Compare");
+  const caption = attrs.caption ? `<figcaption>${attrs.caption}</figcaption>` : "";
+  return `<figure class="beforeafter" style="--position: 50%"><div class="beforeafter-frame"><div class="beforeafter-before">${imageTag(before?.name, before?.alt ?? "", page)}</div><div class="beforeafter-after">${imageTag(after?.name, after?.alt ?? "", page)}</div><span class="beforeafter-label left">${before?.tab ?? "Before"}</span><span class="beforeafter-label right">${after?.tab ?? "After"}</span><div class="beforeafter-divider" aria-hidden="true"><span></span></div><input type="range" min="0" max="100" value="50" aria-label="${label}: drag to compare ${escapeHTML(before?.tab ?? "before")} and ${escapeHTML(after?.tab ?? "after")}"></div>${caption}</figure>`;
+}
+
+let clipCount = 0;
+function expandClip(attrs: Record<string, string>, inner: string, page: string): string {
+  const id = `clip-${++clipCount}`;
+  const shots = shotsIn(inner);
+  if (shots.length < 2) problems.push(`${page}: a clip needs two shots or more`);
+  const frames = shots
+    .map(
+      (shot, index) =>
+        `<div class="clip-frame${index === 0 ? " current" : ""}" data-caption="${escapeHTML(shot.caption ?? "")}">${imageTag(shot.name, shot.alt ?? "", page)}</div>`,
+    )
+    .join("");
+  const dots = shots
+    .map(
+      (_shot, index) =>
+        `<button type="button" class="clip-dot" aria-label="Step ${index + 1} of ${shots.length}"${index === 0 ? ' aria-current="step"' : ""}></button>`,
+    )
+    .join("");
+  return `<figure class="clip" id="${id}" aria-label="${escapeHTML(attrs.label ?? "Steps")}"><div class="clip-frames">${frames}</div><div class="clip-controls"><button type="button" class="clip-play" aria-label="Play">▶</button><div class="clip-dots">${dots}</div></div><figcaption class="clip-caption" aria-live="polite">${shots[0]?.caption ?? ""}</figcaption></figure>`;
 }
 
 function readPage(file: string): Page {
@@ -190,12 +240,18 @@ const built: { page: Page; html: string }[] = [];
 
 for (const page of pages) {
   let body = page.body
+    .replace(/<beforeafter\b((?:[^>"]|"[^"]*")*)>([\s\S]*?)<\/beforeafter>/g, (_all, attrs, inner) =>
+      expandBeforeAfter(attributes(attrs), inner, page.file),
+    )
+    .replace(/<clip\b((?:[^>"]|"[^"]*")*)>([\s\S]*?)<\/clip>/g, (_all, attrs, inner) =>
+      expandClip(attributes(attrs), inner, page.file),
+    )
     .replace(/<switcher\b((?:[^>"]|"[^"]*")*)>([\s\S]*?)<\/switcher>/g, (_all, attrs, inner) =>
       expandSwitcher(attributes(attrs), inner, page.file),
     )
     .replace(/<tour\b((?:[^>"]|"[^"]*")*)>([\s\S]*?)<\/tour>/g, (_all, attrs, inner) => expandTour(attributes(attrs), inner, page.file))
     .replace(/<shot\b((?:[^>"]|"[^"]*")*)><\/shot>/g, (_all, attrs) => expandShot(attributes(attrs), page.file));
-  for (const left of body.matchAll(/<(shot|spot|switcher|tour)\b/g))
+  for (const left of body.matchAll(/<(shot|spot|switcher|tour|beforeafter|clip)\b/g))
     problems.push(`${page.file}: a <${left[1]}> that wasn't expanded (an attribute not in double quotes?)`);
   // A screenshot a page shows by its WebP's path, outside the site's own elements (the home page's cards).
   for (const match of body.matchAll(/\bsrc="img\/([\w-]+)\.webp"/g)) shotImage(match[1], page.file);
@@ -265,8 +321,7 @@ for (const name of readdirSync(join(siteDir, "assets"))) copyFileSync(join(siteD
 copyFileSync(join(root, "Resources/AppIcon.svg"), join(out, "icon.svg"));
 writeFileSync(join(out, ".nojekyll"), "");
 mkdirSync(join(cacheDir, "img"), { recursive: true });
-for (const name of usedShots) {
-  const png = join(shotsDir, `${name}.png`);
+for (const [name, png] of usedShots) {
   const webp = join(cacheDir, "img", `${name}.webp`);
   if (!existsSync(webp) || statSync(webp).mtimeMs < statSync(png).mtimeMs) {
     const { width } = pngSize(png);
@@ -281,3 +336,7 @@ for (const name of usedShots) {
 }
 
 console.log(`Built ${built.length} pages and ${usedShots.size} screenshots into ${out}`);
+if (missingShots.size)
+  console.log(
+    `Not taken yet, shown as boxes (scripts/readme-screenshots.sh --guide takes them): ${[...missingShots].sort().join(", ")}`,
+  );

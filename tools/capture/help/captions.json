@@ -1,0 +1,103 @@
+{
+  "name": "captions",
+  "description": "Preview Grid with no captions, the name, the details, and the details on top",
+  "setup": [
+    "hideRaw"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1100,
+      "height": 660
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "viewMode": "icons",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false,
+        "previewPointSizes": {
+          "grid": 180,
+          "rows": 180
+        }
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "viewAsPreviewGrid"
+    },
+    {
+      "step": "wait",
+      "ms": 2000
+    },
+    {
+      "step": "command",
+      "id": "previewCaptionsUnder"
+    },
+    {
+      "step": "command",
+      "id": "previewCaptionNone"
+    },
+    {
+      "step": "wait",
+      "ms": 1500
+    },
+    {
+      "step": "windowShot",
+      "name": "captions-none"
+    },
+    {
+      "step": "command",
+      "id": "previewCaptionName"
+    },
+    {
+      "step": "wait",
+      "ms": 1200
+    },
+    {
+      "step": "windowShot",
+      "name": "captions-name"
+    },
+    {
+      "step": "command",
+      "id": "previewCaptionDetails"
+    },
+    {
+      "step": "wait",
+      "ms": 1200
+    },
+    {
+      "step": "windowShot",
+      "name": "captions-details"
+    },
+    {
+      "step": "command",
+      "id": "previewCaptionsOver"
+    },
+    {
+      "step": "wait",
+      "ms": 1200
+    },
+    {
+      "step": "windowShot",
+      "name": "captions-on-top"
+    }
+  ]
+}

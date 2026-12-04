@@ -1,0 +1,118 @@
+{
+  "name": "viewer-tools",
+  "description": "A photo in the viewer on black, then with its histogram, its exposure warnings and the info over it",
+  "setup": [
+    "hideRaw"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1180,
+      "height": 740
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "dark",
+        "accent": "#007aff",
+        "viewMode": "icons",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "viewAsPreviewGrid"
+    },
+    {
+      "step": "command",
+      "id": "pictureBackgroundBlack"
+    },
+    {
+      "step": "select",
+      "names": [
+        "Island noon.jpg"
+      ]
+    },
+    {
+      "step": "wait",
+      "ms": 800
+    },
+    {
+      "step": "command",
+      "id": "viewFile"
+    },
+    {
+      "step": "wait",
+      "ms": 2500
+    },
+    {
+      "step": "windowShot",
+      "name": "viewer-plain"
+    },
+    {
+      "step": "key",
+      "key": "h",
+      "modifiers": []
+    },
+    {
+      "step": "wait",
+      "ms": 1200
+    },
+    {
+      "step": "windowShot",
+      "name": "viewer-histogram"
+    },
+    {
+      "step": "key",
+      "key": "h",
+      "modifiers": []
+    },
+    {
+      "step": "key",
+      "key": "e",
+      "modifiers": []
+    },
+    {
+      "step": "wait",
+      "ms": 1500
+    },
+    {
+      "step": "windowShot",
+      "name": "viewer-exposure"
+    },
+    {
+      "step": "key",
+      "key": "e",
+      "modifiers": []
+    },
+    {
+      "step": "key",
+      "key": "i",
+      "modifiers": []
+    },
+    {
+      "step": "wait",
+      "ms": 1000
+    },
+    {
+      "step": "windowShot",
+      "name": "viewer-info"
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "name": "clip-filter",
+  "description": "trtime typed one letter at a time, the list narrowing as it goes",
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1000,
+      "height": 625
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "viewMode": "details",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false,
+        "listFilterMatch": "fuzzy"
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "app/src/components"
+    },
+    {
+      "step": "wait",
+      "ms": 800
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-filter-1"
+    },
+    {
+      "step": "type",
+      "text": "t"
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-filter-2"
+    },
+    {
+      "step": "type",
+      "text": "r"
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-filter-3"
+    },
+    {
+      "step": "type",
+      "text": "t"
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-filter-4"
+    },
+    {
+      "step": "type",
+      "text": "i"
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-filter-5"
+    },
+    {
+      "step": "type",
+      "text": "m"
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-filter-6"
+    },
+    {
+      "step": "type",
+      "text": "e"
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-filter-7"
+    }
+  ]
+}

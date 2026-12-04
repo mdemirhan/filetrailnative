@@ -1,0 +1,130 @@
+{
+  "name": "clip-gather",
+  "description": "Photos cut in one shoot, more added from another, then pasted together into Keepers",
+  "setup": [
+    "gather"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1000,
+      "height": 625
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "viewMode": "details",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "Shoots/Monday"
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "select",
+      "names": [
+        "Alpine lake.jpg",
+        "Cape Point.jpg"
+      ]
+    },
+    {
+      "step": "command",
+      "id": "cutSelection"
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-gather-1"
+    },
+    {
+      "step": "open",
+      "path": "Shoots/Tuesday"
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "select",
+      "names": [
+        "Fuji at dawn.jpg",
+        "Milford Sound.jpg"
+      ]
+    },
+    {
+      "step": "command",
+      "id": "addToCut"
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-gather-2"
+    },
+    {
+      "step": "open",
+      "path": "Keepers"
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "click",
+      "element": "clipboard button"
+    },
+    {
+      "step": "expectSheet",
+      "name": "clipboard popover"
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-gather-3"
+    },
+    {
+      "step": "key",
+      "key": "Escape",
+      "modifiers": []
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "pasteSelection"
+    },
+    {
+      "step": "wait",
+      "ms": 2000
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-gather-4"
+    }
+  ]
+}

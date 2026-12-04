@@ -116,26 +116,38 @@
                 ])
         }
 
-        // The README's scenes, as committed: each parses, and every element it names is in elements.json.
-        @Test func theReadmeScenesParseAndNameKnownElements() throws {
+        // The scenes of the README and of the guide on the web, as committed: each parses, every element and command it
+        // names is known, and no two of them take a picture of the same name, as each picture is one file.
+        @Test @MainActor func theScenesParseAndNameKnownElementsAndCommands() throws {
             let elements = try AutomationElements.load(Self.capture.appendingPathComponent("elements.json"))
-            let folder = Self.capture.appendingPathComponent("readme")
-            let scenes = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-                .filter { $0.hasSuffix(".json") && $0 != "visited-folders.json" }.sorted()
-            #expect(scenes.count >= 9)
-            for scene in scenes {
-                let scenario = try Scenario.parse(Data(contentsOf: folder.appendingPathComponent(scene)))
-                #expect(!scenario.steps.isEmpty, "\(scene)")
-                for step in scenario.steps {
-                    let name: String? =
+            var pictures: [String: String] = [:]
+            var count = 0
+            for folderName in ["readme", "help"] {
+                let folder = Self.capture.appendingPathComponent(folderName)
+                let scenes = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                    .filter { $0.hasSuffix(".json") && $0 != "visited-folders.json" }.sorted()
+                #expect(scenes.count >= 9, "\(folderName)")
+                count += scenes.count
+                for scene in scenes {
+                    let scenario = try Scenario.parse(Data(contentsOf: folder.appendingPathComponent(scene)))
+                    #expect(!scenario.steps.isEmpty, "\(scene)")
+                    for step in scenario.steps {
                         switch step {
-                        case .click(let element, _, _, _, _): element.name
-                        case .expectSheet(let name): name
-                        default: nil
+                        case .click(let element, _, _, _, _):
+                            #expect(elements.identifiers[element.name] != nil, "\(scene) names \"\(element.name)\"")
+                        case .expectSheet(let name):
+                            #expect(elements.identifiers[name] != nil, "\(scene) names \"\(name)\"")
+                        case .command(let id):
+                            #expect(AutomationCommands.supported.contains(id), "\(scene) runs \"\(id)\"")
+                        case .windowShot(let name), .marqueeShot(_, _, let name):
+                            #expect(pictures[name] == nil, "\(scene) and \(pictures[name] ?? "") both take \(name)")
+                            pictures[name] = scene
+                        default: break
                         }
-                    if let name { #expect(elements.identifiers[name] != nil, "\(scene) names \"\(name)\"") }
+                    }
                 }
             }
+            #expect(count >= 30)
         }
 
         @Test func elementsNameOneIdentifierEach() throws {

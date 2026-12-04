@@ -20,15 +20,23 @@ A page that shows a screenshot no scene makes, links to a page that isn't there,
 
 ## Screenshots
 
-The pictures are the README's, in `docs/screenshots`, taken from the real app by `scripts/readme-screenshots.sh`; the build makes a WebP of each one a page shows, at most 2000 pixels wide.
-So they are taken again with the README's, and never by hand.
-A picture for the site alone is a new scene in `tools/capture/readme/`, as that script says.
+Every picture is taken from the real app by `scripts/readme-screenshots.sh`, never by hand; the build makes a WebP of each one a page shows, at most 2000 pixels wide.
 
-Three elements of the site's own keep pages short (`build.ts` says how each is written):
+- **The README's**, in `docs/screenshots`, committed, from the scenes in `tools/capture/readme/`.
+- **The guide's own**, in `build/help-shots`, from the scenes in `tools/capture/help/`, taken by `scripts/readme-screenshots.sh --guide`.
+  They are not committed: there are dozens, compared option by option and played as clips, and only the published site on `gh-pages` keeps them, so `main`'s history stays small.
+  A scene here may take several pictures, each `windowShot` by its own name, so pictures to compare are of one window with one thing changed.
+
+Taking them runs the real app in front for a few minutes and needs Screen Recording: the Mac can't be used meanwhile, so it is run by the owner, or with the owner's yes.
+`scripts/help-site.sh preview` shows a picture not taken yet as a box naming it; `build` and `publish` refuse until it is taken.
+
+The elements of the site's own keep pages short (`build.ts` says how each is written):
 
 - `<shot>`: a screenshot that opens larger when clicked.
 - `<switcher>`: screenshots behind tabs, to compare one way of doing something with another.
 - `<tour>`: numbered places on a screenshot, each explained beside it.
+- `<beforeafter>`: two screenshots, one over the other, and a divider dragged across them: an option off and on.
+- `<clip>`: screenshots played in turn with a caption each, like a short movie, paused by a button or a step chosen; still where the reader asked for less motion.
 
 ## Publishing
 
@@ -36,7 +44,7 @@ Three elements of the site's own keep pages short (`build.ts` says how each is w
 scripts/help-site.sh publish
 ```
 
-It builds the site from what is committed and pushes it to the `gh-pages` branch, which holds only the built site, so the WebP copies never enter `main`'s history.
+It builds the site from what is committed, with the guide's pictures from `build/help-shots`, and pushes it to the `gh-pages` branch, which holds only the built site, so the pictures never enter `main`'s history.
 It pushes to GitHub, so it is run by the owner or with the owner's yes, as a release is.
 The first time, GitHub Pages is turned on for the repository: Settings → Pages → Deploy from a branch → `gh-pages`, `/ (root)`.
 

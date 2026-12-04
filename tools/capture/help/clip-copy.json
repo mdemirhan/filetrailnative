@@ -1,0 +1,110 @@
+{
+  "name": "clip-copy",
+  "description": "Two panes: three photos selected on the left and copied with F5 into Portfolio on the right",
+  "setup": [
+    "portfolio"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1180,
+      "height": 700
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "viewMode": "icons",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false,
+        "previewPointSizes": {
+          "grid": 160,
+          "rows": 150
+        }
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "Portfolio"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "viewAsPreviewRows"
+    },
+    {
+      "step": "wait",
+      "ms": 800
+    },
+    {
+      "step": "command",
+      "id": "toggleTwoPanes"
+    },
+    {
+      "step": "wait",
+      "ms": 500
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "viewAsDetails"
+    },
+    {
+      "step": "wait",
+      "ms": 1500
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-copy-1"
+    },
+    {
+      "step": "select",
+      "names": [
+        "Alpine lake.jpg",
+        "Cape Point.jpg",
+        "Coast road.jpg"
+      ]
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-copy-2"
+    },
+    {
+      "step": "menu",
+      "path": [
+        "Edit",
+        "Copy to Other Pane"
+      ]
+    },
+    {
+      "step": "wait",
+      "ms": 2500
+    },
+    {
+      "step": "windowShot",
+      "name": "clip-copy-3"
+    }
+  ]
+}

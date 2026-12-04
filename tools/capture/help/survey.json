@@ -1,0 +1,75 @@
+{
+  "name": "survey",
+  "description": "Three photos side by side in Survey on black",
+  "setup": [
+    "hideRaw"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1180,
+      "height": 740
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "dark",
+        "accent": "#007aff",
+        "viewMode": "icons",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "viewAsPreviewGrid"
+    },
+    {
+      "step": "command",
+      "id": "pictureBackgroundBlack"
+    },
+    {
+      "step": "wait",
+      "ms": 800
+    },
+    {
+      "step": "select",
+      "names": [
+        "Fjord morning.jpg",
+        "Lake Wanaka.jpg",
+        "Milford Sound.jpg"
+      ]
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "command",
+      "id": "survey"
+    },
+    {
+      "step": "wait",
+      "ms": 3000
+    },
+    {
+      "step": "windowShot",
+      "name": "survey"
+    }
+  ]
+}

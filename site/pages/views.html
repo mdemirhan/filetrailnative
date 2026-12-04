@@ -1,0 +1,76 @@
+<!--
+title: Views and photos
+description: Five ways to look at a folder, previews sized to taste, captions and backgrounds for pictures, sidecar files folded away, and a view each folder keeps.
+nav: 5
+navTitle: Views
+-->
+<h2>Five views</h2>
+<p>Switch views from the toolbar, the View menu, or with a key. Click the tabs to see the same folder of photos in each one.</p>
+<switcher label="Views">
+  <shot name="views-icons" tab="Icons ⌘1" alt="The photos folder in Icons view, each photo as a large preview with its name" caption="Icons: previews of photos, PDFs and documents at the size you choose."></shot>
+  <shot name="views-list" tab="List ⌘2" alt="The photos folder in List view with Name, Date Modified, Size and Kind columns" caption="List: one row per item, with columns you can choose, reorder and sort by."></shot>
+  <shot name="views-compact" tab="Compact List ⌘3" alt="The photos folder in Compact List, names in several columns" caption="Compact List: just the names, in as many columns as fit. Good for very large folders."></shot>
+  <shot name="views-grid" tab="Preview Grid ⌘4" alt="The photos folder in Preview Grid, each photo in a square of the same size" caption="Preview Grid: each picture whole in a square of one size, easy to scan and pick from."></shot>
+  <shot name="views-rows" tab="Preview Rows ⌘5" alt="The photos folder in Preview Rows, photos uncropped in rows that fill the pane" caption="Preview Rows: every picture in its own shape, in rows that fill the pane, as in Photos."></shot>
+</switcher>
+<table class="wrap">
+  <thead><tr><th>View</th><th>Best for</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Icons</strong> <kbd>⌘1</kbd></td><td>Folders of mixed documents you recognize by their look</td></tr>
+    <tr><td><strong>List</strong> <kbd>⌘2</kbd></td><td>Sorting by date or size, comparing details, and code projects</td></tr>
+    <tr><td><strong>Compact List</strong> <kbd>⌘3</kbd></td><td>Folders of thousands of items, where you want to see as many names as possible</td></tr>
+    <tr><td><strong>Preview Grid</strong> <kbd>⌘4</kbd></td><td>Picking photos: every picture the same size, captions under each</td></tr>
+    <tr><td><strong>Preview Rows</strong> <kbd>⌘5</kbd></td><td>Browsing photos as they were shot, nothing cropped</td></tr>
+  </tbody>
+</table>
+<p>The slider in the status bar, <kbd>⌘+</kbd> and <kbd>⌘−</kbd>, or a pinch on the trackpad make icons and previews bigger or smaller, from 64 to 512 points in the preview views. <kbd>⌘0</kbd> goes back to the default size. Each view keeps its own size, and each pane its own sizes.</p>
+<aside class="tip"><p><strong>In List view, right-click a column heading</strong> to show or hide columns such as Date Taken, Date Added, Category or Permissions, or drag a heading sideways to move its column.</p></aside>
+
+<h2>Captions on pictures</h2>
+<p>In Preview Grid and Preview Rows, the captions can show nothing, the name, or the name with the details: shutter speed, aperture and ISO for a photo, size and pages for a PDF. They sit below each picture or over its foot. Choose them from View ▸ Captions or the status bar.</p>
+<switcher label="Captions">
+  <shot name="captions-none" tab="None" alt="Preview Grid with no captions under the photos" caption="No captions: nothing but the pictures."></shot>
+  <shot name="captions-name" tab="Name" alt="Preview Grid with each photo's name under it" caption="The name under each picture."></shot>
+  <shot name="captions-details" tab="Details" alt="Preview Grid with each photo's name and its exposure under it" caption="The name and a second line: 1/250 s · f/8 · ISO 100 for a photo."></shot>
+  <shot name="captions-on-top" tab="Details on top" alt="Preview Grid with the names and exposures over the foot of each photo" caption="The same captions over the foot of each picture, so the pictures get the room."></shot>
+</switcher>
+<p>Finder tags show as dots at a picture's top right, and stars or a rejection from Lightroom, Capture One, Bridge and other apps at its bottom left. Settings → Previews can also show each picture's format, such as RAW or JPG, where a folder holds more than one.</p>
+
+<h2>The background behind pictures</h2>
+<p>A bright window around a photo changes how you see it. View ▸ Background Behind Pictures puts the preview views, and the viewer, on the window's own background, a neutral grey, or black.</p>
+<switcher label="Background">
+  <shot name="background-window" tab="Window" alt="Preview Rows on the window's light background" caption="Window: the pane's own background."></shot>
+  <shot name="background-grey" tab="Neutral grey" alt="Preview Rows on an 18 percent neutral grey" caption="Neutral grey: an 18% grey, like a photographer's grey card, the same in light and dark."></shot>
+  <shot name="background-black" tab="Black" alt="Preview Rows on black" caption="Black: nothing around the pictures but the pictures."></shot>
+</switcher>
+
+<h2>Sidecar files</h2>
+<p>Lightroom, Capture One and other editors keep their edits in sidecar files beside your photos: XMP, AAE and the like. In the preview views, View ▸ Sidecar Files can show them as files of their own, or fold each into its photo. Drag the divider to compare.</p>
+<beforeafter label="Sidecar files" caption="Folded, each photo with a sidecar shows an XMP badge, and the sidecars leave the grid.">
+  <shot name="sidecars-as-files" tab="As files" alt="Preview Grid with XMP sidecar files shown between the photos"></shot>
+  <shot name="sidecars-folded" tab="Folded" alt="Preview Grid with the sidecars folded into their photos, each marked with an XMP badge"></shot>
+</beforeafter>
+<p>A folded sidecar goes wherever its photo goes: copy, move, rename or move the photo to the Trash, and the sidecar comes along. When a RAW and its JPEG share one, it stays with whichever is left.</p>
+
+<h2>A view for each folder</h2>
+<p>Press <kbd>⌘J</kbd> in any folder to give it a view of its own: the view, the order, the grouping, the columns and the size. Choose which of them the folder keeps, and with <strong>Apply to Subfolders</strong>, the folders inside it follow too.</p>
+<shot name="folder-view" alt="A project folder grouped by Date Modified, with the Folder View Options popover keeping View, Group By, Sort By and Apply to Subfolders" caption="This folder keeps List view, grouped by date, for itself and every folder inside it."></shot>
+<ul>
+  <li><strong>Set up your photos once.</strong> Give your photos folder Preview Grid, sorted by Date Taken, with Apply to Subfolders, and every shoot inside it opens that way, while other folders stay in List view.</li>
+  <li><strong>Nothing is written into your folders.</strong> Unlike Finder's hidden <code>.DS_Store</code> files, folder views are kept in File Trail's own settings, so they work on disks and shares you can't write to.</li>
+  <li><strong>Changes wait for Save.</strong> What you change in a folder with its own view shows at once, and is kept when you choose Save (Layout ▸ Update Folder View). A small symbol at the right of the status bar shows when a folder has a view of its own.</li>
+  <li><strong>Group anything.</strong> Every view can group by name, dates (Date Taken by day), size, kind, category or tag.</li>
+</ul>
+
+<h2>The folder tree</h2>
+<p>The tree beside the files is a real tree: expand any folder in place. Its options, in the bar at the tree's foot or View ▸ Folder Tree, keep it tidy as you move around. Here, the same three folders were visited with <em>Fold Folders You’ve Left</em> off and on:</p>
+<beforeafter label="Folding folders you left">
+  <shot name="tree-plain" tab="Off" alt="The folder tree with app, design and photos all still open after visiting them"></shot>
+  <shot name="tree-folded" tab="Folded" alt="The folder tree with the folders left behind folded into single rows"></shot>
+</beforeafter>
+<ul>
+  <li><strong>Fold</strong> branches you've left into one row, with a way back to where you were.</li>
+  <li><strong>Shorten</strong> folders with many subfolders to the ones near your path, the rest behind “N more”.</li>
+  <li><strong>Pin</strong> the parent folders at the top as you scroll, and show a button back to your folder when it scrolls out of sight.</li>
+  <li>Nothing folds or moves under the pointer: the tree waits until your pointer or keyboard leaves it.</li>
+</ul>

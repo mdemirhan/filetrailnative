@@ -1,0 +1,80 @@
+{
+  "name": "sidecars",
+  "description": "Preview Grid with XMP sidecars shown as files, then folded into their photos",
+  "setup": [
+    "hideRaw",
+    "sidecars"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1100,
+      "height": 660
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "viewMode": "icons",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false,
+        "previewPointSizes": {
+          "grid": 160,
+          "rows": 180
+        }
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "viewAsPreviewGrid"
+    },
+    {
+      "step": "command",
+      "id": "previewCaptionName"
+    },
+    {
+      "step": "wait",
+      "ms": 2000
+    },
+    {
+      "step": "command",
+      "id": "sidecarsAsFiles"
+    },
+    {
+      "step": "wait",
+      "ms": 1500
+    },
+    {
+      "step": "windowShot",
+      "name": "sidecars-as-files"
+    },
+    {
+      "step": "command",
+      "id": "sidecarsFolded"
+    },
+    {
+      "step": "wait",
+      "ms": 1500
+    },
+    {
+      "step": "windowShot",
+      "name": "sidecars-folded"
+    }
+  ]
+}
