@@ -1,12 +1,13 @@
-// What Survey draws with each of its pictures: the caption, the stars, the active picture's ring, ✕ and tags
+// What Survey draws with each of its pictures: the caption, the stars, the active picture's ring and tags, the ✕
 import AppKit
 import FTFileSystem
 import FTFoundation
 
 /// What a picture of Survey shows besides itself, as the pane's Previews view shows its pictures: the caption it takes
 /// from the pane's Previews captions (None, Name or Details, below the picture or on its foot), the stars at its bottom
-/// left, above a caption on its foot; and on the active picture alone the accent's ring, a ✕ at its top right that
-/// takes it out of Survey, and its tag dots to the ✕'s left. Nothing else is dimmed.
+/// left, above a caption on its foot; on the active picture alone the accent's ring and its tag dots to the ✕'s left;
+/// and on the active picture and the one under the pointer a ✕ at its top right that takes it out of Survey. Nothing
+/// else is dimmed.
 final class SurveyOverlay: NSView {
     struct Look: Equatable {
         var captions: PreviewCaption = .name
@@ -27,10 +28,20 @@ final class SurveyOverlay: NSView {
     /// Where the picture is drawn in the panel, fitted or zoomed: what the ring goes round and the parts sit on; empty
     /// before it is drawn, when none of them shows.
     var picture = NSRect.zero {
-        didSet { if picture != oldValue { needsLayout = true } }
+        didSet {
+            guard picture != oldValue else { return }
+            needsLayout = true
+            pointerMoved()
+        }
     }
     /// The ✕ was pressed.
     var onTakeOut: () -> Void = {}
+    /// Where the pointer is, in the window; nil with none over it (a window not on screen).
+    var pointer: () -> NSPoint? = { nil }
+    /// The pointer is over the picture: its ✕ shows, active or not (the owner, 2026-12-04, as Lightroom's Survey).
+    private(set) var isPointedAt = false {
+        didSet { if isPointedAt != oldValue { lookChanged() } }
+    }
 
     private let ring = NSView()
     private let name = NSTextField(labelWithString: "")
@@ -74,7 +85,6 @@ final class SurveyOverlay: NSView {
             .init(paletteColors: [.white, NSColor.black.withAlphaComponent(0.55)]))
         takeOut.isBordered = false
         takeOut.imagePosition = .imageOnly
-        takeOut.toolTip = "Take Out of Survey (⌫)"
         takeOut.setAccessibilityIdentifier("survey.takeOut")
         takeOut.target = self
         takeOut.action = #selector(tookOut(_:))
@@ -95,11 +105,24 @@ final class SurveyOverlay: NSView {
 
     @objc private func tookOut(_ sender: Any?) { onTakeOut() }
 
+    /// The pointer moved, or the picture did: whether it is over the picture now, as shown.
+    func pointerMoved() {
+        let over =
+            !isHiddenOrHasHiddenAncestor
+            && pointer().map { pointer in
+                let point = convert(pointer, from: nil)
+                return bounds.contains(point) && picture.contains(point)
+            } ?? false
+        isPointedAt = over
+    }
+
     private func lookChanged() {
         let look = self.look
         ring.isHidden = !look.isActive
         ring.layer?.borderColor = look.accent.cgColor
-        takeOut.isHidden = !look.isActive
+        takeOut.isHidden = !look.isActive && !isPointedAt
+        // ⌫ takes out the active picture only.
+        takeOut.toolTip = look.isActive ? "Take Out of Survey (⌫)" : "Take Out of Survey"
         tags.colors = look.isActive ? look.tags : []
         stars.rating = look.rating
         stars.isHidden = look.rating == nil

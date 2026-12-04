@@ -413,7 +413,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             self.updateFullScreenBars(pointer: point)
             // Z down: the picture it zoomed from fitted follows the pointer.
             self.zoomPress?.view?.keyZoomMoved(to: self.view.convert(point, to: nil))
+            self.pictures.surveyPointerMoved()
         }
+        root.onMouseExited = { [weak self] in self?.pictures.surveyPointerMoved() }
         for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(fullScreenChanged(_:)), name: name, object: nil)
@@ -2302,13 +2304,16 @@ final class ViewerRootView: NSView {
     var onKey: (NSEvent) -> Bool = { _ in false }
     /// The pointer moved over the viewer, to the point in it: bars hidden in full screen show near it.
     var onMouseMoved: (NSPoint) -> Void = { _ in }
+    /// The pointer left the viewer.
+    var onMouseExited: () -> Void = {}
     private var tracking: NSTrackingArea?
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let tracking { removeTrackingArea(tracking) }
         let area = NSTrackingArea(
-            rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil)
+            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self, userInfo: nil)
         addTrackingArea(area)
         tracking = area
     }
@@ -2316,6 +2321,11 @@ final class ViewerRootView: NSView {
     override func mouseMoved(with event: NSEvent) {
         onMouseMoved(convert(event.locationInWindow, from: nil))
         super.mouseMoved(with: event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        onMouseExited()
+        super.mouseExited(with: event)
     }
     /// Esc and Tab while the viewer itself has the keyboard, with no text shown, or from its preview.
     var onCancel: () -> Bool = { false }

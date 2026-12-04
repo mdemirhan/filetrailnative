@@ -59,7 +59,7 @@ extension TextViewerController {
         }
     }
 
-    /// Each picture's caption, stars, tags and, on the active one, its ring and ✕.
+    /// Each picture's caption, stars, tags and, on the active one, its ring; the ✕ takes out the picture it is on.
     func lookSurvey() {
         guard pictures.isSurveying, let survey = pictures.survey else { return }
         let (captions, place) = surveyCaptions()
@@ -79,7 +79,7 @@ extension TextViewerController {
             look.isActive = index == survey.active
             look.lightText = pictureBackground.wantsLightText
             slot.panel.survey.look = look
-            slot.panel.survey.onTakeOut = { [weak self] in self?.takeOutOfSurvey() }
+            slot.panel.survey.onTakeOut = { [weak self] in self?.takeOutOfSurvey(path) }
             slot.panel.placeSurveyPicture()
         }
     }
@@ -109,9 +109,17 @@ extension TextViewerController {
         if hadKeyboard, let window = view.window { window.makeFirstResponder(keyboardView) }
     }
 
-    /// ⌫ or the ✕: the active picture leaves Survey, nothing done to its file; the rest slide to their new places.
-    func takeOutOfSurvey() {
-        guard pictures.isSurveying, pictures.survey?.takeOutActive() != nil else { return NSSound.beep() }
+    /// ⌫, or a picture's ✕: the active picture, or `path`, leaves Survey, nothing done to its file; the rest slide to
+    /// their new places, the active one staying active unless it was the one taken out.
+    func takeOutOfSurvey(_ path: String? = nil) {
+        guard pictures.isSurveying, var survey = pictures.survey else { return NSSound.beep() }
+        if let path {
+            guard survey.paths.contains(path) else { return NSSound.beep() }
+            survey.takeOut(path)
+        } else if survey.takeOutActive() == nil {
+            return NSSound.beep()
+        }
+        pictures.survey = survey
         showSurvey(slides: true)
     }
 

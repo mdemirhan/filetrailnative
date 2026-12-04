@@ -511,6 +511,11 @@ final class ViewerPictures {
     /// The slots that show Survey's pictures now, in its order.
     var surveyShown: [PictureSlot] { Array(surveySlots.prefix(stage.surveyCount)) }
 
+    /// The pointer moved over the viewer, or left it: the ✕ shows on the picture it is over.
+    func surveyPointerMoved() {
+        for slot in surveyShown { slot.panel.survey.pointerMoved() }
+    }
+
     /// Survey shows `paths` (two to six), each fitted in its place, a RAW from its embedded JPEG until it is zoomed;
     /// `slides`: the pictures slide to their new places, one having been taken out.
     func showSurvey(_ paths: [String], slides: Bool = false) {
@@ -537,6 +542,7 @@ final class ViewerPictures {
                 target: surveyClickTarget, action: #selector(SurveyClickTarget.clicked(_:)))
             click.delaysPrimaryMouseButtonEvents = false
             panels[surveySlots.count].addGestureRecognizer(click)
+            panels[surveySlots.count].survey.pointer = { [weak self] in self?.pointer() }
             surveySlots.append(slot)
         }
         // The view the pictures share, taken before any is shown in another place, and the links in the new order,

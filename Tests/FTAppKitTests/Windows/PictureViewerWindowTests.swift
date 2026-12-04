@@ -1778,6 +1778,36 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { Set(tab.activePane.content.selection.paths) == Set([chosen[1], chosen[2]]) })
         }
 
+        // The ✕ shows on the active picture and on the one under the pointer, and takes out the picture it is on, the
+        // active one staying active and the file left where it is.
+        @Test func surveyShowsTheCloseButtonOnThePictureUnderThePointer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, chosen) = try await surveyed(harness)
+            tab.perform(.survey)
+            let viewer = try #require(tab.activePane.viewer)
+            let shown = viewer.pictures.surveyShown
+            #expect(await waitUntil { shown.allSatisfy { $0.drawn != nil } })
+            let window = try #require(tab.window)
+            window.layoutIfNeeded()
+            let showing = { shown.map { !$0.panel.survey.takeOut.isHidden } }
+            #expect(showing() == [true, false, false])
+
+            try movePointer(to: try onPicture(shown[2].imageView, x: 0.5), over: viewer, in: window)
+            #expect(showing() == [true, false, true])
+            #expect(shown[2].panel.survey.takeOut.toolTip == "Take Out of Survey")
+            try movePointer(to: try onPicture(shown[1].imageView, x: 0.5), over: viewer, in: window)
+            #expect(showing() == [true, true, false])
+            // Off every picture, only the active one's.
+            try movePointer(to: NSPoint(x: -20, y: -20), over: viewer, in: window)
+            #expect(showing() == [true, false, false])
+
+            try movePointer(to: try onPicture(shown[1].imageView, x: 0.5), over: viewer, in: window)
+            shown[1].panel.survey.takeOut.performClick(nil)
+            #expect(viewer.pictures.survey?.paths == [chosen[0], chosen[2]] && viewer.surveyActivePath == chosen[0])
+            #expect(FileManager.default.fileExists(atPath: chosen[1]))
+        }
+
         // Taken out down to one, the last picture shows alone; C with two left compares them, the active one the select,
         // pressed before the first file Survey opened on was read, and after its pictures were drawn.
         @Test(arguments: [false, true])
