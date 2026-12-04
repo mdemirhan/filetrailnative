@@ -3,6 +3,7 @@
 import AppKit
 import FTFileSystem
 import FTFoundation
+import FTTestSupport
 import Testing
 
 @testable import FTAppKit
@@ -11,10 +12,15 @@ import Testing
 @Suite struct TagKeySettingsTests {
     typealias Kit = SettingsTestKit
 
-    private func make(_ preferences: AppPreferences = .defaults(theme: .light)) throws
-        -> (SettingsWindowController, SettingsRecorder, ShortcutSettingsView)
-    {
-        let (controller, recorder) = Kit.make(tab: .shortcuts, preferences: preferences)
+    /// The colors' names the window is given, as on a Mac in English, whatever this Mac's language.
+    private let names = TestTagColorNames.english
+
+    private func name(_ color: FinderTagColor) -> String { names[color.rawValue] ?? "" }
+
+    private func make(
+        _ preferences: AppPreferences = .defaults(theme: .light), colorNames: TagColorNames = TestTagColorNames.english
+    ) throws -> (SettingsWindowController, SettingsRecorder, ShortcutSettingsView) {
+        let (controller, recorder) = Kit.make(tab: .shortcuts, preferences: preferences, colorNames: colorNames)
         let view = try #require(controller.settingsView.page?.shortcuts)
         return (controller, recorder, view)
     }
@@ -45,9 +51,9 @@ import Testing
         #expect(keys.map { $0.slots.map(\.stringValue) } == (1...5).map { ["⌥\($0)", "Key 2"] })
         #expect(view.rows.filter { $0.tagPicker != nil }.count == 5)
         let first = try picker(.tagKey1, view)
-        let colors = FinderTagColor.menuOrder.map(\.systemName)
+        let colors = FinderTagColor.menuOrder.map(name)
         #expect(titles(first) == [ShortcutSettingsText.noTag, "—"] + colors)
-        #expect(first.titleOfSelectedItem == FinderTagColor.red.systemName)
+        #expect(first.titleOfSelectedItem == name(.red))
 
         // Spotlight answers: one's own tags come first, by name.
         recorder.tagsInUse = [FinderTag(name: "Print", color: nil), FinderTag(name: "Family", color: .orange)]
@@ -65,22 +71,22 @@ import Testing
         }
     }
 
-    // Choosing a tag saves it with its color, by its tag key, the others as they show; None saves the slot as set to
-    // None, so its default doesn't come back.
+    // Choosing a tag saves it with its color, by its tag key, and only it: the others, on their defaults, stay unsaved
+    // and follow the names macOS gives the colors. None saves the slot as set to None, so its default doesn't come back.
     @Test func aTagChosenIsSavedWithItsColor() async throws {
         let (_, recorder, view) = try make()
         view.tagsInUseRead([FinderTag(name: "Print", color: .blue)])
         let first = try picker(.tagKey1, view)
         first.choose("Print")
-        #expect(recorder.current.tagKeys["tagKey1"] == TagKeyTag(name: "Print", color: FinderTagColor.blue.rawValue))
-        #expect(recorder.current.tagKeys["tagKey2"] == TagKeyTag(name: "Orange", color: FinderTagColor.orange.rawValue))
+        #expect(recorder.current.tagKeys == ["tagKey1": TagKeyTag(name: "Print", color: FinderTagColor.blue.rawValue)])
+        #expect(recorder.current.tagKeysInUse(colorNames: names)["tagKey2"]?.name == "Orange")
         #expect(recorder.current.tagKeysCleared.isEmpty)
-        let purple = FinderTagColor.purple.systemName
+        let purple = name(.purple)
         try picker(.tagKey5, view).choose(purple)
         #expect(recorder.current.tagKeys["tagKey5"] == TagKeyTag(name: purple, color: FinderTagColor.purple.rawValue))
         first.choose(nil)
         #expect(recorder.current.tagKeys["tagKey1"] == nil && recorder.current.tagKeysCleared == ["tagKey1"])
-        #expect(recorder.current.tagKeysInUse["tagKey1"] == nil)
+        #expect(recorder.current.tagKeysInUse(colorNames: names)["tagKey1"] == nil)
         #expect(first.titleOfSelectedItem == ShortcutSettingsText.noTag)
         // The search finds a tag key by its tag.
         view.setQuery(purple)
@@ -109,7 +115,7 @@ import Testing
     @Test func aTagNoItemHasSaysNotInUse() async throws {
         var preferences = AppPreferences.defaults(theme: .light)
         let gone = TagKeyTag(name: "Old Project", color: FinderTagColor.purple.rawValue)
-        let red = TagKeyTag(name: FinderTagColor.red.systemName, color: FinderTagColor.red.rawValue)
+        let red = TagKeyTag(name: name(.red), color: FinderTagColor.red.rawValue)
         preferences.tagKeys = ["tagKey1": gone, "tagKey2": red]
         let (_, _, view) = try make(preferences)
         #expect(view.row(.tagKey1)?.hintText == nil)
@@ -179,9 +185,9 @@ import Testing
         Kit.click(first.restoreButton)
         #expect(view.row(.tagKey1)?.slots.map(\.stringValue) == ["⌥1", "Key 2"])
         #expect(view.row(.tagKey1)?.viewerSlots.map(\.stringValue) == ["Key 1", "Key 2"])
-        #expect(view.row(.tagKey1)?.tagPicker?.chosenTag == TagKeys.defaultTags["tagKey1"])
+        #expect(view.row(.tagKey1)?.tagPicker?.chosenTag == TagKeys.defaultTag(of: .tagKey1, colorNames: names))
         #expect(recorder.saved["shortcutOverrides"] == .object(["viewerRemoveAllTags": .array([.string("0")])]))
-        #expect(recorder.current.tagKeysInUse == TagKeys.defaultsInUse)
+        #expect(recorder.current.tagKeysInUse(colorNames: names) == TagKeys.defaultsInUse(colorNames: names))
         #expect(view.row(.tagKey1)?.restoreButton.isHidden == true)
     }
 
@@ -192,7 +198,7 @@ import Testing
         #expect(!view.restoreAllButton.isEnabled)
         #expect(view.rows.filter { $0.tagPicker != nil }.allSatisfy { $0.restoreButton.isHidden })
         try picker(.tagKey1, view).choose(nil)
-        try picker(.tagKey3, view).choose(FinderTagColor.purple.systemName)
+        try picker(.tagKey3, view).choose(name(.purple))
         #expect(recorder.current.tagKeysCleared == ["tagKey1"])
         #expect(view.restoreAllButton.isEnabled)
         #expect(view.rows.filter { !$0.restoreButton.isHidden }.map(\.command.id) == [.tagKey1, .tagKey3])
@@ -200,11 +206,12 @@ import Testing
 
         // ↺ on Tag Key 1: Red again, out of the slots set to None; Tag Key 3 keeps its purple.
         Kit.click(try #require(view.row(.tagKey1)).restoreButton)
-        #expect(view.row(.tagKey1)?.tagPicker?.chosenTag == TagKeys.defaultTags["tagKey1"])
+        #expect(view.row(.tagKey1)?.tagPicker?.chosenTag == TagKeys.defaultTag(of: .tagKey1, colorNames: names))
         #expect(view.row(.tagKey1)?.restoreButton.isHidden == true)
         #expect(recorder.current.tagKeysCleared.isEmpty)
-        #expect(recorder.current.tagKeysInUse["tagKey1"] == TagKeys.defaultTags["tagKey1"])
-        #expect(recorder.current.tagKeysInUse["tagKey3"]?.name == FinderTagColor.purple.systemName)
+        let inUse = recorder.current.tagKeysInUse(colorNames: names)
+        #expect(inUse["tagKey1"] == TagKeys.defaultTag(of: .tagKey1, colorNames: names))
+        #expect(recorder.current.tagKeysInUse(colorNames: names)["tagKey3"]?.name == name(.purple))
         #expect(view.restoreAllButton.isEnabled)
         #expect(recorder.current.shortcutOverrides.isEmpty)
     }
@@ -237,6 +244,46 @@ import Testing
         Kit.click(view.restoreAllButton)
         #expect(recorder.current.tagKeys.isEmpty && recorder.current.tagKeysCleared.isEmpty)
         #expect(!view.restoreAllButton.isEnabled)
+    }
+
+    // On a Mac in German the defaults are the colors' own tags by their German names: chosen in their pickers, never
+    // "Not in use", not customized; ↺ and Restore Defaults put back "Rot" and save nothing, so the defaults go on
+    // following the Mac's language.
+    @Test func theDefaultsTakeTheNamesMacOSGivesTheColors() async throws {
+        let german = TestTagColorNames.german
+        let (_, recorder, view) = try make(colorNames: german)
+        let pickers = view.rows.compactMap(\.tagPicker)
+        #expect(pickers.map { $0.chosenTag?.name } == ["Rot", "Orange", "Gelb", "Grün", "Blau"])
+        #expect(pickers.first?.titleOfSelectedItem == "Rot")
+        #expect(titles(try picker(.tagKey1, view)).suffix(7) == FinderTagColor.menuOrder.map { german[$0.rawValue] })
+        #expect(view.rows.allSatisfy { $0.restoreButton.isHidden })
+        #expect(!view.restoreAllButton.isEnabled)
+        // Spotlight answers with no item tagged with any of them: the colors are always in use.
+        view.tagsInUseRead([FinderTag(name: "Print", color: nil)])
+        #expect(view.rows.filter { $0.tagPicker != nil }.allSatisfy { $0.hintText == nil })
+
+        // Another tag on Tag Key 1 saves only it; ↺ puts "Rot" back and saves nothing.
+        try picker(.tagKey1, view).choose("Print")
+        #expect(recorder.current.tagKeys == ["tagKey1": TagKeyTag(name: "Print", color: 0)])
+        Kit.click(try #require(view.row(.tagKey1)).restoreButton)
+        #expect(view.row(.tagKey1)?.tagPicker?.chosenTag == TagKeyTag(name: "Rot", color: FinderTagColor.red.rawValue))
+        #expect(recorder.current.tagKeys.isEmpty && recorder.current.tagKeysCleared.isEmpty)
+        // Restore Defaults after a slot set to None.
+        try picker(.tagKey4, view).choose(nil)
+        #expect(view.restoreAllButton.isEnabled)
+        Kit.click(view.restoreAllButton)
+        #expect(recorder.current.tagKeys.isEmpty && recorder.current.tagKeysCleared.isEmpty)
+        #expect(view.rows.compactMap { $0.tagPicker?.chosenTag?.name } == ["Rot", "Orange", "Gelb", "Grün", "Blau"])
+        #expect(!view.restoreAllButton.isEnabled)
+    }
+
+    // A tag key saved in English on a Mac now in German keeps the tag chosen: "Red" stays "Red", customized.
+    @Test func aTagChosenByNameStaysWhenTheLanguageChanges() async throws {
+        var preferences = AppPreferences.defaults(theme: .light)
+        preferences.tagKeys = ["tagKey2": TagKeyTag(name: "Red", color: FinderTagColor.red.rawValue)]
+        let (_, _, view) = try make(preferences, colorNames: TestTagColorNames.german)
+        #expect(view.row(.tagKey2)?.tagPicker?.chosenTag?.name == "Red")
+        #expect(view.rows.filter { !$0.restoreButton.isHidden }.map(\.command.id) == [.tagKey2])
     }
 
     // A viewer's row takes a letter on its own, which the Tags rows refuse; a letter the viewer uses is another

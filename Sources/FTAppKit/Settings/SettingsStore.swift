@@ -23,6 +23,8 @@ struct SettingsServices {
     /// The tags in use on this Mac, as last read, and asked of Spotlight again: the tag keys' pickers list them.
     var knownTags: () -> [FinderTag] = { TagCatalog.known }
     var tagsInUse: () async -> [FinderTag] = { await TagCatalog.refresh() }
+    /// The seven colors' names as macOS gives them, which name the tag keys' default tags.
+    var tagColorNames: @MainActor () -> TagColorNames = { FinderTagColor.systemNames }
     init() {}
 }
 

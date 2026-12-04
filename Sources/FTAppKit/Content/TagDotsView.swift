@@ -24,6 +24,11 @@ extension FinderTagColor {
         let names = NSWorkspace.shared.fileLabels
         return names.indices.contains(rawValue) ? names[rawValue] : String(describing: self).capitalized
     }
+
+    /// The seven colors' names as macOS gives them, by Finder's numbers: what the tag keys' default tags are named.
+    @MainActor static var systemNames: TagColorNames {
+        Dictionary(uniqueKeysWithValues: allCases.map { ($0.rawValue, $0.systemName) })
+    }
 }
 
 /// Up to three overlapping dots, as Finder draws them: the item's last three colors, the newest at the left and on top.

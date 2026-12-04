@@ -15,22 +15,23 @@ enum TagKeyChoices {
     }
 
     /// The choices, with a tag a key was given that no item on this Mac has any more among one's own, so it stays
-    /// chosen.
-    static func choices(inUse: [FinderTag], saved: [TagKeyTag]) -> [Choice] {
+    /// chosen. The colors are named by `colorNames`, as macOS names them.
+    static func choices(inUse: [FinderTag], saved: [TagKeyTag], colorNames: TagColorNames) -> [Choice] {
         let kept = saved.map { FinderTag(name: $0.name, color: FinderTagColor(rawValue: $0.color)) }
         let rows = FinderTagChecklist.rows(
             on: FinderTagsOnItems(itemCount: 0, tags: [], counts: [:], failures: []), inUse: kept + inUse,
-            colorNames: colorNames)
+            colorNames: byColor(colorNames))
         return rows.map { Choice(tag: TagKeyTag($0.tag), isColor: $0.isColor) }
     }
 
     /// Whether `tag` is in use: one of the seven colors, which are always there, or a tag some item on this Mac has.
-    static func isInUse(_ tag: TagKeyTag, inUse: [FinderTag]) -> Bool {
+    static func isInUse(_ tag: TagKeyTag, inUse: [FinderTag], colorNames: TagColorNames) -> Bool {
         colorNames.values.contains { $0.lowercased() == tag.key } || inUse.contains { $0.key == tag.key }
     }
 
-    static var colorNames: [FinderTagColor: String] {
-        Dictionary(uniqueKeysWithValues: FinderTagColor.allCases.map { ($0, $0.systemName) })
+    /// The names by color, as the checklist takes them; a color the names lack has the one macOS gives it.
+    private static func byColor(_ names: TagColorNames) -> [FinderTagColor: String] {
+        Dictionary(uniqueKeysWithValues: FinderTagColor.allCases.map { ($0, names[$0.rawValue] ?? $0.systemName) })
     }
 }
 

@@ -752,6 +752,8 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     /// The tag of each tag key, and the tags in use on this Mac they are chosen from (`tagsInUseRead`).
     private(set) var tagKeys: TagKeyTags
     private(set) var tagsInUse: [FinderTag]
+    /// The seven colors' names as macOS gives them: the pickers' colors, and the tag keys' default tags.
+    let tagColorNames: TagColorNames
     /// Spotlight has answered: before, no tag is said to be not in use.
     private(set) var tagsInUseKnown = false
     let searchField: ThemedSearchField
@@ -786,12 +788,13 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
 
     init(
         overrides: ShortcutOverrides, openingFiles: AppPreferences = .defaults(), tagKeys: TagKeyTags = [:],
-        tagsInUse: [FinderTag] = [], theme: Theme
+        tagsInUse: [FinderTag] = [], tagColorNames: TagColorNames, theme: Theme
     ) {
         model = ShortcutSettingsModel(overrides: overrides)
         returnRenamesIn = openingFiles.viewsWhereReturnRenames
         self.tagKeys = tagKeys
         self.tagsInUse = tagsInUse
+        self.tagColorNames = tagColorNames
         searchField = ThemedSearchField(placeholder: ShortcutSettingsText.searchPlaceholder, theme: theme)
         intro = ThemedText(
             ShortcutSettingsText.intro,
@@ -851,18 +854,19 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
 
     /// Every row shows the model as it is now, and a tag key's row its tag.
     private func refreshRows() {
-        let choices = TagKeyChoices.choices(inUse: tagsInUse, saved: Array(tagKeys.values))
+        let names = tagColorNames
+        let choices = TagKeyChoices.choices(inUse: tagsInUse, saved: Array(tagKeys.values), colorNames: names)
         for group in groups {
             for row in group.rows {
-                row.update(model: model, tagChanged: TagKeys.isChanged(row.command.id, in: tagKeys))
+                row.update(model: model, tagChanged: TagKeys.isChanged(row.command.id, in: tagKeys, colorNames: names))
                 guard let picker = row.tagPicker else { continue }
                 let tag = TagKeys.tag(of: row.command.id, in: tagKeys)
                 picker.update(choices: choices, tag: tag)
-                let gone = tag.map { tagsInUseKnown && !TagKeyChoices.isInUse($0, inUse: tagsInUse) } ?? false
-                row.setHint(gone ? ShortcutSettingsText.tagNotInUse : nil)
+                let gone = tag.map { tagsInUseKnown && !TagKeyChoices.isInUse($0, inUse: tagsInUse, colorNames: names) }
+                row.setHint(gone == true ? ShortcutSettingsText.tagNotInUse : nil)
             }
         }
-        restoreAllButton.isEnabled = model.anyCustomized || TagKeys.anyChanged(tagKeys)
+        restoreAllButton.isEnabled = model.anyCustomized || TagKeys.anyChanged(tagKeys, colorNames: names)
         if let slot = model.recording, let view = slotView(slot), window?.firstResponder !== view {
             window?.makeFirstResponder(view)
         }
@@ -969,7 +973,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         let saved = model.reset(viewer)
         if model.note == nil { model.note = note }
         save(saved)
-        if TagKeys.slot(of: id) != nil { tagChosen(TagKeys.defaultTags[id.rawValue], for: id) }
+        if TagKeys.slot(of: id) != nil { tagChosen(TagKeys.defaultTag(of: id, colorNames: tagColorNames), for: id) }
     }
 
     func reassign(_ slot: ShortcutSlot, _ shortcut: String) { save(model.give(slot, shortcut)) }
@@ -982,7 +986,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     /// Restore Defaults: every key, and every tag key's default tag.
     @objc private func restoreAllPressed(_ sender: Any?) {
         save(model.resetAll())
-        setTagKeys(TagKeys.defaultsInUse)
+        setTagKeys(TagKeys.defaultsInUse(colorNames: tagColorNames))
     }
 
     // MARK: Search

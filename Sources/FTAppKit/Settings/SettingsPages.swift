@@ -1,4 +1,5 @@
 import AppKit
+import FTFileSystem
 import FTFoundation
 
 /// What a page asks of its window: the pickers, a notice.
@@ -368,15 +369,18 @@ final class SettingsPageView: NSView {
     // MARK: Shortcuts
 
     private func buildShortcuts() {
+        // The colors as macOS names them: the tag keys' default tags follow the Mac's language and a color renamed in
+        // Finder.
+        let colorNames = host?.services.tagColorNames() ?? FinderTagColor.systemNames
         let view = ShortcutSettingsView(
             overrides: preferences.shortcutOverrides, openingFiles: preferences,
-            tagKeys: preferences.tagKeysInUse,
-            tagsInUse: host?.services.knownTags() ?? [], theme: theme)
+            tagKeys: preferences.tagKeysInUse(colorNames: colorNames),
+            tagsInUse: host?.services.knownTags() ?? [], tagColorNames: colorNames, theme: theme)
         view.onChange = { [weak self] overrides in self?.update { $0.shortcutOverrides = overrides } }
-        // Saved whole: each slot's tag as chosen, and the slots left with none as set to None, so a default never
-        // comes back to a slot emptied here.
+        // Each slot's tag as chosen where it is not its default, and the slots left with none as set to None: a
+        // default never comes back to a slot emptied here, and a slot on its default keeps following the names.
         view.onTagKeysChange = { [weak self] tags in
-            let saved = TagKeys.saved(tags)
+            let saved = TagKeys.saved(tags, colorNames: colorNames)
             self?.update {
                 $0.tagKeys = saved.chosen
                 $0.tagKeysCleared = saved.cleared
@@ -386,7 +390,8 @@ final class SettingsPageView: NSView {
         shortcuts = view
         add(view)
         onRefresh {
-            view.update(overrides: $0.shortcutOverrides, openingFiles: $0, tagKeys: $0.tagKeysInUse)
+            view.update(
+                overrides: $0.shortcutOverrides, openingFiles: $0, tagKeys: $0.tagKeysInUse(colorNames: colorNames))
         }
         // The tag keys' pickers list the tags in use, asked of Spotlight again each time the page is built.
         if let read = host?.services.tagsInUse {

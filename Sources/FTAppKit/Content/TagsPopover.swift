@@ -516,7 +516,8 @@ extension MainWindowController {
             let items = await BlockingWork.run(qos: .userInitiated) { FinderTags.onItems(paths) }
             guard let self else { return }
             let popover = TagsPopover(
-                paths: paths, items: items, title: title, keys: TagKeyLabel.labels(self.preferences)
+                paths: paths, items: items, title: title,
+                keys: TagKeyLabel.labels(self.preferences, colorNames: self.tagColorNames())
             ) { choice, paths in
                 await coordinator.changeTags(choice, paths: paths, visit: visit)
             }

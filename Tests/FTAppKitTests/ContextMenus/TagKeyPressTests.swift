@@ -5,6 +5,7 @@ import AppKit
 import FTFileSystem
 import FTFoundation
 import FTOperations
+import FTTestSupport
 import Foundation
 import Testing
 
@@ -142,6 +143,32 @@ extension ExplorerWindowlessTests {
             await written(tab)
             #expect(!files(tab).contains { !self.read($0).isEmpty && $0 != path })
             #expect(!tab.pressTagKey(.editTags))
+            await harness.close()
+        }
+
+        // A tag key on its default puts on its color's tag by the name macOS gives it: on a Mac in German ⌥1 puts on
+        // "Rot", the tag Finder's red is, not a second tag "Red" beside it, and Tags… shows ⌥1 on "Rot".
+        @Test func aDefaultTagKeyPutsOnTheColorByTheMacsName() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness)
+            let path = try #require(files(tab).first)
+            defer { try? FinderTags.write([], to: path) }
+            tab.tagColorNames = { TestTagColorNames.german }
+            #expect(tab.preferences.tagKeys.isEmpty && tab.preferences.tagKeysCleared.isEmpty)
+            try FinderTags.write([FinderTag(name: "Rot", color: .red)], to: path)
+            tab.content.select(paths: [path])
+            #expect(tab.windowKeyDown(try option(1, tab)))
+            #expect(tab.windowKeyDown(try option(3, tab)))
+            await written(tab)
+            #expect(read(path) == [FinderTag(name: "Rot", color: .red), FinderTag(name: "Gelb", color: .yellow)])
+
+            var made: TagsPopover?
+            tab.shownTagsPopover = { made = $0 }
+            tab.editTags([path])
+            #expect(await waitUntil { made != nil })
+            let popover = try #require(made)
+            #expect(popover.keys["rot"] == "⌥1" && popover.keys["gelb"] == "⌥3" && popover.keys["red"] == nil)
+            popover.close()
             await harness.close()
         }
 
@@ -480,7 +507,7 @@ extension ExplorerWindowlessTests {
             #expect(kinds.key(of: FilterValue.tag("Green")) == nil)
 
             let row = TagColorsMenuRow { _ in }
-            row.showKeys(TagKeyLabel.labels(tab.preferences))
+            row.showKeys(TagKeyLabel.labels(tab.preferences, colorNames: tab.tagColorNames()))
             let greenButton = try #require(row.buttons.first { $0.color == .green })
             #expect(greenButton.toolTip == "\(FinderTagColor.green.systemName) (⌥1)")
             #expect(row.buttons.first { $0.color == .red }?.toolTip == FinderTagColor.red.systemName)

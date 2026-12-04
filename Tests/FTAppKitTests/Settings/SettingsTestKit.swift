@@ -2,6 +2,7 @@
 import AppKit
 import FTFileSystem
 import FTFoundation
+import FTTestSupport
 import Testing
 
 @testable import FTAppKit
@@ -40,10 +41,11 @@ struct PickerFailed: Error {}
 
 @MainActor
 enum SettingsTestKit {
-    /// A Settings window on `tab`, laid out at its size and never put on screen.
+    /// A Settings window on `tab`, laid out at its size and never put on screen. The colors' tags are named by
+    /// `colorNames`, as on a Mac in English unless a test gives others, whatever this Mac's language.
     static func make(
         tab: SettingsTab = .general, preferences: AppPreferences = .defaults(theme: .light), loads: Bool = true,
-        model: AppearanceModel = AppearanceModel()
+        model: AppearanceModel = AppearanceModel(), colorNames: TagColorNames = TestTagColorNames.english
     ) -> (SettingsWindowController, SettingsRecorder) {
         _ = NSApplication.shared
         let recorder = SettingsRecorder()
@@ -57,6 +59,7 @@ enum SettingsTestKit {
         // No tag is known before Spotlight answers, as at the app's first start.
         services.knownTags = { [] }
         services.tagsInUse = { recorder.tagsInUse }
+        services.tagColorNames = { colorNames }
         let controller = SettingsWindowController(
             tab: tab,
             load: {

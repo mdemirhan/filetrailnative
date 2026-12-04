@@ -1,5 +1,6 @@
 // The tag keys: their places in the table and their rows of the viewer's, the keys they take, the tags they keep,
 // where the selection goes after one, and how the palette and Settings → Shortcuts name them
+import FTTestSupport
 import Foundation
 import Testing
 
@@ -335,21 +336,45 @@ struct TagKeysTests {
 }
 
 struct TagKeyDefaultsTests {
+    private let english = TestTagColorNames.english
+    private let german = TestTagColorNames.german
     private let red = TagKeyTag(name: "Red", color: 6)
     private let picks = TagKeyTag(name: "Picks", color: 2)
 
     // A slot never chosen nor cleared puts on Finder's color in its place: Red, Orange, Yellow, Green, Blue.
     @Test func neverChosenSlotsPutOnFindersFirstFiveColors() {
-        let tags = TagKeys.inUse(chosen: [:], cleared: [])
+        let tags = TagKeys.inUse(chosen: [:], cleared: [], colorNames: english)
         #expect(TagKeys.slotCommands.map { tags[$0.rawValue]?.name } == ["Red", "Orange", "Yellow", "Green", "Blue"])
         #expect(TagKeys.slotCommands.map { tags[$0.rawValue]?.color } == [6, 7, 5, 2, 4])
         // The app's preferences at first.
-        #expect(AppPreferences.defaults().tagKeysInUse == tags)
+        #expect(AppPreferences.defaults().tagKeysInUse(colorNames: english) == tags)
+    }
+
+    // The defaults are the colors' own tags, named as macOS names them: on a Mac in German, ⌥1 puts on "Rot", the tag
+    // Finder's red is, not a second tag "Red" beside it.
+    @Test func theDefaultsAreNamedAsMacOSNamesTheColors() {
+        let tags = TagKeys.defaultsInUse(colorNames: german)
+        #expect(TagKeys.slotCommands.map { tags[$0.rawValue]?.name } == ["Rot", "Orange", "Gelb", "Grün", "Blau"])
+        #expect(TagKeys.slotCommands.map { tags[$0.rawValue]?.color } == [6, 7, 5, 2, 4])
+        #expect(TagKeys.defaultTag(of: .tagKey1, colorNames: german) == TagKeyTag(name: "Rot", color: 6))
+        #expect(TagKeys.defaultTag(of: .viewerTagKey1, colorNames: german) == nil)
+        // A color renamed in Finder's settings is the name its default takes.
+        var renamed = english
+        renamed[6] = "Urgent"
+        #expect(TagKeys.defaultTag(of: .tagKey1, colorNames: renamed) == TagKeyTag(name: "Urgent", color: 6))
+        // None is changed there, and Restore Defaults saves nothing.
+        #expect(!TagKeys.anyChanged(tags, colorNames: german))
+        let saved = TagKeys.saved(tags, colorNames: german)
+        #expect(saved.chosen.isEmpty && saved.cleared.isEmpty)
+        // A slot chosen keeps its tag in any language.
+        let chosen = TagKeys.inUse(chosen: ["tagKey1": red], cleared: [], colorNames: german)
+        #expect(chosen["tagKey1"] == red && chosen["tagKey2"]?.name == "Orange")
+        #expect(TagKeys.isChanged(.tagKey1, in: chosen, colorNames: german))
     }
 
     // A slot chosen keeps its tag; one set to None stays empty; the others keep their defaults.
     @Test func aChoiceOrNoneIsKeptAndTheRestKeepTheirDefaults() {
-        let tags = TagKeys.inUse(chosen: ["tagKey2": picks], cleared: ["tagKey3"])
+        let tags = TagKeys.inUse(chosen: ["tagKey2": picks], cleared: ["tagKey3"], colorNames: english)
         #expect(tags["tagKey1"] == red)
         #expect(tags["tagKey2"] == picks)
         #expect(tags["tagKey3"] == nil)
@@ -358,35 +383,48 @@ struct TagKeyDefaultsTests {
 
     // What Settings saves gives back the same tags, a slot emptied there saved as None.
     @Test func whatSettingsSavesGivesTheSameTagsBack() {
-        var tags = TagKeys.inUse(chosen: [:], cleared: [])
+        var tags = TagKeys.inUse(chosen: [:], cleared: [], colorNames: english)
         tags["tagKey1"] = picks
         tags["tagKey4"] = nil
-        let saved = TagKeys.saved(tags)
+        let saved = TagKeys.saved(tags, colorNames: english)
         #expect(saved.cleared == ["tagKey4"])
-        #expect(TagKeys.inUse(chosen: saved.chosen, cleared: saved.cleared) == tags)
+        #expect(TagKeys.inUse(chosen: saved.chosen, cleared: saved.cleared, colorNames: english) == tags)
     }
 
     // Every slot on its default, as Restore Defaults leaves them, is saved as nothing chosen and nothing set to None.
-    @Test func theDefaultsAreSavedAsNothingChosen() {
-        let saved = TagKeys.saved(TagKeys.defaultsInUse)
+    // One slot on another tag saves that slot alone: the others, on their defaults, follow the Mac's language when it
+    // changes.
+    @Test func onlyTheSlotsOffTheirDefaultsAreSaved() {
+        let saved = TagKeys.saved(TagKeys.defaultsInUse(colorNames: english), colorNames: english)
         #expect(saved.chosen.isEmpty && saved.cleared.isEmpty)
-        // One slot on another tag: every slot saved as it shows.
-        var tags = TagKeys.defaultsInUse
+        var tags = TagKeys.defaultsInUse(colorNames: english)
         tags["tagKey2"] = picks
-        #expect(TagKeys.saved(tags).chosen.count == 5)
+        tags["tagKey5"] = nil
+        let one = TagKeys.saved(tags, colorNames: english)
+        #expect(one.chosen == ["tagKey2": picks] && one.cleared == ["tagKey5"])
+        // The same file read on a Mac in German: the defaults are German, the choice and the None kept.
+        let read = TagKeys.inUse(chosen: one.chosen, cleared: one.cleared, colorNames: german)
+        #expect(TagKeys.slotCommands.map { read[$0.rawValue]?.name } == ["Rot", "Picks", "Gelb", "Grün", nil])
     }
 
     // A tag key is changed while its tag is not its default: another tag, or None. Other commands never are.
     @Test func aTagKeyIsChangedWhileItsTagIsNotItsDefault() {
-        let defaults = TagKeys.defaultsInUse
-        #expect(!TagKeys.anyChanged(defaults))
-        #expect(!TagKeys.slotCommands.contains { TagKeys.isChanged($0, in: defaults) })
-        let tags = TagKeys.inUse(chosen: ["tagKey2": picks, "tagKey4": defaults["tagKey4"]!], cleared: ["tagKey3"])
-        #expect(TagKeys.slotCommands.map { TagKeys.isChanged($0, in: tags) } == [false, true, true, false, false])
-        #expect(TagKeys.anyChanged(tags))
+        let defaults = TagKeys.defaultsInUse(colorNames: english)
+        #expect(!TagKeys.anyChanged(defaults, colorNames: english))
+        #expect(!TagKeys.slotCommands.contains { TagKeys.isChanged($0, in: defaults, colorNames: english) })
+        let tags = TagKeys.inUse(
+            chosen: ["tagKey2": picks, "tagKey4": defaults["tagKey4"]!], cleared: ["tagKey3"], colorNames: english)
+        #expect(
+            TagKeys.slotCommands.map { TagKeys.isChanged($0, in: tags, colorNames: english) } == [
+                false, true, true, false, false,
+            ])
+        #expect(TagKeys.anyChanged(tags, colorNames: english))
         // The same name in another color is another tag.
-        #expect(TagKeys.isChanged(.tagKey1, in: ["tagKey1": TagKeyTag(name: "Red", color: 0)]))
-        #expect(!TagKeys.isChanged(.viewerTagKey2, in: tags) && !TagKeys.isChanged(.editTags, in: tags))
+        #expect(TagKeys.isChanged(.tagKey1, in: ["tagKey1": TagKeyTag(name: "Red", color: 0)], colorNames: english))
+        #expect(!TagKeys.isChanged(.viewerTagKey2, in: tags, colorNames: english))
+        #expect(!TagKeys.isChanged(.editTags, in: tags, colorNames: english))
+        // English defaults read on a Mac in German are another tag than its defaults.
+        #expect(TagKeys.anyChanged(defaults, colorNames: german))
     }
 
     // The slots saved as None, read: known slots only, once each, in their order.

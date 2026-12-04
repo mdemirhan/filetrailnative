@@ -36,9 +36,11 @@ enum TagKeyLabel {
         return (baseline - height + label.firstBaselineOffsetFromTop).rounded()
     }
 
-    /// The keys shown beside each tag, by its key (`FinderTag.key`), as Settings has them now.
-    static func labels(_ preferences: AppPreferences) -> [String: String] {
+    /// The keys shown beside each tag, by its key (`FinderTag.key`), as Settings has them now: a default tag is named
+    /// by `colorNames`, as the menus name the colors.
+    static func labels(_ preferences: AppPreferences, colorNames: TagColorNames) -> [String: String] {
         let bindings = ShortcutCommands.resolve(preferences.shortcutOverrides).bindings
-        return TagKeys.shortcuts(tags: preferences.tagKeysInUse, bindings: bindings).mapValues(ShortcutLabels.format)
+        let tags = preferences.tagKeysInUse(colorNames: colorNames)
+        return TagKeys.shortcuts(tags: tags, bindings: bindings).mapValues(ShortcutLabels.format)
     }
 }

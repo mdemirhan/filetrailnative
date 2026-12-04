@@ -564,7 +564,7 @@ extension ShortcutCommands {
             menuPath: "File > Remove All Tags",
             optionIsEnough: true),
         // Five places for the user's own tags, each put on by its key (Settings → Shortcuts → Tags): Finder's first five
-        // colors on ⌥1 to ⌥5 to begin with (`TagKeys.defaultTags`), so culling with them needs no visit to Settings.
+        // colors on ⌥1 to ⌥5 to begin with (`TagKeys.defaultColors`), so culling with them needs no visit to Settings.
         // ⌥ with a letter or a digit is enough for them, as nothing types it into a list.
         ShortcutCommandDefinition(
             id: .tagKey1, label: "Tag Key 1", group: .tags, defaults: ["Option+1"], optionIsEnough: true),

@@ -372,6 +372,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var openFile: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
     /// The event being handled, which says whether a key is held down; tests give their own.
     var currentEvent: @MainActor () -> NSEvent? = { NSApp.currentEvent }
+    /// The seven colors' names as macOS gives them (the Mac's language, a color renamed in Finder), which name the tag
+    /// keys' default tags; tests give their own.
+    var tagColorNames: @MainActor () -> TagColorNames = { FinderTagColor.systemNames }
     private var observers: [(token: Weak<ExplorerWindowObservation>, handler: (ExplorerWindowChange) -> Void)] = []
     /// The active pane's history: folder paths and the one on screen.
     var navigationHistory: NavigationHistory { activePane.navigationHistory }
@@ -1500,7 +1503,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         content.shortcutsProvider = { [weak self] in
             ShortcutCommands.resolve(self?.preferences.shortcutOverrides ?? [:])
         }
-        content.tagKeyLabels = { [weak self] in self.map { TagKeyLabel.labels($0.preferences) } ?? [:] }
+        content.tagKeyLabels = { [weak self] in
+            self.map { TagKeyLabel.labels($0.preferences, colorNames: $0.tagColorNames()) } ?? [:]
+        }
         content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
         content.showsFormatBadges = preferences.previewFormatBadges
         content.memoryForSpeed = preferences.memoryForSpeed

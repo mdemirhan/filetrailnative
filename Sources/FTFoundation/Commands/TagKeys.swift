@@ -1,5 +1,5 @@
 // The tag keys: five places of the shortcut table, each holding a tag of the user's choosing, which its key puts on the
-// selected items and takes off them, and each with a row of the viewer's for a key of its own there
+// selected items and never takes off, and each with a row of the viewer's for a key of its own there
 import Foundation
 
 /// The tag a tag key puts on: its name, and its color as the files store it (0 for none, Finder's numbers 1 to 7 for
@@ -19,6 +19,11 @@ public struct TagKeyTag: Codable, Equatable, Hashable, Sendable {
 
 /// The tag of each tag key that has one, by its command's id ("tagKey1").
 public typealias TagKeyTags = [String: TagKeyTag]
+
+/// The name of each of the seven colors' tags by Finder's number (1 to 7), as macOS names them
+/// (`NSWorkspace.fileLabels`): in the Mac's language, and as renamed in Finder's settings. The tag keys' default tags
+/// are named from them where they are used.
+public typealias TagColorNames = [Int: String]
 
 public enum TagKeys {
     /// The commands of Tag Key 1 to 5, in order.
@@ -59,23 +64,29 @@ public enum TagKeys {
         return viewerSlot(of: command).map { slotCommands[$0] }
     }
 
-    /// The tags the slots start with, Finder's first five colors in its order, each named as Finder names it: a slot
-    /// never chosen nor set to None puts its own on (Finder's numbers: red 6, orange 7, yellow 5, green 2, blue 4).
-    public static let defaultTags: TagKeyTags = [
-        "tagKey1": TagKeyTag(name: "Red", color: 6), "tagKey2": TagKeyTag(name: "Orange", color: 7),
-        "tagKey3": TagKeyTag(name: "Yellow", color: 5), "tagKey4": TagKeyTag(name: "Green", color: 2),
-        "tagKey5": TagKeyTag(name: "Blue", color: 4),
+    /// The colors whose tags the slots start with, Finder's first five in its order, by Finder's numbers (red 6,
+    /// orange 7, yellow 5, green 2, blue 4): a slot never chosen nor set to None puts its color's tag on, named as
+    /// macOS names it (`defaultTag`), so it is the tag Finder and the color row put on, in any language.
+    public static let defaultColors: [String: Int] = [
+        "tagKey1": 6, "tagKey2": 7, "tagKey3": 5, "tagKey4": 2, "tagKey5": 4,
     ]
+
+    /// The tag a slot starts with: its color's tag, by the name `colorNames` gives it. Nil for any other command, and
+    /// for a color the names lack (the app passes all seven).
+    public static func defaultTag(of command: ShortcutCommandID, colorNames: TagColorNames) -> TagKeyTag? {
+        guard let color = defaultColors[command.rawValue], let name = colorNames[color] else { return nil }
+        return TagKeyTag(name: name, color: color)
+    }
 
     /// The tag each slot puts on: the one chosen for it, none for a slot set to None (`cleared`, by command id), and
     /// its default for a slot never chosen nor cleared.
-    public static func inUse(chosen: TagKeyTags, cleared: [String]) -> TagKeyTags {
+    public static func inUse(chosen: TagKeyTags, cleared: [String], colorNames: TagColorNames) -> TagKeyTags {
         var tags: TagKeyTags = [:]
         for command in slotCommands {
             let id = command.rawValue
             if let tag = chosen[id] {
                 tags[id] = tag
-            } else if !cleared.contains(id), let tag = defaultTags[id] {
+            } else if !cleared.contains(id), let tag = defaultTag(of: command, colorNames: colorNames) {
                 tags[id] = tag
             }
         }
@@ -83,28 +94,39 @@ public enum TagKeys {
     }
 
     /// The tags every slot has before anything is chosen or set to None.
-    public static var defaultsInUse: TagKeyTags { inUse(chosen: [:], cleared: []) }
+    public static func defaultsInUse(colorNames: TagColorNames) -> TagKeyTags {
+        inUse(chosen: [:], cleared: [], colorNames: colorNames)
+    }
 
     /// A tag key whose tag is not its default, as Settings → Shortcuts shows it customized (its ↺, and Restore
     /// Defaults): another tag, or None. False for any other command.
-    public static func isChanged(_ command: ShortcutCommandID, in tags: TagKeyTags) -> Bool {
+    public static func isChanged(_ command: ShortcutCommandID, in tags: TagKeyTags, colorNames: TagColorNames) -> Bool {
         guard slot(of: command) != nil else { return false }
-        return tags[command.rawValue] != defaultTags[command.rawValue]
+        return tags[command.rawValue] != defaultTag(of: command, colorNames: colorNames)
     }
 
     /// Some tag key's tag is not its default.
-    public static func anyChanged(_ tags: TagKeyTags) -> Bool {
-        slotCommands.contains { isChanged($0, in: tags) }
+    public static func anyChanged(_ tags: TagKeyTags, colorNames: TagColorNames) -> Bool {
+        slotCommands.contains { isChanged($0, in: tags, colorNames: colorNames) }
     }
 
-    /// What Settings saves for the tags `inUse` would give: each slot's tag as chosen, and the slots that have none as
-    /// set to None, so a default never comes back to a slot someone emptied. Every slot on its default, as Restore
-    /// Defaults leaves them, is saved as nothing chosen and nothing set to None.
-    public static func saved(_ tags: TagKeyTags) -> (chosen: TagKeyTags, cleared: [String]) {
-        let ids = slotCommands.map(\.rawValue)
-        let tags = tags.filter { ids.contains($0.key) }
-        guard tags != defaultsInUse else { return ([:], []) }
-        return (tags, ids.filter { tags[$0] == nil })
+    /// What Settings saves for the tags `inUse` would give: as chosen, only the slots whose tag is not their default,
+    /// so a slot on its default keeps following the names macOS gives the colors (another language, a color renamed
+    /// in Finder); as set to None, the slots that have no tag, so a default never comes back to a slot someone
+    /// emptied. Every slot on its default, as Restore Defaults leaves them, is saved as nothing chosen and nothing set
+    /// to None.
+    public static func saved(_ tags: TagKeyTags, colorNames: TagColorNames) -> (chosen: TagKeyTags, cleared: [String]) {
+        var chosen: TagKeyTags = [:]
+        var cleared: [String] = []
+        for command in slotCommands {
+            let id = command.rawValue
+            if let tag = tags[id] {
+                if tag != defaultTag(of: command, colorNames: colorNames) { chosen[id] = tag }
+            } else {
+                cleared.append(id)
+            }
+        }
+        return (chosen, cleared)
     }
 
     /// The slots saved as set to None, as the app uses them: ids of tag keys there are, once each, in their order.

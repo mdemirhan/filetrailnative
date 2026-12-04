@@ -327,6 +327,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   **Five, not nine** (the owner, 2026-11-30): a tag saved for a sixth to ninth, or a key, is ignored when read, with nothing moved over, as the version that had nine was never public.
   Replaced: nine tag keys, Tag Key 1 to 9 (2026-11-29 to 2026-11-30).
   - **The tag keys start with Finder's first five colors on ⌥1 to ⌥5, and Remove All Tags with ⌥0** (the owner, 2026-12-03: culling with them needed a visit to Settings first, which few find): Red, Orange, Yellow, Green and Blue, in Finder's order of its colors.
+    A default is the color's own tag, named as macOS names it where it is used (the Mac's language, a color renamed in Finder's settings), so ⌥1 puts on the tag Finder's red is, "Rot" on a Mac in German, never a second tag "Red" beside it; Settings saves only the slots whose tag is not their default, so the others follow the language when it changes.
     Only what was never set: a slot whose tag someone chose keeps it; one set to None stays empty, its default never coming back (`tagKeysCleared`, as preferences are written whole and an empty slot could otherwise not be told from one never chosen); a key someone gave another command stays that command's.
     Replaced: every tag key empty at first, no tag and no key, as Finder has no tag keys (the owner, 2026-11-29).
   - **They are set in Settings → Shortcuts → Tags only** (the owner, 2026-11-29: setting them from the main window is unexpected): each row a tag picker and the usual key recorder, and a note over them.
