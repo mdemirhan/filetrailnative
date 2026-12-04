@@ -1270,6 +1270,51 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // A drag out of the app (to Finder, the Dock's Trash, any app) puts on the pasteboard, after the pictures, the
+        // sidecars folded into them that go wholly with them: a sidecar a picture left behind shares stays off it, as
+        // another app can't copy it in place of a move. Shown as files, the pictures go alone.
+        @Test func aDragOutOfTheAppCarriesTheSidecarsThatGoWhole() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            let grid = tab.activePane
+            func out(_ names: [String]) -> [String] {
+                TabDragDrop.sidecarsOut(of: names.map { path(window, $0) }, foldedIn: grid).map(NodePath.basename)
+            }
+            #expect(out(["IMG_0001.JPG", "IMG_0002.JPG"]) == ["IMG_0001.xmp", "IMG_0002.JPG.xmp"])
+            #expect(out(["IMG_0003.JPG"]).isEmpty)
+            #expect(out(["IMG_0003.JPG", "IMG_0003.ARW"]) == ["IMG_0003.xmp"])
+            #expect(out(["IMG_0004.JPG", "notes.txt"]).isEmpty)
+            tab.perform(.sidecarsAsFiles)
+            #expect(await waitUntil { !tab.content.foldsSidecars })
+            #expect(out(["IMG_0001.JPG"]).isEmpty)
+            await window.close()
+        }
+
+        // Dropped on another window of the app, its own drag is read from the pasteboard with those sidecars after its
+        // items: it is still the app's own drag, its items are the pictures dragged, and the drop takes the sidecars
+        // from the pane they came from, so none is taken twice. The app's drag dropped on its own window is its items
+        // as they are.
+        @Test func theAppsOwnDragReadBackLeavesTheSidecarsItPutOnThePasteboard() {
+            func session(_ surface: DragSourceSurface, _ paths: [String]) -> DragSession {
+                DragSession(
+                    sourceSurface: surface, sourceItems: paths.map { DragItem(path: $0, kind: .file) },
+                    leadPath: paths[0], leadKind: .file)
+            }
+            let pictures = ["/Shoot/A.JPG", "/Shoot/B.JPG", "/Shoot/C.JPG"]
+            let sidecars = ["/Shoot/A.xmp", "/Shoot/B.xmp"]
+            let own = session(.content, pictures)
+            let read = session(.external, pictures + sidecars)
+            #expect(TabDragDrop.carriesSidecars(read, own: own, onPasteboard: sidecars))
+            #expect(!TabDragDrop.carriesSidecars(read, own: own))
+            #expect(TabDragDrop.draggedItems(read, onPasteboard: sidecars).facts.sourcePaths == pictures)
+            #expect(TabDragDrop.draggedItems(read, onPasteboard: sidecars).leadPath == "/Shoot/A.JPG")
+            // The drag on its own window: nothing is taken off its items.
+            #expect(TabDragDrop.draggedItems(own, onPasteboard: sidecars).facts.sourcePaths == pictures)
+            // Finder's drag of the same pictures alone takes none.
+            #expect(!TabDragDrop.carriesSidecars(session(.external, pictures), own: own, onPasteboard: sidecars))
+        }
+
         // MARK: The Rename sheet
 
         /// The sheet's rows as "old > new", a sidecar's set in under its picture's.

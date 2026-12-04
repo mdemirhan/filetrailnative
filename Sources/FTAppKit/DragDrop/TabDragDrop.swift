@@ -17,6 +17,9 @@ final class TabDragDrop {
         weak var tab: MainWindowController?
         /// The pane of that tab it came from.
         weak var pane: BrowserPane? = nil
+        /// What it put on the pasteboard: its items, then the sidecars folded into them that go wholly with them
+        /// (`sidecarsOut`), which another app takes as items; empty for its items alone.
+        var sidecarsOnPasteboard: [String] = []
     }
 
     /// Where a drop goes, as the drag-overs and the drop work it out.
@@ -116,25 +119,31 @@ final class TabDragDrop {
         }
         guard !isBlocked, let session = makeSession(entries) else { return false }
         let paths = session.sourceItems.map(\.path)
+        // Another app takes what the pasteboard names: the sidecars the pane folds into the pictures go there too.
+        let sidecars = Self.sidecarsOut(of: paths, foldedIn: tab.activePane)
         var images: [FileDragImage] = []
         var source = view
         if let placed = tab.activePane.content.dragPlacements(for: paths) {
             source = placed.view
             images = FileDragImages.measure(paths, placements: placed.placements)
         }
-        let directories = Self.dragDirectories(session.sourceItems)
+        let directories = Self.dragDirectories(session.sourceItems) + sidecars.map { _ in false }
         // The pictures the view on screen holds: the Icons view's or the Previews view's.
         let store = (tab.activePane.content.pane as? IconViewController)?.thumbnailStore ?? IconThumbnails.store
         let thumbnails = Self.dragThumbnails(paths, images: images) {
             store.loadedPicture(forPath: $0)?.image
         }
-        Self.ownDrag = OwnDrag(session: session, windowNumber: window.windowNumber, tab: tab, pane: tab.activePane)
+        Self.ownDrag = OwnDrag(
+            session: session, windowNumber: window.windowNumber, tab: tab, pane: tab.activePane,
+            sidecarsOnPasteboard: sidecars)
         tab.holdFolderChanges(.drag, true)
+        // The sidecars go along unseen, after the items, as the items past the first few do.
+        let carried = paths + sidecars
         let started = FileDrag.start(
-            from: source, event: event, paths: paths, directories: directories, images: images,
+            from: source, event: event, paths: carried, directories: directories, images: images,
             thumbnails: thumbnails
         ) { [weak self] operation, over in
-            self?.ownDragEnded(paths: paths, operation: operation, over: over)
+            self?.ownDragEnded(paths: carried, operation: operation, over: over)
         }
         if !started {
             Self.ownDrag = nil
@@ -598,7 +607,7 @@ final class TabDragDrop {
         let decision = decide(
             session, target: target, offersMove: offersMove, modifiers: modifiers, answers: answers)
         if decision.refusal == .blocked, session?.sourceSurface == .external { tellDropRefused(sequence: sequence) }
-        guard let session, let target, decision.refusal == nil else { return false }
+        guard let read = session, let target, decision.refusal == nil else { return false }
         if springStart?.sequence == sequence { springStart = nil }
         // A drag taken here is over, and its own write's card is no refusal of it.
         if external?.sequence == sequence {
@@ -608,7 +617,9 @@ final class TabDragDrop {
         }
         // Asked now: the app's own drag is over once dropped. Its sidecars are those the pane it came from folds, not
         // what a pane of this window would say, which may show the folder otherwise, or search results.
-        let fromApp = Self.carriesSidecars(session, own: Self.ownDrag?.session)
+        let onPasteboard = Self.ownDrag?.sidecarsOnPasteboard ?? []
+        let fromApp = Self.carriesSidecars(read, own: Self.ownDrag?.session, onPasteboard: onPasteboard)
+        let session = fromApp ? Self.draggedItems(read, onPasteboard: onPasteboard) : read
         let sidecars =
             fromApp
             ? Self.ownDrag?.pane.map { Self.draggedSidecars(of: session.facts.sourcePaths, foldedIn: $0) } : nil
@@ -639,14 +650,35 @@ final class TabDragDrop {
     }
 
     /// Whether a drop takes the sidecars the pane it came from folds into its pictures: the app's own drag does, from
-    /// this window or another (`own`, the drag the app is making, with the same items); one from another app (Finder)
-    /// is the items it names.
-    static func carriesSidecars(_ session: DragSession, own: DragSession?) -> Bool {
+    /// this window or another (`own`, the drag the app is making, with the same items, and on the pasteboard the
+    /// sidecars it put there after them); one from another app (Finder) is the items it names.
+    static func carriesSidecars(_ session: DragSession, own: DragSession?, onPasteboard: [String] = []) -> Bool {
         guard session.sourceSurface == .external else { return true }
         guard let own else { return false }
-        let mine = own.facts.sourcePaths
+        let mine = own.facts.sourcePaths + onPasteboard
         let dropped = session.facts.sourcePaths
         return mine.count == dropped.count && zip(mine, dropped).allSatisfy { DiskPath($0) == DiskPath($1) }
+    }
+
+    /// The app's own drag as another window of it reads it from the pasteboard: its items, without the sidecars put
+    /// after them for other apps (`onPasteboard`), which the drop takes from the pane they came from, as a drop on its
+    /// own window does, so none is taken twice and a shared one a picture left behind keeps is copied.
+    static func draggedItems(_ session: DragSession, onPasteboard: [String]) -> DragSession {
+        guard session.sourceSurface == .external, !onPasteboard.isEmpty, session.sourceItems.count > onPasteboard.count
+        else { return session }
+        let items = Array(session.sourceItems.dropLast(onPasteboard.count))
+        return DragSession(
+            sourceSurface: session.sourceSurface, sourceItems: items, leadPath: session.leadPath,
+            leadKind: session.leadKind)
+    }
+
+    /// The sidecars a drag out of the app puts on the pasteboard after its items: those the pane it comes from folds
+    /// into the pictures among `paths` (`sidecars(of:foldedIn:)`) that go wholly with them. One a picture left behind
+    /// shares stays off it: another app can only move or copy what it is given, and moved, the picture left would lose
+    /// it.
+    static func sidecarsOut(of paths: [String], foldedIn pane: BrowserPane) -> [String] {
+        let dragged = draggedSidecars(of: paths, foldedIn: pane)
+        return dragged.carried.filter { dragged.movedWhole.contains(DiskPath($0)) }
     }
 
     /// The sidecars the pane a drag came from folds into the pictures among `paths`: from search results as their own
