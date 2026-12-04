@@ -19,6 +19,8 @@ struct PreviewItemLook: Equatable {
     var details: String?
     /// The format's badge, where the folder has more than one format.
     var badge: String?
+    /// The picture's rating, as its XMP says; nil for none, and for anything not a picture.
+    var rating: XMPRating?
     /// What is behind the item: over grey or black the caption is written light, over grey without dimming its
     /// details (`PictureBackground.lightTextAlpha`).
     var background: PictureBackground
@@ -239,6 +241,59 @@ final class PreviewBadgeLabel: PictureLabel {
     }
 }
 
+/// A picture's rating at its bottom left, as Lightroom, Capture One or Bridge wrote it in its XMP: the stars it has,
+/// white, in the format badge's dark box ("★★★★"), or "★4" where the picture is drawn too narrow for them beside the
+/// sidecars' badge; a white ✕ on red for a picture rejected (the owner, 2026-12-03, look A of the ratings mock).
+final class PreviewRatingLabel: PictureLabel {
+    static let starsFont = NSFont.systemFont(ofSize: 10, weight: .bold)
+    static let padding = NSSize(width: 5, height: 3)
+    /// Under this width the stars are counted ("★4"): a portrait at 96 points, everything at 64.
+    static let narrowWidth: CGFloat = 100
+
+    var rating: XMPRating? {
+        didSet {
+            guard rating != oldValue else { return }
+            textNow()
+            setAccessibilityLabel(rating?.spoken)
+        }
+    }
+    /// The picture is drawn under `narrowWidth`.
+    var narrow = false {
+        didSet { if narrow != oldValue { textNow() } }
+    }
+
+    private func textNow() {
+        stringValue = rating.map { narrow ? $0.short : $0.stars } ?? ""
+    }
+
+    private var attributes: [NSAttributedString.Key: Any] {
+        [.font: Self.starsFont, .foregroundColor: NSColor.white, .kern: rating == .rejected ? 0 : 0.5]
+    }
+
+    /// The size the box takes for its stars.
+    var badgeSize: NSSize {
+        let text = (stringValue as NSString).size(withAttributes: attributes)
+        return NSSize(
+            width: ceil(text.width) + Self.padding.width * 2, height: ceil(text.height) + Self.padding.height * 2)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let fill =
+            rating == .rejected
+            ? NSColor(srgbRed: 160 / 255, green: 20 / 255, blue: 20 / 255, alpha: 0.78)
+            : NSColor.black.withAlphaComponent(0.6)
+        fill.setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: 4, yRadius: 4).fill()
+        let font = Self.starsFont
+        let size = (stringValue as NSString).size(withAttributes: attributes)
+        (stringValue as NSString).draw(
+            at: NSPoint(
+                x: ((bounds.width - size.width) / 2).rounded(.down),
+                y: (bounds.height - (font.ascender - font.descender)) / 2),
+            withAttributes: attributes)
+    }
+}
+
 /// What an item of the views that draw previews takes from its pane when the preview is to be asked for again.
 @MainActor
 protocol ThumbnailItem: AnyObject {
@@ -275,6 +330,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     let badge = PreviewBadgeLabel()
     /// The sidecars folded into the picture, at its bottom right: "XMP", drawn as the format is.
     let sidecarMark = PreviewBadgeLabel()
+    let ratingMark = PreviewRatingLabel()
     let tagDots = TagDotsView()
     /// The dots' backdrop, so they read over any picture.
     let tagBackdrop = PreviewLayerView()
@@ -335,6 +391,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         caption.setAccessibilityIdentifier("previews.item.caption")
         badge.setAccessibilityIdentifier("previews.item.format")
         sidecarMark.setAccessibilityIdentifier("previews.item.sidecars")
+        ratingMark.setAccessibilityIdentifier("previews.item.rating")
         tagDots.setAccessibilityIdentifier("previews.item.tags")
         clipboardBadge.setAccessibilityIdentifier("previews.item.badge")
         placeholder.layer?.cornerRadius = Self.radius
@@ -345,13 +402,16 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         dropMarker.source = caption
         // What comes as a folder scrolls (the picture, the caption, the tags) is in every item, hidden while there is
         // none; what shows only when someone acts (the ring, the markers, the clipboard's badge) only while it shows.
-        for part in [placeholder, picture, iconView, fade, caption, badge, sidecarMark, tagBackdrop] as [NSView] {
+        for part in [placeholder, picture, iconView, fade, caption, badge, ratingMark, sidecarMark, tagBackdrop]
+            as [NSView]
+        {
             root.addSubview(part)
         }
         tagBackdrop.addSubview(tagDots)
         fade.isHidden = true
         badge.isHidden = true
         sidecarMark.isHidden = true
+        ratingMark.isHidden = true
         tagBackdrop.isHidden = true
         iconView.isHidden = true
         ring.isHidden = true
@@ -415,6 +475,13 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
             return
         }
         let store = pane.thumbnailStore
+        // A RAW a sidecar may turn waits for its facts, which say the turn: its place shows its color meanwhile.
+        if pane.previewWaitsForTurn(entry, key: key) {
+            if picturePath != key {
+                waitForPicture(of: key, color: store.averageColor(forPath: entry.path), showsIconAfter: nil)
+            }
+            return
+        }
         // The size first: working it out may let go of the previews kept (a screen of another colour space), and what
         // is kept is looked at after, so the picture drawn of the file stays until the new one comes.
         let size = pane.thumbnailPixelSize
@@ -588,10 +655,11 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         captionOff = look.captionFrame == nil || renaming
         caption.isHidden = captionOff || captionCrowded
         badge.stringValue = look.badge ?? ""
-        badge.isHidden = look.badge == nil
+        showsBadge = look.badge != nil
+        showRating(look.rating, entry: entry)
         let sidecars = host.sidecarMark(for: key)
         sidecarMark.stringValue = sidecars ?? ""
-        sidecarMark.isHidden = sidecars == nil
+        showsSidecars = sidecars != nil
         sidecarMark.toolTip = sidecars.map {
             "Sidecar: \($0). It goes with the picture when it is copied, moved or renamed"
         }
@@ -623,6 +691,34 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         DropHighlight.setWiggle(picture, on: dropState == .springing)
         layoutParts()
     }
+
+    /// The stars, or the ✕ of a picture rejected. Stars that come after the item was shown, as a header read late,
+    /// fade in over a tenth of a second (none when motion is reduced); the picture, its place and its caption are
+    /// never touched for them.
+    private func showRating(_ rating: XMPRating?, entry: DirectoryEntry) {
+        let appears = ratingMark.isHidden && rating != nil
+        let sameFile = ratingFor == entry.path
+        ratingMark.rating = rating
+        ratingMark.isHidden = rating == nil
+        ratingFor = entry.path
+        guard appears, sameFile, root.window != nil, !PreviewPictureView.reducesMotion(),
+            let layer = ratingMark.layer
+        else { return }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        fade.duration = 0.1
+        layer.add(fade, forKey: "ratingFade")
+    }
+
+    /// Whether the format's badge and the sidecars' are shown, room allowing: the smallest pictures can't carry them
+    /// beside the stars (`layoutParts`).
+    private var showsBadge = false
+    private var showsSidecars = false
+
+    /// The file whose rating the item shows: a rating that comes for it fades in, one shown with a file the item now
+    /// shows (as it is reused in a scroll) doesn't.
+    private var ratingFor: String?
 
     // MARK: Layout
 
@@ -691,7 +787,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         selectionParts?.gap.frame = drawn.insetBy(dx: Self.ringWidth, dy: Self.ringWidth)
         selectionParts?.backdrop.frame = look.place.insetBy(dx: -Self.backdropPadding, dy: -Self.backdropPadding)
         let inset: CGFloat = drawn.width < 80 ? 3 : 5
-        if !badge.isHidden {
+        if showsBadge {
             let size = badge.badgeSize
             badge.frame = PictureLabel.onWholePixels(
                 NSRect(x: drawn.minX + inset, y: drawn.minY + inset, width: size.width, height: size.height),
@@ -714,18 +810,34 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         captionCrowded = onTop && !Self.carriesCaptionOnTop(width: shown.width)
         caption.isHidden = captionOff || captionCrowded
         fade.isHidden = !onTop || captionCrowded
-        if !sidecarMark.isHidden {
-            // At the bottom right of what is drawn, or over a caption on top of the picture's foot.
-            let size = sidecarMark.badgeSize
-            var bottom = drawn.maxY - inset
-            if onTop, !caption.isHidden, let frame = look.captionFrame {
-                bottom = shown.maxY - CGFloat(PreviewPlaces.overInset) - frame.height - 2
-            }
-            sidecarMark.frame = PictureLabel.onWholePixels(
-                NSRect(
-                    x: drawn.maxX - inset - size.width, y: bottom - size.height, width: size.width, height: size.height),
+        // The stars at the bottom left, the sidecars' badge at the bottom right, both over a caption on top of the
+        // picture's foot.
+        var footBottom = drawn.maxY - inset
+        if onTop, !caption.isHidden, let frame = look.captionFrame {
+            footBottom = shown.maxY - CGFloat(PreviewPlaces.overInset) - frame.height - 2
+        }
+        if !ratingMark.isHidden {
+            ratingMark.narrow = drawn.width < PreviewRatingLabel.narrowWidth
+            let size = ratingMark.badgeSize
+            ratingMark.frame = PictureLabel.onWholePixels(
+                NSRect(x: drawn.minX + inset, y: footBottom - size.height, width: size.width, height: size.height),
                 scale: scale)
         }
+        if showsSidecars {
+            // At the bottom right of what is drawn, or over a caption on top of the picture's foot.
+            let size = sidecarMark.badgeSize
+            sidecarMark.frame = PictureLabel.onWholePixels(
+                NSRect(
+                    x: drawn.maxX - inset - size.width, y: footBottom - size.height, width: size.width,
+                    height: size.height),
+                scale: scale)
+        }
+        // The smallest pictures can't carry every badge: the stars stay, what they cull by; the format's badge goes
+        // where it would meet them above, and the sidecars' where it would meet them beside, until there is room.
+        let stars = ratingMark.isHidden ? nil : ratingMark.frame
+        let between: CGFloat = 2
+        badge.isHidden = !showsBadge || stars.map { badge.frame.maxY + between > $0.minY } ?? false
+        sidecarMark.isHidden = !showsSidecars || stars.map { $0.maxX + between > sidecarMark.frame.minX } ?? false
         if var frame = look.captionFrame {
             if onTop {
                 // On top of the picture's foot, on a fade that reaches up from it over the caption's lines and a little

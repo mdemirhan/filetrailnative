@@ -135,6 +135,8 @@ public struct InfoDetails: Equatable, Sendable {
         /// ImageIO read the file's own header, so All Metadata… has its fields to list; not for what Spotlight said
         /// of a file kept only in the cloud, or of one ImageIO can't read.
         public var readFromFile = false
+        /// What its XMP says, its sidecars' and its own put together; nil where neither says anything.
+        public var xmp: XMPSummary?
 
         public init() {}
 

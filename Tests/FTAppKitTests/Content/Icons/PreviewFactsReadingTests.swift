@@ -47,7 +47,7 @@ import Testing
     private func names(_ count: Int) -> [String] { (0..<count).map { String(format: "%04d.jpg", $0) } }
 
     private func reading(_ reads: Reads, cache: PreviewFactsCache) -> (PreviewFactsReading, Told) {
-        let reading = PreviewFactsReading(cache: cache) { reads($0) }
+        let reading = PreviewFactsReading(cache: cache) { path, _ in reads(path) }
         // A file held here stays one reader's, however long a busy run takes: no other goes on past it, but where a
         // test says so.
         reading.stuckAfter = .seconds(60)
@@ -78,7 +78,7 @@ import Testing
         #expect(told.all == all)
         #expect(told.batches.count > 1 && told.batches.allSatisfy { !$0.isEmpty })
         let entry = ContentModelTests.entry("0599.jpg")
-        #expect(cache.facts(of: DiskPath(entry.path), entry)??.aspect == 1.5)
+        #expect(cache.facts(of: DiskPath(entry.path), PreviewFactsCache.Stamp(entry))??.aspect == 1.5)
     }
 
     // The files to read first are read before the rest of the list and told as soon as they are, without waiting for
@@ -122,7 +122,7 @@ import Testing
         #expect(told.all == ["d.jpg", "e.jpg"])
         #expect(!reads.read.contains("/f/b.jpg"))
         let a = ContentModelTests.entry("a.jpg")
-        #expect(cache.facts(of: DiskPath(a.path), a) == nil)
+        #expect(cache.facts(of: DiskPath(a.path), PreviewFactsCache.Stamp(a)) == nil)
 
         reads.hold("/f/f.jpg")
         reading.read(wanted(["f.jpg", "g.jpg"]))
@@ -163,15 +163,15 @@ import Testing
         let key = DiskPath(entry.path)
         reading.read(wanted(["cloud.jpg"]))
         #expect(await waitUntil { !reading.isReading })
-        guard case .inCloudOnly = cache.known(key, entry) else {
+        guard case .inCloudOnly = cache.known(key, PreviewFactsCache.Stamp(entry)) else {
             Issue.record("not kept as in iCloud only")
             return
         }
-        #expect(cache.facts(of: key, entry) == .some(nil))
+        #expect(cache.facts(of: key, PreviewFactsCache.Stamp(entry)) == .some(nil))
         reads.found = { _ in .facts(PreviewFacts(width: 4, height: 3)) }
         reading.read(wanted(["cloud.jpg"]))
         #expect(await waitUntil { !reading.isReading })
-        #expect(cache.facts(of: key, entry)??.width == 4)
+        #expect(cache.facts(of: key, PreviewFactsCache.Stamp(entry))??.width == 4)
     }
 
     // A file asked for again with another stamp (changed in place, or still being copied in when it was first read) is
@@ -202,7 +202,7 @@ import Testing
         #expect(told.all == ["a.jpg", "b.jpg", "a.jpg", "b.jpg"])
         var entry = ContentModelTests.entry("a.jpg")
         entry.modifiedMs = (entry.modifiedMs ?? 0) + 1000
-        #expect(cache.facts(of: DiskPath(entry.path), entry)??.height == 3)
+        #expect(cache.facts(of: DiskPath(entry.path), PreviewFactsCache.Stamp(entry))??.height == 3)
     }
 
     private func diskStore(_ directory: TemporaryDirectory) -> PreviewFactsDiskStore {
@@ -218,7 +218,7 @@ import Testing
         defer { directory.remove() }
         let first = diskStore(directory)
         let reads = Reads()
-        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { reads($0) }, disk: first)
+        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _ in reads(path) }, disk: first)
         earlier.read(wanted(["a.jpg", "b.jpg", "c.jpg"]))
         #expect(await waitUntil { !earlier.isReading })
         #expect(reads.read.count == 3)
@@ -226,7 +226,7 @@ import Testing
 
         let laterReads = Reads()
         let cache = PreviewFactsCache()
-        let later = PreviewFactsReading(cache: cache, read: { laterReads($0) }, disk: diskStore(directory))
+        let later = PreviewFactsReading(cache: cache, read: { path, _ in laterReads(path) }, disk: diskStore(directory))
         let told = Told()
         later.onRead = { told.batches.append($0.map(\.name)) }
         var changed = ContentModelTests.entry("c.jpg")
@@ -240,7 +240,7 @@ import Testing
         #expect(told.batches.first.map(Set.init) == ["a.jpg", "b.jpg"])
         #expect(Set(told.all) == ["a.jpg", "b.jpg", "c.jpg"])
         let a = ContentModelTests.entry("a.jpg")
-        #expect(cache.facts(of: DiskPath(a.path), a)??.aspect == 1.5)
+        #expect(cache.facts(of: DiskPath(a.path), PreviewFactsCache.Stamp(a))??.aspect == 1.5)
     }
 
     // A file that holds its reader past `stuckAfter` (a share that stopped answering) doesn't hold the rest of the
@@ -292,7 +292,7 @@ import Testing
                 stamp: PreviewFactsCache.Stamp(entry))
         }
         #expect(cache.count == 60_000)
-        #expect(cache.facts(of: DiskPath(entries[0].path), entries[0])??.width == 3)
+        #expect(cache.facts(of: DiskPath(entries[0].path), PreviewFactsCache.Stamp(entries[0]))??.width == 3)
         cache.makeRoom(for: 10)
         #expect(cache.capacity == 75_000)
         cache.makeRoom(for: 1_000_000)

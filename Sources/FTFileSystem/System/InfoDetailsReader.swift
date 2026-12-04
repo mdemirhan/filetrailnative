@@ -154,7 +154,11 @@ public enum InfoDetailsReader {
 
     static func image(path: String, readFile: Bool) -> InfoDetails.Image? {
         var image = InfoDetails.Image()
-        if readFile { fillFromHeader(&image, path: path) }
+        if readFile {
+            fillFromHeader(&image, path: path)
+            // Its sidecars beside it and its own XMP, for Rating & Keywords: a few small files.
+            if image.readFromFile { image.xmp = XMPLookup.summary(ofPicture: path) }
+        }
         if image.width == nil { fillFromSpotlight(&image, Spotlight(path)) }
         return image.isEmpty ? nil : image
     }

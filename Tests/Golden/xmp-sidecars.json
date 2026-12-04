@@ -1,0 +1,361 @@
+{
+  "cases": [
+    {
+      "name": "Lightroom Classic: stars, a label, a turn, keywords and develop settings",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n    xmlns:tiff=\"http://ns.adobe.com/tiff/1.0/\"\n    xmlns:crs=\"http://ns.adobe.com/camera-raw-settings/1.0/\"\n    xmlns:photoshop=\"http://ns.adobe.com/photoshop/1.0/\"\n    xmlns:dc=\"http://purl.org/dc/elements/1.1/\"\n    xmlns:lr=\"http://ns.adobe.com/lightroom/1.0/\"\n   xmp:CreatorTool=\"Adobe Photoshop Lightroom Classic 13.0 (Macintosh)\" xmp:ModifyDate=\"2026-11-02T10:11:12.04+01:00\" xmp:MetadataDate=\"2026-11-02T10:11:12.04+01:00\" xmp:Rating=\"3\" xmp:Label=\"Red\" tiff:Orientation=\"8\" crs:Version=\"16.0\" crs:ProcessVersion=\"15.4\" crs:WhiteBalance=\"As Shot\" crs:Exposure2012=\"+0.35\" crs:HasSettings=\"True\" crs:HasCrop=\"False\" photoshop:SidecarForExtension=\"ARW\">\n   <dc:subject><rdf:Bag><rdf:li>Lisbon</rdf:li><rdf:li>Tram</rdf:li><rdf:li>Portugal</rdf:li></rdf:Bag></dc:subject>\n   <lr:hierarchicalSubject><rdf:Bag><rdf:li>Places|Portugal|Lisbon</rdf:li><rdf:li>Things|Tram</rdf:li></rdf:Bag></lr:hierarchicalSubject>\n   <dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">Tram 28</rdf:li></rdf:Alt></dc:title>\n   <dc:description><rdf:Alt><rdf:li xml:lang=\"x-default\">Up the hill to Graça</rdf:li></rdf:Alt></dc:description>\n   <dc:creator><rdf:Seq><rdf:li>Ana Silva</rdf:li></rdf:Seq></dc:creator>\n   <dc:rights><rdf:Alt><rdf:li xml:lang=\"x-default\">© 2026 Ana Silva</rdf:li></rdf:Alt></dc:rights>\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 3,
+        "labels": [
+          "red:Red"
+        ],
+        "orientation": 8,
+        "keywords": [
+          "Lisbon",
+          "Tram",
+          "Portugal"
+        ],
+        "hierarchicalKeywords": [
+          "Places|Portugal|Lisbon",
+          "Things|Tram"
+        ],
+        "title": "Tram 28",
+        "caption": "Up the hill to Graça",
+        "creators": [
+          "Ana Silva"
+        ],
+        "copyright": "© 2026 Ana Silva",
+        "sidecarForExtension": "arw",
+        "hasDevelopSettings": true,
+        "creatorTool": "Adobe Photoshop Lightroom Classic 13.0 (Macintosh)"
+      }
+    },
+    {
+      "name": "Lightroom Classic in German: Grün is green",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n   xmp:Rating=\"5\" xmp:Label=\"Grün\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 5,
+        "labels": [
+          "green:Grün"
+        ],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "Lightroom Classic in Japanese: 紫 is purple",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n   xmp:Rating=\"1\" xmp:Label=\"紫\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 1,
+        "labels": [
+          "purple:紫"
+        ],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "Bridge: rejected, and its own name for green",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n   xmp:CreatorTool=\"Adobe Bridge 2026\" xmp:Rating=\"-1\" xmp:Label=\"Approved\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": "rejected",
+        "labels": [
+          "green:Approved"
+        ],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": "Adobe Bridge 2026"
+      }
+    },
+    {
+      "name": "Bridge: To Do is purple, whatever its case",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n   xmp:Rating=\"2\" xmp:Label=\"to do\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 2,
+        "labels": [
+          "purple:to do"
+        ],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "Capture One: orange and a turn written as an element",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n    xmlns:tiff=\"http://ns.adobe.com/tiff/1.0/\"\n   xmp:CreatorTool=\"Capture One Macintosh\">\n   <xmp:Rating>4</xmp:Rating>\n   <xmp:Label>Orange</xmp:Label>\n   <tiff:Orientation>6</tiff:Orientation>\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 4,
+        "labels": [
+          "orange:Orange"
+        ],
+        "orientation": 6,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": "Capture One Macintosh"
+      }
+    },
+    {
+      "name": "Capture One: pink",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n   xmp:Rating=\"2\" xmp:Label=\"Pink\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 2,
+        "labels": [
+          "pink:Pink"
+        ],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "darktable: rejected, two color labels and its keywords",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n    xmlns:darktable=\"http://darktable.sf.net/\"\n    xmlns:dc=\"http://purl.org/dc/elements/1.1/\"\n   xmp:Rating=\"-1\" darktable:xmp_version=\"5\" darktable:raw_params=\"0\" darktable:auto_presets_applied=\"1\">\n   <darktable:colorlabels><rdf:Seq><rdf:li>0</rdf:li><rdf:li>3</rdf:li></rdf:Seq></darktable:colorlabels>\n   <dc:subject><rdf:Bag><rdf:li>darktable|format|ARW</rdf:li><rdf:li>beach</rdf:li></rdf:Bag></dc:subject>\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": "rejected",
+        "labels": [
+          "red:Red",
+          "blue:Blue"
+        ],
+        "orientation": null,
+        "keywords": [
+          "darktable|format|ARW",
+          "beach"
+        ],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "darktable: a sidecar named after the whole name, with a rating of one star",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n    xmlns:darktable=\"http://darktable.sf.net/\"\n   xmp:Rating=\"1\" darktable:xmp_version=\"5\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 1,
+        "labels": [],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "digiKam: no stars, the pick label rejects, and its yellow",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n    xmlns:digiKam=\"http://www.digikam.org/ns/1.0/\"\n   xmp:Rating=\"0\" digiKam:PickLabel=\"1\" digiKam:ColorLabel=\"3\">\n   <digiKam:TagsList><rdf:Seq><rdf:li>People/Ana</rdf:li></rdf:Seq></digiKam:TagsList>\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": "rejected",
+        "labels": [
+          "yellow:Yellow"
+        ],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "digiKam: stars win over the pick label",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n    xmlns:digiKam=\"http://www.digikam.org/ns/1.0/\"\n   xmp:Rating=\"4\" digiKam:PickLabel=\"1\" digiKam:ColorLabel=\"0\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 4,
+        "labels": [],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "Photo Mechanic: a color class no list knows is grey, with its name",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n    xmlns:photomechanic=\"http://ns.camerabits.com/photomechanic/1.0/\"\n   xmp:Rating=\"2\" xmp:Label=\"Winner\" photomechanic:ColorClass=\"1\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 2,
+        "labels": [
+          "grey:Winner"
+        ],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "Windows Photos: 75 out of 99 is four stars where there is no xmp:Rating",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:MicrosoftPhoto=\"http://ns.microsoft.com/photo/1.0/\"\n   MicrosoftPhoto:Rating=\"75\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 4,
+        "labels": [],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "Windows Photos: xmp:Rating wins over its own",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n    xmlns:MicrosoftPhoto=\"http://ns.microsoft.com/photo/1.0/\"\n   xmp:Rating=\"2\" MicrosoftPhoto:Rating=\"99\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 2,
+        "labels": [],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "A rating written as a fraction is rounded, and past five is five",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n   xmp:Rating=\"3.0\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 3,
+        "labels": [],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "An orientation outside 1 to 8 is no turn",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n    xmlns:tiff=\"http://ns.adobe.com/tiff/1.0/\"\n   tiff:Orientation=\"9\" xmp:Rating=\"7\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 5,
+        "labels": [],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "A sidecar for a JPEG, named so",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n    xmlns:photoshop=\"http://ns.adobe.com/photoshop/1.0/\"\n   photoshop:SidecarForExtension=\"JPG\" xmp:Rating=\"2\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": 2,
+        "labels": [],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": "jpg",
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    },
+    {
+      "name": "Only the document's history: nothing shown",
+      "input": "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n    xmlns:xmpMM=\"http://ns.adobe.com/xap/1.0/mm/\"\n   xmpMM:DocumentID=\"xmp.did:1234\" xmpMM:InstanceID=\"xmp.iid:5678\">\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>",
+      "output": {
+        "rating": null,
+        "labels": [],
+        "orientation": null,
+        "keywords": [],
+        "hierarchicalKeywords": [],
+        "title": null,
+        "caption": null,
+        "creators": [],
+        "copyright": null,
+        "sidecarForExtension": null,
+        "hasDevelopSettings": false,
+        "creatorTool": null
+      }
+    }
+  ]
+}

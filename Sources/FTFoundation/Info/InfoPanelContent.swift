@@ -154,6 +154,9 @@ extension InfoPanelModel {
                 let read = details?.image?.readFromFile == true && details?.more.cloud != .cloudOnly
                 sections.append(
                     InfoSection(id: .image, rows: imageRows(details?.image, dates: dates), allMetadata: read))
+                if let xmp = details?.image?.xmp, !xmp.isEmpty {
+                    sections.append(InfoSection(id: .ratings, rows: ratingRows(xmp)))
+                }
             case .movie: sections.append(InfoSection(id: .movie, rows: movieRows(details?.media)))
             case .sound: sections.append(InfoSection(id: .sound, rows: soundRows(details?.media)))
             case .pdf, .document: sections.append(InfoSection(id: .document, rows: documentRows(details?.document)))
@@ -331,6 +334,45 @@ extension InfoPanelModel {
         }
         add("Location", location)
         add("Previews", InfoText.previews(isRaw: image.isRaw, embedded: image.embedded))
+        return rows
+    }
+
+    /// What a picture's XMP says, as Lightroom, Capture One or Bridge wrote it, shown and never written: its rating, its
+    /// label, its keywords and the rest, the turn a sidecar gives a RAW, and where they came from.
+    private static func ratingRows(_ xmp: XMPSummary) -> [InfoRow] {
+        var rows: [InfoRow] = []
+        func add(_ label: String, _ text: String?) {
+            if let text, !text.isEmpty { rows.append(row(label, text)) }
+        }
+        add("Rating", xmp.rating.map { $0 == .rejected ? "Rejected" : "\($0.stars) (\($0.spoken))" })
+        add(
+            "Label",
+            xmp.labels.isEmpty
+                ? nil
+                : xmp.labels.map { label in
+                    label.name.caseInsensitiveCompare(label.color.title) == .orderedSame
+                        ? label.name : "\(label.name) (\(label.color.title))"
+                }.joined(separator: ", "))
+        add("Keywords", xmp.keywords.joined(separator: ", "))
+        add("Title", xmp.title)
+        add("Caption", xmp.caption)
+        add("Creator", xmp.creators.joined(separator: ", "))
+        add("Copyright", xmp.copyright)
+        add("Edited", xmp.editedWith)
+        add("Turned", xmp.orientation.map(InfoText.turn))
+        // Where they came from: one sidecar, the file, or both; and the fields the packets disagree on.
+        var origins: [XMPOrigin] = []
+        for field in XMPSummary.Field.allCases {
+            if let origin = xmp.origins[field], !origins.contains(origin) { origins.append(origin) }
+        }
+        let from = origins.map(\.title).joined(separator: ", ")
+        let differ = XMPSummary.Field.allCases.filter { xmp.disagreements.contains($0) }.map(InfoText.fieldName)
+        let others = xmp.sources.filter { !origins.contains($0) }.map(\.phrase)
+        add(
+            "From",
+            differ.isEmpty || others.isEmpty
+                ? from
+                : "\(from) (\(others.joined(separator: ", ")) says otherwise on \(differ.joined(separator: ", ")))")
         return rows
     }
 

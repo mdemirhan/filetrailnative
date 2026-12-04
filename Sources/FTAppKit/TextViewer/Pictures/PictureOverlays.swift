@@ -126,8 +126,11 @@ final class PictureInfoView: NSView {
     /// The lines shown at the left, for a test.
     var shownLines: [String] { lines.filter { !$0.isHidden }.map(\.stringValue) }
 
-    /// Shows `name` and what `facts` says, and the tags.
-    func show(name: String, facts info: PictureFacts, tags: [FinderTagColor], tagNames names: [String]) {
+    /// Shows `name` with its stars and what `facts` says, and the tags.
+    func show(
+        name: String, rating: XMPRating? = nil, facts info: PictureFacts, tags: [FinderTagColor],
+        tagNames names: [String]
+    ) {
         let exposure = [info.exposure, info.focal].compactMap { $0 }.joined(separator: " · ")
         let texts = [
             name, info.camera.map { [$0, info.lens].compactMap { $0 }.joined(separator: " · ") }, exposure,
@@ -136,6 +139,15 @@ final class PictureInfoView: NSView {
         for (line, text) in zip(lines, texts) {
             line.stringValue = text ?? ""
             line.isHidden = (text ?? "").isEmpty
+        }
+        // The stars after the name, on the first line.
+        if let rating, let first = lines.first {
+            let font = first.font ?? NSFont.systemFont(ofSize: 12, weight: .semibold)
+            let line = NSMutableAttributedString(
+                string: name, attributes: [.font: font, .foregroundColor: first.textColor ?? NSColor.labelColor])
+            line.append(NSAttributedString(string: "  ", attributes: [.font: font]))
+            line.append(RatingText.attributed(rating, font: font))
+            first.attributedStringValue = line
         }
         dots.colors = tags
         tagNames.stringValue = names.joined(separator: ", ")
@@ -162,16 +174,35 @@ final class PictureInfoView: NSView {
     }
 }
 
-/// Compare's name over each picture: Select over the one kept, Candidate over the one stepped through.
+/// Compare's name over each picture: Select over the one kept, Candidate over the one stepped through, each with its
+/// stars, so the two are told apart by them too.
 final class PictureCaption: PictureHUD {
     private lazy var text = label(12, .medium)
+    private var name = ""
 
     var stringValue: String {
         get { text.stringValue }
         set {
-            text.stringValue = newValue
-            needsLayout = true
+            name = newValue
+            textNow()
         }
+    }
+
+    /// The picture's rating, after its name; nil for none.
+    var rating: XMPRating? {
+        didSet { if rating != oldValue { textNow() } }
+    }
+
+    private func textNow() {
+        let font = text.font ?? NSFont.systemFont(ofSize: 12, weight: .medium)
+        let line = NSMutableAttributedString(
+            string: name, attributes: [.font: font, .foregroundColor: text.textColor ?? NSColor.labelColor])
+        if let rating {
+            line.append(NSAttributedString(string: "  ", attributes: [.font: font]))
+            line.append(RatingText.attributed(rating, font: font))
+        }
+        text.attributedStringValue = line
+        needsLayout = true
     }
 
     override func layout() {

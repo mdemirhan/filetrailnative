@@ -29,7 +29,15 @@ final class PictureSlot {
     var imageView: ViewerImageView { panel.imageView }
     private let loader: PictureLoader
     private(set) var path: String?
-    private(set) var versions = PictureVersions()
+    private(set) var versions = PictureVersions() {
+        // The stars come with the header: in Compare's caption and the info over the picture.
+        didSet { if versions.header?.rating != oldValue.header?.rating { ratingChanged() } }
+    }
+
+    private func ratingChanged() {
+        panel.caption.rating = versions.header?.rating
+        showInfo()
+    }
     private var token: Int?
     /// Counts the pictures shown: what is heard for one shown before is no longer this slot's.
     private var shows = 0
@@ -478,7 +486,7 @@ final class PictureSlot {
     private func showInfo() {
         guard tools.info else { return }
         panel.info.show(
-            name: label.name, facts: versions.header?.facts ?? PictureFacts(), tags: label.tags,
-            tagNames: label.tagNames)
+            name: label.name, rating: versions.header?.rating, facts: versions.header?.facts ?? PictureFacts(),
+            tags: label.tags, tagNames: label.tagNames)
     }
 }

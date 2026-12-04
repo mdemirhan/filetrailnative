@@ -98,6 +98,105 @@ import UniformTypeIdentifiers
     }
 
     // An opaque picture's average color is three bytes worked out from a small copy; one with transparency has none.
+    /// A sidecar of `fields`, an XMP packet as Lightroom writes it.
+    private func sidecar(_ url: URL, _ attributes: String) throws {
+        let packet = """
+            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+             xmlns:tiff="http://ns.adobe.com/tiff/1.0/" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+             \(attributes)/>
+            </rdf:RDF></x:xmpmeta>
+            """
+        try Data(packet.utf8).write(to: url)
+    }
+
+    private func readFacts(_ path: String, sidecars: [URL]) -> PreviewFacts? {
+        if case .facts(let facts) = PreviewFacts.find(path, sidecars: sidecars.map(\.path)) { return facts }
+        return nil
+    }
+
+    // A RAW's sidecar gives it its rating and its turn: the turn takes the place of the RAW's own, so the shape is
+    // the turned one. A picture with no sidecar and no XMP of its own has neither.
+    @Test func aRAWsSidecarGivesItsRatingAndItsTurn() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        // A camera's RAW stands as a JPEG's bytes under its name: ImageIO reads the header whatever the name says.
+        let raw = root.appending("IMG_0138.ARW")
+        try jpeg(raw, width: 600, height: 400, properties: [kCGImagePropertyOrientation: 1])
+        #expect(readFacts(raw.path, sidecars: [])?.rating == nil)
+        #expect(readFacts(raw.path, sidecars: [])?.sidecarTurn == nil)
+        let xmp = root.appending("IMG_0138.xmp")
+        try sidecar(xmp, #"xmp:Rating="4" tiff:Orientation="6""#)
+        let facts = try #require(readFacts(raw.path, sidecars: [xmp]))
+        #expect(facts.rating == .stars(4) && facts.sidecarTurn == 6)
+        #expect(facts.width == 400 && facts.height == 600)
+        // Turned back upright in the sidecar: wide again, though the camera's own said nothing different.
+        try sidecar(xmp, #"xmp:Rating="-1" tiff:Orientation="1""#)
+        let upright = try #require(readFacts(raw.path, sidecars: [xmp]))
+        #expect(upright.rating == .rejected && upright.sidecarTurn == 1 && upright.width == 600)
+        // Each of the eight: 5 to 8 turn it a quarter.
+        for orientation in 1...8 {
+            try sidecar(xmp, "tiff:Orientation=\"\(orientation)\"")
+            let shaped = try #require(readFacts(raw.path, sidecars: [xmp]))
+            #expect(shaped.sidecarTurn == UInt8(orientation))
+            #expect(shaped.width == (orientation >= 5 ? 400 : 600), "orientation \(orientation)")
+        }
+    }
+
+    // A JPEG's sidecar gives it its rating but never its turn: its own orientation is applied as ever.
+    @Test func aJPEGsSidecarRatesItButDoesntTurnIt() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let picture = root.appending("IMG_0139.jpg")
+        try jpeg(picture, width: 600, height: 400, properties: [kCGImagePropertyOrientation: 1])
+        let xmp = root.appending("IMG_0139.xmp")
+        try sidecar(xmp, #"xmp:Rating="2" tiff:Orientation="6""#)
+        let facts = try #require(readFacts(picture.path, sidecars: [xmp]))
+        #expect(facts.rating == .stars(2) && facts.sidecarTurn == nil && facts.width == 600)
+    }
+
+    // A sidecar that names another picture's extension is that picture's alone: the JPEG of a RAW and JPEG pair isn't
+    // rated by the RAW's.
+    @Test func aSidecarForAnotherExtensionIsLeftOut() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let picture = root.appending("IMG_0140.JPG")
+        try jpeg(picture, width: 600, height: 400)
+        let xmp = root.appending("IMG_0140.xmp")
+        try sidecar(xmp, #"xmp:Rating="5" photoshop:SidecarForExtension="ARW""#)
+        #expect(readFacts(picture.path, sidecars: [xmp])?.rating == nil)
+        try sidecar(xmp, #"xmp:Rating="5" photoshop:SidecarForExtension="JPG""#)
+        #expect(readFacts(picture.path, sidecars: [xmp])?.rating == .stars(5))
+    }
+
+    // A sidecar that can't be read, or isn't there any more, leaves the picture's facts as they are without it.
+    @Test func aSidecarThatCantBeReadChangesNothing() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let raw = root.appending("IMG_0141.ARW")
+        try jpeg(raw, width: 600, height: 400)
+        let broken = root.appending("IMG_0141.xmp")
+        try Data("<x:xmpmeta".utf8).write(to: broken)
+        let facts = try #require(readFacts(raw.path, sidecars: [broken, root.appending("gone.xmp")]))
+        #expect(facts.rating == nil && facts.sidecarTurn == nil && facts.width == 600)
+    }
+
+    // The sidecars' stamp changes with a sidecar's name, time or size, and is 0 for none.
+    @Test func theSidecarsStampChangesWithAnySidecar() {
+        func entry(_ name: String, _ modified: Int64, _ size: Int64) -> DirectoryEntry {
+            DirectoryEntry(
+                path: "/f/\(name)", name: name, fileExtension: "xmp", kind: .file, isHidden: false, isSymlink: false,
+                sizeBytes: size, modifiedMs: modified)
+        }
+        let base = PreviewFacts.sidecarsStamp([entry("a.xmp", 1, 10)])
+        #expect(PreviewFacts.sidecarsStamp([]) == 0 && base != 0)
+        #expect(PreviewFacts.sidecarsStamp([entry("a.xmp", 1, 10)]) == base)
+        #expect(PreviewFacts.sidecarsStamp([entry("a.xmp", 2, 10)]) != base)
+        #expect(PreviewFacts.sidecarsStamp([entry("a.xmp", 1, 11)]) != base)
+        #expect(PreviewFacts.sidecarsStamp([entry("b.xmp", 1, 10)]) != base)
+        #expect(PreviewFacts.sidecarsStamp([entry("a.xmp", 1, 10), entry("a.acr", 1, 10)]) != base)
+    }
+
     @Test func anOpaquePictureHasItsAverageColor() throws {
         let side = 64
         let context = try #require(

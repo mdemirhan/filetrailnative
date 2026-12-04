@@ -14,6 +14,9 @@ struct FilterBarState {
     var spaceCommand: String?
     /// The title of a value chosen, for a menu's button.
     var title: (String) -> String? = { _ in nil }
+    /// The menus the items here offer: Rating only where there are pictures. A menu with something chosen shows all
+    /// the same, so it can be taken off.
+    var offered: Set<FilterGroup> = Set(FilterGroup.allCases)
 }
 
 /// The pane's filter bar, across the top of the list. From the left: the name typed (it has no caret, as typing goes on
@@ -107,6 +110,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
     /// Each group's symbol, which is all its button shows when there is no room for its title.
     static let groupSymbols: [FilterGroup: String] = [
         .tags: "tag", .category: "square.grid.2x2", .date: "calendar", .fileExtension: "doc.plaintext",
+        .rating: "star",
     ]
     /// A group's title on its button, as short as it reads.
     static func shortTitle(_ group: FilterGroup) -> String { group == .fileExtension ? "Ext" : group.title }
@@ -673,7 +677,10 @@ final class ListFilterBarView: NSView, TextStyleSource {
         let iconSide: CGFloat = 22
         let typed = !shownState.query.isEmpty
         let hasNames = !shownState.filters.names.isEmpty
-        let menuItems: [OverflowItem] = (hasNames ? [.names] : []) + FilterGroup.allCases.map { .group($0) }
+        let groups = FilterGroup.allCases.filter {
+            shownState.offered.contains($0) || !shownState.filters.chosenIDs($0).isEmpty
+        }
+        let menuItems: [OverflowItem] = (hasNames ? [.names] : []) + groups.map { .group($0) }
         func view(_ item: OverflowItem) -> NSButton {
             switch item {
             case .names: names

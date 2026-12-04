@@ -252,11 +252,57 @@ struct InfoImageTests {
         #expect(downloaded == [.general, .dates, .image, .permissions, .downloaded, .more])
     }
 
+    // A picture whose XMP says something has Rating & Keywords after Image: its rating, its label with its color where
+    // its name isn't one, its keywords and the rest, the turn a sidecar gives a RAW, and where they came from, with the
+    // fields its packets disagree on. A picture whose XMP says nothing has no such section.
+    @Test func aPicturesXMPIsShownUnderRatingAndKeywords() {
+        var details = InfoDetails()
+        details.image = InfoDetails.Image()
+        details.image?.readFromFile = true
+        #expect(!Self.content(Self.item("IMG_0138.ARW"), details).sections.map(\.id).contains(.ratings))
+        let sidecar = XMPPacket(
+            origin: .sidecar("IMG_0138.xmp"),
+            fields: XMPFields([
+                XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "4"),
+                XMPProperty(namespace: XMPNamespace.xmp, name: "Label", value: "Approved"),
+                XMPProperty(namespace: XMPNamespace.tiff, name: "Orientation", value: "6"),
+                XMPProperty(namespace: XMPNamespace.dublinCore, name: "subject", values: ["Lisbon", "Tram"]),
+                XMPProperty(namespace: XMPNamespace.dublinCore, name: "rights", value: "© Ana"),
+                XMPProperty(namespace: XMPNamespace.cameraRaw, name: "HasSettings", value: "True"),
+                XMPProperty(
+                    namespace: XMPNamespace.xmp, name: "CreatorTool",
+                    value: "Adobe Photoshop Lightroom Classic 13.0 (Macintosh)"),
+            ]))
+        let own = XMPPacket(
+            origin: .file, fields: XMPFields([XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "2")]))
+        details.image?.xmp = XMPSummary(packets: [sidecar, own], pictureName: "IMG_0138.ARW", isRaw: true)
+        let content = Self.content(Self.item("IMG_0138.ARW"), details)
+        #expect(content.sections.map(\.id) == [.general, .dates, .image, .ratings, .permissions, .more])
+        func value(_ label: String) -> InfoValue? { InfoPanelModelTests.row(content, .ratings, label)?.value }
+        #expect(value("Rating") == .text("★★★★ (4 stars)"))
+        #expect(value("Label") == .text("Approved (Green)"))
+        #expect(value("Keywords") == .text("Lisbon, Tram"))
+        #expect(value("Copyright") == .text("© Ana"))
+        #expect(value("Edited") == .text("Adobe Photoshop Lightroom Classic"))
+        #expect(value("Turned") == .text("A quarter right"))
+        #expect(value("From") == .text("Sidecar IMG_0138.xmp (the file says otherwise on the rating)"))
+        #expect(value("Title") == nil && value("Caption") == nil)
+
+        // Rejected, from the file alone, which a JPEG's own XMP wins.
+        let rejected = XMPPacket(
+            origin: .file, fields: XMPFields([XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "-1")]))
+        details.image?.xmp = XMPSummary(packets: [rejected], pictureName: "a.jpg", isRaw: false)
+        let jpeg = Self.content(Self.item("a.jpg"), details)
+        #expect(InfoPanelModelTests.row(jpeg, .ratings, "Rating")?.value == .text("Rejected"))
+        #expect(InfoPanelModelTests.row(jpeg, .ratings, "From")?.value == .text("In the file"))
+    }
+
     // The folded sections are saved in the panel's order.
     @Test func theSectionsOrderIsThePanels() {
         #expect(
             InfoSection.ID.allCases == [
-                .general, .dates, .image, .movie, .sound, .document, .text, .application, .volume, .diskImage,
+                .general, .dates, .image, .ratings, .movie, .sound, .document, .text, .application, .volume,
+                .diskImage,
                 .permissions, .downloaded, .more,
             ])
     }

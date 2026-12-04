@@ -68,10 +68,13 @@ public final class PreviewDiskCache: Sendable {
         public var size: Int64
         /// Whether its volume is encrypted: then it is kept only where the cache is on that same volume.
         public var onEncryptedVolume: Bool
+        /// The turn a sidecar gives it, an EXIF orientation 1 to 8, which its picture is made with; 0 for none. A
+        /// picture kept with another turn is made again; one kept before turns were kept has none.
+        public var turn: UInt8
 
         public init(
             volume: String, fileID: UInt64, modifiedSeconds: Int64, modifiedNanoseconds: Int64, size: Int64,
-            onEncryptedVolume: Bool = false
+            onEncryptedVolume: Bool = false, turn: UInt8 = 0
         ) {
             self.volume = volume
             self.fileID = fileID
@@ -79,12 +82,13 @@ public final class PreviewDiskCache: Sendable {
             self.modifiedNanoseconds = modifiedNanoseconds
             self.size = size
             self.onEncryptedVolume = onEncryptedVolume
+            self.turn = turn
         }
 
-        /// The same file as it was then: the same ID, modification time and size.
+        /// The same file as it was then, turned the same: the same ID, modification time, size and turn.
         public func sameVersion(as other: Source) -> Bool {
             fileID == other.fileID && modifiedSeconds == other.modifiedSeconds
-                && modifiedNanoseconds == other.modifiedNanoseconds && size == other.size
+                && modifiedNanoseconds == other.modifiedNanoseconds && size == other.size && turn == other.turn
         }
     }
 
@@ -277,10 +281,11 @@ public final class PreviewDiskCache: Sendable {
     }
 
     private func store(_ picture: Picture, of source: Source, path: String, bucket: Int) {
-        // Changed while it was read, the picture may be of either version: it isn't kept.
-        guard let current = Self.source(ofPath: path), current.volume == source.volume, current.sameVersion(as: source),
-            let payload = Self.encoded(picture)
-        else { return }
+        // Changed while it was read, the picture may be of either version: it isn't kept. The turn is the sidecar's,
+        // not the file's, so the file is checked as it is with the turn it was made with.
+        guard var current = Self.source(ofPath: path), current.volume == source.volume else { return }
+        current.turn = source.turn
+        guard current.sameVersion(as: source), let payload = Self.encoded(picture) else { return }
         var entry = EntryHeader(source: source, bucket: bucket, picture: picture, payload: payload.count).data
         entry.append(payload)
         let destination = entryPath(source, bucket: bucket)
@@ -475,7 +480,8 @@ struct EntryHeader {
         bucket = Int(value(UInt32.self, at: 8))
         source = PreviewDiskCache.Source(
             volume: "", fileID: value(UInt64.self, at: 12), modifiedSeconds: value(Int64.self, at: 20),
-            modifiedNanoseconds: value(Int64.self, at: 28), size: value(Int64.self, at: 36))
+            modifiedNanoseconds: value(Int64.self, at: 28), size: value(Int64.self, at: 36),
+            turn: value(UInt8.self, at: 47))
         isOpaque = flags & 1 != 0
         color =
             flags & 2 != 0
@@ -503,7 +509,7 @@ struct EntryHeader {
         append(color?.red ?? 0)
         append(color?.green ?? 0)
         append(color?.blue ?? 0)
-        append(UInt8(0))
+        append(source.turn)
         append(UInt64(payload))
         return data
     }

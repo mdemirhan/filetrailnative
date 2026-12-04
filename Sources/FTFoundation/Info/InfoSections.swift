@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 public struct InfoSection: Equatable, Sendable {
     public enum ID: String, Codable, Sendable, CaseIterable {
         case general, dates
-        case image, movie, sound, document, text, application, volume, diskImage
+        case image, ratings, movie, sound, document, text, application, volume, diskImage
         case permissions, downloaded, more
 
         public var title: String {
@@ -15,6 +15,7 @@ public struct InfoSection: Equatable, Sendable {
             case .dates: "Dates"
             case .permissions: "Sharing & Permissions"
             case .image: "Image"
+            case .ratings: "Rating & Keywords"
             case .movie: "Movie"
             case .sound: "Sound"
             case .document: "Document"
@@ -103,6 +104,36 @@ public enum InfoContentKind: Equatable, Sendable {
 
 /// The words of the panel's values.
 public enum InfoText {
+    /// The turn a sidecar gives a RAW, in words: "A quarter right", "Upside down", "Mirrored".
+    public static func turn(_ orientation: UInt8) -> String {
+        switch orientation {
+        case 1: "Upright"
+        case 2: "Mirrored"
+        case 3: "Upside down"
+        case 4: "Upside down, mirrored"
+        case 5: "A quarter left, mirrored"
+        case 6: "A quarter right"
+        case 7: "A quarter right, mirrored"
+        case 8: "A quarter left"
+        default: "Upright"
+        }
+    }
+
+    /// A field of a picture's XMP, as the Info panel names it in a sentence.
+    public static func fieldName(_ field: XMPSummary.Field) -> String {
+        switch field {
+        case .rating: "the rating"
+        case .label: "the label"
+        case .orientation: "the turn"
+        case .keywords: "the keywords"
+        case .title: "the title"
+        case .caption: "the caption"
+        case .creator: "the creator"
+        case .copyright: "the copyright"
+        case .edited: "the edits"
+        }
+    }
+
     public static let pending = InfoPanelModel.pending
 
     /// "3,104,512 bytes".

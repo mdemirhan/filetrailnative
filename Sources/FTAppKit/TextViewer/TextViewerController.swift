@@ -1994,7 +1994,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                     ? ViewerHeaderView.Tool(enabled: filmstripApplies, on: settings.pictureTools.filmstrip) : nil,
                 showsNextAfterTagKey: showsNextAfterTagKey, opensInEditor: opensInEditor,
                 rawFiles: settings.rawFiles, zoomPercent: zoomPercent,
-                canFollow: shownCanFollow, tags: tags.colors, tagNames: tags.names))
+                canFollow: shownCanFollow, tags: tags.colors, tagNames: tags.names, rating: namedRating))
         refreshFooter()
         onStateChange()
         view.needsLayout = true

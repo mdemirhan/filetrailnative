@@ -165,16 +165,31 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private(set) var listed: [DirectoryEntry] = [] {
         didSet {
             sourceVersion &+= 1
+            listedHasPictures = nil
             // Names and, over search results, the folders they are in: no more than the list holds.
             foldedNames.limit = max(Self.foldedNamesFloor, listed.count * 2)
         }
     }
     private(set) var entries: [DirectoryEntry] = []
+    /// Whether the listing holds a picture, which offers the bar's Rating menu: worked out once a listing, when the bar
+    /// asks.
+    private var listedHasPictures: Bool?
+    private var offersRating: Bool {
+        if let known = listedHasPictures { return known }
+        let found = listed.contains {
+            !$0.isDirectoryLike && PreviewFacts.kind(ofExtension: $0.fileExtension) == .picture
+        }
+        listedHasPictures = found
+        return found
+    }
     /// The folder's listing whole, its sidecars among it, and which of its items are sidecars of which pictures: what
     /// `listed` is made of, the sidecars left out while the pane folds them (View ▸ Sidecar Files). Kept while search
     /// results show, which have no sidecars folded.
     private(set) var listedWhole: [DirectoryEntry] = []
     private(set) var sidecars = ListingSidecars.none
+    /// The read of the folder's shared sidecars under way (`narrowSharedSidecars`), and which folder read it is for.
+    private var sidecarsNarrowing: Task<Void, Never>?
+    private var sidecarsGeneration = 0
     private(set) var selection = ContentSelection.empty
     /// What the pane shows in place of items: `loading` while a read is under way, otherwise what the last one
     /// settled on.
@@ -557,6 +572,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         listedWhole = whole
         sidecars = found
+        narrowSharedSidecars()
         // The items shown: without the sidecars while the pane folds them into their pictures.
         let newEntries = foldedListing
         // The folder read again under search results (hidden files, a change on disk) waits for them to close.
@@ -574,6 +590,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             typedNameEnded()
             startDetailsOver()
             forgetDatesTakenWanted()
+            if !ratingsWaiting.isEmpty { forgetRatingsWaiting() }
             hiddenItemCount = 0
         } else {
             // The items that changed have their details read again, and those being read are read once more after.
@@ -1000,9 +1017,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             ? .date((dates ?? DateGroups(now: now())).key(milliseconds: entry.modifiedMs, missing: "No Date")) : .unread
         let fileExtension: FilterValue? =
             isFolder ? nil : groups.contains(.fileExtension) ? .fileExtension(entry.fileExtension) : .unread
+        let rating = groups.contains(.rating) ? ratingValues(of: entry) : []
         return FilterFacts(
             name: entry.name, isFolder: isFolder, tags: tags.map(FilterValue.tag), category: category, date: date,
-            fileExtension: fileExtension)
+            fileExtension: fileExtension, rating: rating)
     }
 
     /// The groups the bar's filters read of each item: those with something chosen, and `menu`'s own for its values.
@@ -1469,11 +1487,83 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// menus' counts and for the next typed letter to narrow.
     private func applyBarFilters() {
         beforeBarFilters = entries
+        readingRatings = false
         guard paneFilters.isFiltering else { return }
-        let groups = groupsRead()
+        var filters = paneFilters
+        if !filters.chosenIDs(.rating).isEmpty, searchDisplay == nil {
+            // A picture whose rating was never read holds the Rating filter off: the list stays as it was until every
+            // one is read, then changes once (`ratingsRead`).
+            if readRatings(of: entries) {
+                filters.chosen[.rating] = nil
+                readingRatings = true
+            }
+        }
+        let groups = Set(filters.chosen.keys)
         let dates = dateGroups(for: groups)
-        entries = paneFilters.filter(
+        entries = filters.filter(
             entries, facts: { filterFacts($0, groups: groups, dates: dates) }, cache: foldedNames)
+    }
+
+    // MARK: Ratings
+
+    /// Whether the Rating filter waits for pictures whose ratings were never read.
+    private(set) var readingRatings = false
+    /// The pictures whose ratings are being read for the Rating filter.
+    private var ratingsWaiting = Set<DiskPath>()
+    private lazy var ratingsReading: PreviewFactsReading = {
+        let reading = PreviewFactsReading(disk: PreviewThumbnails.factsDisk)
+        reading.onRead = { [weak self] read in self?.ratingsRead(read) }
+        return reading
+    }()
+
+    /// A picture's values in the Rating menu, as its facts say: the facts of the picture as it is now, or as it was
+    /// while it is read again (a sidecar Lightroom rewrote); none for a folder, any other file, or a picture never
+    /// read.
+    private func ratingValues(of entry: DirectoryEntry) -> [FilterValue] {
+        guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else {
+            return []
+        }
+        let key = DiskPath(entry.path)
+        let cache = PreviewFactsCache.shared
+        if let facts = cache.facts(of: key, factsStamp(of: entry, key: key)) {
+            return FilterValue.ratings(facts?.rating)
+        }
+        guard let last = cache.lastFacts(of: key) else { return [] }
+        return FilterValue.ratings(last?.rating)
+    }
+
+    /// Reads the ratings of the pictures among `items` not known as they are now, at the facts' priority; says whether
+    /// any was never read, which holds the Rating filter off until it is.
+    private func readRatings(of items: [DirectoryEntry]) -> Bool {
+        let cache = PreviewFactsCache.shared
+        var wanted: [PreviewFactsReading.Wanted] = []
+        var neverRead = false
+        for entry in items where !entry.isDirectoryLike {
+            guard PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else { continue }
+            let key = DiskPath(entry.path)
+            let sidecars = sidecarFiles(for: key)
+            let stamp = PreviewFactsCache.Stamp(entry, sidecars: sidecars)
+            guard case .unknown = cache.known(key, stamp) else { continue }
+            if cache.lastFacts(of: key) == nil { neverRead = true }
+            guard ratingsWaiting.insert(key).inserted else { continue }
+            wanted.append(.init(key: key, path: entry.path, stamp: stamp, sidecars: sidecars.map(\.path)))
+        }
+        if !wanted.isEmpty { ratingsReading.add(wanted) }
+        return neverRead
+    }
+
+    /// Ratings came: once none is left to read the list is filtered again, in one change; a rating that changed shows
+    /// or hides its picture alone.
+    private func ratingsRead(_ read: [DiskPath]) {
+        for key in read { ratingsWaiting.remove(key) }
+        guard ratingsWaiting.isEmpty, searchDisplay == nil, !paneFilters.chosenIDs(.rating).isEmpty else { return }
+        filterChanged(.keptWhereShown(previousPaths: entryPaths))
+    }
+
+    /// The pictures' ratings left to read go with the folder.
+    private func forgetRatingsWaiting() {
+        ratingsWaiting.removeAll()
+        ratingsReading.stop()
     }
 
     /// Show and Hide Filters' key as Settings → Shortcuts has it; nil with none.
@@ -1487,6 +1577,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         state.shown = entries.count
         state.total = listed.count
         state.filters = paneFilters
+        // Rating where there are pictures, in a folder: the bar's menus never apply to search results.
+        if !(searchDisplay == nil && offersRating) { state.offered.remove(.rating) }
         state.spaceCommand = spaceCommandOverFilter
         let titles = chosenTitles
         state.title = { titles[$0] }
@@ -2326,7 +2418,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             return created
         }
         let key = DiskPath(entry.path)
-        switch PreviewFactsCache.shared.known(key, entry) {
+        switch PreviewFactsCache.shared.known(key, factsStamp(of: entry, key: key)) {
         case .read(let facts): return facts?.dateTaken ?? created
         case .inCloudOnly:
             // Its creation date for now; read again once a new listing may have brought it down, as Previews reads it,
@@ -2361,9 +2453,18 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return reading
     }()
 
+    /// A picture's facts as they are now, its sidecars' stamp with its own, as the Previews view keeps them: the one
+    /// cache serves both.
+    private func factsStamp(of entry: DirectoryEntry, key: DiskPath) -> PreviewFactsCache.Stamp {
+        PreviewFactsCache.Stamp(entry, sidecars: sidecarFiles(for: key))
+    }
+
     private func askDateTaken(_ key: DiskPath, _ entry: DirectoryEntry) {
         guard datesTakenWanted[key] == nil else { return }
-        datesTakenWanted[key] = .init(key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry))
+        let sidecars = sidecarFiles(for: key)
+        datesTakenWanted[key] = .init(
+            key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry, sidecars: sidecars),
+            sidecars: sidecars.map(\.path))
         datesTakenOrder.append(key)
         guard !datesTakenFlushQueued else { return }
         datesTakenFlushQueued = true
@@ -2494,7 +2595,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let text = StatusSummary.content(
                 itemCount: listed.count,
                 shownCount: filter.isEmpty && !paneFilters.isFiltering ? nil : entries.count,
-                selectedCount: selection.paths.count, withSidecars: sidecarPicturesShown)
+                selectedCount: selection.paths.count, withSidecars: sidecarPicturesShown,
+                readingRatings: readingRatings)
             if selection.isEmpty {
                 let size = statusFolderPath.flatMap {
                     StatusSummary.folderSlot(
@@ -2620,6 +2722,11 @@ extension ContentPaneController {
         return entries.reduce(0) { $0 + (sidecars.byPicture[DiskPath($1.path)] == nil ? 0 : 1) }
     }
 
+    func sidecarFiles(for key: DiskPath) -> [DirectoryEntry] {
+        guard searchDisplay == nil else { return [] }
+        return sidecars.byPicture[key] ?? []
+    }
+
     func sidecarMark(for key: DiskPath) -> String? {
         guard foldsSidecars, let first = sidecars.byPicture[key]?.first else { return nil }
         return SidecarNames.mark(first.name)
@@ -2653,6 +2760,35 @@ extension ContentPaneController {
     }
 
     /// The items shown again from the folder's whole listing, with or without its sidecars as the pane shows them now.
+    /// The shared sidecars of the folder shown, read after it shows, away from the main thread: one that names one of
+    /// its pictures' extensions becomes that picture's alone, for its mark and the writes that carry it. Only XMP
+    /// sidecars several pictures share are read, each once while it is unchanged; the folder shows without waiting.
+    private func narrowSharedSidecars() {
+        sidecarsNarrowing?.cancel()
+        sidecarsNarrowing = nil
+        let shared = sidecars.shared
+        guard !shared.isEmpty else { return }
+        sidecarsGeneration &+= 1
+        let generation = sidecarsGeneration
+        sidecarsNarrowing = Task { [weak self] in
+            let named = await BlockingWork.run(qos: .utility) {
+                var named: [DiskPath: String] = [:]
+                for sidecar in shared {
+                    if let ext = XMPLookup.cachedSidecar(sidecar.string)?.sidecarForExtension { named[sidecar] = ext }
+                }
+                return named
+            }
+            guard let self, !Task.isCancelled, generation == self.sidecarsGeneration, !named.isEmpty else { return }
+            let before = self.sidecars
+            self.sidecars = before.narrowed(named)
+            // The pictures that lost a sidecar lose its mark; the status bar counts them again.
+            let changed = Set(
+                before.byPicture.keys.filter { before.byPicture[$0]?.count != self.sidecars.byPicture[$0]?.count })
+            if !changed.isEmpty { pane?.refresh(paths: changed) }
+            updateStatus()
+        }
+    }
+
     private func refold() {
         guard canRefold else { return }
         show(

@@ -33,6 +33,11 @@ struct PictureHeader: Equatable, Sendable {
     /// Frames of an animation, shown one after another; 1 for a still picture.
     var frames = 1
     var facts = PictureFacts()
+    /// Its rating, as its XMP says (its sidecars' and its own); nil for none.
+    var rating: XMPRating?
+    /// The turn a sidecar gives a RAW, an EXIF orientation 1 to 8, in place of the RAW's own: the size above is turned
+    /// by it, and every picture of it made so. Nil where no sidecar turns it.
+    var sidecarTurn: UInt8?
 
     /// Whether it has light above white to show where the display can.
     var holdsHDR: Bool { hasGainMap || isProRaw }
@@ -66,17 +71,21 @@ enum PictureReader {
 
     /// The file's header; nil for a file ImageIO can't read, which may still be a RAW with an embedded JPEG
     /// (`unsupportedRawHeader`).
-    static func header(_ url: URL) -> PictureHeader? {
+    static func header(_ url: URL, path: String) -> PictureHeader? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions), CGImageSourceGetCount(source) > 0,
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, sourceOptions) as? [CFString: Any],
             let width = properties[kCGImagePropertyPixelWidth] as? Int,
             let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
         else { return nil }
-        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        // Its sidecars beside it and its own XMP: a few small files, read once for the picture shown.
+        let xmp = XMPLookup.summary(ofPicture: path)
+        let orientation = xmp?.orientation.map(Int.init) ?? properties[kCGImagePropertyOrientation] as? Int ?? 1
         let upright =
             (5...8).contains(orientation)
             ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
         var header = PictureHeader(pixelSize: upright)
+        header.rating = xmp?.rating
+        header.sidecarTurn = xmp?.orientation
         header.facts = facts(properties)
         let type = (CGImageSourceGetType(source) as String?).flatMap(UTType.init)
         header.isRaw = type?.conforms(to: .rawImage) == true || isRaw(extension: url.pathExtension)
@@ -94,17 +103,20 @@ enum PictureReader {
 
     /// The header of a RAW from a camera ImageIO doesn't know, and the JPEG in it found by the file's structure, which
     /// `embedded` takes rather than reading the file again: its size is that JPEG's, if it has one.
-    static func unsupportedRaw(_ url: URL) -> (header: PictureHeader, jpeg: Data)? {
+    static func unsupportedRaw(_ url: URL, path: String) -> (header: PictureHeader, jpeg: Data)? {
         guard isRaw(extension: url.pathExtension), let jpeg = embeddedJPEGData(url),
             let source = CGImageSourceCreateWithData(jpeg as CFData, sourceOptions),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, sourceOptions) as? [CFString: Any],
             let width = properties[kCGImagePropertyPixelWidth] as? Int,
             let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
         else { return nil }
-        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        let xmp = XMPLookup.summary(ofPicture: path)
+        let orientation = xmp?.orientation.map(Int.init) ?? properties[kCGImagePropertyOrientation] as? Int ?? 1
         var header = PictureHeader(
             pixelSize: (5...8).contains(orientation)
                 ? CGSize(width: height, height: width) : CGSize(width: width, height: height))
+        header.rating = xmp?.rating
+        header.sidecarTurn = xmp?.orientation
         header.isRaw = true
         header.readsInImageIO = false
         header.facts = facts(properties)
@@ -140,23 +152,28 @@ enum PictureReader {
     /// the file holds without rendering the RAW. Read from the file's own structure for a camera ImageIO doesn't know,
     /// or `found` there already with its header (`unsupportedRaw`).
     static func embedded(_ url: URL, header: PictureHeader, longestSide: Int, found: Data? = nil) -> DecodedPicture? {
+        // A sidecar's turn takes the place of the file's own: the picture is taken as it is kept, and turned.
+        let turn = header.sidecarTurn
         let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageIfAbsent: false, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceCreateThumbnailFromImageIfAbsent: false,
+            kCGImageSourceCreateThumbnailWithTransform: turn == nil,
             kCGImageSourceThumbnailMaxPixelSize: max(1, longestSide), kCGImageSourceShouldCacheImmediately: true,
         ]
+        func turned(_ image: CGImage) -> DecodedPicture? {
+            guard let turn else { return DecodedPicture(image: image, isHDR: false) }
+            return PictureTurn.turned(image, orientation: turn).map { DecodedPicture(image: $0, isHDR: false) }
+        }
         if header.readsInImageIO, let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions),
             let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         {
-            return DecodedPicture(image: image, isHDR: false)
+            return turned(image)
         }
         guard let jpeg = found ?? embeddedJPEGData(url),
             let source = CGImageSourceCreateWithData(jpeg as CFData, sourceOptions)
         else { return nil }
         var always = options
         always[kCGImageSourceCreateThumbnailFromImageAlways] = true
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, always as CFDictionary).map {
-            DecodedPicture(image: $0, isHDR: false)
-        }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, always as CFDictionary).flatMap(turned)
     }
 
     /// The largest JPEG in the file that ImageIO reads, found by its structure (`EmbeddedJPEG`), and copied out of it.
@@ -177,11 +194,14 @@ enum PictureReader {
 
     // MARK: The picture
 
-    /// Core Image's RAW filter for the file; nil for a camera macOS doesn't know.
+    /// Core Image's RAW filter for the file, turned as a sidecar says where one does; nil for a camera macOS doesn't
+    /// know.
     static func rawFilter(_ url: URL, header: PictureHeader) -> CIRAWFilter? {
-        guard header.isRaw, header.readsInImageIO, let filter = CIRAWFilter(imageURL: url),
-            let extent = filter.outputImage?.extent, !extent.isEmpty, !extent.isInfinite
-        else { return nil }
+        guard header.isRaw, header.readsInImageIO, let filter = CIRAWFilter(imageURL: url) else { return nil }
+        if let turn = header.sidecarTurn, let orientation = CGImagePropertyOrientation(rawValue: UInt32(turn)) {
+            filter.orientation = orientation
+        }
+        guard let extent = filter.outputImage?.extent, !extent.isEmpty, !extent.isInfinite else { return nil }
         return filter
     }
 

@@ -25,10 +25,13 @@ public final class PreviewFactsDiskStore: Sendable {
     public struct Stamp: Hashable, Sendable {
         public var modifiedMs: Int64?
         public var sizeBytes: Int64?
+        /// The file's sidecars' stamp (`PreviewFacts.sidecarsStamp`); 0 for none.
+        public var sidecars: UInt64
 
-        public init(modifiedMs: Int64?, sizeBytes: Int64?) {
+        public init(modifiedMs: Int64?, sizeBytes: Int64?, sidecars: UInt64 = 0) {
             self.modifiedMs = modifiedMs
             self.sizeBytes = sizeBytes
+            self.sidecars = sidecars
         }
     }
 
@@ -58,16 +61,22 @@ public final class PreviewFactsDiskStore: Sendable {
         var exposure: String?
         var pages: Int?
         var taken: Int64?
+        var sidecars: UInt64?
+        var rating: Int8?
+        var turn: UInt8?
 
         init(_ kept: Kept) {
             modified = kept.stamp.modifiedMs
             size = kept.stamp.sizeBytes
+            sidecars = kept.stamp.sidecars == 0 ? nil : kept.stamp.sidecars
             if case .facts(let facts) = kept.found {
                 width = facts.width
                 height = facts.height
                 exposure = facts.exposure
                 pages = facts.pages
                 taken = facts.dateTakenMs
+                rating = facts.rating?.byte
+                turn = facts.sidecarTurn
             }
         }
 
@@ -75,16 +84,19 @@ public final class PreviewFactsDiskStore: Sendable {
             let found: PreviewFacts.Found =
                 if let width, let height {
                     .facts(
-                        PreviewFacts(width: width, height: height, exposure: exposure, pages: pages, dateTakenMs: taken)
-                    )
+                        PreviewFacts(
+                            width: width, height: height, exposure: exposure, pages: pages, dateTakenMs: taken,
+                            rating: rating.flatMap(XMPRating.init(byte:)),
+                            sidecarTurn: turn.flatMap { (1...8).contains($0) ? $0 : nil }))
                 } else {
                     .none
                 }
-            return Kept(stamp: Stamp(modifiedMs: modified, sizeBytes: size), found: found)
+            return Kept(stamp: Stamp(modifiedMs: modified, sizeBytes: size, sidecars: sidecars ?? 0), found: found)
         }
     }
 
-    static let formatVersion = 1
+    /// 2: the rating and the sidecar's turn, and the sidecars' stamp; a folder kept by 1 is read again once.
+    static let formatVersion = 2
     /// How long writes wait after the last fact came, so a folder's facts go in together, and how long at most while
     /// they keep coming.
     let writeAfter: TimeInterval

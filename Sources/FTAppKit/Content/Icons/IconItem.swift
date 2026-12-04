@@ -6,7 +6,10 @@ import FTFoundation
 /// kept under the Icons view's budget of memory on this Mac (`ThumbnailStore.iconMemoryLimit`).
 @MainActor
 enum IconThumbnails {
+    /// Quick Look's pictures, but for a RAW a sidecar beside it turns, made by ImageIO turned.
     static let store = ThumbnailStore(
+        provider: FileThumbnailService(
+            renderer: SidecarTurnedRenderer(), version: { SidecarTurnedRenderer.version(ofPath: $0) }),
         queue: ThumbnailLoadQueue(maxConcurrent: ThumbnailLoadQueue.iconLoads),
         memoryLimit: ThumbnailStore.iconMemoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory))
 }

@@ -202,7 +202,7 @@ private final class Order: @unchecked Sendable {
         let url = folder.url.appending(path: "p.jpg")
         try TestPictures.writeJPEG(
             width: 1000, height: 600, color: .grey, exif: nil, blackColumns: 500, to: url)
-        let header = try #require(PictureReader.header(url))
+        let header = try #require(PictureReader.header(url, path: url.path))
         // The right half, grey.
         let rect = CGRect(x: 600, y: 100, width: 300, height: 400)
         let full = try #require(PictureReader.part(url, header: header, rect: rect, hdr: false))
@@ -220,7 +220,7 @@ private final class Order: @unchecked Sendable {
         let dng = folder.url.appending(path: "shot.dng")
         try TestPictures.writeDNG(
             width: 600, height: 400, raw: .green, embedded: .red, embeddedWidth: 300, to: dng)
-        let raw = try #require(PictureReader.header(dng))
+        let raw = try #require(PictureReader.header(dng, path: dng.path))
         let square = CGRect(x: 200, y: 100, width: 200, height: 200)
         let rawHalf = try #require(PictureReader.part(dng, header: raw, rect: square, hdr: false, resolution: 0.5))
         #expect(abs(rawHalf.image.width - 100) <= 1 && abs(rawHalf.image.height - 100) <= 1)
@@ -278,8 +278,8 @@ private final class Order: @unchecked Sendable {
         data.append(try #require(TestPictures.jpeg(preview)))
         data.append(Data(repeating: 0x5A, count: 4000))
         try data.write(to: url)
-        #expect(PictureReader.header(url) == nil)
-        let raw = try #require(PictureReader.unsupportedRaw(url))
+        #expect(PictureReader.header(url, path: url.path) == nil)
+        let raw = try #require(PictureReader.unsupportedRaw(url, path: url.path))
         #expect(raw.header.pixelSize == CGSize(width: 640, height: 480) && !raw.header.readsInImageIO)
         try FileManager.default.removeItem(at: url)
         let shown = PictureReader.embedded(url, header: raw.header, longestSide: 320, found: raw.jpeg)

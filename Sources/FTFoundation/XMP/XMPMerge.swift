@@ -1,0 +1,151 @@
+// Which of a picture's XMP packets says each field: its sidecars' and its own
+import Foundation
+
+/// Where a field shown came from.
+public enum XMPOrigin: Equatable, Hashable, Sendable {
+    /// A sidecar, by its name.
+    case sidecar(String)
+    /// The picture's own XMP.
+    case file
+
+    /// What the Info panel says: "Sidecar IMG_0138.xmp", "In the file".
+    public var title: String {
+        switch self {
+        case .sidecar(let name): "Sidecar \(name)"
+        case .file: "In the file"
+        }
+    }
+
+    /// The same within a sentence: "sidecar IMG_0138.xmp", "the file".
+    public var phrase: String {
+        switch self {
+        case .sidecar(let name): "sidecar \(name)"
+        case .file: "the file"
+        }
+    }
+}
+
+/// One packet read, and where from.
+public struct XMPPacket: Equatable, Sendable {
+    public var origin: XMPOrigin
+    public var fields: XMPFields
+
+    public init(origin: XMPOrigin, fields: XMPFields) {
+        self.origin = origin
+        self.fields = fields
+    }
+}
+
+/// What a picture's XMP says once its packets are put together, each field from the packet that wins it, with where it
+/// came from.
+public struct XMPSummary: Equatable, Sendable {
+    public var rating: XMPRating?
+    public var labels: [XMPLabel] = []
+    /// The turn a sidecar gives a RAW, which takes the place of the RAW's own; nil for any other picture, whose own
+    /// orientation is applied as ever.
+    public var orientation: UInt8?
+    public var keywords: [String] = []
+    public var hierarchicalKeywords: [String] = []
+    public var title: String?
+    public var caption: String?
+    public var creators: [String] = []
+    public var copyright: String?
+    /// The app whose develop settings it carries, as the Info panel names it ("Adobe Lightroom Classic"); nil for none.
+    public var editedWith: String?
+    /// Where each field shown came from, by the field.
+    public var origins: [Field: XMPOrigin] = [:]
+    /// Fields whose packets say different things.
+    public var disagreements: Set<Field> = []
+    /// Every packet read, in the order they win.
+    public var sources: [XMPOrigin] = []
+
+    public enum Field: String, Hashable, Sendable, CaseIterable {
+        case rating, label, orientation, keywords, title, caption, creator, copyright, edited
+    }
+
+    public init() {}
+
+    public var isEmpty: Bool {
+        rating == nil && labels.isEmpty && orientation == nil && keywords.isEmpty && hierarchicalKeywords.isEmpty
+            && title == nil && caption == nil && creators.isEmpty && copyright == nil && editedWith == nil
+    }
+
+    /// The packets of the picture named `pictureName`, put together. A sidecar that names another picture's extension
+    /// (`photoshop:SidecarForExtension`) is left out; of the rest, one that names this picture's comes first, then the
+    /// newer. Between the sidecars and the picture's own XMP, the newer `xmp:MetadataDate` wins; where either has no
+    /// date, the sidecar for a RAW and the picture's own for any other, as the app that wrote it meant. Each field is
+    /// the first packet's, in that order, that says it.
+    public init(packets: [XMPPacket], pictureName: String, isRaw: Bool) {
+        let ownExtension = (pictureName as NSString).pathExtension.lowercased()
+        var sidecars: [XMPPacket] = []
+        var own: XMPPacket?
+        for packet in packets {
+            switch packet.origin {
+            case .file: own = packet
+            case .sidecar:
+                if let named = packet.fields.sidecarForExtension, !named.isEmpty, named != ownExtension { continue }
+                sidecars.append(packet)
+            }
+        }
+        sidecars.sort { a, b in
+            let aNames = a.fields.sidecarForExtension == ownExtension
+            let bNames = b.fields.sidecarForExtension == ownExtension
+            if aNames != bNames { return aNames }
+            return (a.fields.metadataDate ?? .distantPast) > (b.fields.metadataDate ?? .distantPast)
+        }
+        var ordered = sidecars
+        if let own {
+            let sidecarDate = sidecars.first?.fields.metadataDate
+            let ownDate = own.fields.metadataDate
+            let ownFirst: Bool =
+                if let sidecarDate, let ownDate { ownDate > sidecarDate } else { !isRaw }
+            if ownFirst { ordered.insert(own, at: 0) } else { ordered.append(own) }
+        }
+        self.init(ordered: ordered, isRaw: isRaw)
+    }
+
+    private init(ordered packets: [XMPPacket], isRaw: Bool) {
+        sources = packets.map(\.origin)
+        func pick<Value: Equatable>(_ field: Field, _ value: (XMPFields) -> Value?) -> Value? {
+            let said = packets.compactMap { packet in value(packet.fields).map { (packet.origin, $0) } }
+            guard let first = said.first else { return nil }
+            origins[field] = first.0
+            if said.dropFirst().contains(where: { $0.1 != first.1 }) { disagreements.insert(field) }
+            return first.1
+        }
+        func nonEmpty<Item>(_ list: [Item]) -> [Item]? { list.isEmpty ? nil : list }
+        rating = pick(.rating) { $0.rating }
+        labels = pick(.label) { nonEmpty($0.labels) } ?? []
+        // Only a sidecar turns a picture, and only a RAW: a JPEG's or a HEIC's own orientation is applied as ever.
+        if isRaw {
+            let sidecarsOnly = packets.filter { if case .sidecar = $0.origin { true } else { false } }
+            if let turned = sidecarsOnly.first(where: { $0.fields.orientation != nil }) {
+                orientation = turned.fields.orientation
+                origins[.orientation] = turned.origin
+            }
+        }
+        keywords = pick(.keywords) { nonEmpty($0.keywords) } ?? []
+        hierarchicalKeywords = packets.lazy.map(\.fields.hierarchicalKeywords).first { !$0.isEmpty } ?? []
+        title = pick(.title) { $0.title }
+        caption = pick(.caption) { $0.caption }
+        creators = pick(.creator) { nonEmpty($0.creators) } ?? []
+        copyright = pick(.copyright) { $0.copyright }
+        editedWith = pick(.edited) { $0.hasDevelopSettings ? Self.appName($0.creatorTool) : nil }
+    }
+
+    /// The app that wrote develop settings, as the Info panel names it: its own name without its version or the
+    /// system it ran on ("Adobe Photoshop Lightroom Classic 13.0 (Macintosh)" is "Adobe Photoshop Lightroom Classic");
+    /// "Camera Raw" where it doesn't say.
+    static func appName(_ creatorTool: String?) -> String {
+        guard var name = creatorTool?.trimmingCharacters(in: .whitespaces), !name.isEmpty else { return "Camera Raw" }
+        if let open = name.firstIndex(of: "(") { name = String(name[..<open]) }
+        var words = name.split(separator: " ").map(String.init)
+        while let last = words.last,
+            last.first?.isNumber == true || last.lowercased().hasPrefix("v") && last.dropFirst().first?.isNumber == true
+        {
+            words.removeLast()
+        }
+        let cleaned = words.joined(separator: " ")
+        return cleaned.isEmpty ? "Camera Raw" : cleaned
+    }
+}

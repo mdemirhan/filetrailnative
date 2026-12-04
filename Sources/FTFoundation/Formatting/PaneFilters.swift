@@ -27,6 +27,9 @@ public struct NameFilter: Codable, Equatable, Hashable, Sendable {
 /// named before Kind came to mean what the system calls an item.
 public enum FilterGroup: String, CaseIterable, Codable, CodingKeyRepresentable, Hashable, Sendable {
     case tags
+    /// A picture's rating, as its XMP says (the owner, 2026-12-03: "add the filter, no sort or group"), beside Tags,
+    /// the other menu culling is done by.
+    case rating
     case category = "kind"
     case date, fileExtension
 
@@ -37,6 +40,7 @@ public enum FilterGroup: String, CaseIterable, Codable, CodingKeyRepresentable, 
         case .category: "category"
         case .date: "date"
         case .fileExtension: "extension"
+        case .rating: "rating"
         }
     }
 
@@ -47,6 +51,7 @@ public enum FilterGroup: String, CaseIterable, Codable, CodingKeyRepresentable, 
         case .category: "kind:"
         case .date: "date:"
         case .fileExtension: "ext:"
+        case .rating: "rating:"
         }
     }
 
@@ -57,6 +62,7 @@ public enum FilterGroup: String, CaseIterable, Codable, CodingKeyRepresentable, 
         case .category: "Category"
         case .date: "Date"
         case .fileExtension: "Extension"
+        case .rating: "Rating"
         }
     }
 }
@@ -113,6 +119,29 @@ public struct FilterValue: Hashable, Sendable {
             id: FilterGroup.date.idPrefix + key.group.id, title: key.group.title, rank: [key.isLast ? 1 : 0, newest])
     }
 
+    /// A picture without a rating.
+    public static let unrated = FilterValue(id: "rating:none", title: "Unrated", rank: [0])
+    /// A picture another app rejected.
+    public static let rejected = FilterValue(id: "rating:rejected", title: "Rejected", rank: [2])
+
+    /// "★★★ or More": the pictures with at least `stars` stars; five is "★★★★★".
+    public static func rating(atLeast stars: Int) -> FilterValue {
+        let marks = String(repeating: "\u{2605}", count: stars)
+        return FilterValue(
+            id: FilterGroup.rating.idPrefix + "\(stars)", title: stars >= 5 ? marks : "\(marks) or More",
+            rank: [1, Double(stars)])
+    }
+
+    /// A picture's values in the Rating menu: one with four stars is in "★ or More" to "★★★★ or More", so a value
+    /// chosen keeps every picture of at least its stars; Rejected and Unrated their own.
+    public static func ratings(_ rating: XMPRating?) -> [FilterValue] {
+        switch rating {
+        case nil: [unrated]
+        case .rejected?: [rejected]
+        case .stars(let count)?: (1...max(1, min(count, 5))).map { FilterValue.rating(atLeast: $0) }
+        }
+    }
+
     /// A file's extension, A to Z, files without one last.
     public static func fileExtension(_ name: String) -> FilterValue {
         guard !name.isEmpty else {
@@ -132,10 +161,13 @@ public struct FilterFacts: Sendable {
     public var category: FilterValue
     public var date: FilterValue
     public var fileExtension: FilterValue?
+    /// A picture's values in the Rating menu (`FilterValue.ratings`); none for a folder or any other file, which a
+    /// rating chosen hides.
+    public var rating: [FilterValue]
 
     public init(
         name: String, isFolder: Bool, tags: [FilterValue], category: FilterValue, date: FilterValue,
-        fileExtension: FilterValue?
+        fileExtension: FilterValue?, rating: [FilterValue] = []
     ) {
         self.name = name
         self.isFolder = isFolder
@@ -143,6 +175,7 @@ public struct FilterFacts: Sendable {
         self.category = category
         self.date = date
         self.fileExtension = fileExtension
+        self.rating = rating
     }
 
     /// The item's values in `group`: none for a folder's extension.
@@ -152,6 +185,7 @@ public struct FilterFacts: Sendable {
         case .category: [category]
         case .date: [date]
         case .fileExtension: fileExtension.map { [$0] } ?? []
+        case .rating: rating
         }
     }
 }

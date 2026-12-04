@@ -4,6 +4,14 @@ import FTFileSystem
 import FTFoundation
 
 extension TextViewerController {
+    /// The rating of the picture the bar names, read with its header: the candidate's in Compare, whose captions each
+    /// say their own; nil before its header is read, and for a file that isn't a picture.
+    var namedRating: XMPRating? {
+        let slot = comparePath != nil ? pictures.candidate : pictures.main
+        guard let named = comparePath ?? path, slot.path == named else { return nil }
+        return slot.header?.rating
+    }
+
     /// The screen the viewer is on, in pixels, which pictures are made for, and whether it shows light above white.
     var pictureRoom: (size: CGSize, hdr: Bool) {
         guard let screen = view.window?.screen ?? NSScreen.main else {

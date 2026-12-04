@@ -24,22 +24,23 @@ import os
 /// in its own space was converted by Core Animation on the main thread as each layer drew it, which held a scroll's
 /// frames up at the smallest sizes. One read back from the disk cache is drawn so too, as the screen may be another.
 public struct PicturePreviewRenderer: ThumbnailRendering {
-    /// How a picture is read from its file: what it holds of itself, large enough, and its image decoded at a size. A
-    /// test's counts its calls.
+    /// How a picture is read from its file: what it holds of itself, large enough, and its image decoded at a size,
+    /// turned as a sidecar says where one does (nil: as the file's own orientation says). A test's counts its calls.
     public struct Reader: Sendable {
-        public var embedded: @Sendable (URL, Int) -> CGImage?
-        public var decoded: @Sendable (URL, Int) -> CGImage?
+        public var embedded: @Sendable (URL, Int, UInt8?) -> CGImage?
+        public var decoded: @Sendable (URL, Int, UInt8?) -> CGImage?
 
         public init(
-            embedded: @escaping @Sendable (URL, Int) -> CGImage?, decoded: @escaping @Sendable (URL, Int) -> CGImage?
+            embedded: @escaping @Sendable (URL, Int, UInt8?) -> CGImage?,
+            decoded: @escaping @Sendable (URL, Int, UInt8?) -> CGImage?
         ) {
             self.embedded = embedded
             self.decoded = decoded
         }
 
         public static let imageIO = Reader(
-            embedded: { PicturePreviewRenderer.embedded($0, side: $1) },
-            decoded: { PicturePreviewRenderer.decoded($0, side: $1) })
+            embedded: { PicturePreviewRenderer.embedded($0, side: $1, turn: $2) },
+            decoded: { PicturePreviewRenderer.decoded($0, side: $1, turn: $2) })
     }
 
     private let quickLook: any ThumbnailRendering
@@ -47,15 +48,19 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
     private let reader: Reader
     private let inCloudOnly: @Sendable (String) -> Bool
     private let colorSpace: @Sendable () -> CGColorSpace
+    private let turn: (@Sendable (String) -> UInt8?)?
 
     /// `inCloudOnly` tells a file whose data is in iCloud only: a test's stands for one, which can't be made.
-    /// `colorSpace` is the one the pictures are made in: the screen's (`screenColorSpace`), or a test's.
+    /// `colorSpace` is the one the pictures are made in: the screen's (`screenColorSpace`), or a test's. `turn` says the
+    /// turn a sidecar gives the picture at a path, which its picture is made with (nil: none).
     public init(
         quickLook: any ThumbnailRendering = QuickLookThumbnailRenderer(), diskCache: PreviewDiskCache? = nil,
         reader: Reader = .imageIO,
         inCloudOnly: @escaping @Sendable (String) -> Bool = { QuickLookThumbnailRenderer.isInCloudOnly($0) },
-        colorSpace: @escaping @Sendable () -> CGColorSpace = { PicturePreviewRenderer.screenColorSpace }
+        colorSpace: @escaping @Sendable () -> CGColorSpace = { PicturePreviewRenderer.screenColorSpace },
+        turn: (@Sendable (String) -> UInt8?)? = nil
     ) {
+        self.turn = turn
         self.quickLook = quickLook
         self.diskCache = diskCache
         self.reader = reader
@@ -92,13 +97,15 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         let side = bucket ?? asked
         let (cache, reader, inCloudOnly) = (diskCache, self.reader, self.inCloudOnly)
         let space = Space(space: colorSpace())
+        let turn = self.turn?(path)
         // The file is read outside Swift's shared pool, as its disk may have stopped answering.
         let found = await BlockingWork.run { () -> Found in
             guard let url = Self.readable(path, inCloudOnly: inCloudOnly) else { return .quickLook }
             guard let cache, let bucket,
-                let source = url.withUnsafeFileSystemRepresentation({ $0.map { String(cString: $0) } })
+                var source = url.withUnsafeFileSystemRepresentation({ $0.map { String(cString: $0) } })
                     .flatMap(PreviewDiskCache.source(ofPath:))
             else { return .read(url, nil) }
+            source.turn = turn ?? 0
             if let kept = cache.read(source, bucket: bucket),
                 let drawn = Self.drawn(kept.image, opaque: kept.isOpaque, in: space.space)
             {
@@ -117,12 +124,15 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         guard !Task.isCancelled else { return nil }
         // What the file holds of itself is read at once; its image, which takes hundreds of megabytes and every core
         // for a while for a large one, two at most at once.
-        var made = await BlockingWork.run { reader.embedded(url, side).flatMap { Self.kept($0, in: space.space) } }
+        var made = await BlockingWork.run {
+            reader.embedded(url, side, turn).flatMap { Self.kept($0, in: space.space) }
+        }
         if made == nil, !Task.isCancelled {
             made = await QuickLookThumbnailRenderer.decodes.run {
-                reader.decoded(url, side).flatMap { Self.kept($0, in: space.space) }
+                reader.decoded(url, side, turn).flatMap { Self.kept($0, in: space.space) }
             }
         }
+        // Quick Look doesn't know a sidecar's turn: a picture ImageIO can't make isn't turned.
         guard let made else {
             guard !Task.isCancelled else { return nil }
             return await quickLook.renderThumbnail(path: path, size: size)
@@ -180,8 +190,9 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
 
     /// The picture the file holds of itself (a RAW's own JPEG, a HEIC's or a TIFF's thumbnail), upright, its longer
     /// side at most `side`, when it has at least nine tenths of the pixels across asked for (never more than the image
-    /// has); nil when it hasn't one that large, or ImageIO can't read it. Nothing of the image itself is decoded.
-    static func embedded(_ url: URL, side: Int) -> CGImage? {
+    /// has); nil when it hasn't one that large, or ImageIO can't read it. Nothing of the image itself is decoded. A
+    /// sidecar's `turn` takes the place of the file's own orientation.
+    static func embedded(_ url: URL, side: Int, turn: UInt8? = nil) -> CGImage? {
         guard let (source, index) = source(url) else { return nil }
         let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
         let longest = max(
@@ -191,26 +202,30 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         // off: left out, ImageIO decodes the image of a file that holds none (a JPEG, a PNG, a RAW without a preview).
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageIfAbsent: false, kCGImageSourceCreateThumbnailFromImageAlways: false,
-            kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: side,
+            kCGImageSourceCreateThumbnailWithTransform: turn == nil, kCGImageSourceThumbnailMaxPixelSize: side,
             kCGImageSourceShouldCacheImmediately: true, kCGImageSourceDecodeRequest: kCGImageSourceDecodeToSDR,
         ]
         guard let own = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary),
             max(own.width, own.height) * 10 >= wanted * 9
         else { return nil }
-        return own
+        return turn.map { PictureTurn.turned(own, orientation: $0) } ?? own
     }
 
     /// The picture made from the image itself (a RAW's sensor's data), upright, its longer side at most `side` and
     /// never larger than the image, at its standard range; nil when ImageIO can't read it. A JPEG and a HEIC are
-    /// decoded at a fraction of their size where that is enough.
-    static func decoded(_ url: URL, side: Int) -> CGImage? {
+    /// decoded at a fraction of their size where that is enough. A sidecar's `turn` takes the place of the file's own
+    /// orientation.
+    static func decoded(_ url: URL, side: Int, turn: UInt8? = nil) -> CGImage? {
         guard let (source, index) = source(url) else { return nil }
         let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: turn == nil,
             kCGImageSourceThumbnailMaxPixelSize: side, kCGImageSourceShouldCacheImmediately: true,
             kCGImageSourceDecodeRequest: kCGImageSourceDecodeToSDR,
         ]
-        return CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary)
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else {
+            return nil
+        }
+        return turn.map { PictureTurn.turned(image, orientation: $0) } ?? image
     }
 
     /// The file's image source and its main picture: a HEIC's primary image, an animation's first frame.
@@ -237,7 +252,7 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
     }
 
     /// Whether files of the extension are a camera's RAW.
-    static func isRaw(extension fileExtension: String) -> Bool {
+    public static func isRaw(extension fileExtension: String) -> Bool {
         UTType(filenameExtension: fileExtension.lowercased())?.conforms(to: .rawImage) == true
     }
 

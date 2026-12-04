@@ -122,13 +122,13 @@ import UniformTypeIdentifiers
 
         var reader: PicturePreviewRenderer.Reader {
             PicturePreviewRenderer.Reader(
-                embedded: { url, side in
+                embedded: { url, side, turn in
                     self.lock.withLock { self.embeddedCalls.append(url.lastPathComponent) }
-                    return PicturePreviewRenderer.embedded(url, side: side)
+                    return PicturePreviewRenderer.embedded(url, side: side, turn: turn)
                 },
-                decoded: { url, side in
+                decoded: { url, side, turn in
                     self.lock.withLock { self.decodedCalls.append(url.lastPathComponent) }
-                    return PicturePreviewRenderer.decoded(url, side: side)
+                    return PicturePreviewRenderer.decoded(url, side: side, turn: turn)
                 })
         }
     }
@@ -268,6 +268,41 @@ import UniformTypeIdentifiers
         #expect(counted.total == 2)
         #expect(kept.image.size == made.image.size)
         #expect(kept.isOpaque && kept.averageColor == made.averageColor)
+    }
+
+    // A RAW a sidecar turns is made turned, and kept on disk with its turn: read back while the turn stands, made again
+    // when the turn changes, and made upright again when the sidecar turns it back. A picture no sidecar turns is made
+    // as its own orientation says.
+    @Test func aRAWsSidecarTurnIsMadeAndKeptWithIt() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        // A camera's RAW stands as a JPEG's bytes under its name.
+        let raw = root.appending("IMG_0138.ARW")
+        #expect(TestPictures.write(raw.path, type: UTType.jpeg.identifier, width: 1200, height: 800))
+        let cache = PreviewDiskCache(directory: DiskPath(root.appending("cache").path), limit: 1 << 30)
+        let counted = Counted()
+        let turns = SidecarTurns()
+        let renderer = PicturePreviewRenderer(
+            quickLook: Asked(), diskCache: cache, reader: counted.reader, turn: { turns.turn(ofPath: $0) })
+        let upright = try #require(await renderer.renderThumbnail(path: raw.path, size: 700))
+        #expect(upright.image.size == CGSize(width: 768, height: 512))
+        cache.waitForWork()
+        let madeUpright = counted.total
+
+        turns.set(6, forPath: raw.path)
+        let turned = try #require(await renderer.renderThumbnail(path: raw.path, size: 700))
+        #expect(turned.image.size == CGSize(width: 512, height: 768))
+        #expect(counted.total > madeUpright, "a new turn is made again")
+        cache.waitForWork()
+        let madeTurned = counted.total
+        let keptTurned = try #require(await renderer.renderThumbnail(path: raw.path, size: 700))
+        #expect(keptTurned.image.size == CGSize(width: 512, height: 768))
+        #expect(counted.total == madeTurned, "the same turn is read back from disk")
+
+        turns.set(nil, forPath: raw.path)
+        let back = try #require(await renderer.renderThumbnail(path: raw.path, size: 700))
+        #expect(back.image.size == CGSize(width: 768, height: 512))
+        #expect(counted.total > madeTurned)
     }
 
     /// A picture of one colour given in `space`, written as `type` (a JPEG or a PNG) with that space's profile.

@@ -169,6 +169,9 @@ protocol ContentPaneHost: AnyObject {
     func clipboardMark(for path: String) -> ContentClipboardMark?
     /// The mark of a picture whose sidecars are folded into it ("XMP"), in the Previews view; nil for any other item.
     func sidecarMark(for key: DiskPath) -> String?
+    /// A picture's sidecars as the folder read gave them, folded or shown as files, whose XMP its rating and turn are
+    /// read from; none for any other item, and none in search results, whose sidecars aren't known.
+    func sidecarFiles(for key: DiskPath) -> [DirectoryEntry]
     /// What a drop on the row of `path` would do, while a drag is over it.
     func dropState(for path: String) -> DropTargetState?
     /// While search results show: the Folder column, the marks in names and the results' order; nil for a

@@ -358,6 +358,35 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // A shared sidecar that says it is the RAW's (`photoshop:SidecarForExtension`, as Lightroom writes it) is the
+        // RAW's alone once its contents are read after the folder shows: the JPEG loses its mark, and the sidecar goes
+        // to the Trash with the RAW, the JPEG staying.
+        @Test func aSharedSidecarThatNamesTheRAWIsTheRAWsAlone() async throws {
+            let window = try await open()
+            let tab = window.tab
+            let sidecar = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("IMG_0003.xmp")
+            try Data(
+                """
+                <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about="" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+                 photoshop:SidecarForExtension="ARW"/></rdf:RDF></x:xmpmeta>
+                """.utf8
+            ).write(to: sidecar)
+            tab.services.directoryService.cache.clear()
+            window.harness.windows.folderChanged(
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [sidecar.path]))
+            await fold(window)
+            let jpeg = DiskPath(tab.folderPath).appending("IMG_0003.JPG")
+            let raw = DiskPath(tab.folderPath).appending("IMG_0003.ARW")
+            #expect(await waitUntil { tab.content.sidecarMark(for: jpeg) == nil })
+            #expect(tab.content.sidecarMark(for: raw) == "XMP")
+            window.select(["IMG_0003.ARW"])
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { !window.exists("IMG_0003.ARW") && !window.exists("IMG_0003.xmp") })
+            #expect(window.exists("IMG_0003.JPG"))
+            await window.close()
+        }
+
         // Rename gives the sidecars the picture's new name, each in its own form, in one step of Undo.
         @Test func renameRenamesTheSidecarsInOneUndo() async throws {
             let window = try await open()

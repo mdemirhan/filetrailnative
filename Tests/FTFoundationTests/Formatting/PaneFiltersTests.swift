@@ -293,4 +293,46 @@ extension PaneFiltersTests {
             PaneFilters(isShown: true, names: [NameFilter(text: "a", mode: .fuzzy)], chosen: [.date: ["date:today"]])
                 .summary == "shown, 1 name, 1 date")
     }
+
+    // The Rating menu: a picture with stars is in every "or More" up to its own, so a value chosen keeps the pictures
+    // of at least its stars; Unrated and Rejected keep their own; folders and other files have no rating and go while
+    // a rating is chosen. The menu lists what the pictures here have, in order, counted.
+    @Test func theRatingMenuKeepsAtLeastItsStars() {
+        func picture(_ name: String, _ rating: XMPRating?) -> FilterFacts {
+            var facts = Self.item(name)
+            facts.rating = FilterValue.ratings(rating)
+            return facts
+        }
+        let shoot = [
+            picture("a.ARW", .stars(5)), picture("b.ARW", .stars(3)), picture("c.ARW", .stars(1)),
+            picture("d.ARW", nil), picture("e.ARW", .rejected), Self.item("Exports", folder: true),
+            Self.item("notes.md", category: .text),
+        ]
+        var filters = PaneFilters(isShown: true)
+        let rows = filters.menu(.rating, items: shoot)
+        #expect(
+            rows.map(\.value.title) == [
+                "Unrated", "\u{2605} or More", "\u{2605}\u{2605} or More", "\u{2605}\u{2605}\u{2605} or More",
+                "\u{2605}\u{2605}\u{2605}\u{2605} or More", "\u{2605}\u{2605}\u{2605}\u{2605}\u{2605}", "Rejected",
+            ])
+        #expect(rows.map(\.count) == [1, 3, 2, 2, 1, 1, 1])
+        func kept() -> [String] { filters.filter(shoot, facts: { $0 }).map(\.name) }
+        filters.toggle(FilterValue.rating(atLeast: 3).id, in: .rating)
+        #expect(kept() == ["a.ARW", "b.ARW"])
+        // A second value in the menu is OR: Rejected too.
+        filters.toggle(FilterValue.rejected.id, in: .rating)
+        #expect(kept() == ["a.ARW", "b.ARW", "e.ARW"])
+        filters.clear()
+        filters.toggle(FilterValue.unrated.id, in: .rating)
+        #expect(kept() == ["d.ARW"])
+        // Saved and read back, the choice keeps; a value of another menu's under Rating doesn't.
+        filters.toggle("tag:red", in: .rating)
+        let saved = PaneFilters.sanitize(
+            .object([
+                "isShown": .bool(true),
+                "chosen": .object(["rating": .array([.string("rating:none"), .string("tag:red")])]),
+            ]))
+        #expect(saved?.chosenIDs(.rating) == ["rating:none"])
+        #expect(PaneFilters(isShown: true, chosen: [.rating: ["rating:3"]]).summary == "shown, 1 rating")
+    }
 }

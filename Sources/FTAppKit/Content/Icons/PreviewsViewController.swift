@@ -20,8 +20,20 @@ enum PreviewThumbnails {
     /// the app (a test's), or `FILETRAIL_PREVIEWS_CACHE` where that is set (a timed run's).
     static let diskCache = PreviewDiskCache(directory: diskCacheDirectory, limit: memory.previewDiskLimit)
 
+    /// The turns sidecars give RAWs, as their facts are read: their pictures are made turned, and a new turn makes one
+    /// again (`SidecarTurns`).
+    nonisolated static let sidecarTurns = SidecarTurns()
+
     static let store = ThumbnailStore(
-        provider: FileThumbnailService(renderer: PicturePreviewRenderer(diskCache: diskCache)),
+        provider: FileThumbnailService(
+            renderer: PicturePreviewRenderer(diskCache: diskCache, turn: { sidecarTurns.turn(ofPath: $0) }),
+            version: { path in
+                // A picture's version is its file's and the turn it is made with: a sidecar rewritten with the same
+                // turn, as Lightroom does every few seconds while a picture is edited, makes nothing again.
+                FileThumbnailService.fileVersion(ofPath: path).map { version in
+                    sidecarTurns.turn(ofPath: path).map { "\(version):turn\($0)" } ?? version
+                }
+            }),
         memoryLimit: ThumbnailStore.previewMemoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory),
         previewsAliasesOriginals: true)
 
@@ -224,7 +236,7 @@ final class PreviewsViewController: IconViewController {
         // In Rows a picture fills a place of its own shape; one that came late into another, or beyond the shapes Rows
         // lays out, is drawn whole inside it.
         let fills = metrics.layout == .rows && room == places.pictureRoom(ofItem: index)
-        let facts = PreviewFactsCache.shared.facts(of: key, entry) ?? nil
+        let facts = PreviewFactsCache.shared.facts(of: key, factsStamp(entry, key: key)) ?? nil
         let details =
             metrics.caption == .details
             ? PreviewCaptionText.details(
@@ -235,7 +247,7 @@ final class PreviewsViewController: IconViewController {
             picture: inItem(room), place: inItem(places.pictureRoom(ofItem: index) ?? room),
             captionFrame: places.caption(ofItem: index).map(inItem), captionPlace: metrics.captionPlace,
             captions: metrics.caption, fills: fills, details: details, badge: badge,
-            background: background)
+            rating: isPicture(entry) ? facts?.rating : nil, background: background)
     }
 
     // MARK: The entries
@@ -288,15 +300,14 @@ final class PreviewsViewController: IconViewController {
                 }
                 if let kind = found[slot].kind {
                     if kind == .picture { found[slot].pictures += 1 }
-                    switch cache.known(key, entry) {
+                    let read = factsWanted(entry, key: key)
+                    switch cache.known(key, read.stamp) {
                     case .read(let facts): aspect = facts?.aspect
                     case .inCloudOnly:
                         // In iCloud only, it has no shape to come for now: its row doesn't wait for it.
-                        let stamp = PreviewFactsCache.Stamp(entry)
-                        wanted.append((index, .init(key: key, path: entry.path, stamp: stamp)))
+                        wanted.append((index, read))
                     case .unknown:
-                        let stamp = PreviewFactsCache.Stamp(entry)
-                        wanted.append((index, .init(key: key, path: entry.path, stamp: stamp)))
+                        wanted.append((index, read))
                         waits.insert(index)
                     }
                 }
@@ -505,7 +516,7 @@ final class PreviewsViewController: IconViewController {
         var known = IndexSet()
         for key in read {
             guard let index = listed[key], aspects.indices.contains(index) else { continue }
-            guard let aspect = (cache.facts(of: key, entries[index]) ?? nil)?.aspect else {
+            guard let aspect = (cache.facts(of: key, factsStamp(entries[index], key: key)) ?? nil)?.aspect else {
                 known.insert(index)
                 continue
             }
@@ -522,14 +533,17 @@ final class PreviewsViewController: IconViewController {
         }
         settleLate(late)
         shapesKnown(changed)
+        takeTurns(read)
         // The rows waiting for these, whose shapes change nothing, may show now.
         if !known.isEmpty { shapesSettled(known) }
-        // The details shown come with the facts.
-        if metrics.caption == .details {
-            let keys = Set(read)
-            forEachVisibleIndex { item, index in
-                if keys.contains(self.keys[index]) { self.refreshLook(of: item, at: index) }
-            }
+        // The details shown come with the facts, and the stars: only the items in view whose details or rating these
+        // change are drawn again, and of those only the parts that changed.
+        let keys = Set(read)
+        let details = metrics.caption == .details
+        forEachVisibleIndex { item, index in
+            let key = self.keys[index]
+            guard keys.contains(key) else { return }
+            if details || self.ratingChanged(of: item, at: index, key: key) { self.refreshLook(of: item, at: index) }
         }
     }
 
@@ -656,18 +670,84 @@ final class PreviewsViewController: IconViewController {
         positionRenameField()
     }
 
+    /// The turns sidecars give the RAWs whose facts were read: a turn that comes or changes makes that picture's preview
+    /// again, turned; a RAW with sidecars that waited for its facts has its preview asked for now.
+    private func takeTurns(_ read: [DiskPath]) {
+        let listed = indexByPath
+        let cache = PreviewFactsCache.shared
+        var turned = Set<DiskPath>()
+        var waited = Set<DiskPath>()
+        for key in read {
+            guard let index = listed[key], entries.indices.contains(index) else { continue }
+            let entry = entries[index]
+            let sidecars = host?.sidecarFiles(for: key) ?? []
+            guard !sidecars.isEmpty, isPicture(entry) else { continue }
+            let facts = cache.facts(of: key, PreviewFactsCache.Stamp(entry, sidecars: sidecars)) ?? nil
+            if PreviewThumbnails.sidecarTurns.set(facts?.sidecarTurn, forPath: entry.path) {
+                turned.insert(key)
+            } else {
+                waited.insert(key)
+            }
+        }
+        if !turned.isEmpty { filesChanged(paths: turned) }
+        guard !waited.isEmpty else { return }
+        forEachVisibleIndex { item, index in
+            let key = self.keys[index]
+            guard waited.contains(key) else { return }
+            (item as? ThumbnailItem)?.loadThumbnail(self.entries[index], key: key, pane: self)
+        }
+    }
+
+    /// Whether the file's preview waits for its facts: a RAW with sidecars, one of which may turn it, whose facts
+    /// aren't read yet. Made before them, it could be drawn on its side and then turned; the facts of the files in view
+    /// come within a frame or two.
+    func previewWaitsForTurn(_ entry: DirectoryEntry, key: DiskPath) -> Bool {
+        guard isPicture(entry), PicturePreviewRenderer.isRaw(extension: entry.fileExtension) else { return false }
+        let sidecars = host?.sidecarFiles(for: key) ?? []
+        guard !sidecars.isEmpty else { return false }
+        return PreviewFactsCache.shared.facts(of: key, PreviewFactsCache.Stamp(entry, sidecars: sidecars)) == nil
+    }
+
+    /// Whether the rating an item shows isn't its file's as read now.
+    private func ratingChanged(of item: NSCollectionViewItem, at index: Int, key: DiskPath) -> Bool {
+        guard let item = item as? PreviewItem, entries.indices.contains(index) else { return false }
+        let entry = entries[index]
+        let rating =
+            isPicture(entry)
+            ? (PreviewFactsCache.shared.facts(of: key, factsStamp(entry, key: key)) ?? nil)?.rating : nil
+        return item.ratingMark.rating != rating
+    }
+
     // MARK: Facts read ahead
 
     /// The facts of the folder's pictures and PDFs, read for the files in view first and then for the rest of the
     /// folder, off the main thread ("What the folder on screen needs is read for it, ahead of the scroll"); the files
     /// coming into view are read first as the pane scrolls.
-    private lazy var factsReading = PreviewFactsReading(
-        read: Self.readFactsForTests ?? {
-            SlowDiskForTrying.wait(before: $0)
-            return PreviewFacts.find($0)
-        }, disk: PreviewThumbnails.factsDisk)
+    private lazy var factsReading = PreviewFactsReading(read: Self.factsReader(), disk: PreviewThumbnails.factsDisk)
+
+    /// What reads a file's facts: its header and its sidecars, or a test's stand-in.
+    private static func factsReader() -> @Sendable (String, [String]) -> PreviewFacts.Found {
+        if let read = readFactsForTests { return { path, _ in read(path) } }
+        return { path, sidecars in
+            SlowDiskForTrying.wait(before: path)
+            return PreviewFacts.find(path, sidecars: sidecars)
+        }
+    }
     /// What reads a file's facts in place of its header, for a test, which holds some to see the rows wait for them.
     static var readFactsForTests: (@Sendable (String) -> PreviewFacts.Found)?
+
+    /// The file's facts as they are now: its stamp, with its sidecars'.
+    private func factsStamp(_ entry: DirectoryEntry, key: DiskPath) -> PreviewFactsCache.Stamp {
+        PreviewFactsCache.Stamp(entry, sidecars: host?.sidecarFiles(for: key) ?? [])
+    }
+
+    /// The file to read the facts of, with its sidecars, whose rating and turn are read with them.
+    private func factsWanted(_ entry: DirectoryEntry, key: DiskPath) -> PreviewFactsReading.Wanted {
+        let sidecars = host?.sidecarFiles(for: key) ?? []
+        return PreviewFactsReading.Wanted(
+            key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry, sidecars: sidecars),
+            sidecars: sidecars.map(\.path))
+    }
     /// Whether the files' headers are being read now, for a test.
     var isReadingFacts: Bool { factsReading.isReading }
     /// The files whose facts are to be read, in the entries' order, until they are sent to be read.
@@ -726,10 +806,10 @@ final class PreviewsViewController: IconViewController {
         var wanted: [PreviewFactsReading.Wanted] = []
         for index in Array(shown) + (wentUp ? page.reversed() : page) where entries.indices.contains(index) {
             let entry = entries[index]
-            guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil,
-                case .unknown = cache.known(keys[index], entry)
-            else { continue }
-            wanted.append(.init(key: keys[index], path: entry.path, stamp: PreviewFactsCache.Stamp(entry)))
+            guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil else { continue }
+            let read = factsWanted(entry, key: keys[index])
+            guard case .unknown = cache.known(keys[index], read.stamp) else { continue }
+            wanted.append(read)
         }
         factsReading.readFirst(wanted)
     }
@@ -1125,6 +1205,7 @@ final class PreviewsViewController: IconViewController {
         let size = thumbnailPixelSize
         for index in wanted where prefetched[keys[index]] == nil {
             let entry = entries[index]
+            guard !previewWaitsForTurn(entry, key: keys[index]) else { continue }
             prefetched[keys[index]] = thumbnailStore.prefetch(
                 path: entry.path, kind: entry.iconEntry.kind, size: size, listing: listing)
         }
@@ -1258,10 +1339,11 @@ final class PreviewsViewController: IconViewController {
                 freshKeys.insert(key)
                 var aspect = learnedShapes[key]
                 if !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil {
-                    switch cache.known(key, entry) {
+                    let read = factsWanted(entry, key: key)
+                    switch cache.known(key, read.stamp) {
                     case .read(let facts): aspect = facts?.aspect ?? aspect
                     case .inCloudOnly, .unknown:
-                        wanted.append(.init(key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry)))
+                        wanted.append(read)
                     }
                 }
                 if isPicture(entry), let format = PreviewCaptionText.format(ofExtension: entry.fileExtension) {
@@ -1378,12 +1460,12 @@ final class PreviewsViewController: IconViewController {
         for key in paths {
             guard let index = listed[key], entries.indices.contains(index) else { continue }
             let entry = entries[index]
-            guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil,
-                case .unknown = cache.known(key, entry)
-            else { continue }
+            guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil else { continue }
+            let read = factsWanted(entry, key: key)
+            guard case .unknown = cache.known(key, read.stamp) else { continue }
             // Changed in place (turned, cropped): its new shape is laid out with the rows after it.
             freshKeys.insert(key)
-            wanted.append(.init(key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry)))
+            wanted.append(read)
         }
         factsReading.add(wanted)
     }

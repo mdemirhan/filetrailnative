@@ -4,9 +4,9 @@ import Foundation
 import ImageIO
 
 /// What the Previews view knows of a picture before its preview comes, read from the file's header and never from its
-/// pixels: its shape upright, which Rows lays the picture out by, and the exposure its caption's details show; for a
-/// PDF, its first page's shape and how many pages it has. A file whose data is in iCloud only is not read, so nothing
-/// is downloaded for it.
+/// pixels: its shape upright, which Rows lays the picture out by, the exposure its caption's details show, and the
+/// rating and turn its XMP gives it (its sidecars' and its own); for a PDF, its first page's shape and how many pages it
+/// has. A file whose data is in iCloud only is not read, so nothing is downloaded for it.
 public struct PreviewFacts: Sendable, Hashable {
     /// Upright, in pixels (a PDF's page in points).
     public var width: Double
@@ -17,15 +17,23 @@ public struct PreviewFacts: Sendable, Hashable {
     public var pages: Int?
     /// When the picture was taken, as its EXIF says, in milliseconds since 1970 (`DatesTaken`); nil without it.
     public var dateTakenMs: Int64?
+    /// Its rating, as its XMP says (`XMPSummary`); nil for none.
+    public var rating: XMPRating?
+    /// The turn a sidecar gives a RAW, an EXIF orientation 1 to 8, in place of the RAW's own; nil where no sidecar
+    /// turns it. The shape above is already turned by it.
+    public var sidecarTurn: UInt8?
 
     public init(
-        width: Double, height: Double, exposure: String? = nil, pages: Int? = nil, dateTakenMs: Int64? = nil
+        width: Double, height: Double, exposure: String? = nil, pages: Int? = nil, dateTakenMs: Int64? = nil,
+        rating: XMPRating? = nil, sidecarTurn: UInt8? = nil
     ) {
         self.width = width
         self.height = height
         self.exposure = exposure
         self.pages = pages
         self.dateTakenMs = dateTakenMs
+        self.rating = rating
+        self.sidecarTurn = sidecarTurn
     }
 
     /// When the picture was taken; nil without it.
@@ -59,9 +67,10 @@ public struct PreviewFacts: Sendable, Hashable {
         case inCloudOnly
     }
 
-    /// The facts of the file at `path`. A few hundred bytes of its header are read, for a large RAW too; nothing of a
-    /// file in iCloud only.
-    public static func find(_ path: String) -> Found {
+    /// The facts of the file at `path`, whose sidecars are at `sidecars` (from the folder's names, `SidecarIndex`). A
+    /// few hundred bytes of its header are read, for a large RAW too, and its sidecars, small files; nothing of a file
+    /// in iCloud only. A picture's own XMP comes from the header already open, at no measurable cost.
+    public static func find(_ path: String, sidecars: [String] = []) -> Found {
         guard let kind = kind(ofExtension: String(NodePath.extname(path).dropFirst())) else { return .none }
         var info = stat()
         guard stat(path, &info) == 0 else { return .none }
@@ -69,21 +78,24 @@ public struct PreviewFacts: Sendable, Hashable {
         let url = DiskPath(path).url(isDirectory: false)
         let facts: PreviewFacts?
         switch kind {
-        case .picture: facts = picture(url)
+        case .picture: facts = picture(url, name: NodePath.basename(path), sidecars: sidecars)
         case .pdf: facts = pdf(url)
         }
         return facts.map(Found.facts) ?? .none
     }
 
-    private static func picture(_ url: URL) -> PreviewFacts? {
+    private static func picture(_ url: URL, name: String, sidecars: [String]) -> PreviewFacts? {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(url as CFURL, options),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any],
             let width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,
             let height = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue, width > 0, height > 0
         else { return nil }
-        // Orientations 5 to 8 turn the picture a quarter: it is shown the other way round.
-        let orientation = (properties[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
+        let xmp = xmpSummary(of: source, name: name, sidecars: sidecars)
+        // Orientations 5 to 8 turn the picture a quarter: it is shown the other way round. A sidecar's turn of a RAW
+        // takes the place of the RAW's own.
+        let orientation =
+            xmp?.orientation.map(Int.init) ?? (properties[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
         let turned = (5...8).contains(orientation)
         let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
         let iso = (exif?[kCGImagePropertyExifISOSpeedRatings] as? [NSNumber])?.first?.intValue
@@ -92,7 +104,45 @@ public struct PreviewFacts: Sendable, Hashable {
             fNumber: (exif?[kCGImagePropertyExifFNumber] as? NSNumber)?.doubleValue, iso: iso)
         return PreviewFacts(
             width: turned ? height : width, height: turned ? width : height, exposure: exposure,
-            dateTakenMs: DatesTaken.taken(fromExif: exif).flatMap { DatesTaken.milliseconds(local: $0.local) })
+            dateTakenMs: DatesTaken.taken(fromExif: exif).flatMap { DatesTaken.milliseconds(local: $0.local) },
+            rating: xmp?.rating, sidecarTurn: xmp?.orientation)
+    }
+
+    /// What the picture's sidecars and its own XMP say, put together; nil where neither says anything.
+    static func xmpSummary(of source: CGImageSource, name: String, sidecars: [String]) -> XMPSummary? {
+        var packets: [XMPPacket] = sidecars.compactMap { path in
+            XMPReader.sidecar(at: path).map { XMPPacket(origin: .sidecar(NodePath.basename(path)), fields: $0) }
+        }
+        if let own = XMPReader.embedded(in: source) { packets.append(XMPPacket(origin: .file, fields: own)) }
+        guard !packets.isEmpty else { return nil }
+        let isRaw = PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(name).dropFirst()))
+        let summary = XMPSummary(packets: packets, pictureName: name, isRaw: isRaw)
+        return summary.isEmpty ? nil : summary
+    }
+
+    /// The stamp of a picture's sidecars as the folder read gave them: their names, times and sizes, hashed (FNV-1a),
+    /// so a sidecar changed, added or removed reads the picture's facts again; 0 for none.
+    public static func sidecarsStamp(_ sidecars: [DirectoryEntry]) -> UInt64 {
+        guard !sidecars.isEmpty else { return 0 }
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        func mix(_ byte: UInt8) {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x0000_0100_0000_01b3
+        }
+        func mix(_ value: Int64?) {
+            var bits = UInt64(bitPattern: value ?? Int64.min)
+            for _ in 0..<8 {
+                mix(UInt8(truncatingIfNeeded: bits))
+                bits >>= 8
+            }
+        }
+        for sidecar in sidecars {
+            for byte in sidecar.name.utf8 { mix(byte) }
+            mix(0)
+            mix(sidecar.modifiedMs)
+            mix(sidecar.sizeBytes)
+        }
+        return hash == 0 ? 1 : hash
     }
 
     private static func pdf(_ url: URL) -> PreviewFacts? {

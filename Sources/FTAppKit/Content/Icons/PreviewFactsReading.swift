@@ -12,14 +12,17 @@ import os
 final class PreviewFactsCache {
     static let shared = PreviewFactsCache()
 
-    /// What the folder read says of the file: a file with another is read again.
+    /// What the folder read says of the file and its sidecars: a file with another is read again.
     struct Stamp: Hashable, Sendable {
         var modifiedMs: Int64?
         var sizeBytes: Int64?
+        /// Its sidecars' stamp (`PreviewFacts.sidecarsStamp`); 0 for none.
+        var sidecars: UInt64
 
-        init(_ entry: DirectoryEntry) {
+        init(_ entry: DirectoryEntry, sidecars: [DirectoryEntry] = []) {
             modifiedMs = entry.modifiedMs
             sizeBytes = entry.sizeBytes
+            self.sidecars = PreviewFacts.sidecarsStamp(sidecars)
         }
     }
 
@@ -61,9 +64,10 @@ final class PreviewFactsCache {
         case unknown
     }
 
-    /// What is known of the file as it is now, now the most recently used: the folder on screen's are the last to go.
-    func known(_ key: DiskPath, _ entry: DirectoryEntry) -> Known {
-        guard let found = kept.read(key), found.stamp == Stamp(entry) else { return .unknown }
+    /// What is known of the file as it is now (its stamp, with its sidecars'), now the most recently used: the folder on
+    /// screen's are the last to go.
+    func known(_ key: DiskPath, _ stamp: Stamp) -> Known {
+        guard let found = kept.read(key), found.stamp == stamp else { return .unknown }
         switch found.found {
         case .facts(let facts): return .read(facts)
         case .none: return .read(nil)
@@ -73,11 +77,21 @@ final class PreviewFactsCache {
 
     /// The facts read of the file as it is now: nil while they aren't known, `.some(nil)` when it has none (a file in
     /// iCloud only, for now).
-    func facts(of key: DiskPath, _ entry: DirectoryEntry) -> PreviewFacts?? {
-        switch known(key, entry) {
+    func facts(of key: DiskPath, _ stamp: Stamp) -> PreviewFacts?? {
+        switch known(key, stamp) {
         case .read(let facts): .some(facts)
         case .inCloudOnly: .some(nil)
         case .unknown: nil
+        }
+    }
+
+    /// The facts last read of the file, as it is now or as it was before it changed; nil when never read, `.some(nil)`
+    /// when it had none. What a filter keeps showing by while the file is read again.
+    func lastFacts(of key: DiskPath) -> PreviewFacts?? {
+        guard let found = kept.read(key) else { return nil }
+        switch found.found {
+        case .facts(let facts): return .some(facts)
+        case .none, .inCloudOnly: return .some(nil)
         }
     }
 
@@ -103,6 +117,8 @@ final class PreviewFactsReading {
         var key: DiskPath
         var path: String
         var stamp: PreviewFactsCache.Stamp
+        /// Its sidecars' paths, read with it for its rating and turn.
+        var sidecars: [String] = []
 
         /// The file as the folder read gave it: one asked for again with another stamp (changed in place, or still
         /// being copied in when it was first read) is read again.
@@ -238,7 +254,7 @@ final class PreviewFactsReading {
     }
 
     private let cache: PreviewFactsCache
-    private let read: @Sendable (String) -> PreviewFacts.Found
+    private let read: @Sendable (String, [String]) -> PreviewFacts.Found
     /// Where the facts read are kept between launches, looked up before any file is read; nil keeps none.
     private let disk: PreviewFactsDiskStore?
     /// Told the paths whose facts were read.
@@ -260,7 +276,7 @@ final class PreviewFactsReading {
 
     init(
         cache: PreviewFactsCache = .shared,
-        read: @escaping @Sendable (String) -> PreviewFacts.Found = { PreviewFacts.find($0) },
+        read: @escaping @Sendable (String, [String]) -> PreviewFacts.Found = { PreviewFacts.find($0, sidecars: $1) },
         disk: PreviewFactsDiskStore? = nil
     ) {
         self.cache = cache
@@ -452,7 +468,7 @@ final class PreviewFactsReading {
     /// Reads files of the list until a tenth of a second has gone, the files to read first are read, or there are no
     /// more: on a thread of its own, which a disk that stops answering holds alone.
     private nonisolated static func readBatch(
-        queue: Queue, generation: Int, reader: Int, read: (String) -> PreviewFacts.Found
+        queue: Queue, generation: Int, reader: Int, read: (String, [String]) -> PreviewFacts.Found
     ) {
         let began = ContinuousClock.now
         // When the first file to read first was taken.
@@ -460,7 +476,7 @@ final class PreviewFactsReading {
         while let next = queue.take(generation) {
             if next.first, firstSince == nil { firstSince = .now }
             queue.setBusy(reader, (.now, next.wanted.key))
-            let found = read(next.wanted.path)
+            let found = read(next.wanted.path, next.wanted.sidecars)
             queue.setBusy(reader, nil)
             queue.found(next.wanted, found, generation)
             // The files in view are told of at once, or a frame's worth at a time while they are many.
@@ -491,6 +507,6 @@ final class PreviewFactsReading {
 extension PreviewFactsDiskStore.Stamp {
     /// A file's stamp as the facts in memory have it.
     init(_ stamp: PreviewFactsCache.Stamp) {
-        self.init(modifiedMs: stamp.modifiedMs, sizeBytes: stamp.sizeBytes)
+        self.init(modifiedMs: stamp.modifiedMs, sizeBytes: stamp.sizeBytes, sidecars: stamp.sidecars)
     }
 }

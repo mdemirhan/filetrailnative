@@ -47,6 +47,8 @@ final class ViewerHeaderView: NSView {
         /// The tags of the file named, shown after its name: their colors (the dots) and every one's name.
         var tags: [FinderTagColor] = []
         var tagNames: [String] = []
+        /// The rating of the picture named, as its XMP says: its stars after its tags; nil for none.
+        var rating: XMPRating?
     }
 
     struct Keys: Equatable {
@@ -114,8 +116,12 @@ final class ViewerHeaderView: NSView {
     private let nameLabel = FlushTextField(labelWithString: "")
     private let editedLabel = FlushTextField(labelWithString: "Edited")
     private let tagsView = ViewerTagsView()
+    /// The picture's stars, at the end of its tags: their coming moves nothing before them.
+    private let ratingLabel = FlushTextField(labelWithString: "")
     /// The tags after the name as they read, "" while none show.
     var tagsShown: String { tagsView.isHidden ? "" : tagsView.text }
+    /// The stars shown, for a test; "" for none.
+    var ratingShown: String { ratingLabel.isHidden ? "" : ratingLabel.stringValue }
     private let previousButton = NSButton()
     private let nextButton = NSButton()
     private let positionLabel = FlushTextField(labelWithString: "")
@@ -150,7 +156,8 @@ final class ViewerHeaderView: NSView {
     private var tools: [NSView] { PictureTool.allCases.compactMap { toolButtons[$0] } }
     private var managed: [NSView] {
         [
-            editedLabel, tagsView, previousButton, positionLabel, nextButton, followButton, saveButton, previewSwitch,
+            editedLabel, tagsView, ratingLabel, previousButton, positionLabel, nextButton, followButton, saveButton,
+            previewSwitch,
             editSwitch, menuButton, closeButton, badge, spinner,
         ] + tools + zoomGroup + rotateGroup
     }
@@ -169,6 +176,9 @@ final class ViewerHeaderView: NSView {
         positionLabel.setAccessibilityIdentifier("textViewer.position")
         for label in [nameLabel, editedLabel, positionLabel] { addSubview(label) }
         addSubview(tagsView)
+        ratingLabel.setAccessibilityIdentifier("textViewer.rating")
+        ratingLabel.setAccessibilityLabel("Rating")
+        addSubview(ratingLabel)
 
         configure(previousButton, symbol: "arrow.left", tip: "Previous File", action: #selector(previous))
         configure(nextButton, symbol: "arrow.right", tip: "Next File", action: #selector(next))
@@ -281,6 +291,12 @@ final class ViewerHeaderView: NSView {
         nameLabel.stringValue = next.name
         tagsView.tags = (next.tags, next.tagNames)
         tagsView.isHidden = next.tagNames.isEmpty
+        if let rating = next.rating {
+            ratingLabel.attributedStringValue = RatingText.attributed(
+                rating, font: ThemeFonts.sans(DesignTokens.typeScale.callout))
+            ratingLabel.setAccessibilityValue(rating.spoken)
+        }
+        ratingLabel.isHidden = next.rating == nil
         editedLabel.isHidden = !next.isDirty
         let inPlace = next.mode == .inPlace
         previousButton.isHidden = !inPlace || next.position == nil
@@ -562,7 +578,7 @@ final class ViewerHeaderView: NSView {
         }
         // The name keeps at least this much; what doesn't fit beside it is left out a group at a time, the least
         // needed first: Rotate, the zoom's steps, the zoom, Source or Preview, the badge, each picture tool, the file's
-        // tags, the place among the folder's files and its steps. The ⋯ menu holds all of it. Close Viewer is never left out.
+        // tags with its stars, the place among the folder's files and its steps. The ⋯ menu holds all of it. Close Viewer is never left out.
         let nameMinimum = 90.0
         let rightViews: [NSView] =
             [closeButton, menuButton] + rotateGroup.reversed() + zoomGroup.reversed()
@@ -570,7 +586,7 @@ final class ViewerHeaderView: NSView {
         // The steps to the previous and next file come first, at a place that doesn't move: after them the count and
         // the name, whose widths change from file to file.
         let beforeName: [NSView] = [previousButton, nextButton, positionLabel]
-        let afterName: [NSView] = [tagsView, editedLabel, followButton, badge, spinner]
+        let afterName: [NSView] = [tagsView, ratingLabel, editedLabel, followButton, badge, spinner]
         var shown = stateShown
         func shownOnly(_ views: [NSView]) -> [NSView] { views.filter { shown.contains(ObjectIdentifier($0)) } }
         func total(_ views: [NSView], spaced: Bool = false) -> Double {
@@ -583,7 +599,7 @@ final class ViewerHeaderView: NSView {
         let leftOut: [[NSView]] =
             [rotateGroup, [zoomOutButton, zoomInButton], [zoomLevelButton], [previewSwitch], [spinner, badge]]
             + groups[0].reversed().map { [$0] } + groups[1].reversed().map { [$0] }
-            + [[tagsView], [positionLabel], [previousButton, nextButton]]
+            + [[tagsView, ratingLabel], [positionLabel], [previousButton, nextButton]]
         for views in leftOut {
             if 24 + total(rightViews, spaced: true) + total(beforeName) + total(afterName) + nameMinimum
                 <= Double(bounds.width)

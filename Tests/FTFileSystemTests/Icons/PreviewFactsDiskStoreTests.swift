@@ -48,6 +48,40 @@ import os
         #expect(again["a.jpg"]?.stamp == newer && again["b.txt"] != nil)
     }
 
+    // A picture's rating and the turn its sidecar gives it are kept, with its sidecars' stamp: read back as written, and
+    // a file kept by the format before them is a miss, read again once.
+    @Test func theRatingTheTurnAndTheSidecarsStampAreKept() throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let folder = "/Users/me/Pictures/Shoot"
+        let withSidecar = PreviewFactsDiskStore.Stamp(modifiedMs: 1_700_000_000_000, sizeBytes: 4096, sidecars: 0xABCD)
+        var turned = facts
+        (turned.width, turned.height) = (4000, 6000)
+        turned.rating = .stars(4)
+        turned.sidecarTurn = 6
+        var rejected = facts
+        rejected.rating = .rejected
+        let first = store(directory)
+        first.record(folder: folder, name: "IMG_1.ARW", .init(stamp: withSidecar, found: .facts(turned)))
+        first.record(folder: folder, name: "IMG_2.ARW", .init(stamp: stamp, found: .facts(rejected)))
+        first.flush()
+        let kept = store(directory).load(folder: folder)
+        #expect(kept["IMG_1.ARW"] == .init(stamp: withSidecar, found: .facts(turned)))
+        #expect(kept["IMG_2.ARW"] == .init(stamp: stamp, found: .facts(rejected)))
+        #expect(kept["IMG_1.ARW"]?.stamp != PreviewFactsDiskStore.Stamp(modifiedMs: 1_700_000_000_000, sizeBytes: 4096))
+
+        // The format before: a miss.
+        let file = try #require(
+            FileManager.default.enumerator(atPath: directory.url.appending(path: "facts").path)?
+                .compactMap { $0 as? String }.first { $0.hasSuffix(".facts") })
+        let url = directory.url.appending(path: "facts").appending(path: file)
+        var plist = try #require(
+            PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any])
+        plist["version"] = 1
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0).write(to: url)
+        #expect(store(directory).load(folder: folder).isEmpty)
+    }
+
     // Facts recorded and not yet written are read too: a folder left and entered again within the moment the write
     // waits finds them.
     @Test func factsWaitingToBeWrittenAreReadToo() throws {

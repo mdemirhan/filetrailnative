@@ -490,9 +490,9 @@ final class PictureLoader {
                 made.modified =
                     (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
                     .contentModificationDate
-                if let header = PictureReader.header(url) {
+                if let header = PictureReader.header(url, path: path) {
                     made.header = header
-                } else if let raw = PictureReader.unsupportedRaw(url) {
+                } else if let raw = PictureReader.unsupportedRaw(url, path: path) {
                     made.header = raw.header
                     found = raw.jpeg
                 }

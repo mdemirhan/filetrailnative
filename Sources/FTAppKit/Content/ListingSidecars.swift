@@ -77,6 +77,35 @@ struct ListingSidecars: Sendable {
         }.value
     }
 
+    /// The XMP sidecars several pictures share by name (a RAW's and its JPEG's `IMG_0138.xmp`): one may say which of
+    /// them it is for (`photoshop:SidecarForExtension`), which its names alone can't tell.
+    var shared: [DiskPath] {
+        picturesOf.compactMap { sidecar, pictures in
+            pictures.count > 1 && sidecar.name.lowercased().hasSuffix(".xmp") ? sidecar : nil
+        }
+    }
+
+    /// The same, each shared sidecar whose contents name one of its pictures' extensions (`named`, by the sidecar) that
+    /// picture's alone: it is folded into it, carried with it, and the others leave it be. A sidecar that names an
+    /// extension none of its pictures has stays shared, as its names say.
+    func narrowed(_ named: [DiskPath: String]) -> ListingSidecars {
+        guard !named.isEmpty else { return self }
+        var byPicture = self.byPicture
+        var picturesOf = self.picturesOf
+        for (sidecar, ext) in named {
+            guard let pictures = picturesOf[sidecar] else { continue }
+            let mine = pictures.filter { ($0.name as NSString).pathExtension.lowercased() == ext.lowercased() }
+            guard !mine.isEmpty, mine.count < pictures.count else { continue }
+            picturesOf[sidecar] = mine
+            for picture in pictures where !mine.contains(picture) {
+                let left = (byPicture[picture] ?? []).filter { DiskPath($0.path) != sidecar }
+                byPicture[picture] = left.isEmpty ? nil : left
+            }
+        }
+        return ListingSidecars(
+            folded: folded, byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive)
+    }
+
     /// What a write on `paths` takes with them: the sidecars of each picture among them that has some, each once and
     /// none already among `paths`. A sidecar several pictures share (a RAW's and its JPEG's `IMG_0138.xmp`) goes with
     /// any of them, but when `onlyWhenAllGo` (Move to Trash, a rename) only once every picture it belongs to goes,
