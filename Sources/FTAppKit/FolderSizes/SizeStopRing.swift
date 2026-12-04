@@ -74,8 +74,17 @@ final class SizeStopRing: NSView {
     var isTurning: Bool { ring.animation(forKey: "spin") != nil }
     var showsHover: Bool { isHovered }
 
+    /// Dimmed while it waits: a test seam.
+    var looksWaiting: Bool { ring.opacity < 1 }
+
+    /// The waiting look is the ring's and the ✕'s own, not the view's: the status bar fades the view in and out with
+    /// its text, which would undo it.
     private func syncWaiting() {
-        alphaValue = isWaiting ? 0.45 : 1
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        ring.opacity = isWaiting ? 0.45 : 1
+        mark.opacity = ring.opacity
+        CATransaction.commit()
         toolTip = isWaiting ? "Stop Waiting" : "Stop Calculating"
         setAccessibilityLabel(isWaiting ? "Stop waiting to calculate folder size" : "Cancel folder size calculation")
     }

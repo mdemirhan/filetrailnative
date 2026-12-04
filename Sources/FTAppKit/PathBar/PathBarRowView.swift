@@ -241,6 +241,15 @@ final class PathBarRowView: NSView {
         var width: Double { [options, slider].compactMap { $0 }.reduce(0) { $0 + $1 + gap } }
     }
 
+    /// While the slider's size shows in place of the status text, the text's controls are faded out: unseen, they take
+    /// no click (it goes to the bar), until the size goes again.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        guard let hit, !sizeLabel.isHidden, afterStatus.contains(where: { hit === $0 || hit.isDescendant(of: $0) })
+        else { return hit }
+        return self
+    }
+
     /// The size shows, in place of the status text, until the slider has been still for `sizeValueLinger`; not while
     /// the slider has given way to the path and the count.
     func flashSizeValue() {

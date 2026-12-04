@@ -72,9 +72,9 @@ struct FolderSizeCellTests {
         view.update(.calculating(jobID: "j", waiting: true))
         #expect(await waitUntil { Double(view.naturalSize.width) == FolderSizeCellView.stopSide })
         let stop = try #require(view.subviews.compactMap { $0 as? SizeStopRing }.first)
-        #expect(stop.alphaValue < 1 && stop.toolTip == "Stop Waiting")
+        #expect(stop.looksWaiting && stop.toolTip == "Stop Waiting")
         view.update(.calculating(jobID: "j"))
-        #expect(stop.alphaValue == 1 && stop.toolTip == "Stop Calculating")
+        #expect(!stop.looksWaiting && stop.toolTip == "Stop Calculating")
     }
 
     // The stop ring: a ring that turns about a ✕ that stands still, the size of the refresh button it replaces, which

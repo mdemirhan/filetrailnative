@@ -158,11 +158,42 @@ struct StatusBarGiveWayTests {
         bar.statusLine = .init(text: "120 items", size: .calculating(waiting: true), sizeOf: .folder("/f1"))
         bar.layoutSubtreeIfNeeded()
         #expect(bar.status.stringValue == "120 items · Calculate size" && bar.stopButton.toolTip == "Stop Waiting")
-        #expect(bar.stopButton.alphaValue < 1)
+        #expect(bar.stopButton.looksWaiting)
+        // The slider's size shown in the text's place and gone again: the ring still looks as it waits; while the
+        // size shows, the controls under it, unseen, take no click.
+        let host = NSView(frame: bar.frame)
+        host.addSubview(bar)
+        let ringMiddle = bar.convert(
+            NSPoint(x: bar.stopButton.frame.midX, y: bar.stopButton.frame.midY), from: bar.stopButton.superview)
+        let atRing = bar.convert(ringMiddle, to: host)
+        #expect(bar.hitTest(atRing) === bar.stopButton)
+        bar.flashSizeValue()
+        #expect(bar.stopButton.alphaValue == 0)
+        #expect(bar.hitTest(atRing) !== bar.stopButton)
+        bar.hideSizeValue(animated: false)
+        #expect(bar.stopButton.alphaValue == 1 && bar.stopButton.looksWaiting)
+        #expect(bar.hitTest(atRing) === bar.stopButton)
         bar.statusLine = .init(
             text: "120 items", size: .size(sizeBytes: 3000, canRefresh: true), sizeOf: .folder("/f1"))
         bar.layoutSubtreeIfNeeded()
         #expect(bar.stopButton.isHidden && !bar.refreshButton.isHidden)
+    }
+
+    // While the slider's size shows in place of the status text, the text's controls are faded out and take no click,
+    // wherever the size covers them or not; shown again, they do.
+    @Test func controlsFadedOutForTheSizeTakeNoClick() {
+        let bar = bar(width: 1400, available: "1.3 TB available")
+        let host = NSView(frame: bar.frame)
+        host.addSubview(bar)
+        bar.layoutSubtreeIfNeeded()
+        let refresh = bar.refreshButton
+        #expect(!refresh.isHidden)
+        let atRefresh = bar.convert(NSPoint(x: refresh.frame.midX, y: refresh.frame.midY), to: host)
+        #expect(bar.hitTest(atRefresh) === refresh)
+        bar.flashSizeValue()
+        #expect(refresh.alphaValue == 0 && bar.hitTest(atRefresh) !== refresh)
+        bar.hideSizeValue(animated: false)
+        #expect(refresh.alphaValue == 1 && bar.hitTest(atRefresh) === refresh)
     }
 
     // Measured again, the same items keep their size, and only the control after it changes, so the line doesn't
