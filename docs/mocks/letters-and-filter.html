@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Letters and the Filter</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: a proposal to the owner, plain and exact, as the other pages in docs/mocks are.
+   IDEA: the app's own window, small, answering the keys pressed at it.
+   PICTURE: a live Preview Grid to select in and type at, under each rule; before and after mocks per option.
+   COLOUR and TYPE: the tokens of the repo's mocks (IBM Plex, the system blue, macOS window greys).
+   LAYOUT: one reading column; the playground first, then each option, the table, what was left out, the questions. */
+:root{
+  --bg:#f4f5f7; --surface:#fff; --fg:#1b1d21; --muted:#5b616c; --line:#dcdfe5; --soft:#eceef2;
+  --accent:#0a63d6; --accent-soft:rgba(10,99,214,.12); --pick:#278a3d; --reject:#cf3038;
+  --win:#fff; --win-side:#f0f1f4; --win-bar:#e9eaee; --win-line:#d3d6dc; --win-fg:#1d1d1f; --win-muted:#6e6e73;
+  --kbd:#fff; --kbd-line:#c9ccd3; --shadow:0 14px 40px rgba(20,25,35,.16),0 2px 6px rgba(20,25,35,.08);
+  --sans:"IBM Plex Sans",-apple-system,"Helvetica Neue",Arial,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --mac:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif; color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.2); --pick:#46b35c; --reject:#ef5a61;
+  --win:#1e1e20; --win-side:#252528; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e;
+  --kbd:#2a2c31; --kbd-line:#44474f; --shadow:0 14px 40px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141518; --surface:#1c1e22; --fg:#e7e8eb; --muted:#9aa0ab; --line:#2f323a; --soft:#24272d;
+  --accent:#3f8cff; --accent-soft:rgba(63,140,255,.2); --pick:#46b35c; --reject:#ef5a61;
+  --win:#1e1e20; --win-side:#252528; --win-bar:#2b2b2e; --win-line:#38383c; --win-fg:#ececee; --win-muted:#98989e;
+  --kbd:#2a2c31; --kbd-line:#44474f; --shadow:0 14px 40px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3); color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 var(--sans);overflow-x:clip;padding:36px max(16px,4vw) 90px}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
+.col{max-width:740px}
+h1{font-size:40px;line-height:1.08;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;margin:0 0 8px;font-weight:600;text-wrap:balance}
+h3{font-size:16px;margin:16px 0 4px}
+p{margin:0 0 12px}
+.lede{font-size:18px;color:var(--muted);margin-top:12px}
+kbd{font:500 12px/1 var(--mono);background:var(--kbd);border:1px solid var(--kbd-line);border-bottom-width:2px;border-radius:5px;padding:2px 6px;white-space:nowrap;color:var(--fg)}
+.tag{display:inline-block;font:600 12px/1 var(--sans);padding:5px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);vertical-align:middle;margin-left:6px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,28px)}
+.rule{font-size:18px;font-weight:500;margin:4px 0 14px}
+.cost{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 28px;margin-top:16px}
+.cost h3{margin-top:0}.cost ul{margin:0;padding-left:18px}.cost li{margin:3px 0}
+.good h3{color:var(--pick)}.bad h3{color:var(--reject)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:center;margin:8px 0 4px}
+.arrow{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.arrow::after{content:"→";font-size:22px;line-height:1}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.cap{font-size:13px;color:var(--muted);margin-top:6px}
+/* the window */
+.win{position:relative;background:var(--win);border:1px solid var(--win-line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;font:12px/1.3 var(--mac);color:var(--win-fg)}
+.tb{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;background:var(--win-bar);border-bottom:1px solid var(--win-line)}
+.tb i{width:11px;height:11px;border-radius:50%;background:#ff5f57;flex:none}.tb i+i{background:#febc2e}.tb i+i+i{background:#28c840}
+.ttl{font-weight:600;margin-left:10px;white-space:nowrap}.vw{margin-left:auto;color:var(--win-muted);white-space:nowrap}
+.fbar{display:flex;align-items:center;gap:9px;height:28px;padding:0 12px;border-bottom:1px solid var(--win-line);background:var(--win-side);white-space:nowrap;overflow:hidden}
+.fbar b{font-weight:600}.fbar i{color:var(--win-muted)}.fbar .cnt{color:var(--win-muted)}.fbar .x{margin-left:auto;color:var(--win-muted)}
+.fbar.none b{color:var(--reject)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tw,96px),1fr));gap:8px;padding:12px;min-height:var(--gh,262px);align-content:start}
+.t{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;border-radius:7px;user-select:none;-webkit-user-select:none}
+.ph{width:100%;aspect-ratio:3/2;border-radius:3px;background:radial-gradient(circle at 72% 30%,var(--s) 0 8%,transparent 9%),linear-gradient(162deg,transparent 58%,rgba(0,0,0,.22) 58%),linear-gradient(var(--a) 0 60%,var(--b) 60%)}
+.doc{width:62%;aspect-ratio:3/4;margin:2px auto;border-radius:3px;background:var(--win-side);border:1px solid var(--win-line);display:grid;place-items:end center;padding-bottom:6px}
+.doc em{font:600 9px/1 var(--mac);font-style:normal;color:var(--win-muted)}
+.t span{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 5px;border-radius:4px}
+.t.on .ph,.t.on .doc{outline:3px solid var(--accent);outline-offset:2px}
+.t.on span{background:var(--accent);color:#fff}
+.sb{display:flex;gap:10px;align-items:center;height:26px;padding:0 12px;border-top:1px solid var(--win-line);background:var(--win-side);color:var(--win-muted);font-size:11px;white-space:nowrap;overflow:hidden}
+.hint{margin-left:auto;color:var(--win-fg)}.hint kbd{font-size:10px;padding:1px 4px}
+.vwr{position:absolute;inset:32px 0 0;background:#121214;color:#eee;display:flex;flex-direction:column}
+.vbar{height:28px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;background:#1d1d1f;border-bottom:1px solid #2a2a2d;white-space:nowrap;overflow:hidden}
+.vbar .vk{margin-left:auto;color:#8e8e93}
+.vbody{flex:1;display:grid;gap:10px;padding:14px;align-content:center;position:relative}
+.vbody.one{place-items:center}.vbody.one .ph{width:min(100%,420px)}
+.ph.act{outline:2px solid var(--accent);outline-offset:2px}
+.vcap{font-size:11px;color:#aaa;text-align:center;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tool{position:absolute;top:12px;right:12px;background:rgba(0,0,0,.6);border:1px solid #3a3a3e;border-radius:6px;padding:4px 8px;font-size:11px}
+.mini{--tw:64px;--gh:186px;font-size:11px}.mini .t span{font-size:9px}
+/* playground */
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.seg{display:flex;flex-wrap:wrap;background:var(--soft);border-radius:10px;padding:3px;gap:2px}
+.seg label{cursor:pointer;padding:7px 12px;border-radius:8px;font-size:14px;font-weight:500;min-height:36px;display:flex;align-items:center}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent)}
+button{font:500 14px/1 var(--sans);min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+button:focus-visible,#stage:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;min-height:36px}
+.chk input{width:18px;height:18px;accent-color:var(--accent)}
+#stage{outline:none;border-radius:10px}
+#stage .t{cursor:pointer}
+.note{min-height:52px;margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--soft);font-size:15px}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center;font-size:13px;color:var(--muted)}
+.keys button{font-family:var(--mono);min-width:44px;min-height:40px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--surface)}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--soft)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+ul.plain{margin:0;padding-left:18px}ul.plain li{margin:6px 0}
+ol li{margin:8px 0}
+.places{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:6px 0 4px}
+.places div{background:var(--soft);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.places span{color:var(--muted);font-size:13px;line-height:1.45}
+@media (max-width:760px){.places{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.set{background:var(--win);border:1px solid var(--win-line);border-radius:10px;box-shadow:var(--shadow);font:13px/1.35 var(--mac);color:var(--win-fg);overflow:hidden}
+.set .hd{padding:10px 14px;background:var(--win-bar);font-weight:600;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.set .hd span{font-weight:400;color:var(--win-muted);font-size:12px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px;padding:9px 14px;border-top:1px solid var(--win-line);align-items:start}
+.lines{display:flex;flex-direction:column;gap:5px}
+.ln{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pl{width:64px;color:var(--win-muted);font-size:11px;flex:none}
+.rec{min-width:58px;height:22px;border:1px solid var(--win-line);border-radius:6px;padding:0 8px;display:inline-flex;align-items:center;background:var(--win-side);font-size:12px}
+.rec.live{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}.rec.empty{color:var(--win-muted)}
+.why{font-size:11.5px;color:var(--win-muted)}.why.no{color:var(--reject)}
+.new{background:var(--accent-soft);border-color:var(--accent)}
+@media (max-width:760px){.row{grid-template-columns:minmax(0,1fr)}.pair{grid-template-columns:minmax(0,1fr)}.arrow::after{content:"↓"}.trio,.cost{grid-template-columns:minmax(0,1fr)}h1{font-size:32px}}
+</style></head><body>
+<div class="wrap">
+
+<header class="col">
+<h1>Letters that act on a picking, letters that filter</h1>
+<p class="lede">Two pictures picked in Preview Grid, then <kbd>C</kbd>: today the letter starts the filter, the best match takes the selection and the picking is gone. Below are five ways to let the viewer's letters work outside the viewer without losing type to filter. My recommendation is <b>A</b> with <b>E</b>: letters act when two or more pictures are picked, and Esc gives back the picking whenever a filter took it.</p>
+</header>
+
+<section class="card" id="landed">
+<h2>Where it landed: type to filter stays <span class="tag">2026-12-04</span></h2>
+<p class="rule">Letters keep filtering. Compare gets an App Wide key with ⌘ beside the viewer's C, as Survey already has ⇧⌘Y. No single keys outside the viewer.</p>
+<ul class="plain">
+<li><b>Compare</b>: one row in Settings with an App line (proposed ⌃⌘Y, beside Quick Look's ⌘Y and Survey's ⇧⌘Y; ⌥⌘Y is Finder's Quick Look slideshow) and a Viewer line (C), as the tag keys have. From the list it does what Space then C does: the viewer on the selection, in Compare.</li>
+<li><b>Survey</b> is App Wide already. It waits while the viewer shows a file; a Viewer key for it is optional.</li>
+<li><b>No other viewer command is worth bringing over</b>: the picture tools (Histogram, Exposure, Info, Focus Peaking, Navigator, Filmstrip, Embedded or RAW) only change what the viewer shows next time, rotation is on screen only, and the zooms and Compare's moves need the viewer open.</li>
+<li><b>What a prefix for the filter would have bought</b>: single keys for culling in the grid (tag keys 1–5 and 0, Compare, Survey, maybe − and =). ⌥1–⌥5 and the ⌘ keys already cover it, so the gain is a modifier, against the cost of type to filter.</li>
+</ul>
+<p class="cap">Everything below is the exploration that led here.</p>
+</section>
+
+<section class="card" id="simple">
+<h2>The simple version: an allow-list <span class="tag">Proposed, 2026-12-04</span></h2>
+<p class="rule">Letters no longer start the filter: a key does, / by default. Settings keeps its two kinds of keys, App Wide and Viewer. A short, fixed list of App Wide commands may also take a single key.</p>
+<h3>The list</h3>
+<div class="scroll"><table>
+<thead><tr><th>Command</th><th>Default single key</th><th>From the list</th><th>In the viewer</th><th>Change needed</th></tr></thead>
+<tbody>
+<tr><td>Filter by Name</td><td><kbd>/</kbd></td><td>Opens the filter</td><td>Doesn't run: beeps</td><td>New command</td></tr>
+<tr><td>Compare</td><td><kbd>C</kbd></td><td>What Space then C does today: the viewer opens on the selection in Compare. Two: those two. One: with the next. More: the candidate steps through the rest.</td><td>As today</td><td>Moves from the Viewer group to App Wide and runs from the list</td></tr>
+<tr><td>Survey</td><td><kbd>N</kbd></td><td>Two to six selected, as ⇧⌘Y</td><td>Waits today. Optionally: Compare's two or the set shown become a Survey</td><td>A key only, or the viewer part too</td></tr>
+<tr><td>Tag Key 1–5, Remove All Tags</td><td>None (or 1–5 and 0)</td><td>Tags the selection</td><td>Tags the picture shown (already)</td><td>Allowed a single key only</td></tr>
+<tr><td>Make Bigger, Make Smaller</td><td>None</td><td>Picture size</td><td>Zoom (already)</td><td>Allowed a single key only</td></tr>
+<tr><td>Info Panel</td><td>None</td><td colspan="2">Shows or hides it (everywhere already)</td><td>Allowed a single key only</td></tr>
+<tr><td>Switch Preview Grid and Rows</td><td>None</td><td>Switches the preview views</td><td>Doesn't run: beeps</td><td>Allowed a single key only</td></tr>
+</tbody></table></div>
+<p class="cap">Everything else still needs ⌘, ⌃ or ⌥, exactly as now; the tag keys keep ⌥ as enough. The test for the list: it only looks or tags, and is what you'd use while going through pictures. Nothing that moves, deletes, pastes, opens other apps or closes anything is on it, so the question of which undoable commands are safe never comes up. Adding a command to the list later is a one-line change and a decision entry.</p>
+<h3>The rules</h3>
+<ul class="plain">
+<li><b>Where a single key works:</b> while the file list has the keyboard (any view) or the viewer does. Never while text is being typed, and not in the tree, which keeps filtering as you type since nothing else wants its letters.</li>
+<li><b>One single key, one command</b>, across App Wide and Viewer together. C is Compare in both; the viewer's Z, H, E… can't be given to an App Wide command, and N can't be given to a viewer one. There's no precedence to learn.</li>
+<li><b>Letters with no command</b> select the first name starting with them, as Finder does (or do nothing, your call).</li>
+<li><b>The filter, once open,</b> behaves as today, Space and ⇧Space included.</li>
+</ul>
+<h3>What's left to get right</h3>
+<ul class="plain">
+<li><b>Keyboard layouts:</b> / is ⇧7 on a German keyboard, and the key reader turns a shifted key into its key code. / has to match the character typed.</li>
+<li><b>Menus</b> show the single key beside the item, as the Picture menu shows the viewer's keys today, without making it a real menu key equivalent, which would fire inside text fields.</li>
+<li><b>Key repeat:</b> a held C or N doesn't open and close Compare or Survey over and over.</li>
+<li><b>The written decisions to change:</b> type to filter in the list, "A key needs ⌥, ⌃ or ⌘", and the viewer row in the table of keys that differ from Finder's.</li>
+</ul>
+<p class="cap">The four-place design below is set aside: it worked, but every place multiplied the cases. Its single-key policy and command map stay as notes.</p>
+</section>
+
+<section class="card" id="with-c">
+<h2>Four places for keys <span class="tag">Set aside for the allow-list</span></h2>
+<p class="rule">Every command's keys are set App Wide. Files views (Icons, List, Compact List), Previews (Grid, Rows) and the Viewer can each replace a single key for themselves; by default none of them does. Letters never filter: / does (rule C).</p>
+
+<div class="places">
+ <div><b>App Wide</b><span>Every command but the viewer's own tools. ⌘, ⌃ and ⌥ keys work everywhere and are what the menus show. A single key works in each of the three places below where the command runs.</span></div>
+ <div><b>Files views</b><span>Icons, List and Compact List, while the file list has the keyboard. No overrides by default.</span></div>
+ <div><b>Previews</b><span>Preview Grid and Preview Rows, while the list has the keyboard. No overrides by default.</span></div>
+ <div><b>Viewer</b><span>While the viewer has the keyboard, in any view. Its own tools (Z, H, E, I, J, F, R, S, L, ←, →…) live only here, as today.</span></div>
+</div>
+<p class="cap">The tree, the sidebar, the Info panel, sheets and any text being typed get no single keys. A ⌘ key still works there as a menu key. The tree keeps its own: / to filter it and letters to select a folder.</p>
+
+<h3>How a key is found</h3>
+<ol>
+<li>Text has the keyboard: the key types.</li>
+<li>Which place has the keyboard: Files, Previews or Viewer. The viewer counts as the Viewer whatever view it's shown in; search results take their view's place.</li>
+<li>That place's own key for a command wins, then the App Wide key. A place can also set <i>None here</i> to switch an App Wide key off just there.</li>
+<li>No command: in Files and Previews the letter selects the first name starting with it, as in Finder; in the Viewer it beeps.</li>
+</ol>
+<p>Places replace <b>single keys only</b>. A ⌘, ⌃ or ⌥ key has one meaning everywhere, so the menus never show a key that means something else where you are. The viewer's own commands keep their modified keys (⌃Z, ⇧Z, ⌃P), as they exist only there.</p>
+<p>This also absorbs a special case: the tag keys' second "Viewer" line becomes just a Viewer override on the Tag Key row, and Tag Key 1 to 5 in Viewer go away as separate commands.</p>
+
+<div class="set" aria-label="Settings, Shortcuts">
+ <div class="hd">Shortcuts <span>Show: All · Changed in a view · Single keys</span></div>
+ <div class="row"><div><b>Compare</b><div class="why">Files views · Previews · Viewer. Two pictures: Compare. Three to six: Survey. One: with the next.</div></div><div class="lines"><div class="ln"><span class="pl">App Wide</span><span class="rec new">C</span></div><div class="ln"><span class="why">+ Different in a view…</span></div></div></div>
+ <div class="row"><div><b>Survey</b></div><div class="lines"><div class="ln"><span class="pl">App Wide</span><span class="rec new">N</span><span class="rec">⇧⌘Y</span></div></div></div>
+ <div class="row"><div><b>Filter by Name</b><div class="why">Files views, Previews, the tree and search results. The viewer has no filter.</div></div><div class="lines"><div class="ln"><span class="pl">App Wide</span><span class="rec new">/</span></div></div></div>
+ <div class="row"><div><b>Tag Key 1</b> <span class="why">Red</span></div><div class="lines"><div class="ln"><span class="pl">App Wide</span><span class="rec">⌥1</span><span class="rec new">1</span></div><div class="ln"><span class="pl">Files views</span><span class="rec empty">None here</span><span class="why">1 selects names again (an example you could set)</span></div></div></div>
+ <div class="row"><div><b>Histogram</b><div class="why">Viewer</div></div><div class="lines"><div class="ln"><span class="pl">Viewer</span><span class="rec">H</span></div></div></div>
+ <div class="row"><div><b>Home</b><div class="why">Files views · Previews</div></div><div class="lines"><div class="ln"><span class="pl">App Wide</span><span class="rec">⇧⌘H</span><span class="rec live">H</span></div><div class="ln"><span class="why">Home doesn't run in the viewer, so H stays Histogram there. No clash.</span></div></div></div>
+ <div class="row"><div><b>Move to Trash</b></div><div class="lines"><div class="ln"><span class="pl">App Wide</span><span class="rec">⌘⌫</span><span class="rec live">T</span></div><div class="ln"><span class="why no">A single key can't change files. Add ⌘, ⌃ or ⌥.</span></div></div></div>
+</div>
+
+<h3>Single-key defaults to add (all App Wide)</h3>
+<div class="scroll"><table>
+<thead><tr><th>Key</th><th>Command</th><th>Files views and Previews</th><th>Viewer</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td><kbd>/</kbd></td><td>Filter by Name</td><td>Opens the filter</td><td>Not there</td><td>The way into the filter now that letters don't filter. Web apps and editors use it.</td></tr>
+<tr><td><kbd>C</kbd></td><td>Compare</td><td>Opens the selection in Compare (Survey for three to six)</td><td>As today</td><td>Lightroom's key, and the viewer's already.</td></tr>
+<tr><td><kbd>N</kbd></td><td>Survey</td><td>Opens two to six selected in Survey</td><td>Survey of the set or of Compare's two</td><td>Lightroom's key. ⇧⌘Y stays as a second key.</td></tr>
+<tr><td><kbd>1</kbd>–<kbd>5</kbd></td><td>Tag Key 1–5</td><td>Tags the selection</td><td>Tags the picture shown</td><td>Culling with one key anywhere. ⌥1 to ⌥5 stay.</td></tr>
+<tr><td><kbd>0</kbd></td><td>Remove All Tags</td><td>The selection's</td><td>The picture's</td><td>As ⌥0.</td></tr>
+</tbody></table></div>
+<p class="cap">None of these clashes with a viewer key. The cost: C, N and the digits no longer select names in Files views, so typing 2 won't jump to a folder named 2026 any more. Setting Files views to <i>None here</i> on the tag keys gives that back. Considered and left out: − and = for picture size (⌘− and ⌘= do it); Lightroom's G and E for grid and viewer (Space and Esc do it); ? for Keyboard Shortcuts (fine, but not needed to fix this).</p>
+
+<h3>Which commands may have a single key</h3>
+<p class="rule">A single key may look, go, choose, arrange and tag. It may not change files, the clipboard or saved views, hand files to other apps, or close anything.</p>
+<p>Undo isn't the test. A stray letter lands on whatever is selected, possibly thousands of items. A paste or a duplicate lands in a folder you may not be looking at, so you may not know there's anything to undo. Tags are the one change allowed: they only add metadata, show at once on the items in front of you, and are what culling with one key is for.</p>
+<div class="scroll"><table>
+<thead><tr><th>Refused a single key</th><th>Commands</th></tr></thead>
+<tbody>
+<tr><td>Changes files</td><td>Move to Trash, Delete Immediately, Empty Trash, Paste, Paste as File, Move Items Here, Duplicate, Make Alias, New Folder, New Folder with Selection, New Text File, Compress, Extract, Extract To, Convert Images, Copy to Other Pane, Move to Other Pane, Move to…, Save as Template, Save File, Eject</td></tr>
+<tr><td>Changes the clipboard</td><td>Add to Copied Items, Add to Cut Items, Remove from Clipboard, Clear Clipboard, Copy Path, Copy Contents (Cut and Copy are fixed already)</td></tr>
+<tr><td>Hands files to other apps</td><td>Open, Open Selected Item, Edit in Text Editor, Open in Terminal, Show in Finder, Share…</td></tr>
+<tr><td>Closes or merges</td><td>Close Tab, Close Pane, Close Other Pane, Merge All Windows (Close Window and Quit are fixed already)</td></tr>
+<tr><td>Writes saved views</td><td>Save Tab View…, Save Window View…, Remember View for This Folder, Update Folder View, Reset Folder View, Revert to Saved View, Add to Favorites</td></tr>
+</tbody>
+<thead><tr><th>Allowed</th><th>Examples</th></tr></thead>
+<tbody>
+<tr><td>Look</td><td>Open in Viewer, Quick Look, Compare, Survey, Info Panel, Filmstrip, the viewer's tools</td></tr>
+<tr><td>Go</td><td>Back, Forward, Enclosing Folder, Home and the other places, Go to Folder…, tabs and panes switched to</td></tr>
+<tr><td>Choose</td><td>Filter by Name, Add Name to Filters, Clear Filters, Deselect All, Invert Selection, Rename (only starts the edit)</td></tr>
+<tr><td>Arrange</td><td>View as…, Make Bigger and Smaller, Sort by, Group by, columns, Hidden Files, New Tab, New Window, Two Panes, Swap Panes, Tab View 1–5</td></tr>
+<tr><td>Tag</td><td>Tag Key 1–5, Remove All Tags, Tags…</td></tr>
+<tr><td>Read</td><td>Calculate Size, Show Last Search Results</td></tr>
+</tbody></table></div>
+<p class="cap">In the code, each command gets one more fact next to <code>optionIsEnough</code>: whether it may have a single key, and if not, which of the five reasons the recorder gives. Function keys (F2 for Rename) are not typed characters, so they stay as they are.</p>
+
+<h3>Where each command runs</h3>
+<p class="rule">Each command declares the places it runs in. A command runs where what it acts on is on screen: the selection in a list, how a list is shown, the file in the viewer, or the window.</p>
+<p>That's already the reasoning behind what waits while a file shows (<code>CommandAvailability.waitsWhileAFileShows</code>: "acting on the file shown instead would act out of sight"). Today it is spread over that list, the <code>previewsShown</code> checks and the viewer's own key handling. It would become one fact on each command, next to its keys.</p>
+<div class="scroll"><table>
+<thead><tr><th>Runs in</th><th>Commands (from the code today)</th></tr></thead>
+<tbody>
+<tr><td>Everywhere</td><td>Tabs, panes and windows; Back, Forward and Enclosing Folder (in the viewer they go to the file's folder first); Folder Tree, Info Panel, Command Palette, Help; Empty Trash, Eject, Show Clipboard; Undo, Redo, Settings</td></tr>
+<tr><td>Files views and Previews</td><td>Home and the other places, Go to Folder, Refresh; Quick Look, Open in Viewer, Survey; Deselect All, Invert Selection; Rename, Duplicate, Compress, New Folder and the other file operations; Find Files and search; View as…, Sort by, Group by, Folders First, Hidden Files; folder views; Filters, Clear Filters, Add Name to Filters, and the new Filter by Name</td></tr>
+<tr><td>Previews only</td><td>Switch Preview Grid and Rows, Captions (None, Name, Details, Below, On Top), Sidecar Files</td></tr>
+<tr><td>Previews and Viewer</td><td>Background Behind Pictures</td></tr>
+<tr><td>Viewer only</td><td>The viewer's group (Next File, the zooms, the picture tools, Make Select, Swap…), Zoom to Fit, Go to Page</td></tr>
+<tr><td>All three, acting on what's in front</td><td>Compare, Tag Key 1–5, Remove All Tags, Move to Trash, Open, Cut, Copy, Add to Copied and Cut; Make Bigger and Smaller (picture size in a list, the zoom in the viewer); Page Up and Down</td></tr>
+</tbody></table></div>
+<p class="cap">There's no command for the Files views alone. Finer limits stay where they are as state, not places: the columns show only in List, the sizes don't apply to List, Survey needs two to six pictures, Extract needs an archive, and search results have their own sorts.</p>
+
+<h3>What the places change in the design</h3>
+<ul class="plain">
+<li><b>A key is taken only where its command runs.</b> Z is the viewer's, so in Files views and Previews Z still selects names. With an App Wide H for Home, which doesn't run in the viewer, H is Histogram there with no override and no clash.</li>
+<li><b>Clashes are checked by place.</b> Two commands can share a single key when their places don't overlap. When they do overlap, the recorder offers Reassign, or keeping the key only in the places where it's free.</li>
+<li><b>Settings shows a command's places under its name</b> ("Files views · Previews"). It offers override lines only for those places, so Captions can't be given a Viewer key and Histogram can't be given a Files one.</li>
+<li><b>The menus, the palette and Help read the same fact.</b> A command outside the place in front is dimmed in the menus and left out of the palette. Help lists keys by place.</li>
+<li><b>A command that runs in a place but can't act now</b> (Compare with no picture) beeps on its key, as today. It doesn't fall through to type-select, so a key means the same thing in a place whatever is selected.</li>
+</ul>
+
+<h3>Found on the way (today's behavior, not part of this change)</h3>
+<ul class="plain">
+<li><b>Columns are on in every view.</b> List's eleven column commands are enabled in Icons, Compact List and both preview views, and change a column you can't see. As places they'd be Files views, and dimmed outside List as state.</li>
+<li><b>Three commands act out of sight while a file shows.</b> Show in Finder, Add to Favorites and Open in Other Pane aren't on the wait list, so in the viewer they seem to act on the list or folder hidden under it. Show in Finder and Open in Other Pane could act on the file shown; Add to Favorites could wait.</li>
+<li><b>The viewer's right-click menu and its keys disagree.</b> The menu offers Rename, Duplicate, Copy Path, Tags… and Share for the file shown, while the same commands' menu items and keys wait in the viewer. They could join "all three, acting on what's in front".</li>
+<li><b>Open Selected Item (⌘↓) isn't checked against the viewer.</b></li>
+</ul>
+<p class="cap">These come from reading <code>CommandAvailability.swift</code> and <code>MainWindowController.swift</code>, not from trying them in the app.</p>
+
+<h3>Edge cases</h3>
+<div class="scroll"><table>
+<thead><tr><th>Case</th><th>What should happen</th></tr></thead>
+<tbody>
+<tr><td>A name is being typed: rename, the path bar, Go to Folder, the filter itself, All Metadata's field</td><td>Every key types. A single key never fires. The viewer already does this for its letters (<code>keyStaysWithText</code>), and the list gets the same guard.</td></tr>
+<tr><td>The menus show single keys</td><td>Shown next to the item the way the Picture menu shows the viewer's keys. Never set as a real menu key equivalent: AppKit would fire it while a text field has the keyboard.</td></tr>
+<tr><td>Keyboard layouts</td><td>On a German layout / is ⇧7. As far as I can tell from <code>Shortcuts.fromKeyboardEvent</code>, a shifted key is read by its key code, so the press becomes "Shift+7" and a default of "/" would never match there. Single keys should match the character typed. On a Cyrillic or Greek layout C types С, so a single letter should also match the key's Latin letter, as macOS menus do.</td></tr>
+<tr><td>Holding a key down</td><td>A repeat of a toggle (C, H, Survey) is ignored. Stepping commands repeat, as ← and → do.</td></tr>
+<tr><td>Letters with no command</td><td>They select the first name starting with them, as in Finder. Nothing is hidden, so a slip costs nothing. A letter given a command leaves that gap, and the recorder says so.</td></tr>
+<tr><td>Inside the filter</td><td>Every letter types, so single-key commands are off until Esc. Now that the filter is opened on purpose, it can be a real field with a caret: paste, ⌥←, and input methods for Japanese and Chinese, which a field without a caret can't host.</td></tr>
+<tr><td>Space inside the filter</td><td>Today Space keeps its command and ⇧Space types a space. That was the price of filtering without a field. With /, Space could just type a space. Your call.</td></tr>
+<tr><td>The folder tree</td><td>It filters as you type today (2026-12-03). For one rule everywhere, / filters it and letters select folders. It isn't one of the places, so single keys don't fire there.</td></tr>
+<tr><td>Search results</td><td>/ goes to the results bar's field. Single keys work in the results list as in a folder.</td></tr>
+<tr><td>Two panes</td><td>The key acts in the pane with the keyboard, the one with the accent line.</td></tr>
+<tr><td>Quick Look panel, sheets, popovers in front</td><td>Single keys don't fire: no place has the keyboard then.</td></tr>
+<tr><td>/ while the viewer has the keyboard</td><td>Nothing, unless a Viewer key is given. It doesn't close the viewer.</td></tr>
+<tr><td>Upgrading with the old habit</td><td>Typing "cat" no longer filters. It compares or beeps, then selects. Release notes say so, and the first time letters arrive in quick succession, the status bar says "/ filters by name" (a hint, not a guard).</td></tr>
+<tr><td>Accessibility</td><td>Single-key shortcuts that can be remapped and work only where the keyboard is meet WCAG 2.1.4 (Character Key Shortcuts). Voice Control's "type c" fires Compare, which is the expected result.</td></tr>
+<tr><td>Saved keys from today</td><td>No conflicts: single keys were refused outside the viewer, so none are saved there. A key someone gave Tag Key 1 in Viewer becomes the Viewer override on Tag Key 1.</td></tr>
+<tr><td>A command that doesn't run where you are</td><td>Its key beeps there and falls through to nothing: / in the viewer, N with one picture.</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="card" aria-label="Playground">
+<h2>Try each rule</h2>
+<p class="cap" style="margin-top:0">Click the window, then type. Click selects, <kbd>⌘</kbd>-click adds a picture, <kbd>⇧</kbd>-click a run. Sample folder.</p>
+<div class="ctl">
+  <div class="seg" role="radiogroup" aria-label="Rule">
+    <label><input type="radio" name="opt" value="today" checked>Today</label>
+    <label><input type="radio" name="opt" value="A">A · Picking</label>
+    <label><input type="radio" name="opt" value="B">B · Preview views</label>
+    <label><input type="radio" name="opt" value="C">C · Slash</label>
+    <label><input type="radio" name="opt" value="D">D · ⌥</label>
+  </div>
+  <label class="chk"><input type="checkbox" id="restore">E · Esc gives the picking back</label>
+</div>
+<div id="stage" tabindex="0" aria-label="File Trail window, Preview Grid"></div>
+<div class="keys">Keys:
+  <button data-k="c">C</button><button data-k="h">H</button><button data-k="z">Z</button><button data-k="a">A</button><button data-k="t">T</button>
+  <button data-k="/">/</button><button data-k="c" data-alt="1">⌥C</button><button data-k=" ">Space</button><button data-k="Backspace">⌫</button><button data-k="Escape">Esc</button>
+  <span style="margin-left:8px">Select:</span><button data-sel="0,3">2 pictures</button><button data-sel="0,1,3,5">4 pictures</button><button data-sel="4">1</button><button data-sel="">none</button>
+</div>
+<div class="note" id="note" aria-live="polite"></div>
+</section>
+
+<section class="col">
+<h2>What goes wrong today</h2>
+<p>Type to filter takes every letter and digit, and a filter selects the name it fits best (<code>SelectionAfterFilter.bestMatch</code>), so a picking made by hand is replaced at the first letter. Esc ends the filter but leaves the best match selected. The viewer's letters (Z, J, H, E, I, C, F, R and the viewer keys of the tag keys) work only once Space has opened the viewer, which is the detour you describe.</p>
+</section>
+<div class="pair"><div id="m-t1"></div><div class="arrow"><kbd>C</kbd></div><div id="m-t2"></div></div>
+
+<section class="card">
+<h2>A. The picking decides <span class="tag">Recommended</span></h2>
+<p class="rule">With two or more pictures selected, a letter of the viewer acts on them, in any view. With one item or none, every letter filters, as now.</p>
+<p><kbd>C</kbd> opens two in Compare, three to six in Survey; <kbd>H</kbd>, <kbd>Z</kbd>, <kbd>E</kbd>… open the viewer on the set with that tool, as Space and then the letter do today. A letter the viewer doesn't use still filters. Once a name is typed, every letter types. The letters are the Viewer group's in Settings → Shortcuts, so a key moved there moves here. The status bar says when letters act, as the filter bar says "⇧Space types a space".</p>
+<div class="pair"><div id="m-a1"></div><div class="arrow"><kbd>C</kbd></div><div id="m-a2"></div></div>
+<div class="cost">
+ <div class="good"><h3>Why it reads naturally</h3><ul>
+  <li>It uses a choice you make on purpose. Typing would destroy that picking anyway, so a letter there is almost never meant as a filter.</li>
+  <li>Browsing files is unchanged: arrows and clicks leave one item selected, and every letter filters.</li>
+  <li>It works in List and Icons too, wherever two pictures are picked.</li>
+  <li>Mostly routing: the viewer already opens on a set, compares within it and surveys a selection.</li></ul></div>
+ <div class="bad"><h3>What it costs</h3><ul>
+  <li>With pictures picked, a name starting with C, H, Z… needs Deselect All first (or the filter bar's field).</li>
+  <li>One picture selected and <kbd>Z</kbd> still filters. Single-picture tools stay in the viewer.</li>
+  <li>The same letter does two things depending on the selection. The status bar hint is what keeps that readable.</li></ul></div>
+</div>
+</section>
+
+<section class="card">
+<h2>B. Preview views use the viewer's letters</h2>
+<p class="rule">In Preview Grid and Preview Rows the viewer's letters always act on the selection, one picture or several. Other letters filter, and <kbd>/</kbd> opens the filter for any name.</p>
+<p>This makes the picture views behave like an image browser's grid: <kbd>H</kbd> on one picture opens it with the histogram, <kbd>C</kbd> on one compares it with the next, and the tag keys' viewer letters could tag in the grid. Icons, List and Compact List keep type to filter for every letter.</p>
+<div class="pair"><div id="m-b1"></div><div class="arrow"><kbd>H</kbd></div><div id="m-b2"></div></div>
+<div class="cost">
+ <div class="good"><h3>For it</h3><ul><li>The fullest image-browser feel, including one picture.</li><li>A view chosen for pictures is a clear signal.</li></ul></div>
+ <div class="bad"><h3>Against it</h3><ul><li>The same folder answers C differently in List and in Grid.</li><li>Preview views of documents lose a third of their first letters for filtering.</li><li>Grid culling with letters brings back the triage mode that was dropped for ⌥ tag keys.</li></ul></div>
+</div>
+</section>
+
+<section class="card">
+<h2>C. A key starts the filter</h2>
+<p class="rule">Letters never filter. <kbd>/</kbd> opens the filter, the viewer's letters act on the selection, and other letters select the first name that starts with them, as Finder does.</p>
+<div class="pair"><div id="m-c1"></div><div class="arrow"><kbd>/</kbd> <kbd>C</kbd><kbd>O</kbd></div><div id="m-c2"></div></div>
+<div class="cost">
+ <div class="good"><h3>For it</h3><ul><li>No ambiguity anywhere: one rule for every view and selection.</li><li>Type to select never hides anything, so a stray letter costs nothing.</li></ul></div>
+ <div class="bad"><h3>Against it</h3><ul><li>It reverses a headline feature, type to filter "with no field to click first", for everyone, to serve the picture case.</li><li>Each filter becomes one key longer.</li></ul></div>
+</div>
+</section>
+
+<section class="card">
+<h2>D. The viewer's letters with ⌥ outside it</h2>
+<p class="rule"><kbd>⌥C</kbd>, <kbd>⌥H</kbd>, <kbd>⌥Z</kbd>… act on the selection in every view; bare letters filter, as now.</p>
+<p>This is the tag keys' rule (⌥1 to ⌥5): nothing types ⌥ and a letter into a list. The menus would show the ⌥ key beside the viewer's.</p>
+<div class="pair"><div id="m-d1"></div><div class="arrow"><kbd>⌥C</kbd></div><div id="m-d2"></div></div>
+<div class="cost">
+ <div class="good"><h3>For it</h3><ul><li>Never ambiguous; nothing about filtering changes.</li><li>Small to build, easy to explain.</li></ul></div>
+ <div class="bad"><h3>Against it</h3><ul><li>It isn't the single key you asked for: <kbd>C</kbd> in the viewer, <kbd>⌥C</kbd> in the grid, two habits for one command.</li><li>⌥⇧Z and ⌥-drag are taken in the viewer already.</li></ul></div>
+</div>
+</section>
+
+<section class="card">
+<h2>E. Esc gives the picking back <span class="tag">With any of them</span></h2>
+<p class="rule">A typed filter remembers the selection from before its first letter; Esc ends the filter and selects that again, scrolled to it.</p>
+<p>A wrong guess, under any rule, then costs one Esc. The filter already keeps the paths that leave it (<code>previousPaths</code>), so this is small.</p>
+<div class="trio"><div><div id="m-e1"></div><p class="cap">Two picked.</p></div><div><div id="m-e2"></div><p class="cap"><kbd>C</kbd> filtered by mistake.</p></div><div><div id="m-e3"></div><p class="cap"><kbd>Esc</kbd>: both picked again.</p></div></div>
+</section>
+
+<section>
+<h2 class="col">The same tasks under each rule</h2>
+<div class="scroll"><table>
+<thead><tr><th>Task</th><th>Today</th><th>A · Picking</th><th>B · Preview views</th><th>C · Slash</th><th>D · ⌥</th></tr></thead>
+<tbody>
+<tr><td>Compare two pictures you picked</td><td>Space, C</td><td>C</td><td>C</td><td>C</td><td>⌥C</td></tr>
+<tr><td>Survey four you picked</td><td>⇧⌘Y</td><td>C (or ⇧⌘Y)</td><td>C (or ⇧⌘Y)</td><td>C (or ⇧⌘Y)</td><td>⌥C (or ⇧⌘Y)</td></tr>
+<tr><td>Histogram of one picture</td><td>Space, H</td><td>Space, H</td><td>H</td><td>H</td><td>⌥H</td></tr>
+<tr><td>Filter "cat", one item selected</td><td>cat</td><td>cat</td><td>/cat in Grid and Rows, cat elsewhere</td><td>/cat</td><td>cat</td></tr>
+<tr><td>Filter "cat" with two picked</td><td>cat, picking lost</td><td>Deselect All, cat</td><td>/cat</td><td>/cat</td><td>cat, picking lost (E brings it back)</td></tr>
+<tr><td>What tells you what a letter does</td><td>Nothing needed</td><td>The status bar, when two are picked</td><td>The view</td><td>Nothing needed</td><td>Nothing needed</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="col">
+<h2>Considered and left out</h2>
+<ul class="plain">
+<li><b>A Files and Pictures mode per tab</b> (the image-mode mock). It was dropped as the triage mode with single-letter keys, and a mode is one more thing to keep in mind; A gets the same keys from what is already on screen.</li>
+<li><b>A pause deciding</b>, a letter alone being a command and a letter followed by more a filter. Space once worked by a pause and was replaced as hard to foresee (2026-11-21).</li>
+<li><b>Space held as a modifier</b>, Space and C for Compare. A tap is told from a hold only by the key repeat delay, which is why Z lost its hold (2026-12-04).</li>
+<li><b>⇧ and a letter as the command.</b> People type capitals in names (IMG, DSC), and ⇧R is Rotate Left already.</li>
+</ul>
+</section>
+
+<section class="col">
+<h2>Questions for you</h2>
+<p>Open with this design:</p>
+<ol>
+<li>Digits 1–5 and 0 as tag keys by default, which costs Files views typing 2 to reach a folder named 2026? Or leave tags on ⌥ alone?</li>
+<li>Places replace single keys only, so ⌘ keys keep one meaning and the menus stay true. Agreed?</li>
+<li>The refused list: is Rename fine with a single key (it only starts the edit)? Should Tab View 1–5 be refused, since it swaps the whole tab?</li>
+<li>Should the List columns be dimmed outside List, and should the commands the viewer's right-click menu offers (Rename, Duplicate, Copy Path, Tags…, Share) also run from their menu items and keys in the viewer, on the file shown?</li>
+<li>Letters with no command: select the first matching name, as in Finder (recommended), or do nothing?</li>
+<li>Inside the filter, does Space type a space now, and does the filter become a real field with a caret?</li>
+<li>The folder tree: / to filter it as well (recommended), or does it keep filtering as you type?</li>
+<li>A one-time "/ filters by name" hint after the update: yes or no?</li>
+</ol>
+</section>
+</div>
+
+<script>
+{
+const VK={c:'Compare',z:'Zoom at 100%',h:'Histogram',e:'Exposure warnings',i:'Info over picture',f:'Focus peaking',r:'Rotate right',j:'Embedded JPEG or RAW'};
+const P=[["#f6b36b","#3d4f6b","#ffe3a3"],["#9cc7e6","#4b6b3f","#fff6d8"],["#e98a7d","#2f3550","#ffd0a0"],["#bcd3df","#7a6a58","#ffffff"],["#7fb4d8","#1f5873","#f9f3c9"],["#f2c48d","#5b4636","#fff0c4"],["#c9b6e4","#3c3a5e","#ffe6f0"],["#8fd0c9","#2d5c55","#fefbd6"],["#d7d9dd","#555b66","#ffffff"],["#a7c8f0","#6f8fb5","#ffffff"]];
+const F=[["DSC_0412.ARW",0],["DSC_0413.ARW",1],["cat_on_roof.jpg",2],["DSC_0414.ARW",3],["coast_walk.jpg",4],["DSC_0415.ARW",5],["IMG_2210.HEIC",6],["harbour_dusk.jpg",7],["contact_sheet.pdf",-1],["DSC_0416.ARW",8],["clouds.jpg",9],["notes.txt",-1]];
+const isPic=i=>F[i][1]>=0;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fuzzy=(n,q)=>{n=n.toLowerCase();let k=0;for(const ch of q.toLowerCase()){k=n.indexOf(ch,k);if(k<0)return false;k++}return true};
+const vis=s=>F.map((_,i)=>i).filter(i=>!s.fopen||!s.filter||fuzzy(F[i][0],s.filter));
+const picks=s=>[...s.sel].filter(isPic).sort((a,b)=>a-b);
+const ph=(i,cls='')=>{const p=P[F[i][1]];return `<div class="ph ${cls}" style="--a:${p[0]};--b:${p[1]};--s:${p[2]}"></div>`};
+const tile=(i,on)=>`<div class="t${on?' on':''}" data-i="${i}">${isPic(i)?ph(i):`<div class="doc"><em>${esc(F[i][0].split('.').pop().toUpperCase())}</em></div>`}<span>${esc(F[i][0])}</span></div>`;
+const k=x=>`<kbd>${x}</kbd>`;
+function hint(s){
+  const p=picks(s).length;
+  if(s.viewer)return'';
+  if(s.fopen)return `<span class="hint">${k('Esc')} ${s.restore&&s.prev&&s.prev.size>1?'ends it and selects your '+s.prev.size+' again':'ends it'}</span>`;
+  if(s.opt==='A')return p>=2?`<span class="hint">${k('C')} ${p===2?'Compare':'Survey'} · ${k('Space')} View the ${p}</span>`:'';
+  if(s.opt==='B')return `<span class="hint">${k('/')} Filter · ${k('C')}${k('H')}${k('Z')}… act on the selection</span>`;
+  if(s.opt==='C')return `<span class="hint">${k('/')} Filter</span>`;
+  if(s.opt==='D')return p>=1?`<span class="hint">${k('⌥C')} ${p>=3?'Survey':'Compare'}</span>`:'';
+  return'';
+}
+function viewer(v){
+  const it=v.items;let t,b;
+  if(v.kind==='compare'){t=`Compare · ${F[it[0]][0]} and ${F[it[1]][0]}`;b=`<div class="vbody" style="grid-template-columns:1fr 1fr">${it.map((i,n)=>`<div>${ph(i,n?'act':'')}<div class="vcap">${n?'Candidate':'Select'} · ${esc(F[i][0])}</div></div>`).join('')}</div>`}
+  else if(v.kind==='survey'){t=`Survey · ${it.length} pictures`;b=`<div class="vbody" style="grid-template-columns:repeat(${it.length<=4?2:3},1fr)">${it.map((i,n)=>`<div>${ph(i,n?'':'act')}<div class="vcap">${esc(F[i][0])}</div></div>`).join('')}</div>`}
+  else{t=F[it[0]][0]+(it.length>1?` · 1 of ${it.length} selected`:'');b=`<div class="vbody one">${ph(it[0])}${v.tool?`<div class="tool">${esc(v.tool)}</div>`:''}</div>`}
+  return `<div class="vwr"><div class="vbar"><b>${esc(t)}</b><span class="vk">Esc closes</span></div>${b}</div>`;
+}
+function win(s){
+  const v=vis(s),n=s.sel.size;
+  const bar=s.fopen?`<div class="fbar${s.filter&&!v.length?' none':''}"><span>⌕</span>${s.filter?`<b>${esc(s.filter)}</b>`:'<i>Type to filter</i>'}<span class="cnt">${v.length} of ${F.length}</span><span class="cnt">Fuzzy ▾</span><span class="x">✕</span></div>`:'';
+  return `<div class="win${s.mini?' mini':''}"><div class="tb"><i></i><i></i><i></i><span class="ttl">Iceland 2026</span><span class="vw">Preview Grid</span></div>${bar}<div class="grid">${v.map(i=>tile(i,s.sel.has(i))).join('')}</div><div class="sb"><span>${n?`${n} of ${v.length} selected`:`${v.length} items`}</span>${hint(s)}</div>${s.viewer?viewer(s.viewer):''}</div>`;
+}
+const S=a=>new Set(a);
+const M={
+ 't1':{opt:'today',sel:S([0,3])},'t2':{opt:'today',sel:S([0]),fopen:true,filter:'c'},
+ 'a1':{opt:'A',sel:S([0,3])},'a2':{opt:'A',sel:S([0,3]),viewer:{kind:'compare',items:[0,3]}},
+ 'b1':{opt:'B',sel:S([4])},'b2':{opt:'B',sel:S([4]),viewer:{kind:'one',items:[4],tool:'Histogram'}},
+ 'c1':{opt:'C',sel:S([0,3])},'c2':{opt:'C',sel:S([4]),fopen:true,filter:'co'},
+ 'd1':{opt:'D',sel:S([0,3])},'d2':{opt:'D',sel:S([0,3]),viewer:{kind:'compare',items:[0,3]}},
+ 'e1':{opt:'today',sel:S([0,3]),mini:1},'e2':{opt:'today',sel:S([0]),fopen:true,filter:'c',restore:true,prev:S([0,3]),mini:1},'e3':{opt:'today',sel:S([0,3]),mini:1}
+};
+for(const id in M)document.getElementById('m-'+id).innerHTML=win(M[id]);
+
+const RULES={today:'Today: every letter filters, and the best match takes the selection.',A:'A: with two or more pictures selected, the viewer’s letters act on them. Otherwise letters filter.',B:'B: in Preview Grid and Rows, the viewer’s letters act on the selection; / opens the filter.',C:'C: letters never filter. / opens the filter; other letters select the first name that starts with them.',D:'D: ⌥ and a viewer letter act on the selection; bare letters filter.'};
+const st={opt:'today',sel:S([0,3]),anchor:3,filter:'',fopen:false,viewer:null,prev:null,restore:false};
+const stage=document.getElementById('stage'),note=document.getElementById('note'),rc=document.getElementById('restore');
+let msg=RULES.today+' Two pictures are picked: press C.';
+const draw=()=>{stage.innerHTML=win(st);note.textContent=msg};
+const best=()=>{const v=vis(st);st.sel=S(v.length?[v[0]]:[])};
+function startFilter(ch){if(!st.fopen){st.prev=S(st.sel);st.fopen=true}st.filter+=ch;best()}
+function command(l){
+  const p=picks(st),L=l.toUpperCase();
+  if(!p.length){msg=`${L} is ${VK[l]}, and no picture is selected: a beep.`;return}
+  if(l==='c'){
+    if(p.length>=3){st.viewer={kind:'survey',items:p.slice(0,6)};msg=`C with ${p.length} pictures opens them in Survey. Esc comes back with all ${p.length} selected.`}
+    else if(p.length===2){st.viewer={kind:'compare',items:p};msg='C opens the two in Compare. Esc comes back with both still selected.'}
+    else{const nx=F.map((_,i)=>i).find(i=>i>p[0]&&isPic(i));if(nx==null){msg='No picture after it to compare with: a beep.';return}st.viewer={kind:'compare',items:[p[0],nx]};msg='C on one picture compares it with the next, as in the viewer.'}
+  }else{st.viewer={kind:'one',items:p,tool:VK[l]};msg=`${L} opens the viewer on ${p.length>1?'the '+p.length+' selected':'the picture'} with ${VK[l]}.`}
+}
+function key(x,alt){
+  if(st.viewer){if(x==='Escape'){st.viewer=null;msg='Esc closes the viewer; the selection is as it was.'}else if(VK[x])msg=`In the viewer ${x.toUpperCase()} is ${VK[x]}, as today.`;draw();return true}
+  if(x==='Escape'){if(st.fopen){const back=st.restore&&st.prev;st.fopen=false;st.filter='';if(back)st.sel=st.prev;st.prev=null;msg=back?'Esc ends the filter and selects what you had before the first letter.':'Esc ends the filter. The best match stays selected; the pictures you picked are not.'}draw();return true}
+  if(x==='Backspace'){if(st.fopen&&st.filter){st.filter=st.filter.slice(0,-1);best()}draw();return true}
+  if(x===' '){const p=picks(st);if(p.length){st.viewer={kind:'one',items:p,tool:''};msg=p.length>1?`Space opens the viewer on the ${p.length} selected, stepping through them.`:'Space opens the viewer.'}draw();return true}
+  if(x==='/'){if((st.opt==='B'||st.opt==='C')&&!st.fopen){st.prev=S(st.sel);st.fopen=true;msg='/ opens the filter. Now every letter types.'}else if(!st.fopen)msg='/ means nothing here.';draw();return true}
+  if(!/^[a-z0-9]$/.test(x))return false;
+  if(st.fopen&&!alt){startFilter(x);msg=`The filter is open, so “${x}” types: ${vis(st).length} names match.`;draw();return true}
+  const o=st.opt,p=picks(st).length;
+  if(alt){if(o==='D'&&VK[x])command(x);else msg=`⌥${x.toUpperCase()} means nothing here.`;draw();return true}
+  const act=(o==='A'&&p>=2&&!!VK[x])||((o==='B'||o==='C')&&!!VK[x]);
+  if(act)command(x);
+  else if(o==='C'){const i=vis(st).find(i=>F[i][0].toLowerCase().startsWith(x));if(i!=null){st.sel=S([i]);st.anchor=i;msg=`${x.toUpperCase()} is no command, so it selects the first name starting with it. Nothing is hidden.`}else msg='No name starts with it: a beep.'}
+  else{const had=st.sel.size;startFilter(x);msg=`“${x}” went to the filter: ${vis(st).length} of ${F.length} names match${had>=2?`, and the best match replaced the ${had} you picked`:''}.`}
+  draw();return true;
+}
+stage.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey)return;let x=e.key;if(e.altKey&&/^Key[A-Z]$/.test(e.code))x=e.code.slice(3);if(x.length===1)x=x.toLowerCase();if(key(x,e.altKey))e.preventDefault()});
+stage.addEventListener('click',e=>{
+  stage.focus();const t=e.target.closest('.t');if(!t||st.viewer)return;const i=+t.dataset.i;
+  if(e.metaKey||e.ctrlKey){st.sel.has(i)?st.sel.delete(i):st.sel.add(i);st.anchor=i}
+  else if(e.shiftKey&&st.anchor!=null){const v=vis(st),a=v.indexOf(st.anchor),b=v.indexOf(i);if(a>=0&&b>=0){const lo=Math.min(a,b),hi=Math.max(a,b);st.sel=S(v.slice(lo,hi+1))}}
+  else{st.sel=S([i]);st.anchor=i}
+  msg='';draw();
+});
+function reset(){st.sel=S([0,3]);st.anchor=3;st.filter='';st.fopen=false;st.viewer=null;st.prev=null}
+document.querySelectorAll('input[name=opt]').forEach(r=>r.addEventListener('change',()=>{st.opt=r.value;st.restore=rc.checked=r.value!=='today';reset();msg=RULES[r.value]+' Two pictures are picked.';draw()}));
+rc.addEventListener('change',()=>{st.restore=rc.checked;draw()});
+document.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',()=>key(b.dataset.k,!!b.dataset.alt)));
+document.querySelectorAll('[data-sel]').forEach(b=>b.addEventListener('click',()=>{st.viewer=null;st.fopen=false;st.filter='';st.prev=null;st.sel=S(b.dataset.sel?b.dataset.sel.split(',').map(Number):[]);msg='';draw()}));
+draw();
+}
+</script>
+</body></html>

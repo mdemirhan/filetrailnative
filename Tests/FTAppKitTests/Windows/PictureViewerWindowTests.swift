@@ -1876,6 +1876,46 @@ extension ExplorerWindowlessTests {
             return (tab, chosen)
         }
 
+        // ⌃⌘Y, View ▸ Compare, from the list, does what Space and then C do: two pictures selected open in Compare, the
+        // first the select and the second the candidate, the viewer stepping through those selected only. Over the
+        // file shown it is the viewer's C, and ends Compare. One picture selected is compared with the next in the
+        // folder, the last with the one before it.
+        @Test func compareFromTheListOpensTheSelectedPicturesInCompare() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, chosen) = try await surveyed(harness)
+            tab.activePane.content.select(paths: [chosen[0], chosen[2]])
+            #expect(tab.canPerform(.compare))
+            tab.perform(.compare)
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { viewer.isComparing })
+            #expect(viewer.path == chosen[0] && viewer.comparePath == chosen[2])
+            #expect(viewer.selectionSet != nil)
+            #expect(tab.canPerform(.compare))
+            tab.perform(.compare)
+            #expect(!viewer.isComparing && viewer.path == chosen[0])
+            _ = await tab.closeViewer(in: tab.activePane)
+            #expect(tab.activePane.viewer == nil)
+
+            tab.activePane.content.select(paths: [chosen[1]])
+            tab.perform(.compare)
+            let one = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { one.isComparing })
+            #expect(one.path == chosen[1] && one.comparePath == chosen[2])
+            _ = await tab.closeViewer(in: tab.activePane)
+
+            let last = real(harness, "4.jpg")
+            tab.activePane.content.select(paths: [last])
+            tab.perform(.compare)
+            let fromLast = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { fromLast.isComparing })
+            #expect(fromLast.path == last && fromLast.comparePath == chosen[2])
+            _ = await tab.closeViewer(in: tab.activePane)
+
+            tab.activePane.content.select(paths: [])
+            #expect(!tab.canPerform(.compare))
+        }
+
         // ⇧⌘Y shows the pictures selected together, the first active and the bar saying how many; → and ← move the
         // active picture, which the tag keys and the Info panel act on; ⌫ takes it out, nothing done to the file, and the
         // rest are laid out again; Return shows the active picture alone and Return again brings Survey back; Esc ends

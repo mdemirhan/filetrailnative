@@ -452,6 +452,11 @@
           },
           {
             "group": "views",
+            "shortcut": "Ctrl+Cmd+Y",
+            "description": "Compare the two pictures selected side by side, or one with the next"
+          },
+          {
+            "group": "views",
             "shortcut": "Cmd+Shift+Y",
             "description": "Show two to six pictures selected together, to choose among them"
           },
@@ -1995,6 +2000,11 @@
             "group": "views",
             "shortcut": "Cmd+5",
             "description": "View as large previews in rows, each picture in its own shape"
+          },
+          {
+            "group": "views",
+            "shortcut": "Ctrl+Cmd+Y",
+            "description": "Compare the two pictures selected side by side, or one with the next"
           },
           {
             "group": "views",
@@ -17331,8 +17341,8 @@
             [
               {
                 "group": "views",
-                "shortcut": "Cmd+5",
-                "description": "View as large previews in rows, each picture in its own shape"
+                "shortcut": "Ctrl+Cmd+Y",
+                "description": "Compare the two pictures selected side by side, or one with the next"
               },
               {
                 "group": "views",

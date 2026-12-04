@@ -109,10 +109,12 @@ public enum ShortcutSettingsText {
         case .nextViewerFile, .previousViewerFile: "Text being edited keeps the arrows for its caret."
         case .viewerExtendSurveyRight, .viewerExtendSurveyLeft:
             "Pictures only, the other files passed over; six at most. Text being edited keeps the keys."
+        case .compare:
+            "From the list, the pictures selected. The viewer’s key is its only while it has the keyboard."
         case .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
             .viewerHistogram,
             .viewerExposureWarnings, .viewerInfo,
-            .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerFilmstrip,
+            .viewerNavigator, .viewerMakeSelect, .viewerSwapCompare, .viewerFilmstrip,
             .viewerRotateRight, .viewerRotateLeft, .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing,
             .viewerFollow, .viewerZoom25, .viewerZoom50, .viewerZoom200, .viewerFocusPeaking, .viewerLinkAgain:
             "A letter on its own is the viewer’s only while it has the keyboard; the list still filters by it."
@@ -233,15 +235,16 @@ public struct ShortcutSettingsModel: Equatable, Sendable {
 
     /// The groups with the commands whose label, group name, keys (as written or as shown) or tag contain the text, or
     /// that have the keys pressed (`keyQuery`), but the `keyless` ones. A command's key in the viewer
-    /// (`TagKeys.viewerCommand`) is on its row, and found with it.
+    /// (`ViewerKeyRows.viewerCommand`) is on its row, and found with it.
     public var groups: [(group: ShortcutGroup, commands: [ShortcutCommandDefinition])] {
         let needle = JSString.trimmed(query).lowercased()
         return ShortcutGroup.allCases.compactMap { group in
             let commands = ShortcutCommands.all.filter { command in
-                guard command.group == group, !command.keyless, !TagKeys.isShownOnItsCommandsRow(command.id) else {
+                guard command.group == group, !command.keyless, !ViewerKeyRows.isShownOnItsCommandsRow(command.id)
+                else {
                     return false
                 }
-                let viewer = TagKeys.viewerCommand(of: command.id)
+                let viewer = ViewerKeyRows.viewerCommand(of: command.id)
                 let keys = shortcuts(command.id) + (viewer.map(shortcuts) ?? [])
                 if let keyQuery { return keys.contains(where: keyQuery.matches) }
                 guard !needle.isEmpty else { return true }

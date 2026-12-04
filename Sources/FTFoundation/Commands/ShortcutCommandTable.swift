@@ -146,6 +146,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewAsPreviewGrid
     case viewAsPreviewRows
     case togglePreviewLayout
+    case compare
     case survey
     case previewCaptionNone
     case previewCaptionName
@@ -609,6 +610,10 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .togglePreviewLayout, label: "Switch Preview Grid and Rows", group: .view, defaults: [],
             menuPath: "View > Switch Preview Grid and Rows"),
+        // Compare from the list, beside Quick Look's ⌘Y and Survey's ⇧⌘Y; ⌥⌘Y is Finder's Quick Look slideshow
+        // (the owner, 2026-12-04). C stays the viewer's own (`viewerCompare`), shown on this row.
+        ShortcutCommandDefinition(
+            id: .compare, label: "Compare", group: .view, defaults: ["Ctrl+Cmd+Y"], menuPath: "View > Compare"),
         // Beside Quick Look's ⌘Y, as a look at several pictures at once; nothing in the app or Finder has ⇧⌘Y (the
         // owner, 2026-12-03, over ⌥⌘Y).
         ShortcutCommandDefinition(

@@ -139,7 +139,7 @@ import Testing
         preferences.shortcutOverrides = ["tagKey1": ["Option+1"], "viewerTagKey1": ["P"], "viewerRemoveAllTags": ["0"]]
         let (controller, recorder, view) = try make(preferences)
         let viewer = try #require(view.groups.first { $0.group == .viewer })
-        #expect(!viewer.rows.contains { TagKeys.isShownOnItsCommandsRow($0.command.id) })
+        #expect(!viewer.rows.contains { ViewerKeyRows.isShownOnItsCommandsRow($0.command.id) })
         let tags = try group(view)
         for row in tags.rows {
             let hasViewer = row.command.id == .removeAllTags || row.tagPicker != nil

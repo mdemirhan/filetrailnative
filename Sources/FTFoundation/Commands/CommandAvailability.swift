@@ -121,6 +121,9 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     public var previewCaptionsShown: Bool?
     /// Two pictures or more the viewer shows are selected, for Survey (nil: as their extensions say).
     public var picturesToSurvey: Bool?
+    /// Compare can begin or end: over a file shown, as the viewer's C would; from the list, a picture selected with
+    /// another to compare it with (nil: as the selection's extensions say).
+    public var canCompare: Bool?
     /// The active pane shows a file in place of its folder (Open in Viewer): what acts on the folder or its items
     /// waits, as neither is on screen.
     public var paneShowsFile = false
@@ -716,6 +719,13 @@ public enum CommandAvailability {
         // Preview Grid and Rows goes from one to the other.
         case .togglePreviewLayout, .previewCaptionNone, .previewCaptionName, .previewCaptionDetails:
             return context.previewsShown ?? true
+        // A picture selected, or one shown: Compare begins with it, or ends.
+        case .compare:
+            if let comparable = context.canCompare { return comparable }
+            return context.selectedPathsInViewOrder.contains { path in
+                FileCategory.of(fileExtension: String(NodePath.extname(path).dropFirst()), isFolder: false)
+                    == .pictures
+            }
         // Two pictures or more selected: Survey shows them together.
         case .survey:
             if let surveyable = context.picturesToSurvey { return surveyable }

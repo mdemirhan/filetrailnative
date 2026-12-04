@@ -1235,6 +1235,8 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.togglePreviewLayout), "Switch between Preview Grid and Preview Rows"),
         HelpShortcutItem(
+            group: .views, .command(.compare), "Compare the two pictures selected side by side, or one with the next"),
+        HelpShortcutItem(
             group: .views, .command(.survey), "Show two to six pictures selected together, to choose among them"),
         HelpShortcutItem(group: .views, .command(.previewCaptionNone), "Show the previews without captions"),
         HelpShortcutItem(group: .views, .command(.previewCaptionName), "Show each preview’s name as its caption"),

@@ -310,6 +310,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
   - `R` / `⇧R`: rotate right or left on screen without modifying the file.
   - `C`: side-by-side **Compare** pinning your select on the left while stepping candidates on the right with locked zoom, pan, and rotation;
     tag keys apply to the candidate.
+    From the list, `⌃⌘Y` (View ▸ Compare) opens the pictures selected in Compare, or one picture with the next.
     `S` makes the candidate the new select and moves on to the next shot, and `⇧S` swaps the two, so a burst is culled to its best in one pass.
 - **Filmstrip, culling and HDR**: a filmstrip runs along the bottom for jumping directly to any shot, `⌘⌫` moves the current image to the Trash and advances to the next, HDR images render with display headroom, and backdrops follow Window, neutral grey, or black, the viewer's bars and status bar turning dark over grey and black so the photo isn't framed in glare.
   Each pane remembers its active viewer tools with its tab, and new panes inherit the last used set.

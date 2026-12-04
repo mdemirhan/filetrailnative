@@ -113,6 +113,8 @@ public enum CommandPalette {
         // The viewer's rows of the tag keys and of Remove All Tags: only their keys differ. Run over a viewer, the
         // palette's Add Tag entries and Remove All Tags act on the file it shows already.
         .viewerTagKey1, .viewerTagKey2, .viewerTagKey3, .viewerTagKey4, .viewerTagKey5, .viewerRemoveAllTags,
+        // The viewer's Compare: only its key differs. Run over a viewer, the palette's Compare acts as its C does.
+        .viewerCompare,
     ]
 
     /// Menu items with no row in the table that the palette leaves out: Services is the system's own submenu of other

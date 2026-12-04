@@ -2293,6 +2293,7 @@ extension MainWindowController: ExplorerWindowHandle {
         case .viewAsList: setMode(.list)
         case .viewAsPreviewGrid: setMode(.previewGrid)
         case .viewAsPreviewRows: setMode(.previewRows)
+        case .compare: compareSelection()
         case .survey: survey()
         case .togglePreviewLayout:
             // From one preview view to the other.
@@ -2665,6 +2666,7 @@ extension MainWindowController: ExplorerWindowContext {
         context.previewCaptionsShown = content.previewLook.caption != .none
         // As Survey counts them: the pictures the viewer shows.
         context.picturesToSurvey = hasPicturesToSurvey
+        context.canCompare = canCompareNow
         context.paneShowsFile = activePane.viewer != nil
         context.fileShownCanGoToTrash = fileInPlaceToTrash != nil
         context.fileShownCanOpen = fileInPlaceToOpen != nil

@@ -221,7 +221,7 @@ final class RestoreDefaultButton: NSButton, ThemeApplying {
 
 /// A command's row: its label (and hint), Restore Default (↺) when it differs from the default, its keys, and the note
 /// under it. A tag key's row has its tag's picker after the label, and says under it when no item has that tag. A
-/// command with a key of the viewer's too (`TagKeys.viewerCommand`) has two lines of keys, "App" and "Viewer".
+/// command with a key of the viewer's too (`ViewerKeyRows.viewerCommand`) has two lines of keys, "App" and "Viewer".
 final class ShortcutRowView: ThemedView {
     let command: ShortcutCommandDefinition
     /// The command whose keys are this row's in the viewer.
@@ -255,7 +255,7 @@ final class ShortcutRowView: ThemedView {
     init(command: ShortcutCommandDefinition, hint: String?, owner: ShortcutSettingsView, theme: Theme) {
         self.command = command
         self.owner = owner
-        viewerCommand = TagKeys.viewerCommand(of: command.id).map(ShortcutCommands.definition)
+        viewerCommand = ViewerKeyRows.viewerCommand(of: command.id).map(ShortcutCommands.definition)
         let label = ShortcutSettingsText.withoutEllipsis(command.label)
         labelText = ThemedText(
             label,
@@ -971,7 +971,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     /// Restore Default: the row's keys, its keys in the viewer, and a tag key's default tag. The keys are saved first:
     /// saving one refreshes the page from what is saved, which would take back the other if it were not saved yet.
     func resetCommand(_ id: ShortcutCommandID) {
-        guard let viewer = TagKeys.viewerCommand(of: id) else { return save(model.reset(id)) }
+        guard let viewer = ViewerKeyRows.viewerCommand(of: id) else { return save(model.reset(id)) }
         _ = model.reset(id)
         let note = model.note
         let saved = model.reset(viewer)

@@ -32,6 +32,20 @@ import Testing
 
     private func notes(_ view: ShortcutSettingsView) -> [String] { texts("settings.shortcuts.note", in: view) }
 
+    // Compare's row has the viewer's key on a second line, ⌃⌘Y for the app and C in the viewer, as the tag keys' rows
+    // have; the Viewer group has no Compare of its own.
+    @Test func compareHasItsViewerKeyOnASecondLine() throws {
+        let (_, _, view) = try make()
+        let row = try #require(view.row(.compare))
+        #expect(view.row(.viewerCompare) === row)
+        #expect(row.viewerCommand?.id == .viewerCompare)
+        #expect(row.slots.map(\.stringValue) == ["⌃⌘Y", "Key 2"])
+        #expect(row.viewerSlots.map(\.stringValue) == ["C", "Key 2"])
+        #expect((row.appCaption?.stringValue, row.viewerCaption?.stringValue) == ("App", "Viewer"))
+        let viewer = try #require(view.groups.first { $0.group == .viewer })
+        #expect(!viewer.rows.contains { $0.command.id == .viewerCompare })
+    }
+
     @Test func listsEveryCommandWithItsKeysGroupedAndTheStandardOnesAsFixed() throws {
         let (_, _, view) = try make()
         #expect(
@@ -39,10 +53,11 @@ import Testing
                 "Navigation", "Windows, Tabs and Panes", "Files", "Tags", "Search", "View", "Viewer",
                 "Standard Shortcuts",
             ])
-        // Every command has a row, but the viewer's keys of the tag keys and Remove All Tags, which are on theirs, and
-        // the choices that are never given a key (the columns, the captions), which the menus and the palette have.
+        // Every command has a row, but the viewer’s keys of the tag keys, Remove All Tags and Compare, which are on
+        // theirs, and the choices that are never given a key (the columns, the captions), which the menus and the palette
+        // have.
         let listed = ShortcutCommands.all.filter { !$0.keyless }
-        #expect(view.rows.count == listed.filter { !TagKeys.isShownOnItsCommandsRow($0.id) }.count)
+        #expect(view.rows.count == listed.filter { !ViewerKeyRows.isShownOnItsCommandsRow($0.id) }.count)
         #expect(
             view.rows.flatMap { [$0.command.id] + ($0.viewerCommand.map { [$0.id] } ?? []) }.count == listed.count)
         #expect(view.row(.showSizeColumn) == nil && view.row(.customizeToolbar) == nil)

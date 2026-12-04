@@ -50,6 +50,30 @@ struct CommandAvailabilityTests {
         }
     }
 
+    // View ▸ Compare: a picture selected, as its extension says, unless the window says otherwise: of a file shown, as
+    // the viewer's C can act, or of one picture with no other in its folder. It doesn't wait while a file shows.
+    @Test func comparesAPictureSelectedOrAsTheWindowSays() {
+        #expect(!Self.run(.compare, Self.context()))
+        #expect(!Self.run(.compare, Self.context { $0.selectedPathsInViewOrder = [] }))
+        #expect(
+            Self.run(
+                .compare, Self.context { $0.selectedPathsInViewOrder = ["/Users/demo/a.txt", "/Users/demo/b.jpg"] }))
+        #expect(
+            !Self.run(
+                .compare,
+                Self.context {
+                    $0.selectedPathsInViewOrder = ["/Users/demo/b.jpg"]
+                    $0.canCompare = false
+                }))
+        #expect(
+            Self.run(
+                .compare,
+                Self.context {
+                    $0.paneShowsFile = true
+                    $0.canCompare = true
+                }))
+    }
+
     @Test func requiresAReadyClipboardAndDestinationForPaste() {
         #expect(!Self.run(.pasteSelection, Self.context { $0.clipboardHasItems = false }))
         #expect(
