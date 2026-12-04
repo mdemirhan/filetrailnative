@@ -2356,6 +2356,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         didSet { if previewKindsOff != oldValue { pane?.previewKindsChanged() } }
     }
 
+    /// Whether the Previews view's pictures show their format where the folder has more than one (Settings →
+    /// Previews): the items on screen are drawn again with or without it.
+    var showsFormatBadges = false {
+        didSet { if showsFormatBadges != oldValue { pane?.refreshLook() } }
+    }
+
     /// What is behind the pictures of the preview view on screen, or Preview Grid's in the other views: the pane keeps
     /// it with the view's captions, and the viewer shows its pictures on it too.
     var pictureBackground: PictureBackground { previewLook.background }

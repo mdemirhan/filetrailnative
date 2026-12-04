@@ -5,9 +5,9 @@ import FTFoundation
 
 /// What a picture of Survey shows besides itself, as the pane's Previews view shows its pictures: the caption it takes
 /// from the pane's Previews captions (None, Name or Details, below the picture or on its foot), the stars at its bottom
-/// left, above a caption on its foot; on the active picture alone the accent's ring and its tag dots to the ✕'s left;
-/// and on the active picture and the one under the pointer a ✕ at its top right that takes it out of Survey. Nothing
-/// else is dimmed.
+/// left, or "★4" before the name on the line of a caption on its foot, as Preview Grid has them; on the active picture
+/// alone the accent's ring and its tag dots to the ✕'s left; and on the active picture and the one under the pointer a
+/// ✕ at its top right that takes it out of Survey. Nothing else is dimmed.
 final class SurveyOverlay: NSView {
     struct Look: Equatable {
         var captions: PreviewCaption = .name
@@ -152,14 +152,24 @@ final class SurveyOverlay: NSView {
         // The caption: below the picture, or on its foot.
         let lines: CGFloat = details.isHidden ? 1 : 2
         let captionHeight = lines * 17
-        var footTop = shown.maxY - inset
+        let footTop = shown.maxY - inset
+        let starsOnLine = look.captions != .none && look.captionPlace == .over
+        stars.onLine = starsOnLine
+        stars.narrow = starsOnLine || shown.width < PreviewRatingLabel.narrowWidth
+        let starsSize = stars.badgeSize
         if look.captions != .none {
             if look.captionPlace == .over {
                 let height = captionHeight + 8
                 foot.frame = NSRect(x: shown.minX, y: shown.maxY - height, width: shown.width, height: height)
-                name.frame = NSRect(x: shown.minX + 6, y: shown.maxY - height + 4, width: shown.width - 12, height: 17)
-                details.frame = name.frame.offsetBy(dx: 0, dy: 17)
-                footTop = shown.maxY - height - 4
+                let line = NSRect(x: shown.minX + 6, y: shown.maxY - height + 4, width: shown.width - 12, height: 17)
+                let lead = stars.isHidden ? 0 : starsSize.width + PreviewItem.markGap
+                name.frame = NSRect(x: line.minX + lead, y: line.minY, width: max(0, line.width - lead), height: 17)
+                details.frame = line.offsetBy(dx: 0, dy: 17)
+                if !stars.isHidden {
+                    stars.frame = NSRect(
+                        x: line.minX, y: line.midY - starsSize.height / 2, width: starsSize.width,
+                        height: starsSize.height)
+                }
             } else {
                 // Just under the picture, in the room kept below the pictures for it.
                 let room = Self.captionHeight(look.captions, place: .under)
@@ -168,11 +178,10 @@ final class SurveyOverlay: NSView {
                 details.frame = NSRect(x: 0, y: below + 17, width: bounds.width, height: 16)
             }
         }
-        if !stars.isHidden {
-            stars.narrow = shown.width < PreviewRatingLabel.narrowWidth
-            let size = stars.badgeSize
+        if !stars.isHidden, !starsOnLine {
             stars.frame = NSRect(
-                x: shown.minX + inset, y: footTop - size.height, width: size.width, height: size.height)
+                x: shown.minX + inset, y: footTop - starsSize.height, width: starsSize.width,
+                height: starsSize.height)
         }
         let button: CGFloat = 22
         takeOut.frame = NSRect(

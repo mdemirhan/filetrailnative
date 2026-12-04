@@ -6,8 +6,8 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     case detailColumnOrder, detailColumnWidths, searchColumns, searchColumnOrder, searchColumnWidths
     case compactListWidth, iconSize, previewPointSizes, previewLooks, searchCompactListWidth, searchIconSize,
         searchPreviewSizes, searchPreviewLooks, previewSidecars, searchPreviewSidecars
-    case notificationsEnabled, markClipboardItems, iconPreviewKindsOff, autoCalculateFolderSizes, showAvailableSpace,
-        folderTreeOpen, propertiesOpen
+    case notificationsEnabled, markClipboardItems, iconPreviewKindsOff, previewFormatBadges, autoCalculateFolderSizes,
+        showAvailableSpace, folderTreeOpen, propertiesOpen
     case infoPanelPoppedOut, infoPanelPopOutShown, infoFoldedSections, topToolbarItems, terminalApp,
         defaultTextEditor,
         openWithApplications
@@ -66,6 +66,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .notificationsEnabled: .of(\.notificationsEnabled)
         case .markClipboardItems: .of(\.markClipboardItems)
         case .iconPreviewKindsOff: .of(\.iconPreviewKindsOff)
+        case .previewFormatBadges: .of(\.previewFormatBadges)
         case .autoCalculateFolderSizes: .of(\.autoCalculateFolderSizes)
         case .showAvailableSpace: .of(\.showAvailableSpace)
         case .folderTreeOpen: .of(\.folderTreeOpen)

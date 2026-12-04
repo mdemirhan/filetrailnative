@@ -1502,6 +1502,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         content.tagKeyLabels = { [weak self] in self.map { TagKeyLabel.labels($0.preferences) } ?? [:] }
         content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
+        content.showsFormatBadges = preferences.previewFormatBadges
         content.memoryForSpeed = preferences.memoryForSpeed
         content.showsAvailableSpace = preferences.showAvailableSpace
         // The list that has the keyboard is the one acted on: after a right-click in the other pane, which gives it
@@ -2175,6 +2176,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             PreviewThumbnails.apply(preferences.memoryForSpeed)
             for pane in panes {
                 pane.content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
+                pane.content.showsFormatBadges = preferences.previewFormatBadges
                 pane.content.memoryForSpeed = preferences.memoryForSpeed
             }
         }

@@ -125,6 +125,59 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.namedRating == .stars(1) })
         }
 
+        // Where there is a caption, its name's line carries the marks: under the picture the sidecars' badge after the
+        // name, the stars kept at the picture's bottom left as "★★★★★"; on its foot "★5" before the name, the badge at
+        // the line's right end. With no caption, both on the picture's bottom corners.
+        @Test func theMarksSitOnTheCaptionsLine() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let folder = try shoot(harness)
+            let tab = try await harness.open(folder)
+            tab.perform(.viewAsPreviewGrid)
+            tab.perform(.sidecarsFolded)
+            tab.perform(.previewCaptionName)
+            #expect(await waitUntil { tab.content.mode == .previewGrid })
+            let probe = GridProbe(tab: tab)
+            func item() -> PreviewItem? {
+                harness.layout(tab)
+                probe.layout()
+                let item = probe.previewItems["a.jpg"]
+                item?.view.layoutSubtreeIfNeeded()
+                return item
+            }
+            #expect(await waitUntil { item().map { !$0.ratingMark.isHidden && !$0.sidecarMark.isHidden } == true })
+            var shown = try #require(item())
+            let line = { (item: PreviewItem) in
+                item.caption.lineFrame.offsetBy(dx: item.caption.frame.minX, dy: item.caption.frame.minY)
+            }
+            // Below: the badge after the name, on its line; the stars on the picture.
+            #expect(
+                !shown.ratingMark.onLine && shown.ratingMark.stringValue == "\u{2605}\u{2605}\u{2605}\u{2605}\u{2605}")
+            #expect(shown.pictureFrame.contains(shown.ratingMark.frame))
+            #expect(shown.sidecarMark.frame.minX >= shown.caption.frame.minX + shown.caption.nameFrame.maxX)
+            #expect(abs(shown.sidecarMark.frame.midY - line(shown).midY) <= 1)
+            #expect(shown.caption.trailingRoom > 0 && shown.caption.leadingRoom == 0)
+
+            // On the picture's foot: "★5" before the name, the badge at the line's right end.
+            tab.perform(.previewCaptionsOver)
+            #expect(await waitUntil { item()?.ratingMark.onLine == true })
+            shown = try #require(item())
+            #expect(shown.ratingMark.stringValue == "\u{2605}5")
+            #expect(abs(shown.ratingMark.frame.minX - shown.caption.frame.minX) <= 1)
+            #expect(shown.caption.frame.minX + shown.caption.nameFrame.minX >= shown.ratingMark.frame.maxX)
+            #expect(abs(shown.sidecarMark.frame.maxX - shown.caption.frame.maxX) <= 1)
+            #expect(abs(shown.ratingMark.frame.midY - line(shown).midY) <= 1)
+            #expect(abs(shown.sidecarMark.frame.midY - line(shown).midY) <= 1)
+
+            // No caption: both on the picture's bottom corners.
+            tab.perform(.previewCaptionNone)
+            #expect(await waitUntil { item().map { !$0.ratingMark.onLine && $0.caption.isHidden } == true })
+            shown = try #require(item())
+            #expect(shown.pictureFrame.contains(shown.ratingMark.frame))
+            #expect(shown.pictureFrame.contains(shown.sidecarMark.frame))
+            #expect(shown.sidecarMark.frame.midX > shown.pictureFrame.midX)
+        }
+
         // A RAW and a JPEG of one shot share a sidecar that names the RAW, which is read after the folder shows: the
         // JPEG loses the sidecar's mark, and its facts, read with the sidecars it has by name and stamped by them, stay
         // known (no second read of its header) and never take the RAW's rating.

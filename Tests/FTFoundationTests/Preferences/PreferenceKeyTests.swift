@@ -24,6 +24,7 @@ struct PreferenceKeyTests {
                  "searchCompactListWidth": 360, "searchIconSize": 80, "searchPreviewSizes": {"grid": 240, "rows": 240},
                  "searchPreviewLook": {"caption": "details"}, "pictureBackground": "black",
                  "notificationsEnabled": false, "markClipboardItems": false, "iconPreviewKindsOff": ["text", "sourceCode"],
+                 "previewFormatBadges": true,
                  "autoCalculateFolderSizes": false, "showAvailableSpace": true,
                  "folderTreeOpen": false, "propertiesOpen": true, "detailRowOpen": true,
                  "infoPanelPoppedOut": true, "infoPanelPopOutShown": true, "infoFoldedSections": ["dates", "more"],
@@ -62,7 +63,7 @@ struct PreferenceKeyTests {
     @Test func namesEveryFieldOfThePreferencesOnce() throws {
         let encoded = try #require(try JSONNode.of(AppPreferences.defaults()).object)
         #expect(Set(encoded.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 81)
+        #expect(PreferenceKey.allCases.count == 82)
         #expect(PreferenceKey(\AppPreferences.theme) == .theme)
         #expect(PreferenceKey(\AppPreferences.terminalApp) == .terminalApp)
         #expect(PreferenceKey(\AppPreferences.detailColumnWidths.name) == nil)

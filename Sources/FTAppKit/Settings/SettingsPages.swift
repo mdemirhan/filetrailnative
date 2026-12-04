@@ -207,6 +207,12 @@ final class SettingsPageView: NSView {
             kinds.card.add(row(kind.label, kind.detail, control))
             onRefresh { control.isOn = !$0.iconPreviewKindsOff.contains(kind) }
         }
+        let pictures = section("Preview Grid and Preview Rows")
+        toggle(
+            pictures, "Show the format on pictures",
+            "RAW, JPG or HEIC at a picture’s top left, in folders with pictures of more than one format. A caption’s "
+                + "name shows it already.",
+            \.previewFormatBadges)
     }
 
     @objc private func restorePreviewKinds(_ sender: Any?) {

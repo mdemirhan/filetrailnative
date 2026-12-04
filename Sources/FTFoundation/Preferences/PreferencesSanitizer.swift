@@ -414,6 +414,7 @@ public enum PreferencesSanitizer {
             notificationsEnabled: bool(record, "notificationsEnabled", defaults.notificationsEnabled),
             markClipboardItems: bool(record, "markClipboardItems", defaults.markClipboardItems),
             iconPreviewKindsOff: choices(record["iconPreviewKindsOff"], defaults.iconPreviewKindsOff),
+            previewFormatBadges: bool(record, "previewFormatBadges", defaults.previewFormatBadges),
             autoCalculateFolderSizes: bool(record, "autoCalculateFolderSizes", defaults.autoCalculateFolderSizes),
             showAvailableSpace: bool(record, "showAvailableSpace", defaults.showAvailableSpace),
             folderTreeOpen: bool(record, "folderTreeOpen", defaults.folderTreeOpen),

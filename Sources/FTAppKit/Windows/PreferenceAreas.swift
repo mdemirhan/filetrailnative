@@ -70,8 +70,8 @@ extension PreferenceKey {
             // How far the viewer reads ahead, which it reads at each step, and Settings shows it; the Previews view's
             // budgets and how far it reads ahead, which follow at once.
             [.previews, .commands]
-        case .iconPreviewKindsOff:
-            // Nothing of the toolbar or the menus reads it.
+        case .iconPreviewKindsOff, .previewFormatBadges:
+            // Nothing of the toolbar or the menus reads them.
             .previews
         case .showAvailableSpace:
             // Settings shows it.

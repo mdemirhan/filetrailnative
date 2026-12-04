@@ -183,8 +183,8 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
-        // The mark is drawn on the picture in Previews, at its bottom right; the Icons view shows the sidecars as items
-        // and marks nothing.
+        // The mark is drawn with the picture in Previews, after its name under it; the Icons view shows the sidecars as
+        // items and marks nothing.
         @Test func theMarkIsDrawnOnThePictureInPreviews() async throws {
             let window = try await open()
             let tab = window.tab
@@ -195,6 +195,7 @@ extension ExplorerWindowlessTests {
             probe.layout()
             let item = try #require(probe.previewItems["IMG_0001.JPG"])
             #expect(!item.sidecarMark.isHidden && item.sidecarMark.stringValue == "XMP")
+            #expect(item.sidecarMark.frame.minX >= item.caption.frame.minX + item.caption.nameFrame.maxX)
             #expect(probe.previewItems["IMG_0004.JPG"]?.sidecarMark.isHidden == true)
             await show(tab, .viewAsIcons, .icons)
             #expect(await waitUntil { probe.pane is IconViewController && !(probe.pane is PreviewsViewController) })

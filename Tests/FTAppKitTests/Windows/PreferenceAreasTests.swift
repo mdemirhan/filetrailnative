@@ -22,11 +22,12 @@ import Testing
             .searchCompactListWidth, .searchIconSize, .searchPreviewSizes, .previewLooks, .searchPreviewLooks,
             .previewSidecars, .searchPreviewSidecars,
         ]
-        // Only the lists read the widths, the sizes and the kinds whose previews show: the toolbar, the Info panel and
-        // the menus read every other key.
+        // Only the lists read the widths, the sizes, the kinds whose previews show and whether pictures show their
+        // format: the toolbar, the Info panel and the menus read every other key.
         let listsOnly: Set<PreferenceKey> = [
             .detailColumnWidths, .searchColumnWidths, .compactListWidth, .iconSize, .previewPointSizes,
             .searchCompactListWidth, .searchIconSize, .searchPreviewSizes, .iconPreviewKindsOff,
+            .previewFormatBadges,
         ]
         func keys(of area: PreferenceAreas) -> Set<PreferenceKey> {
             Set(PreferenceKey.allCases.filter { $0.areas.contains(area) })
@@ -35,7 +36,7 @@ import Testing
         #expect(keys(of: .columns) == columns)
         #expect(keys(of: .notifications) == [.notificationsEnabled])
         #expect(keys(of: .clipboardMarks) == [.markClipboardItems])
-        #expect(keys(of: .previews) == [.iconPreviewKindsOff, .memoryForSpeed])
+        #expect(keys(of: .previews) == [.iconPreviewKindsOff, .previewFormatBadges, .memoryForSpeed])
         #expect(keys(of: .commands) == Set(PreferenceKey.allCases).subtracting(listsOnly))
     }
 

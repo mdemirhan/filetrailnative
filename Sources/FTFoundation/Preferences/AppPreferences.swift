@@ -47,6 +47,9 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// The kinds of file whose previews the Icons view doesn't show, each file showing its kind's icon instead
     /// (Settings → Previews); none at first, as in Finder.
     public var iconPreviewKindsOff: [PreviewKind]
+    /// Preview Grid and Preview Rows show each picture's format at its top left ("RAW", "JPG") where the folder has
+    /// pictures of more than one format (Settings → Previews); off at first, as the name already says it.
+    public var previewFormatBadges: Bool
     /// With the Info panel open, the one folder selected in the home folder is measured by itself.
     public var autoCalculateFolderSizes: Bool
     /// The room left on the disk in every folder's status bar; off, only at a disk's top folder and for a disk
@@ -147,7 +150,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             previewSidecars: .defaults,
             searchPreviewSidecars: .defaults,
             notificationsEnabled: true,
-            markClipboardItems: true, iconPreviewKindsOff: [],
+            markClipboardItems: true, iconPreviewKindsOff: [], previewFormatBadges: false,
             autoCalculateFolderSizes: true, showAvailableSpace: false, folderTreeOpen: true, propertiesOpen: false,
             infoPanelPoppedOut: false, infoPanelPopOutShown: false, infoFoldedSections: [.more],
             topToolbarItems: ToolbarItems.defaultTopItems, terminalApp: nil,

@@ -73,6 +73,8 @@ protocol ContentPaneHost: AnyObject {
     var iconStore: FileIconStore? { get }
     /// The kinds of file whose previews the Icons view doesn't show (Settings → Previews).
     var previewKindsOff: Set<PreviewKind> { get }
+    /// Whether Preview Grid and Preview Rows show a picture's format where the folder has more than one.
+    var showsFormatBadges: Bool { get }
     /// What is behind the pictures of the preview view on screen (View ▸ Background Behind Pictures), each view's own.
     var pictureBackground: PictureBackground { get }
     /// A pinch set the Previews view's size: followed as it goes, kept once it is `done`.

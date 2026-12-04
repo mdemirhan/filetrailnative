@@ -612,11 +612,14 @@ extension ExplorerWindowlessTests {
 
         // MARK: On the pictures
 
-        // The format shows at the picture's top left only where the folder has pictures of more than one, and only on
-        // pictures: a document's page says what it is. The tags show at the top right as dots.
+        // The format shows at the picture's top left only where Settings → Previews turns it on (off at first), only
+        // where the folder has pictures of more than one, and only on pictures: a document's page says what it is. The
+        // tags show at the top right as dots.
         @Test func theFormatShowsOnlyWhereTheFolderMixesFormatsAndTagsAreDots() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, _) = try await openPictures(harness, ["a.png", "b.png"], width: 300, height: 200)
+            #expect(!tab.preferences.previewFormatBadges)
+            tab.updatePreferences { $0.previewFormatBadges = true }
             #expect(probe.previewItems.values.allSatisfy { $0.badge.isHidden })
             let folder = URL(fileURLWithPath: tab.content.folderPath)
             try "notes".write(to: folder.appendingPathComponent("notes.txt"), atomically: true, encoding: .utf8)
@@ -638,6 +641,13 @@ extension ExplorerWindowlessTests {
             #expect(probe.previewItems["c.jpg"]?.badge.stringValue == "JPG")
             #expect(probe.previewItems["a.png"]?.badge.stringValue == "PNG")
             #expect(probe.previewItems["notes.txt"]?.badge.isHidden == true)
+            // Off again, the folder's formats mixed still: none.
+            tab.updatePreferences { $0.previewFormatBadges = false }
+            probe.layout()
+            #expect(probe.previewItems.values.allSatisfy { $0.badge.isHidden })
+            tab.updatePreferences { $0.previewFormatBadges = true }
+            probe.layout()
+            #expect(probe.previewItems["c.jpg"]?.badge.isHidden == false)
             tab.content.tagsChanged([folder.appendingPathComponent("a.png").path])
             #expect(
                 await waitUntil {

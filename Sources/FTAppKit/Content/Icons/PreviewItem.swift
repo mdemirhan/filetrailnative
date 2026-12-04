@@ -121,7 +121,8 @@ final class PreviewLayerView: PassThroughView {
 
 /// The caption: the name on one line, the stem cut short with an ellipsis where it doesn't fit and the extension
 /// always whole, what a search matched marked; and the details line under it, smaller. Drawn whole into its layer's
-/// picture, as the other views' names are.
+/// picture, as the other views' names are. The name's line keeps room for the marks the item draws beside the name:
+/// the stars before it on a picture's foot, the sidecars' badge after it.
 final class PreviewCaptionLabel: PictureLabel {
     var fileExtension = ""
     var details: String? {
@@ -140,13 +141,45 @@ final class PreviewCaptionLabel: PictureLabel {
     var pillColor: NSColor? {
         didSet { if pillColor != oldValue { needsDisplay = true } }
     }
+    /// The room kept on the name's line before the name and after it, for the marks drawn there.
+    var leadingRoom: CGFloat = 0 {
+        didSet { if leadingRoom != oldValue { needsDisplay = true } }
+    }
+    var trailingRoom: CGFloat = 0 {
+        didSet { if trailingRoom != oldValue { needsDisplay = true } }
+    }
     /// How far the pill reaches past the name on each side, and its corners.
     static let pillPadding: CGFloat = 5
     static let pillRadius: CGFloat = 4
 
     /// How wide the name may be: a centred name, which a pill may go behind, leaves the pill's padding on each side,
-    /// selected or not, so a name cut to fit never touches the pill's ends and isn't cut again as it's selected.
-    var nameRoom: CGFloat { max(0, bounds.width - (centred ? 2 * Self.pillPadding : 0)) }
+    /// selected or not, so a name cut to fit never touches the pill's ends and isn't cut again as it's selected; and
+    /// the room kept for the marks beside it.
+    var nameRoom: CGFloat {
+        max(0, bounds.width - (centred ? 2 * Self.pillPadding : 0) - leadingRoom - trailingRoom)
+    }
+
+    /// The name's width whole, whatever room there is.
+    var nameWidth: CGFloat { SplitName.width(stringValue, extension: fileExtension, marks: marks, font: Self.nameFont) }
+
+    /// Where the name is drawn on its line, in the label's own coordinates: centred with the room kept beside it, or
+    /// after the room kept before it.
+    var nameFrame: NSRect {
+        let width = min(nameRoom, nameWidth)
+        let lineHeight = CGFloat(PreviewPlaces.nameLineHeight)
+        guard centred else { return NSRect(x: leadingRoom, y: 0, width: width, height: lineHeight) }
+        let line = leadingRoom + width + trailingRoom
+        return NSRect(
+            x: ((bounds.width - line) / 2).rounded() + leadingRoom, y: 0, width: width, height: lineHeight)
+    }
+
+    /// The name and the room kept beside it: what the pill goes behind.
+    var lineFrame: NSRect {
+        let name = nameFrame
+        return NSRect(
+            x: name.minX - leadingRoom, y: name.minY, width: leadingRoom + name.width + trailingRoom,
+            height: name.height)
+    }
 
     static let nameFont = ThemeFonts.sans(12)
     static let detailsFont = NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: .regular)
@@ -155,18 +188,16 @@ final class PreviewCaptionLabel: PictureLabel {
         let color = textColor ?? .labelColor
         let font = Self.nameFont
         let lineHeight = CGFloat(PreviewPlaces.nameLineHeight)
-        let width = min(nameRoom, SplitName.width(stringValue, extension: fileExtension, marks: marks, font: font))
-        let left = centred ? ((bounds.width - width) / 2).rounded() : 0
+        let name = nameFrame
         if let pillColor {
             pillColor.setFill()
-            let pill = NSRect(x: left, y: 0, width: width, height: lineHeight)
-                .insetBy(dx: -Self.pillPadding, dy: 0).intersection(bounds)
+            let pill = lineFrame.insetBy(dx: -Self.pillPadding, dy: 0).intersection(bounds)
             NSBezierPath(roundedRect: pill, xRadius: Self.pillRadius, yRadius: Self.pillRadius).fill()
         }
         let parts = DisplayName.split(stringValue, extension: fileExtension)
         MarkedName.drawSplitName(
             stem: parts.stem, suffix: parts.extensionSuffix, ranges: marks,
-            in: NSRect(x: left, y: 0, width: width, height: lineHeight), of: self,
+            in: name, of: self,
             lineHeight: font.ascender
                 - font.descender, font: font, color: color, suffixColor: color, underlined: false)
         guard let details else { return }
@@ -184,17 +215,17 @@ final class PreviewCaptionLabel: PictureLabel {
 }
 
 extension PreviewCaptionLabel {
-    /// Where its text is drawn, in its own coordinates: as wide as the longer of the name and the details as they
-    /// show, not the whole strip, so a click beside a short name is on nothing.
+    /// Where its text is drawn, in its own coordinates: as wide as the longer of the name's line as it shows, with
+    /// the marks beside the name, and the details, not the whole strip, so a click beside a short name is on nothing.
     var textBounds: NSRect {
-        let name = SplitName.width(stringValue, extension: fileExtension, marks: marks, font: Self.nameFont)
+        let line = lineFrame.width
         let detailsWidth =
             details.map {
                 ceil(
                     (Self.fitted($0, width: bounds.width) as NSString).size(withAttributes: [.font: Self.detailsFont])
                         .width)
             } ?? 0
-        let width = min(bounds.width, max(min(nameRoom, name), detailsWidth))
+        let width = min(bounds.width, max(line, detailsWidth))
         return NSRect(
             x: centred ? ((bounds.width - width) / 2).rounded() : 0, y: 0, width: width, height: bounds.height)
     }
@@ -214,25 +245,37 @@ extension PreviewCaptionLabel {
     }
 }
 
-/// The format at the picture's top left: "RAW", "HEIC", in white on a dark rounded box.
+/// The format at the picture's top left: "RAW", "HEIC", in white on a dark rounded box; and the sidecars' "XMP", the
+/// same on a picture, or smaller on a caption's line in the caption's colors.
 final class PreviewBadgeLabel: PictureLabel {
     static let badgeFont = NSFont.monospacedSystemFont(ofSize: 9, weight: .semibold)
     static let padding = NSSize(width: 5, height: 3)
+    /// On a caption's line, where it is no taller than the name.
+    static let linePadding = NSSize(width: 4, height: 1)
+
+    /// The box's and the text's colors on a caption's line; nil on a picture, white on dark.
+    var lineColors: (fill: NSColor, text: NSColor)? {
+        didSet {
+            if lineColors?.fill != oldValue?.fill || lineColors?.text != oldValue?.text { needsDisplay = true }
+        }
+    }
 
     /// The size the badge takes for its text.
     var badgeSize: NSSize {
-        if let known = Self.sizes[stringValue] { return known }
+        let onLine = lineColors != nil
+        let key = onLine ? "line:" + stringValue : stringValue
+        if let known = Self.sizes[key] { return known }
         let text = (stringValue as NSString).size(withAttributes: [.font: Self.badgeFont])
-        let size = NSSize(
-            width: ceil(text.width) + Self.padding.width * 2, height: ceil(text.height) + Self.padding.height * 2)
-        if Self.sizes.count < 64 { Self.sizes[stringValue] = size }
+        let padding = onLine ? Self.linePadding : Self.padding
+        let size = NSSize(width: ceil(text.width) + padding.width * 2, height: ceil(text.height) + padding.height * 2)
+        if Self.sizes.count < 64 { Self.sizes[key] = size }
         return size
     }
     /// The badges' sizes by their texts, measured once: a handful of formats, asked for at every layout of every item.
     private static var sizes: [String: NSSize] = [:]
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.black.withAlphaComponent(0.6).setFill()
+        (lineColors?.fill ?? NSColor.black.withAlphaComponent(0.6)).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: 4, yRadius: 4).fill()
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
@@ -242,16 +285,20 @@ final class PreviewBadgeLabel: PictureLabel {
                 x: 0, y: (bounds.height - (font.ascender - font.descender)) / 2, width: bounds.width,
                 height: font.ascender - font.descender),
             options: [.usesLineFragmentOrigin],
-            attributes: [.font: font, .foregroundColor: NSColor.white, .paragraphStyle: paragraph])
+            attributes: [.font: font, .foregroundColor: lineColors?.text ?? NSColor.white, .paragraphStyle: paragraph])
     }
 }
 
 /// A picture's rating at its bottom left, as Lightroom, Capture One or Bridge wrote it in its XMP: the stars it has,
 /// white, in the format badge's dark box ("★★★★"), or "★4" where the picture is drawn too narrow for them beside the
-/// sidecars' badge; a white ✕ on red for a picture rejected (the owner, 2026-12-03, look A of the ratings mock).
+/// sidecars' badge; a white ✕ on red for a picture rejected (the owner, 2026-12-03, look A of the ratings mock). On the
+/// line of a caption on the picture's foot it is "★4" in white with no box, before the name (2026-12-04).
 final class PreviewRatingLabel: PictureLabel {
     static let starsFont = NSFont.systemFont(ofSize: 10, weight: .bold)
     static let padding = NSSize(width: 5, height: 3)
+    /// On a caption's line: no box, so no room beside the stars; a rejection's red box a little narrower.
+    static let linePadding = NSSize(width: 0, height: 1)
+    static let lineRejectedPadding = NSSize(width: 4, height: 1)
     /// Under this width the stars are counted ("★4"): a portrait at 96 points, everything at 64.
     static let narrowWidth: CGFloat = 100
 
@@ -266,6 +313,17 @@ final class PreviewRatingLabel: PictureLabel {
     var narrow = false {
         didSet { if narrow != oldValue { textNow() } }
     }
+    /// On a caption's line: the stars with no box behind them.
+    var onLine = false {
+        didSet {
+            if onLine != oldValue { needsDisplay = true }
+        }
+    }
+
+    private var padding: NSSize {
+        guard onLine else { return Self.padding }
+        return rating == .rejected ? Self.lineRejectedPadding : Self.linePadding
+    }
 
     private func textNow() {
         stringValue = rating.map { narrow ? $0.short : $0.stars } ?? ""
@@ -277,11 +335,12 @@ final class PreviewRatingLabel: PictureLabel {
 
     /// The size the box takes for its stars.
     var badgeSize: NSSize {
-        if let known = Self.sizes[stringValue] { return known }
+        let key = onLine ? "line:" + stringValue : stringValue
+        if let known = Self.sizes[key] { return known }
         let text = (stringValue as NSString).size(withAttributes: attributes)
-        let size = NSSize(
-            width: ceil(text.width) + Self.padding.width * 2, height: ceil(text.height) + Self.padding.height * 2)
-        Self.sizes[stringValue] = size
+        let padding = self.padding
+        let size = NSSize(width: ceil(text.width) + padding.width * 2, height: ceil(text.height) + padding.height * 2)
+        Self.sizes[key] = size
         return size
     }
     /// The badge's sizes by what it says, measured once: eleven texts in all (one to five stars, "★1" to "★5", ✕),
@@ -292,11 +351,13 @@ final class PreviewRatingLabel: PictureLabel {
     /// "★1" to "★5", ✕), drawn once and reused as items scroll in with other ratings, so a fast scroll draws no text.
     private struct Drawn: Hashable {
         var text: String
+        var onLine: Bool
         var scale: CGFloat
         var size: NSSize
 
         func hash(into hasher: inout Hasher) {
             hasher.combine(text)
+            hasher.combine(onLine)
             hasher.combine(scale)
             hasher.combine(size.width)
             hasher.combine(size.height)
@@ -307,7 +368,7 @@ final class PreviewRatingLabel: PictureLabel {
     override func updateLayer() {
         guard let layer else { return }
         let scale = Self.scale(of: self)
-        let key = Drawn(text: stringValue, scale: scale, size: bounds.size)
+        let key = Drawn(text: stringValue, onLine: onLine, scale: scale, size: bounds.size)
         let picture: CGImage?
         if let kept = Self.drawn[key] {
             picture = kept
@@ -325,12 +386,14 @@ final class PreviewRatingLabel: PictureLabel {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let fill =
+        let fill: NSColor? =
             rating == .rejected
             ? NSColor(srgbRed: 160 / 255, green: 20 / 255, blue: 20 / 255, alpha: 0.78)
-            : NSColor.black.withAlphaComponent(0.6)
-        fill.setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: 4, yRadius: 4).fill()
+            : onLine ? nil : NSColor.black.withAlphaComponent(0.6)
+        if let fill {
+            fill.setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: 4, yRadius: 4).fill()
+        }
         let font = Self.starsFont
         let size = (stringValue as NSString).size(withAttributes: attributes)
         (stringValue as NSString).draw(
@@ -781,6 +844,21 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     /// Whether a caption on top fits a picture drawn `width` wide: its name's start and its details' first fact.
     static func carriesCaptionOnTop(width: CGFloat) -> Bool { width >= onTopLeastWidth }
     static let onTopLeastWidth: CGFloat = 64
+    /// The room between the name and a mark beside it on its line.
+    static let markGap: CGFloat = 4
+    /// How narrow a name gets before the sidecars' badge beside it gives way.
+    static let leastNameWidth: CGFloat = 40
+
+    /// The sidecars' badge on a caption's line, in the caption's colors: white on the fade, the pill's text color on
+    /// a selected name, the details' color below; its box the text's color, faint.
+    private func lineColors(onTop: Bool, pill: GridSelectionColors?) -> (fill: NSColor, text: NSColor) {
+        if onTop { return (NSColor.white.withAlphaComponent(0.24), .white) }
+        if let pill {
+            let text = NSColor(pill.text)
+            return (text.withAlphaComponent(0.25), text)
+        }
+        return (belowColors.name.withAlphaComponent(0.1), belowColors.details)
+    }
 
     private var captionOnTop: Bool {
         guard let look, look.captionPlace == .over, look.captionFrame != nil, iconView.isHidden else { return false }
@@ -857,34 +935,15 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         captionCrowded = onTop && !Self.carriesCaptionOnTop(width: shown.width)
         caption.isHidden = captionOff || captionCrowded
         fade.isHidden = !onTop || captionCrowded
-        // The stars at the bottom left, the sidecars' badge at the bottom right, both over a caption on top of the
-        // picture's foot.
-        var footBottom = drawn.maxY - inset
-        if onTop, !caption.isHidden, let frame = look.captionFrame {
-            footBottom = shown.maxY - CGFloat(PreviewPlaces.overInset) - frame.height - 2
-        }
-        if !ratingMark.isHidden {
-            ratingMark.narrow = drawn.width < PreviewRatingLabel.narrowWidth
-            let size = ratingMark.badgeSize
-            ratingMark.frame = PictureLabel.onWholePixels(
-                NSRect(x: drawn.minX + inset, y: footBottom - size.height, width: size.width, height: size.height),
-                scale: scale)
-        }
-        if showsSidecars {
-            // At the bottom right of what is drawn, or over a caption on top of the picture's foot.
-            let size = sidecarMark.badgeSize
-            sidecarMark.frame = PictureLabel.onWholePixels(
-                NSRect(
-                    x: drawn.maxX - inset - size.width, y: footBottom - size.height, width: size.width,
-                    height: size.height),
-                scale: scale)
-        }
-        // The smallest pictures can't carry every badge: the stars stay, what they cull by; the format's badge goes
-        // where it would meet them above, and the sidecars' where it would meet them beside, until there is room.
-        let stars = ratingMark.isHidden ? nil : ratingMark.frame
-        let between: CGFloat = 2
-        badge.isHidden = !showsBadge || stars.map { badge.frame.maxY + between > $0.minY } ?? false
-        sidecarMark.isHidden = !showsSidecars || stars.map { $0.maxX + between > sidecarMark.frame.minX } ?? false
+        // Light on the fade; below, as the background wants.
+        let onFade = (NSColor.white, NSColor.white.withAlphaComponent(0.85))
+        let colors = onTop ? onFade : belowColors
+        // Below, a selected item's name is on the Icons view's pill, in its text color.
+        let pill = onTop ? nil : captionSelection
+        caption.pillColor = pill?.background.map { NSColor($0) }
+        caption.textColor = pill.map { NSColor($0.text) } ?? colors.0
+        caption.detailsColor = colors.1
+        caption.centred = !onTop
         if var frame = look.captionFrame {
             if onTop {
                 // On top of the picture's foot, on a fade that reaches up from it over the caption's lines and a little
@@ -914,15 +973,58 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
             }
             caption.frame = PictureLabel.onWholePixels(frame, scale: scale)
         }
-        // Light on the fade; below, as the background wants.
-        let onFade = (NSColor.white, NSColor.white.withAlphaComponent(0.85))
-        let colors = onTop ? onFade : belowColors
-        // Below, a selected item's name is on the Icons view's pill, in its text color.
-        let pill = onTop ? nil : captionSelection
-        caption.pillColor = pill?.background.map { NSColor($0) }
-        caption.textColor = pill.map { NSColor($0.text) } ?? colors.0
-        caption.detailsColor = colors.1
-        caption.centred = !onTop
+        // Where there is a caption, its name's line carries the marks (the owner, 2026-12-04, look B and F of the
+        // badges mock): under the picture the sidecars' badge after the name, the stars kept at the picture's bottom
+        // left; on its foot "★4" before the name and the sidecars' badge at the line's right end. Without one, the
+        // stars at the bottom left and the sidecars' badge at the bottom right of what is drawn.
+        let onLine = look.captionFrame != nil && !captionCrowded
+        let starsOnLine = onLine && onTop
+        ratingMark.onLine = starsOnLine
+        ratingMark.narrow = starsOnLine || drawn.width < PreviewRatingLabel.narrowWidth
+        // The rename field covers the line, and the marks on it.
+        ratingMark.isHidden = ratingMark.rating == nil || (starsOnLine && captionOff)
+        sidecarMark.lineColors = onLine ? lineColors(onTop: onTop, pill: pill) : nil
+        var sidecarsOnLine = onLine && showsSidecars && !captionOff
+        caption.leadingRoom = starsOnLine && !ratingMark.isHidden ? ratingMark.badgeSize.width + Self.markGap : 0
+        caption.trailingRoom = sidecarsOnLine ? sidecarMark.badgeSize.width + Self.markGap : 0
+        // The sidecars' badge gives way before the name is down to a few letters.
+        if sidecarsOnLine, caption.nameRoom < min(caption.nameWidth, Self.leastNameWidth) {
+            sidecarsOnLine = false
+            caption.trailingRoom = 0
+        }
+        let line = caption.lineFrame.offsetBy(dx: caption.frame.minX, dy: caption.frame.minY)
+        let footBottom = drawn.maxY - inset
+        if !ratingMark.isHidden {
+            let size = ratingMark.badgeSize
+            let frame =
+                starsOnLine
+                ? NSRect(x: line.minX, y: line.midY - size.height / 2, width: size.width, height: size.height)
+                : NSRect(x: drawn.minX + inset, y: footBottom - size.height, width: size.width, height: size.height)
+            ratingMark.frame = PictureLabel.onWholePixels(frame, scale: scale)
+        }
+        if sidecarsOnLine {
+            // After the name below the picture; at the line's right end on its foot.
+            let size = sidecarMark.badgeSize
+            let right = onTop ? caption.frame.maxX : line.maxX
+            sidecarMark.frame = PictureLabel.onWholePixels(
+                NSRect(x: right - size.width, y: line.midY - size.height / 2, width: size.width, height: size.height),
+                scale: scale)
+        } else if showsSidecars, !onLine {
+            let size = sidecarMark.badgeSize
+            sidecarMark.frame = PictureLabel.onWholePixels(
+                NSRect(
+                    x: drawn.maxX - inset - size.width, y: footBottom - size.height, width: size.width,
+                    height: size.height),
+                scale: scale)
+        }
+        // The smallest pictures can't carry every badge: the stars stay, what they cull by; the format's badge goes
+        // where it would meet them above, and the sidecars' where it would meet them beside, until there is room.
+        let stars = ratingMark.isHidden || starsOnLine ? nil : ratingMark.frame
+        let between: CGFloat = 2
+        badge.isHidden = !showsBadge || stars.map { badge.frame.maxY + between > $0.minY } ?? false
+        sidecarMark.isHidden =
+            !showsSidecars
+            || (onLine ? !sidecarsOnLine : stars.map { $0.maxX + between > sidecarMark.frame.minX } ?? false)
         selectedMarker.frame = drawn
         dropMarker.frame = root.bounds
     }

@@ -334,6 +334,18 @@ import Testing
         #expect(allOn())
     }
 
+    // The format on the pictures of Preview Grid and Preview Rows is off at first, as a caption's name says it already;
+    // its switch turns it on and off again.
+    @Test func theFormatOnPicturesIsASwitchOffAtFirst() throws {
+        let (controller, recorder) = Kit.make(tab: .previews)
+        let control = try Kit.control("Show the format on pictures", SettingsSwitch.self, in: controller)
+        #expect(!control.isOn)
+        Kit.click(control)
+        #expect(recorder.saved["previewFormatBadges"] == .bool(true))
+        Kit.click(control)
+        #expect(recorder.saved["previewFormatBadges"] == .bool(false))
+    }
+
     // With no row selected (the selection cleared), ⌫, Return and Space act on no row; an arrow selects the first.
     @Test func keysActOnNoRowWhileNoneIsSelected() async throws {
         let preferences = AppPreferences.defaults(theme: .light).with {

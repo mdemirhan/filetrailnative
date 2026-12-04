@@ -853,10 +853,12 @@ final class PreviewsViewController: IconViewController {
     /// How many of the folder's pictures have each format.
     private var formatCounts: [String: Int] = [:]
 
-    /// Whether the pictures carry their format's badge, to tell a RAW from a JPEG of the same shot: only where the
-    /// folder has pictures of more than one format. A document's page says what it is, and its preview's margins
-    /// would leave a badge beside it.
+    /// Whether the pictures carry their format's badge, to tell a RAW from a JPEG of the same shot: only where
+    /// Settings → Previews turns it on, off at first, as a caption's name says it already, and where the folder has
+    /// pictures of more than one format. A document's page says what it is, and its preview's margins would leave a
+    /// badge beside it.
     private var showsFormats: Bool {
+        guard host?.showsFormatBadges == true else { return false }
         takeEntriesIfNeeded()
         return formatCounts.count > 1
     }
