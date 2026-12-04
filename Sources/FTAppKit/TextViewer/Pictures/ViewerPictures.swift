@@ -24,9 +24,10 @@ final class ViewerPictures {
     private var selectView: SelectView?
     /// How Compare's two pictures move together: the select's place 0, the candidate's 1.
     private(set) var compareLinks = PictureLinks(count: 2)
-    /// The rank of the face ⇧Z went to last in the picture shown (and Compare's candidate), nil before it or once the
-    /// picture fits again.
-    private(set) var faceRank: Int?
+    /// The face ⇧Z went to last in the picture guiding the walk, nil before it or once the guide fits again.
+    private(set) var faceWalk: FaceWalk?
+    /// The place of that face among the guide's faces.
+    var faceRank: Int? { faceWalk?.rank }
     /// ⇧Z looking for faces.
     private var facesWork: Task<Void, Never>?
     /// The names Compare's captions show.
@@ -84,7 +85,7 @@ final class ViewerPictures {
         main.onViewChange = { [weak self] in
             guard let self else { return }
             // Fitted again (Z, a click, Zoom to Fit): the walk through the faces starts over, Compare or not.
-            if self.main.imageView.fit != .none { self.faceRank = nil }
+            if self.main.imageView.fit != .none, !self.isSurveying { self.faceWalk = nil }
             self.link(from: self.main, to: self.candidate)
         }
         candidate.onViewChange = { [weak self] in self?.link(from: self?.candidate, to: self?.main) }
@@ -93,8 +94,8 @@ final class ViewerPictures {
         candidate.onFirstDrawn = { [weak self] in
             guard let self, self.isComparing else { return }
             self.link(from: self.main, to: self.candidate)
-            // A step of the candidate keeps the face's rank, while the select is on its face.
-            if let rank = self.faceRank, self.main.imageView.fit == .none { self.centerCandidate(onFace: rank) }
+            // A step of the candidate goes to its own face nearest the select's, while the select is on its face.
+            self.centerOnOwnFace(self.candidate)
         }
         main.onFirstDrawn = { [weak self] in self?.selectDrawn() }
         keepsZoom(main)
@@ -132,7 +133,8 @@ final class ViewerPictures {
     ) {
         if !again, !keepsCompare, isComparing { endCompare() }
         if !again {
-            faceRank = nil
+            // Make Select and Swap go on from the new select's face nearest the one the walk was on.
+            if !keepsCompare { faceWalk = nil }
             facesWork?.cancel()
         }
         // Taken before the slot shows the new select, which may come at once from what is kept of it; one not drawn yet
@@ -280,7 +282,7 @@ final class ViewerPictures {
         let index = from === main ? 0 : 1
         if from.imageView.fit != .none, compareLinks.isUnlinked {
             compareLinks.relink()
-            faceRank = nil
+            faceWalk = nil
             updateCaptions()
             onChange()
         }
@@ -305,70 +307,122 @@ final class ViewerPictures {
 
     // MARK: Faces and links
 
-    /// ⇧Z and ⌥⇧Z: the next face of the picture, or the one before, centered on its eyes, round from the last to the
-    /// first and back (the owner, 2026-12-04). Zoomed in already, at that zoom; fitted, at the zoom last chosen in the
-    /// pane, else 100% (`ViewerImageView.zoomTarget`). In Compare each picture goes to its own face of the
-    /// same rank, so a subject that moved lines up, and the two then move together with the difference kept. No face:
-    /// a beep.
+    /// The face ⇧Z went to last in the picture guiding the walk, and its place among that picture's faces.
+    struct FaceWalk: Equatable {
+        var face: PictureFace
+        var rank: Int
+    }
+
+    /// The picture whose faces ⇧Z walks through (the owner, 2026-12-04): the select, or Survey's active picture; the
+    /// others go to their own face nearest its face.
+    private var faceGuide: PictureSlot? { isSurveying ? surveyActiveSlot : main }
+
+    /// The pictures drawn that follow the guide to their own faces: Compare's candidate, Survey's other pictures.
+    private func faceFollowers(of guide: PictureSlot) -> [PictureSlot] {
+        if isSurveying { return surveyShown.filter { $0 !== guide && $0.drawn != nil } }
+        return isComparing && candidate.drawn != nil ? [candidate] : []
+    }
+
+    /// ⇧Z and ⌥⇧Z: the guide's next face, or the one before, centered on its eyes, round from the last to the first
+    /// and back (the owner, 2026-12-04). Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane,
+    /// else 100% (`ViewerImageView.zoomTarget`). In Compare and Survey each other picture goes to its own face
+    /// nearest the guide's, so a subject that moved lines up, and they then move together with the differences kept;
+    /// one with no face near follows the guide, linked. The guide with no face: a beep.
     func zoomToFace(by step: Int) {
-        let shown = slots
-        guard shown.allSatisfy({ $0.drawn != nil }) else { return NSSound.beep() }
+        guard let guide = faceGuide, guide.drawn != nil else { return NSSound.beep() }
         // Fitted again since (Z, a click): the walk starts over.
-        if main.imageView.fit != .none { faceRank = nil }
+        if guide.imageView.fit != .none { faceWalk = nil }
         facesWork?.cancel()
+        let shown = [guide] + faceFollowers(of: guide)
         let paths = shown.map(\.path)
         facesWork = Task { [weak self] in
-            var found: [[PictureFace]] = []
-            for slot in shown { found.append(await slot.findFaces()) }
-            guard let self, !Task.isCancelled, shown.elementsEqual(self.slots, by: ===), paths == shown.map(\.path)
-            else { return }
-            self.goToFace(from: self.faceRank, by: step, found: found)
+            let found = await Self.faces(of: shown)
+            guard let self, !Task.isCancelled, self.faceGuide === guide, paths == shown.map(\.path) else { return }
+            self.goToFace(by: step, in: shown, found: found)
         }
     }
 
-    /// Goes to the face a step of `step` from `rank` among `found`, each slot's faces in order.
-    private func goToFace(from rank: Int?, by step: Int, found: [[PictureFace]]) {
-        let shown = slots
-        guard let faces = found.first, let next = PictureFaces.step(from: rank, by: step, count: faces.count) else {
-            return NSSound.beep()
-        }
-        faceRank = next
-        let view = main.imageView
+    /// The faces of each of `slots`, looked for side by side.
+    private static func faces(of slots: [PictureSlot]) async -> [[PictureFace]] {
+        // Each begun before any is waited for: Vision works on them together, off the main thread.
+        let looking = slots.map { slot in Task { await slot.findFaces() } }
+        var found: [[PictureFace]] = []
+        for each in looking { found.append(await each.value) }
+        return found
+    }
+
+    /// Goes to the face a step of `step` from the one the walk is on, among the faces of the guide, `shown`'s first;
+    /// each other of `shown` to its own face nearest it, by `found`, each slot's faces in order.
+    private func goToFace(by step: Int, in shown: [PictureSlot], found: [[PictureFace]]) {
+        guard let guide = shown.first, let faces = found.first else { return }
+        // Another guide since (Make Select, another picture of Survey made active): on from its face nearest.
+        let from = faceWalk.flatMap { PictureFaces.nearest(to: $0.face.target, among: faces) }
+        guard let next = PictureFaces.step(from: from, by: step, count: faces.count) else { return NSSound.beep() }
+        let face = faces[next]
+        faceWalk = FaceWalk(face: face, rank: next)
+        let view = guide.imageView
         // Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane.
         let scale = view.fit == .none ? view.scale : view.zoomTarget
         linking = true
-        var middles: [CGPoint] = []
-        for (slot, faces) in zip(shown, found) {
+        linkingSurvey = true
+        if isSurveying { guide.rendersRaw() }
+        view.show(place: (scale, PictureFaces.middle(of: face, turned: view.rotation)))
+        for (slot, faces) in zip(shown.dropFirst(), found.dropFirst()) {
             let imageView = slot.imageView
             if imageView.rotation != view.rotation { imageView.rotation = view.rotation }
-            // A candidate with fewer faces follows the select as linked.
-            let face = faces.indices.contains(next) ? faces[next] : nil
-            let middle = face.map { PictureFaces.middle(of: $0, turned: imageView.rotation) } ?? view.place.middle
+            // One with no face near follows the guide, linked.
+            let own = PictureFaces.match(face, among: faces)
+            let middle = own.map { PictureFaces.middle(of: $0, turned: imageView.rotation) } ?? view.place.middle
+            if isSurveying { slot.rendersRaw() }
             imageView.show(place: (scale, middle))
-            middles.append(imageView.place.middle)
         }
         linking = false
-        if isComparing { compareLinks.placed(middles) }
+        linkingSurvey = false
+        if isSurveying {
+            // A picture not drawn yet follows the guide, linked, until it is drawn and finds its own face.
+            surveyLinks.placed(
+                surveyShown.map { slot in
+                    shown.contains { $0 === slot } ? slot.imageView.place.middle : view.place.middle
+                })
+            stage.needsLayout = true
+        } else if isComparing {
+            if shown.count > 1 {
+                compareLinks.placed(shown.map(\.imageView.place.middle))
+            } else {
+                compareLinks.relink()
+            }
+        }
         updateCaptions()
         onChange()
     }
 
-    /// The candidate stepped to with a face's rank kept: centered on its own face of that rank, once found.
-    private func centerCandidate(onFace rank: Int) {
-        let path = candidate.path
-        facesWork?.cancel()
-        facesWork = Task { [weak self] in
-            guard let self else { return }
-            let faces = await self.candidate.findFaces()
-            guard !Task.isCancelled, self.isComparing, self.candidate.path == path, self.faceRank == rank,
-                self.main.imageView.fit == .none, faces.indices.contains(rank)
+    /// `slot`, drawn after the walk went to a face (Compare's candidate stepped to, a picture coming into Survey):
+    /// centered on its own face nearest the guide's, once found; none near, it stays linked.
+    private func centerOnOwnFace(_ slot: PictureSlot) {
+        guard let walk = faceWalk, let guide = faceGuide, guide !== slot, guide.imageView.fit == .none else { return }
+        let path = slot.path
+        Task { [weak self] in
+            let faces = await slot.findFaces()
+            guard let self, slot.path == path, self.faceWalk == walk, let guide = self.faceGuide, guide !== slot,
+                guide.imageView.fit == .none, let own = PictureFaces.match(walk.face, among: faces)
             else { return }
-            let view = self.candidate.imageView
-            self.linking = true
-            view.show(place: (self.main.imageView.scale, PictureFaces.middle(of: faces[rank], turned: view.rotation)))
-            self.linking = false
-            self.compareLinks.placed([self.main.imageView.place.middle, view.place.middle])
-            self.updateCaptions()
+            let view = slot.imageView
+            if self.isSurveying {
+                guard let index = self.surveyIndex(of: slot), let other = self.surveyIndex(of: guide) else { return }
+                self.linkingSurvey = true
+                slot.rendersRaw()
+                view.show(place: (guide.imageView.scale, PictureFaces.middle(of: own, turned: view.rotation)))
+                self.linkingSurvey = false
+                self.surveyLinks.movedAlone(
+                    index, to: view.place.middle, beside: other, at: guide.imageView.place.middle)
+            } else {
+                guard self.isComparing, slot === self.candidate else { return }
+                self.linking = true
+                view.show(place: (guide.imageView.scale, PictureFaces.middle(of: own, turned: view.rotation)))
+                self.linking = false
+                self.compareLinks.placed([guide.imageView.place.middle, view.place.middle])
+                self.updateCaptions()
+            }
             self.onChange()
         }
     }
@@ -378,12 +432,12 @@ final class ViewerPictures {
 
     /// ⌥Z: the pictures move together again, each showing the part the select (Survey's active picture) shows.
     func linkAgain() {
+        faceWalk = nil
         if isSurveying {
             surveyLinks.relink()
             linkSurvey(from: surveyActiveSlot ?? surveyShown.first)
         } else if isComparing {
             compareLinks.relink()
-            faceRank = nil
             link(from: main, to: candidate)
             updateCaptions()
         }
@@ -400,9 +454,10 @@ final class ViewerPictures {
         // Survey: its pictures zoom and turn together, the navigator on each; the other tools are off.
         if isSurveying {
             if command == .viewerLinkAgain { return surveyLinks.isUnlinked }
-            return [.viewerZoom, .viewerZoomActual, .viewerRotateRight, .viewerRotateLeft, .viewerNavigator].contains(
-                command)
-                && showsPicture
+            return [
+                .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRotateRight,
+                .viewerRotateLeft, .viewerNavigator,
+            ].contains(command) && showsPicture
         }
         return switch command {
         case .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerHistogram,
@@ -430,6 +485,8 @@ final class ViewerPictures {
             switch command {
             case .viewerZoom: zoomSurvey()
             case .viewerZoomActual: actualSizeAtLastPlace()
+            case .viewerZoomToFace: zoomToFace(by: 1)
+            case .viewerZoomToPreviousFace: zoomToFace(by: -1)
             case .viewerRotateRight, .viewerRotateLeft: turnSurvey(right: command == .viewerRotateRight)
             case .viewerLinkAgain: linkAgain()
             default: break
@@ -517,6 +574,8 @@ final class ViewerPictures {
     /// Survey shows `paths` (two to six), each fitted in its place, a RAW from its embedded JPEG until it is zoomed;
     /// `slides`: the pictures slide to their new places, one having been taken out.
     func showSurvey(_ paths: [String], slides: Bool = false) {
+        // The walk through the faces of the picture shown alone doesn't go on in Survey.
+        if !isSurveying { faceWalk = nil }
         isSurveying = true
         // The files on either side of the one under Survey aren't stepped to: those made ready ahead as the viewer
         // opened on it are let go, those not begun never made.
@@ -602,6 +661,7 @@ final class ViewerPictures {
     func endSurvey() {
         guard isSurveying else { return }
         isSurveying = false
+        faceWalk = nil
         surveyView = nil
         surveyLinks = PictureLinks(count: 0)
         surveyLinked = []
@@ -621,6 +681,8 @@ final class ViewerPictures {
             return SurveyView(other.imageView, links: self.surveyLinks, index: index)
         }.first
         placeSurveyPicture(slot, from: shown ?? surveyView)
+        // Zoomed to a face: on its own face nearest the active picture's.
+        centerOnOwnFace(slot)
     }
 
     /// `slot`'s picture, drawn, turned and zoomed as `view` says, at its place by the links.
@@ -641,6 +703,8 @@ final class ViewerPictures {
         guard isSurveying, !linkingSurvey, let from, from.drawn != nil, let index = surveyIndex(of: from) else {
             return
         }
+        // The active picture fitted again: the walk through its faces starts over.
+        if from.imageView.fit != .none, from === surveyActiveSlot { faceWalk = nil }
         // Fitted, they are linked again.
         if from.imageView.fit != .none, surveyLinks.isUnlinked {
             surveyLinks.relink()
@@ -696,6 +760,20 @@ final class ViewerPictures {
     func zoomSurvey() {
         guard isSurveying, let slot = surveyActiveSlot ?? surveyShown.first(where: { $0.drawn != nil }) else { return }
         slot.imageView.zoomToggle()
+        linkSurvey(from: slot)
+    }
+
+    /// Whether Zoom to 25%, 50% or 200% would change Survey's active picture.
+    func canZoomSurvey(to scale: CGFloat) -> Bool {
+        guard isSurveying, let slot = surveyActiveSlot, slot.drawn != nil else { return false }
+        return abs(slot.imageView.scale - scale) > 0.001
+    }
+
+    /// Zoom to 25%, 50% or 200% in Survey (the owner, 2026-12-04): the active picture at `scale`, from the middle of
+    /// what shows, the others following it, linked; a zoom chosen, as in the picture shown alone.
+    func zoomSurvey(to scale: CGFloat) {
+        guard canZoomSurvey(to: scale), let slot = surveyActiveSlot else { return }
+        slot.imageView.zoom(to: scale)
         linkSurvey(from: slot)
     }
 

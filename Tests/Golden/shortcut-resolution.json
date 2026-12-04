@@ -205,6 +205,7 @@
           "closeViewer": [],
           "viewerEditing": [],
           "viewerFollow": [],
+          "viewerZoom25": [],
           "viewerZoom50": [],
           "viewerZoom200": [],
           "viewerZoom": ["Z"],

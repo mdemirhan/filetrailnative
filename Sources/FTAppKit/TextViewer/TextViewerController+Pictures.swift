@@ -187,8 +187,9 @@ extension TextViewerController {
         return tools
     }
 
-    /// The tools' keys, as Settings → Shortcuts has them.
+    /// The tools' keys, and Zoom to 25%, 50% and 200%'s, as Settings → Shortcuts has them.
     var pictureToolKeys: [ShortcutCommandID: String] {
-        Dictionary(uniqueKeysWithValues: ViewerHeaderView.menuTools.compactMap { id in keyLabel(id).map { (id, $0) } })
+        let ids = ViewerHeaderView.menuTools + Self.zoomPresets.map(\.command)
+        return Dictionary(uniqueKeysWithValues: ids.compactMap { id in keyLabel(id).map { (id, $0) } })
     }
 }

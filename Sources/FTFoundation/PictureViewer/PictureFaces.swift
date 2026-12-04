@@ -1,4 +1,5 @@
-// The faces Zoom to Next Face and Zoom to Previous Face go to, in their order, and where each picture of Compare is placed on one
+// The faces Zoom to Next Face and Zoom to Previous Face go to, in their order, and the face of each other picture of
+// Compare and Survey that is the same person
 import Foundation
 
 /// A face found in a picture, as a share of the upright picture's width and height from its top left.
@@ -48,6 +49,40 @@ public enum PictureFaces {
         guard count > 0 else { return nil }
         guard let rank, rank < count else { return step < 0 ? count - 1 : 0 }
         return ((rank + step) % count + count) % count
+    }
+
+    /// The place among `faces` of the one whose eyes are nearest `point`, a share of the picture's width and height,
+    /// however far: where the walk goes on from when another picture guides it (Make Select, another picture of
+    /// Survey made active). None without a face.
+    public static func nearest(to point: CGPoint, among faces: [PictureFace]) -> Int? {
+        faces.indices.min { one, other in
+            distance(faces[one].target, point) < distance(faces[other].target, point)
+        }
+    }
+
+    /// The face of another picture shown with the guide's that is the same person as `face` (the owner, 2026-12-04,
+    /// replacing the face of the same rank, which a face missed in one picture moved on by one for every face after
+    /// it): of `faces`, the one whose eyes are nearest `face`'s, by the share of each picture's width and height, and
+    /// no further from them across than the wider of the two faces and up or down than the taller. None nearer: the
+    /// picture follows the guide, linked.
+    public static func match(_ face: PictureFace, among faces: [PictureFace]) -> PictureFace? {
+        var best: (face: PictureFace, distance: CGFloat)?
+        for other in faces {
+            let reach = CGSize(
+                width: max(face.box.width, other.box.width), height: max(face.box.height, other.box.height))
+            guard reach.width > 0, reach.height > 0 else { continue }
+            let across = (other.target.x - face.target.x) / reach.width
+            let down = (other.target.y - face.target.y) / reach.height
+            guard abs(across) <= 1, abs(down) <= 1 else { continue }
+            let distance = across * across + down * down
+            if distance < best?.distance ?? .infinity { best = (other, distance) }
+        }
+        return best?.face
+    }
+
+    private static func distance(_ one: CGPoint, _ other: CGPoint) -> CGFloat {
+        let (x, y) = (one.x - other.x, one.y - other.y)
+        return x * x + y * y
     }
 
     /// The middle of what shows, as a share of the picture as it shows turned by `rotation`, to center `face`.

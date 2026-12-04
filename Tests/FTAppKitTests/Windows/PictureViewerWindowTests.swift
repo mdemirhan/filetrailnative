@@ -1099,8 +1099,9 @@ extension ExplorerWindowlessTests {
             let pictureItems = titles()
             #expect(
                 pictureItems == [
-                    "", "Next File", "Previous File", "Zoom In", "Zoom Out", "Actual Size", "Zoom to Fit",
-                    "Zoom to Fit or Last Zoom", "Zoom to 100% or to Fit", "Zoom to Next Face", "Zoom to Previous Face",
+                    "", "Next File", "Previous File", "Zoom In", "Zoom Out", "Zoom to 25%", "Zoom to 50%",
+                    "Actual Size", "Zoom to 200%", "Zoom to Fit", "Zoom to Fit or Last Zoom", "Zoom to 100% or to Fit",
+                    "Zoom to Next Face", "Zoom to Previous Face",
                     "Filmstrip", "Show Next File After a Tag Key", "Toolbar", "Close Viewer",
                 ])
             #expect(!pictureItems.contains { $0.hasPrefix("Set Keys") })
@@ -1204,8 +1205,8 @@ extension ExplorerWindowlessTests {
         }
 
         // First File and Last File go to the ends of the folder, from a key given in Settings → Shortcuts (a letter on
-        // its own is the viewer's) and from the palette, which dims the one that has nowhere to go; Zoom to 200% and
-        // Zoom to 50% show the picture at those scales, and are dimmed at them.
+        // its own is the viewer's) and from the palette, which dims the one that has nowhere to go; Zoom to 200%, 50%
+        // and 25% show the picture at those scales, from a key, the palette or ⋯, and are dimmed at them.
         @Test func firstAndLastFileAndTheTwoZoomsRunFromTheirCommands() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1227,6 +1228,13 @@ extension ExplorerWindowlessTests {
             #expect(tab.runPaletteKeyCommand(.viewerZoom50))
             #expect(abs(slot.imageView.scale - 0.5) < 0.001)
             #expect(!viewer.runBarCommand(.viewerZoom50))
+            // ⋯'s item, the menu as made before the zooms.
+            let quarter = try #require(menuItem("Zoom to 25%", in: viewer))
+            #expect(quarter.isEnabled)
+            let menu = try #require(quarter.menu)
+            menu.performActionForItem(at: menu.index(of: quarter))
+            #expect(abs(slot.imageView.scale - 0.25) < 0.001)
+            #expect(tab.paletteKeyCommandCanRun(.viewerZoom25) == false)
 
             // The folder's files, the harness's own among them, as the viewer steps through them.
             let files = tab.viewableFiles(of: tab.activePane)
@@ -1586,6 +1594,43 @@ extension ExplorerWindowlessTests {
             #expect(pictures.candidate.imageView.fit != .none && !pictures.isUnlinked)
         }
 
+        /// A face at `x` across the middle of a picture, its eyes at `x`.
+        private func face(at x: CGFloat) -> PictureFace {
+            PictureFace(box: CGRect(x: x - 0.03, y: 0.45, width: 0.06, height: 0.08), eyes: CGPoint(x: x, y: 0.5))
+        }
+
+        // In Compare the candidate goes to its own face nearest the select's, not the one of the same rank: one face
+        // missed in the candidate leaves it linked on that face and on the right person after it.
+        @Test func compareGoesToTheCandidatesNearestFace() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "2.jpg") {
+                for name in ["1.jpg", "2.jpg"] {
+                    try TestPictures.writeJPEG(
+                        width: 1600, height: 1200, color: .blue, to: harness.folder.appending(name))
+                }
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let pictures = viewer.pictures
+            #expect(await waitUntil { pictures.main.drawn != nil })
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing && pictures.candidate.drawn != nil })
+            pictures.main.takeFaces([face(at: 0.4), face(at: 0.5), face(at: 0.6)])
+            pictures.candidate.takeFaces([face(at: 0.42), face(at: 0.63)])
+            let gap = { pictures.candidate.imageView.place.middle.x - pictures.main.imageView.place.middle.x }
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 0 })
+            #expect(abs(gap() - 0.02) < 0.002 && pictures.isUnlinked)
+            // The middle face, missed in the candidate: it follows the select, linked.
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 1 })
+            #expect(abs(gap()) < 0.002 && !pictures.isUnlinked)
+            // The face after it is still the same person's.
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 2 })
+            #expect(abs(gap() - 0.03) < 0.002 && pictures.isUnlinked)
+        }
+
         // MARK: Survey
 
         private func arrow(_ scalar: Int) -> String { String(UnicodeScalar(UInt16(scalar)).map(Character.init) ?? " ") }
@@ -1635,10 +1680,12 @@ extension ExplorerWindowlessTests {
             ] {
                 #expect(item(title)?.isEnabled == true, "\(title)")
             }
-            #expect(item("Histogram")?.isEnabled == false && item("Zoom to Next Face")?.isEnabled == false)
+            #expect(item("Zoom to Next Face")?.isEnabled == true && item("Zoom to 200%")?.isEnabled == true)
+            #expect(item("Histogram")?.isEnabled == false && item("Zoom In") == nil)
             #expect(item("Link Pictures Again")?.isEnabled == false)
-            // View ▸ Zoom's commands, 50% and 200%, Page Up and Down are off: the pictures zoom by Z, move by a drag.
-            #expect(viewer.zoomSteps == nil && !viewer.canZoom(to: 2) && !viewer.page(1))
+            // View ▸ Zoom's commands, Page Up and Down are off: the pictures zoom by Z and 25%, 50% and 200%, move by a
+            // drag.
+            #expect(viewer.zoomSteps == nil && viewer.canZoom(to: 2) && !viewer.page(1))
             // Turned by R, they are laid out by the shape they show; ⇧R turns them back.
             let aspects = { viewer.pictures.stage.surveyAspects().map { $0 ?? 0 } }
             #expect(aspects().allSatisfy { abs($0 - 1.5) < 0.01 })
@@ -1851,6 +1898,72 @@ extension ExplorerWindowlessTests {
 
         // Move to Trash takes the active picture to the Trash and out of Survey at once; Undo brings it back into its
         // place. Z zooms every picture together, and Z again fits them.
+        // ⇧Z in Survey walks the active picture's faces, each other picture going to its own face nearest, one with
+        // none near following linked; another picture made active goes on from its face nearest; Z fitting the active
+        // picture starts the walk over.
+        @Test func surveyWalksTheActivePicturesFaces() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, _) = try await surveyed(harness)
+            tab.perform(.survey)
+            let viewer = try #require(tab.activePane.viewer)
+            let pictures = viewer.pictures
+            #expect(
+                await waitUntil {
+                    pictures.surveyShown.count == 3 && pictures.surveyShown.allSatisfy { $0.drawn != nil }
+                })
+            try #require(tab.window).layoutIfNeeded()
+            #expect(viewer.pictureCommandApplies(.viewerZoomToFace))
+            let shown = pictures.surveyShown
+            shown[0].takeFaces([face(at: 0.4), face(at: 0.6)])
+            shown[1].takeFaces([face(at: 0.62)])
+            shown[2].takeFaces([])
+            let middles = { shown.map(\.imageView.place.middle.x) }
+            // At 200%, wider than the widest picture's place: zoomed in already, the faces keep that zoom.
+            #expect(viewer.runBarCommand(.viewerZoom200))
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 0 })
+            #expect(shown.allSatisfy { abs($0.imageView.scale - 2) < 0.001 })
+            // None near the first face in the others: all linked, on the same part.
+            #expect(abs(middles()[1] - middles()[0]) < 0.002 && abs(middles()[2] - middles()[0]) < 0.002)
+            #expect(!pictures.isUnlinked)
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 1 })
+            #expect(abs(middles()[1] - middles()[0] - 0.02) < 0.002 && abs(middles()[2] - middles()[0]) < 0.002)
+            #expect(pictures.isUnlinked && viewer.surveyTitle == "Survey \u{00B7} 3 pictures \u{00B7} Unlinked")
+            // The second made active guides: on from its face nearest, its only one, the first's matching it.
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            #expect(pictures.surveyActiveSlot === shown[1])
+            try press("Z", 6, .shift, in: tab)
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(pictures.faceRank == 0 && abs(middles()[1] - middles()[0] - 0.02) < 0.002)
+            // Z fits them, and the walk starts over.
+            try press("z", 6, in: tab)
+            #expect(shown.allSatisfy { $0.imageView.fit != .none } && pictures.faceRank == nil)
+        }
+
+        // Zoom to 25%, 50% and 200% in Survey zoom the active picture, the others following it.
+        @Test func surveyZoomsToTheScalesOfTheirOwnTogether() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, _) = try await surveyed(harness)
+            tab.perform(.survey)
+            let viewer = try #require(tab.activePane.viewer)
+            let pictures = viewer.pictures
+            #expect(
+                await waitUntil {
+                    pictures.surveyShown.count == 3 && pictures.surveyShown.allSatisfy { $0.drawn != nil }
+                })
+            try #require(tab.window).layoutIfNeeded()
+            for (command, scale) in [
+                (ShortcutCommandID.viewerZoom200, 2.0), (.viewerZoom50, 0.5), (.viewerZoom25, 0.25),
+            ] {
+                #expect(viewer.runBarCommand(command), "\(command)")
+                #expect(pictures.surveyShown.allSatisfy { abs($0.imageView.scale - scale) < 0.001 }, "\(command)")
+                #expect(!viewer.barCommandApplies(command))
+            }
+        }
+
         @Test func surveyMoveToTrashAndUndoAndZoomTogether() async throws {
             PreparingSheet.isEnabled = false
             let harness = try ExplorerHarness.windowless()

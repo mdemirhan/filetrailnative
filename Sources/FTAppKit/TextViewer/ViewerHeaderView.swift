@@ -27,6 +27,9 @@ final class ViewerHeaderView: NSView {
         /// Which of Zoom In, Zoom Out, Actual Size and Zoom to Fit would change a PDF or Quick Look's preview; nil for
         /// a file that doesn't zoom, whose menu has none of them.
         var zoom: Set<ViewerZoom>?
+        /// Zoom to 25%, 50% and 200% in the menu, each dimmed where it wouldn't change what shows: for a picture,
+        /// Survey's too, a PDF and a document that zooms; nil for anything else.
+        var zoomPresets: [ShortcutCommandID: Bool]?
         /// Find… is in the menu: for the text, and for a PDF.
         var canFind = false
         /// The keys chosen in Settings → Shortcuts for Save, Next File, Previous File and the zoom, as the menu writes
@@ -125,6 +128,8 @@ final class ViewerHeaderView: NSView {
         case settings((inout TextViewerSettings) -> Void)
         /// A picture tool's command, from its button or its item.
         case tool(ShortcutCommandID)
+        /// One of what the bar does that has no button of its own: Zoom to 25%, 50% or 200%.
+        case barCommand(ShortcutCommandID)
         /// Show Next File After a Tag Key turned on or off.
         case nextAfterTagKey(Bool)
     }
@@ -454,10 +459,10 @@ final class ViewerHeaderView: NSView {
     /// zoom over what zooms, text's over text, Find where it finds, the filmstrip in place of a folder.
     private static func applies(_ item: ViewerToolbarItem, to state: State) -> Bool {
         switch item {
-        case .histogram, .exposureWarnings, .focusPeaking, .info, .rawPreview, .compare, .makeSelect, .swapCompare,
-            .faces:
+        case .histogram, .exposureWarnings, .focusPeaking, .info, .rawPreview, .compare, .makeSelect, .swapCompare:
             state.pictureBar != nil
-        case .navigator, .rotate, .linkAgain, .extendSurvey: state.pictureMenu
+        // Survey's pictures too, whose bar has no tools.
+        case .faces, .navigator, .rotate, .linkAgain, .extendSurvey: state.pictureMenu
         case .zoom: state.zoom != nil && !state.isText
         case .find: state.canFind
         case .wrapLines, .lineNumbers, .textSize: state.isText
@@ -523,7 +528,10 @@ final class ViewerHeaderView: NSView {
         var unzoomed = next
         unzoomed.zoomPercent = state?.zoomPercent
         unzoomed.zoom = state?.zoom
-        let onlyZoomChanged = state != nil && unzoomed == state && (next.zoom == nil) == (state?.zoom == nil)
+        unzoomed.zoomPresets = state?.zoomPresets
+        let onlyZoomChanged =
+            state != nil && unzoomed == state && (next.zoom == nil) == (state?.zoom == nil)
+            && (next.zoomPresets == nil) == (state?.zoomPresets == nil)
         state = next
         showZoom(next)
         if onlyZoomChanged {
@@ -713,14 +721,27 @@ final class ViewerHeaderView: NSView {
             }
             menu.addItem(language)
         }
-        // The zoom's steps for what zooms, then a picture's own zooms (Survey's too, whose zoom has no steps), the
-        // faces among them.
-        if state.zoom != nil || state.pictureMenu { bar.separate() }
-        if let zoom = state.zoom {
-            for each in ViewerZoom.allCases {
-                bar.add(each.title, .zoom(each), key: state.keys.zoom[each], enabled: zoom.contains(each))
-            }
+        // The zoom's steps for what zooms with the scales of their own among them, smallest first (the owner,
+        // 2026-12-04), then a picture's own zooms (Survey's too, whose zoom has no steps but the scales), the faces
+        // among them.
+        if state.zoom != nil || state.zoomPresets != nil || state.pictureMenu { bar.separate() }
+        func step(_ each: ViewerZoom) {
+            guard let zoom = state.zoom else { return }
+            bar.add(each.title, .zoom(each), key: state.keys.zoom[each], enabled: zoom.contains(each))
         }
+        func preset(_ command: ShortcutCommandID) {
+            guard let enabled = state.zoomPresets?[command] else { return }
+            bar.add(
+                ShortcutCommands.definition(command).label, .barCommand(command), key: state.keys.tools[command],
+                enabled: enabled)
+        }
+        step(.zoomIn)
+        step(.zoomOut)
+        preset(.viewerZoom25)
+        preset(.viewerZoom50)
+        step(.actualSize)
+        preset(.viewerZoom200)
+        step(.fit)
         if state.pictureMenu {
             for command in Self.pictureZooms { bar.add(command, in: state) }
         }

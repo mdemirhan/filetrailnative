@@ -547,10 +547,10 @@ struct ShortcutsTests {
             (.openKeyboardShortcuts, []), (.saveViewerFile, ["Cmd+S"]),
             (.nextViewerFile, ["Right", "Cmd+Option+]"]),
             (.previousViewerFile, ["Left", "Cmd+Option+["]),
-            // What the viewer's bar does, and its two zooms, start with no key.
+            // What the viewer's bar does, and its zooms, start with no key.
             (.firstViewerFile, []), (.lastViewerFile, []), (.closeViewer, []), (.viewerEditing, []),
             (.viewerFollow, []),
-            (.viewerZoom50, []), (.viewerZoom200, []),
+            (.viewerZoom25, []), (.viewerZoom50, []), (.viewerZoom200, []),
             (.viewerZoom, ["Z"]), (.viewerZoomActual, ["Ctrl+Z"]), (.viewerZoomToFace, ["Shift+Z"]),
             (.viewerZoomToPreviousFace, ["Option+Shift+Z"]), (.viewerRawPreview, ["J"]),
             (.viewerHistogram, ["H"]), (.viewerExposureWarnings, ["E"]), (.viewerFocusPeaking, ["Ctrl+P"]),

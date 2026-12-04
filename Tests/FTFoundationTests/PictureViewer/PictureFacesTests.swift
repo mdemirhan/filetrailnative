@@ -58,8 +58,44 @@ struct PictureFacesTests {
         }
     }
 
-    // In Compare each picture is centered on its own face of the same rank: the subject that moved lines up, and the
-    // difference is kept as they move together.
+    // Another picture's face is the one nearest the guide's, not the one of the same rank: a face missed in one picture
+    // doesn't send it to the next person along.
+    @Test func anotherPicturesFaceIsTheNearestNotTheSameRank() {
+        let left = face(0.1, 0.4, 0.1, eyes: CGPoint(x: 0.15, y: 0.45))
+        let middle = face(0.4, 0.4, 0.1, eyes: CGPoint(x: 0.45, y: 0.45))
+        let right = face(0.7, 0.4, 0.1, eyes: CGPoint(x: 0.75, y: 0.45))
+        // The middle face missed in the other picture: the right one is still the right one, the middle none.
+        let missed = [
+            face(0.11, 0.41, 0.1, eyes: CGPoint(x: 0.16, y: 0.46)),
+            face(0.72, 0.4, 0.1, eyes: CGPoint(x: 0.77, y: 0.45)),
+        ]
+        #expect(PictureFaces.match(left, among: missed) == missed[0])
+        #expect(PictureFaces.match(right, among: missed) == missed[1])
+        #expect(PictureFaces.match(middle, among: missed) == nil)
+        // A subject that moved by less than a face lines up; by more, none.
+        let moved = face(0.47, 0.42, 0.1, eyes: CGPoint(x: 0.52, y: 0.47))
+        #expect(PictureFaces.match(middle, among: [moved]) == moved)
+        let far = face(0.6, 0.4, 0.1, eyes: CGPoint(x: 0.65, y: 0.45))
+        #expect(PictureFaces.match(middle, among: [far]) == nil)
+        // Up or down by more than the taller face: none.
+        let below = face(0.4, 0.6, 0.1, eyes: CGPoint(x: 0.45, y: 0.65))
+        #expect(PictureFaces.match(middle, among: [below]) == nil)
+        // Of two in reach, the nearer.
+        let near = face(0.41, 0.4, 0.1, eyes: CGPoint(x: 0.46, y: 0.45))
+        #expect(PictureFaces.match(middle, among: [moved, near]) == near)
+        #expect(PictureFaces.match(middle, among: []) == nil)
+    }
+
+    // The walk goes on in another picture from its face nearest the one it was on, however far.
+    @Test func theWalkGoesOnFromTheNearestFace() {
+        let faces = [face(0.1, 0.4, 0.1), face(0.4, 0.4, 0.1), face(0.7, 0.4, 0.1)]
+        #expect(PictureFaces.nearest(to: CGPoint(x: 0.5, y: 0.1), among: faces) == 1)
+        #expect(PictureFaces.nearest(to: CGPoint(x: 0.95, y: 0.9), among: faces) == 2)
+        #expect(PictureFaces.nearest(to: CGPoint(x: 0.5, y: 0.5), among: []) == nil)
+    }
+
+    // In Compare each picture is centered on its own face: the subject that moved lines up, and the difference is kept
+    // as they move together.
     @Test func compareCentersEachPictureOnItsOwnFace() {
         let select = PictureFaces.middle(of: face(0.3, 0.2, 0.1, eyes: CGPoint(x: 0.35, y: 0.25)), turned: .init())
         let candidate = PictureFaces.middle(of: face(0.36, 0.22, 0.1, eyes: CGPoint(x: 0.41, y: 0.27)), turned: .init())

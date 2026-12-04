@@ -624,21 +624,44 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return true
     }
 
-    /// Whether Zoom to 50% or 200% would change what shows: a picture, a PDF or Quick Look's document not at `scale`.
+    /// Zoom to 25%, 50% and 200%, with the scale each shows.
+    static let zoomPresets: [(command: ShortcutCommandID, scale: CGFloat)] = [
+        (.viewerZoom25, 0.25), (.viewerZoom50, 0.5), (.viewerZoom200, 2),
+    ]
+
+    /// Zoom to 25%, 50% and 200% for the ⋯ menu, each dimmed where it wouldn't change what shows; nil for a file that
+    /// doesn't zoom so (text, a movie).
+    var zoomPresetsShown: [ShortcutCommandID: Bool]? {
+        switch shownBody {
+        case .pdf, .image, .quickLook:
+            Dictionary(uniqueKeysWithValues: Self.zoomPresets.map { ($0.command, canZoom(to: $0.scale)) })
+        default: nil
+        }
+    }
+
+    /// Whether Zoom to 25%, 50% or 200% would change what shows: a picture, a PDF or Quick Look's document not at
+    /// `scale`; in Survey, its active picture. Quick Look's document zooms from 50%.
     func canZoom(to scale: CGFloat) -> Bool {
-        guard !pictures.isSurveying else { return false }
+        if pictures.isSurveying { return pictures.canZoomSurvey(to: scale) }
         return switch shownBody {
         case .pdf where pdfView.document != nil: abs(pdfView.scaleFactor - scale) > 0.005
         case .image where imageView.image != nil: abs(imageView.scale - scale) > 0.001
-        case .quickLook: quickLook.zoom.map { abs($0 - scale) > 0.001 } ?? false
+        case .quickLook:
+            QuickLookHost.zooms.contains(scale) && (quickLook.zoom.map { abs($0 - scale) > 0.001 } ?? false)
         default: false
         }
     }
 
-    /// Zoom to 50% or 200%: what shows at `scale` of 100%; false where it doesn't zoom so, or is at it already.
+    /// Zoom to 25%, 50% or 200%: what shows at `scale` of 100%; false where it doesn't zoom so, or is at it already.
+    /// In Survey the active picture, the others following it, linked.
     @discardableResult
     func zoom(to scale: CGFloat) -> Bool {
         guard canZoom(to: scale) else { return false }
+        if pictures.isSurveying {
+            pictures.zoomSurvey(to: scale)
+            refreshChrome()
+            return true
+        }
         switch shownBody {
         case .pdf: pdfView.zoom(to: scale)
         case .image: imageView.zoom(to: scale)
@@ -1369,6 +1392,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             settings = next
             onSettingsChange(next)
         case .tool(let command): if !runPictureCommand(command) { NSSound.beep() }
+        case .barCommand(let command): if !runBarCommand(command) { NSSound.beep() }
         case .nextAfterTagKey(let on):
             showsNextAfterTagKey = on
             onShowsNextAfterTagKeyChange(on)
@@ -1506,7 +1530,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// What the viewer's bar does with a click, and Esc, which keys can be given in Settings → Shortcuts (none has one
     /// to begin with).
     static let barCommands: Set<ShortcutCommandID> = [
-        .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing, .viewerFollow, .viewerZoom50, .viewerZoom200,
+        .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing, .viewerFollow, .viewerZoom25, .viewerZoom50,
+        .viewerZoom200,
     ]
 
     /// Whether one of `barCommands` would act now: First File and Last File for a file in place, Read or Edit for
@@ -1517,10 +1542,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .firstViewerFile, .lastViewerFile: mode == .inPlace
         case .viewerEditing: isText
         case .viewerFollow: canFollow()
-        case .viewerZoom50: canZoom(to: 0.5)
-        case .viewerZoom200: canZoom(to: 2)
+        case .viewerZoom25, .viewerZoom50, .viewerZoom200: canZoom(to: Self.presetScale(command))
         default: false
         }
+    }
+
+    /// The scale of Zoom to 25%, 50% or 200%.
+    private static func presetScale(_ command: ShortcutCommandID) -> CGFloat {
+        zoomPresets.first { $0.command == command }?.scale ?? 1
     }
 
     /// Runs one of `barCommands` as its click in the bar would: Close Viewer as the ✕ does, without Esc's steps back
@@ -1534,8 +1563,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .lastViewerFile: onStepToEnd(true)
         case .viewerEditing: perform(.editing(!isEditing))
         case .viewerFollow: perform(.follow(mode != .following))
-        case .viewerZoom50: zoom(to: 0.5)
-        case .viewerZoom200: zoom(to: 2)
+        case .viewerZoom25, .viewerZoom50, .viewerZoom200: zoom(to: Self.presetScale(command))
         default: return false
         }
         return true
@@ -2072,7 +2100,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                     : position.map {
                         ViewerHeaderView.Position(index: $0.index, count: $0.count, ofSelection: positionIsOfSelection)
                     },
-                kind: shownKind, settings: settings, zoom: isText || surveying ? nil : zoomSteps, canFind: canFind,
+                kind: shownKind, settings: settings, zoom: isText || surveying ? nil : zoomSteps,
+                zoomPresets: zoomPresetsShown, canFind: canFind,
                 keys: ViewerHeaderView.Keys(
                     save: keyLabel(.saveViewerFile), next: keyLabel(.nextViewerFile),
                     previous: keyLabel(.previousViewerFile),

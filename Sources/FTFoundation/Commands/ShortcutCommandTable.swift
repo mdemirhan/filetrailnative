@@ -229,6 +229,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerFollow
     case viewerZoom
     case viewerZoomActual
+    case viewerZoom25
     case viewerZoom50
     case viewerZoom200
     case viewerZoomToFace
@@ -845,7 +846,8 @@ extension ShortcutCommands {
             id: .viewerZoom, label: "Zoom to Fit or Last Zoom", group: .viewer, defaults: ["Z"]),
         ShortcutCommandDefinition(
             id: .viewerZoomActual, label: "Zoom to 100% or to Fit", group: .viewer, defaults: ["Ctrl+Z"]),
-        // Two scales of their own, with no keys to begin with: 200% to look closer than 100%, 50% to see more.
+        // Scales of their own, with no keys to begin with: 200% to look closer than 100%, 50% and 25% to see more.
+        ShortcutCommandDefinition(id: .viewerZoom25, label: "Zoom to 25%", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerZoom50, label: "Zoom to 50%", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerZoom200, label: "Zoom to 200%", group: .viewer, defaults: []),
         // ⇧ beside Z, as ⇧S is beside S: no other app's key for it to follow.

@@ -354,7 +354,7 @@ struct ViewerHeaderLayoutTests {
         #expect(header.pictureMenuTitles.contains("Rotate Right") && !header.menuTitles.contains("Rotate Right"))
         #expect(header.menuTitles.contains("Zoom to Next Face") && !header.pictureMenuTitles.contains("Zoom In"))
 
-        // Survey: the menus, and no tools or faces in the bar.
+        // Survey: the menus and the faces, and no tools in the bar.
         var survey = self.picture()
         survey.pictureBar = nil
         survey.zoom = nil
@@ -362,7 +362,7 @@ struct ViewerHeaderLayoutTests {
         header.update(survey)
         header.layoutSubtreeIfNeeded()
         #expect(shown("pictureMenu", in: header) && shown("menu", in: header))
-        #expect(!shown("tool.histogram", in: header) && !shown("zoomToFace", in: header))
+        #expect(!shown("tool.histogram", in: header) && shown("zoomToFace", in: header))
         #expect(!shown("zoomIn", in: header) && !shown("tool.compare", in: header))
         // What acts in Survey shows there, ticked: the turn by default, and Survey's own buttons.
         #expect(shown("rotateLeft", in: header) && shown("rotateRight", in: header))

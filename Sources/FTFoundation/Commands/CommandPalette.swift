@@ -188,7 +188,7 @@ public enum CommandPalette {
             .viewerMakeSelect, .viewerSwapCompare, .viewerLinkAgain, .viewerExtendSurveyRight,
             .viewerExtendSurveyLeft, .viewerFilmstrip, .viewerRotateRight,
             .viewerRotateLeft, .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing, .viewerFollow,
-            .viewerZoom50, .viewerZoom200:
+            .viewerZoom25, .viewerZoom50, .viewerZoom200:
             return .windowKey(id)
         default:
             return AppCommand(rawValue: id.rawValue).map { .menuItem($0.rawValue) }
