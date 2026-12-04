@@ -363,7 +363,7 @@ final class InfoPanelContentView: NSView {
     /// selected in them stays. Anything else is built anew.
     private func updatesInPlace(_ next: InfoPanelDisplay.Body) -> Bool {
         switch (body, next) {
-        case (.item(let old), .item(let new)) where old.item.path == new.item.path: break
+        case (.item(let old), .item(let new)) where samePath(old.item.path, new.item.path): break
         case (.selection, .selection): break
         default: return false
         }
@@ -429,10 +429,12 @@ final class InfoPanelContentView: NSView {
         switch next {
         case .item(let item):
             if let entry = item.folderSize {
-                return cell.update(entry, measuredBefore: item.folderSizeBefore, of: .item(item.item.path))
+                return cell.update(entry, measuredBefore: item.folderSizeBefore, of: .item(DiskPath(item.item.path)))
             }
         case .selection(let selection):
-            if let entry = selection.folderSize { return cell.update(entry, of: .selection(selection.paths)) }
+            if let entry = selection.folderSize {
+                return cell.update(entry, of: .selection(selection.paths.map(DiskPath.init)))
+            }
         case .blank, .empty:
             break
         }

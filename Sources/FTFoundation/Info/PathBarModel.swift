@@ -28,7 +28,7 @@ public enum InfoMetrics {
     public static let suggestionsGap = 4.0
 
     // Folder sizes
-    /// How long a measurement runs before "Calculating…" and Stop show, so a quick one shows only its size.
+    /// How long a measurement runs before its stop ring shows, so a quick one shows only its size.
     public static let calculatingDelay = 0.3
 
     // The Info panel

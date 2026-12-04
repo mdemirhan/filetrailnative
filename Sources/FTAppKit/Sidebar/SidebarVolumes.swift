@@ -12,9 +12,17 @@ final class SidebarVolumes {
         didSet { notify() }
     }
 
-    /// The app's one watcher of mounted disks.
-    private(set) lazy var watcher: VolumeWatcher = VolumeWatcher(
-        .init(onVolumesChanged: { [weak self] _ in self?.notify() }))
+    /// The app's one watcher of mounted disks, made the first time the real disks are asked for: never for a source
+    /// that lists its own.
+    private var madeWatcher: VolumeWatcher?
+    private var watcher: VolumeWatcher {
+        if let madeWatcher { return madeWatcher }
+        let made = VolumeWatcher(.init(onVolumesChanged: { [weak self] _ in self?.notify() }))
+        madeWatcher = made
+        return made
+    }
+    /// Whether it watches the Mac's disks, for a test.
+    var watchesDisks: Bool { madeWatcher != nil }
 
     var volumes: [Volume] { override ?? watcher.getVolumes() }
 
@@ -28,6 +36,8 @@ final class SidebarVolumes {
 
     /// The list is read again now: a window came to the front, an eject returned, a disk image was opened.
     func refresh() {
+        // Disks of its own (a test's) have nothing to read again.
+        guard override == nil else { return }
         watcher.refresh()
     }
 

@@ -62,10 +62,11 @@ final class InfoPanelSizeView: NSView {
 
     override var isFlipped: Bool { true }
 
-    /// What a size is of: an item, by its path, or the items of a selection.
+    /// What a size is of: an item, by its path, or the items of a selection, each path by its bytes (two spellings
+    /// of one name are two items).
     enum Subject: Equatable {
-        case item(String)
-        case selection([String])
+        case item(DiskPath)
+        case selection([DiskPath])
     }
 
     /// What the size shown is of; nil before any, and once the panel shows something without a size.

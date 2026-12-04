@@ -222,18 +222,28 @@ final class FolderSizeCellView: NSView {
 
     override func layout() {
         super.layout()
-        let hideAll = [calculate, failedLine, stop] as [NSView]
-        for view in hideAll { view.isHidden = true }
+        let shown = self.shown
+        let ringShows = delay.value
+        var showing: [NSView] = []
+        switch shown {
+        case .idle: showing = [calculate]
+        case .error: showing = [calculate, failedLine]
+        case .calculating: showing = ringShows ? [stop] : []
+        case .ready: break
+        }
+        // Each shown or hidden only where that changes: hiding the stop ring stops its turn and forgets the pointer
+        // over it, which a pass that lays it out again must not do.
+        for view in [calculate, failedLine, stop] as [NSView] {
+            let shows = showing.contains { $0 === view }
+            if view.isHidden == shows { view.isHidden = !shows }
+        }
         switch shown {
         case .idle:
-            calculate.isHidden = false
             calculate.frame = NSRect(
                 x: 0, y: (bounds.height - calculate.naturalHeight) / 2, width: bounds.width,
                 height: calculate.naturalHeight)
         case .error:
             // "Couldn't Calculate", then Try Again, the link kept whole and the words cut short when room is short.
-            calculate.isHidden = false
-            failedLine.isHidden = false
             let link = min(bounds.width, calculate.naturalWidth)
             let words = max(0, min(width(failedLine), bounds.width - link - Self.gap))
             let height = lineHeight
@@ -242,8 +252,7 @@ final class FolderSizeCellView: NSView {
                 x: bounds.width - link, y: (bounds.height - calculate.naturalHeight) / 2, width: link,
                 height: calculate.naturalHeight)
         case .calculating:
-            guard delay.value else { return }
-            stop.isHidden = false
+            guard ringShows else { return }
             stop.frame = NSRect(
                 x: bounds.width - Self.stopSide, y: (bounds.height - Self.stopSide) / 2, width: Self.stopSide,
                 height: Self.stopSide)

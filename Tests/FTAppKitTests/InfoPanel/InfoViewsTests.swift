@@ -77,6 +77,39 @@ struct FolderSizeCellTests {
         #expect(!stop.looksWaiting && stop.toolTip == "Stop Calculating")
     }
 
+    // The cell laid out again while its stop ring shows leaves it as it is: still turning, and still under the
+    // pointer that was over it. (Checked within one turn of the main loop: a window that is never shown lets go of
+    // its layers' animations when it next draws.)
+    @Test func aCellLaidOutAgainKeepsItsRingTurningAndHovered() async throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.borderless], backing: .buffered,
+            defer: true)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let view = cell()
+        let stop = try #require(view.subviews.compactMap { $0 as? SizeStopRing }.first)
+        try #require(window.contentView).addSubview(view)
+        view.update(.calculating(jobID: "j"))
+        #expect(await waitUntil { Double(view.naturalSize.width) == FolderSizeCellView.stopSide })
+        view.frame = NSRect(origin: .zero, size: view.naturalSize)
+        view.layoutSubtreeIfNeeded()
+        #expect(!stop.isHidden)
+        // Turning, as when it came on screen, with the pointer over it.
+        stop.reducesMotion = { true }
+        stop.reducesMotion = { false }
+        let entered = try #require(
+            NSEvent.enterExitEvent(
+                with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                eventNumber: 0, trackingNumber: 0, userData: nil))
+        stop.mouseEntered(with: entered)
+        #expect(stop.isTurning && stop.showsHover)
+        for _ in 0..<2 {
+            view.needsLayout = true
+            view.layoutSubtreeIfNeeded()
+        }
+        #expect(!stop.isHidden && stop.isTurning && stop.showsHover)
+    }
+
     // The stop ring: a ring that turns about a ✕ that stands still, the size of the refresh button it replaces, which
     // never takes the keyboard. It turns only while it shows: hidden, in a hidden row, or out of its window it stands
     // still and forgets the pointer over it. With Reduce Motion on it stands still, and follows the setting as macOS
@@ -260,6 +293,11 @@ struct FolderSizeCellTests {
         view.update(.calculating(jobID: "j"), of: .item("/a"))
         view.layoutSubtreeIfNeeded()
         #expect(shown().isEmpty)
+        // Two spellings of one name are two items: the second starts from its own state.
+        view.update(.error(message: "EIO"), of: .item(DiskPath("/Caf\u{E9}")))
+        view.update(.calculating(jobID: "j"), of: .item(DiskPath("/Cafe\u{301}")))
+        view.layoutSubtreeIfNeeded()
+        #expect(shown().isEmpty)
     }
 }
 
@@ -293,6 +331,23 @@ struct InfoPanelViewTests {
         let view = InfoPanelView()
         view.show(display)
         return laidOut(view, width: 320, height: 700)
+    }
+
+    // The same rows for the same item change in place; for its accent twin, another item, they are built anew.
+    @Test func anItemsAccentTwinIsShownAnew() {
+        var composed = Self.file
+        composed.path = "/Users/demo/caf\u{E9}.md"
+        var decomposed = Self.file
+        decomposed.path = "/Users/demo/cafe\u{301}.md"
+        // Another file: its own time.
+        decomposed.modifiedAt = ISODateForTests.date("2026-03-03T10:30:00.000Z")
+        let view = panel(display(composed))
+        let labels = findViews("infoPanel.row.label", in: view)
+        #expect(!labels.isEmpty)
+        view.show(display(composed))
+        #expect(zip(findViews("infoPanel.row.label", in: view), labels).allSatisfy { $0 === $1 })
+        view.show(display(decomposed))
+        #expect(!zip(findViews("infoPanel.row.label", in: view), labels).contains { $0 === $1 })
     }
 
     // Mode's tooltip is its whole text, number and letters, as built and after its value changes where it is.
