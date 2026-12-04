@@ -8,6 +8,7 @@ import FTOperations
 import FTTestSupport
 import Foundation
 import Testing
+import os
 
 @testable import FTAppKit
 
@@ -324,11 +325,15 @@ extension ExplorerWindowlessTests {
         }
 
         /// Searches the folder for `text` from the field, with the app's own walk, and waits for it to end.
-        private func search(_ text: String, in tab: MainWindowController) async throws {
+        private func search(_ text: String, in tab: MainWindowController, waitingToEnd: Bool = true) async throws {
             let field = try #require(tab.searchField)
             field.stringValue = text
             tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
-            #expect(await waitUntil(timeout: .seconds(30)) { tab.content.searchDisplay?.isRunning == false })
+            if waitingToEnd {
+                #expect(await waitUntil(timeout: .seconds(30)) { tab.content.searchDisplay?.isRunning == false })
+            } else {
+                #expect(await waitUntil(timeout: .seconds(30)) { tab.content.searchDisplay != nil })
+            }
         }
 
         // Search results have a choice of their own, Show as Files at first whatever the folder's: folded, each picture
@@ -521,6 +526,35 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.sidecarMark(for: DiskPath(trip)) == "XMP" })
             #expect(tab.sidecarsCarried(with: [trip], onlyWhenAllGo: true).isEmpty)
             #expect(tab.sidecarsCarried(with: [trip], onlyWhenAllGo: false).map(\.path) == [path(window, "Trip.xmp")])
+            await window.close()
+        }
+
+        // A sidecar that comes with a later poll, its folder listed whole only then, draws its picture's row again
+        // and has its facts read with it (a RAW's stars and turn), as a folder read again does.
+        @Test func aSidecarThatComesLaterReadsItsPicturesFactsAgain() async throws {
+            let window = try await open()
+            let tab = window.tab
+            let raw = path(window, "IMG_0003.ARW")
+            let reads = OSAllocatedUnfairLock(initialState: 0)
+            PreviewsViewController.readFactsForTests = { read in
+                if read == raw { reads.withLock { $0 += 1 } }
+                return .facts(PreviewFacts(width: 3, height: 2))
+            }
+            defer { PreviewsViewController.readFactsForTests = nil }
+            let engine = ScriptedEngine()
+            engine.items = [raw]
+            tab.search.session.engine = engine
+            try await search("IMG_0003.ARW", in: tab, waitingToEnd: false)
+            await foldResults(tab)
+            #expect(await waitUntil { names(tab) == ["IMG_0003.ARW"] }, "\(names(tab))")
+            #expect(await waitUntil { reads.withLock { $0 } == 1 })
+            #expect(tab.content.sidecarMark(for: DiskPath(raw)) == nil)
+            // The walk lists the folder to its end now, with the sidecar the RAW shares with its JPEG.
+            engine.companions = [path(window, "IMG_0003.xmp"), path(window, "IMG_0003.JPG")]
+            engine.folders = [window.folder.path]
+            engine.done = true
+            #expect(await waitUntil { tab.content.sidecarMark(for: DiskPath(raw)) == "XMP" })
+            #expect(await waitUntil { reads.withLock { $0 } == 2 }, "\(reads.withLock { $0 })")
             await window.close()
         }
 
@@ -1539,4 +1573,38 @@ private final class WalkEngine: SearchEngine {
     }
 
     func cancel(jobID: String) { runtime.cancelSearch(jobId: jobID) }
+}
+
+/// A search engine whose one job finds what a test gives it, poll by poll: its items, then what lies beside them and
+/// the folders listed whole, and ends when told.
+@MainActor
+private final class ScriptedEngine: SearchEngine {
+    var items: [String] = []
+    var companions: [String] = []
+    var folders: [String] = []
+    var done = false
+
+    private func item(_ path: String) -> SearchResultItem {
+        SearchResults.item(
+            rootPath: NodePath.dirname(path), path: path, name: NodePath.basename(path),
+            parentPath: NodePath.dirname(path), isFolder: false, isHidden: false)
+    }
+
+    func start(_ request: SearchRequest) throws -> String { "scripted" }
+
+    func update(jobID: String, cursor: Int) throws -> SearchUpdate {
+        try update(jobID: jobID, cursor: cursor, companionCursor: 0)
+    }
+
+    func update(jobID: String, cursor: Int, companionCursor: Int) throws -> SearchUpdate {
+        let settled = folders.isEmpty ? 0 : 1
+        return SearchUpdate(
+            jobId: jobID, status: done ? .complete : .running, items: items.dropFirst(cursor).map(item),
+            nextCursor: items.count, done: done, truncated: false, error: nil,
+            companions: companionCursor < settled ? companions.map(item) : [],
+            foldersListedWhole: companionCursor < settled ? folders : [], nextCompanionCursor: settled,
+            caseSensitive: false)
+    }
+
+    func cancel(jobID: String) {}
 }

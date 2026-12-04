@@ -1994,10 +1994,16 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // pictures the walk found; without the sidecars while the results' own choice folds them.
         listedWhole = display.results.map(SearchResults.entry)
         if newList || runAgain { resultsPairing = ResultsPairing() }
+        let sidecarsBefore = sidecars
         sidecars = ListingSidecars.ofResults(
             listedWhole, found: display.found, companions: display.companions, folders: display.sidecarFolders,
             caseSensitive: display.caseSensitive, cache: &resultsPairing)
         narrowSharedSidecars()
+        // The pictures shown whose sidecars came or went since (a folder listed whole on a later poll, a write), or,
+        // run again, any picture with sidecars, which may have changed: their rows are drawn again and their facts
+        // read with their sidecars, as a folder read again does.
+        let picturesTouched =
+            newList ? [] : Self.picturesTouched(by: runAgain ? nil : [], before: sidecarsBefore, now: sidecars)
         listed = foldedListing
         rowsCache = nil
         reorder()
@@ -2008,7 +2014,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             reloadPane(scrollToTop: newList)
         } else {
             pane?.refreshLook()
+            if !picturesTouched.isEmpty { pane?.reloadRows(paths: picturesTouched) }
         }
+        if !picturesTouched.isEmpty { onSidecarsChanged?(picturesTouched.map(\.string)) }
         pane?.syncSelection()
         refreshState()
         updateStatus()
