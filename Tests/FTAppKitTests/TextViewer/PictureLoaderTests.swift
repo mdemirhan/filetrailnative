@@ -45,6 +45,48 @@ private final class Order: @unchecked Sendable {
     var begun: [String] { lock.withLock { started } }
 }
 
+/// Work for each path held until the test ends it: what began, in order, what runs now, oldest first, and how many
+/// ended, told from off the main thread.
+private final class HeldWork: @unchecked Sendable {
+    private let lock = NSLock()
+    private var gates: [String: DispatchSemaphore] = [:]
+    private var started: [String] = []
+    private var inWork: [String] = []
+    private var most = 0
+    private var endedCount = 0
+
+    private func gate(_ path: String) -> DispatchSemaphore {
+        lock.withLock {
+            if let gate = gates[path] { return gate }
+            let gate = DispatchSemaphore(value: 0)
+            gates[path] = gate
+            return gate
+        }
+    }
+
+    /// The work for `path`: held until `end(path)`.
+    func run(_ path: String) {
+        lock.withLock {
+            started.append(path)
+            inWork.append(path)
+            most = max(most, inWork.count)
+        }
+        gate(path).wait()
+        lock.withLock {
+            inWork.removeAll { $0 == path }
+            endedCount += 1
+        }
+    }
+
+    /// Lets `path`'s work end, now or as soon as it begins.
+    func end(_ path: String) { gate(path).signal() }
+
+    var begun: [String] { lock.withLock { started } }
+    var running: [String] { lock.withLock { inWork } }
+    var mostAtOnce: Int { lock.withLock { most } }
+    var ended: Int { lock.withLock { endedCount } }
+}
+
 @MainActor
 @Suite struct PictureLoaderTests {
     private static let screen = CGSize(width: 1600, height: 1000)
@@ -502,45 +544,64 @@ private final class Order: @unchecked Sendable {
         #expect(!pictures.main.versions.isUnreadable)
     }
 
-    // Holding → steps faster than pictures are made: each file landed on begins at once, but the work begun for those
-    // stepped past, which runs to its end, never piles up past the room the file shown and those ahead have.
+    // Holding → steps faster than pictures are made: each file landed on begins at once while there is room, but the
+    // work begun for those stepped past, which runs to its end, never piles up past the room the file shown and those
+    // ahead have, and a file stepped past before its work began never has it begun. Each file's work is held until the
+    // test ends it, the oldest every second step (a picture takes longer to make than a held key takes to repeat), so
+    // what the loader decides doesn't hang on how busy the Mac is.
     @Test func steppingFastDoesntPileUpWorkForFilesSteppedPast() async throws {
-        let order = Order()
+        let held = HeldWork()
         let work: PictureLoader.Work = { _, path, _, kept in
-            order.begin(path)
-            // A large picture's decoding: the processor kept busy a quarter of a second.
-            let until = Date().addingTimeInterval(0.25)
-            var spin = 0.0
-            while Date() < until { spin += sin(spin) }
-            order.end()
+            held.run(path)
             var made = kept
             made.headerTried = true
-            made.renderTried = spin.isNaN
             return made
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         let paths = (0..<40).map { "/\($0).jpg" }
         var token: Int?
         var shown: String?
-        // Thirty steps a second, as a key held repeats; each takes back the work not begun for those left behind.
-        for path in paths {
+        var ended = 0
+        var seen = 0
+        // The work the loader began is all under way, and what was ended is taken in by the loader.
+        func settled() async -> Bool {
+            await waitUntil {
+                held.ended == ended && held.running.count == loader.workCount - loader.waitingPaths.count
+            }
+        }
+        func begunSinceLastLook() -> [String] {
+            let begun = held.begun
+            defer { seen = begun.count }
+            return Array(begun[seen...])
+        }
+        // Each step takes back the work not begun for those left behind.
+        for (step, path) in paths.enumerated() {
             if let shown { loader.stopListening(shown, token) }
+            let room = loader.workCount - loader.waitingPaths.count < loader.atOnce + 2
             token = loader.load(path, wants: wants(), ahead: false) { _ in }
             shown = path
             loader.keep(only: [path], for: ObjectIdentifier(loader))
-            try await Task.sleep(for: .milliseconds(33))
+            #expect(await settled(), "step \(step)")
+            let begun = begunSinceLastLook()
+            #expect(begun == (room ? [path] : []), "step \(step): \(begun) begun, room \(room)")
+            guard step % 2 == 1, let oldest = held.running.first else { continue }
+            held.end(oldest)
+            ended += 1
+            #expect(await settled(), "step \(step), \(oldest) ended")
+            let next = begunSinceLastLook()
+            #expect(next.allSatisfy { $0 == path }, "step \(step), \(oldest) ended: \(next) begun")
         }
-        let landed = Date()
         let last = try #require(paths.last)
+        for path in paths { held.end(path) }
         #expect(await waitUntil { loader.versions(of: last) != nil })
-        let waited = Date().timeIntervalSince(landed)
         #expect(await waitUntil { loader.workCount == 0 })
         print(
-            "Stepping 40 files at 30 a second: \(order.mostAtOnce) at once at most, \(order.begun.count) begun, the last made \(Int(waited * 1000)) ms after landing"
+            "Stepping 40 files, the oldest work ended every second step: \(held.mostAtOnce) at once at most, \(held.begun.count) begun"
         )
-        #expect(order.mostAtOnce <= loader.atOnce + 2, "\(order.mostAtOnce) at once")
-        #expect(order.begun.count < paths.count, "\(order.begun.count) begun")
-        #expect(order.begun.last == last)
+        #expect(held.mostAtOnce <= loader.atOnce + 2, "\(held.mostAtOnce) at once")
+        #expect(held.begun.count < paths.count, "\(held.begun.count) begun")
+        #expect(Set(held.begun).count == held.begun.count, "\(held.begun)")
+        #expect(held.begun.last == last)
         loader.stopListening(last, token)
     }
 
