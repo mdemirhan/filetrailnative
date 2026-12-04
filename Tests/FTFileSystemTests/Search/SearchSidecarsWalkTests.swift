@@ -182,6 +182,39 @@ struct SearchSidecarsWalkTests {
         }
     }
 
+    // Each result and each sidecar found beside it has its time and size as its folder's listing gives them, so what
+    // is read of it is stamped as a folder's item is, and read again once it changed.
+    @Test func resultsAndCompanionsAreStamped() throws {
+        let runtime = WalkSearchRuntime()
+        defer { runtime.close() }
+        try withTemporaryDirectory { folder in
+            let top = folder.path
+            try makeSearchFile(top + "/IMG_0007.JPG", "picture")
+            try makeSearchFile(top + "/IMG_0007.xmp", "a sidecar's text")
+            let started = runtime.startSearch(SearchRequest(rootPath: top, query: "", conditions: [.kind(["image"])]))
+            var items: [SearchResultItem] = []
+            var companions: [SearchResultItem] = []
+            var update: SearchUpdate?
+            let deadline = Date().addingTimeInterval(60)
+            while Date() < deadline, update?.done != true {
+                let next = try runtime.getUpdate(
+                    jobId: started.jobId, cursor: items.count, companionCursor: update?.nextCompanionCursor ?? 0)
+                items += next.items
+                companions += next.companions
+                update = next
+                if !next.done { Thread.sleep(forTimeInterval: 0.002) }
+            }
+            for item in items + companions {
+                var info = stat()
+                #expect(lstat(item.path, &info) == 0)
+                let ms = Int64(info.st_mtimespec.tv_sec) * 1000 + Int64(info.st_mtimespec.tv_nsec) / 1_000_000
+                #expect(item.modifiedMs == ms, "\(item.name)")
+                #expect(item.sizeBytes == Int64(info.st_size), "\(item.name)")
+            }
+            #expect(items.map(\.name) == ["IMG_0007.JPG"] && companions.map(\.name) == ["IMG_0007.xmp"])
+        }
+    }
+
     // A name's extension, lowercased, from its bytes; and whether it is a picture's or a movie's, as a thread asks it.
     @Test func aPicturesExtensionIsKnownFromItsBytes() {
         func key(_ path: String, _ nameOffset: Int) -> String? {

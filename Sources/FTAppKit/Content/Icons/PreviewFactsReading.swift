@@ -505,7 +505,9 @@ final class PreviewFactsReading {
         guard !batch.isEmpty else { return }
         for (item, found) in batch {
             cache.keep(found, of: item.key, stamp: item.stamp)
-            if record, let disk {
+            // A file with no time and no size (one the search's walk couldn't read) would match its record whatever
+            // became of it: it isn't kept on disk, nor put in the place of its folder's record.
+            if record, let disk, item.stamp.modifiedMs != nil || item.stamp.sizeBytes != nil {
                 disk.record(
                     folder: NodePath.dirname(item.path), name: NodePath.basename(item.path),
                     .init(stamp: PreviewFactsDiskStore.Stamp(item.stamp), found: found))

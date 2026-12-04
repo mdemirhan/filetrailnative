@@ -163,9 +163,13 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 caseSensitive: caseSensitive ?? false)
             let prefix = folder.hasSuffix("/") ? folder : folder + "/"
             let items = names.map { name in
-                SearchResults.item(
+                var item = SearchResults.item(
                     rootPath: rootPath, path: prefix + name, name: name, parentPath: folder, isFolder: false,
                     isHidden: name.hasPrefix("."))
+                // Read as the results are, for the stamp what is read of a picture's sidecars is kept under.
+                var info = stat()
+                if lstat(item.path, &info) == 0 { SearchCompanions.stamp(&item, info) }
+                return item
             }
             lock.withLock { settled.append(SettledFolder(folder: folder, companions: items)) }
         }
@@ -259,6 +263,8 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 item.isSymlink = true
                 item.kind = .symlinkFile
             }
+            // A link's own time and size are not its target's, which a listing leaves out too.
+            if let info, !isLink { SearchCompanions.stamp(&item, info.pointee) }
             let ended: Bool? = lock.withLock {
                 guard items.count < limit else {
                     truncated = true

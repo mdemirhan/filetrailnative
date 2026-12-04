@@ -131,6 +131,9 @@ extension SearchResults {
             isPackageType: { keepsExtension ? item.kind == .bundle : SystemPackages.isPackageType($0) })
         if !isFolder { next.kind = item.kind }
         next.isSymlink = item.isSymlink
+        // A rename changes neither its time nor its size.
+        next.modifiedMs = item.modifiedMs
+        next.sizeBytes = item.sizeBytes
         return next
     }
 }

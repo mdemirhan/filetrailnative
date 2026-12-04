@@ -54,10 +54,22 @@ public enum SearchCompanions {
             }
         }
         let prefix = folder.hasSuffix("/") ? folder : folder + "/"
+        let byName = Dictionary(records.map { (FTFoundation.NameKeys.Exact($0.name), $0) }) { first, _ in first }
         return beside(found: found, sidecars: sidecars, pictures: pictures, caseSensitive: caseSensitive).map { name in
-            SearchResults.item(
+            var item = SearchResults.item(
                 rootPath: rootPath, path: prefix + name, name: name, parentPath: folder, isFolder: false,
                 isHidden: name.hasPrefix("."))
+            if let stats = byName[FTFoundation.NameKeys.Exact(name)]?.lstat {
+                item.modifiedMs = stats.mtimeMs
+                item.sizeBytes = stats.size
+            }
+            return item
         }
+    }
+
+    /// `item` with the time and size `info` read of it, as a folder's listing gives them: a folder has no size.
+    static func stamp(_ item: inout SearchResultItem, _ info: stat) {
+        item.modifiedMs = NativeFileSystem.milliseconds(Int64(info.st_mtimespec.tv_sec), info.st_mtimespec.tv_nsec)
+        item.sizeBytes = (info.st_mode & S_IFMT) == S_IFDIR ? nil : Int64(info.st_size)
     }
 }

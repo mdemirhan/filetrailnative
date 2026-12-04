@@ -106,7 +106,8 @@ public enum SearchResults {
     public static func entry(_ item: SearchResultItem) -> DirectoryEntry {
         DirectoryEntry(
             path: item.path, name: item.name, fileExtension: item.fileExtension, kind: item.kind,
-            isHidden: item.isHidden, isSymlink: item.isSymlink, isExecutable: nil, sizeBytes: nil)
+            isHidden: item.isHidden, isSymlink: item.isSymlink, isExecutable: nil, sizeBytes: item.sizeBytes,
+            modifiedMs: item.modifiedMs)
     }
 
     // MARK: - Ordering

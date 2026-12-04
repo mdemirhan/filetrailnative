@@ -47,6 +47,10 @@ public struct SearchResultItem: Sendable, Equatable {
     public var parentPath: String
     /// The parent relative to the search root ("." for the root itself), computed once so rows need no slicing.
     public var relativeParentPath: String
+    /// Its modification time in milliseconds and its size (a file's), as the walk read them, as a folder's listing
+    /// gives them: what is read of it is kept under them. Nil where it wasn't read.
+    public var modifiedMs: Int64?
+    public var sizeBytes: Int64?
 
     public init(
         path: String, name: String, fileExtension: String, kind: EntryKind, isHidden: Bool, isSymlink: Bool = false,

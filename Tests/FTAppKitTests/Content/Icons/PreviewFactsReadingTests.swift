@@ -37,9 +37,16 @@ import Testing
         }
     }
 
+    /// A file of "/f" with a time and a size, as a folder's listing gives them.
+    private func stamped(_ name: String) -> DirectoryEntry {
+        var entry = ContentModelTests.entry(name, size: 100)
+        entry.modifiedMs = 1_700_000_000_000
+        return entry
+    }
+
     private func wanted(_ names: [String]) -> [PreviewFactsReading.Wanted] {
         names.map { name in
-            let entry = ContentModelTests.entry(name)
+            let entry = stamped(name)
             return .init(key: DiskPath(entry.path), path: entry.path, stamp: PreviewFactsCache.Stamp(entry))
         }
     }
@@ -77,7 +84,7 @@ import Testing
         #expect(ended, "\(reading.state); \(BlockingWork.counts)")
         #expect(told.all == all)
         #expect(told.batches.count > 1 && told.batches.allSatisfy { !$0.isEmpty })
-        let entry = ContentModelTests.entry("0599.jpg")
+        let entry = stamped("0599.jpg")
         #expect(cache.facts(of: DiskPath(entry.path), PreviewFactsCache.Stamp(entry))??.aspect == 1.5)
     }
 
@@ -121,7 +128,7 @@ import Testing
         #expect(await waitUntil { !reading.isReading })
         #expect(told.all == ["d.jpg", "e.jpg"])
         #expect(!reads.read.contains("/f/b.jpg"))
-        let a = ContentModelTests.entry("a.jpg")
+        let a = stamped("a.jpg")
         #expect(cache.facts(of: DiskPath(a.path), PreviewFactsCache.Stamp(a)) == nil)
 
         reads.hold("/f/f.jpg")
@@ -159,7 +166,7 @@ import Testing
         reads.found = { _ in .inCloudOnly }
         let cache = PreviewFactsCache()
         let (reading, _) = reading(reads, cache: cache)
-        let entry = ContentModelTests.entry("cloud.jpg")
+        let entry = stamped("cloud.jpg")
         let key = DiskPath(entry.path)
         reading.read(wanted(["cloud.jpg"]))
         #expect(await waitUntil { !reading.isReading })
@@ -181,7 +188,7 @@ import Testing
         reads.found = { _ in .forNow(PreviewFacts(width: 4, height: 3)) }
         let cache = PreviewFactsCache()
         let (reading, _) = reading(reads, cache: cache)
-        let entry = ContentModelTests.entry("raw.jpg")
+        let entry = stamped("raw.jpg")
         let key = DiskPath(entry.path)
         reading.read(wanted(["raw.jpg"]))
         #expect(await waitUntil { !reading.isReading })
@@ -212,7 +219,7 @@ import Testing
         #expect(told.all == ["a.jpg", "b.jpg"])
 
         func changed(_ name: String) -> PreviewFactsReading.Wanted {
-            var entry = ContentModelTests.entry(name)
+            var entry = stamped(name)
             entry.modifiedMs = (entry.modifiedMs ?? 0) + 1000
             return .init(key: DiskPath(entry.path), path: entry.path, stamp: PreviewFactsCache.Stamp(entry))
         }
@@ -223,7 +230,7 @@ import Testing
         #expect(await waitUntil { told.all.count == 4 })
         #expect(await waitUntil { !reading.isReading })
         #expect(told.all == ["a.jpg", "b.jpg", "a.jpg", "b.jpg"])
-        var entry = ContentModelTests.entry("a.jpg")
+        var entry = stamped("a.jpg")
         entry.modifiedMs = (entry.modifiedMs ?? 0) + 1000
         #expect(cache.facts(of: DiskPath(entry.path), PreviewFactsCache.Stamp(entry))??.height == 3)
     }
@@ -252,7 +259,7 @@ import Testing
         let later = PreviewFactsReading(cache: cache, read: { path, _ in laterReads(path) }, disk: diskStore(directory))
         let told = Told()
         later.onRead = { told.batches.append($0.map(\.name)) }
-        var changed = ContentModelTests.entry("c.jpg")
+        var changed = stamped("c.jpg")
         changed.modifiedMs = (changed.modifiedMs ?? 0) + 1000
         let list =
             wanted(["a.jpg", "b.jpg"])
@@ -262,8 +269,29 @@ import Testing
         #expect(laterReads.read == ["/f/c.jpg"])
         #expect(told.batches.first.map(Set.init) == ["a.jpg", "b.jpg"])
         #expect(Set(told.all) == ["a.jpg", "b.jpg", "c.jpg"])
-        let a = ContentModelTests.entry("a.jpg")
+        let a = stamped("a.jpg")
         #expect(cache.facts(of: DiskPath(a.path), PreviewFactsCache.Stamp(a))??.aspect == 1.5)
+    }
+
+    // A file with no time and no size, which nothing would tell changed, isn't kept on disk: a later launch reads it
+    // again, and a record of its folder kept with its stamp isn't replaced by one with none.
+    @Test func aFileWithNoStampIsntKeptOnDisk() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let first = diskStore(directory)
+        let reads = Reads()
+        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _ in reads(path) }, disk: first)
+        earlier.read(wanted(["a.jpg"]))
+        #expect(await waitUntil { !earlier.isReading })
+        var bare = stamped("a.jpg")
+        bare.modifiedMs = nil
+        bare.sizeBytes = nil
+        earlier.read([.init(key: DiskPath(bare.path), path: bare.path, stamp: PreviewFactsCache.Stamp(bare))])
+        #expect(await waitUntil { !earlier.isReading })
+        #expect(reads.read.count == 2)
+        first.flush()
+        let kept = diskStore(directory).load(folder: "/f")
+        #expect(kept["a.jpg"]?.stamp == PreviewFactsDiskStore.Stamp(PreviewFactsCache.Stamp(stamped("a.jpg"))))
     }
 
     // Files added to a reader that looks them up (the Rating filter's, in a view that reads no facts) are found on
@@ -305,7 +333,7 @@ import Testing
         // The file read before the stuck one is told, and the files after it are read by another reader; the stuck
         // one is the file whose read is slow.
         #expect(await waitUntil { Set(told.all) == ["a.jpg", "c.jpg", "d.jpg"] })
-        let b = ContentModelTests.entry("b.jpg")
+        let b = stamped("b.jpg")
         #expect(reading.stuckFiles(longerThan: .milliseconds(100)) == [DiskPath(b.path)])
         #expect(!reads.read.isEmpty && reading.isReading)
         reads.letGo()
@@ -335,7 +363,7 @@ import Testing
         #expect(cache.capacity == 50_000)
         cache.makeRoom(for: 60_000)
         #expect(cache.capacity == 75_000)
-        let entries = (0..<60_000).map { ContentModelTests.entry(String(format: "%06d.jpg", $0)) }
+        let entries = (0..<60_000).map { stamped(String(format: "%06d.jpg", $0)) }
         for entry in entries {
             cache.keep(
                 .facts(PreviewFacts(width: 3, height: 2)), of: DiskPath(entry.path),
