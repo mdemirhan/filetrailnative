@@ -265,6 +265,13 @@ final class ConvertImagesSheetView: DialogPanelView {
         let elsewhere = sheet.savesElsewhere
         besideRadio.state = elsewhere ? .off : .on
         elsewhereRadio.state = elsewhere ? .on : .off
+        // The keyboard on a Location radio is on the one picked, the one in the focus order: an arrow onto "In
+        // another folder" with no folder chosen yet leaves it on "Beside the originals" until a folder is, and a
+        // panel cancelled there.
+        let picked = elsewhere ? elsewhereRadio : besideRadio
+        if let window, window.firstResponder === (elsewhere ? besideRadio : elsewhereRadio) {
+            window.makeFirstResponder(picked)
+        }
         // The folder chosen last sits under the choice that saves into it, in italics; dimmed while the images go
         // beside their originals. With none chosen yet there is no line for it.
         let name = sheet.destinationName

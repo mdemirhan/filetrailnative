@@ -99,11 +99,11 @@ extension ExplorerWindowlessTests {
         }
 
         // The two Location radios are one group by the keyboard: the arrow keys take the keyboard from the one picked
-        // to the other and pick it, and back; at either end they stay.
+        // to the other and pick it, and back; at either end they stay. With no folder chosen yet, the keyboard stays on
+        // the one picked while the panel asks, and there once it is cancelled.
         @Test func theLocationRadiosAreOneGroupByTheKeyboard() async throws {
             let opened = try await open()
             let panel = FolderPanelStandIn()
-            panel.answer = opened.folder + "/Converted"
             MainWindowController.pickDirectory = { start, _ in panel.ask(from: start) }
             let gate = ConvertCheckGate()
             MainWindowController.checkConvertDestination = { folder, _ in await gate.answer(for: folder) }
@@ -119,8 +119,19 @@ extension ExplorerWindowlessTests {
                         String(Character(UnicodeScalar(key)!)), isARepeat: false, keyCode: 0)!
             }
             #expect(view.besideRadio.isPicked && view.focusOrder().contains(view.besideRadio))
+            view.window?.makeFirstResponder(view.besideRadio)
             view.besideRadio.keyDown(with: arrow(NSUpArrowFunctionKey))
             #expect(view.besideRadio.isPicked && !view.sheet.savesElsewhere)
+            // No folder chosen: the panel asks, the keyboard on the choice still picked; Cancel leaves it there.
+            view.besideRadio.keyDown(with: arrow(NSDownArrowFunctionKey))
+            #expect(view.window?.firstResponder === view.besideRadio)
+            #expect(await waitUntil { panel.asked.count == 1 })
+            #expect(await waitUntil { view.besideRadio.isPicked && !view.elsewhereRadio.isPicked })
+            #expect(!view.sheet.savesElsewhere)
+            #expect(view.window?.firstResponder === view.besideRadio)
+            #expect(view.focusOrder().contains(view.besideRadio))
+            // A folder chosen: the keyboard goes with the choice.
+            panel.answer = opened.folder + "/Converted"
             view.besideRadio.keyDown(with: arrow(NSDownArrowFunctionKey))
             #expect(await waitUntil { view.sheet.savesElsewhere && view.elsewhereRadio.isPicked })
             #expect(view.window?.firstResponder === view.elsewhereRadio)
