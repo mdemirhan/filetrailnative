@@ -469,4 +469,23 @@ struct InfoImageTests {
         #expect(tiff?.text == "Make: FUJIFILM\nModel: X-T5\nResolution Unit: Inches")
         #expect(tiff?.fields.first?.key == "Make")
     }
+
+    // All Metadata… names each namespace of a sidecar once: Lightroom's two EXIF namespaces are "EXIF" and "EXIF
+    // Extended", in that order every time, and Microsoft Photo's is named however its last slash is written.
+    @Test func eachXMPNamespaceHasAGroupOfItsOwnName() {
+        let properties = [
+            XMPProperty(namespace: "http://cipa.jp/exif/1.0/", name: "LensModel", value: "FE 24-70mm"),
+            XMPProperty(namespace: "http://ns.adobe.com/exif/1.0/", name: "ExposureTime", value: "1/250"),
+            XMPProperty(namespace: "http://ns.microsoft.com/photo/1.0", name: "Rating", value: "75"),
+        ]
+        for _ in 0..<20 {
+            let names = ImageMetadata.xmpGroups(properties, from: .sidecar("IMG.xmp")).map(\.name)
+            #expect(
+                names == [
+                    "IMG.xmp \u{00B7} EXIF", "IMG.xmp \u{00B7} EXIF Extended", "IMG.xmp \u{00B7} Microsoft Photo",
+                ])
+        }
+        let fields = ImageMetadata.xmpGroups(properties, from: .sidecar("IMG.xmp")).flatMap(\.fields).map(\.key)
+        #expect(fields.contains("MicrosoftPhoto:Rating") && fields.contains("exifEX:LensModel"))
+    }
 }

@@ -22,7 +22,7 @@ extension ImageMetadata {
         XMPNamespace.cameraRaw: ("Camera Raw", "crs"),
         XMPNamespace.tiff: ("TIFF", "tiff"),
         "http://ns.adobe.com/exif/1.0/": ("EXIF", "exif"),
-        "http://cipa.jp/exif/1.0/": ("EXIF", "exifEX"),
+        "http://cipa.jp/exif/1.0/": ("EXIF Extended", "exifEX"),
         "http://ns.adobe.com/exif/1.0/aux/": ("EXIF Aux", "aux"),
         "http://ns.adobe.com/xap/1.0/mm/": ("Media Management", "xmpMM"),
         "http://ns.adobe.com/xap/1.0/rights/": ("Rights", "xmpRights"),
@@ -30,6 +30,8 @@ extension ImageMetadata {
         "http://iptc.org/std/Iptc4xmpExt/2008-02-29/": ("IPTC Extension", "Iptc4xmpExt"),
         "http://ns.camerabits.com/photomechanic/1.0/": ("Photo Mechanic", "photomechanic"),
         XMPNamespace.microsoftPhoto: ("Microsoft Photo", "MicrosoftPhoto"),
+        // As some apps write it, without its last slash, which the rating is read from too.
+        String(XMPNamespace.microsoftPhoto.dropLast()): ("Microsoft Photo", "MicrosoftPhoto"),
         XMPNamespace.darktable: ("darktable", "darktable"),
         XMPNamespace.digiKam: ("digiKam", "digiKam"),
     ]
@@ -85,7 +87,9 @@ extension ImageMetadata {
             let (ra, rb) = (rank(a), rank(b))
             if ra != rb { return ra < rb }
             let (na, nb) = (xmpNamespaces[a]?.name ?? a, xmpNamespaces[b]?.name ?? b)
-            return na.localizedStandardCompare(nb) == .orderedAscending
+            // Two of one name (a namespace written two ways) in the order of their URIs, the same every time.
+            let order = na.localizedStandardCompare(nb)
+            return order == .orderedSame ? a < b : order == .orderedAscending
         }
         return namespaces.map { namespace in
             let fields = (byNamespace[namespace] ?? []).sorted {
