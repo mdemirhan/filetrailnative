@@ -432,6 +432,7 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   A page opened in the browser is the browser's connection, as About's GitHub button is, not one of the app's ("No network connections" in [privacy.md](../privacy.md)).
   The Help window stays for what a web page can't do: each command with the keys the person has given it, and the lines the command palette shows.
   Help ▸ Keyboard Shortcuts and the search field's Help open it, titled File Trail Quick Reference so it is told apart from the guide.
+  Each of its topics has Open in the Guide, which opens the guide's page for it (`HelpSite.topicPages`); `site/app-links.json` lists the same pages, so the site's build fails when one is gone, and a test checks that the two agree.
   Replaced: File Trail Help opening the Help window.
 - **The first launch shows a Welcome window** (the owner, 2026-12-04).
   It names four things to try, each with the keys its commands have, and Open the Guide (Return) opens the guide and closes it; Close or Esc closes it.

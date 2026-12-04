@@ -24,9 +24,12 @@
       <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
-      <nav class="site-nav" id="site-nav" aria-label="Guides">
+      <nav class="site-nav" id="site-nav" aria-label="Site">
         {{nav}}
-        <a href="{{repoURL}}/blob/main/docs/features.md" class="external">All features</a>
+        <form class="search" role="search" hidden>
+          <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+          <div class="search-results" id="search-results" role="listbox" hidden></div>
+        </form>
         <a class="download" href="{{repoURL}}/releases/latest">Download</a>
       </nav>
     </div>

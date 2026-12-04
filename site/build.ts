@@ -225,14 +225,84 @@ const assetVersion = new Bun.CryptoHasher("sha256")
   .update(readFileSync(join(siteDir, "assets/site.js")))
   .digest("hex")
   .slice(0, 10);
-const pages = readdirSync(join(siteDir, "pages"))
-  .filter((name) => name.endsWith(".html"))
-  .sort()
-  .map(readPage);
+/// docs/features.md, the reference by area, as the site's All Features page: one text, kept in the repository and read
+/// on the site. Its pictures are the README's; its links to the README go to GitHub, and to the guide stay on the site.
+function featuresPage(): Page {
+  // From its first area on: its title, its opening lines and its list of areas are the page's header and sidebar here.
+  const source = readFileSync(join(root, "docs/features.md"), "utf8");
+  const markdown = source.slice(source.indexOf("\n## ") + 1);
+  const html = Bun.markdown
+    .html(markdown)
+    .replace(/src="screenshots\/([\w-]+)\.png"/g, 'src="img/$1.webp"')
+    .replace(/ width="\d+"/g, "")
+    .replace(/href="\.\.\/README\.md"/g, `href="${repoURL}#readme"`)
+    .replaceAll(`href="${siteURL}"`, 'href="./"');
+  return {
+    file: "docs/features.md",
+    out: "features.html",
+    title: "Everything File Trail does",
+    description: "The complete reference, area by area, a line or two for each capability.",
+    layout: "guide",
+    body: html,
+  };
+}
+
+const pages = [
+  ...readdirSync(join(siteDir, "pages"))
+    .filter((name) => name.endsWith(".html"))
+    .sort()
+    .map(readPage),
+  featuresPage(),
+];
 const navPages = pages.filter((page) => page.nav !== undefined).sort((a, b) => (a.nav ?? 0) - (b.nav ?? 0));
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, "img"), { recursive: true });
+
+/// What search finds: a page's sections, each with its words.
+const searchIndex: { page: string; section: string; href: string; text: string }[] = [];
+function plainText(html: string): string {
+  return html
+    .replace(/<(script|style)[\s\S]*?<\/\1>/g, " ")
+    .replace(/<img\b[^>]*\balt="([^"]*)"[^>]*>/g, " $1 ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/\s+/g, " ")
+    .trim();
+}
+function indexForSearch(page: Page, body: string) {
+  if (page.layout === "home") return;
+  // Each section and subsection on its own, so a result goes to the place that says it.
+  const parts = body.split(/(?=<h[23]\b)/);
+  for (const part of parts) {
+    const heading = part.match(/^<h([23])\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/);
+    const text = plainText(heading ? part.slice(heading[0].length) : part);
+    if (!text) continue;
+    searchIndex.push({
+      page: page.title,
+      section: heading ? plainText(heading[3]) : page.title,
+      href: page.out + (heading ? `#${heading[2]}` : ""),
+      text,
+    });
+  }
+}
+
+/// The guides in order, then the reference: the sidebar of every guide page, the page's sections under its own.
+function sidebar(page: Page, toc: { id: string; text: string }[]): string {
+  const sections = toc.length
+    ? `<ul class="toc">${toc.map((item) => `<li><a href="#${item.id}">${item.text}</a></li>`).join("")}</ul>`
+    : "";
+  const entries = [...navPages.filter((navPage) => navPage.out !== "index.html"), pages.at(-1) as Page].map((entry) => {
+    const current = entry.out === page.out;
+    const name = entry.out === "features.html" ? "All Features" : (entry.navTitle ?? entry.title);
+    return `<li${current ? ' class="current"' : ""}><a href="${entry.out}"${current ? ' aria-current="page"' : ""}>${name}</a>${current ? sections : ""}</li>`;
+  });
+  return `<nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list">${entries.join("")}</ul></nav>`;
+}
 
 const idsByPage = new Map<string, Set<string>>();
 const linksByPage = new Map<string, string[]>();
@@ -260,16 +330,13 @@ for (const page of pages) {
   idsByPage.set(page.out, new Set([...body.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1])));
   linksByPage.set(page.out, [...body.matchAll(/\bhref="([^"]+)"/g)].map((match) => match[1]));
 
-  const nav = navPages
-    .map((navPage) => {
-      const current = navPage.out === page.out ? ' aria-current="page"' : "";
-      return `<a href="${navPage.out === "index.html" ? "./" : navPage.out}"${current}>${navPage.navTitle ?? navPage.title}</a>`;
-    })
-    .join("");
-  const tocHTML =
-    page.layout === "guide" && toc.length
-      ? `<nav class="toc" aria-label="On this page"><p>On this page</p><ul>${toc.map((item) => `<li><a href="#${item.id}">${item.text}</a></li>`).join("")}</ul></nav>`
-    : "";
+  indexForSearch(page, body);
+  const inGuides = page.layout === "guide" && page.out !== "features.html";
+  const nav = [
+    `<a href="./#guides"${inGuides ? ' aria-current="page"' : ""}>Guides</a>`,
+    `<a href="features.html"${page.out === "features.html" ? ' aria-current="page"' : ""}>All Features</a>`,
+  ].join("");
+  const tocHTML = page.layout === "guide" ? sidebar(page, toc) : "";
   const index = navPages.findIndex((navPage) => navPage.out === page.out);
   const next = index >= 0 && index + 1 < navPages.length ? navPages[index + 1] : undefined;
   const nextHTML =
@@ -309,12 +376,22 @@ for (const [pageName, links] of linksByPage) {
   }
 }
 
+// The pages the app links to (site/app-links.json, as HelpSite.topicPages has them) are all here.
+const appLinks = JSON.parse(readFileSync(join(siteDir, "app-links.json"), "utf8")).topics as Record<string, string>;
+for (const [topic, link] of Object.entries(appLinks)) {
+  const [target, anchor] = link.split("#");
+  if (!idsByPage.has(target)) problems.push(`app-links.json: the app's ${topic} topic links to ${link}, which is no page`);
+  else if (anchor && !idsByPage.get(target)?.has(anchor))
+    problems.push(`app-links.json: the app's ${topic} topic links to ${link}, and ${target} has no #${anchor}`);
+}
+
 if (problems.length) {
   for (const problem of problems) console.error(`FAIL ${problem}`);
   process.exit(1);
 }
 
 for (const { page, html } of built) writeFileSync(join(out, page.out), html);
+writeFileSync(join(out, "search.json"), JSON.stringify(searchIndex));
 
 // The site's own files, the app's icon, and each screenshot a page shows as WebP (made once, again when the PNG changes).
 for (const name of readdirSync(join(siteDir, "assets"))) copyFileSync(join(siteDir, "assets", name), join(out, name));

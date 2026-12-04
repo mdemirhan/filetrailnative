@@ -262,6 +262,9 @@ final class HelpPageView: NSView, ThemeApplying {
     private let title: ThemedText
     private var intro: ThemedText?
     private(set) var action: SystemButton?
+    /// Open in the Guide: the topic's page of the guide on the web, beside Customize… on the shortcuts page.
+    private(set) var guideButton: SystemButton?
+    private var guideTarget: ClosureTarget?
     private(set) var sections: [HelpSectionView] = []
     /// The shortcuts page puts its groups in columns.
     private var columnSections = false
@@ -272,7 +275,8 @@ final class HelpPageView: NSView, ThemeApplying {
     override var isFlipped: Bool { true }
 
     init(
-        kind: HelpPageKind, display: ShortcutDisplay, theme: Theme, onCustomize: (() -> Void)?
+        kind: HelpPageKind, display: ShortcutDisplay, theme: Theme, onCustomize: (() -> Void)?,
+        onOpenGuide: ((HelpTopicID) -> Void)? = nil
     ) {
         self.theme = theme
         let titleText: String
@@ -288,6 +292,16 @@ final class HelpPageView: NSView, ThemeApplying {
         case .topic(.shortcuts): buildShortcuts(display: display, theme: theme, onCustomize: onCustomize)
         case .topic(let id): buildTopic(HelpContent.topic(id), display: display, theme: theme)
         case .results(let query): buildResults(query, display: display, theme: theme)
+        }
+        if case .topic(let id) = kind, let onOpenGuide {
+            let button = SystemButton(title: HelpSite.openTopicTitle, theme: theme)
+            button.setAccessibilityIdentifier("help.guide")
+            let target = ClosureTarget { onOpenGuide(id) }
+            guideTarget = target
+            button.target = target
+            button.action = ClosureTarget.selector
+            guideButton = button
+            addSubview(button)
         }
     }
 
@@ -389,9 +403,15 @@ final class HelpPageView: NSView, ThemeApplying {
             intro.frame = NSRect(x: 0, y: y, width: width, height: height)
             y += height
         }
-        if let action {
+        // Customize… and Open in the Guide on one line, 8 apart.
+        let buttons = [action, guideButton].compactMap { $0 }
+        if !buttons.isEmpty {
             y += 10
-            action.frame = NSRect(x: 0, y: y, width: action.preferredWidth, height: CGFloat(SystemButton.height))
+            var x: CGFloat = 0
+            for button in buttons {
+                button.frame = NSRect(x: x, y: y, width: button.preferredWidth, height: CGFloat(SystemButton.height))
+                x += button.preferredWidth + 8
+            }
             y += CGFloat(SystemButton.height) + 12
         }
         if columnSections {

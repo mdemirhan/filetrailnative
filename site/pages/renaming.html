@@ -1,0 +1,52 @@
+<!--
+title: Renaming, converting and archives
+description: Rename one file or a whole shoot with a live preview, convert images without another app, and make and open archives in place.
+nav: 9
+navTitle: Rename & Convert
+-->
+<h2>Rename one item</h2>
+<p>Select it and press <kbd>F2</kbd>. The name is ready for typing, and the field grows to fit a long name. <kbd>Return</kbd> keeps the new name, <kbd>Esc</kbd> the old one.</p>
+<aside class="tip"><p><strong>Used to Finder?</strong> Settings → Files can make <kbd>Return</kbd> rename, separately for the file views and the preview views.</p></aside>
+
+<h2>Rename many at once</h2>
+<p>Select several items and press <kbd>F2</kbd>. The Rename sheet shows every old name beside its new one as you type, so you see the result before anything changes.</p>
+<shot name="batch-rename" alt="The Rename sheet numbering 21 photos as Road trip 1, Road trip 2 and so on, with every old name beside its new one" caption="Twenty-one photos numbered as Road trip 1 to 21, each new name shown before anything is renamed."></shot>
+<table class="wrap">
+  <thead><tr><th>Mode</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Replace Text</strong></td><td>Finds text in the names and replaces it, with regular expressions if you want them</td></tr>
+    <tr><td><strong>Add Text</strong></td><td>Adds text before or after each name</td></tr>
+    <tr><td><strong>Format</strong></td><td>Builds new names from a counter, your own text, or a date, such as the date a photo was taken</td></tr>
+    <tr><td><strong>Change Case</strong></td><td>Upper case, lower case, or capitals for each word</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Save what you use often</strong> as a preset, such as your way of naming a shoot.</li>
+  <li><strong>Choose what happens when a name is taken:</strong> add a number, skip those items, or stop.</li>
+  <li><strong>Undo</strong> (<kbd>⌘Z</kbd>) puts every name back in one step.</li>
+</ul>
+
+<h2>Convert images</h2>
+<p>Select pictures and choose File ▸ Convert Images…</p>
+<shot name="convert-images" alt="The Convert Images sheet for five selected photos, with its Format, Quality, Size and Metadata options" caption="Five photos to convert: format, quality, size, and what to keep of their metadata."></shot>
+<ul>
+  <li><strong>Formats:</strong> JPEG, HEIC, PNG, TIFF and AVIF.</li>
+  <li><strong>Size:</strong> keep the actual size, or scale down by the longest side, a percentage, or a width and height. Pictures are never made larger.</li>
+  <li><strong>Metadata:</strong> keep it, or strip it, with or without the GPS location.</li>
+  <li><strong>Your originals are never changed.</strong> The copies go beside them, numbered if a name is taken, or into a folder you choose. A transparent picture turned into JPEG gets a white background, and an animated one its first frame.</li>
+</ul>
+
+<h2>Compress and extract</h2>
+<table class="wrap">
+  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td>File ▸ <strong>Compress</strong></td><td>Makes a zip beside the selection, as Finder does: “Photos.zip” for one item, “Archive.zip” for several. Mac-only details are kept, so a Mac that opens it gets them back.</td></tr>
+    <tr><td>Double-click, or File ▸ <strong>Extract</strong></td><td>Takes an archive apart beside itself: zip, tar (with gzip, bzip2 or xz), 7z, RAR, xar, and single files compressed with gzip, bzip2 or xz. One item comes out as that item; several come out in a folder named after the archive.</td></tr>
+    <tr><td>File ▸ <strong>Extract To…</strong></td><td>Takes it apart in a folder you choose, by typing a few letters of its name. A folder that doesn't exist yet can be made on the way.</td></tr>
+  </tbody>
+</table>
+<p>Nothing is ever replaced: a name that's taken gets the next number. Names in Japanese, Chinese, Korean or Western European letters from a Windows zip come out as they were written, and what comes out of a downloaded archive is checked by macOS as the archive would be. Compressing, extracting and converting can all be stopped part way, and undone with <kbd>⌘Z</kbd>.</p>
+<aside class="note"><p><strong>Password-protected archives</strong> can't be opened in File Trail yet. It tells you so, and Archive Utility opens them.</p></aside>
+
+<h2>New files and templates</h2>
+<p>File ▸ New File makes an empty text file in the folder you're in, ready to name. Keep files you start from often, a letter or a note with your headings, in the Templates folder: right-click a file and choose <em>Save as Template</em>, and it's listed in New File from then on.</p>

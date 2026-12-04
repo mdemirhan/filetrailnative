@@ -1,0 +1,34 @@
+<!--
+title: Sizes and information
+description: Measure a folder and every folder inside it in one pass, see where the space went, and read everything a file can tell you in the Info panel.
+nav: 10
+navTitle: Sizes & Info
+-->
+<h2>Folder sizes</h2>
+<p>File Trail never measures folders behind your back, so large folders open at once. When you want to know, ask: File ▸ Calculate Size, or <em>Calculate size</em> in the status bar, measures the folder and every folder inside it in a single pass.</p>
+<shot name="folder-sizes" alt="A project folder in List view sorted by size, each row with a bar for its share of the size, and the Info panel open on the right" caption="Sorted by Size, each row draws a bar for its share, so the heavy folders stand out."></shot>
+<ul>
+  <li><strong>Sort by Size</strong> in List view, and each row draws a bar for its share.</li>
+  <li><strong>Measured sizes are kept</strong> and shown in every window. A refresh button beside a size measures it again, the old size staying until the new one is ready.</li>
+  <li><strong>With the Info panel open</strong>, a folder you select inside your home folder is measured by itself. Settings can turn that off.</li>
+  <li><strong>Honest numbers.</strong> A folder you can't read counts as empty, as in Finder, and one that changes while it's measured is left out rather than guessed. A folder changed by another app waits for you to measure it again.</li>
+  <li><strong>Free space:</strong> the status bar shows what's left on a disk at its top folder, or in every folder if you turn that on in Settings.</li>
+</ul>
+<aside class="tip"><p><strong>Watch what's running.</strong> A ring at the end of the toolbar's title fills while files are copied, moved, deleted or measured. Click it to see every task, and stop any of them.</p></aside>
+
+<h2>The Info panel</h2>
+<p><kbd>⌘I</kbd> shows the Info panel beside the files, or in a window of its own that follows the window in front. Its sections fold away, and stay folded.</p>
+<shot name="dark-mode" alt="Photos in Preview Rows in Dark Mode with the Info panel open, showing the selected photo's camera, lens, exposure, focal length and date taken" caption="A photo's camera, lens, exposure and date taken, in Dark Mode."></shot>
+<table class="wrap">
+  <thead><tr><th>For</th><th>It shows</th></tr></thead>
+  <tbody>
+    <tr><td>Every item</td><td>Kind, the exact size in bytes and on disk, where it is (with a button that copies the path), tags, dates, permissions, and the site it was downloaded from</td></tr>
+    <tr><td>Photos</td><td>Dimensions, color profile, camera, lens, focal length and its 35 mm equivalent, exposure, metering, white balance, flash, place, and stars, labels and keywords from Lightroom and others. <em>All Metadata…</em> lists every EXIF, TIFF, GPS and IPTC field, with a filter</td></tr>
+    <tr><td>Other files</td><td>A movie's length, a PDF's pages, an app's version and who signed it, a disk image's format and size without mounting it, and where an alias or link points</td></tr>
+    <tr><td>Several items</td><td>A summary, one line per section</td></tr>
+  </tbody>
+</table>
+<p>Every value fits on one line and shows in full under the pointer. Right-click any of them and choose Copy to copy it whole, an exact byte count or a full download address.</p>
+
+<h2>Permissions, locked and hidden</h2>
+<p>Click <em>Edit…</em> beside Sharing &amp; Permissions in the Info panel to change who can read and write, the numeric mode, and whether items are Locked or Hidden, for one item or many at once. Changes apply as you make them, and <kbd>⌘Z</kbd> undoes them in one step.</p>

@@ -5,6 +5,23 @@ import Foundation
 public enum HelpSite {
     public static let address = "https://mdemirhan.github.io/filetrailnative/"
     public static let url = URL(string: address)!
+
+    /// The guide's page for each of Help's topics, which the topic's Open in the Guide opens. `site/app-links.json`
+    /// lists the same pages, so the site's build fails if one of them goes, and a test checks that the two agree.
+    public static let topicPages: [HelpTopicID: String] = [
+        .navigation: "getting-started.html",
+        .files: "copy-and-move.html",
+        .search: "finding-files.html#search",
+        .views: "views.html",
+        .shortcuts: "keys.html",
+    ]
+
+    /// The guide's page for a topic.
+    public static func url(for topic: HelpTopicID) -> URL {
+        URL(string: address + (topicPages[topic] ?? ""))!
+    }
+
+    public static let openTopicTitle = "Open in the Guide"
 }
 
 /// The window File Trail shows once, at its first launch: a few things to try, and the way to the guide.

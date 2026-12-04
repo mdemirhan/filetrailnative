@@ -38,6 +38,13 @@ The elements of the site's own keep pages short (`build.ts` says how each is wri
 - `<beforeafter>`: two screenshots, one over the other, and a divider dragged across them: an option off and on.
 - `<clip>`: screenshots played in turn with a caption each, like a short movie, paused by a button or a step chosen; still where the reader asked for less motion.
 
+## The rest of the site
+
+- **All Features** (`features.html`) is `docs/features.md`, made into a page by the build: one text, edited in `docs/`, read on GitHub and on the site.
+- **Search** in the header looks through every page's sections, from `search.json`, which the build writes; nothing typed leaves the page.
+- **`app-links.json`** lists the pages the app's Help topics open (`HelpSite.topicPages`): the build fails if one is gone, and `HelpSiteTests` fails if the app links to another.
+- Each guide page has the list of guides beside it, with its own sections under its name.
+
 ## Publishing
 
 ```bash

@@ -98,6 +98,7 @@ public final class PageWindows {
             onCustomize: { [weak self] in
                 self?.openSettingsOnShortcuts()
             }, model: model)
+        controller.helpView.onOpenGuide = { [weak self] topic in self?.openURL(HelpSite.url(for: topic)) }
         controller.onClose = { [weak self] in self?.help = nil }
         help = controller
         controller.ordersWindow = presentsWindows

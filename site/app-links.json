@@ -1,0 +1,10 @@
+{
+  "about": "The pages of the guide the app links to (HelpSite.topicPages in Sources/FTFoundation/Help/HelpSite.swift). site/build.ts fails if one is gone; HelpSiteTests checks the app links these and no others.",
+  "topics": {
+    "navigation": "getting-started.html",
+    "files": "copy-and-move.html",
+    "search": "finding-files.html#search",
+    "views": "views.html",
+    "shortcuts": "keys.html"
+  }
+}

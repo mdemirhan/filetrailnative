@@ -18,6 +18,34 @@ import Testing
         #expect(pages.helpWindow == nil)
     }
 
+    // Each Help topic has Open in the Guide, which opens that topic's page of the guide; the shortcuts page has it
+    // beside Customize…
+    @Test func eachHelpTopicOpensItsPageOfTheGuide() throws {
+        let (pages, _) = PageWindowsTests.make()
+        var opened: [URL] = []
+        pages.openURL = { opened.append($0) }
+        pages.openHelp(topic: .search)
+        let help = try #require(pages.helpWindow)
+        help.helpView.layoutSubtreeIfNeeded()
+        func guideButton() -> SystemButton? {
+            func find(_ view: NSView) -> SystemButton? {
+                if let button = view as? SystemButton, button.accessibilityIdentifier() == "help.guide" {
+                    return button
+                }
+                return view.subviews.lazy.compactMap(find).first
+            }
+            return find(help.helpView)
+        }
+        #expect(guideButton()?.title == "Open in the Guide")
+        guideButton()?.perform()
+        #expect(opened == [HelpSite.url(for: .search)])
+        pages.openHelp(topic: .shortcuts)
+        help.helpView.layoutSubtreeIfNeeded()
+        guideButton()?.perform()
+        #expect(opened.last == HelpSite.url(for: .shortcuts))
+        help.close()
+    }
+
     // 500 wide and not resizable, Esc closes it, and Return is Open the Guide; four things to try, each with the keys
     // its commands have
     @Test func showsFourThingsToTryWithTheirKeys() throws {
