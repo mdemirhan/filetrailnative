@@ -186,6 +186,42 @@ struct WindowFolderSizesTests {
         #expect(sizes.readySize("/a") == 7)
     }
 
+    // A folder measured already joins that measurement: Calculate or the refresh button clicked again in its first
+    // moment, or a recalculation, asks the jobs nothing more and starts no walk again; its answer ends them all.
+    @Test func calculatingAFolderBeingMeasuredJoinsIt() {
+        sizes.calculate("/a")
+        #expect(sizes.isAskedFor("/a"))
+        sizes.calculate("/a")
+        sizes.recalculate("/a")
+        sizes.calculate(["/a"], recalculate: true)
+        #expect(jobs.starts.count == 1)
+        #expect(sizes.cachedEntry("/a") == .calculating(jobID: "job-1"))
+        jobs.finish("job-1", "/a", size: 7)
+        timers.advance(0.2)
+        #expect(sizes.readySize("/a") == 7)
+        // Ended, it is measured anew.
+        jobs.nextStart = FolderSizeStartResponse(jobId: "job-2", status: .running)
+        sizes.recalculate("/a")
+        #expect(jobs.starts.count == 2 && jobs.starts.last?.recalculate == true)
+        #expect(sizes.cachedEntry("/a") == .calculating(jobID: "job-2"))
+    }
+
+    // A folder the app measures by itself, asked for while it is measured, is told to the jobs once, which join the
+    // two: it is asked for from then on, and asked for again, nothing more goes.
+    @Test func askingForAFolderMeasuredByItselfTellsTheJobsOnce() {
+        sizes.calculate("/a", automatic: true)
+        #expect(!sizes.isAskedFor("/a"))
+        sizes.calculate("/a", automatic: true)
+        #expect(jobs.starts.count == 1)
+        sizes.recalculate("/a")
+        #expect(jobs.starts.count == 2)
+        let joined = jobs.starts[1]
+        #expect(!joined.automatic && !joined.recalculate)
+        #expect(sizes.isAskedFor("/a") && sizes.cachedEntry("/a") == .calculating(jobID: "job-1"))
+        sizes.calculate("/a")
+        #expect(jobs.starts.count == 2)
+    }
+
     // A message that the measurement ended is looked at at once, and one that came early when the
     // wait begins.
     @Test func aSettledMeasurementIsLookedAtAtOnce() {

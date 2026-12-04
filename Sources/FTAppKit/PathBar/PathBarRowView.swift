@@ -192,10 +192,12 @@ final class PathBarRowView: NSView {
     private var settled: (sizeOf: Int, slot: StatusSizeSlot)?
 
     /// What the size's place shows now. While the same folder or selection is measured, what stood there stays and
-    /// only the control after it changes, so the line doesn't move (the owner, 2026-12-03): for the measurement's
-    /// first `InfoMetrics.calculatingDelay` nothing changes at all, so a quick one shows only its new size; after it
-    /// the size it had, or Calculate size as plain text where it had none, with the turning stop ring in place of the
-    /// refresh button. Other items, which showed nothing before, show nothing for that first moment either.
+    /// only the control after it changes, so the line doesn't move (the owner, 2026-12-03). For the measurement's
+    /// first `InfoMetrics.calculatingDelay` the size or Calculate size shows as it was, with its refresh button or
+    /// link, so a quick one shows only its new size; clicked again then, it joins the measurement under way and starts
+    /// nothing (`WindowFolderSizes.calculate`). After that moment, the size it had, or Calculate size as plain text
+    /// where it had none, with the turning stop ring in place of its control. Other items, which showed nothing before,
+    /// show nothing for that first moment, then Calculate size as plain text with the stop ring.
     private var shownSize: ShownSize? {
         guard let size = statusLine.size else { return nil }
         guard case .calculating = size else { return Self.shown(size) }

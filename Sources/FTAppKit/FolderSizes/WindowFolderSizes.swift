@@ -471,6 +471,22 @@ final class WindowFolderSizes {
     }
 
     private func calculate(key path: DiskPath, recalculate: Bool = false, automatic: Bool = false) {
+        // A folder this window measures already, running or waiting its turn among the jobs, joins that measurement,
+        // whose answer is as fresh: Calculate or the refresh button clicked again before the stop ring takes its
+        // place, or a recalculation, asks nothing more and starts no walk again. Asked for where the app measured it
+        // by itself, the jobs are told, and join the two.
+        if let jobID = pollJobs[path] {
+            guard !automatic, askedJobs[path] == nil else { return }
+            let joined = backend.start(
+                FolderSizeStartRequest(path: path.string, recalculate: false, automatic: false), owner: owner)
+            guard joined.jobId != jobID else {
+                askedJobs[path] = jobID
+                return
+            }
+            // The measurement had ended, not yet looked at: what the jobs answered is taken as any start's answer.
+            stopPolling(path)
+            return started(path, joined, asked: true)
+        }
         // Asked for before the app measured it by itself, it stays asked for: the jobs join the two.
         let asked = !automatic || askedJobs[path] != nil
         // Asked for by itself, it no longer waits for its turn in a run.
@@ -481,6 +497,11 @@ final class WindowFolderSizes {
         let response = backend.start(
             FolderSizeStartRequest(path: path.string, recalculate: recalculate, automatic: automatic),
             owner: owner)
+        started(path, response, asked: asked)
+    }
+
+    /// What the jobs answered to a start: a size they knew, or a measurement to look at until it ends.
+    private func started(_ path: DiskPath, _ response: FolderSizeStartResponse, asked: Bool) {
         if response.status == .ready {
             let status = backend.getStatus(jobId: response.jobId)
             if status.status == .ready, let size = status.sizeBytes {
