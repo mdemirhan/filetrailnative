@@ -417,6 +417,42 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // The same, its new facts read already by another pane on the folder (the facts are kept for the app): the
+        // pane takes them as they are known, its place the new shape, without reading the file again.
+        @Test func aPictureChangedWhoseFactsAnotherPaneReadTakesThem() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe, previews) = try await openPictures(harness, ["a.png", "b.png"], width: 600, height: 200)
+            defer { PreviewsViewController.readFactsForTests = nil }
+            func aspect() -> Double {
+                let places = previews.places
+                guard let place = places.place(ofItem: 0), let row = places.row(ofItem: 0) else { return 0 }
+                return place.width / places.rows[row].pictureHeight
+            }
+            #expect(await waitUntil { abs(aspect() - 3) < 0.05 })
+            let file = URL(fileURLWithPath: try path(tab, "a.png"))
+            try writePicture(file, width: 200, height: 600, red: 0.8)
+            // As the folder read gives it now, and its facts as another pane read them.
+            var entry = try #require(tab.content.entries.first { $0.name == "a.png" })
+            var info = stat()
+            #expect(lstat(file.path, &info) == 0)
+            entry.modifiedMs = Int64(info.st_mtimespec.tv_sec) * 1000 + Int64(info.st_mtimespec.tv_nsec) / 1_000_000
+            entry.sizeBytes = Int64(info.st_size)
+            PreviewFactsCache.shared.keep(
+                .facts(PreviewFacts(width: 200, height: 600)), of: DiskPath(file.path),
+                stamp: PreviewFactsCache.Stamp(entry))
+            // Read here, it would come out the old shape.
+            PreviewsViewController.readFactsForTests = { _ in .facts(PreviewFacts(width: 600, height: 200)) }
+            tab.services.directoryService.cache.clear()
+            harness.windows.folderChanged(
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [file.path]))
+            #expect(
+                await waitUntil {
+                    probe.layout()
+                    return abs(aspect() - 1.0 / 3) < 0.05
+                })
+            await harness.close()
+        }
+
         // A shape learned from a preview, of a file whose header says none, gives way to that of a new preview of
         // another shape, as a document edited has; one read from a picture's header stands whatever a preview shows.
         // Its row shows already, so it changes that row alone: wider, drawn whole in its square; narrower, its width.

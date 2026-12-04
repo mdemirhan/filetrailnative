@@ -1503,16 +1503,27 @@ final class PreviewsViewController: IconViewController {
         let listed = indexByPath
         let cache = PreviewFactsCache.shared
         var wanted: [PreviewFactsReading.Wanted] = []
+        var known: [DiskPath] = []
         for key in paths {
             guard let index = listed[key], entries.indices.contains(index) else { continue }
             let entry = entries[index]
             guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil else { continue }
             let read = factsWanted(entry, key: key)
-            guard case .unknown = cache.known(key, read.stamp) else { continue }
-            // Changed in place (turned, cropped): its new shape is laid out with the rows after it.
-            freshKeys.insert(key)
-            wanted.append(read)
+            switch cache.known(key, read.stamp) {
+            case .unknown:
+                // Changed in place (turned, cropped): its new shape is laid out with the rows after it.
+                freshKeys.insert(key)
+                wanted.append(read)
+            case .read:
+                // Read as it is now already, by another pane on the folder: taken as if read here.
+                known.append(key)
+            case .inCloudOnly:
+                // Its facts for now are taken, and it is read again.
+                known.append(key)
+                wanted.append(read)
+            }
         }
+        if !known.isEmpty { factsRead(known) }
         factsReading.add(wanted)
     }
 
