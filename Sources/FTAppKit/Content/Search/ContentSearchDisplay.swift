@@ -16,6 +16,11 @@ struct ContentSearchDisplay {
     /// What was found beside the results (`SearchUpdate.companions`): their pictures' sidecars, and the pictures those
     /// are shared with, to fold, carry and copy sidecars by.
     var companions: [SearchResultItem] = []
+    /// Everything the walk found, `results` among them: a result the committed text narrowed away is still beside the
+    /// others in its folder, and a sidecar it shares with one shown is not that one's alone.
+    var found: [SearchResultItem] = []
+    /// The folders whose sidecars are paired (`ResultsSidecarFolders`); the results elsewhere carry none.
+    var sidecarFolders = ResultsSidecarFolders()
     /// Whether the disk searched tells names apart by case, which the sidecars are paired by.
     var caseSensitive = false
     var sortBy: SearchResultsSortByPreference

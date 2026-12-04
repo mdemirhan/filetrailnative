@@ -116,6 +116,27 @@ public struct SidecarIndex: Equatable, Sendable {
         }
     }
 
+    /// The key of a sidecar's name without its extension (`IMG_0138` of `IMG_0138.xmp`, `IMG_0138.ARW` of
+    /// `IMG_0138.ARW.xmp`), which the pictures it belongs to are found by; nil for a name without a sidecar's extension.
+    public static func baseKey(ofSidecar name: String, caseSensitive: Bool) -> String? {
+        guard let ext = sidecarExtension(of: name), let base = String(name.utf8.dropLast(ext.utf8.count + 1)),
+            !base.isEmpty
+        else { return nil }
+        return key(base, caseSensitive: caseSensitive)
+    }
+
+    /// The keys of the sidecars (`baseKey(ofSidecar:)`) whose pictures a file named `name` coming into their folder can
+    /// change: one named after its whole name, one named after its name without the extension, and, for a sidecar,
+    /// itself. A sidecar of any other name belongs to the same pictures as before.
+    public static func baseKeys(touchedBy name: String, caseSensitive: Bool) -> Set<String> {
+        var keys: Set<String> = [key(name, caseSensitive: caseSensitive)]
+        if let ext = lastExtension(of: name), let stem = String(name.utf8.dropLast(ext.utf8.count + 1)), !stem.isEmpty {
+            keys.insert(key(stem, caseSensitive: caseSensitive))
+        }
+        if let own = baseKey(ofSidecar: name, caseSensitive: caseSensitive) { keys.insert(own) }
+        return keys
+    }
+
     /// The sidecar's extension of `name`, lowercased; nil for a name without one. Every sidecar's extension has three
     /// letters, so most names are told apart by their length alone.
     static func sidecarExtension(of name: String) -> String? {

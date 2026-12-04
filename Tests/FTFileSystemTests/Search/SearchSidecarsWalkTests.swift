@@ -12,10 +12,11 @@ struct SearchSidecarsWalkTests {
     /// A search to its end, with what it found beside its results (`companions`).
     private func run(
         _ runtime: WalkSearchRuntime, _ top: String, query: String = "", conditions: [SearchCondition] = []
-    ) throws -> (items: Set<String>, sidecars: Set<String>) {
+    ) throws -> (items: Set<String>, sidecars: Set<String>, folders: Set<String>) {
         let started = runtime.startSearch(SearchRequest(rootPath: top, query: query, conditions: conditions))
         var items: [SearchResultItem] = []
         var sidecars: [SearchResultItem] = []
+        var folders: [String] = []
         var cursor = 0
         var companionCursor = 0
         let deadline = Date().addingTimeInterval(60)
@@ -23,6 +24,7 @@ struct SearchSidecarsWalkTests {
             let update = try runtime.getUpdate(jobId: started.jobId, cursor: cursor, companionCursor: companionCursor)
             items += update.items
             sidecars += update.companions
+            folders += update.foldersListedWhole
             cursor = update.nextCursor
             companionCursor = update.nextCompanionCursor
             if update.done {
@@ -35,7 +37,10 @@ struct SearchSidecarsWalkTests {
                     #expect(!found.contains(sidecar.path))
                 }
                 let rel = { (item: SearchResultItem) in String(item.path.dropFirst(top.count + 1)) }
-                return (Set(items.map(rel)), Set(sidecars.map(rel)))
+                // Each folder once.
+                #expect(Set(folders).count == folders.count)
+                let relFolder = { (folder: String) in folder == top ? "." : String(folder.dropFirst(top.count + 1)) }
+                return (Set(items.map(rel)), Set(sidecars.map(rel)), Set(folders.map(relFolder)))
             }
             Thread.sleep(forTimeInterval: 0.002)
         }
@@ -46,10 +51,11 @@ struct SearchSidecarsWalkTests {
     /// picture isn't there.
     private func makeShoot(_ top: String) throws {
         try makeSearchFolder(top + "/day2")
+        try makeSearchFolder(top + "/docs")
         for name in [
             "IMG_0001.CR2", "IMG_0001.xmp", "IMG_0002.CR2", "IMG_0002.CR2.xmp", "IMG_0002.JPG", "IMG_0003.jpg",
             "IMG_0003.AAE", "orphan.xmp", "notes.txt", "day2/DSC_0100.NEF", "day2/DSC_0100.xmp", "day2/DSC_0100.pp3",
-            "day2/clip.MP4", "day2/clip.SRT",
+            "day2/clip.MP4", "day2/clip.SRT", "docs/notes2.txt",
         ] {
             try makeSearchFile(top + "/" + name, "x")
         }
@@ -69,6 +75,7 @@ struct SearchSidecarsWalkTests {
             }
             let started = runtime.startSearch(SearchRequest(rootPath: top, query: "", conditions: [.kind(["image"])]))
             var companions: [SearchResultItem] = []
+            var folders: [String] = []
             var cursor = 0
             var companionCursor = 0
             var last: SearchUpdate?
@@ -77,6 +84,7 @@ struct SearchSidecarsWalkTests {
                 let update = try runtime.getUpdate(
                     jobId: started.jobId, cursor: cursor, companionCursor: companionCursor)
                 companions += update.companions
+                folders += update.foldersListedWhole
                 cursor = update.nextCursor
                 companionCursor = update.nextCompanionCursor
                 last = update
@@ -85,6 +93,7 @@ struct SearchSidecarsWalkTests {
             }
             #expect(last?.done == true && last?.truncated == true)
             #expect(companions.isEmpty, "\(companions.map(\.name))")
+            #expect(folders.isEmpty, "\(folders)")
         }
     }
 
@@ -96,8 +105,10 @@ struct SearchSidecarsWalkTests {
         try withTemporaryDirectory { folder in
             let top = folder.path
             try makeShoot(top)
-            let (items, sidecars) = try run(runtime, top, conditions: [.kind(["image"])])
+            let (items, sidecars, folders) = try run(runtime, top, conditions: [.kind(["image"])])
             #expect(items == ["IMG_0001.CR2", "IMG_0002.CR2", "IMG_0002.JPG", "IMG_0003.jpg", "day2/DSC_0100.NEF"])
+            // Both folders were listed to their end, each holding a result and a sidecar.
+            #expect(folders == [".", "day2"])
             #expect(
                 sidecars == [
                     "IMG_0001.xmp", "IMG_0002.CR2.xmp", "IMG_0003.AAE", "day2/DSC_0100.xmp", "day2/DSC_0100.pp3",
@@ -124,6 +135,9 @@ struct SearchSidecarsWalkTests {
             let xmp = try run(runtime, top, conditions: [.fileExtension(["xmp"])])
             #expect(xmp.items == ["IMG_0001.xmp", "IMG_0002.CR2.xmp", "orphan.xmp", "day2/DSC_0100.xmp"])
             #expect(xmp.sidecars.isEmpty)
+            // A folder of results and no sidecar isn't one whose sidecars are paired.
+            let notes = try run(runtime, top, query: "notes")
+            #expect(notes.items == ["notes.txt", "docs/notes2.txt"] && notes.folders == ["."])
         }
     }
 
@@ -144,7 +158,7 @@ struct SearchSidecarsWalkTests {
                     if !sub.isMultiple(of: 2) { try makeSearchFile(base + ".xmp") }
                 }
             }
-            let (items, sidecars) = try run(runtime, top, conditions: [.fileExtension(["arw"])])
+            let (items, sidecars, _) = try run(runtime, top, conditions: [.fileExtension(["arw"])])
             #expect(items.count == 720 && sidecars.count == 720)
             #expect(sidecars == Set(items.map { $0.replacingOccurrences(of: ".ARW", with: ".xmp") }))
         }
@@ -162,7 +176,7 @@ struct SearchSidecarsWalkTests {
             ] {
                 try makeSearchFile(top + "/" + name, "x")
             }
-            let (items, companions) = try run(runtime, top, conditions: [.fileExtension(["jpg"])])
+            let (items, companions, _) = try run(runtime, top, conditions: [.fileExtension(["jpg"])])
             #expect(items == ["IMG_0005.JPG", "IMG_0006.JPG"])
             #expect(companions == ["IMG_0005.xmp", "IMG_0005.ARW", "IMG_0006.JPG.xmp"])
         }

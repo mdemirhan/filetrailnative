@@ -20,10 +20,15 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         /// Items the conditions read beyond their folder's entry.
         private let read = OSAllocatedUnfairLock(initialState: 0)
         private var items: [SearchResultItem] = []
-        /// What was found beside the results as each folder was listed, nothing more read (`folderDone`): the sidecars
-        /// of the pictures matched, which the search didn't match itself, and the other pictures a sidecar of theirs is
-        /// shared with.
-        private var companionItems: [SearchResultItem] = []
+        /// Each folder listed whole that holds a result and a sidecar, in the order they were, with what was found
+        /// beside its results, nothing more read (`folderDone`): the sidecars of the pictures matched, which the search
+        /// didn't match itself, and the other pictures a sidecar of theirs is shared with.
+        private var settled: [SettledFolder] = []
+
+        struct SettledFolder {
+            var folder: String
+            var companions: [SearchResultItem]
+        }
         private(set) var truncated = false
         private(set) var tooSlow = false
         fileprivate var handle: OpaquePointer?
@@ -94,12 +99,14 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             }
         }
 
-        var companionCount: Int { lock.withLock { companionItems.count } }
+        var settledCount: Int { lock.withLock { settled.count } }
 
-        func companions(from cursor: Int) -> (items: [SearchResultItem], next: Int) {
+        /// The folders settled since `cursor`, and what was found beside their results.
+        func settled(from cursor: Int) -> (folders: [String], companions: [SearchResultItem], next: Int) {
             lock.withLock {
-                let start = max(0, min(cursor, companionItems.count))
-                return (Array(companionItems[start...]), companionItems.count)
+                let start = max(0, min(cursor, settled.count))
+                let since = settled[start...]
+                return (since.map(\.folder), since.flatMap(\.companions), settled.count)
             }
         }
 
@@ -137,10 +144,12 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             }
         }
 
-        /// A thread has listed `folder`: what it noted is paired as the folder's listing pairs it (`SidecarIndex`), and
-        /// kept beside the results: each sidecar of a picture it kept that the search didn't keep itself, and each other
-        /// picture such a sidecar, or one the search kept, is shared with. A folder not listed whole (the results at
-        /// their limit) keeps nothing: a sidecar shared with a picture not listed yet would seem one picture's alone.
+        /// A thread has listed `folder`: what it noted is paired as the folder's listing pairs it (`SearchCompanions`),
+        /// and kept beside the results: each sidecar of a picture it kept that the search didn't keep itself, and each
+        /// other picture such a sidecar is shared with. The folder is kept as one listed whole where it holds a result
+        /// and a sidecar: only there do the results know every picture their sidecars are shared with. A folder not
+        /// listed whole (the walk stopped, the results at their limit) keeps nothing: a sidecar shared with a picture
+        /// not listed yet would seem one picture's alone.
         func folderDone(worker: Int, folder: String, whole: Bool = true) {
             let noted = notes[worker % notes.count]
             defer {
@@ -149,28 +158,16 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 noted.kept.removeAll(keepingCapacity: true)
             }
             guard whole, !noted.sidecars.isEmpty, !noted.kept.isEmpty else { return }
-            let keptNames = Set(noted.kept.map(\.name))
-            // The folder's items as far as sidecars go: those kept first, then the rest of its sidecars and pictures.
-            let others = (noted.sidecars + noted.pictures).filter { !keptNames.contains($0) }
-            let names = noted.kept.map(\.name) + others
-            let folders = noted.kept.map(\.isFolder) + others.map { _ in false }
-            let index = SidecarIndex(names: names, isFolder: folders, caseSensitive: caseSensitive ?? false)
-            let keptCount = noted.kept.count
-            var found = Set<Int>()
-            for (sidecar, pictures) in index.picturesOf where pictures.contains(where: { $0 < keptCount }) {
-                // A sidecar of a picture kept: itself, unless kept, and the pictures it is shared with.
-                if sidecar >= keptCount { found.insert(sidecar) }
-                for picture in pictures where picture >= keptCount { found.insert(picture) }
-            }
-            guard !found.isEmpty else { return }
+            let names = SearchCompanions.beside(
+                found: noted.kept, sidecars: noted.sidecars, pictures: noted.pictures,
+                caseSensitive: caseSensitive ?? false)
             let prefix = folder.hasSuffix("/") ? folder : folder + "/"
-            let items = found.sorted().map { position in
-                let name = others[position - keptCount]
-                return SearchResults.item(
+            let items = names.map { name in
+                SearchResults.item(
                     rootPath: rootPath, path: prefix + name, name: name, parentPath: folder, isFolder: false,
                     isHidden: name.hasPrefix("."))
             }
-            lock.withLock { companionItems.append(contentsOf: items) }
+            lock.withLock { settled.append(SettledFolder(folder: folder, companions: items)) }
         }
 
         /// Whether an item the walk passed is what the search looks for, from a worker thread (`FT_SEARCH_…`). Its
@@ -295,7 +292,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         var error: String?
         var itemCount: Int
         var unreadableFolders: Bool
-        var companionCount = 0
+        var settledCount = 0
     }
 
     /// Worker threads per walk; 0 for the walk's own default.
@@ -425,7 +422,8 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         }
     }
 
-    /// What the job found since `cursor`, and the sidecars of its pictures since `companionCursor`.
+    /// What the job found since `cursor`, and the folders it listed whole with the sidecars of its pictures since
+    /// `companionCursor`.
     public func getUpdate(jobId: String, cursor: Int, companionCursor: Int = 0) throws -> SearchUpdate {
         try lock.withLock {
             guard let job = jobs[jobId] else {
@@ -434,17 +432,18 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                     jobId: jobId, status: finished.status, items: [],
                     nextCursor: max(0, min(cursor, finished.itemCount)), done: true, truncated: finished.truncated,
                     error: finished.error, unreadableFolders: finished.unreadableFolders,
-                    nextCompanionCursor: max(0, min(companionCursor, finished.companionCount)))
+                    nextCompanionCursor: max(0, min(companionCursor, finished.settledCount)))
             }
-            // The sidecars first: one found after its picture was read here would otherwise wait for the next look.
-            let (companions, nextCompanion) = job.walk.companions(from: companionCursor)
+            // The folders settled first: their results are all among the items read after, and a sidecar found after
+            // its picture was read here would otherwise wait for the next look.
+            let (folders, companions, nextCompanion) = job.walk.settled(from: companionCursor)
             let (items, next) = job.walk.items(from: cursor)
             let truncated = job.status == .truncated
             let update = SearchUpdate(
                 jobId: jobId, status: job.status, items: items, nextCursor: next, done: job.done,
                 truncated: truncated, error: job.error, unreadableFolders: job.unreadableFolders,
-                itemsRead: job.walk.itemsRead, companions: companions, nextCompanionCursor: nextCompanion,
-                caseSensitive: job.walk.caseSensitive)
+                itemsRead: job.walk.itemsRead, companions: companions, foldersListedWhole: folders,
+                nextCompanionCursor: nextCompanion, caseSensitive: job.walk.caseSensitive)
             if job.done {
                 // The final response carries every remaining item, so the job is let go, its end remembered so later
                 // polls answer the same.
@@ -453,7 +452,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                     jobId,
                     FinishedJob(
                         status: job.status, truncated: truncated, error: job.error, itemCount: next,
-                        unreadableFolders: job.unreadableFolders, companionCount: nextCompanion))
+                        unreadableFolders: job.unreadableFolders, settledCount: nextCompanion))
             }
             return update
         }
@@ -474,7 +473,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 FinishedJob(
                     status: job.status, truncated: job.status == .truncated, error: job.error,
                     itemCount: job.walk.count, unreadableFolders: job.unreadableFolders,
-                    companionCount: job.walk.companionCount))
+                    settledCount: job.walk.settledCount))
             return running ? job.walk : nil
         }
         walk?.cancel()

@@ -5,6 +5,7 @@ import FTFoundation
 import FTOperations
 import Foundation
 import Testing
+import os
 
 @testable import FTAppKit
 
@@ -187,34 +188,69 @@ import Testing
         #expect(session.mayBeMissingItems)
     }
 
-    // A picture renamed alone from the results, the sidecar it shared copied for it: the copy is its companion, which
-    // it folds and carries; a file of another kind, or in a folder of no result, is none.
-    @Test func aSidecarCopiedBesideARenamedResultIsItsCompanion() {
+    // A picture renamed alone from the results, the sidecar it shared copied for it, in a folder the walk listed to
+    // its end: the names it put there may be another picture's, so the sidecars they could belong to are paired again
+    // only once the folder is listed again, which brings what lies beside the results there now. A folder the walk
+    // didn't list to its end is never paired.
+    @Test func aWriteIntoAFolderListedWholeListsItAgain() async {
+        engine.foldersListedWhole = ["/demo"]
         let session = searched(["no.jpg", "nobody.md"])
+        let listed = OSAllocatedUnfairLock(initialState: [String]())
+        session.listFolder = { folder in
+            listed.withLock { $0.append(folder) }
+            return ["trip.jpg", "trip.xmp", "trip.ARW", "nobody.md"].map { DirectoryRecord(name: $0, type: .file) }
+        }
+        let demo = DiskPath("/demo")
+        #expect(session.sidecarFolders.contains(demo))
+        #expect(session.sidecarFolders.unpairedKeys(in: demo, caseSensitive: false) == nil)
         let started = Date(timeIntervalSince1970: 0)
         let items = [
             WriteOperationItem(sourcePath: "/demo/no.jpg", destinationPath: "/demo/trip.jpg", status: .completed),
             WriteOperationItem(
                 sourcePath: "/demo/no.xmp", destinationPath: "/demo/trip.xmp", status: .completed, mode: .copy),
         ]
-        session.applyWrite(
-            SearchAfterWrite(
-                WriteOperationResult(
-                    operationId: "op", action: .rename, status: .completed, targetPath: nil, startedAt: started,
-                    finishedAt: started,
-                    summary: CopyPasteOperationSummary(
-                        topLevelItemCount: 2, totalItemCount: 2, completedItemCount: 2, failedItemCount: 0,
-                        skippedItemCount: 0, cancelledItemCount: 0, completedByteCount: 0, totalBytes: nil),
-                    items: items, error: nil),
-                homePath: "/Users/demo"))
+        let rename = SearchAfterWrite(
+            WriteOperationResult(
+                operationId: "op", action: .rename, status: .completed, targetPath: nil, startedAt: started,
+                finishedAt: started,
+                summary: CopyPasteOperationSummary(
+                    topLevelItemCount: 2, totalItemCount: 2, completedItemCount: 2, failedItemCount: 0,
+                    skippedItemCount: 0, cancelledItemCount: 0, completedByteCount: 0, totalBytes: nil),
+                items: items, error: nil),
+            homePath: "/Users/demo")
+        #expect(rename.putsInto([demo]))
+        session.applyWrite(rename)
         #expect(names(session) == ["nobody.md", "trip.jpg"])
-        #expect(session.resultCompanions.map(\.path) == ["/demo/trip.xmp"])
-        #expect(session.resultCompanions.first?.relativeParentPath == ".")
+        #expect(session.sidecarFolders.unpairedKeys(in: demo, caseSensitive: false)?.contains("trip") == true)
         #expect(host.changes.last?.contains(.results) == true)
-        let none = SearchSession.companionsArrived(
-            ["/demo/trip.txt", "/elsewhere/a.xmp", "/demo/trip.xmp"], results: session.results,
-            known: ["/demo/trip.xmp"])
-        #expect(none.isEmpty)
+        #expect(
+            await waitUntil { session.sidecarFolders.unpairedKeys(in: demo, caseSensitive: false) == nil },
+            "listed: \(listed.withLock { $0 })")
+        #expect(listed.withLock { $0 } == ["/demo"])
+        #expect(session.resultCompanions.map(\.path).sorted() == ["/demo/trip.ARW", "/demo/trip.xmp"])
+        #expect(session.resultCompanions.allSatisfy { $0.relativeParentPath == "." })
+
+        // A new search forgets the folders until its own walk lists them.
+        engine.foldersListedWhole = []
+        session.rerun()
+        #expect(session.sidecarFolders.isEmpty && session.resultCompanions.isEmpty)
+    }
+
+    // A narrowed search that keeps the results still matching while it runs keeps nothing of what the last walk
+    // found beside them: the results kept pair no sidecars until the new walk has listed their folders to their end.
+    @Test func aNarrowedSearchPairsOnlyWhatItsOwnWalkListed() {
+        engine.foldersListedWhole = ["/demo"]
+        engine.finds = { _ in (["no.jpg", "nobody.md"], false, true) }
+        let session = SearchSession(preferences: .defaults(), includeHidden: false, engine: engine, timers: timers)
+        session.host = host
+        session.submit("no")
+        #expect(session.sidecarFolders.contains(DiskPath("/demo")))
+        engine.foldersListedWhole = []
+        engine.finds = { _ in ([], true, false) }
+        session.submit("nobody")
+        #expect(engine.starts.count == 2)
+        #expect(names(session) == ["nobody.md"])
+        #expect(session.sidecarFolders.isEmpty && session.resultCompanions.isEmpty)
     }
 
     // With no search, a write does nothing.

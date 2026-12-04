@@ -420,6 +420,110 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        /// Narrows the results on screen to `text` by typing it, and waits for them to be `names`.
+        private func narrow(
+            to text: String, _ names: [String], in tab: MainWindowController
+        ) async throws {
+            let field = try #require(tab.searchField)
+            field.stringValue = text
+            tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+            #expect(await waitUntil(timeout: .seconds(30)) { self.names(tab) == names }, "\(self.names(tab))")
+            #expect(tab.search.session.committedQuery == text)
+        }
+
+        /// The results' own choice folded, in the Previews view.
+        private func foldResults(_ tab: MainWindowController) async {
+            if tab.content.mode != .previewGrid { await show(tab, .viewAsPreviewGrid, .previewGrid) }
+            tab.perform(.sidecarsFolded)
+            #expect(await waitUntil { tab.content.foldsSidecars })
+        }
+
+        // Typing narrows the results shown, but what the walk found and the text left out is still beside them: the
+        // sidecar a RAW shares with its JPEG stays shared when the text keeps the RAW alone, or the JPEG alone. Moved
+        // to the Trash or deleted, the picture shown leaves it for the other; moved, it takes a copy.
+        @Test func resultsNarrowedByTypingKeepASharedSidecarShared() async throws {
+            let window = try await open()
+            let tab = window.tab
+            // The pictures are found, the sidecar beside them; then both found, the sidecar among them.
+            for (query, conditions) in [("IMG kind:image", " kind:image"), ("IMG_0003", "")] {
+                try await search(query, in: tab)
+                await foldResults(tab)
+                let raw = path(window, "IMG_0003.ARW")
+                let jpeg = path(window, "IMG_0003.JPG")
+                for (text, shown) in [
+                    ("IMG_0003.a" + conditions, raw), ("IMG_0003.j" + conditions, jpeg),
+                ] {
+                    let name = NodePath.basename(shown)
+                    try await narrow(to: text, [name], in: tab)
+                    #expect(await waitUntil { tab.content.sidecarMark(for: DiskPath(shown)) == "XMP" }, "\(text)")
+                    #expect(tab.content.sidecarFiles(for: DiskPath(shown)).map(\.name) == ["IMG_0003.xmp"])
+                    // Neither Move to Trash nor Delete Immediately takes it; a move copies it.
+                    #expect(tab.sidecarsCarried(with: [shown], onlyWhenAllGo: true).isEmpty, "\(text)")
+                    let moved = tab.sidecarsCarriedByMove([shown])
+                    #expect(moved.moved.isEmpty && moved.copied == [path(window, "IMG_0003.xmp")], "\(text)")
+                }
+            }
+            // Trashed from narrowed results, the RAW leaves the sidecar with the JPEG.
+            try await narrow(to: "IMG_0003.a", ["IMG_0003.ARW"], in: tab)
+            #expect(await waitUntil { tab.content.sidecarMark(for: DiskPath(path(window, "IMG_0003.ARW"))) == "XMP" })
+            tab.content.select(paths: [path(window, "IMG_0003.ARW")])
+            tab.perform(.trashSelection)
+            #expect(await waitUntil(timeout: .seconds(30)) { !window.exists("IMG_0003.ARW") && !tab.isWriteLocked })
+            #expect(window.exists("IMG_0003.xmp") && window.exists("IMG_0003.JPG"))
+            await window.close()
+        }
+
+        // A walk that stopped before it listed a folder to its end (here at its limit of results) pairs nothing there:
+        // a sidecar it saw may be shared with a picture it hadn't reached, so the pictures found carry none.
+        @Test func aFolderTheWalkDidNotListWholePairsNothing() async throws {
+            let window = try await open()
+            let tab = window.tab
+            tab.search.session.engine = WalkEngine(WalkSearchRuntime(threads: 1, limit: 2))
+            try await search("kind:image", in: tab)
+            #expect(tab.search.session.truncated)
+            await foldResults(tab)
+            #expect(await waitUntil { names(tab).count == 2 }, "\(names(tab))")
+            #expect(tab.search.session.sidecarFolders.isEmpty)
+            for entry in tab.content.entries {
+                #expect(tab.content.sidecarMark(for: DiskPath(entry.path)) == nil, "\(entry.name)")
+                #expect(tab.sidecarsCarried(with: [entry.path], onlyWhenAllGo: false).isEmpty, "\(entry.name)")
+            }
+            // Searched to its end, the same folder pairs its sidecars.
+            tab.search.session.engine = WalkEngine(WalkSearchRuntime())
+            tab.search.session.rerun()
+            #expect(await waitUntil(timeout: .seconds(30)) { tab.content.searchDisplay?.isRunning == false })
+            #expect(await waitUntil { tab.content.sidecarMark(for: DiskPath(path(window, "IMG_0001.JPG"))) == "XMP" })
+            await window.close()
+        }
+
+        // A picture renamed from folded results with a name another picture of the folder shares: the sidecar its new
+        // name could belong to is paired again only once the folder has been listed again, and then as it is there,
+        // shared with the picture the results didn't know of. A picture renamed alone keeps its mark.
+        @Test func aRenameFromResultsPairsTheFolderAgainAsItIsNow() async throws {
+            let window = try await open(extra: ["Trip.ARW"])
+            let tab = window.tab
+            try await search("IMG_0001", in: tab)
+            await foldResults(tab)
+            #expect(await waitUntil { names(tab) == ["IMG_0001.JPG"] }, "\(names(tab))")
+            #expect(tab.content.sidecarMark(for: DiskPath(path(window, "IMG_0001.JPG"))) == "XMP")
+            let actions = try #require(tab.writeActions)
+            _ = await actions.rename(path(window, "IMG_0001.JPG"), to: "Trip.JPG")
+            #expect(await waitUntil { window.exists("Trip.JPG") && window.exists("Trip.xmp") && !tab.isWriteLocked })
+            let trip = path(window, "Trip.JPG")
+            #expect(await waitUntil { names(tab) == ["Trip.JPG"] }, "\(names(tab))")
+            // Listed again, the folder shows the sidecar shared with the RAW that was there already.
+            #expect(
+                await waitUntil {
+                    tab.search.session.sidecarFolders.unpairedKeys(
+                        in: DiskPath(window.folder.path), caseSensitive: false)
+                        == nil
+                })
+            #expect(await waitUntil { tab.content.sidecarMark(for: DiskPath(trip)) == "XMP" })
+            #expect(tab.sidecarsCarried(with: [trip], onlyWhenAllGo: true).isEmpty)
+            #expect(tab.sidecarsCarried(with: [trip], onlyWhenAllGo: false).map(\.path) == [path(window, "Trip.xmp")])
+            await window.close()
+        }
+
         // MARK: Writes
 
         private func path(_ window: WritingWindow, _ name: String) -> String {
@@ -1347,4 +1451,24 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
     }
+}
+
+/// A search engine of the app's own walk, with a runtime a test makes (one with a small limit of results).
+@MainActor
+private final class WalkEngine: SearchEngine {
+    let runtime: WalkSearchRuntime
+
+    init(_ runtime: WalkSearchRuntime) { self.runtime = runtime }
+
+    func start(_ request: SearchRequest) throws -> String { runtime.startSearch(request).jobId }
+
+    func update(jobID: String, cursor: Int) throws -> SearchUpdate {
+        try runtime.getUpdate(jobId: jobID, cursor: cursor)
+    }
+
+    func update(jobID: String, cursor: Int, companionCursor: Int) throws -> SearchUpdate {
+        try runtime.getUpdate(jobId: jobID, cursor: cursor, companionCursor: companionCursor)
+    }
+
+    func cancel(jobID: String) { runtime.cancelSearch(jobId: jobID) }
 }

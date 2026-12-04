@@ -61,6 +61,16 @@ final class FakeSearchEngine: SearchEngine {
             done: !job.running, truncated: job.truncated, error: nil, unreadableFolders: unreadableFolders)
     }
 
+    /// The folders every search says it listed to its end (`SearchUpdate.foldersListedWhole`).
+    var foldersListedWhole: [String] = []
+
+    func update(jobID: String, cursor: Int, companionCursor: Int) throws -> SearchUpdate {
+        var update = try update(jobID: jobID, cursor: cursor)
+        update.foldersListedWhole = Array(foldersListedWhole.dropFirst(companionCursor))
+        update.nextCompanionCursor = foldersListedWhole.count
+        return update
+    }
+
     func cancel(jobID: String) {
         cancels.append(jobID)
         jobs[jobID]?.running = false

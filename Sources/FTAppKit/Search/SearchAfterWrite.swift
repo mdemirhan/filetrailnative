@@ -67,6 +67,11 @@ struct SearchAfterWrite: Equatable {
         items.contains { paths.contains(ExactPath($0)) } || targets.contains { paths.contains(ExactPath($0)) }
     }
 
+    /// Whether it put items into one of `folders`.
+    func putsInto(_ folders: Set<ExactPath>) -> Bool {
+        !folders.isEmpty && targets.contains { folders.contains(ExactPath($0)) }
+    }
+
     /// Whether it put something inside `rootPath`, which a search there may find.
     func addsInside(_ rootPath: String) -> Bool {
         !rootPath.isEmpty && arrived.contains { SearchResults.isAtOrInside($0, rootPath) }

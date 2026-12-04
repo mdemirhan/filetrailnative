@@ -143,9 +143,12 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         }
     }
 
-    /// `write` changes the results when it acted on them, and the selection on screen follows what it renamed.
+    /// `write` changes the results when it acted on them or put items into a folder whose sidecars they pair, and the
+    /// selection on screen follows what it renamed.
     func applyWrite(_ write: SearchAfterWrite) {
-        guard session.hasCachedSearch, write.actsOn(session.resultAndCompanionPaths) else { return }
+        guard session.hasCachedSearch,
+            write.actsOn(session.resultAndCompanionPaths) || write.putsInto(session.sidecarFolders.paths)
+        else { return }
         let selecting = showsResults ? SearchSession.selection(pane.content.selection, after: write.renamed) : nil
         session.applyWrite(write)
         if let selecting, showsResults, selecting != pane.content.selection {
@@ -204,7 +207,8 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         content.showSearch(
             ContentSearchDisplay(
                 rootPath: rootPath, viewKey: "search:\(rootPath):\(session.committedQuery)", run: session.runNumber,
-                results: session.shownResults, companions: session.resultCompanions,
+                results: session.shownResults, companions: session.resultCompanions, found: session.results,
+                sidecarFolders: session.sidecarFolders,
                 caseSensitive: session.resultsCaseSensitive, sortBy: session.sortBy,
                 sortDirection: session.sortDirection,
                 highlight: session.highlightPattern, isRunning: session.isRunning, error: session.error,

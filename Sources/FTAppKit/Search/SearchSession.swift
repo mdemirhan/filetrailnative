@@ -105,6 +105,12 @@ final class SearchSession {
     private(set) var resultsCaseSensitive = false
     /// The paths of `resultCompanions`, kept with them, so a poll's are checked against them without making a set.
     private var companionPaths = Set<String>()
+    /// The folders whose results' sidecars are paired: those the walk listed to their end, less what writes put there
+    /// since (`ResultsSidecarFolders`).
+    private(set) var sidecarFolders = ResultsSidecarFolders()
+    /// How a folder of results is listed again after a write put names into it, off the main thread (a test gives its
+    /// own).
+    var listFolder: @Sendable (String) throws -> [DirectoryRecord] = { try NativeFileSystem().readDirectory($0) }
     /// Results kept from the previous search because they also match the new one; the new search finds them again,
     /// and they are not listed twice.
     private var keptResultPaths: Set<String> = []
@@ -378,6 +384,7 @@ final class SearchSession {
         conditions = []
         results = []
         resultCompanions = []
+        sidecarFolders = ResultsSidecarFolders()
         resultsGeneration += 1
         keptResultPaths = []
         refinedCache = nil
@@ -430,13 +437,17 @@ final class SearchSession {
             cachedSearchSelection = Self.selection(cachedSearchSelection, after: write.renamed)
             change.insert(.results)
         }
-        // A sidecar the write put beside a result (a shared one copied for a picture renamed alone) is a companion, as
-        // the walk would have found it: the picture it belongs to folds it and carries it.
-        let arrived = Self.companionsArrived(write.arrived, results: results, known: companionPaths)
-        if !arrived.isEmpty {
-            resultCompanions += arrived
-            companionPaths.formUnion(arrived.map(\.path))
+        // What the write put into a folder whose sidecars are paired (a picture renamed, a sidecar copied for it) may
+        // be a picture the results don't know a sidecar there is shared with: those sidecars wait, unpaired, for the
+        // folder to be listed again.
+        sidecarFolders.follow(SearchResultRenames(write.renamed))
+        var written = Set<DiskPath>()
+        for path in write.arrived + write.renamed.map(\.to) {
+            if let folder = sidecarFolders.put(path) { written.insert(folder) }
+        }
+        if !written.isEmpty {
             change.insert(.results)
+            for folder in written { relist(folder) }
         }
         if !mayBeMissingItems, write.addsInside(rootPath) || (isRunning && !change.isEmpty) {
             mayBeMissingItems = true
@@ -451,27 +462,31 @@ final class SearchSession {
     /// trashed from the other pane) changes what the results fold.
     var resultAndCompanionPaths: Set<ExactPath> { resultPaths.union(companionPaths.lazy.map(ExactPath.init)) }
 
-    /// The files of `arrived` with a sidecar's extension in a folder of `results`, neither a result nor `known`, as
-    /// companions: named from their paths, nothing read.
-    static func companionsArrived(_ arrived: [String], results: [SearchResultItem], known: Set<String>)
-        -> [SearchResultItem]
-    {
-        let candidates = arrived.filter { path in
-            !known.contains(path) && SidecarIndex.extensions.contains(NodePath.extname(path).dropFirst().lowercased())
-        }
-        guard !candidates.isEmpty else { return [] }
-        let resultPaths = Set(results.lazy.map(\.path))
-        var folders: [String: String] = [:]
-        for result in results where folders[result.parentPath] == nil {
-            folders[result.parentPath] = result.relativeParentPath
-        }
-        return candidates.compactMap { path in
-            let folder = NodePath.dirname(path)
-            guard !resultPaths.contains(path), let relative = folders[folder] else { return nil }
-            let name = NodePath.basename(path)
-            return SearchResultItem(
-                path: path, name: name, fileExtension: NodePath.extname(path).dropFirst().lowercased(), kind: .file,
-                isHidden: name.hasPrefix("."), parentPath: folder, relativeParentPath: relative)
+    /// Lists `folder` again, off the main thread, for what lies beside its results now: once it is listed, what lay
+    /// beside them there is replaced and its sidecars are paired again, unless another write put names there meanwhile
+    /// (which lists it again itself) or another search began.
+    private func relist(_ folder: DiskPath) {
+        guard let writes = sidecarFolders.folders[folder]?.writes else { return }
+        let run = runNumber
+        let found = results.filter { DiskPath($0.parentPath) == folder }
+            .map { (name: $0.name, isFolder: $0.kind.isDirectoryKind || $0.kind == .bundle) }
+        let root = rootPath
+        let hidden = SearchCompanions.listsHidden(includeHidden: searchedHidden, conditions: conditions)
+        let caseSensitive = resultsCaseSensitive
+        let read = listFolder
+        Task { [weak self] in
+            let companions = await Task.detached(priority: .userInitiated) {
+                SearchCompanions.relisted(
+                    folder.string, rootPath: root, found: found, includeHidden: hidden, caseSensitive: caseSensitive,
+                    read: read)
+            }.value
+            guard let self, let companions, self.runNumber == run,
+                self.sidecarFolders.folders[folder]?.writes == writes
+            else { return }
+            self.resultCompanions = self.resultCompanions.filter { DiskPath($0.parentPath) != folder } + companions
+            self.companionPaths = Set(self.resultCompanions.map(\.path))
+            self.sidecarFolders.relisted(folder, afterWrites: writes)
+            self.emit(.results)
         }
     }
 
@@ -779,9 +794,10 @@ final class SearchSession {
         refinedCache = nil
         keptResultPaths = Set(kept.map(\.path))
         results = kept
-        // The sidecars of the results kept stay, as their pictures do; the new search finds them again, and those
-        // of the rest only fold into pictures that are found again.
-        if kept.isEmpty { resultCompanions = [] }
+        // What lay beside the results is the new walk's to find: until it has listed a folder to its end, the results
+        // kept there pair no sidecars.
+        resultCompanions = []
+        sidecarFolders = ResultsSidecarFolders()
         resultsGeneration += 1
         runNumber += 1
         committedQuery = trimmed
@@ -877,6 +893,10 @@ final class SearchSession {
         let newCompanions = update.companions.filter { companionPaths.insert($0.path).inserted }
         if !newCompanions.isEmpty {
             resultCompanions += newCompanions
+            change.insert(.results)
+        }
+        if !update.foldersListedWhole.isEmpty {
+            for folder in update.foldersListedWhole { sidecarFolders.listed(folder) }
             change.insert(.results)
         }
         if !newItems.isEmpty {

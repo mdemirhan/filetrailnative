@@ -89,6 +89,11 @@ public struct SearchUpdate: Sendable, Equatable {
     /// beside a JPEG found), so the results fold, carry and copy sidecars as the folder would. Never results
     /// themselves; each picture's come once its folder has been listed.
     public var companions: [SearchResultItem]
+    /// The folders listed to their end that hold a result and a sidecar, since the companion cursor asked from: only
+    /// their results' sidecars can be paired, as there every picture a sidecar is shared with is known, a result or a
+    /// companion. Their results and companions come with them or before.
+    public var foldersListedWhole: [String]
+    /// Where the next look takes the companions and the folders listed whole from: a count of folders settled.
     public var nextCompanionCursor: Int
     /// Whether the disk searched tells names apart by case, which its results' sidecars are paired by; nil while not
     /// known (the walk not begun, or the search over).
@@ -97,10 +102,12 @@ public struct SearchUpdate: Sendable, Equatable {
     public init(
         jobId: String, status: SearchJobStatus, items: [SearchResultItem], nextCursor: Int, done: Bool,
         truncated: Bool, error: String?, unreadableFolders: Bool = false, itemsRead: Int = 0,
-        companions: [SearchResultItem] = [], nextCompanionCursor: Int = 0, caseSensitive: Bool? = nil
+        companions: [SearchResultItem] = [], foldersListedWhole: [String] = [], nextCompanionCursor: Int = 0,
+        caseSensitive: Bool? = nil
     ) {
         self.caseSensitive = caseSensitive
         self.companions = companions
+        self.foldersListedWhole = foldersListedWhole
         self.nextCompanionCursor = nextCompanionCursor
         self.jobId = jobId
         self.status = status

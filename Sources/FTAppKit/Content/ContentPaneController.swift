@@ -1993,7 +1993,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         listedWhole = display.results.map(SearchResults.entry)
         if newList || runAgain { resultsPairing = ResultsPairing() }
         sidecars = ListingSidecars.ofResults(
-            listedWhole, companions: display.companions.map(SearchResults.entry),
+            listedWhole, found: display.found, companions: display.companions, folders: display.sidecarFolders,
             caseSensitive: display.caseSensitive, cache: &resultsPairing)
         narrowSharedSidecars()
         listed = foldedListing
