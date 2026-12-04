@@ -119,6 +119,8 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     public var previewsShown: Bool?
     /// The Previews view's captions show something, so where they go can be chosen (nil: they do).
     public var previewCaptionsShown: Bool?
+    /// The active pane shows the List, whose columns View ▸ Columns chooses (nil: they can be chosen).
+    public var listColumnsShown: Bool?
     /// Two pictures or more the viewer shows are selected, for Survey (nil: as their extensions say).
     public var picturesToSurvey: Bool?
     /// Compare can begin or end: over a file shown, as the viewer's C would; from the list, a picture selected with
@@ -133,6 +135,15 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     /// The pane shows a file that is there to open: Open acts on it, never on the list under it ("Nothing selected"
     /// beside an empty selection, or a file that went, leaves Open with nothing to act on).
     public var fileShownCanOpen = false
+    /// The file shown is in place of the folder, not in a viewer beside the list: Open in Other Pane takes it.
+    public var fileShownInPlace = false
+    /// The file shown is in the Trash, where nothing is shared from.
+    public var fileShownIsInTrash = false
+    /// The file shown can be renamed, duplicated or tagged: there, out of the Trash, and in place of the folder one
+    /// of its files, or beside the list any file.
+    public var fileShownCanChange = false
+    /// The file shown is text being edited, whose keys (Return, ⌘⌫) are the text's own.
+    public var fileShownTextIsEdited = false
     /// The viewer of the file shown has the keyboard, in its text, its pages or itself: what acts on the file shown
     /// acts from there as from the list.
     public var fileShownHasKeyboard = false
@@ -404,6 +415,16 @@ public enum CommandAvailability {
 
     // MARK: Rules
 
+    /// What acts on the file a pane shows in place of the list's selection under it, as the right-click menu over
+    /// that file does: Rename, Duplicate and Tags… change it (true), so only a file out of the Trash, in place of the
+    /// folder one of its files (`fileShownCanChange`); Copy Path, Share…, Reveal in Folder, Show in Finder and Open in Other Pane only look
+    /// at it, so any file shown, but Share… nothing in the Trash, as the right-click menu, and Open in Other Pane only
+    /// a file in place of the folder (beside the list, the other pane is the list's).
+    public static let actsOnFileShown: [AppCommand: Bool] = [
+        .renameSelection: true, .duplicateSelection: true, .editTags: true, .copyPath: false, .shareSelection: false,
+        .revealInFolder: false, .showInFinder: false, .openSelectionInOtherPane: false,
+    ]
+
     /// What waits while the active pane shows a file: what acts on the items of the list or on the folder on screen,
     /// and how the folder is shown. Neither is on screen, and acting on the file shown instead would act out of sight.
     public static func waitsWhileAFileShows(_ command: AppCommand) -> Bool {
@@ -428,7 +449,7 @@ public enum CommandAvailability {
             .showLastSearchResults,
             .advancedSearch, .clearSearchConditions,
             .refreshOrApplySearchSort, .newFolder, .newTextFile, .pasteSelection, .pasteAsFile, .moveItemsHere,
-            .calculateSize, .showFolderInOtherPane, .copyToOtherPane, .moveToOtherPane,
+            .calculateSize, .toggleFavorite, .showFolderInOtherPane, .copyToOtherPane, .moveToOtherPane,
             // Going elsewhere would do it under the file, out of sight: Back, Forward and Enclosing Folder go to its
             // folder first.
             .goHomeRootTree, .goDocuments, .goDesktop, .goDownloads, .goLibrary, .goMacintoshHD, .goApplications,
@@ -460,6 +481,15 @@ public enum CommandAvailability {
         case .removeFromClipboard: return context.selectionOnClipboard && canRun(.copySelection, context)
         default: break
         }
+        // The file shown's own commands run from its viewer's keyboard too, its text read included, where no pane counts
+        // as focused; never while its text is edited, whose keys (Return, ⌘⌫) are the text's.
+        if context.paneShowsFile, context.shortcutContext.focusedPane == nil, context.fileShownHasKeyboard,
+            !context.fileShownTextIsEdited, actsOnFileShown[command] != nil
+        {
+            var fromViewer = context
+            fromViewer.shortcutContext.focusedPane = .content
+            return canRun(command, fromViewer)
+        }
         if !ShortcutPolicy.canHandle(command, context.shortcutContext) {
             return false
         }
@@ -475,7 +505,19 @@ public enum CommandAvailability {
         if context.paneShowsFile, command == .trashSelection || command == .removeAllTags {
             return context.fileShownCanGoToTrash
         }
-        if context.paneShowsFile, waitsWhileAFileShows(command) {
+        // What the right-click menu over the file shown does to it, from the menus and the keys too. The tree keeps
+        // its own: there they act on its folder, or wait, as before.
+        if context.paneShowsFile, context.shortcutContext.focusedPane != .tree, let changes = actsOnFileShown[command] {
+            switch command {
+            case .shareSelection: return context.fileShownCanOpen && !context.fileShownIsInTrash
+            case .openSelectionInOtherPane: return context.fileShownCanOpen && context.fileShownInPlace
+            default: return changes ? context.fileShownCanChange : context.fileShownCanOpen
+            }
+        }
+        // The tree's folder is on screen: Add to Favorites takes it there, as before.
+        if context.paneShowsFile, waitsWhileAFileShows(command),
+            command != .toggleFavorite || context.shortcutContext.focusedPane != .tree
+        {
             return false
         }
         // The size commands zoom a file the pane shows, and Zoom to Fit does nothing else.
@@ -669,13 +711,14 @@ public enum CommandAvailability {
             return !context.isSearchMode
         case .clearFilters:
             return context.filtersClearable != false
-        // A folder's columns, or search results' own while they show: Folder is theirs alone.
+        // A folder's columns, or search results' own while they show: Folder is theirs alone. Only the List shows
+        // columns: in the other views they are dimmed, as the captions are outside the preview views.
         case .showModifiedColumn, .showSizeColumn, .showKindColumn, .showCategoryColumn, .showCreatedColumn,
             .showAddedColumn,
             .showLastOpenedColumn, .showDateTakenColumn, .showPermissionsColumn, .showTagsColumn:
-            return true
+            return context.listColumnsShown ?? true
         case .showFolderColumn:
-            return context.isSearchMode
+            return context.isSearchMode && (context.listColumnsShown ?? true)
         // Search results are no folder: they have no folder's view.
         case .rememberFolderView, .folderViewOptions:
             return !context.isSearchMode && !context.currentPath.isEmpty
@@ -719,13 +762,14 @@ public enum CommandAvailability {
         // Preview Grid and Rows goes from one to the other.
         case .togglePreviewLayout, .previewCaptionNone, .previewCaptionName, .previewCaptionDetails:
             return context.previewsShown ?? true
-        // A picture selected, or one shown: Compare begins with it, or ends.
+        // One picture selected alone, or two among those selected, or one shown: Compare begins with them, or ends.
         case .compare:
             if let comparable = context.canCompare { return comparable }
-            return context.selectedPathsInViewOrder.contains { path in
+            let pictures = context.selectedPathsInViewOrder.lazy.filter { path in
                 FileCategory.of(fileExtension: String(NodePath.extname(path).dropFirst()), isFolder: false)
                     == .pictures
-            }
+            }.prefix(2).count
+            return context.selectedPathsInViewOrder.count == 1 ? pictures == 1 : pictures == 2
         // Two pictures or more selected: Survey shows them together.
         case .survey:
             if let surveyable = context.picturesToSurvey { return surveyable }

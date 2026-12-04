@@ -1331,7 +1331,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         else { return false }
         // What waits while the pane shows a file acts on the folder or its list, neither on screen: its key beeps,
         // rather than change them out of sight (Show Filters, the Previews' layout).
-        if activePane.viewer != nil, CommandAvailability.waitsWhileAFileShows(command) {
+        // What acts on the file shown instead runs, to say why it can't (a file gone beeps, a busy write says so).
+        if activePane.viewer != nil, CommandAvailability.waitsWhileAFileShows(command),
+            CommandAvailability.actsOnFileShown[command] == nil
+        {
             NSSound.beep()
             return true
         }
@@ -1340,9 +1343,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// ⌘↓: what is selected in the focused pane, the list or the tree, is activated, whatever the limit: over it, the
-    /// limit's notice says so.
+    /// limit's notice says so. A file shown in place opens in its app, as ⌘O opens it, never the list under it.
     private func openSelectedItem() -> Bool {
         guard ShortcutPolicy.canHandleExplorerKeyboardShortcuts(shortcutContext) else { return false }
+        if focusedPane != .tree, activePane.viewer != nil {
+            // Nothing there to open (a file that went), as ⌘O: a beep.
+            if let path = fileInPlaceToOpen { openFileShown(path) } else { NSSound.beep() }
+            return true
+        }
         switch focusedPane {
         case .content:
             let selected = content.selectedEntries
@@ -2240,7 +2248,7 @@ extension MainWindowController: ExplorerWindowHandle {
         }
         // A name being edited in its row waits for nothing but Settings and the field's own
         // editing, and the list's commands need the list (or the tree, for those it takes).
-        guard ShortcutPolicy.canHandle(command, shortcutContext) else { return }
+        guard ShortcutPolicy.canHandle(command, shortcutContext) || runsFromViewerText(command) else { return }
         // A change of how the pane shows its folder leaves the keyboard in its list, where it was.
         if Self.keepsListKeyboard.contains(command), let pane = paneWithListKeyboard {
             defer { giveListKeyboardBack(pane) }
@@ -2272,6 +2280,8 @@ extension MainWindowController: ExplorerWindowHandle {
             if !viewer.performEdit(command) { NSSound.beep() }
             return
         }
+        // Over a file shown in place, what its right-click menu does to it acts on it, not on the list under it.
+        if performOnFileShown(command) { return }
         // Cut, Copy, Paste and the file operations go to the write coordinator (WriteOperations/).
         if !isCustomizingToolbar, performWriteCommand(command) { return }
         switch command {
@@ -2664,12 +2674,17 @@ extension MainWindowController: ExplorerWindowContext {
         context.listIsGrouped = activePane.activeGroupBy != .none
         context.previewsShown = shownViewMode.isPreviews
         context.previewCaptionsShown = content.previewLook.caption != .none
+        context.listColumnsShown = shownViewMode == .details
         // As Survey counts them: the pictures the viewer shows.
         context.picturesToSurvey = hasPicturesToSurvey
         context.canCompare = canCompareNow
         context.paneShowsFile = activePane.viewer != nil
         context.fileShownCanGoToTrash = fileInPlaceToTrash != nil
         context.fileShownCanOpen = fileInPlaceToOpen != nil
+        context.fileShownInPlace = activePane.viewer?.mode == .inPlace
+        context.fileShownIsInTrash = fileInPlaceToOpen.map { Paths.isInsideTrash($0, homePath: trashHomePath) } ?? false
+        context.fileShownCanChange = fileShownToChange != nil
+        context.fileShownTextIsEdited = activePane.viewer?.isEditing == true
         context.fileShownHasKeyboard = activePane.viewer?.hasKeyboard == true
         context.fileZoom = Set(
             (commandViewer?.zoomSteps ?? []).compactMap { AppCommand(rawValue: $0.command.rawValue) })

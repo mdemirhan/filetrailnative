@@ -32,6 +32,10 @@ extension TextViewerController {
         // Survey's own pictures, the picture shown alone or Compare's (`canChangeSurvey`): Survey opened from the list
         // shows before the file under it is read, which the stage waits for.
         if Self.surveyChangeCommands.contains(command) { return mode == .inPlace && canChangeSurvey() }
+        // A Survey of two compares them, as C does there.
+        if command == .viewerCompare, pictures.isSurveying {
+            return mode == .inPlace && pictures.survey?.paths.count == 2
+        }
         guard !pictures.stage.isHidden else { return false }
         return pictures.applies(command, canCompare: command == .viewerCompare && mode == .inPlace && canCompare())
     }
@@ -54,7 +58,13 @@ extension TextViewerController {
             settings = next
             onSettingsChange(next)
         case .viewerCompare:
-            if pictures.isComparing { endCompare() } else { onCompare(true) }
+            if pictures.isSurveying {
+                compareSurveysTwo()
+            } else if pictures.isComparing {
+                endCompare()
+            } else {
+                onCompare(true)
+            }
         case .viewerMakeSelect:
             onCompareMove(.makeSelect)
         case .viewerSwapCompare:

@@ -98,7 +98,8 @@ extension MainWindowController {
                 paths: [path], pane: followed, viewer: nil, after: neighbors.after, before: neighbors.before,
                 inViewer: true)
         }
-        guard selectionAllows(.editTags) else { return nil }
+        // A file shown whose viewer hasn't the keyboard (the path bar has it): never the list's selection under it.
+        guard activePane.viewer == nil, selectionAllows(.editTags) else { return nil }
         let paths = content.selection.paths
         let neighbors = Self.neighbors(of: paths, in: content.entries.map(\.path))
         return TagKeyTarget(paths: paths, pane: activePane, after: neighbors.after, before: neighbors.before)

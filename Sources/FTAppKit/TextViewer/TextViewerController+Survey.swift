@@ -227,6 +227,20 @@ extension TextViewerController {
         }
     }
 
+    /// C, or Compare from the menus, in a Survey of two: the active picture alone, compared with the other. False in
+    /// any other Survey.
+    @discardableResult
+    func compareSurveysTwo() -> Bool {
+        guard pictures.isSurveying, let survey = pictures.survey, survey.paths.count == 2,
+            let active = survey.activePath, let other = survey.paths.first(where: { !samePath($0, active) })
+        else { return false }
+        leaveSurveyPictures(forget: true)
+        surveyShowsAlone(active)
+        // Begun at once after a picture; else once the file is read.
+        if shownBodyIsPicture { onSurveyCompare(other) } else { compareWhenShown = other }
+        return true
+    }
+
     /// Survey's keys, while it shows: the arrows move the active picture, ⌫ takes it out, Return shows it alone and
     /// back, C with two left compares them, Z zooms them all together; false for any other key.
     func surveyKey(_ event: NSEvent) -> Bool {
@@ -246,16 +260,7 @@ extension TextViewerController {
         guard var survey = pictures.survey else { return false }
         // Compare's key, as Settings → Shortcuts gives it (C at first, or one with ⌘, ⌥ or ⌃): with two left, Compare
         // begins on the active picture; else it goes on, to beep as a tool that doesn't apply.
-        if commandForKey(event) == .viewerCompare {
-            guard survey.paths.count == 2, let active = survey.activePath,
-                let other = survey.paths.first(where: { !samePath($0, active) })
-            else { return false }
-            leaveSurveyPictures(forget: true)
-            surveyShowsAlone(active)
-            // Begun at once after a picture; else once the file is read.
-            if shownBodyIsPicture { onSurveyCompare(other) } else { compareWhenShown = other }
-            return true
-        }
+        if commandForKey(event) == .viewerCompare { return compareSurveysTwo() }
         // Survey's own keys are plain: ⇧ and another key, ⇧⌫ or ⇧Return, are not theirs.
         guard flags.isEmpty else { return false }
         switch event.keyCode {

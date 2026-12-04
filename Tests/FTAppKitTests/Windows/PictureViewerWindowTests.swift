@@ -1876,6 +1876,42 @@ extension ExplorerWindowlessTests {
             return (tab, chosen)
         }
 
+        // Over a file shown, the commands its right-click menu has act on it from the menus and keys too, not on the
+        // list's selection under it: Copy Path copies the picture shown of the three being stepped through. Add to
+        // Favorites waits. The List's columns are dimmed in the other views.
+        @Test func theRightClickMenusCommandsActOnTheFileShown() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, chosen) = try await surveyed(harness)
+            tab.perform(.viewAsIcons)
+            #expect(!tab.canPerform(.showSizeColumn))
+            tab.perform(.viewAsDetails)
+            #expect(tab.canPerform(.showSizeColumn))
+            tab.perform(.viewFile)
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { viewer.path == chosen[0] && viewer.shownBodyIsPicture })
+            #expect(tab.runPaletteKeyCommand(.nextViewerFile))
+            #expect(await waitUntil { viewer.path == chosen[1] })
+            #expect(tab.activePane.content.selection.paths.count == 3)
+            for command in [
+                AppCommand.copyPath, .renameSelection, .duplicateSelection, .editTags, .shareSelection, .revealInFolder,
+                .showInFinder, .openSelectionInOtherPane,
+            ] {
+                #expect(tab.canPerform(command), "\(command)")
+            }
+            #expect(!tab.canPerform(.toggleFavorite))
+            #expect(tab.tagColorPaths == [chosen[1]])
+            tab.perform(.copyPath)
+            #expect(harness.pasteboard.string(forType: .string) == chosen[1])
+            #expect(tab.activePane.content.selection.paths.count == 3)
+            // Share…, the toolbar's button too, shares the picture shown, not the three under it.
+            var shared: [[String]] = []
+            tab.showSharePicker = { paths, _, _ in shared.append(paths) }
+            tab.perform(.shareSelection)
+            tab.shareSelection(from: try #require(tab.window?.contentView))
+            #expect(shared == [[chosen[1]], [chosen[1]]])
+        }
+
         // ⌃⌘Y, View ▸ Compare, from the list, does what Space and then C do: two pictures selected open in Compare, the
         // first the select and the second the candidate, the viewer stepping through those selected only. Over the
         // file shown it is the viewer's C, and ends Compare. One picture selected is compared with the next in the
@@ -1914,6 +1950,16 @@ extension ExplorerWindowlessTests {
 
             tab.activePane.content.select(paths: [])
             #expect(!tab.canPerform(.compare))
+
+            // In a Survey of two it does what C does there: the active picture compared with the other.
+            tab.activePane.content.select(paths: [chosen[0], chosen[1]])
+            tab.perform(.survey)
+            let survey = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { survey.isSurveying && survey.pictures.surveyShown.count == 2 })
+            #expect(tab.canPerform(.compare))
+            tab.perform(.compare)
+            #expect(await waitUntil { survey.isComparing })
+            #expect(survey.path == chosen[0] && survey.comparePath == chosen[1])
         }
 
         // ⇧⌘Y shows the pictures selected together, the first active and the bar saying how many; → and ← move the

@@ -561,17 +561,20 @@ extension MainWindowController {
     // MARK: In the other pane
 
     /// Open in Other Pane on a file: the other pane shows it in the viewer, and follows the list's selection from then
-    /// on. With one pane, the second opens first, as it does for a folder.
+    /// on. With one pane, the second opens first, as it does for a folder. From a file shown in place there is no list
+    /// to follow: it stays on that file.
     func openFileInOtherPane(_ path: String) {
         let source = activePane
         let target = otherPane ?? openSecondPane(reopening: false)
+        let mode: TextViewerController.Mode =
+            source.viewer == nil && target.viewerDefaults.follows ? .following : .pinned
         if let viewer = target.viewer {
             Task { [weak self] in
                 if !Self.isShown(path, in: viewer) {
                     guard await viewer.confirmLeave() else { return }
                 }
                 guard let self else { return }
-                viewer.mode = target.viewerDefaults.follows ? .following : .pinned
+                viewer.mode = mode
                 viewer.position = nil
                 if !Self.isShown(path, in: viewer) { viewer.show(path) }
                 self.commandsChanged()
@@ -580,7 +583,7 @@ extension MainWindowController {
         }
         let folder = ExplorerTabs.parentDirectoryPath(path) ?? target.shownFolderPath
         if !samePath(target.shownFolderPath, folder) { target.go(to: folder, cause: .viewersFolder) }
-        openViewer(in: target, mode: target.viewerDefaults.follows ? .following : .pinned, path: path, focus: false)
+        openViewer(in: target, mode: mode, path: path, focus: false)
         focusPane(source)
         notify(.panels)
     }

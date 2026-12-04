@@ -555,6 +555,9 @@ extension ExplorerWindowlessTests {
             let columns = pane.shownPreferences(tab.preferences).detailColumns
             let results = pane.shownPreferences(tab.preferences).searchColumns
             #expect(!tab.canPerform(.folderViewOptions))
+            // Icons shows no columns: they are dimmed there, and on once the results show as a List.
+            #expect(!tab.canPerform(.showPermissionsColumn) && !tab.canPerform(.showFolderColumn))
+            tab.perform(.viewAsDetails)
             #expect(tab.canPerform(.showPermissionsColumn) && tab.canPerform(.showFolderColumn))
             tab.perform(.folderViewOptions)
             #expect(tab.folderViewPopover == nil)
@@ -679,7 +682,10 @@ extension ExplorerWindowlessTests {
             ] {
                 #expect(!tab.canPerform(command), "\(command)")
             }
-            // View ▸ Columns is the results' own here.
+            // View ▸ Columns is the results' own here: dimmed while they show as a Compact List, which has none, and
+            // on in the List.
+            #expect(!tab.canPerform(.showPermissionsColumn) && !tab.canPerform(.showFolderColumn))
+            tab.setMode(.details)
             #expect(tab.canPerform(.showPermissionsColumn) && tab.canPerform(.showFolderColumn))
             // The view chosen over the results is theirs: Alpha's view isn't changed by it.
             tab.setMode(.previewGrid)
