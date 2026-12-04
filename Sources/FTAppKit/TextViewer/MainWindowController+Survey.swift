@@ -15,8 +15,21 @@ extension MainWindowController {
         }.map(\.path)
     }
 
-    /// Whether Survey can begin: two or more pictures selected, in a folder or in search results, and no viewer shown.
-    var canSurvey: Bool { activePane.viewer == nil && surveyPictures.count >= 2 }
+    /// Whether two of the pictures `surveyPictures` gives are selected: for the menus, which ask at every change, so
+    /// counted from the selection up to two, not from the whole list.
+    var hasPicturesToSurvey: Bool {
+        let content = activePane.content
+        guard content.selection.paths.count >= 2 else { return false }
+        var found = 0
+        for path in content.selection.paths {
+            guard let entry = content.listedEntry(at: path), !entry.isDirectoryLike,
+                PictureReader.isPicture(extension: entry.fileExtension)
+            else { continue }
+            found += 1
+            if found == 2 { return true }
+        }
+        return false
+    }
 
     /// ⇧⌘Y, View ▸ Survey: the pictures selected show together in the pane, the first six, the first of them active.
     func survey() {

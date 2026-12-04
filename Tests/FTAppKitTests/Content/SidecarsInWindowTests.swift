@@ -473,6 +473,37 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // What a shared sidecar said it is for, read once, narrows it at once wherever the pairing is made again: in
+        // search results, folded, and in the folder once they end, with no reading of it in between.
+        @Test func aNarrowedSidecarStaysNarrowedThroughASearch() async throws {
+            let window = try await open()
+            let tab = window.tab
+            let sidecar = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("IMG_0003.xmp")
+            try Data(
+                """
+                <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about="" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+                 photoshop:SidecarForExtension="ARW"/></rdf:RDF></x:xmpmeta>
+                """.utf8
+            ).write(to: sidecar)
+            tab.services.directoryService.cache.clear()
+            window.harness.windows.folderChanged(
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [sidecar.path]))
+            await fold(window)
+            let jpeg = DiskPath(tab.folderPath).appending("IMG_0003.JPG")
+            let raw = DiskPath(tab.folderPath).appending("IMG_0003.ARW")
+            #expect(await waitUntil { tab.content.sidecarMark(for: jpeg) == nil })
+            try await search("IMG_0003", in: tab)
+            if tab.content.mode != .previewGrid { await show(tab, .viewAsPreviewGrid, .previewGrid) }
+            tab.perform(.sidecarsFolded)
+            #expect(await waitUntil { tab.content.sidecarMark(for: raw) == "XMP" })
+            #expect(tab.content.sidecarMark(for: jpeg) == nil)
+            tab.search.session.clearCommittedSearch()
+            #expect(await waitUntil { tab.content.searchDisplay == nil })
+            #expect(tab.content.sidecarMark(for: jpeg) == nil && tab.content.sidecarMark(for: raw) == "XMP")
+            await window.close()
+        }
+
         // Rename gives the sidecars the picture's new name, each in its own form, in one step of Undo.
         @Test func renameRenamesTheSidecarsInOneUndo() async throws {
             let window = try await open()

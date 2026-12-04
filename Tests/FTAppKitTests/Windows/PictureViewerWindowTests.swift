@@ -1,4 +1,5 @@
 import AppKit
+import FTFileSystem
 import FTFoundation
 import FTTestSupport
 import Foundation
@@ -1445,6 +1446,50 @@ extension ExplorerWindowlessTests {
             let again = try #require(tab.activePane.viewer)
             try press("\u{7f}", 51, in: tab)
             #expect(!again.isSurveying && again.pictures.survey == nil && again.path == chosen[1])
+        }
+
+        // ⌘⌫ at once after ⇧⌘Y: the first picture, the file the viewer opened on, goes out of Survey and to the
+        // Trash, the viewer showing another of Survey's pictures under it, so Survey stays on screen; Undo brings the
+        // picture back into its place. A tag key that moves on makes the next of Survey's pictures active, and the
+        // file under Survey stays where it is.
+        @Test func surveyTrashOfTheFirstPictureAndATagKeyStayInSurvey() async throws {
+            PreparingSheet.isEnabled = false
+            let harness = try ExplorerHarness.windowless()
+            let writes = try harness.writeOperations()
+            defer { withExtendedLifetime(writes) {} }
+            let (tab, chosen) = try await surveyed(harness)
+            defer { for path in chosen { try? FinderTags.write([], to: path) } }
+            tab.perform(.survey)
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { viewer.pictures.surveyShown.allSatisfy { $0.drawn != nil } })
+            #expect(viewer.path == chosen[0] && viewer.surveyActivePath == chosen[0])
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { !FileManager.default.fileExists(atPath: chosen[0]) && !tab.isWriteLocked })
+            #expect(viewer.pictures.survey?.paths == [chosen[1], chosen[2]] && viewer.isSurveying)
+            #expect(viewer.path == chosen[1] && viewer.gone == nil && !viewer.pictures.stage.isHidden)
+            tab.activePane.reload(changedPaths: nil)
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(viewer.isSurveying && !viewer.pictures.stage.isHidden && viewer.gone == nil)
+            tab.perform(.undo)
+            #expect(await waitUntil { FileManager.default.fileExists(atPath: chosen[0]) && !tab.isWriteLocked })
+            tab.activePane.reload(changedPaths: nil)
+            #expect(await waitUntil { viewer.pictures.survey?.paths == chosen })
+
+            tab.updatePreferences {
+                $0.tagKeys = ["tagKey1": TagKeyTag(name: "Green", color: FinderTagColor.green.rawValue)]
+                $0.selectNextAfterTagKey = true
+            }
+            let under = viewer.path
+            let active = try #require(viewer.surveyActivePath)
+            let place = try #require(chosen.firstIndex(of: active))
+            #expect(await waitUntil { viewer.hasKeyboard })
+            #expect(tab.pressTagKey(.tagKey1))
+            #expect(await waitUntil { tab.tagKeyWriting == nil && !tab.isWriteLocked })
+            #expect(((try? FinderTags.read(active)) ?? []) == [FinderTag(name: "Green", color: .green)])
+            if place + 1 < chosen.count { #expect(viewer.surveyActivePath == chosen[place + 1]) }
+            #expect(viewer.path == under && viewer.isSurveying)
+            #expect(!tab.canStepFile(by: 1))
+            await harness.close()
         }
 
         // Move to Trash takes the active picture to the Trash and out of Survey at once; Undo brings it back into its

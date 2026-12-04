@@ -50,11 +50,12 @@ typedef int (*ft_search_match)(void *context, int worker, const char *path, size
 typedef int (*ft_search_keep)(void *context, int worker, const char *path, size_t length, size_t name_offset,
                               int is_folder, int is_hidden, int is_link, const struct stat *info, int folder);
 
-/// Called on a worker thread once it has listed a folder, every item of it passed to the callbacks, with the folder's
-/// path (`length` bytes, not NUL-terminated): what was noted of its items as they passed can be settled then (the
-/// sidecars of the pictures matched, kept with them). A worker lists one folder at a time, from its first item to its
-/// last, so what it noted since the last call is of this folder alone. May be NULL.
-typedef void (*ft_search_folder_done)(void *context, int worker, const char *folder, size_t length);
+/// Called on a worker thread once it has listed a folder, with the folder's path (`length` bytes, not NUL-terminated)
+/// and whether every item of it was passed to the callbacks (`whole`: 0 where the walk ended or failed part-way):
+/// what was noted of its items as they passed can be settled then (the sidecars of the pictures matched, kept with
+/// them). A worker lists one folder at a time, from its first item to its last, so what it noted since the last call
+/// is of this folder alone. May be NULL.
+typedef void (*ft_search_folder_done)(void *context, int worker, const char *folder, size_t length, int whole);
 
 /// How a walk ended: valid once `ft_search_run` has returned.
 typedef struct {

@@ -192,6 +192,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The read of the folder's shared sidecars under way (`narrowSharedSidecars`), and which folder read it is for.
     private var sidecarsNarrowing: Task<Void, Never>?
     private var sidecarsGeneration = 0
+    /// What each shared sidecar read said it is for (`photoshop:SidecarForExtension`, nil for none), by its path, with
+    /// the time and size its entry had then: the pairings, made again by a folder read, a search's results or their
+    /// end, are narrowed by it at once, and only a sidecar not read yet, or changed since, is read again.
+    private var sidecarsNamed: [DiskPath: (modified: Int64?, size: Int64?, ext: String?)] = [:]
     private(set) var selection = ContentSelection.empty
     /// What the pane shows in place of items: `loading` while a read is under way, otherwise what the last one
     /// settled on.
@@ -301,7 +305,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     private struct KeptFolder {
         var filterMode: NameMatchMode
-        var listed: [DirectoryEntry]
         /// The folder's listing whole and its sidecars, while the results have their own.
         var listedWhole: [DirectoryEntry]
         var sidecars: ListingSidecars
@@ -579,7 +582,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // The folder read again under search results (hidden files, a change on disk) waits for them to close; the
         // results keep their own listing and sidecars meanwhile.
         if searchDisplay != nil, var kept = keptFolder, sameFolder {
-            kept.listed = whole
             kept.listedWhole = whole
             kept.sidecars = found
             kept.loadState = .loaded
@@ -705,7 +707,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func showError(folder path: String, error: FolderReadError) {
         let sameFolder = DiskPath(path) == DiskPath(folderPath)
         if searchDisplay != nil, var kept = keptFolder, sameFolder {
-            kept.listed = []
             kept.listedWhole = []
             kept.sidecars = .none
             kept.loadState = .failed(error)
@@ -1557,7 +1558,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             guard ratingsWaiting.insert(key).inserted else { continue }
             wanted.append(.init(key: key, path: entry.path, stamp: stamp, sidecars: sidecars.map(\.path)))
         }
-        if !wanted.isEmpty { ratingsReading.add(wanted) }
+        // Those kept on disk from a read before come from there at once, the rest are read.
+        if !wanted.isEmpty { ratingsReading.add(wanted, lookingUp: true) }
         return neverRead
     }
 
@@ -1886,7 +1888,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if entering {
             endLoading()
             keptFolder = KeptFolder(
-                filterMode: viewFilterMode, listed: listed, listedWhole: listedWhole, sidecars: sidecars,
+                filterMode: viewFilterMode, listedWhole: listedWhole, sidecars: sidecars,
                 loadState: settled, hiddenItemCount: hiddenItemCount, details: details,
                 scroll: pane?.scrollPosition ?? (0, 0))
         }
@@ -1913,12 +1915,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let groupsBefore = groups
         // The results whole and their sidecars, paired by folder as a folder's listing is, with those of their
         // pictures the walk found; without the sidecars while the results' own choice folds them.
-        let sidecarsBefore = sidecars
         listedWhole = display.results.map(SearchResults.entry)
         sidecars = ListingSidecars.ofResults(
             listedWhole, companions: display.companions.map(SearchResults.entry),
             caseSensitive: resultsCaseSensitive(display))
-        if sidecars.byPicture.count != sidecarsBefore.byPicture.count || newList { narrowSharedSidecars() }
+        narrowSharedSidecars()
         listed = foldedListing
         rowsCache = nil
         reorder()
@@ -1959,9 +1960,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         // The folder's view comes back in its own mode, whatever the results' was.
         if let kept { viewFilterMode = kept.filterMode }
-        sidecarsNarrowing?.cancel()
         listedWhole = kept?.listedWhole ?? []
         sidecars = kept?.sidecars ?? .none
+        // Narrowed again by what was read of them, the folder's own read under the results having made them anew.
+        narrowSharedSidecars()
         // As the pane shows sidecars now, which may have been chosen while the results showed.
         listed = kept == nil ? [] : foldedListing
         settle(kept?.loadState ?? .idle)
@@ -2790,34 +2792,62 @@ extension ContentPaneController {
         onSidecarModeChanged?(layout, mode)
     }
 
-    /// The items shown again from the folder's whole listing, with or without its sidecars as the pane shows them now.
-    /// The shared sidecars of the folder shown, read after it shows, away from the main thread: one that names one of
-    /// its pictures' extensions becomes that picture's alone, for its mark and the writes that carry it. Only XMP
-    /// sidecars several pictures share are read, each once while it is unchanged; the folder shows without waiting.
+    /// The shared sidecars of the folder or the results shown: one that names one of its pictures' extensions becomes
+    /// that picture's alone, for its mark and the writes that carry it. What was read of each before narrows them at
+    /// once (`sidecarsNamed`); the rest are read after they show, away from the main thread, each once while it is
+    /// unchanged, and nothing waits for them.
     private func narrowSharedSidecars() {
         sidecarsNarrowing?.cancel()
         sidecarsNarrowing = nil
         let shared = sidecars.shared
         guard !shared.isEmpty else { return }
+        var entries: [DiskPath: DirectoryEntry] = [:]
+        let wanted = Set(shared)
+        for sidecar in sidecars.byPicture.values.joined() where wanted.contains(DiskPath(sidecar.path)) {
+            entries[DiskPath(sidecar.path)] = sidecar
+        }
+        var known: [DiskPath: String] = [:]
+        var unread: [DiskPath] = []
+        for sidecar in shared {
+            let entry = entries[sidecar]
+            // Search results' entries have no time or size: what was read of the sidecar holds for them.
+            if let read = sidecarsNamed[sidecar],
+                entry?.modifiedMs == nil || (read.modified == entry?.modifiedMs && read.size == entry?.sizeBytes)
+            {
+                if let ext = read.ext { known[sidecar] = ext }
+            } else {
+                unread.append(sidecar)
+            }
+        }
+        applyNarrowing(known)
+        guard !unread.isEmpty else { return }
         sidecarsGeneration &+= 1
         let generation = sidecarsGeneration
+        let stamps = unread.map { (path: $0, modified: entries[$0]?.modifiedMs, size: entries[$0]?.sizeBytes) }
         sidecarsNarrowing = Task { [weak self] in
-            let named = await BlockingWork.run(qos: .utility) {
-                var named: [DiskPath: String] = [:]
-                for sidecar in shared {
-                    if let ext = XMPLookup.cachedSidecar(sidecar.string)?.sidecarForExtension { named[sidecar] = ext }
-                }
-                return named
+            let read = await BlockingWork.run(qos: .utility) {
+                stamps.map { ($0, XMPLookup.cachedSidecar($0.path.string)?.sidecarForExtension) }
             }
-            guard let self, !Task.isCancelled, generation == self.sidecarsGeneration, !named.isEmpty else { return }
-            let before = self.sidecars
-            self.sidecars = before.narrowed(named)
-            // The pictures that lost a sidecar lose its mark; the status bar counts them again.
-            let changed = Set(
-                before.byPicture.keys.filter { before.byPicture[$0]?.count != self.sidecars.byPicture[$0]?.count })
-            if !changed.isEmpty { pane?.refresh(paths: changed) }
-            updateStatus()
+            guard let self, !Task.isCancelled, generation == self.sidecarsGeneration else { return }
+            var named: [DiskPath: String] = [:]
+            for (stamp, ext) in read {
+                self.sidecarsNamed[stamp.path] = (stamp.modified, stamp.size, ext)
+                if let ext { named[stamp.path] = ext }
+            }
+            self.applyNarrowing(named)
         }
+    }
+
+    /// The pairings narrowed by what `named` says each shared sidecar is for, the pictures that lost a sidecar losing
+    /// its mark, and the status bar counting them again.
+    private func applyNarrowing(_ named: [DiskPath: String]) {
+        guard !named.isEmpty else { return }
+        let before = sidecars
+        sidecars = before.narrowed(named)
+        let changed = Set(
+            before.byPicture.keys.filter { before.byPicture[$0]?.count != sidecars.byPicture[$0]?.count })
+        if !changed.isEmpty { pane?.refresh(paths: changed) }
+        updateStatus()
     }
 
     private func refold() {

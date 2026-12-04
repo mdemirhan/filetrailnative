@@ -2644,6 +2644,8 @@ extension MainWindowController: ExplorerWindowContext {
         context.listIsGrouped = activePane.activeGroupBy != .none
         context.previewsShown = shownViewMode.isPreviews
         context.previewCaptionsShown = content.previewLook.caption != .none
+        // As Survey counts them: the pictures the viewer shows.
+        context.picturesToSurvey = hasPicturesToSurvey
         context.paneShowsFile = activePane.viewer != nil
         context.fileShownCanGoToTrash = fileInPlaceToTrash != nil
         context.fileShownCanOpen = fileInPlaceToOpen != nil

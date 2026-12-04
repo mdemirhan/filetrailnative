@@ -92,7 +92,7 @@ extension TextViewerController {
 
     /// Survey's pictures go and the picture shown alone is back, with the keyboard where the viewer had it: in a
     /// picture of Survey's, hidden now. `forget`: Survey is over, not waiting for Return to come back.
-    private func leaveSurveyPictures(forget: Bool) {
+    func leaveSurveyPictures(forget: Bool) {
         let hadKeyboard = hasKeyboard
         pictures.endSurvey()
         if forget {
@@ -107,6 +107,18 @@ extension TextViewerController {
     func takeOutOfSurvey() {
         guard pictures.isSurveying, pictures.survey?.takeOutActive() != nil else { return NSSound.beep() }
         showSurvey(slides: true)
+    }
+
+    /// The picture after the active one becomes active, after a tag key that moves on; false at the last.
+    func activateNextInSurvey() -> Bool {
+        guard pictures.isSurveying, var survey = pictures.survey, survey.active + 1 < survey.paths.count else {
+            return false
+        }
+        survey.step(1)
+        pictures.survey = survey
+        lookSurvey()
+        refreshChrome()
+        return true
     }
 
     /// The picture at `index` becomes active (a click on it).

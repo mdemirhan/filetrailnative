@@ -438,6 +438,9 @@ final class ViewerPictures {
     }
     /// One of Survey's pictures moving the others, so their moves don't move it again.
     private var linkingSurvey = false
+    /// The middle of what showed, as a share of the picture, when this Survey's pictures were zoomed last: where Z with
+    /// the pointer over none zooms again.
+    private var surveyZoomedAt: CGPoint?
     /// How Survey's pictures move together, in the order shown.
     private(set) var surveyLinks = PictureLinks(count: 0)
     /// The pictures `surveyLinks` is of, in its order.
@@ -524,6 +527,7 @@ final class ViewerPictures {
     func endSurvey() {
         guard isSurveying else { return }
         isSurveying = false
+        surveyZoomedAt = nil
         surveyLinks = PictureLinks(count: 0)
         surveyLinked = []
         for slot in surveySlots where slot.path != nil { slot.clear() }
@@ -596,7 +600,14 @@ final class ViewerPictures {
     /// the place last zoomed to.
     func zoomSurvey(at slot: PictureSlot?, point: NSPoint?) {
         guard isSurveying, let slot = slot ?? surveyShown.first(where: { $0.drawn != nil }) else { return }
-        slot.imageView.zoomToggle(at: point)
+        let view = slot.imageView
+        if point == nil, view.fit != .none, view.image != nil, let middle = surveyZoomedAt {
+            // With the pointer over no picture: 100% at the place last zoomed to in this Survey.
+            view.show(place: (1, middle))
+        } else {
+            view.zoomToggle(at: point)
+        }
+        if view.fit == .none { surveyZoomedAt = view.place.middle }
         linkSurvey(from: slot)
     }
 

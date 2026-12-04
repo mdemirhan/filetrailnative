@@ -94,12 +94,19 @@ struct ListingSidecars: Sendable {
             folders.insert(NodePath.dirname(entry.path))
         }
         guard !folders.isEmpty else { return .none }
+        // Only the results in those folders are looked at again, whatever the number of results.
         var byFolder: [String: [DirectoryEntry]] = [:]
-        for entry in results + companions {
+        var shown = Set<DiskPath>()
+        for entry in results {
+            let folder = NodePath.dirname(entry.path)
+            guard folders.contains(folder) else { continue }
+            byFolder[folder, default: []].append(entry)
+            shown.insert(DiskPath(entry.path))
+        }
+        for entry in companions {
             let folder = NodePath.dirname(entry.path)
             if folders.contains(folder) { byFolder[folder, default: []].append(entry) }
         }
-        let shown = Set(results.lazy.map { DiskPath($0.path) })
         var byPicture: [DiskPath: [DirectoryEntry]] = [:]
         var picturesOf: [DiskPath: [DiskPath]] = [:]
         for entries in byFolder.values {
@@ -108,7 +115,10 @@ struct ListingSidecars: Sendable {
             picturesOf.merge(paired.picturesOf) { first, _ in first }
         }
         guard !byPicture.isEmpty else { return .none }
-        let folded = results.filter { picturesOf[DiskPath($0.path)] == nil }
+        // Only a sidecar folds away.
+        let folded = results.filter { entry in
+            !SidecarIndex.extensions.contains(entry.fileExtension) || picturesOf[DiskPath(entry.path)] == nil
+        }
         return ListingSidecars(
             folded: folded, byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive)
     }

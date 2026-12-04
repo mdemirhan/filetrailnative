@@ -234,6 +234,8 @@ static void search_list(search_worker *worker, int fd, const char *folder, size_
 
     char held[FT_HELD_NAME_SIZE];
     int listed = 0;
+    /* Every item passed: the listing came to its end, not to a stop, a failure or an error. */
+    int whole = 0;
     for (;;) {
         if (search_should_stop(search)) break;
         errno = 0;
@@ -246,6 +248,8 @@ static void search_list(search_worker *worker, int fd, const char *folder, size_
                 } else if (!search_is_gone(errnum)) {
                     atomic_store(&search->unreadable, 1);
                 }
+            } else {
+                whole = 1;
             }
             break;
         }
@@ -328,7 +332,7 @@ static void search_list(search_worker *worker, int fd, const char *folder, size_
         }
     }
     /* Every item of the folder has passed: what was noted of them is settled, the folder's path in `folder`. */
-    if (search->folder_done) search->folder_done(search->context, worker->index, folder, folder_length);
+    if (search->folder_done) search->folder_done(search->context, worker->index, folder, folder_length, whole);
     closedir(listing);
 }
 

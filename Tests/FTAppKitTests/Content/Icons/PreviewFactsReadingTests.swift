@@ -243,6 +243,33 @@ import Testing
         #expect(cache.facts(of: DiskPath(a.path), PreviewFactsCache.Stamp(a))??.aspect == 1.5)
     }
 
+    // Files added to a reader that looks them up (the Rating filter's, in a view that reads no facts) are found on
+    // disk too, told at once and not read again, also while the reader is busy with the rest; files added without it
+    // are read, as a change in the folder is.
+    @Test func filesAddedToLookUpAreFoundOnDisk() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let first = diskStore(directory)
+        let reads = Reads()
+        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _ in reads(path) }, disk: first)
+        earlier.read(wanted(["a.jpg", "b.jpg", "c.jpg"]))
+        #expect(await waitUntil { !earlier.isReading })
+        first.flush()
+
+        let laterReads = Reads()
+        let later = PreviewFactsReading(
+            cache: PreviewFactsCache(), read: { path, _ in laterReads(path) }, disk: diskStore(directory))
+        let told = Told()
+        later.onRead = { told.batches.append($0.map(\.name)) }
+        later.add(wanted(["a.jpg", "b.jpg"]), lookingUp: true)
+        #expect(await waitUntil { Set(told.all) == ["a.jpg", "b.jpg"] })
+        #expect(await waitUntil { !later.isReading })
+        #expect(laterReads.read.isEmpty)
+        later.add(wanted(["c.jpg"]))
+        #expect(await waitUntil { Set(told.all) == ["a.jpg", "b.jpg", "c.jpg"] && !later.isReading })
+        #expect(laterReads.read == ["/f/c.jpg"])
+    }
+
     // A file that holds its reader past `stuckAfter` (a share that stopped answering) doesn't hold the rest of the
     // list: another reader goes on with it, and the file is told once it is read at last.
     @Test func aStuckFileDoesntHoldTheRestOfTheList() async {

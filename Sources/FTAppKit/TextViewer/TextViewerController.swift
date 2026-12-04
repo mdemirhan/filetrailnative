@@ -964,6 +964,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     private func showBody(_ shown: Body) {
         let before = shownBody
+        // Anything but a picture in the viewer (the file under Survey gone, or another kind of file) ends Survey: its
+        // pictures are on the stage that is hidden now.
+        if shown != .image, pictures.survey != nil { leaveSurveyPictures(forget: true) }
         // Hiding the text, the Preview, a PDF or Quick Look's preview takes the keyboard from it: the viewer keeps it.
         let keyboard =
             view.window.map {

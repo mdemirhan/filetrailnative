@@ -259,10 +259,11 @@ public struct XMPFields: Equatable, Sendable {
         labels = label.map { [$0] } ?? (darktableLabels.isEmpty ? digiKamLabel.map { [$0] } ?? [] : darktableLabels)
     }
 
-    /// `xmp:Rating`: 1 to 5 stars, −1 Rejected, 0 none. A fraction is rounded, as some apps write "3.0".
+    /// `xmp:Rating`: 1 to 5 stars, −1 Rejected, 0 none. A fraction is rounded, as some apps write "3.0"; a number past
+    /// the ends is the end it is past.
     static func rating(xmp text: String) -> XMPRating? {
         guard let value = Double(text), value.isFinite else { return nil }
-        let rounded = Int(value.rounded())
+        let rounded = value.rounded()
         if rounded < 0 { return .rejected }
         return XMPRating(byte: Int8(min(rounded, 5)))
     }
@@ -279,8 +280,9 @@ public struct XMPFields: Equatable, Sendable {
         }
     }
 
+    /// A whole number as an XMP writes one ("3", "3.0"); nil for one that isn't, or that no Int holds ("1e20").
     static func integer(_ text: String) -> Int? {
-        Int(text.trimmingCharacters(in: .whitespaces)) ?? Double(text).flatMap { $0.isFinite ? Int($0) : nil }
+        Int(text.trimmingCharacters(in: .whitespaces)) ?? Double(text).flatMap { Int(exactly: $0.rounded(.towardZero)) }
     }
 
     private static func cleaned(_ values: [String]) -> [String] {

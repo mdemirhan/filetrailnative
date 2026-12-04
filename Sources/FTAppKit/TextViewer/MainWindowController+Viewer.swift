@@ -63,6 +63,11 @@ extension MainWindowController {
         guard let pane = panes.first(where: { $0.viewer?.mode == .inPlace && $0.viewer === commandViewer }),
             let viewer = pane.viewer
         else { return false }
+        // Survey shows its own pictures: the file under it doesn't step, out of sight.
+        guard !viewer.isSurveying else {
+            if beeps { NSSound.beep() }
+            return false
+        }
         // Nowhere to go (an end of the files, the only file, or the file shown is gone from its folder): the key
         // beeps, as a key that can't act does.
         guard let target = stepTarget(by: step, toEnd: toEnd, in: pane) else {
@@ -80,9 +85,9 @@ extension MainWindowController {
     /// Whether Next File (`step` 1) or Previous File (-1) would step now, as `stepFile` would: for the command palette,
     /// which dims it where it wouldn't.
     func canStepFile(by step: Int, toEnd: Bool = false) -> Bool {
-        guard let pane = panes.first(where: { $0.viewer?.mode == .inPlace && $0.viewer === commandViewer }) else {
-            return false
-        }
+        guard let pane = panes.first(where: { $0.viewer?.mode == .inPlace && $0.viewer === commandViewer }),
+            pane.viewer?.isSurveying != true
+        else { return false }
         return stepTarget(by: step, toEnd: toEnd, in: pane) != nil
     }
 
@@ -172,7 +177,8 @@ extension MainWindowController {
         let index = (viewer.comparePath ?? viewer.path).flatMap { folder.place(of: $0) }
         viewer.position = index.map { ($0, files.count) }
         viewer.positionIsOfSelection = viewer.selectionSet != nil
-        guard viewer.mode == .inPlace else { return }
+        // In Survey the files ahead of the one under it aren't shown: nothing is made for them.
+        guard viewer.mode == .inPlace, !viewer.isSurveying else { return }
         // Ahead in the direction the last step went, and behind, as far as Settings → General says.
         let memory = preferences.memoryForSpeed
         // Those ahead come first, each place once: as many as there are other files, up to the setting's number.
@@ -315,6 +321,17 @@ extension MainWindowController {
                 // Survey's active picture goes, out of Survey at once; Undo brings it back into Survey when its file
                 // is back in the folder (`surveyFilesChanged`).
                 viewer.surveyFileGone(target)
+                // The file the viewer shows under Survey is the one going (Survey opened on it, or it was shown alone
+                // with Return): it shows another of Survey's pictures first, as a file going in place does, so the
+                // viewer has no file gone to tell of over Survey.
+                if viewer.isSurveying, let path = viewer.path, samePath(path, target),
+                    let next = viewer.surveyActivePath
+                {
+                    pane.navigationHistory.record(next, mode: .replace)
+                    viewer.show(next, focus: false)
+                    self.updatePosition(of: viewer, in: pane)
+                    self.paneChanged(.history, in: pane)
+                }
             } else if viewer.isComparing {
                 // The candidate goes; the next picture takes its place, or Compare ends with none left to compare.
                 // The next picture, or the one before from the last.

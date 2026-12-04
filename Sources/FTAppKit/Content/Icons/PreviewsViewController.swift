@@ -672,8 +672,8 @@ final class PreviewsViewController: IconViewController {
         positionRenameField()
     }
 
-    /// The turns sidecars give the RAWs whose facts were read: a turn that comes or changes makes that picture's preview
-    /// again, turned; a RAW with sidecars that waited for its facts has its preview asked for now.
+    /// The turns sidecars give the RAWs whose facts were read: a turn that comes, changes or goes (its sidecar removed)
+    /// makes that picture's preview again; a RAW with sidecars that waited for its facts has its preview asked for now.
     private func takeTurns(_ read: [DiskPath]) {
         let listed = indexByPath
         let cache = PreviewFactsCache.shared
@@ -683,7 +683,12 @@ final class PreviewsViewController: IconViewController {
             guard let index = listed[key], entries.indices.contains(index) else { continue }
             let entry = entries[index]
             let sidecars = host?.sidecarFiles(for: key) ?? []
-            guard !sidecars.isEmpty, isPicture(entry) else { continue }
+            guard isPicture(entry) else { continue }
+            guard !sidecars.isEmpty else {
+                // No sidecar now: a turn one gave before goes.
+                if PreviewThumbnails.sidecarTurns.set(nil, forPath: entry.path) { turned.insert(key) }
+                continue
+            }
             let facts = cache.facts(of: key, PreviewFactsCache.Stamp(entry, sidecars: sidecars)) ?? nil
             if PreviewThumbnails.sidecarTurns.set(facts?.sidecarTurn, forPath: entry.path) {
                 turned.insert(key)

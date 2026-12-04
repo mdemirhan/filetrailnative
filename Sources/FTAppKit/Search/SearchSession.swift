@@ -828,7 +828,7 @@ final class SearchSession {
             update.status != status || update.error != error || update.truncated != truncated ? .status : []
         // Each once, though the search before may have found it too.
         let newCompanions =
-            resultCompanions.isEmpty
+            resultCompanions.isEmpty || update.companions.isEmpty
             ? update.companions
             : {
                 let known = Set(resultCompanions.map(\.path))

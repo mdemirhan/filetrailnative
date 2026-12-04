@@ -135,16 +135,19 @@ struct SearchSidecarsWalkTests {
         }
     }
 
-    // The extensions the walk notes, from a name's bytes: a picture's or a movie's, in any case, and no other.
+    // A name's extension, lowercased, from its bytes; and whether it is a picture's or a movie's, as a thread asks it.
     @Test func aPicturesExtensionIsKnownFromItsBytes() {
-        func has(_ path: String, _ nameOffset: Int) -> Bool {
+        func key(_ path: String, _ nameOffset: Int) -> String? {
             Array(path.utf8).withUnsafeBufferPointer {
-                WalkSearchRuntime.Walk.hasPictureExtension($0, nameOffset: nameOffset)
+                WalkSearchRuntime.Walk.extensionKey($0, nameOffset: nameOffset)
             }
         }
-        #expect(has("/a/IMG.ARW", 3) && has("/a/IMG.jpeg", 3) && has("/a/c.MP4", 3) && has("/a/x.heic", 3))
-        #expect(!has("/a/IMG.xmp", 3) && !has("/a/notes.txt", 3) && !has("/a/jpg", 3) && !has("/a/.jpg", 3))
-        #expect(!has("/a/x.verylongextension", 3))
+        #expect(key("/a/IMG.ARW", 3) == "arw" && key("/a/x.HeIc", 3) == "heic" && key("/a/c.MP4", 3) == "mp4")
+        #expect(key("/a/jpg", 3) == nil && key("/a/.jpg", 3) == nil && key("/a/x.verylongext", 3) == nil)
+        let notes = WalkSearchRuntime.Walk.FolderNotes()
+        #expect(notes.isPictureOrMovie("arw") && notes.isPictureOrMovie("jpeg") && notes.isPictureOrMovie("mov"))
+        #expect(!notes.isPictureOrMovie("xmp") && !notes.isPictureOrMovie("txt"))
+        #expect(notes.isPictureOrMovie("arw"))
     }
 
     // The extensions the walk notes, from a name's bytes: a sidecar's, in any case, and nothing else.

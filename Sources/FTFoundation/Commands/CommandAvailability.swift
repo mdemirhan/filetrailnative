@@ -119,6 +119,8 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     public var previewsShown: Bool?
     /// The Previews view's captions show something, so where they go can be chosen (nil: they do).
     public var previewCaptionsShown: Bool?
+    /// Two pictures or more the viewer shows are selected, for Survey (nil: as their extensions say).
+    public var picturesToSurvey: Bool?
     /// The active pane shows a file in place of its folder (Open in Viewer): what acts on the folder or its items
     /// waits, as neither is on screen.
     public var paneShowsFile = false
@@ -716,6 +718,7 @@ public enum CommandAvailability {
             return context.previewsShown ?? true
         // Two pictures or more selected: Survey shows them together.
         case .survey:
+            if let surveyable = context.picturesToSurvey { return surveyable }
             return context.selectedPathsInViewOrder.lazy.filter { path in
                 FileCategory.of(fileExtension: String(NodePath.extname(path).dropFirst()), isFolder: false)
                     == .pictures

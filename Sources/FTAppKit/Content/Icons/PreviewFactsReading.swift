@@ -142,8 +142,8 @@ final class PreviewFactsReading {
             /// Those read or being read, of this list, each as it was asked for.
             var taken = Set<Version>()
             var paused = false
-            /// Whether the list is still to be looked up on disk before any file of it is read.
-            var toLookUp = false
+            /// The files still to be looked up on disk before any file is read: the list, or files added to it.
+            var toLookUp: [Wanted] = []
             /// The readers reading a file now: which, and since when.
             var busy: [Int: (since: ContinuousClock.Instant, key: DiskPath)] = [:]
             /// What was read and not yet told, of this list.
@@ -188,9 +188,9 @@ final class PreviewFactsReading {
         /// The whole list to look up on disk, once, for `generation`; nil when it was looked up, or isn't to be.
         func takeLookUp(_ generation: Int) -> [Wanted]? {
             state.withLock { state in
-                guard state.generation == generation, state.toLookUp else { return nil }
-                state.toLookUp = false
-                return state.list
+                guard state.generation == generation, !state.toLookUp.isEmpty else { return nil }
+                defer { state.toLookUp = [] }
+                return state.toLookUp
             }
         }
 
@@ -321,7 +321,7 @@ final class PreviewFactsReading {
             state.first = []
             state.nextFirst = 0
             state.taken = []
-            state.toLookUp = lookUp
+            state.toLookUp = lookUp ? wanted : []
             state.busy = [:]
             state.read = []
         }
@@ -339,10 +339,13 @@ final class PreviewFactsReading {
     }
 
     /// Reads `wanted` too, before the rest of the list: files that came into the folder, or changed in it, which are
-    /// read again though they were read before for this list.
-    func add(_ wanted: [Wanted]) {
+    /// read again though they were read before for this list. `lookingUp`: looked up on disk first, as a list is,
+    /// files wanted that may have been read before (the Rating filter's).
+    func add(_ wanted: [Wanted], lookingUp: Bool = false) {
         guard !wanted.isEmpty else { return }
+        let lookUp = lookingUp && disk != nil
         queue.state.withLock { state in
+            if lookUp { state.toLookUp.append(contentsOf: wanted) }
             state.list.append(contentsOf: wanted)
             state.first = Array(state.first[state.nextFirst...]) + wanted
             state.nextFirst = 0
@@ -370,7 +373,7 @@ final class PreviewFactsReading {
             state.first = []
             state.nextFirst = 0
             state.taken = []
-            state.toLookUp = false
+            state.toLookUp = []
             state.busy = [:]
             state.read = []
         }
@@ -395,15 +398,20 @@ final class PreviewFactsReading {
         let number = nextReader
         nextReader += 1
         tasks[number] = Task { [weak self] in
-            if let disk, let list = queue.takeLookUp(generation) {
-                self?.stage = "looking up on disk"
-                let found = await BlockingWork.run(qos: .userInitiated) {
-                    Self.lookUp(list, in: disk, queue: queue, generation: generation)
-                }
-                guard let self, queue.generation == generation else { return }
-                self.keep(found, record: false)
-            }
             while true {
+                // What is to be looked up on disk first: the list, or files added to it since (`add(lookingUp:)`).
+                if let disk, let list = queue.takeLookUp(generation) {
+                    self?.stage = "looking up on disk"
+                    let found = await BlockingWork.run(qos: .userInitiated) {
+                        Self.lookUp(list, in: disk, queue: queue, generation: generation)
+                    }
+                    guard let self, queue.generation == generation else { return }
+                    self.keep(found, record: false)
+                    guard queue.hasMore(generation) else {
+                        self.tasks[number] = nil
+                        return
+                    }
+                }
                 self?.stage = "waiting for a batch"
                 // The files in view at the pictures' priority, as their rows wait for them: a disk read at a lower one
                 // waits behind the pictures'. The rest of the folder at a low one.

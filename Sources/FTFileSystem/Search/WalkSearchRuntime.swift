@@ -38,9 +38,19 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         /// The items of the folder a thread is listing that matter to sidecars: those with a sidecar's extension, the
         /// pictures and movies (a sidecar's partners), and those the search kept.
         final class FolderNotes {
-            var sidecars: [(name: String, path: String, isHidden: Bool)] = []
-            var pictures: [(name: String, path: String, isHidden: Bool)] = []
+            var sidecars: [String] = []
+            var pictures: [String] = []
             var kept: [(name: String, isFolder: Bool)] = []
+            /// Whether each extension met is a picture's or a movie's, asked of `PreviewKind` once by this thread.
+            private var pictureExtensions: [String: Bool] = [:]
+
+            func isPictureOrMovie(_ fileExtension: String) -> Bool {
+                if let known = pictureExtensions[fileExtension] { return known }
+                let kind = PreviewKind.of(fileExtension: fileExtension)
+                let answer = kind == .pictures || kind == .movies
+                pictureExtensions[fileExtension] = answer
+                return answer
+            }
         }
 
         init(
@@ -108,40 +118,38 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             return (bytes[0], bytes[1], bytes[2])
         }
 
-        /// Whether the name at `nameOffset` of `path` has a picture's or a movie's extension, which a sidecar can belong
-        /// to (`PreviewKind`): its extension, at most eight bytes, lowercased into a short string, looked up.
-        static func hasPictureExtension(_ path: UnsafeBufferPointer<UInt8>, nameOffset: Int) -> Bool {
+        /// The extension of the name at `nameOffset` of `path`, lowercased, at most eight bytes: short enough to be held
+        /// in the string itself, so nothing is allocated for it. Nil for a name without one, or a longer one.
+        static func extensionKey(_ path: UnsafeBufferPointer<UInt8>, nameOffset: Int) -> String? {
             var dot = path.count - 1
             while dot > nameOffset, path[dot] != UInt8(ascii: ".") { dot -= 1 }
             let length = path.count - dot - 1
-            guard dot > nameOffset, length > 0, length <= 8 else { return false }
-            // Short enough to be held in the string itself: nothing is allocated for it.
-            let ext = String(unsafeUninitializedCapacity: length) { buffer in
+            guard dot > nameOffset, length > 0, length <= 8 else { return nil }
+            return String(unsafeUninitializedCapacity: length) { buffer in
                 for offset in 0..<length {
                     let byte = path[dot + 1 + offset]
                     buffer[offset] = byte >= 65 && byte <= 90 ? byte + 32 : byte
                 }
                 return length
             }
-            let kind = PreviewKind.of(fileExtension: ext)
-            return kind == .pictures || kind == .movies
         }
 
         /// A thread has listed `folder`: what it noted is paired as the folder's listing pairs it (`SidecarIndex`), and
         /// kept beside the results: each sidecar of a picture it kept that the search didn't keep itself, and each other
-        /// picture such a sidecar, or one the search kept, is shared with.
-        func folderDone(worker: Int, folder: String) {
+        /// picture such a sidecar, or one the search kept, is shared with. A folder not listed whole (the results at
+        /// their limit) keeps nothing: a sidecar shared with a picture not listed yet would seem one picture's alone.
+        func folderDone(worker: Int, folder: String, whole: Bool = true) {
             let noted = notes[worker % notes.count]
             defer {
                 noted.sidecars.removeAll(keepingCapacity: true)
                 noted.pictures.removeAll(keepingCapacity: true)
                 noted.kept.removeAll(keepingCapacity: true)
             }
-            guard !noted.sidecars.isEmpty, !noted.kept.isEmpty else { return }
+            guard whole, !noted.sidecars.isEmpty, !noted.kept.isEmpty else { return }
             let keptNames = Set(noted.kept.map(\.name))
             // The folder's items as far as sidecars go: those kept first, then the rest of its sidecars and pictures.
-            let others = (noted.sidecars + noted.pictures).filter { !keptNames.contains($0.name) }
-            let names = noted.kept.map(\.name) + others.map(\.name)
+            let others = (noted.sidecars + noted.pictures).filter { !keptNames.contains($0) }
+            let names = noted.kept.map(\.name) + others
             let folders = noted.kept.map(\.isFolder) + others.map { _ in false }
             let index = SidecarIndex(names: names, isFolder: folders, caseSensitive: caseSensitive)
             let keptCount = noted.kept.count
@@ -152,11 +160,12 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 for picture in pictures where picture >= keptCount { found.insert(picture) }
             }
             guard !found.isEmpty else { return }
+            let prefix = folder.hasSuffix("/") ? folder : folder + "/"
             let items = found.sorted().map { position in
-                let item = others[position - keptCount]
+                let name = others[position - keptCount]
                 return SearchResults.item(
-                    rootPath: rootPath, path: item.path, name: item.name, parentPath: folder, isFolder: false,
-                    isHidden: item.isHidden)
+                    rootPath: rootPath, path: prefix + name, name: name, parentPath: folder, isFolder: false,
+                    isHidden: name.hasPrefix("."))
             }
             lock.withLock { companionItems.append(contentsOf: items) }
         }
@@ -172,17 +181,13 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 return Int32(FT_SEARCH_SKIP)
             }
             // A sidecar's name, or a picture's, matched or not, is noted: its picture may be, or a picture it shares a
-            // sidecar with (`folderDone`).
+            // sidecar with (`folderDone`). Its name alone; its path is made only for one kept.
             if !isFolder, !isLink {
-                let isSidecar = Self.hasSidecarExtension(pathBytes, nameOffset: nameOffset)
-                if isSidecar || Self.hasPictureExtension(pathBytes, nameOffset: nameOffset) {
-                    let name = String(decoding: pathBytes[nameOffset...], as: UTF8.self)
-                    let item = (name, String(decoding: pathBytes, as: UTF8.self), name.hasPrefix("."))
-                    if isSidecar {
-                        notes[worker % notes.count].sidecars.append(item)
-                    } else {
-                        notes[worker % notes.count].pictures.append(item)
-                    }
+                let noted = notes[worker % notes.count]
+                if Self.hasSidecarExtension(pathBytes, nameOffset: nameOffset) {
+                    noted.sidecars.append(String(decoding: pathBytes[nameOffset...], as: UTF8.self))
+                } else if let ext = Self.extensionKey(pathBytes, nameOffset: nameOffset), noted.isPictureOrMovie(ext) {
+                    noted.pictures.append(String(decoding: pathBytes[nameOffset...], as: UTF8.self))
                 }
             }
             let scratch = scratches[worker % scratches.count]
@@ -392,11 +397,11 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             info: info, folder: folder, worker: Int(worker)) ? 1 : 0
     }
 
-    private static let folderDone: ft_search_folder_done = { context, worker, folder, length in
+    private static let folderDone: ft_search_folder_done = { context, worker, folder, length, whole in
         guard let context, let folder else { return }
         let walk = Unmanaged<Walk>.fromOpaque(context).takeUnretainedValue()
         let path = String(decoding: UnsafeRawBufferPointer(start: folder, count: length), as: UTF8.self)
-        walk.folderDone(worker: Int(worker), folder: path)
+        walk.folderDone(worker: Int(worker), folder: path, whole: whole != 0)
     }
 
     private func finish(_ jobId: String, walk: Walk, result: ft_search_result) {
