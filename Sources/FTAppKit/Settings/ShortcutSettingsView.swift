@@ -325,8 +325,8 @@ final class ShortcutRowView: ThemedView {
     }
 
     /// The keys, the place recorded and the note as they are now. The key views are kept where they can be, so the one
-    /// recording keeps the keyboard.
-    func update(model: ShortcutSettingsModel) {
+    /// recording keeps the keyboard. `tagChanged`: a tag key's tag is not its default, which ↺ restores with the keys.
+    func update(model: ShortcutSettingsModel, tagChanged: Bool = false) {
         if command.fixed {
             for key in fixedKeys { key.removeFromSuperview() }
             fixedKeys = model.shortcuts(command.id).map { ShortcutFixedKey(shortcut: $0, theme: theme) }
@@ -335,7 +335,8 @@ final class ShortcutRowView: ThemedView {
             setNote(nil)
             return
         }
-        customized = model.isCustomized(command.id) || viewerCommand.map { model.isCustomized($0.id) } ?? false
+        customized =
+            tagChanged || model.isCustomized(command.id) || viewerCommand.map { model.isCustomized($0.id) } ?? false
         showRestoreButton(customized)
         slots = syncSlots(slots, of: command, model: model)
         if let viewerCommand { viewerSlots = syncSlots(viewerSlots, of: viewerCommand, model: model) }
@@ -803,6 +804,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         keySearchButton.owner = self
         intro.setAccessibilityIdentifier("settings.shortcuts.intro")
         restoreAllButton.setAccessibilityLabel("Restore Default Shortcuts")
+        restoreAllButton.setAccessibilityIdentifier("settings.shortcuts.restoreAll")
         restoreAllButton.target = self
         restoreAllButton.action = #selector(restoreAllPressed(_:))
         model.tagNames = Self.tagNames(tagKeys)
@@ -852,7 +854,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         let choices = TagKeyChoices.choices(inUse: tagsInUse, saved: Array(tagKeys.values))
         for group in groups {
             for row in group.rows {
-                row.update(model: model)
+                row.update(model: model, tagChanged: TagKeys.isChanged(row.command.id, in: tagKeys))
                 guard let picker = row.tagPicker else { continue }
                 let tag = TagKeys.tag(of: row.command.id, in: tagKeys)
                 picker.update(choices: choices, tag: tag)
@@ -860,7 +862,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
                 row.setHint(gone ? ShortcutSettingsText.tagNotInUse : nil)
             }
         }
-        restoreAllButton.isEnabled = model.anyCustomized
+        restoreAllButton.isEnabled = model.anyCustomized || TagKeys.anyChanged(tagKeys)
         if let slot = model.recording, let view = slotView(slot), window?.firstResponder !== view {
             window?.makeFirstResponder(view)
         }
@@ -943,6 +945,10 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     func tagChosen(_ tag: TagKeyTag?, for id: ShortcutCommandID) {
         var next = tagKeys
         next[id.rawValue] = tag
+        setTagKeys(next)
+    }
+
+    private func setTagKeys(_ next: TagKeyTags) {
         guard next != tagKeys else { return }
         tagKeys = next
         model.tagNames = Self.tagNames(next)
@@ -954,7 +960,8 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         for row in rows where row !== entered { row.unhover() }
     }
 
-    /// Restore Default: the row's keys, and its keys in the viewer.
+    /// Restore Default: the row's keys, its keys in the viewer, and a tag key's default tag. The keys are saved first:
+    /// saving one refreshes the page from what is saved, which would take back the other if it were not saved yet.
     func resetCommand(_ id: ShortcutCommandID) {
         guard let viewer = TagKeys.viewerCommand(of: id) else { return save(model.reset(id)) }
         _ = model.reset(id)
@@ -962,6 +969,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         let saved = model.reset(viewer)
         if model.note == nil { model.note = note }
         save(saved)
+        if TagKeys.slot(of: id) != nil { tagChosen(TagKeys.defaultTags[id.rawValue], for: id) }
     }
 
     func reassign(_ slot: ShortcutSlot, _ shortcut: String) { save(model.give(slot, shortcut)) }
@@ -971,7 +979,11 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         save(nil)
     }
 
-    @objc private func restoreAllPressed(_ sender: Any?) { save(model.resetAll()) }
+    /// Restore Defaults: every key, and every tag key's default tag.
+    @objc private func restoreAllPressed(_ sender: Any?) {
+        save(model.resetAll())
+        setTagKeys(TagKeys.defaultsInUse)
+    }
 
     // MARK: Search
 

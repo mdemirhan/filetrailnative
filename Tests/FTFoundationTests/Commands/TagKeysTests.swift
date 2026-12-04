@@ -365,6 +365,29 @@ struct TagKeyDefaultsTests {
         #expect(TagKeys.inUse(chosen: saved.chosen, cleared: saved.cleared) == tags)
     }
 
+    // Every slot on its default, as Restore Defaults leaves them, is saved as nothing chosen and nothing set to None.
+    @Test func theDefaultsAreSavedAsNothingChosen() {
+        let saved = TagKeys.saved(TagKeys.defaultsInUse)
+        #expect(saved.chosen.isEmpty && saved.cleared.isEmpty)
+        // One slot on another tag: every slot saved as it shows.
+        var tags = TagKeys.defaultsInUse
+        tags["tagKey2"] = picks
+        #expect(TagKeys.saved(tags).chosen.count == 5)
+    }
+
+    // A tag key is changed while its tag is not its default: another tag, or None. Other commands never are.
+    @Test func aTagKeyIsChangedWhileItsTagIsNotItsDefault() {
+        let defaults = TagKeys.defaultsInUse
+        #expect(!TagKeys.anyChanged(defaults))
+        #expect(!TagKeys.slotCommands.contains { TagKeys.isChanged($0, in: defaults) })
+        let tags = TagKeys.inUse(chosen: ["tagKey2": picks, "tagKey4": defaults["tagKey4"]!], cleared: ["tagKey3"])
+        #expect(TagKeys.slotCommands.map { TagKeys.isChanged($0, in: tags) } == [false, true, true, false, false])
+        #expect(TagKeys.anyChanged(tags))
+        // The same name in another color is another tag.
+        #expect(TagKeys.isChanged(.tagKey1, in: ["tagKey1": TagKeyTag(name: "Red", color: 0)]))
+        #expect(!TagKeys.isChanged(.viewerTagKey2, in: tags) && !TagKeys.isChanged(.editTags, in: tags))
+    }
+
     // The slots saved as None, read: known slots only, once each, in their order.
     @Test func theClearedSlotsAreReadAsTheAppUsesThem() {
         let node = JSONNode.array([.string("tagKey3"), .string("tagKey9"), .string("tagKey1"), .string("tagKey3")])

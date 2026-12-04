@@ -82,11 +82,29 @@ public enum TagKeys {
         return tags
     }
 
+    /// The tags every slot has before anything is chosen or set to None.
+    public static var defaultsInUse: TagKeyTags { inUse(chosen: [:], cleared: []) }
+
+    /// A tag key whose tag is not its default, as Settings → Shortcuts shows it customized (its ↺, and Restore
+    /// Defaults): another tag, or None. False for any other command.
+    public static func isChanged(_ command: ShortcutCommandID, in tags: TagKeyTags) -> Bool {
+        guard slot(of: command) != nil else { return false }
+        return tags[command.rawValue] != defaultTags[command.rawValue]
+    }
+
+    /// Some tag key's tag is not its default.
+    public static func anyChanged(_ tags: TagKeyTags) -> Bool {
+        slotCommands.contains { isChanged($0, in: tags) }
+    }
+
     /// What Settings saves for the tags `inUse` would give: each slot's tag as chosen, and the slots that have none as
-    /// set to None, so a default never comes back to a slot someone emptied.
+    /// set to None, so a default never comes back to a slot someone emptied. Every slot on its default, as Restore
+    /// Defaults leaves them, is saved as nothing chosen and nothing set to None.
     public static func saved(_ tags: TagKeyTags) -> (chosen: TagKeyTags, cleared: [String]) {
         let ids = slotCommands.map(\.rawValue)
-        return (tags.filter { ids.contains($0.key) }, ids.filter { tags[$0] == nil })
+        let tags = tags.filter { ids.contains($0.key) }
+        guard tags != defaultsInUse else { return ([:], []) }
+        return (tags, ids.filter { tags[$0] == nil })
     }
 
     /// The slots saved as set to None, as the app uses them: ids of tag keys there are, once each, in their order.

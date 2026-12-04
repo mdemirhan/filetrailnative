@@ -174,12 +174,69 @@ import Testing
         #expect(second.restoreButton.isHidden)
         #expect(first.slots[0].frame.minX == view.row(.editTags)?.slots[0].frame.minX)
 
-        // Restore Default takes both lines back to their defaults: ⌥1, and none on the viewer's.
+        // Restore Default takes both lines back to their defaults, ⌥1 and none on the viewer's, and the tag to Red.
         #expect(!first.restoreButton.isHidden)
         Kit.click(first.restoreButton)
         #expect(view.row(.tagKey1)?.slots.map(\.stringValue) == ["⌥1", "Key 2"])
         #expect(view.row(.tagKey1)?.viewerSlots.map(\.stringValue) == ["Key 1", "Key 2"])
+        #expect(view.row(.tagKey1)?.tagPicker?.chosenTag == TagKeys.defaultTags["tagKey1"])
         #expect(recorder.saved["shortcutOverrides"] == .object(["viewerRemoveAllTags": .array([.string("0")])]))
+        #expect(recorder.current.tagKeysInUse == TagKeys.defaultsInUse)
+        #expect(view.row(.tagKey1)?.restoreButton.isHidden == true)
+    }
+
+    // A tag key whose tag is not its default is customized, its keys as they were: its row has ↺, and Restore
+    // Defaults is on. ↺ puts its default tag back, and a slot set to None is no longer saved as None.
+    @Test func aTagChangedIsCustomizedAndRestoreDefaultPutsItsTagBack() async throws {
+        let (_, recorder, view) = try make()
+        #expect(!view.restoreAllButton.isEnabled)
+        #expect(view.rows.filter { $0.tagPicker != nil }.allSatisfy { $0.restoreButton.isHidden })
+        try picker(.tagKey1, view).choose(nil)
+        try picker(.tagKey3, view).choose(FinderTagColor.purple.systemName)
+        #expect(recorder.current.tagKeysCleared == ["tagKey1"])
+        #expect(view.restoreAllButton.isEnabled)
+        #expect(view.rows.filter { !$0.restoreButton.isHidden }.map(\.command.id) == [.tagKey1, .tagKey3])
+        #expect(recorder.current.shortcutOverrides.isEmpty)
+
+        // ↺ on Tag Key 1: Red again, out of the slots set to None; Tag Key 3 keeps its purple.
+        Kit.click(try #require(view.row(.tagKey1)).restoreButton)
+        #expect(view.row(.tagKey1)?.tagPicker?.chosenTag == TagKeys.defaultTags["tagKey1"])
+        #expect(view.row(.tagKey1)?.restoreButton.isHidden == true)
+        #expect(recorder.current.tagKeysCleared.isEmpty)
+        #expect(recorder.current.tagKeysInUse["tagKey1"] == TagKeys.defaultTags["tagKey1"])
+        #expect(recorder.current.tagKeysInUse["tagKey3"]?.name == FinderTagColor.purple.systemName)
+        #expect(view.restoreAllButton.isEnabled)
+        #expect(recorder.current.shortcutOverrides.isEmpty)
+    }
+
+    // Restore Defaults puts back every tag key's default tag with the keys: nothing saved as chosen or as None.
+    @Test func restoreDefaultsPutsBackEveryTagKeysTag() async throws {
+        var preferences = AppPreferences.defaults(theme: .light)
+        preferences.tagKeys = ["tagKey2": TagKeyTag(name: "Print", color: 0)]
+        preferences.tagKeysCleared = ["tagKey4", "tagKey5"]
+        preferences.shortcutOverrides = ["tagKey1": ["Option+P"]]
+        let (_, recorder, view) = try make(preferences)
+        #expect(view.restoreAllButton.isEnabled)
+        #expect(
+            view.rows.filter { !$0.restoreButton.isHidden }.map(\.command.id) == [
+                .tagKey1, .tagKey2, .tagKey4, .tagKey5,
+            ])
+        Kit.click(view.restoreAllButton)
+        #expect(recorder.current.tagKeys.isEmpty && recorder.current.tagKeysCleared.isEmpty)
+        #expect(recorder.current.shortcutOverrides.isEmpty)
+        #expect(recorder.saved["tagKeys"] == .object([:]) && recorder.saved["tagKeysCleared"] == .array([]))
+        let pickers = view.rows.compactMap(\.tagPicker)
+        #expect(pickers.map { $0.chosenTag?.name } == ["Red", "Orange", "Yellow", "Green", "Blue"])
+        #expect(view.row(.tagKey1)?.slots.map(\.stringValue) == ["⌥1", "Key 2"])
+        #expect(view.rows.allSatisfy { $0.restoreButton.isHidden })
+        #expect(!view.restoreAllButton.isEnabled)
+
+        // Only a tag changed: Restore Defaults is on, and puts it back.
+        try picker(.tagKey5, view).choose(nil)
+        #expect(view.restoreAllButton.isEnabled)
+        Kit.click(view.restoreAllButton)
+        #expect(recorder.current.tagKeys.isEmpty && recorder.current.tagKeysCleared.isEmpty)
+        #expect(!view.restoreAllButton.isEnabled)
     }
 
     // A viewer's row takes a letter on its own, which the Tags rows refuse; a letter the viewer uses is another

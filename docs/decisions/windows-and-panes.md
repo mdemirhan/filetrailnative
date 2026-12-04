@@ -433,7 +433,8 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
 - **Settings → Shortcuts has fixed columns: ↺, Key 1 and Key 2** (the owner, 2026-12-03: a tag key's place for a key showed only under the pointer, and was missed; keys that moved as they were given were hard to scan).
   Every row has them at the same place, each key as wide as the longest (⌃⌥⇧⌘Space), so nothing moves: an empty key is dashed and named "Key 1" or "Key 2", an empty Key 2 fainter, as most commands have one key or none.
   A click on an empty Key 2 of a command with no key records Key 1, where its key goes.
-  ↺ is Restore Default, named by its tooltip, shown only on a row whose keys differ from the default; its column stays, so the keys don't move.
+  ↺ is Restore Default, named by its tooltip, shown only on a row whose keys differ from the default, or a tag key's whose tag isn't its default; its column stays, so the keys don't move.
+  It puts a tag key's default tag back with its keys, and Restore Defaults every tag key's, as the tag keys' defaults are the page's too ([file-operations.md](file-operations.md), "The tag keys start with Finder's first five colors").
   A row with keys of the viewer's too has a second line of them, "App" and "Viewer" before the lines, and one ↺ for both.
   Replaced: a key place shown only for the row under the pointer, the keys at the row's end wherever they fell, and a Restore Default button in words.
 - **Settings → Shortcuts can be searched by the keys pressed** (the owner, 2026-12-03).

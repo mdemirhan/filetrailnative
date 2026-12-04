@@ -453,6 +453,8 @@
     "shortcut clear": {"swift": "settings.shortcuts.clear", "labelled": true},
     "shortcut intro": {"swift": "settings.shortcuts.intro"},
     "shortcut empty": {"swift": "settings.shortcuts.empty"},
+    "shortcut restore": {"swift": "settings.shortcuts.restore", "labelled": true},
+    "shortcut restore all": {"swift": "settings.shortcuts.restoreAll", "labelled": true},
     "tab view sheet": {"swift": "tabViewOptions"},
     "tab view name field": {"swift": "tabViewOptions.name"},
     "tab view name note": {"swift": "tabViewOptions.nameNote"},
