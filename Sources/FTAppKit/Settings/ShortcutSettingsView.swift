@@ -39,17 +39,20 @@ final class ShortcutSlotView: TextControl {
 
     override var acceptsFirstResponder: Bool { true }
 
-    func configure(shortcut: String?, recording: Bool) {
+    /// `keyCount`: how many keys the command has, which says what an empty place adds: a click on an empty Key 2 of
+    /// a command with no key records Key 1 (`ShortcutSettingsModel.record`), so it is named for that.
+    func configure(shortcut: String?, recording: Bool, keyCount: Int) {
         self.shortcut = shortcut
         isRecording = recording
         stringValue =
             recording ? "Press keys…" : shortcut.map(ShortcutLabels.format) ?? Self.emptyTitle(slot.index)
         let place = slot.index == 0 ? "shortcut" : "alternate shortcut"
+        let addsFirst = min(slot.index, keyCount) == 0
         setAccessibilityLabel(
             recording
                 ? "Press the \(place) for \(commandLabel)"
                 : shortcut.map { "\(commandLabel), \(place): \(ShortcutLabels.format($0)). Change" }
-                    ?? "Add \(slot.index == 0 ? "a" : "an alternate") shortcut for \(commandLabel)")
+                    ?? "Add \(addsFirst ? "a" : "an alternate") shortcut for \(commandLabel)")
         applyColors()
         needsDisplay = true
     }
@@ -377,7 +380,7 @@ final class ShortcutRowView: ThemedView {
         for (index, slot) in views.enumerated() {
             slot.configure(
                 shortcut: shortcuts.indices.contains(index) ? shortcuts[index] : nil,
-                recording: model.recording == slot.slot)
+                recording: model.recording == slot.slot, keyCount: shortcuts.count)
         }
         return views
     }
@@ -575,7 +578,8 @@ final class ShortcutRowView: ThemedView {
     }
 }
 
-/// A key of a Standard command: written, with no button (`.shortcut-slot-key.fixed`).
+/// A key of a Standard command, which Settings can't change: written in the keys' column as a place's key is, with no
+/// button.
 final class ShortcutFixedKey: TextControl {
     private static var font: NSFont { ThemeFonts.sans(DesignTokens.typeScale.callout) }
 

@@ -143,8 +143,7 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
         noMatch.setAccessibilityIdentifier("metadataPopover.noMatch")
         shown = metadata
         lines = Self.lines(of: metadata)
-        let count = metadata?.fieldCount ?? 0
-        subtitle.stringValue = count == 0 ? "" : "\(FormatLocale.count(count)) \(count == 1 ? "field" : "fields")"
+        subtitle.stringValue = Self.fieldCount(shown: metadata?.fieldCount ?? 0, of: metadata?.fieldCount ?? 0)
 
         let name = NSTableColumn(identifier: .init("name"))
         name.width = Self.nameColumn
@@ -199,6 +198,7 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
         guard query != filtered else { return }
         filtered = query
         shown = metadata.matching(query)
+        subtitle.stringValue = Self.fieldCount(shown: shown?.fieldCount ?? 0, of: metadata.fieldCount)
         lines = Self.lines(of: shown)
         table.deselectAll(nil)
         table.reloadData()
@@ -263,11 +263,24 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
         noMatch.frame = NSRect(x: inset, y: top + 12, width: width, height: 16)
     }
 
-    /// Esc: a filter with words is emptied, all the fields back; an empty one closes the popover.
+    /// How many fields there are, as the subtitle says it: "120 fields", or "12 of 120 fields" while the filter
+    /// shows fewer, as a list narrowed by its filter says its items. Nothing when there are none.
+    static func fieldCount(shown: Int, of total: Int) -> String {
+        guard total > 0 else { return "" }
+        let noun = total == 1 ? "field" : "fields"
+        guard shown != total else { return "\(FormatLocale.count(total)) \(noun)" }
+        return "\(FormatLocale.count(shown)) of \(FormatLocale.count(total)) \(noun)"
+    }
+
+    /// Esc: a filter with words is emptied, all the fields back, and the keyboard goes back to it from the fields; an
+    /// empty one closes the popover.
     override func cancelOperation(_ sender: Any?) {
         guard filter.stringValue.isEmpty else {
             filter.stringValue = ""
             applyFilter()
+            if !filter.isHidden, window?.firstResponder !== filter.currentEditor() {
+                window?.makeFirstResponder(filter)
+            }
             return
         }
         owner?.closeByKey()

@@ -57,6 +57,12 @@ import Testing
         let newFolder = try #require(view.row(.newFolder))
         #expect(newFolder.slots.map(\.stringValue) == ["⇧⌘N", "Key 2"])
         #expect(newFolder.slots[1].accessibilityLabel() == "Add an alternate shortcut for New Folder")
+        // A command with no key: either empty place adds its first key, as a click on Key 2 records Key 1.
+        let duplicate = try #require(view.row(.duplicatePane))
+        #expect(duplicate.slots.map(\.stringValue) == ["Key 1", "Key 2"])
+        #expect(
+            duplicate.slots.map { $0.accessibilityLabel() }
+                == Array(repeating: "Add a shortcut for Duplicate Pane", count: 2))
         #expect(newFolder.slots.allSatisfy { $0.frame.width >= 52 && $0.frame.height == 20 })
         #expect(view.row(.renameSelection)?.hintText?.stringValue == "Return renames too: Settings → Files.")
         #expect(

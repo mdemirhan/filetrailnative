@@ -190,6 +190,8 @@ import Testing
         view.applyFilter()
         #expect(view.lines == [.group(0), .field(group: 0, field: 0)])
         #expect(view.table.numberOfRows == 2)
+        // The subtitle says what shows, of how many.
+        #expect(view.subtitle.stringValue == "1 of 3 fields")
         func text(_ column: Int, _ row: Int) -> String? {
             (view.tableView(view.table, viewFor: view.table.tableColumns[column], row: row) as? NSTableCellView)?
                 .textField?.stringValue
@@ -203,7 +205,11 @@ import Testing
         view.applyFilter()
         #expect(view.lines.isEmpty && view.scroll.isHidden && !view.noMatch.isHidden)
         #expect(view.noMatch.stringValue == "No Fields Match")
+        #expect(view.subtitle.stringValue == "0 of 3 fields")
         #expect(view.copyText(rows: IndexSet(integer: 0)) == nil)
+        view.filter.stringValue = ""
+        view.applyFilter()
+        #expect(view.subtitle.stringValue == "3 fields")
     }
 
     // Esc empties the filter first, every field back; ↓ in the filter goes to the first field, selected.
@@ -219,6 +225,13 @@ import Testing
         #expect(view.control(view.filter, textView: NSTextView(), doCommandBy: #selector(NSResponder.moveDown(_:))))
         #expect(window.firstResponder === view.table)
         #expect(view.table.selectedRowIndexes == IndexSet(integer: 1))
+        // Esc from the fields, the filter with words: it is emptied, and has the keyboard back.
+        view.filter.stringValue = "model"
+        view.applyFilter()
+        #expect(window.makeFirstResponder(view.table))
+        view.table.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        #expect(view.filter.stringValue.isEmpty && view.lines.count == 5)
+        #expect(window.firstResponder === view.filter.currentEditor())
         // Nothing read: no filter.
         #expect(ImageMetadataView(title: "a.jpg", metadata: nil).filter.isHidden)
     }
