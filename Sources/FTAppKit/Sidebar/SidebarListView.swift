@@ -285,8 +285,10 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
 
     override func mouseExited(with event: NSEvent) { delegate?.sidebarList(self, pointerInside: false) }
 
+    /// Whether the pointer is over the list now. A window not on screen (a test's) has no pointer over it, wherever the
+    /// pointer of whoever is at the Mac happens to be.
     var isPointerInside: Bool {
-        guard let window else { return false }
+        guard let window, window.isVisible else { return false }
         return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
     }
 

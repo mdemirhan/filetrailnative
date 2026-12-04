@@ -40,6 +40,8 @@ Eight causes found so far, worth a look first:
   An event a test makes reads it too: a `CGEvent` made without a source carries the keys held as it is made.
   With Shift held, a line-based wheel notch comes sideways (`scrollingDeltaY` 0), which failed `aWheelNotchMovesTheCompactListFortySideways` once in a run (2026-11-26): 20,000 notches made in the test's own harness all came as one line, and the same notch made with Shift came as 0 with the list unmoved, the failure's numbers.
   Tests make their events from a source of their own (`systemKeyEvent`, `systemWheelEvent`).
+  Where the pointer is counts too: the folder tree read it (`mouseLocationOutsideOfEventStream`) to know whether to tidy, and a test's window, never shown but placed at the bottom left of the screen, had the pointer of whoever rested it there over its tree, which then never tidied and drew nothing settling (`theRowsAreDrawnSettlingIntoPlace`, 2026-12-04).
+  A window not on screen has no pointer over it (`SidebarListView.isPointerInside`, as the viewer's pictures already had it); the test puts its window under the pointer, wherever it is, and fails without that.
 - **Swift's shared threads held by work that blocks.**
   Tests that held a stand-in disk on those threads stalled a whole bundle for 60 s.
   Work that can block goes through `BlockingWork.run`.

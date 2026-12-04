@@ -564,10 +564,14 @@ struct SidebarTidyHoldTests {
     }
 
     /// With the sidebar in a window, the rows that were in view are drawn sliding to where the tree tidied them, and
-    /// those new to the view fading in; where it is laid out, each row is where it ends.
+    /// those new to the view fading in; where it is laid out, each row is where it ends. The window, never shown, is put
+    /// under the pointer of whoever is at the Mac: one not on screen has no pointer over it, which kept the tree from
+    /// tidying when someone's pointer rested where the window was.
     @Test @MainActor func theRowsAreDrawnSettlingIntoPlace() async throws {
         let rig = HoldRig(Self.longFolder(), shortens: true, height: 600, placement: .integrated, inWindow: true)
         defer { rig.window?.close() }
+        let pointer = NSEvent.mouseLocation
+        rig.window?.setFrameOrigin(NSPoint(x: pointer.x - 130, y: pointer.y - 300))
         await rig.show(Self.b)
         await rig.open(Self.b)
         rig.scroll(rows: 0)
