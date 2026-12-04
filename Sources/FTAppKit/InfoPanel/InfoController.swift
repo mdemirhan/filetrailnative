@@ -211,8 +211,9 @@ final class InfoController {
         return folderPath.isEmpty ? nil : folderPath
     }
 
-    /// Survey's active picture in the active pane: the panel describes it, not the pictures selected under Survey.
-    private var surveyed: String? { host.activePane.viewer?.surveyActivePath }
+    /// Survey's active picture in the active pane, or the one it shows alone (Return): the panel describes it, not the
+    /// pictures selected under Survey.
+    private var surveyed: String? { host.activePane.viewer?.surveyedPath }
     /// `surveyed` as the panel was last brought up to date.
     private var describedSurveyed: String?
 

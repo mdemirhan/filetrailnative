@@ -313,8 +313,13 @@ final class ViewerImageView: NSScrollView {
 
     override func layout() {
         super.layout()
-        // A fitted picture stays fitted as the pane is resized.
-        if fit != .none { refit() }
+        // A fitted picture stays fitted as the pane is resized, and the bar's zoom follows it (Compare's half become the
+        // whole, a window resized).
+        if fit != .none {
+            let before = magnification
+            refit()
+            if abs(magnification - before) > 0.0001 { onChange() }
+        }
         onLayout()
     }
 

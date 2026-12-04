@@ -510,6 +510,33 @@ extension ExplorerWindowlessTests {
             #expect(viewer.isComparing && name(viewer.comparePath) == "4.jpg")
         }
 
+        // Compare ended, the select fits the whole viewer again, and the status bar's zoom says the new scale, not its
+        // half's.
+        @Test func theZoomSaidFollowsAPictureFittedAgainAfterCompare() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "2.jpg") {
+                for name in ["1.jpg", "2.jpg"] {
+                    try TestPictures.writeJPEG(
+                        width: 4000, height: 3000, color: .blue, to: harness.folder.appending(name))
+                }
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            let window = try #require(tab.window)
+            window.layoutIfNeeded()
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing && viewer.pictures.candidate.drawn != nil })
+            window.layoutIfNeeded()
+            let half = viewer.imageView.scale
+            try press("\u{1b}", 53, in: tab)
+            #expect(!viewer.isComparing)
+            window.layoutIfNeeded()
+            #expect(viewer.imageView.scale > half * 1.2)
+            let percent = "\(Int((viewer.imageView.scale * 100).rounded()))%"
+            #expect(await waitUntil { viewer.lastStatus?.contains(percent) == true }, "\(viewer.lastStatus ?? "")")
+        }
+
         // With two pictures, Make Select leaves no other: Compare ends on the new select. Swap keeps both.
         @Test func makeSelectWithTwoPicturesEndsCompareOnTheNewSelect() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -1508,6 +1535,8 @@ extension ExplorerWindowlessTests {
             // Return: the active picture alone, then Survey again.
             try press("\r", 36, in: tab)
             #expect(!viewer.isSurveying && viewer.path == chosen[1] && viewer.pictures.survey != nil)
+            // The Info panel describes the picture shown alone, not the pictures selected under Survey.
+            #expect(tab.infoController?.targetPath == chosen[1])
             // C compares the picture alone; Esc ends Compare only, the viewer staying and Survey waiting for Return.
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             try press("c", 8, in: tab)

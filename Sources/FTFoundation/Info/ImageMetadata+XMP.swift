@@ -15,7 +15,7 @@ extension ImageMetadata {
     /// The namespaces of XMP the app names, by URI: the name of the group, and the prefix apps write them with, which
     /// a field's tooltip shows ("dc:subject").
     static let xmpNamespaces: [String: (name: String, prefix: String)] = [
-        XMPNamespace.xmp: ("XMP", "xmp"),
+        XMPNamespace.xmp: ("Basic", "xmp"),
         XMPNamespace.dublinCore: ("Dublin Core", "dc"),
         XMPNamespace.photoshop: ("Photoshop", "photoshop"),
         XMPNamespace.lightroom: ("Lightroom", "lr"),
@@ -41,7 +41,17 @@ extension ImageMetadata {
         "http://ns.adobe.com/exif/1.0/aux/",
     ]
 
-    /// The groups of one packet: "XMP · Dublin Core" for the picture's own, "IMG_0138.xmp · Camera Raw" for a sidecar's,
+    /// ImageIO's own namespace, which it adds to every packet it reads ("hasXMP"): no file holds it.
+    static let imageIONamespace = "http://ns.apple.com/ImageIO/1.0/"
+
+    /// An XMP property's name in words, capitalized as ImageIO's fields are: Dublin Core's "creator" reads "Creator".
+    static func xmpFieldName(_ name: String) -> String {
+        let words = fieldName(name)
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
+    /// The groups of one packet: "XMP · Dublin Core" for the picture's own, "IMG_0138.xmp · Camera Raw" for a sidecar's
+    /// ("XMP · Basic" for the namespace of the rating and the dates),
     /// the namespaces the app names in that order, then the rest by their URI, each group's fields A to Z.
     static func xmpGroups(_ properties: [XMPProperty], from origin: XMPOrigin) -> [Group] {
         let source: String
@@ -51,6 +61,7 @@ extension ImageMetadata {
         }
         var byNamespace: [String: [Field]] = [:]
         for property in properties {
+            if property.namespace == imageIONamespace { continue }
             if case .file = origin, mirroredNamespaces.contains(property.namespace) { continue }
             let value = property.values.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter {
                 !$0.isEmpty
@@ -60,7 +71,7 @@ extension ImageMetadata {
             let prefix = xmpNamespaces[property.namespace]?.prefix
             let key = prefix.map { "\($0):\(property.name)" } ?? property.namespace + property.name
             byNamespace[property.namespace, default: []].append(
-                Field(key: key, name: fieldName(property.name), value: value))
+                Field(key: key, name: Self.xmpFieldName(property.name), value: value))
         }
         let known = Array(xmpNamespaces.keys)
         func rank(_ namespace: String) -> Int {

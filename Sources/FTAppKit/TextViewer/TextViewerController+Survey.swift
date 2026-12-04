@@ -10,6 +10,13 @@ extension TextViewerController {
     /// Survey's active picture, while Survey shows; the file the tag keys, Move to Trash and the Info panel act on.
     var surveyActivePath: String? { pictures.isSurveying ? pictures.survey?.activePath : nil }
 
+    /// The picture the Info panel describes while Survey is on: its active picture, or the one shown alone after Return,
+    /// rather than the pictures selected under it; nil without Survey.
+    var surveyedPath: String? {
+        guard pictures.survey != nil else { return nil }
+        return surveyActivePath ?? (shownBodyIsPicture ? path : nil)
+    }
+
     /// What the bar says in Survey: "Survey · 4 pictures", or "Survey · 6 of 9 pictures" with more chosen.
     var surveyTitle: String? {
         guard pictures.isSurveying, let survey = pictures.survey else { return nil }

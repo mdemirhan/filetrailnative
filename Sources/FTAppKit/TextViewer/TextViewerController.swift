@@ -173,7 +173,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// A file's size, as its folder's listing has it: Compare's candidate's, for the bottom bar.
     var sizeOf: (String) -> Int64? = { _ in nil }
     /// Nil until the first is told: even an empty one hides the folder's path.
-    private var lastStatus: String?
+    /// What the pane's status bar says of the file shown, as told last.
+    private(set) var lastStatus: String?
 
     private var language = TextLanguage.plainText
     private var format = TextFormat()

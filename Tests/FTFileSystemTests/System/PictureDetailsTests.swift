@@ -153,12 +153,15 @@ struct PictureDetailsTests {
             func value(_ group: String, _ key: String) -> String? {
                 metadata.groups.first { $0.name == group }?.fields.first { $0.key == key }?.value
             }
-            #expect(value("a.xmp \u{00B7} XMP", "xmp:Rating") == "4")
+            #expect(value("a.xmp \u{00B7} Basic", "xmp:Rating") == "4")
             #expect(value("a.xmp \u{00B7} Camera Raw", "crs:Exposure2012") == "+0.35")
             #expect(value("a.xmp \u{00B7} Dublin Core", "dc:subject") == "Lisbon, Tram")
             #expect(value("a.xmp \u{00B7} TIFF", "tiff:Orientation") == "6")
             let names = metadata.groups.map(\.name)
             #expect(!names.contains("XMP \u{00B7} EXIF") && !names.contains("XMP \u{00B7} TIFF"))
+            // ImageIO's own namespace, which no file holds, isn't listed; names are capitalized.
+            #expect(!names.contains { $0.contains("ns.apple.com") })
+            #expect(metadata.groups.first { $0.name == "a.xmp \u{00B7} Dublin Core" }?.fields.first?.name == "Subject")
             // The sidecar's groups come after ImageIO's and the picture's own.
             let first = try #require(names.firstIndex { $0.hasPrefix("a.xmp") })
             #expect(names[..<first].contains("EXIF") && names[first...].allSatisfy { $0.hasPrefix("a.xmp") })
