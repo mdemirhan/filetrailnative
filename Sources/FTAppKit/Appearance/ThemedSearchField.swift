@@ -265,6 +265,15 @@ public final class ThemedSearchField: NSView, ThemeApplying, NSTextFieldDelegate
         window?.makeFirstResponder(input)
     }
 
+    /// While the text can't be edited (it shows what something else is doing, as Settings' search by keys does), a
+    /// click on it is the field's: its `mouseDown` gives the text the keyboard, and whatever had it lets go first,
+    /// making it editable, rather than the text being selected and left as it was.
+    public override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        guard let hit, !input.isEditable, hit === input || hit.isDescendant(of: input) else { return hit }
+        return self
+    }
+
     // MARK: Typing
 
     @objc private func clearPressed(_ sender: Any?) {

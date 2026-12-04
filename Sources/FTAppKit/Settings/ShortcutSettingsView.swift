@@ -1046,11 +1046,13 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         rebuild()
     }
 
-    /// The keyboard went elsewhere: the keys found stay in the field, which takes typing again.
+    /// The keyboard went elsewhere: the keys found stay in the field, which takes typing again; with no key pressed
+    /// yet, the words searched before come back to it, as the list still shows what they find.
     func keySearchLeft() {
         keySearchButton.setListening(false)
         searchField.placeholder = ShortcutSettingsText.searchPlaceholder
         searchField.input.isEditable = true
+        if model.keyQuery == nil { searchField.text = model.query }
     }
 
     /// Esc or the button: back to every command, or the words searched before.

@@ -539,6 +539,44 @@ import Testing
         #expect(view.model.keyQuery == nil)
         #expect(texts("settings.shortcuts.label", in: view).contains("Move to Trash"))
     }
+
+    // Listening for keys, with words searched before: the keyboard going elsewhere before any key (Tab, a click on a
+    // key's place) puts the words back in the field, as the list still shows what they find.
+    @Test func theWordsComeBackWhenTheKeyboardLeavesBeforeAnyKey() throws {
+        let (controller, _, view) = try make()
+        let window = try #require(controller.window)
+        view.setQuery("home")
+        view.keySearchButton.performClick(nil)
+        #expect(view.keySearchButton.isListening && view.searchField.text.isEmpty)
+        let place = try #require(view.rows.first?.slots.first)
+        window.makeFirstResponder(place)
+        #expect(!view.keySearchButton.isListening)
+        #expect(view.searchField.text == "home" && view.model.query == "home")
+        #expect(texts("settings.shortcuts.label", in: view) == ["Home"])
+    }
+
+    // A click in the search field while the button listens ends the listening, and the field takes the typing.
+    @Test func aClickInTheFieldWhileListeningTypesThere() throws {
+        let (controller, _, view) = try make()
+        let window = try #require(controller.window)
+        view.keySearchButton.performClick(nil)
+        #expect(view.keySearchButton.isListening)
+        let input = view.searchField.input
+        Kit.layout(controller)
+        // A click on the text is the field's, not the text's, which can't be edited while it listens.
+        let field = view.searchField
+        let inText = field.convert(NSPoint(x: input.frame.midX, y: input.frame.midY), to: field.superview)
+        #expect(field.hitTest(inText) === field)
+        let click = try #require(
+            NSEvent.mouseEvent(
+                with: .leftMouseDown, location: input.convert(NSPoint(x: 4, y: 4), to: nil), modifierFlags: [],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                pressure: 1))
+        view.searchField.mouseDown(with: click)
+        #expect(!view.keySearchButton.isListening)
+        #expect(input.isEditable && window.firstResponder === input.currentEditor())
+        #expect(view.searchField.placeholder == ShortcutSettingsText.searchPlaceholder)
+    }
 }
 
 /// Set from a notification's block.
