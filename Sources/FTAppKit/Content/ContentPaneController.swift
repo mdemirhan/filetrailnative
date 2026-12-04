@@ -793,6 +793,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func showNoFolder() {
         folderPath = ""
         readError = nil
+        // The folder it showed no longer says which of its pictures have an XMP sidecar.
+        ListedXMPSidecars.left(by: ObjectIdentifier(self))
         // Nothing of the folder stays, as for another folder: its tags, filter and hidden count, and its rows.
         tags.startOver()
         listFilter.clear()

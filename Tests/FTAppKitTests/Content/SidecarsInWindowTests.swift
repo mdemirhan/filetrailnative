@@ -605,6 +605,9 @@ extension ExplorerWindowlessTests {
             window.harness.windows.folderChanged(
                 windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [sidecar.path]))
             #expect(await waitUntil { ListedXMPSidecars.hasSidecar(folder.appending("IMG_0004.JPG").string) == true })
+            // A pane that shows no folder any more says nothing of the one it showed: a RAW there is looked beside.
+            tab.content.showNoFolder()
+            #expect(ListedXMPSidecars.hasSidecar(folder.appending("IMG_0001.JPG").string) == nil)
             await window.close()
         }
 
