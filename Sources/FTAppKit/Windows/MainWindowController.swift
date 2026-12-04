@@ -117,6 +117,9 @@ final class ExplorerTabWindow: NSWindow {
         if explorerTab?.saveViewerKey(event) == true { return true }
         // Esc in the find bar over a viewer's source closes the bar only.
         if explorerTab?.viewerFindEscape(event) == true { return true }
+        // A file's text being read: the file shown's commands take their keys (⌘⌫ moves it to the Trash) before the
+        // text, which would only beep at them.
+        if explorerTab?.viewerTextKey(event) == true { return true }
         if explorerTab?.textFieldKeepsKey(event) == true, let field = firstResponder {
             field.keyDown(with: event)
             return true
@@ -1253,7 +1256,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             if !isRepeat { group?.openWindowView(slot: slot, inPlaceOf: self) }
             return true
         }
-        guard let command = AppCommand(rawValue: id.rawValue), ShortcutPolicy.canHandle(command, shortcutContext)
+        guard let command = AppCommand(rawValue: id.rawValue),
+            ShortcutPolicy.canHandle(command, shortcutContext) || runsFromViewerText(command)
         else { return false }
         perform(command)
         return true
@@ -1367,13 +1371,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         guard isTextFieldEditing, !event.modifierFlags.intersection([.command, .control]).isEmpty,
             let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event))
         else { return false }
+        // A file's text only read keeps no key the file shown has a command for: ⌘⌫ moves it to the Trash.
+        if viewerTextCommand(event) != nil { return false }
         return Shortcuts.isTextEditingShortcut(pressed)
     }
 
     /// A key that reached the window: the commands that the focused pane left alone (one table for every pane). A key
     /// that has a command is the command's, even when it can't run now.
     func windowKeyDown(_ event: NSEvent) -> Bool {
-        guard !isTextFieldEditing, !isDialogOpen,
+        // A file's text being read passes on only the keys of what the file shown runs (F2 renames it).
+        guard !isTextFieldEditing || viewerTextCommand(event) != nil, !isDialogOpen,
             let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
             let command = ShortcutCommands.resolve(preferences.shortcutOverrides).command(pressed: pressed)
         else { return false }
@@ -2684,7 +2691,7 @@ extension MainWindowController: ExplorerWindowContext {
         context.fileShownInPlace = activePane.viewer?.mode == .inPlace
         context.fileShownIsInTrash = fileInPlaceToOpen.map { Paths.isInsideTrash($0, homePath: trashHomePath) } ?? false
         context.fileShownCanChange = fileShownToChange != nil
-        context.fileShownTextIsEdited = activePane.viewer?.isEditing == true
+        context.fileShownTextIsEdited = isTextFieldEditing && !viewerTextIsRead
         context.fileShownHasKeyboard = activePane.viewer?.hasKeyboard == true
         context.fileZoom = Set(
             (commandViewer?.zoomSteps ?? []).compactMap { AppCommand(rawValue: $0.command.rawValue) })

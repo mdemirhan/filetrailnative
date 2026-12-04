@@ -142,7 +142,8 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     /// The file shown can be renamed, duplicated or tagged: there, out of the Trash, and in place of the folder one
     /// of its files, or beside the list any file.
     public var fileShownCanChange = false
-    /// The file shown is text being edited, whose keys (Return, ⌘⌫) are the text's own.
+    /// A text of the file shown has the keyboard to be edited, its own or its find bar's field, whose keys (⌘⌫) are
+    /// the text's; false while its text is only read.
     public var fileShownTextIsEdited = false
     /// The viewer of the file shown has the keyboard, in its text, its pages or itself: what acts on the file shown
     /// acts from there as from the list.
@@ -415,6 +416,12 @@ public enum CommandAvailability {
 
     // MARK: Rules
 
+    /// What the file shown runs while its text has the keyboard to be read, where no pane counts as focused: what its
+    /// right-click menu does to it (`actsOnFileShown`), Open, Move to Trash and Remove All Tags.
+    public static let runsFromViewerText: Set<AppCommand> = Set(actsOnFileShown.keys).union([
+        .openSelection, .trashSelection, .removeAllTags,
+    ])
+
     /// What acts on the file a pane shows in place of the list's selection under it, as the right-click menu over
     /// that file does: Rename, Duplicate and Tags… change it (true), so only a file out of the Trash, in place of the
     /// folder one of its files (`fileShownCanChange`); Copy Path, Share…, Reveal in Folder, Show in Finder and Open in Other Pane only look
@@ -482,9 +489,9 @@ public enum CommandAvailability {
         default: break
         }
         // The file shown's own commands run from its viewer's keyboard too, its text read included, where no pane counts
-        // as focused; never while its text is edited, whose keys (Return, ⌘⌫) are the text's.
+        // as focused; never while its text is edited, whose keys (⌘⌫) are the text's.
         if context.paneShowsFile, context.shortcutContext.focusedPane == nil, context.fileShownHasKeyboard,
-            !context.fileShownTextIsEdited, actsOnFileShown[command] != nil
+            !context.fileShownTextIsEdited, runsFromViewerText.contains(command)
         {
             var fromViewer = context
             fromViewer.shortcutContext.focusedPane = .content

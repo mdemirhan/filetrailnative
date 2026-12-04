@@ -396,6 +396,48 @@ extension ExplorerWindowlessTests {
             #expect(viewer.isEditing)
         }
 
+        // A file's text read, with the keyboard in it: what the file shown runs acts on it from the menus and keys, Open,
+        // Move to Trash (⌘⌫, which the text no longer keeps), Rename (F2) and the rest. Edited, the text keeps ⌘⌫ and
+        // they wait.
+        @Test func aTextBeingReadTakesTheFileShownsCommands() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            select(real(harness, "a.swift"), in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { viewer.isText })
+            let window = try #require(tab.window)
+            func key(_ characters: String, _ keyCode: UInt16, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+                try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                        windowNumber: window.windowNumber, context: nil, characters: characters,
+                        charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode))
+            }
+            let trash = try key("\u{7F}", 51, [.command])
+            let f2 = try key(String(Character(try #require(UnicodeScalar(UInt32(NSF2FunctionKey))))), 120, [.function])
+
+            viewer.setEditing(false, chosen: true)
+            window.makeFirstResponder(viewer.textView)
+            #expect(tab.viewerTextIsRead)
+            for command in [
+                AppCommand.openSelection, .trashSelection, .removeAllTags, .renameSelection, .duplicateSelection,
+                .copyPath, .editTags,
+            ] {
+                #expect(tab.canPerform(command), "\(command)")
+            }
+            #expect(!tab.textFieldKeepsKey(trash) && tab.viewerTextCommand(trash) == .trashSelection)
+            #expect(tab.viewerTextCommand(f2) == .renameSelection)
+
+            viewer.setEditing(true, chosen: true)
+            window.makeFirstResponder(viewer.textView)
+            #expect(!tab.viewerTextIsRead && tab.textFieldKeepsKey(trash) && tab.viewerTextCommand(f2) == nil)
+            for command in [AppCommand.openSelection, .trashSelection, .renameSelection, .duplicateSelection] {
+                #expect(!tab.canPerform(command), "\(command)")
+            }
+        }
+
         @Test func saveKeyWithNothingToSaveIsQuietInEditAndBeepsInRead() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

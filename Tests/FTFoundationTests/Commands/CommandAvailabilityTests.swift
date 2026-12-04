@@ -137,10 +137,13 @@ struct CommandAvailabilityTests {
         var text = listed
         text.shortcutContext = Self.shortcutContext(focusedPane: nil)
         text.fileShownHasKeyboard = true
-        for command in looks + changes { #expect(Self.run(command, text), "\(command)") }
+        text.fileShownCanGoToTrash = true
+        for command in looks + changes + [.openSelection, .trashSelection, .removeAllTags] {
+            #expect(Self.run(command, text), "\(command)")
+        }
         // While it is edited the list's keys are the text's: Show in Finder and Open in Other Pane, which take none, go on.
         text.fileShownTextIsEdited = true
-        for command in changes + [.copyPath, .shareSelection, .revealInFolder] {
+        for command in changes + [.copyPath, .shareSelection, .revealInFolder, .openSelection, .trashSelection] {
             #expect(!Self.run(command, text), "\(command)")
         }
         var trash = listed

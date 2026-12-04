@@ -56,6 +56,7 @@ extension MainWindowController {
         // clipboard's own act on a file shown from its viewer too, its text with the keyboard among them.
         let fromViewer =
             [.addToCopied, .addToCut, .removeFromClipboard].contains(command) && activePane.viewer?.hasKeyboard == true
+            || runsFromViewerText(command)
         guard fromViewer || Self.canRunWriteCommand(command, writeCommandContext), let actions = writeActions else {
             return true
         }

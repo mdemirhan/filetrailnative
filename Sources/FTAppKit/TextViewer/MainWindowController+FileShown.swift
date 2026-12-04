@@ -50,13 +50,41 @@ extension MainWindowController {
         return fileShownToChange.map { [$0] } ?? []
     }
 
-    /// A command the file shown has, run while its viewer's text has the keyboard to be read, where no pane counts as
-    /// focused (`CommandAvailability.canRun` takes it so too); never while the text is edited.
+    /// The active pane's file shows its text with the keyboard, to be read: not edited, and no field of the viewer's
+    /// (its find bar's) has the keyboard.
+    var viewerTextIsRead: Bool {
+        guard let text = textEditingWindow?.firstResponder as? ViewerTextView, !text.isEditable,
+            let viewer = activePane.viewer, viewer.hasKeyboard
+        else { return false }
+        return text.isDescendant(of: viewer.view)
+    }
+
+    /// A command the file shown has, run while its text has the keyboard to be read, where no pane counts as focused
+    /// (`CommandAvailability.runsFromViewerText`, which `canRun` takes so too); never while the text is edited.
     func runsFromViewerText(_ command: AppCommand) -> Bool {
-        guard focusedPane == nil, let viewer = activePane.viewer, viewer.hasKeyboard, !viewer.isEditing else {
-            return false
+        focusedPane == nil && viewerTextIsRead && CommandAvailability.runsFromViewerText.contains(command)
+    }
+
+    /// The key's command, when it is one the file shown runs while its text is read: the text keeps no key for it
+    /// (⌘⌫ moves the file to the Trash), and the window takes it (F2 renames it).
+    func viewerTextCommand(_ event: NSEvent) -> AppCommand? {
+        guard viewerTextIsRead, let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
+            let id = ShortcutCommands.resolve(preferences.shortcutOverrides).command(pressed: pressed),
+            let command = AppCommand(rawValue: id.rawValue), runsFromViewerText(command)
+        else { return nil }
+        return command
+    }
+
+    /// A key of the file shown's commands while its text is read (`viewerTextCommand`): run, or a beep where it can't
+    /// act now (a file gone). Whether the key was taken.
+    func viewerTextKey(_ event: NSEvent) -> Bool {
+        guard let command = viewerTextCommand(event) else { return false }
+        guard canPerform(command) else {
+            NSSound.beep()
+            return true
         }
-        return CommandAvailability.actsOnFileShown[command] != nil
+        if WriteStartingShortcuts.runs(command.rawValue, isRepeat: event.isARepeat) { perform(command) }
+        return true
     }
 
     /// The right-click menu's item over the file shown that each command is.
