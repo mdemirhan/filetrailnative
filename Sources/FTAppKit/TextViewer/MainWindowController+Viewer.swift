@@ -868,6 +868,8 @@ extension MainWindowController {
             let look = pane?.content.previewLook ?? PreviewLook(caption: .name)
             return (look.caption, look.captionPlace)
         }
+        viewer.pictures.lastZoom = { [weak pane] in pane?.viewerLastZoom }
+        viewer.pictures.onZoomChosen = { [weak pane] zoom in pane?.viewerLastZoom = zoom }
         viewer.listedSize = { [weak pane] path in
             guard let content = pane?.content, let entry = content.listedEntry(at: path) else { return nil }
             return content.sizeBytes(of: entry)

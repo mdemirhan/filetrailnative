@@ -40,13 +40,6 @@ struct PictureFacesTests {
         #expect(PictureFaces.step(from: nil, by: 1, count: 0) == nil)
     }
 
-    // A face is shown at the zoom the picture has; fitted, at the one last used for faces, else 100%.
-    @Test func aFaceIsShownAtTheZoomChosen() {
-        #expect(PictureFaces.scale(zoomed: 0.5, remembered: 2) == 0.5)
-        #expect(PictureFaces.scale(zoomed: nil, remembered: 2) == 2)
-        #expect(PictureFaces.scale(zoomed: nil, remembered: nil) == 1)
-    }
-
     // Centered on the eyes where they were found, else the face's middle; in the picture as it shows, turned.
     @Test func aFaceIsCenteredOnItsEyesTurnedAsThePictureShows() {
         let withEyes = face(0.2, 0.2, 0.2, eyes: CGPoint(x: 0.3, y: 0.28))

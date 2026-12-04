@@ -228,6 +228,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerEditing
     case viewerFollow
     case viewerZoom
+    case viewerZoomActual
     case viewerZoom50
     case viewerZoom200
     case viewerZoomToFace
@@ -835,7 +836,12 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(id: .viewerFollow, label: "Follow", group: .viewer, defaults: []),
         // The picture's tools: Z and C are Lightroom's keys for Zoom and Compare, the rest a letter of the tool's name
         // (J for the JPEG the camera put in a RAW).
-        ShortcutCommandDefinition(id: .viewerZoom, label: "Zoom to 100% or to Fit", group: .viewer, defaults: ["Z"]),
+        // Z zooms to the zoom last chosen in the pane, 100% at first (the owner, 2026-12-04), as Lightroom's Z goes back
+        // to the Navigator's zoom; 100% itself has a row of its own, with no key.
+        ShortcutCommandDefinition(
+            id: .viewerZoom, label: "Zoom to Fit or Last Zoom", group: .viewer, defaults: ["Z"]),
+        ShortcutCommandDefinition(
+            id: .viewerZoomActual, label: "Zoom to 100% or to Fit", group: .viewer, defaults: []),
         // Two scales of their own, with no keys to begin with: 200% to look closer than 100%, 50% to see more.
         ShortcutCommandDefinition(id: .viewerZoom50, label: "Zoom to 50%", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerZoom200, label: "Zoom to 200%", group: .viewer, defaults: []),
@@ -862,10 +868,10 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(id: .viewerMakeSelect, label: "Make Select", group: .viewer, defaults: ["S"]),
         ShortcutCommandDefinition(
             id: .viewerSwapCompare, label: "Swap Select and Candidate", group: .viewer, defaults: ["Shift+S"]),
-        // ⌥ with Z, as an ⌥-drag moves one picture on its own.
+        // L for Link, the Z keys being the zoom's (the owner, 2026-12-04, replacing ⌥Z); ⌥ and a letter may still be
+        // given it in Settings, as an ⌥-drag unlinks the pictures.
         ShortcutCommandDefinition(
-            id: .viewerLinkAgain, label: "Link Pictures Again", group: .viewer, defaults: ["Option+Z"],
-            optionIsEnough: true),
+            id: .viewerLinkAgain, label: "Link Pictures Again", group: .viewer, defaults: ["L"], optionIsEnough: true),
         ShortcutCommandDefinition(id: .viewerFilmstrip, label: "Filmstrip", group: .viewer, defaults: ["F"]),
         // ⌘R is Refresh, so Preview's rotate keys can't be used.
         ShortcutCommandDefinition(id: .viewerRotateRight, label: "Rotate Right", group: .viewer, defaults: ["R"]),

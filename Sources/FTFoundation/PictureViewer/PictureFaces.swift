@@ -50,12 +50,6 @@ public enum PictureFaces {
         return ((rank + step) % count + count) % count
     }
 
-    /// The zoom a face is shown at: the picture's own, zoomed in already (`zoomed`, nil while it fits); else the zoom
-    /// last used for faces in this viewer (`remembered`), else 100%.
-    public static func scale(zoomed: CGFloat?, remembered: CGFloat?) -> CGFloat {
-        zoomed ?? remembered ?? 1
-    }
-
     /// The middle of what shows, as a share of the picture as it shows turned by `rotation`, to center `face`.
     public static func middle(of face: PictureFace, turned rotation: PictureRotation) -> CGPoint {
         rotation.shown(face.target)

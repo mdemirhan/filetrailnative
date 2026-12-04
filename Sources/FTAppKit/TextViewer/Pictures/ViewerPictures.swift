@@ -50,6 +50,17 @@ final class ViewerPictures {
     var onChange: () -> Void = {}
     /// Where the pointer is, in the window, for Z's key (`zoomAtPointer`); a test gives its own.
     var pointer: () -> NSPoint? = { nil }
+    /// The zoom last chosen in the pane, kept by the pane while the app runs (the owner, 2026-12-04): what Z, a click,
+    /// the holds and the faces zoom to. Nil: none chosen yet, 100%.
+    var lastZoom: () -> CGFloat? = { nil }
+    /// A zoom chosen by hand in any of the pictures, for the pane to keep.
+    var onZoomChosen: (CGFloat) -> Void = { _ in }
+
+    /// The picture of `slot` zooms to the pane's last zoom and tells it of one chosen.
+    private func keepsZoom(_ slot: PictureSlot) {
+        slot.imageView.lastZoom = { [weak self] in self?.lastZoom() }
+        slot.imageView.onZoomChosen = { [weak self] zoom in self?.onZoomChosen(zoom) }
+    }
 
     init(loader: PictureLoader = .shared) {
         self.loader = loader
@@ -74,6 +85,8 @@ final class ViewerPictures {
             if let rank = self.faceRank, self.main.imageView.fit == .none { self.centerCandidate(onFace: rank) }
         }
         main.onFirstDrawn = { [weak self] in self?.selectDrawn() }
+        keepsZoom(main)
+        keepsZoom(candidate)
         // A window not on screen (a test's) has no pointer over it.
         pointer = { [weak self] in
             guard let window = self?.stage.window, window.isVisible else { return nil }
@@ -281,8 +294,8 @@ final class ViewerPictures {
     // MARK: Faces and links
 
     /// ⇧Z and ⌥⇧Z: the next face of the picture, or the one before, centered on its eyes, round from the last to the
-    /// first and back (the owner, 2026-12-04). Zoomed in already, at that zoom; fitted, at the zoom last used for faces
-    /// while the viewer is open, else 100% (`PictureFaces.scale`). In Compare each picture goes to its own face of the
+    /// first and back (the owner, 2026-12-04). Zoomed in already, at that zoom; fitted, at the zoom last chosen in the
+    /// pane, else 100% (`ViewerImageView.zoomTarget`). In Compare each picture goes to its own face of the
     /// same rank, so a subject that moved lines up, and the two then move together with the difference kept. No face:
     /// a beep.
     func zoomToFace(by step: Int) {
@@ -301,9 +314,6 @@ final class ViewerPictures {
         }
     }
 
-    /// The zoom faces were last shown at in this viewer, which a picture fitted takes for its first face.
-    private var faceScale: CGFloat?
-
     /// Goes to the face a step of `step` from `rank` among `found`, each slot's faces in order.
     private func goToFace(from rank: Int?, by step: Int, found: [[PictureFace]]) {
         let shown = slots
@@ -312,8 +322,8 @@ final class ViewerPictures {
         }
         faceRank = next
         let view = main.imageView
-        let scale = PictureFaces.scale(zoomed: view.fit == .none ? view.scale : nil, remembered: faceScale)
-        faceScale = scale
+        // Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane.
+        let scale = view.fit == .none ? view.scale : view.zoomTarget
         linking = true
         var middles: [CGPoint] = []
         for (slot, faces) in zip(shown, found) {
@@ -378,11 +388,13 @@ final class ViewerPictures {
         // Survey: its pictures zoom and turn together, the navigator on each; the other tools are off.
         if isSurveying {
             if command == .viewerLinkAgain { return surveyLinks.isUnlinked }
-            return [.viewerZoom, .viewerRotateRight, .viewerRotateLeft, .viewerNavigator].contains(command)
+            return [.viewerZoom, .viewerZoomActual, .viewerRotateRight, .viewerRotateLeft, .viewerNavigator].contains(
+                command)
                 && showsPicture
         }
         return switch command {
-        case .viewerZoom, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerHistogram, .viewerExposureWarnings,
+        case .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerHistogram,
+            .viewerExposureWarnings,
             .viewerFocusPeaking,
             .viewerInfo,
             .viewerNavigator, .viewerRotateRight, .viewerRotateLeft:
@@ -407,6 +419,11 @@ final class ViewerPictures {
             // From the menu or the palette: the active picture, at the place last zoomed to; Z's key zooms at the
             // pointer (`zoomAtPointer`).
             case .viewerZoom: zoomSurvey(at: surveyActiveSlot, window: nil, byKey: false)
+            case .viewerZoomActual:
+                if let slot = surveyActiveSlot {
+                    slot.imageView.actualSizeToggle()
+                    linkSurvey(from: slot)
+                }
             case .viewerRotateRight, .viewerRotateLeft: turnSurvey(right: command == .viewerRotateRight)
             case .viewerLinkAgain: linkAgain()
             default: break
@@ -416,6 +433,7 @@ final class ViewerPictures {
         }
         switch command {
         case .viewerZoom: main.imageView.zoomToggle()
+        case .viewerZoomActual: main.imageView.actualSizeToggle()
         case .viewerZoomToFace: zoomToFace(by: 1)
         case .viewerZoomToPreviousFace: zoomToFace(by: -1)
         case .viewerLinkAgain: linkAgain()
@@ -501,6 +519,7 @@ final class ViewerPictures {
             slot.tools = surveyTools
             slot.imageView.clickZooms = false
             slot.imageView.keepsMiddleWhenResized = true
+            keepsZoom(slot)
             slot.room = room
             slot.onChange = { [weak self] in
                 self?.stage.needsLayout = true
@@ -673,7 +692,7 @@ final class ViewerPictures {
         let view = slot.imageView
         if window == nil, view.fit != .none, view.image != nil, let middle = surveyZoomedAt {
             // With the pointer over no picture: 100% at the place last zoomed to in this Survey.
-            view.show(place: (1, middle))
+            view.show(place: (view.zoomTarget, middle))
         } else if byKey {
             view.keyZoomBegan(at: window)
         } else {

@@ -23,7 +23,7 @@ struct TagKeysTests {
             #expect(ShortcutCommandID(rawValue: name) == nil)
         }
         // Remove All Tags, beside them, takes ⌥ and a letter too, and so do the viewer's rows of them all, and Link
-        // Pictures Again, ⌥Z, as an ⌥-drag unlinks them.
+        // Pictures Again, as an ⌥-drag unlinks the pictures.
         #expect(
             ShortcutCommands.all.filter(\.optionIsEnough).map(\.id)
                 == [.removeAllTags] + TagKeys.slotCommands + [.viewerLinkAgain] + TagKeys.viewerCommands

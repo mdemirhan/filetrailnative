@@ -206,7 +206,7 @@
           {
             "group": "files",
             "shortcut": "Z",
-            "description": "Show the picture in the viewer at 100% from its middle, or fit it again"
+            "description": "Show the picture in a file shown at the zoom last chosen, or fit it again"
           },
           {
             "group": "files",
@@ -256,7 +256,7 @@
           },
           {
             "group": "files",
-            "shortcut": "Option+Z",
+            "shortcut": "L",
             "description": "Move the pictures of Compare or Survey together again, after one was moved alone"
           },
           {
@@ -1743,7 +1743,7 @@
           {
             "group": "files",
             "shortcut": "Z",
-            "description": "Show the picture in the viewer at 100% from its middle, or fit it again"
+            "description": "Show the picture in a file shown at the zoom last chosen, or fit it again"
           },
           {
             "group": "files",
@@ -1793,7 +1793,7 @@
           },
           {
             "group": "files",
-            "shortcut": "Option+Z",
+            "shortcut": "L",
             "description": "Move the pictures of Compare or Survey together again, after one was moved alone"
           },
           {

@@ -181,7 +181,8 @@ public enum CommandPalette {
         case .hideOthers: return .system(.hideOthers)
         case .quit: return .system(.quit)
         case .pageUp, .pageDown, .halfPageUp, .halfPageDown, .openSelectedItem, .saveViewerFile, .nextViewerFile,
-            .previousViewerFile, .viewerZoom, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
+            .previousViewerFile, .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace,
+            .viewerRawPreview,
             .viewerHistogram,
             .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare,
             .viewerMakeSelect, .viewerSwapCompare, .viewerLinkAgain, .viewerFilmstrip, .viewerRotateRight,

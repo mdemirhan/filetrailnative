@@ -771,6 +771,66 @@ extension ExplorerWindowlessTests {
             #expect(image.isActualSize && abs(image.place.middle.x - 0.5) < 0.02)
         }
 
+        // Z zooms to the zoom last chosen in the pane, 100% at first: a zoom chosen by hand (200%, Zoom to 100%) is the
+        // one Z then goes to and back to fit from, a zoom out to the picture fitted or under it isn't, and the pane keeps
+        // it through the viewer closed and opened again; the mouse held zooms to it too.
+        @Test func zZoomsToTheZoomLastChosenInThePane() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "q.jpg") {
+                for name in ["p.jpg", "q.jpg"] {
+                    try TestPictures.writeJPEG(
+                        width: 3000, height: 2000, color: .blue, to: harness.folder.appending(name))
+                }
+            }
+            var viewer = try open(real(harness, "p.jpg"), in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            var image = viewer.imageView
+            #expect(tab.activePane.viewerLastZoom == nil && image.zoomTarget == 1)
+            try press("z", 6, in: tab)
+            #expect(image.isActualSize)
+            // Chosen by hand: 200%. Z fits, and Z again comes back to 200%.
+            #expect(viewer.zoom(to: 2))
+            #expect(tab.activePane.viewerLastZoom == 2)
+            try press("z", 6, in: tab)
+            #expect(image.fit != .none)
+            try press("z", 6, in: tab)
+            #expect(abs(image.scale - 2) < 0.001)
+            // Zoom to 100% or to Fit: 100%, chosen, then fit; Z then goes to 100%.
+            #expect(viewer.runPictureCommand(.viewerZoomActual))
+            #expect(image.isActualSize && tab.activePane.viewerLastZoom == 1)
+            #expect(viewer.runPictureCommand(.viewerZoomActual))
+            #expect(image.fit != .none)
+            #expect(viewer.zoom(to: 2))
+            // A zoom out to the picture fitted or under it isn't one to come back to.
+            #expect(viewer.zoom(to: 0.05))
+            #expect(tab.activePane.viewerLastZoom == 2)
+            // The viewer closed and opened again: the pane kept it; the mouse held zooms to it.
+            tab.activePane.viewer?.onClose()
+            #expect(await waitUntil { tab.activePane.viewer == nil })
+            viewer = try open(real(harness, "q.jpg"), in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            image = viewer.imageView
+            #expect(image.zoomTarget == 2)
+            let canvas = try #require(image.documentView)
+            let point = canvas.convert(NSPoint(x: canvas.bounds.midX, y: canvas.bounds.midY), to: nil)
+            let window = try #require(tab.window)
+            let down = try #require(
+                NSEvent.mouseEvent(
+                    with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            canvas.mouseDown(with: down)
+            #expect(await waitUntil { image.isHeld })
+            #expect(abs(image.scale - 2) < 0.001)
+            image.letGoOfHold()
+            #expect(image.fit != .none)
+            // A last zoom under a picture fitted: Z zooms that picture to 100%, the pane keeping what was chosen.
+            tab.activePane.viewerLastZoom = 0.01
+            #expect(image.zoomTarget == 1)
+        }
+
         // In Compare, Z over the candidate zooms both at that point of it, and held, both follow the pointer.
         @Test func zHeldOverTheCandidateZoomsBothAndFollowsThePointer() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -1429,7 +1489,7 @@ extension ExplorerWindowlessTests {
             #expect(select.place.middle.x > before.0.x + 0.005)
             #expect(abs(candidate.place.middle.x - select.place.middle.x - difference) < 0.002)
 
-            try press("z", 6, .option, in: tab)
+            try press("l", 37, in: tab)
             #expect(!viewer.pictures.isUnlinked)
             #expect(abs(candidate.place.middle.x - select.place.middle.x) < 0.001)
             #expect(viewer.pictures.candidate.panel.caption.stringValue == "Candidate: 2.jpg")
@@ -1516,7 +1576,7 @@ extension ExplorerWindowlessTests {
         }
 
         // ⇧Z goes round the faces at the zoom the picture has, ⌥⇧Z the other way; a picture fitted takes the zoom last
-        // used for faces, at first 100%.
+        // chosen in the pane, at first 100%.
         @Test func theFacesGoRoundAtTheZoomChosen() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1544,9 +1604,7 @@ extension ExplorerWindowlessTests {
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 0 })
             #expect(abs(image.scale - 2) < 0.001)
-            // Fitted (Z from 200% is 100%, and again fits), then ⇧Z: at the zoom last used for faces; ⌥⇧Z goes back
-            // round to the last.
-            try press("z", 6, in: tab)
+            // Fitted, then ⇧Z: at the zoom last chosen in the pane; ⌥⇧Z goes back round to the last.
             try press("z", 6, in: tab)
             #expect(image.fit != .none && pictures.faceRank == nil)
             try press("Z", 6, .shift, in: tab)
@@ -1652,7 +1710,9 @@ extension ExplorerWindowlessTests {
             // The bar has no tools in Survey, the ⋯ menu has them: those Survey has enabled, the others dimmed.
             let menu = try #require((identified("textViewer.menu", in: viewer.view).first as? NSPopUpButton)?.menu)
             func item(_ title: String) -> NSMenuItem? { menu.items.first { $0.title.hasPrefix(title) } }
-            for title in ["Navigator", "Zoom to 100% or to Fit", "Rotate Right", "Rotate Left"] {
+            for title in [
+                "Navigator", "Zoom to Fit or Last Zoom", "Zoom to 100% or to Fit", "Rotate Right", "Rotate Left",
+            ] {
                 #expect(item(title)?.isEnabled == true, "\(title)")
             }
             #expect(item("Histogram")?.isEnabled == false && item("Zoom to Next Face")?.isEnabled == false)
@@ -1865,7 +1925,7 @@ extension ExplorerWindowlessTests {
             let difference = middles()[1] - middles()[0]
             try drag(shown[2], by: NSSize(width: -30, height: 0), option: false, in: tab)
             #expect(middles()[2] > before[2] + 0.01 && abs(middles()[1] - middles()[2] - difference) < 0.002)
-            try press("z", 6, .option, in: tab)
+            try press("l", 37, in: tab)
             #expect(!viewer.pictures.isUnlinked && viewer.surveyTitle == "Survey \u{00B7} 3 pictures")
             #expect(abs(middles()[1] - middles()[0]) < 0.002)
             try press("z", 6, in: tab)

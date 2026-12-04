@@ -252,7 +252,7 @@ import Testing
         let other = try #require(view.slotView(ShortcutSlot(id: .viewerTagKey2, index: 0)))
         other.perform()
         _ = other.record(Kit.letter("z", window: controller.window))
-        #expect(texts("settings.shortcuts.note", in: view) == ["Z is already used by Zoom to 100% or to Fit."])
+        #expect(texts("settings.shortcuts.note", in: view) == ["Z is already used by Zoom to Fit or Last Zoom."])
         #expect(recorder.saved["shortcutOverrides"] == .object(["viewerTagKey1": .array([.string("G")])]))
 
         let remove = try #require(view.slotView(ShortcutSlot(id: .viewerRemoveAllTags, index: 0)))

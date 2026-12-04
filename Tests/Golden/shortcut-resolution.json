@@ -208,6 +208,7 @@
           "viewerZoom50": [],
           "viewerZoom200": [],
           "viewerZoom": ["Z"],
+          "viewerZoomActual": [],
           "viewerZoomToFace": ["Shift+Z"],
           "viewerZoomToPreviousFace": ["Option+Shift+Z"],
           "viewerRawPreview": ["J"],
@@ -219,7 +220,7 @@
           "viewerCompare": ["C"],
           "viewerMakeSelect": ["S"],
           "viewerSwapCompare": ["Shift+S"],
-          "viewerLinkAgain": ["Option+Z"],
+          "viewerLinkAgain": ["L"],
           "viewerFilmstrip": ["F"],
           "viewerRotateRight": ["R"],
           "viewerRotateLeft": ["Shift+R"],
@@ -331,8 +332,7 @@
           ["Cmd+Option+]", "nextViewerFile"],
           ["Cmd+Option+[", "previousViewerFile"],
           ["Option+Shift+Z", "viewerZoomToPreviousFace"],
-          ["Ctrl+P", "viewerFocusPeaking"],
-          ["Option+Z", "viewerLinkAgain"]
+          ["Ctrl+P", "viewerFocusPeaking"]
         ],
         "viewerCommandByShortcut": [
           ["Right", "nextViewerFile"],
@@ -346,6 +346,7 @@
           ["C", "viewerCompare"],
           ["S", "viewerMakeSelect"],
           ["Shift+S", "viewerSwapCompare"],
+          ["L", "viewerLinkAgain"],
           ["F", "viewerFilmstrip"],
           ["R", "viewerRotateRight"],
           ["Shift+R", "viewerRotateLeft"]

@@ -3,7 +3,7 @@ import FTFoundation
 
 /// A picture the viewer shows, in the middle of the pane: shrunk to fit as it opens and never enlarged, then zoomed in
 /// and out, at its actual size (its pixels as points, as a browser shows it) or fitted to the pane, enlarged if small.
-/// The arrows glide a picture larger than the pane; a click zooms to 100% at the point clicked and back, and a drag
+/// The arrows glide a picture larger than the pane; a click zooms to the zoom last chosen at the point clicked and back, and a drag
 /// moves a picture larger than the pane. It is drawn by layers from pictures made off the main thread: the picture
 /// at the screen's size, a part at its own pixels over it once zoomed past that, and the exposure warnings over both,
 /// all turned together as the picture is rotated for viewing.
@@ -73,7 +73,9 @@ final class ViewerImageView: NSScrollView {
             self.drag(by: delta)
         }
         canvas.canDrag = { [weak self] in self?.isLargerThanPane ?? false }
-        canvas.canHold = { [weak self] in self.map { $0.image != nil && $0.fit != .none && !$0.isActualSize } ?? false }
+        canvas.canHold = { [weak self] in
+            self.map { $0.image != nil && $0.fit != .none && $0.zoomTarget > $0.scale + 0.001 } ?? false
+        }
         canvas.onHold = { [weak self] phase in self?.hold(phase) }
         let center = NotificationCenter.default
         center.addObserver(
@@ -188,6 +190,26 @@ final class ViewerImageView: NSScrollView {
             Self.scales.upperBound)
     }
 
+    /// The zoom last chosen in the pane (the owner, 2026-12-04): what Z, a click, the holds and the faces zoom to.
+    /// Nil: none chosen yet, 100%.
+    var lastZoom: () -> CGFloat? = { nil }
+    /// A zoom chosen by hand, above the picture fitted: ⌘+ and ⌘−, a pinch, Zoom to 50%, 200% or 100%.
+    var onZoomChosen: (CGFloat) -> Void = { _ in }
+
+    /// What Z zooms this picture to: the zoom last chosen, or 100% where none was or it isn't above this picture
+    /// fitted (25% chosen on a large picture, then a small one).
+    var zoomTarget: CGFloat {
+        let last = lastZoom() ?? 1
+        return last > fitScale + 0.001 ? last : 1
+    }
+
+    /// The zoom now told as chosen, where it is above the picture fitted: one at or under it is a zoom out, not the
+    /// zoom to come back to.
+    private func zoomChosen() {
+        guard magnification > fitScale + 0.001 else { return }
+        onZoomChosen(magnification)
+    }
+
     func zoomInStep() { setChosen(scale * Self.step) }
     func zoomOutStep() { setChosen(scale / Self.step) }
     func actualSize() { setChosen(1) }
@@ -206,29 +228,41 @@ final class ViewerImageView: NSScrollView {
     /// Whether a click zooms, as it does on the picture shown; in Survey a click chooses the picture, and Z zooms.
     var clickZooms = true
 
-    /// Z, and a click: 100%, at the point clicked (in the picture's points) or at the middle of what shows; at 100%
-    /// already, the picture fits the pane again.
+    /// Z, and a click: fitted, the zoom last chosen (`zoomTarget`), at the point clicked (in the picture's points) or at
+    /// the middle of what shows; zoomed, the picture fits the pane again.
     func zoomToggle(at point: NSPoint? = nil) {
         guard image != nil else { return }
-        if isActualSize {
+        if fit == .none {
             fitToPane()
             return
         }
         let visible = contentView.bounds
         fit = .none
-        setMagnification(1, centeredAt: point ?? NSPoint(x: visible.midX, y: visible.midY))
+        setMagnification(zoomTarget, centeredAt: point ?? NSPoint(x: visible.midX, y: visible.midY))
         onChange()
+    }
+
+    /// Zoom to 100% or to Fit: 100%, at the middle of what shows, chosen as the zoom to come back to; at 100%
+    /// already, the picture fits the pane again.
+    func actualSizeToggle() {
+        guard image != nil else { return }
+        if isActualSize {
+            fitToPane()
+        } else {
+            setChosen(1)
+        }
     }
 
     // MARK: Held
 
-    /// The mouse held on a picture shown fitted (the owner, 2026-12-03, Lightroom's loupe): 100% at the point pressed,
+    /// The mouse held on a picture shown fitted (the owner, 2026-12-03, Lightroom's loupe): the zoom last chosen (100% at
+    /// first) at the point pressed,
     /// following the pointer while held, and fitted again as it was when let go. A click zooms as it always has. Z
     /// pressed on a picture shown fitted is one too, following the pointer while Z is down (`keyZoomBegan`).
     private struct Loupe {
         /// How the picture was sized before, given back when the mouse is let go.
         var fit: Fit
-        /// The picture fitted, in the window: where the pointer is on it, as a share, is the point shown at 100%.
+        /// The picture fitted, in the window: where the pointer is on it, as a share, is the point shown zoomed.
         var fitted: NSRect
         /// Begun by Z, not by the mouse.
         var byKey = false
@@ -242,7 +276,7 @@ final class ViewerImageView: NSScrollView {
             guard loupe == nil, image != nil, fit != .none else { return }
             loupe = Loupe(fit: fit, fitted: canvas.convert(canvas.bounds, to: nil))
             fit = .none
-            setMagnification(1, centeredAt: loupePoint(window))
+            setMagnification(zoomTarget, centeredAt: loupePoint(window))
             onChange()
         case .moved(let window):
             guard loupe?.byKey == false else { return }
@@ -256,7 +290,7 @@ final class ViewerImageView: NSScrollView {
         }
     }
 
-    /// At 100% already: the part shown moves to the pointer at `window`, the scale staying.
+    /// Zoomed already: the part shown moves to the pointer at `window`, the scale staying.
     private func follow(_ window: NSPoint) {
         let point = loupePoint(window)
         let visible = contentView.bounds
@@ -267,10 +301,11 @@ final class ViewerImageView: NSScrollView {
         reflectScrolledClipView(contentView)
     }
 
-    /// Whether the picture is shown at 100% while the mouse or Z is held on it.
+    /// Whether the picture is shown zoomed while the mouse or Z is held on it.
     var isHeld: Bool { loupe != nil }
 
-    /// Z pressed (the owner, 2026-12-04): on a picture shown fitted, 100% at the point under the pointer (`window`, in
+    /// Z pressed (the owner, 2026-12-04): on a picture shown fitted, the zoom last chosen at the point under the pointer
+    /// (`window`, in
     /// the window, on the picture; nil: the middle), the part shown following the pointer over the picture until Z is
     /// let go (`keyZoomEnded`), as the mouse held does; at any other zoom, Z toggles as a click does, at the pointer.
     func keyZoomBegan(at window: NSPoint?) {
@@ -281,7 +316,8 @@ final class ViewerImageView: NSScrollView {
         }
         loupe = Loupe(fit: fit, fitted: canvas.convert(canvas.bounds, to: nil), byKey: true)
         fit = .none
-        setMagnification(1, centeredAt: window.map(loupePoint) ?? NSPoint(x: canvas.bounds.midX, y: canvas.bounds.midY))
+        setMagnification(
+            zoomTarget, centeredAt: window.map(loupePoint) ?? NSPoint(x: canvas.bounds.midX, y: canvas.bounds.midY))
         onChange()
     }
 
@@ -292,7 +328,7 @@ final class ViewerImageView: NSScrollView {
     }
 
     /// Z let go: `springsBack`, held past the key's repeat delay, the picture is sized again as before it was pressed;
-    /// a tap leaves it at 100% where the pointer took it. False when Z began no loupe here.
+    /// a tap leaves it zoomed where the pointer took it. False when Z began no loupe here.
     @discardableResult
     func keyZoomEnded(springsBack: Bool) -> Bool {
         guard let held = loupe, held.byKey else { return false }
@@ -320,7 +356,7 @@ final class ViewerImageView: NSScrollView {
         onChange()
     }
 
-    /// The point of the picture shown at 100% for the pointer at `window`: where it is on the picture as it was fitted,
+    /// The point of the picture shown zoomed for the pointer at `window`: where it is on the picture as it was fitted,
     /// as a share of it, kept within the picture.
     private func loupePoint(_ window: NSPoint) -> NSPoint {
         guard let held = loupe, held.fitted.width > 0, held.fitted.height > 0 else {
@@ -335,6 +371,7 @@ final class ViewerImageView: NSScrollView {
     private func setChosen(_ scale: CGFloat) {
         fit = .none
         set(scale)
+        zoomChosen()
         onChange()
     }
 
@@ -367,6 +404,7 @@ final class ViewerImageView: NSScrollView {
 
     @objc private func pinched() {
         fit = .none
+        zoomChosen()
         onChange()
     }
 
@@ -521,7 +559,7 @@ private final class PictureCanvas: NSView {
     /// A drag moved the picture by a distance; true with ⌥ held, to move it alone.
     var onDrag: (NSSize, Bool) -> Void = { _, _ in }
     var canDrag: () -> Bool = { false }
-    /// Whether the mouse held shows 100% while held: on a picture shown fitted.
+    /// Whether the mouse held shows the picture zoomed while held: on a picture shown fitted.
     var canHold: () -> Bool = { false }
     var onHold: (HoldPhase) -> Void = { _ in }
 
@@ -532,7 +570,7 @@ private final class PictureCanvas: NSView {
         case ended
     }
 
-    /// How long the mouse is held, without moving, before the picture shows at 100%: past a click's length.
+    /// How long the mouse is held, without moving, before the picture shows zoomed: past a click's length.
     static let holdDelay: TimeInterval = 0.3
     private var holdWork: DispatchWorkItem?
     private var holding = false
@@ -695,7 +733,7 @@ private final class PictureCanvas: NSView {
         pressedAt = event.locationInWindow
         dragged = false
         endHold()
-        // Held past a click's length without moving, on a picture fitted: 100% there while held.
+        // Held past a click's length without moving, on a picture fitted: zoomed there while held.
         guard canHold() else { return }
         let at = event.locationInWindow
         let work = DispatchWorkItem { [weak self] in
@@ -741,7 +779,7 @@ private final class PictureCanvas: NSView {
         onClick(convert(event.locationInWindow, from: nil))
     }
 
-    /// The hold waited for, or under way, ends: a picture shown at 100% while held fits again.
+    /// The hold waited for, or under way, ends: a picture shown zoomed while held fits again.
     func endHold() {
         holdWork?.cancel()
         holdWork = nil
