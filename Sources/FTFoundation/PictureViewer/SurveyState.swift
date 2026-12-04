@@ -19,6 +19,9 @@ public enum SurveyChange: Equatable, Sendable {
 /// Survey grows and shrinks as a list's selection does with ⇧ and the arrows (the owner, 2026-12-04): the `anchor` is
 /// where it grew from and the `lead` the end that moves. ⇧→ and ⇧← move the lead among the pictures Survey steps
 /// through, adding the next picture away from the anchor and taking the lead's back toward it.
+///
+/// Paths are told apart by their bytes, as two names that differ only in how an accent is spelled are two files
+/// (`DiskPath`), never by `String`'s `==`, which takes them for one.
 public struct SurveyState: Equatable, Sendable {
     /// The pictures shown, in the list's order.
     public private(set) var paths: [String]
@@ -55,23 +58,57 @@ public struct SurveyState: Equatable, Sendable {
     /// through, in their order. Nil where `anchor` and `lead` aren't among `shown`, or any of `shown` isn't among
     /// `pictures`, as there is nothing to grow from.
     public init?(growingFrom shown: [String], anchor: String, lead: String, pictures: [String]) {
-        guard !shown.isEmpty, shown.count <= SurveyLayout.most, shown.contains(anchor), shown.contains(lead),
-            let place = Self.places(of: shown, in: pictures)
+        guard !shown.isEmpty, shown.count <= SurveyLayout.most, Self.index(of: anchor, in: shown) != nil,
+            Self.index(of: lead, in: shown) != nil, let place = Self.places(of: shown, in: pictures)
         else { return nil }
-        let ordered = Array(Set(shown)).sorted { place[$0, default: 0] < place[$1, default: 0] }
+        var once: [String] = []
+        for path in shown where Self.index(of: path, in: once) == nil { once.append(path) }
+        let ordered = once.sorted { place[DiskPath($0), default: 0] < place[DiskPath($1), default: 0] }
         paths = ordered
         order = ordered
-        active = ordered.firstIndex(of: lead) ?? 0
+        active = Self.index(of: lead, in: ordered) ?? 0
         leftOut = 0
         self.anchor = anchor
         self.lead = lead
         grewInViewer = true
     }
 
+    /// The same Survey, its paths compared by their bytes.
+    public static func == (left: SurveyState, right: SurveyState) -> Bool {
+        func same(_ one: [String], _ other: [String]) -> Bool {
+            one.count == other.count && zip(one, other).allSatisfy { ExactBytes.equal($0, $1) }
+        }
+        func same(_ one: String?, _ other: String?) -> Bool {
+            switch (one, other) {
+            case (nil, nil): true
+            case (let one?, let other?): ExactBytes.equal(one, other)
+            default: false
+            }
+        }
+        return same(left.paths, right.paths) && left.active == right.active && left.leftOut == right.leftOut
+            && same(left.order, right.order) && same(left.anchor, right.anchor) && same(left.lead, right.lead)
+            && left.grewInViewer == right.grewInViewer
+    }
+
     public var activePath: String? { paths.indices.contains(active) ? paths[active] : nil }
 
     /// The pictures chosen, shown or left out: the bar's "Showing 6 of 9".
     public var chosenCount: Int { order.count + leftOut }
+
+    /// Whether `path` is one of the pictures shown.
+    public func shows(_ path: String) -> Bool { place(of: path) != nil }
+
+    /// The place of `path` among the pictures shown.
+    public func place(of path: String) -> Int? { Self.index(of: path, in: paths) }
+
+    /// Each picture renamed or moved as `rename` says (File Trail renamed or moved it, or a folder it is in): Survey
+    /// goes on with it where it is now.
+    public mutating func follow(_ rename: (String) -> String) {
+        paths = paths.map(rename)
+        order = order.map(rename)
+        anchor = anchor.map(rename)
+        lead = lead.map(rename)
+    }
 
     /// Chooses the picture at `index`.
     public mutating func activate(_ index: Int) {
@@ -116,7 +153,7 @@ public struct SurveyState: Equatable, Sendable {
     /// Takes `path` out, where it is shown (a file that went away, a ⌘-click): the active picture stays active, or
     /// when it was this one the next becomes active, or the one before at the end.
     public mutating func takeOut(_ path: String) {
-        guard let index = paths.firstIndex(of: path) else { return }
+        guard let index = place(of: path) else { return }
         paths.remove(at: index)
         if index < active || active >= paths.count { active = max(0, active - 1) }
         endsMoveIn(after: path, leftFrom: index)
@@ -127,14 +164,13 @@ public struct SurveyState: Equatable, Sendable {
     /// as before it went: past the lead, away from the anchor, the lead; past the anchor, away from the lead, the
     /// anchor.
     public mutating func putBack(_ path: String) {
-        guard !paths.contains(path), paths.count < SurveyLayout.most, let rank = order.firstIndex(of: path) else {
+        guard !shows(path), paths.count < SurveyLayout.most, let rank = Self.index(of: path, in: order) else {
             return
         }
-        let index = paths.firstIndex { (order.firstIndex(of: $0) ?? 0) > rank } ?? paths.count
+        let index = paths.firstIndex { (Self.index(of: $0, in: order) ?? 0) > rank } ?? paths.count
         paths.insert(path, at: index)
         active = index
-        guard let anchor, let lead, let from = paths.firstIndex(of: anchor), let to = paths.firstIndex(of: lead)
-        else {
+        guard let anchor, let lead, let from = place(of: anchor), let to = place(of: lead) else {
             // A Survey left with none takes its ends again from what comes back.
             self.anchor = self.anchor ?? path
             self.lead = self.lead ?? path
@@ -160,8 +196,9 @@ public struct SurveyState: Equatable, Sendable {
         var wanted = paths + order
         if case .extendTo(let path) = change { wanted.append(path) }
         if case .toggle(let path) = change { wanted.append(path) }
-        guard let anchor, let lead, let place = Self.places(of: wanted, in: pictures, needing: paths + [anchor, lead])
+        guard let anchor, let lead, let places = Self.places(of: wanted, in: pictures, needing: paths + [anchor, lead])
         else { return false }
+        let place = { (path: String) in places[DiskPath(path)] }
         switch change {
         case .extend(let forward):
             return extend(forward: forward, anchor: anchor, lead: lead, place: place, pictures: pictures)
@@ -174,17 +211,17 @@ public struct SurveyState: Equatable, Sendable {
 
     /// ⇧→ or ⇧←.
     private mutating func extend(
-        forward: Bool, anchor: String, lead: String, place: [String: Int], pictures: [String]
+        forward: Bool, anchor: String, lead: String, place: (String) -> Int?, pictures: [String]
     ) -> Bool {
-        guard let from = place[anchor], let at = place[lead] else { return false }
+        guard let from = place(anchor), let at = place(lead) else { return false }
         let way = forward ? 1 : -1
-        let members = Set(paths.compactMap { place[$0] })
+        let members = Set(paths.compactMap(place))
         if (at - from) * way < 0 {
             // Toward the anchor: the lead's picture goes, and the lead comes to the next picture of Survey on the way
             // there (the anchor at the latest), past one taken out between them.
             var next = at + way
             while next != from, !members.contains(next) { next += way }
-            guard let index = paths.firstIndex(of: lead) else { return false }
+            guard let index = self.place(of: lead) else { return false }
             paths.remove(at: index)
             self.lead = pictures[next]
         } else {
@@ -204,15 +241,15 @@ public struct SurveyState: Equatable, Sendable {
     /// A ⇧-click on `path`: the run from the anchor to the lead gives way to the run from the anchor to `path`, as a
     /// list's ⇧-click does; pictures put in apart from that run stay. More than six is refused.
     private mutating func extend(
-        to path: String, anchor: String, lead: String, place: [String: Int], pictures: [String]
+        to path: String, anchor: String, lead: String, place: (String) -> Int?, pictures: [String]
     ) -> Bool {
-        guard let from = place[anchor], let at = place[lead], let to = place[path] else { return false }
+        guard let from = place(anchor), let at = place(lead), let to = place(path) else { return false }
         let old = min(from, at)...max(from, at)
         let new = min(from, to)...max(from, to)
-        let kept = paths.filter { place[$0].map { !old.contains($0) } ?? false }
-        let indices = Set(kept.compactMap { place[$0] }).union(new)
+        let kept = paths.filter { place($0).map { !old.contains($0) } ?? false }
+        let indices = Set(kept.compactMap(place)).union(new)
         guard indices.count <= SurveyLayout.most else { return false }
-        let added = indices.subtracting(Set(paths.compactMap { place[$0] }))
+        let added = indices.subtracting(Set(paths.compactMap(place)))
         paths = indices.sorted().map { pictures[$0] }
         for index in added.sorted() { putInOrder(pictures[index], at: index, place: place) }
         if !added.isEmpty { leftOut = 0 }
@@ -223,13 +260,13 @@ public struct SurveyState: Equatable, Sendable {
 
     /// A ⌘-click on `path`: one of Survey's goes, as ⌫ takes it out, and the last one can't; another comes in, up to
     /// six, active and the anchor from then on, as a list's ⌘-click is where its next ⇧ and arrow go from.
-    private mutating func toggle(_ path: String, place: [String: Int], pictures: [String]) -> Bool {
-        if paths.contains(path) {
+    private mutating func toggle(_ path: String, place: (String) -> Int?, pictures: [String]) -> Bool {
+        if shows(path) {
             guard paths.count > 1 else { return false }
             takeOut(path)
             return true
         }
-        guard paths.count < SurveyLayout.most, let index = place[path] else { return false }
+        guard paths.count < SurveyLayout.most, let index = place(path) else { return false }
         putIn(path, at: index, place: place)
         anchor = path
         lead = path
@@ -238,8 +275,8 @@ public struct SurveyState: Equatable, Sendable {
     }
 
     /// `path`, at `index` among the pictures, comes in at its place in the list's order.
-    private mutating func putIn(_ path: String, at index: Int, place: [String: Int]) {
-        let at = paths.firstIndex { (place[$0] ?? .max) > index } ?? paths.count
+    private mutating func putIn(_ path: String, at index: Int, place: (String) -> Int?) {
+        let at = paths.firstIndex { (place($0) ?? .max) > index } ?? paths.count
         paths.insert(path, at: at)
         putInOrder(path, at: index, place: place)
         leftOut = 0
@@ -248,14 +285,14 @@ public struct SurveyState: Equatable, Sendable {
     /// `path`, at `index` among the pictures, takes its place among those chosen, so a picture put back finds its
     /// place beside it: before the first chosen after it in the list. Those chosen that went from the list keep their
     /// places beside the others.
-    private mutating func putInOrder(_ path: String, at index: Int, place: [String: Int]) {
-        guard !order.contains(path) else { return }
-        let at = order.firstIndex { place[$0].map { $0 > index } ?? false } ?? order.count
+    private mutating func putInOrder(_ path: String, at index: Int, place: (String) -> Int?) {
+        guard Self.index(of: path, in: order) == nil else { return }
+        let at = order.firstIndex { place($0).map { $0 > index } ?? false } ?? order.count
         order.insert(path, at: at)
     }
 
     private mutating func activateLead() {
-        if let lead, let index = paths.firstIndex(of: lead) { active = index }
+        if let lead, let index = place(of: lead) { active = index }
     }
 
     /// `path` left from `index` of `paths`: an end of Survey that went moves in toward the other, so ⇧→ and ⇧← go on
@@ -267,31 +304,38 @@ public struct SurveyState: Equatable, Sendable {
             lead = nil
             return
         }
-        let wasAnchor = path == anchor
-        let wasLead = path == lead
+        let wasAnchor = anchor.map { ExactBytes.equal($0, path) } ?? false
+        let wasLead = lead.map { ExactBytes.equal($0, path) } ?? false
         if wasAnchor && wasLead {
             anchor = activePath
             lead = activePath
-        } else if wasLead, let anchor, let from = paths.firstIndex(of: anchor) {
+        } else if wasLead, let anchor, let from = place(of: anchor) {
             lead = paths[from < index ? index - 1 : index]
-        } else if wasAnchor, let lead, let to = paths.firstIndex(of: lead) {
+        } else if wasAnchor, let lead, let to = place(of: lead) {
             anchor = paths[to < index ? index - 1 : index]
         }
     }
 
-    /// The place among `pictures` of each of `paths` found there; nil when one of `needing` isn't. One pass over
-    /// `pictures`, which costs a key press less than a millisecond in a folder of thousands, and stops once all are
-    /// found.
+    /// The place among `pictures` of each of `paths` found there, by their bytes; nil when one of `needing` isn't.
+    /// One pass over `pictures`, which costs a key press less than a millisecond in a folder of thousands, and stops
+    /// once all are found.
     private static func places(
         of paths: [String], in pictures: [String], needing: [String]? = nil
-    ) -> [String: Int]? {
-        let wanted = Set(paths)
-        var place: [String: Int] = [:]
-        for (index, picture) in pictures.enumerated() where wanted.contains(picture) {
-            place[picture] = index
+    ) -> [DiskPath: Int]? {
+        let wanted = Set(paths.lazy.map(DiskPath.init))
+        var place: [DiskPath: Int] = [:]
+        for (index, picture) in pictures.enumerated() {
+            let key = DiskPath(picture)
+            guard wanted.contains(key), place[key] == nil else { continue }
+            place[key] = index
             if place.count == wanted.count { break }
         }
-        guard (needing ?? paths).allSatisfy({ place[$0] != nil }) else { return nil }
+        guard (needing ?? paths).allSatisfy({ place[DiskPath($0)] != nil }) else { return nil }
         return place
+    }
+
+    /// The place of `path` among `paths`, by its bytes.
+    private static func index(of path: String, in paths: [String]) -> Int? {
+        paths.firstIndex { ExactBytes.equal($0, path) }
     }
 }

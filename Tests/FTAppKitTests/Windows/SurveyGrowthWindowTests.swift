@@ -306,8 +306,11 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.survey?.paths == Array(pictures[0...3]) })
             await harness.close()
         }
-        // After Return and a step on to another picture, ⇧→ grows anew from the picture on screen, the Survey waiting
-        // behind left; Esc from the active picture alone (Return) stays in the viewer, Survey forgotten.
+        // After Return a step on to another picture forgets the Survey waiting behind (the owner, 2026-12-04): Return
+        // then brings nothing back, ⇧→ grows anew from the picture on screen, and Esc acts on the picture on screen, as
+        // with no Survey. Return straight back, with no step, still brings Survey back; so does it after a click in the
+        // filmstrip on the picture shown, which is no step. Esc from the active picture alone stays in the viewer,
+        // Survey forgotten.
         @Test func afterReturnAndAStepTheKeysGrowFromThePictureShown() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -317,10 +320,19 @@ extension ExplorerWindowlessTests {
             try shiftArrow(right: true, in: tab)
             try press("\r", 36, in: tab)
             #expect(!viewer.isSurveying && viewer.path == pictures[3] && viewer.pictures.survey != nil)
+            // Return straight back: Survey again, then its active picture alone again.
+            try press("\r", 36, in: tab)
+            #expect(viewer.isSurveying && viewer.pictures.survey?.paths == Array(pictures[2...3]))
+            try press("\r", 36, in: tab)
+            #expect(!viewer.isSurveying && viewer.pictures.survey != nil)
             try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.path == pictures[4] })
+            #expect(viewer.pictures.survey == nil)
+            // Return over the picture on screen brings no Survey back.
+            try press("\r", 36, in: tab)
+            #expect(!viewer.isSurveying && viewer.pictures.survey == nil && viewer.path == pictures[4])
             try arrow(right: true, in: tab)
             #expect(await waitUntil { viewer.path == pictures[5] })
-            #expect(viewer.pictures.survey != nil)
             try shiftArrow(right: true, in: tab)
             #expect(viewer.isSurveying && viewer.pictures.survey?.paths == Array(pictures[5...6]))
             #expect(viewer.pictures.survey?.anchor == pictures[5])
@@ -329,6 +341,81 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.isSurveying && viewer.path == pictures[6])
             try press("\u{1b}", 53, in: tab)
             #expect(viewer.pictures.survey == nil && tab.activePane.viewer === viewer && viewer.path == pictures[6])
+
+            // A click in the strip on another file after Return is a step too: Esc then closes the viewer, as it does
+            // over any picture shown alone.
+            try shiftArrow(right: false, in: tab)
+            #expect(viewer.isSurveying && viewer.pictures.survey?.paths == Array(pictures[5...6]))
+            try press("\r", 36, in: tab)
+            #expect(!viewer.isSurveying && viewer.path == pictures[5])
+            let strip = viewer.filmstrip
+            let first = try #require(strip.items.firstIndex { $0.path == pictures[0] })
+            strip.onChoose(first, .plain)
+            #expect(await waitUntil { viewer.path == pictures[0] })
+            #expect(viewer.pictures.survey == nil)
+            try press("\u{1b}", 53, in: tab)
+            #expect(await waitUntil { tab.activePane.viewer == nil })
+        }
+
+        // After Return, ⌘⌫ on the picture shown alone goes on to the next file, as a step does, and forgets the
+        // Survey waiting behind: ⌘⌫ again does the same, and Return then brings back no Survey and never closes the
+        // viewer. A Survey waiting behind is never left with fewer than two pictures.
+        @Test func afterReturnMoveToTrashIsAStepAndForgetsSurvey() async throws {
+            PreparingSheet.isEnabled = false
+            let harness = try ExplorerHarness.windowless()
+            let writes = try harness.writeOperations()
+            defer { withExtendedLifetime(writes) {} }
+            let (tab, pictures) = try await folder(harness)
+            let viewer = try open(pictures[3], in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try shiftArrow(right: true, in: tab)
+            try press("\r", 36, in: tab)
+            #expect(!viewer.isSurveying && viewer.path == pictures[4] && viewer.pictures.survey != nil)
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { viewer.path == pictures[5] })
+            #expect(viewer.pictures.survey == nil)
+            #expect(await waitUntil { !FileManager.default.fileExists(atPath: pictures[4]) && !tab.isWriteLocked })
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { viewer.path == pictures[6] })
+            #expect(await waitUntil { !FileManager.default.fileExists(atPath: pictures[5]) && !tab.isWriteLocked })
+            tab.activePane.reload(changedPaths: nil)
+            try press("\r", 36, in: tab)
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(tab.activePane.viewer === viewer && viewer.path == pictures[6] && viewer.pictures.survey == nil)
+
+            // Waiting behind, its other picture gone another way: one picture left is no Survey, and Return then
+            // shows none.
+            try shiftArrow(right: false, in: tab)
+            #expect(viewer.isSurveying && viewer.pictures.survey?.paths == [pictures[3], pictures[6]])
+            try press("\r", 36, in: tab)
+            #expect(!viewer.isSurveying && viewer.path == pictures[3] && viewer.pictures.survey != nil)
+            try FileManager.default.removeItem(atPath: pictures[6])
+            // Read again as the folder's watch would have it: the windowless harness watches no folder.
+            tab.services.directoryService.cache.clear()
+            tab.activePane.reload(changedPaths: nil)
+            #expect(await waitUntil { viewer.pictures.survey == nil })
+            try press("\r", 36, in: tab)
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(tab.activePane.viewer === viewer && viewer.path == pictures[3] && !viewer.isSurveying)
+            await harness.close()
+        }
+
+        // After Return, two steps and Esc: the Survey was forgotten at the first step, and Esc closes the viewer as
+        // it does over any picture.
+        @Test func afterReturnStepsThenEscClosesTheViewer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness)
+            let viewer = try open(pictures[0], in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try shiftArrow(right: true, in: tab)
+            try press("\r", 36, in: tab)
+            try arrow(right: true, in: tab)
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.path == pictures[2] })
+            #expect(viewer.pictures.survey == nil)
+            try press("\u{1b}", 53, in: tab)
+            #expect(await waitUntil { tab.activePane.viewer == nil })
         }
 
         // In Compare a ⌘-click on a third picture makes a Survey of three; on the select it takes the select out,

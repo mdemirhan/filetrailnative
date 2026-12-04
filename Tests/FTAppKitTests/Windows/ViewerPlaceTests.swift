@@ -180,6 +180,100 @@ extension ExplorerWindowlessTests {
             #expect(try String(contentsOfFile: real(harness, "b.json"), encoding: .utf8) == "// new\n{\"b\": 2}\n")
         }
 
+        // Don't Save closes the viewer as agreed also where the pane doesn't go elsewhere after all: to a folder that
+        // can't be read, or to the folder on screen by another spelling of its path (a link to it). The text with its
+        // edits let go is never left on screen with nothing to save it, and Back goes to the folder, not the file.
+        @Test func dontSaveClosesTheViewerWhereverThePaneEnds() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            await settled(pane)
+            try FileManager.default.createSymbolicLink(
+                atPath: harness.folder.path + "/Here", withDestinationPath: real(harness))
+            func edit() async throws -> TextViewerController {
+                pane.content.select(paths: [real(harness, "a.swift")])
+                tab.perform(.viewFile)
+                let viewer = try #require(pane.viewer)
+                #expect(await waitUntil { viewer.isText })
+                viewer.setEditing(true)
+                viewer.textView.insertText("// new\n", replacementRange: NSRange(location: 0, length: 0))
+                #expect(viewer.isDirty)
+                return viewer
+            }
+            func dontSave() async throws {
+                let asked = "Save changes to \u{201C}a.swift\u{201D}?"
+                #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == asked })
+                let alert = try #require(tab.frontAlert)
+                try #require(alert.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
+            }
+
+            for target in [real(harness) + "/Missing", harness.folder.path + "/Here"] {
+                _ = try await edit()
+                tab.go(to: target)
+                try await dontSave()
+                #expect(await waitUntil { pane.viewer == nil }, "\(target)")
+                await settled(pane)
+                #expect(pane.folderPath == real(harness), "\(pane.folderPath)")
+                #expect(try String(contentsOfFile: real(harness, "a.swift"), encoding: .utf8) == "let a = 1\n")
+                #expect(pane.navigationHistory.current.map { samePath($0, real(harness)) } == true)
+            }
+        }
+
+        // A file opened in place from search results, edited, and the folder the search looked in chosen in the tree:
+        // the pane moves from the results to the folder, so the edits are asked about first; Don't Save closes the
+        // viewer and the folder shows, the results put away.
+        @Test func choosingTheFolderOfSearchResultsAsksAboutTheEdits() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            await settled(pane)
+            let field = try #require(tab.searchField)
+            field.stringValue = "a.swift"
+            tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+            #expect(await waitUntil { pane.content.searchDisplay?.isRunning == false })
+            let found = try #require(pane.content.entries.first { $0.name == "a.swift" })
+            pane.content.select(paths: [found.path])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.isText })
+            viewer.setEditing(true)
+            viewer.textView.insertText("// new\n", replacementRange: NSRange(location: 0, length: 0))
+            #expect(viewer.isDirty && samePath(pane.folderPath, real(harness)))
+
+            tab.go(to: real(harness))
+            let asked = "Save changes to \u{201C}a.swift\u{201D}?"
+            #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == asked })
+            let alert = try #require(tab.frontAlert)
+            try #require(alert.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
+            #expect(await waitUntil { pane.viewer == nil && pane.content.searchDisplay == nil })
+            await settled(pane)
+            #expect(pane.content.listedEntry(at: real(harness, "b.json")) != nil)
+            #expect(try String(contentsOfFile: real(harness, "a.swift"), encoding: .utf8) == "let a = 1\n")
+        }
+
+        // Don't Save puts the text back as the file has it: a viewer that stays on screen never shows edits let go as
+        // if they were saved.
+        @Test func dontSavePutsTheTextBackAsSaved() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "a.swift")])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.isText })
+            viewer.setEditing(true)
+            viewer.textView.insertText("// new\n", replacementRange: NSRange(location: 0, length: 0))
+            let leaving = Task { await viewer.confirmLeave() }
+            #expect(await waitUntil { tab.frontAlert != nil })
+            let alert = try #require(tab.frontAlert)
+            try #require(alert.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
+            #expect(await leaving.value)
+            #expect(!viewer.isDirty && viewer.textView.string == "let a = 1\n" && viewer.isEditing)
+        }
+
         // A file in place renamed by another app, then moved to a folder of its own: the viewer shows it where it
         // is, its step of the history goes with it, and it has no place among the folder's files once it left.
         @Test func aFileInPlaceFollowsItsRenameAndMove() async throws {

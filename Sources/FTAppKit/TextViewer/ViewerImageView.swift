@@ -79,6 +79,8 @@ final class ViewerImageView: NSScrollView {
         canvas.onHold = { [weak self] phase in self?.hold(phase) }
         let center = NotificationCenter.default
         center.addObserver(
+            self, selector: #selector(pinchBegan), name: NSScrollView.willStartLiveMagnifyNotification, object: self)
+        center.addObserver(
             self, selector: #selector(pinched), name: NSScrollView.didEndLiveMagnifyNotification, object: self)
         center.addObserver(
             self, selector: #selector(boundsChanged), name: NSView.boundsDidChangeNotification, object: contentView)
@@ -112,6 +114,8 @@ final class ViewerImageView: NSScrollView {
         canvas.picture = picture
         canvas.setDetail(nil, rect: .zero)
         canvas.marks = nil
+        // Another picture's focus peaking isn't drawn over this one, nor kept by a slot showing none.
+        canvas.peaking = nil
         self.pixelSize = picture == nil ? .zero : pixelSize
         rotation = PictureRotation()
         layOutCanvas()
@@ -158,7 +162,11 @@ final class ViewerImageView: NSScrollView {
     }
     var detailPeaking: CGImage? { canvas.detailPeaking }
     var detailPeakingRect: CGRect? { canvas.detailPeakingRect }
-    func setDetailPeaking(_ marks: CGImage?, rect: CGRect) { canvas.setDetailPeaking(marks, rect: rect) }
+    /// Focus peaking's marks of the part at its own pixels, of `rect` of the picture; a `rect` with no marks is a part
+    /// with nothing sharp in it, and nil none made.
+    func setDetailPeaking(_ marks: CGImage?, rect: CGRect?) { canvas.setDetailPeaking(marks, rect: rect) }
+    /// Whether the marks of the picture drawn show: not over a part whose own were made.
+    var showsPeakingOfPictureDrawn: Bool { !canvas.picturePeakingHidden }
 
     private func layOutCanvas() {
         canvas.frame = NSRect(origin: .zero, size: shownSize)
@@ -249,14 +257,17 @@ final class ViewerImageView: NSScrollView {
     var clickZooms = true
 
     /// Z, and a click: fitted, the zoom last chosen (`zoomTarget`), at the point clicked (in the picture's points) or,
-    /// with none, at the place last zoomed to; zoomed, the picture fits the pane again.
+    /// with none, at the place last zoomed to; zoomed, the picture fits the pane again. A picture smaller than the
+    /// pane, which opens at 100%, the zoom it would go to, is enlarged to fit it instead, as Z did before the zoom
+    /// last chosen: Z always changes what shows.
     func zoomToggle(at point: NSPoint? = nil) {
         guard image != nil else { return }
-        if fit == .none {
+        let target = zoomTarget
+        if fit == .none || abs(scale - target) < 0.001 {
             fitToPane()
             return
         }
-        zoom(to: zoomTarget, at: point)
+        zoom(to: target, at: point)
         onChange()
     }
 
@@ -370,10 +381,18 @@ final class ViewerImageView: NSScrollView {
         onLayout()
     }
 
+    /// A pinch begins: the picture is zoomed by hand from its first step, so the pictures linked to it (Compare's,
+    /// Survey's) follow its scale as it changes, not its fit.
+    @objc private func pinchBegan() {
+        fit = .none
+    }
+
+    /// A pinch ended: its zoom is the one chosen, and the pictures linked to it are told where it rests.
     @objc private func pinched() {
         fit = .none
         zoomChosen()
         onChange()
+        viewChanged()
     }
 
     @objc private func boundsChanged() { viewChanged() }
@@ -384,8 +403,11 @@ final class ViewerImageView: NSScrollView {
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.onSettled()
-            // At rest zoomed in, and not held: the place to come back to with the pointer off the picture.
-            if self.fit == .none, self.loupe == nil, self.image != nil { self.onPlaceRested(self.place.middle) }
+            // At rest zoomed in past the picture fitted, and not held: the place to come back to with the pointer off
+            // the picture. A zoom out below the picture fitted shows all of it, and chooses no place.
+            if self.fit == .none, self.loupe == nil, self.image != nil, self.magnification > self.fitScale + 0.001 {
+                self.onPlaceRested(self.place.middle)
+            }
         }
         settleWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.settleDelay, execute: work)
@@ -617,15 +639,18 @@ private final class PictureCanvas: NSView {
     }
 
     /// Focus peaking's marks of the part at its own pixels, of `rect` of it, in the picture's upright pixels from its
-    /// top left: those of the picture drawn, made at a smaller size, give way to them while they show.
+    /// top left: those of the picture drawn, made at a smaller size, give way to them once they are made, also where
+    /// they found nothing sharp, as the smaller picture's would mark a soft part sharp. Nil `rect`: none made.
     private(set) var detailPeakingRect: CGRect?
     var detailPeaking: CGImage? { detailPeakingLayer.contents.map { $0 as! CGImage } }
+    var picturePeakingHidden: Bool { peakingLayer.isHidden }
 
-    func setDetailPeaking(_ marks: CGImage?, rect: CGRect) {
+    func setDetailPeaking(_ marks: CGImage?, rect: CGRect?) {
         detailPeakingLayer.contents = marks
-        detailPeakingRect = marks == nil ? nil : rect
-        detailPeakingLayer.frame = marks == nil ? .zero : Self.layerRect(of: rect, height: pictureLayer.bounds.height)
-        peakingLayer.isHidden = marks != nil
+        detailPeakingRect = rect
+        detailPeakingLayer.frame =
+            marks == nil ? .zero : rect.map { Self.layerRect(of: $0, height: pictureLayer.bounds.height) } ?? .zero
+        peakingLayer.isHidden = rect != nil
     }
 
     /// The part `rect` of the picture, in its upright pixels from its top left, drawn over that place of it. Its
@@ -634,7 +659,7 @@ private final class PictureCanvas: NSView {
         detailLayer.contents = picture?.image
         detailLayer.preferredDynamicRange = picture?.isHDR == true ? .high : .standard
         detailLayer.frame = picture == nil ? .zero : Self.layerRect(of: rect, height: pictureLayer.bounds.height)
-        setDetailPeaking(nil, rect: .zero)
+        setDetailPeaking(nil, rect: nil)
         detailRect = picture == nil ? nil : rect
     }
 

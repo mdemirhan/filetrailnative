@@ -281,6 +281,33 @@ extension ExplorerWindowlessTests {
             #expect(viewer.path == w)
         }
 
+        // A picture smaller than the pane opens at 100%, the zoom Z would go to: Z enlarges it to fit the pane instead,
+        // and Z again shows 100%, so Z always changes what shows; the next picture opens fitted, as the one before
+        // was left, not at a 100% kept from a Z that did nothing.
+        @Test func zOnAPictureSmallerThanThePaneEnlargesItToFit() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "b.jpg") {
+                try TestPictures.writeJPEG(width: 400, height: 300, color: .blue, to: harness.folder.appending("a.jpg"))
+                try TestPictures.writeJPEG(
+                    width: 3000, height: 2000, color: .green, to: harness.folder.appending("b.jpg"))
+            }
+            let viewer = try open(real(harness, "a.jpg"), in: tab)
+            let picture = viewer.imageView
+            #expect(await waitUntil { picture.image != nil })
+            try #require(tab.window).layoutIfNeeded()
+            #expect(picture.isActualSize && picture.fit == .opening && picture.zoomTarget == 1)
+            try press("z", 6, in: tab)
+            #expect(picture.fits && picture.scale > 1)
+            try press("z", 6, in: tab)
+            #expect(picture.isActualSize && picture.fit == .none)
+            try press("z", 6, in: tab)
+            #expect(picture.fits && picture.scale > 1)
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "b.jpg") && picture.image != nil })
+            #expect(picture.fits && picture.scale < 1)
+        }
+
         // C: the picture shown stays on the left as the select; ← → step the candidate on the right, which the list
         // selects; zoom, place and rotation move together; Esc ends it, the select alone again.
         @Test func compareKeepsTheSelectAndStepsTheCandidate() async throws {
@@ -800,6 +827,26 @@ extension ExplorerWindowlessTests {
             #expect(image.zoomTarget == 1)
         }
 
+        // A zoom out below the picture fitted shows all of it, and chooses no place for Z to come back to; one that
+        // rests zoomed in does.
+        @Test func aZoomOutBelowTheFitChoosesNoPlace() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "p.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 3000, height: 2000, color: .blue, to: harness.folder.appending("p.jpg"))
+            }
+            let viewer = try open(real(harness, "p.jpg"), in: tab)
+            let image = viewer.imageView
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            #expect(viewer.zoom(.zoomOut) && image.fit == .none && !image.isLargerThanPane)
+            try await Task.sleep(for: .seconds(ViewerImageView.settleDelay * 3))
+            #expect(tab.activePane.viewerLastPlace == nil, "\(String(describing: tab.activePane.viewerLastPlace))")
+            #expect(viewer.zoom(to: 2))
+            #expect(await waitUntil { tab.activePane.viewerLastPlace != nil })
+        }
+
         // The mouse held on a fitted picture shows 100% at the point pressed, following the pointer, and fits again
         // when let go; a click zooms and stays, as always.
         @Test func theMouseHeldOnAFittedPictureShowsItAtActualSizeWhileHeld() async throws {
@@ -1071,6 +1118,36 @@ extension ExplorerWindowlessTests {
             viewer.textView.setSelectedRange(NSRange(location: 0, length: 0))
             try press("z", 6, in: tab)
             #expect(viewer.textView.string == "zabc\n")
+        }
+
+        // A function key Settings gave to a viewer command works while text is edited: it types nothing there, so
+        // the text doesn't keep it. Next File's F5 steps on from the file in Edit, Close Viewer's F6 closes it.
+        @Test func aFunctionKeyGivenToAViewerCommandWorksWhileTextIsEdited() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "u.txt") {
+                for name in ["t.txt", "u.txt"] {
+                    try "abc\n".write(to: harness.folder.appending(name), atomically: true, encoding: .utf8)
+                }
+            }
+            tab.updatePreferences { $0.shortcutOverrides = ["nextViewerFile": ["F5"], "closeViewer": ["F6"]] }
+            #expect(tab.windowShortcuts.shortcuts.viewerCommand(pressed: "F5") == .nextViewerFile)
+            let viewer = try open(real(harness, "t.txt"), in: tab)
+            #expect(await waitUntil { viewer.isText })
+            tab.focusPane(tab.activePane)
+            viewer.setEditing(true)
+            #expect(await waitUntil { tab.window?.firstResponder === viewer.textView })
+            func functionKey(_ number: Int, _ keyCode: UInt16) throws {
+                let key = String(try #require(UnicodeScalar(UInt16(NSF1FunctionKey + number - 1))))
+                try press(key, keyCode, [.function], in: tab)
+            }
+            try functionKey(5, 96)
+            #expect(await waitUntil { viewer.path == real(harness, "u.txt") && viewer.isText }, "\(viewer.path ?? "")")
+            #expect(try String(contentsOfFile: real(harness, "t.txt"), encoding: .utf8) == "abc\n")
+            viewer.setEditing(true)
+            #expect(await waitUntil { tab.window?.firstResponder === viewer.textView })
+            try functionKey(6, 97)
+            #expect(await waitUntil { tab.activePane.viewer == nil })
         }
 
         // The bar's menus hold what applies to the file shown: under a picture the Picture menu has its tools, Compare's
@@ -1481,6 +1558,54 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.settings.pictureTools.focusPeaking && viewer.pictures.main.imageView.peaking == nil)
         }
 
+        // A picture left for a file that isn't one: the slot keeps no focus peaking's marks of it.
+        @Test func focusPeakingGoesWithThePicture() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "2.txt") {
+                try TestPictures.writeJPEG(
+                    width: 1600, height: 1200, color: .grey, blackColumns: 400, to: harness.folder.appending("1.jpg"))
+                try "notes\n".write(to: harness.folder.appending("2.txt"), atomically: true, encoding: .utf8)
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let image = viewer.pictures.main.imageView
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try press("p", 35, .control, in: tab)
+            #expect(await waitUntil { image.peaking != nil })
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            #expect(await waitUntil { viewer.isText })
+            #expect(image.peaking == nil && image.image == nil)
+            try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil && image.peaking != nil })
+            try press("p", 35, .control, in: tab)
+            #expect(!viewer.settings.pictureTools.focusPeaking)
+        }
+
+        // Zoomed past the picture drawn onto a part with nothing sharp in it: the part's marks are none, and the marks
+        // of the picture drawn, made smaller, give way all the same, so a soft part isn't marked sharp.
+        @Test func focusPeakingOfAPartWithNothingSharpMarksNothing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "big.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 8000, height: 5000, color: .grey, blackColumns: 4000, to: harness.folder.appending("big.jpg")
+                )
+            }
+            let viewer = try open(real(harness, "big.jpg"), in: tab)
+            let view = viewer.pictures.main.imageView
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            try press("p", 35, .control, in: tab)
+            #expect(await waitUntil { view.peaking != nil && view.showsPeakingOfPictureDrawn })
+            // At 100% on the grey, far from the edge between black and grey.
+            view.show(place: (1, CGPoint(x: 0.85, y: 0.5)))
+            #expect(await waitUntil(timeout: .seconds(60)) { view.detailPeakingRect != nil })
+            #expect(view.detailPeaking == nil && !view.showsPeakingOfPictureDrawn)
+            #expect(try #require(view.detailPeakingRect).minX > 4000)
+            try press("p", 35, .control, in: tab)
+            #expect(view.detailPeakingRect == nil && view.peaking == nil)
+        }
+
         // A picture larger than the screen zoomed to 100%: the part shown is marked at its own pixels, the part on
         // screen and a margin, not the whole picture, and the marks of the picture drawn give way to them.
         @Test func focusPeakingMarksThePartShownAtItsOwnPixels() async throws {
@@ -1510,7 +1635,7 @@ extension ExplorerWindowlessTests {
             #expect(view.detailPeaking == nil && view.peaking == nil)
         }
 
-        // ⇧Z on a picture with no face: nothing moves, and the walk hasn't begun.
+        // ⇧Z on a picture with no face: it beeps once Vision has looked, nothing moves, and the walk hasn't begun.
         @Test func zoomToNextFaceWithNoFaceLeavesThePictureFitted() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1522,9 +1647,50 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             #expect(viewer.pictureCommandApplies(.viewerZoomToFace))
             #expect(FaceFinder.faces(in: try #require(viewer.pictures.main.drawn?.image)).isEmpty)
+            var beeps = 0
+            viewer.pictures.faceBeep = { beeps += 1 }
             try press("Z", 6, .shift, in: tab)
-            try await Task.sleep(for: .milliseconds(500))
+            #expect(await waitUntil { beeps == 1 })
             #expect(viewer.pictures.main.imageView.fit != .none && viewer.pictures.faceRank == nil)
+        }
+
+        // ⇧Z pressed again while Vision still looks at the picture waits for what it finds rather than looking again;
+        // faces found in a picture read again meanwhile (changed on disk) aren't taken for its faces.
+        @Test func theFacesAreLookedForOnceAndOnlyForThePictureShown() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 1600, height: 1200, color: .blue, to: harness.folder.appending("1.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            let gate = FacesGate()
+            let face = PictureFace(box: CGRect(x: 0.6, y: 0.4, width: 0.1, height: 0.1))
+            slot.faceFinder = { _ in await gate.look(finding: [face]) }
+            for _ in 0..<3 { try press("Z", 6, .shift, in: tab) }
+            #expect(await waitUntil { gate.looks == 1 })
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(gate.looks == 1)
+            gate.open()
+            #expect(await waitUntil { viewer.pictures.faceRank == 0 })
+            #expect(slot.imageView.place.middle.x > 0.6)
+
+            // Read again (its sidecar changed), the picture's faces are looked for anew; read again once more while
+            // they are, what that look finds is of the picture as it was, and let go: no face, a beep.
+            try press("z", 6, in: tab)
+            #expect(slot.imageView.fit != .none && viewer.pictures.faceRank == nil)
+            gate.close()
+            slot.readAgain()
+            var beeps = 0
+            viewer.pictures.faceBeep = { beeps += 1 }
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { gate.looks == 2 })
+            slot.readAgain()
+            gate.open()
+            #expect(await waitUntil { beeps == 1 })
+            #expect(viewer.pictures.faceRank == nil && slot.imageView.fit != .none)
         }
 
         // ⇧Z goes round the faces at the zoom the picture has, ⌥⇧Z the other way; a picture fitted takes the zoom last
@@ -1858,14 +2024,17 @@ extension ExplorerWindowlessTests {
 
         // Zoomed in, one moved alone, the first taken out: the pictures left move to new places still zoomed, each
         // showing the part it showed, the difference kept, as those kept in memory are drawn again at once.
+        // Each keeps its own panel, moved to its new place: the part made at its own pixels stays drawn, nothing is
+        // made again.
         @Test func surveyTakingOneOutKeepsTheZoomAndWhatEachWasMovedAlone() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let names = ["1.jpg", "2.jpg", "3.jpg"]
             let tab = try await tab(harness, last: "3.jpg") {
                 for name in names {
+                    // Wider than the screen, made smaller than its pixels: zoomed, each has a part at its own pixels.
                     try TestPictures.writeJPEG(
-                        width: 3000, height: 2000, color: .blue, to: harness.folder.appending(name))
+                        width: 12_000, height: 900, color: .blue, to: harness.folder.appending(name))
                 }
             }
             let chosen = names.map { real(harness, $0) }
@@ -1884,11 +2053,17 @@ extension ExplorerWindowlessTests {
             try drag(three[2], by: NSSize(width: -40, height: -30), option: true, in: tab)
             #expect(pictures.isUnlinked)
             let kept = [three[1].place.middle, three[2].place.middle]
+            let slots = pictures.surveyShown
+            #expect(await waitUntil(timeout: .seconds(60)) { slots.allSatisfy { $0.imageView.detailRect != nil } })
+            let parts = slots.map(\.imageView.detailImage)
             try press("\u{7f}", 51, in: tab)
             #expect(pictures.survey?.paths == Array(chosen.dropFirst()))
-            try #require(tab.window).layoutIfNeeded()
+            // The two left are the same slots and panels, their parts still drawn: none was shown anew.
             let two = pictures.surveyShown
-            #expect(await waitUntil { two.count == 2 && two.allSatisfy { $0.drawn != nil } })
+            #expect(two.count == 2 && two[0] === slots[1] && two[1] === slots[2])
+            #expect(two[0].imageView.detailImage === parts[1] && two[1].imageView.detailImage === parts[2])
+            #expect(two.allSatisfy { $0.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
             #expect(two.allSatisfy { $0.imageView.isActualSize } && pictures.isUnlinked)
             for (slot, middle) in zip(two, kept) {
                 let now = slot.imageView.place.middle
@@ -2007,4 +2182,27 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
     }
+}
+
+/// Stands in for Vision looking for faces: counts the looks, and holds each until opened.
+@MainActor
+private final class FacesGate {
+    private(set) var looks = 0
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func look(finding faces: [PictureFace]) async -> [PictureFace] {
+        looks += 1
+        if !isOpen { await withCheckedContinuation { waiting.append($0) } }
+        return faces
+    }
+
+    func open() {
+        isOpen = true
+        let held = waiting
+        waiting = []
+        for each in held { each.resume() }
+    }
+
+    func close() { isOpen = false }
 }

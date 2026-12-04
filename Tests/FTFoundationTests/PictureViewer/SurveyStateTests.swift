@@ -308,4 +308,42 @@ struct SurveyGrowthTests {
         middle.state.putBack(p(4))
         #expect(middle.state.anchor == p(3) && middle.state.lead == p(5))
     }
+
+    // Two names that differ only in how their accent is stored are two pictures, told apart by their bytes: taken out,
+    // put back, grown among and ⌘-clicked as two, never one for the other.
+    @Test func twoSpellingsOfOneNameAreTwoPictures() throws {
+        let composed = "/s/\u{E9}t\u{E9}.jpg"
+        let decomposed = "/s/e\u{301}te\u{301}.jpg"
+        #expect(composed == decomposed, "String's == takes them for one")
+        func same(_ one: String?, _ other: String) -> Bool { one?.utf8.elementsEqual(other.utf8) == true }
+        let pictures = [composed, decomposed, "/s/z.jpg"]
+        var survey = SurveyState(chosen: pictures)
+        #expect(survey.shows(decomposed) && survey.place(of: decomposed) == 1)
+        survey.takeOut(decomposed)
+        #expect(survey.paths.count == 2 && survey.shows(composed) && !survey.shows(decomposed))
+        #expect(same(survey.paths.first, composed))
+        survey.putBack(decomposed)
+        #expect(survey.paths.count == 3 && survey.place(of: decomposed) == 1 && same(survey.activePath, decomposed))
+        // A ⌘-click on one spelling takes out that one alone.
+        let toggled = survey.apply(.toggle(composed), pictures: pictures)
+        #expect(toggled && survey.paths.count == 2 && survey.shows(decomposed) && !survey.shows(composed))
+        // Grown from one spelling: the next picture is the other spelling, not passed over as the same one.
+        let grown = Survey(
+            try #require(SurveyState(growingFrom: [composed], anchor: composed, lead: composed, pictures: pictures)))
+        grown.pictures = pictures
+        #expect(grown.right() && grown.paths.count == 2 && same(grown.active, decomposed))
+        // Equal only when spelled the same.
+        #expect(SurveyState(chosen: [composed, "/s/z.jpg"]) != SurveyState(chosen: [decomposed, "/s/z.jpg"]))
+    }
+
+    // A picture of Survey's renamed or moved by File Trail: Survey goes on with it where it is now, its ends and its
+    // place among those chosen kept, so one taken out and put back finds its place.
+    @Test func picturesFollowTheirFiles() {
+        var survey = SurveyState(chosen: [p(1), p(2), p(3)])
+        survey.takeOut(p(2))
+        survey.follow { $0 == p(2) ? "/s/two.jpg" : $0 == p(3) ? "/t/3.jpg" : $0 }
+        #expect(survey.paths == [p(1), "/t/3.jpg"] && survey.lead == "/t/3.jpg" && survey.anchor == p(1))
+        survey.putBack("/s/two.jpg")
+        #expect(survey.paths == [p(1), "/s/two.jpg", "/t/3.jpg"])
+    }
 }

@@ -951,15 +951,29 @@ final class BrowserPane {
             return outcome
         }
         // A command sending the pane to another folder asks about the edits of the file it shows before anything
-        // moves: Cancel leaves the pane, its file and the sidebar's row as they were.
-        if cause == .command, let viewer, viewer.isDirty, !samePath(path, folderPath) {
+        // moves: Cancel leaves the pane, its file and the sidebar's row as they were. So does one choosing the folder
+        // search results show the items of, which puts the results away for it (below).
+        let leavesResults = cause == .command && !keepingSearch && searchStore?.session.isSearchMode == true
+        var leftEdits: TextViewerController?
+        if cause == .command, let viewer, viewer.isDirty, !samePath(path, folderPath) || leavesResults {
             guard await viewer.confirmLeave() else {
                 if drivesSidebar { sidebar.openDeclined() }
                 return .declined
             }
+            leftEdits = viewer
         }
         navigationToken += 1
         let token = navigationToken
+        // Save or Don't Save closes the viewer, as agreed, wherever the pane ends: one that arrives elsewhere closes it
+        // (`paneWasSentElsewhere`), and so does one whose folder couldn't be read, or that came to the folder on screen
+        // by another spelling of its path, rather than leave the text on screen with its edits let go and nothing to
+        // save them with. Edits made since the question stay, to be asked about; a navigation sent after this one
+        // takes it on.
+        defer {
+            if let leftEdits, viewer === leftEdits, !leftEdits.isDirty, token == navigationToken {
+                tab?.closeViewerLeft(leftEdits, in: self)
+            }
+        }
         isNavigating = true
         navigationTarget = path
         defer {
@@ -1181,7 +1195,8 @@ final class BrowserPane {
         updatePathBar()
         // A write's end waiting for this folder shows now; one that waited for the folder just left never will.
         if opensWithError { dropWriteEndRead() } else { writeEndShown(in: shownPath) }
-        if cause == .command, opensAnotherFolder { tab.paneWasSentElsewhere(self) }
+        // Sent from search results to the folder they cover, the pane moved too: the viewer gives way to the folder.
+        if cause == .command, opensAnotherFolder || leavesResults { tab.paneWasSentElsewhere(self) }
         tab.paneChanged(.folder, in: self)
         window?.contentView?.layoutSubtreeIfNeeded()
         if let carried { content.pane?.scrollPosition = (carried.contentScroll.y, carried.contentScroll.x) }

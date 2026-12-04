@@ -1537,8 +1537,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             self?.renameNotice(title: WriteStartAction.operation(.rename).failureTitle, message: refusal)
         }
         content.onSearchSubfolders = { [weak self] in self?.focusFileSearch() }
-        // The View menu's filter items follow the name typed and the bar's filters.
-        content.onFilterStateChanged = { [weak self] in self?.notify(.commands) }
+        // The View menu's filter items follow the name typed and the bar's filters, and so does a file in place: its
+        // place among the files, and Survey, which shows what the list shows.
+        content.onFilterStateChanged = { [weak self, weak pane] in
+            guard let self else { return }
+            self.notify(.commands)
+            if let pane { self.inPlaceViewerListChanged(in: pane) }
+        }
         // The tab keeps the bar as each change to it is made: quit writes only what the tab last kept.
         content.onFiltersChanged = { [weak self] in
             guard let self else { return }

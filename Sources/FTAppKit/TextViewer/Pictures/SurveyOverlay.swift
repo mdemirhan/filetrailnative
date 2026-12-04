@@ -7,7 +7,10 @@ import FTFoundation
 /// from the pane's Previews captions (None, Name or Details, below the picture or on its foot), the stars at its bottom
 /// left, or "★4" before the name on the line of a caption on its foot, as Preview Grid has them; on the active picture
 /// alone the accent's ring and its tag dots to the ✕'s left; and on the active picture and the one under the pointer a
-/// ✕ at its top right that takes it out of Survey. Nothing else is dimmed.
+/// ✕ at its top right that takes it out of Survey. Nothing else is dimmed. A picture that can't be drawn has its room
+/// say so, in the viewer's words, with its caption and ✕ as any other.
+///
+/// For VoiceOver each is an image named by its file, the active one selected.
 final class SurveyOverlay: NSView {
     struct Look: Equatable {
         var captions: PreviewCaption = .name
@@ -17,6 +20,8 @@ final class SurveyOverlay: NSView {
         var rating: XMPRating?
         var tags: [FinderTagColor] = []
         var isActive = false
+        /// Nothing of the file can be drawn (`PictureSlot.cannotDraw`).
+        var cannotShow = false
         var accent = NSColor.controlAccentColor
         /// The background behind the pictures asks for light text below them (Neutral Grey, Black).
         var lightText = false
@@ -26,7 +31,7 @@ final class SurveyOverlay: NSView {
         didSet { if look != oldValue { lookChanged() } }
     }
     /// Where the picture is drawn in the panel, fitted or zoomed: what the ring goes round and the parts sit on; empty
-    /// before it is drawn, when none of them shows.
+    /// before it is drawn, when none of them shows. For a picture that can't be drawn, the room it would have.
     var picture = NSRect.zero {
         didSet {
             guard picture != oldValue else { return }
@@ -51,6 +56,10 @@ final class SurveyOverlay: NSView {
     private let stars = PreviewRatingLabel()
     private let tags = TagDotsView()
     let takeOut = NSButton()
+    /// In the room of a picture that can't be drawn: why nothing shows there.
+    private let blank = NSView()
+    private let blankIcon = NSImageView()
+    let blankText = NSTextField(labelWithString: "Can\u{2019}t Show This File")
 
     /// The height a caption below takes for `captions`: a line for the name, two with the details.
     static func captionHeight(_ captions: PreviewCaption, place: PreviewCaptionPlace) -> CGFloat {
@@ -65,6 +74,8 @@ final class SurveyOverlay: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         setAccessibilityIdentifier("survey.picture")
+        setAccessibilityElement(true)
+        setAccessibilityRole(.image)
         ring.wantsLayer = true
         ring.layer?.borderWidth = 3
         ring.layer?.cornerRadius = 4
@@ -88,7 +99,17 @@ final class SurveyOverlay: NSView {
         takeOut.setAccessibilityIdentifier("survey.takeOut")
         takeOut.target = self
         takeOut.action = #selector(tookOut(_:))
-        for view in [ring, foot, name, details, stars, tags, takeOut] as [NSView] { addSubview(view) }
+        blank.wantsLayer = true
+        blank.layer?.cornerRadius = 4
+        blankIcon.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
+        blankIcon.symbolConfiguration = .init(pointSize: 22, weight: .regular)
+        blankText.font = ThemeFonts.sans(DesignTokens.typeScale.callout, .medium)
+        blankText.alignment = .center
+        blankText.lineBreakMode = .byTruncatingTail
+        blankText.setAccessibilityIdentifier("survey.cannotShow")
+        for view in [blank, blankIcon, blankText, ring, foot, name, details, stars, tags, takeOut] as [NSView] {
+            addSubview(view)
+        }
         lookChanged()
     }
 
@@ -98,9 +119,13 @@ final class SurveyOverlay: NSView {
 
     /// Only the ✕ takes a click: the rest goes through to the picture.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard !takeOut.isHidden else { return nil }
-        let inMine = convert(point, from: superview)
-        return takeOut.frame.contains(inMine) ? takeOut : nil
+        takesClick(at: convert(point, from: superview), inWindow: false) ? takeOut : nil
+    }
+
+    /// Whether a click at `point` (in the window, or with `inWindow` false in this view) is the ✕'s, shown there.
+    func takesClick(at point: NSPoint, inWindow: Bool = true) -> Bool {
+        guard !takeOut.isHidden, !isHiddenOrHasHiddenAncestor else { return false }
+        return takeOut.frame.contains(inWindow ? convert(point, from: nil) : point)
     }
 
     @objc private func tookOut(_ sender: Any?) { onTakeOut() }
@@ -136,7 +161,14 @@ final class SurveyOverlay: NSView {
         name.isHidden = look.captions == .none
         details.isHidden = look.captions != .details || (look.details ?? "").isEmpty
         foot.isHidden = !onFoot || look.captions == .none
+        for view in [blank, blankIcon, blankText] as [NSView] { view.isHidden = !look.cannotShow }
+        blank.layer?.backgroundColor =
+            (look.lightText ? NSColor.white.withAlphaComponent(0.08) : NSColor.quaternaryLabelColor).cgColor
+        let quiet = look.lightText ? NSColor.white.withAlphaComponent(0.78) : NSColor.secondaryLabelColor
+        blankText.textColor = quiet
+        blankIcon.contentTintColor = quiet
         setAccessibilityLabel(look.name)
+        setAccessibilitySelected(look.isActive)
         needsLayout = true
     }
 
@@ -144,10 +176,21 @@ final class SurveyOverlay: NSView {
         super.layout()
         let shown = picture
         guard shown.width > 0, shown.height > 0 else {
-            for view in [ring, foot, name, details, stars, tags, takeOut] as [NSView] { view.frame = .zero }
+            for view in [blank, blankIcon, blankText, ring, foot, name, details, stars, tags, takeOut] as [NSView] {
+                view.frame = .zero
+            }
             return
         }
         ring.frame = shown.insetBy(dx: -4, dy: -4)
+        if look.cannotShow {
+            blank.frame = shown
+            let text = NSSize(width: max(0, shown.width - 16), height: 17)
+            let icon = NSSize(width: 28, height: 26)
+            let top = shown.midY - (icon.height + 6 + text.height) / 2
+            blankIcon.frame = NSRect(x: shown.midX - icon.width / 2, y: top, width: icon.width, height: icon.height)
+            blankText.frame = NSRect(
+                x: shown.midX - text.width / 2, y: top + icon.height + 6, width: text.width, height: text.height)
+        }
         let inset: CGFloat = shown.width < 120 ? 4 : 8
         // The caption: below the picture, or on its foot.
         let lines: CGFloat = details.isHidden ? 1 : 2

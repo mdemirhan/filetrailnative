@@ -11,6 +11,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     var mode: Mode {
         didSet {
+            // Compare and Survey are a file in place's: beside the list (Follow turned on, Open in Other Pane) they end,
+            // the picture shown alone.
+            if mode != .inPlace {
+                if pictures.survey != nil { leaveSurveyPictures(forget: true) }
+                compareWhenShown = nil
+                pictures.endCompare()
+            }
             updateFilmstripShown()
             refreshChrome()
             // In full screen, only a picture in place has the screen to itself and the dark bars.
@@ -160,6 +167,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onCompareMove: (CompareMove) -> Void = { _ in }
     /// Esc ended Survey: the pictures it still showed, which the list selects.
     var onSurveyEnd: ([String]) -> Void = { _ in }
+    /// The file hidden under Survey went, and left Survey: the window shows Survey's active picture under it.
+    var onFileUnderSurveyGone: () -> Void = {}
     /// The captions Survey takes: those of the pane's Previews view.
     var surveyCaptions: () -> (captions: PreviewCaption, place: PreviewCaptionPlace) = { (.name, .under) }
     /// A file's size as the pane's list has it, for Survey's Details captions where a picture has no exposure.
@@ -381,6 +390,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         quickLook.onPageChange = { [weak self] in self?.refreshFooter() }
         pictures.stage.isHidden = true
         imageView.onChange = { [weak self] in self?.zoomChanged() }
+        // Compare's candidate and Survey's pictures, whose zoom the bars say in Compare and Survey.
+        pictures.onZoomChange = { [weak self] in self?.refreshChrome() }
         pictures.onChange = { [weak self] in self?.picturesChanged() }
         pictures.onSurveyClick = { [weak self] index in self?.activateSurvey(index) }
         pictures.room = { [weak self] in self?.pictureRoom ?? (CGSize(width: 3840, height: 2160), false) }
@@ -674,7 +685,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// The zoom or the page changed: it is kept for the next file of the kind, and the bar and the menus say so.
-
     private func zoomChanged() {
         switch shownBody {
         case .pdf where pdfView.document != nil:
@@ -803,10 +813,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// `editing`: Read or Edit; nil for the pane's. `heading`: the heading of a Markdown file its Preview opens at, by
     /// its name (`MarkdownLink.headingLine`).
     /// `keepsCompare`: Compare goes on with `path` as its select (Make Select, Swap), the candidate given after.
+    /// `keepsSurvey`: Survey goes on over `path` (a file under it gone, its active picture shown alone by Return);
+    /// any other file shown ends it, a step after Return forgetting the Survey waiting behind (the owner, 2026-12-04).
     func show(
-        _ path: String?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil, keepsCompare: Bool = false
+        _ path: String?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil, keepsCompare: Bool = false,
+        keepsSurvey: Bool = false
     ) {
         let editing = editing ?? opensForEditing
+        if !keepsSurvey, pictures.survey != nil { leaveSurveyPictures(forget: true) }
         textView.stopGliding()
         previewView.stopGliding()
         loadNumber += 1
@@ -865,15 +879,15 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
-    /// The file read again after another app changed it, keeping the place in it.
     /// The sidecars of the pictures at `paths` changed on disk: the picture shown among them is read again, its
-    /// stars and its turn with it, keeping its place; so is each of Survey's.
+    /// stars and its turn with it, keeping its place; so is each of Survey's, and Compare's candidate.
     func sidecarsChanged(_ paths: [String]) {
         let changed = Set(paths.map(DiskPath.init))
         if let path, changed.contains(DiskPath(path)), shownBody == .image { reload() }
         pictures.sidecarsChanged(changed)
     }
 
+    /// The file read again after another app changed it, keeping the place in it.
     private func reload() {
         guard let path = filePath else { return }
         let number = loadNumber
@@ -1080,11 +1094,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// A picture's version came, or its tools changed: a picture neither ImageIO nor AppKit reads is Quick Look's to
-    /// show, and the bar follows.
+    /// show, and the bar follows. The file hidden under Survey is left as it is while Survey shows: Survey's cell for
+    /// it says it can't be shown, and it is Quick Look's once it shows alone.
     private func picturesChanged() {
-        if shownBody == .image, pictures.main.versions.isUnreadable || pictures.main.cannotShow {
-            showBody(.quickLook)
-        }
+        if shownBody == .image, !pictures.isSurveying, pictures.main.cannotDraw { showBody(.quickLook) }
         updateFullScreenBars()
         // Survey's captions and stars come with each picture's header.
         if pictures.isSurveying { lookSurvey() }
@@ -1363,6 +1376,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         switch answer {
         case .save: return write()
         case .discard:
+            // The edits go, the text back as the file has it, its place kept: a viewer that stays on screen after
+            // all (a folder that couldn't be opened) never shows edits let go as if they were saved.
+            let place = (textView.selectedRange(), scrollView.contentView.bounds.origin)
+            setText(savedText as String)
+            textView.setSelectedRange(NSRange(location: min(place.0.location, savedText.length), length: 0))
+            scrollView.contentView.scroll(to: place.1)
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+            if !previewScroll.isHidden { renderPreview() }
             isDirty = false
             refreshChrome()
             return true
@@ -1570,14 +1591,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Whether a key stays with the text that has the keyboard: one it types or moves the caret with, in text being
-    /// edited or the find bar's field.
+    /// edited or the find bar's field. A function key types nothing, and goes on to the command Settings gave it.
     private func keyStaysWithText(_ event: NSEvent) -> Bool {
         guard let text = view.window?.firstResponder as? NSTextView, text.isEditable,
             let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event))
         else { return false }
         // A key without ⌘ types or moves in it (⌥Z types Ω, ⌃P moves up a line), whatever picture tool has it.
-        let withoutCommand = !event.modifierFlags.contains(.command)
-        return ShortcutCommands.isViewerOnlyKey(pressed) || Shortcuts.isTextEditingShortcut(pressed) || withoutCommand
+        let types = !event.modifierFlags.contains(.command) && !Shortcuts.isFunctionKeyShortcut(pressed)
+        return ShortcutCommands.isViewerOnlyKey(pressed) || Shortcuts.isTextEditingShortcut(pressed) || types
     }
 
     /// The same arrow key without ⌥.
@@ -1915,6 +1936,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             fileMoved(from: path, to: found)
             return
         }
+        // The file hidden under Survey went (Finder, Delete Immediately, Move To…): it leaves Survey as one moved to
+        // the Trash does, coming back if its file does, and Survey's active picture is the file under it from now on.
+        if pictures.isSurveying {
+            surveyFileGone(path)
+            if pictures.isSurveying { onFileUnderSurveyGone() }
+            return
+        }
         let how: GoneFile = inTrash ? .trashed : .missing
         guard gone != how else { return }
         gone = how
@@ -1933,6 +1961,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// along by what the write says, on any disk, with nothing asked of the disk. A file the watch already took for
     /// gone, on a disk that can't tell where it went, is shown again.
     func follow(_ moves: [PathMove]) {
+        followPicturesBeside(moves)
         guard let old = filePath else { return }
         let new = ExplorerTabs.followMovedPath(old, moves)
         guard !samePath(new, old) else {
@@ -1947,8 +1976,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             return
         }
         guard file != nil else {
-            // Still being read where it was: read where it is.
-            if path.map({ samePath($0, old) }) == true { show(new) }
+            // Still being read where it was: read where it is, the same file, under Survey too.
+            if path.map({ samePath($0, old) }) == true { show(new, keepsSurvey: true) }
             return
         }
         let wasGone = gone != nil
@@ -1963,6 +1992,17 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         } else {
             reload()
         }
+    }
+
+    /// The pictures shown beside the file (Survey's, those waiting to come back to it, Compare's candidate) renamed or
+    /// moved by File Trail, or a folder they are in: each goes on where it is now, its zoom and place kept, its caption
+    /// saying its new name.
+    private func followPicturesBeside(_ moves: [PathMove]) {
+        guard pictures.survey != nil || pictures.isComparing else { return }
+        pictures.follow { ExplorerTabs.followMovedPath($0, moves) }
+        labelPicture()
+        lookSurvey()
+        refreshChrome()
     }
 
     /// The file was moved or renamed: it is shown, read, watched and saved where it is now, its edits kept. A link or

@@ -627,11 +627,13 @@ final class ViewerHeaderView: NSView {
         zoomOutButton.toolTip = Tooltips.format("Zoom Out", shortcutLabel: next.keys.zoom[.zoomOut])
         zoomInButton.toolTip = Tooltips.format("Zoom In", shortcutLabel: next.keys.zoom[.zoomIn])
         zoomLevelButton.title = next.zoomPercent.map { "\(FormatLocale.count($0))%" } ?? "Fit"
-        zoomLevelButton.toolTip =
-            steps.contains(.actualSize)
-            ? Tooltips.format(
-                "Actual Size (100%)", shortcutLabel: next.keys.tools[.viewerZoom] ?? next.keys.zoom[.actualSize])
-            : Tooltips.format("Zoom to Fit", shortcutLabel: next.keys.tools[.viewerZoom] ?? next.keys.zoom[.fit])
+        // The key that does what the click does: over a picture Zoom to 100% or to Fit (⌃Z), elsewhere Actual Size
+        // or Zoom to Fit (⌘0, ⌘9); not Z, which goes to the zoom last chosen.
+        let toActualSize = steps.contains(.actualSize)
+        let viewKey = next.keys.zoom[toActualSize ? .actualSize : .fit]
+        let key = next.kind == .picture ? next.keys.tools[.viewerZoomActual] ?? viewKey : viewKey
+        zoomLevelButton.toolTip = Tooltips.format(
+            toActualSize ? "Actual Size (100%)" : "Zoom to Fit", shortcutLabel: key)
         zoomLevelButton.setAccessibilityLabel("Zoom \(zoomLevelButton.title)")
     }
 

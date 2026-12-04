@@ -56,9 +56,9 @@ extension MainWindowController {
     /// folder's next or previous file as the list shows them, which the list selects under it, so Back lands on it.
     /// A filter, typed or pinned, narrows the files stepped through and stays. At the last file Next stops there, and
     /// at the first Previous does, as the list's arrows stop at its ends (the owner, 2026-11-30): the key beeps.
-    /// False when it didn't step; `beeps` false for a step tried quietly, with another to try.
+    /// False when it didn't step; `beeps` false for a step tried quietly, with another to try. `toEnd`: First File
+    /// (`step` -1) or Last File (1), the folder's first or last file.
     @discardableResult
-    /// `toEnd`: First File (`step` -1) or Last File (1), the folder's first or last file.
     func stepFile(by step: Int, toEnd: Bool = false, beeps: Bool = true) -> Bool {
         guard let pane = panes.first(where: { $0.viewer?.mode == .inPlace && $0.viewer === commandViewer }),
             let viewer = pane.viewer
@@ -148,10 +148,22 @@ extension MainWindowController {
     /// pictures chosen for Survey selected, or with `selects` selects `path`, as one file's viewer has it.
     private func surveyShows(_ path: String, selects: Bool, in viewer: TextViewerController, of pane: BrowserPane) {
         pane.navigationHistory.record(path, mode: .replace)
-        viewer.show(path, focus: true)
-        if selects, viewer.selectionSet == nil, pane.content.listedEntry(at: path) != nil {
+        // A Survey waiting for Return (its active picture shown alone) stays.
+        viewer.show(path, focus: true, keepsSurvey: true)
+        if selects, viewer.selectionSet == nil, pane.content.position(of: path) != nil {
             pane.content.select(paths: [path])
         }
+        updatePosition(of: viewer, in: pane)
+        paneChanged(.history, in: pane)
+    }
+
+    /// The file under Survey went (Move to Trash, or another app): Survey's active picture is the file shown under it
+    /// from now on, as a file going in place gives way to the next, so the viewer has no file gone to tell of over
+    /// Survey.
+    func showUnderSurvey(in viewer: TextViewerController, of pane: BrowserPane) {
+        guard viewer.isSurveying, let next = viewer.surveyActivePath else { return }
+        pane.navigationHistory.record(next, mode: .replace)
+        viewer.show(next, focus: false, keepsSurvey: true)
         updatePosition(of: viewer, in: pane)
         paneChanged(.history, in: pane)
     }
@@ -353,13 +365,8 @@ extension MainWindowController {
                 // The file the viewer shows under Survey is the one going (Survey opened on it, or it was shown alone
                 // with Return): it shows another of Survey's pictures first, as a file going in place does, so the
                 // viewer has no file gone to tell of over Survey.
-                if viewer.isSurveying, let path = viewer.path, samePath(path, target),
-                    let next = viewer.surveyActivePath
-                {
-                    pane.navigationHistory.record(next, mode: .replace)
-                    viewer.show(next, focus: false)
-                    self.updatePosition(of: viewer, in: pane)
-                    self.paneChanged(.history, in: pane)
+                if viewer.isSurveying, let path = viewer.path, samePath(path, target) {
+                    self.showUnderSurvey(in: viewer, of: pane)
                 }
             } else if viewer.isComparing {
                 // The candidate goes; the next picture takes its place, or Compare ends with none left to compare.
@@ -921,6 +928,10 @@ extension MainWindowController {
             guard let self, let pane, let viewer, pane.viewer === viewer else { return }
             self.surveyEnded(remaining, in: pane)
         }
+        viewer.onFileUnderSurveyGone = { [weak self, weak pane, weak viewer] in
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return }
+            self.showUnderSurvey(in: viewer, of: pane)
+        }
         viewer.canCompare = { [weak self, weak pane] in
             guard let self, let pane else { return false }
             return self.folderFiles(of: pane).pictures.count > 1
@@ -964,6 +975,14 @@ extension MainWindowController {
         guard let viewer = pane.viewer else { return true }
         guard await viewer.confirmLeave() else { return false }
         guard pane.viewer === viewer else { return true }
+        closeViewerLeft(viewer, in: pane)
+        return true
+    }
+
+    /// Closes `viewer`, the viewer of `pane`, whose edits were asked about already (Save or Don't Save), as
+    /// `closeViewer` does after asking.
+    func closeViewerLeft(_ viewer: TextViewerController, in pane: BrowserPane) {
+        guard pane.viewer === viewer else { return }
         let hadKeyboard = viewer.hasKeyboard
         pane.viewer = nil
         pane.content.showViewer(nil)
@@ -972,7 +991,6 @@ extension MainWindowController {
         if hadKeyboard || pane === activePane { focusPane(pane) }
         commandsChanged()
         notify(.panels)
-        return true
     }
 
     /// A file in place leaves the pane: its step in the history goes, with the file selected in the list: Back to the
@@ -1250,12 +1268,14 @@ extension MainWindowController {
         for pane in panes { pane.viewer?.follow(moves) }
     }
 
-    /// The list under a file in place was read: the file's place among the folder's files follows.
+    /// The list under a file in place was read, or its filters changed: the file's place among the folder's files
+    /// follows.
     func inPlaceViewerListChanged(in pane: BrowserPane) {
         guard let viewer = pane.viewer, viewer.mode == .inPlace else { return }
         updatePosition(of: viewer, in: pane)
-        // A picture of Survey whose file went leaves it, and one back comes back (Undo of a Move to Trash).
-        viewer.surveyFilesChanged { [weak pane] path in pane?.content.listedEntry(at: path) != nil }
+        // Survey shows what the list shows: a picture whose file went, or that the filters came to hide, leaves it,
+        // and one back, or shown again, comes back (Undo of a Move to Trash, a filter taken off).
+        viewer.surveyFilesChanged { [weak pane] path in pane?.content.position(of: path) != nil }
     }
 
     /// A pane finished its first read: the file a following viewer showed is selected again in the list beside it,

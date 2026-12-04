@@ -9,7 +9,7 @@ extension TextViewerController {
     var namedRating: XMPRating? {
         if pictures.isSurveying { return pictures.surveyActiveSlot?.header?.rating }
         let slot = comparePath != nil ? pictures.candidate : pictures.main
-        guard let named = comparePath ?? path, slot.path == named else { return nil }
+        guard let named = comparePath ?? path, slot.path.map({ samePath($0, named) }) == true else { return nil }
         return slot.header?.rating
     }
 
@@ -36,7 +36,7 @@ extension TextViewerController {
         return pictures.applies(command, canCompare: command == .viewerCompare && mode == .inPlace && canCompare())
     }
 
-    /// Runs a picture tool's command: Z, ⇧Z, J, H, E, ⌃P, I, C, ⌥Z, R and ⇧R, ⇧→ and ⇧←, the navigator and the
+    /// Runs a picture tool's command: Z, ⇧Z, J, H, E, ⌃P, I, C, L, R and ⇧R, ⇧→ and ⇧←, the navigator and the
     /// filmstrip. False when it doesn't apply now, for the key to beep.
     @discardableResult
     func runPictureCommand(_ command: ShortcutCommandID) -> Bool {

@@ -21,7 +21,7 @@ extension TextViewerController {
     var surveyTitle: String? {
         guard pictures.isSurveying, let survey = pictures.survey else { return nil }
         let shown = FormatLocale.count(survey.paths.count)
-        // One moved on its own (⌥-drag): ⌥Z links them again.
+        // One moved on its own (⌥-drag): Link Pictures Again (L) links them again.
         let unlinked = pictures.isUnlinked ? " \u{00B7} Unlinked" : ""
         guard survey.leftOut > 0 else { return "Survey \u{00B7} \(shown) pictures\(unlinked)" }
         return "Survey \u{00B7} \(shown) of \(FormatLocale.count(survey.chosenCount)) pictures\(unlinked)"
@@ -104,6 +104,7 @@ extension TextViewerController {
             look.rating = slot.header?.rating
             look.tags = tags.colors
             look.isActive = index == survey.active
+            look.cannotShow = slot.cannotDraw
             look.lightText = pictureBackground.wantsLightText
             slot.panel.survey.look = look
             slot.panel.survey.onTakeOut = { [weak self] in self?.takeOutOfSurvey(path) }
@@ -124,9 +125,10 @@ extension TextViewerController {
         refreshChrome()
     }
 
-    /// `path` shows alone, as a step through the folder shows a file; with `selects`, the list selects it.
+    /// `path` shows alone, as a step through the folder shows a file; with `selects`, the list selects it. A Survey
+    /// waiting for Return is kept.
     private func surveyShowsAlone(_ path: String, selects: Bool = false) {
-        if let onSurveyShows { onSurveyShows(path, selects) } else { show(path, focus: true) }
+        if let onSurveyShows { onSurveyShows(path, selects) } else { show(path, focus: true, keepsSurvey: true) }
     }
 
     /// Survey's pictures go and the picture shown alone is back, with the keyboard where the viewer had it: in a
@@ -147,7 +149,7 @@ extension TextViewerController {
     func takeOutOfSurvey(_ path: String? = nil) {
         guard pictures.isSurveying, var survey = pictures.survey else { return NSSound.beep() }
         if let path {
-            guard survey.paths.contains(path) else { return NSSound.beep() }
+            guard survey.shows(path) else { return NSSound.beep() }
             survey.takeOut(path)
         } else if survey.takeOutActive() == nil {
             return NSSound.beep()
@@ -186,11 +188,10 @@ extension TextViewerController {
 
     /// The file at `path` is going (Move to Trash): it leaves Survey now, and comes back if it comes back.
     func surveyFileGone(_ path: String) {
-        guard var survey = pictures.survey, survey.paths.contains(path) else { return }
+        guard var survey = pictures.survey, survey.shows(path) else { return }
         survey.takeOut(path)
         pictures.surveyGone.append(path)
-        pictures.survey = survey
-        if pictures.isSurveying { showSurvey(slides: true) }
+        surveyFilesTookOut(survey)
     }
 
     /// The files of the folder now: a picture of Survey whose file went leaves it, and one that went and is back (Undo
@@ -209,8 +210,19 @@ extension TextViewerController {
         }
         pictures.surveyGone.removeAll { exists($0) }
         guard changed else { return }
+        surveyFilesTookOut(survey)
+    }
+
+    /// Survey's pictures as its files went or came back: shown, it goes on with them; waiting for Return behind its
+    /// active picture shown alone, it is forgotten once fewer than two are left, as Return would bring back one
+    /// picture, or none, rather than a Survey.
+    private func surveyFilesTookOut(_ survey: SurveyState) {
         pictures.survey = survey
-        if pictures.isSurveying { showSurvey(slides: true) }
+        if pictures.isSurveying {
+            showSurvey(slides: true)
+        } else if survey.paths.count < 2 {
+            leaveSurveyPictures(forget: true)
+        }
     }
 
     /// Survey's keys, while it shows: the arrows move the active picture, ⌫ takes it out, Return shows it alone and
@@ -222,13 +234,28 @@ extension TextViewerController {
         let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
         if !pictures.isSurveying {
             // Its active picture alone (Return): Return again shows Survey.
-            guard pictures.survey != nil, flags.isEmpty, event.keyCode == 36 || event.keyCode == 76 else {
+            guard (pictures.survey?.paths.count ?? 0) >= 2, flags.isEmpty, event.keyCode == 36 || event.keyCode == 76
+            else {
                 return false
             }
             showSurvey()
             return true
         }
-        guard var survey = pictures.survey, flags.isEmpty || flags == [.shift] else { return false }
+        guard var survey = pictures.survey else { return false }
+        // Compare's key, as Settings → Shortcuts gives it (C at first, or one with ⌘, ⌥ or ⌃): with two left, Compare
+        // begins on the active picture; else it goes on, to beep as a tool that doesn't apply.
+        if commandForKey(event) == .viewerCompare {
+            guard survey.paths.count == 2, let active = survey.activePath,
+                let other = survey.paths.first(where: { !samePath($0, active) })
+            else { return false }
+            leaveSurveyPictures(forget: true)
+            surveyShowsAlone(active)
+            // Begun at once after a picture; else once the file is read.
+            if shownBodyIsPicture { onSurveyCompare(other) } else { compareWhenShown = other }
+            return true
+        }
+        // Survey's own keys are plain: ⇧ and another key, ⇧⌫ or ⇧Return, are not theirs.
+        guard flags.isEmpty else { return false }
         switch event.keyCode {
         case 123: survey.step(-1)
         case 124: survey.step(1)
@@ -245,16 +272,6 @@ extension TextViewerController {
             refreshChrome()
             return true
         default:
-            // Compare's key, as Settings → Shortcuts gives it (C at first).
-            if commandForKey(event) == .viewerCompare, survey.paths.count == 2, let active = survey.activePath,
-                let other = survey.paths.first(where: { $0 != active })
-            {
-                leaveSurveyPictures(forget: true)
-                surveyShowsAlone(active)
-                // Begun at once after a picture; else once the file is read.
-                if shownBodyIsPicture { onSurveyCompare(other) } else { compareWhenShown = other }
-                return true
-            }
             return false
         }
         pictures.survey = survey

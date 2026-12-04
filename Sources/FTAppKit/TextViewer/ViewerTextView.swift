@@ -262,13 +262,22 @@ final class ViewerTextView: NSTextView {
     }
     /// The match the find bar left selected, while it still is.
     private var foundMatch: NSRange?
+    /// The selection the find bar moved to last: a match it found.
+    private var selectedByFindBar: NSRange?
 
-    /// The selection, a match the find bar found, drawn in the theme's color of a match until it moves, so where the
-    /// text was left shows.
+    /// The selection, if it is a match the find bar found, drawn in the theme's color of a match until it moves, so
+    /// where the text was left shows; one made before, with nothing found since, keeps the color of a selection.
     func showFoundMatch() {
         let selection = selectedRange()
-        foundMatch = selection.length > 0 ? selection : nil
+        foundMatch = selection.length > 0 && selection == selectedByFindBar ? selection : nil
         showSelectionColor()
+    }
+
+    /// Whether what moves the selection now is the find bar: it shows over this text, and the keyboard is in it or
+    /// has just left it (Return in its field), not in the text.
+    private var findBarMovesSelection: Bool {
+        guard let scroll = enclosingScrollView, scroll.isFindBarVisible, let window else { return false }
+        return window.firstResponder !== self
     }
 
     private func showSelectionColor() {
@@ -296,8 +305,12 @@ final class ViewerTextView: NSTextView {
     override func setSelectedRanges(
         _ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting flag: Bool
     ) {
+        let before = selectedRange()
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: flag)
         if !movingByPage { pageColumn = nil }
+        // Moved while the find bar shows and the keyboard isn't in the text: the bar went to a match (the text, clicked
+        // or typed in, has the keyboard; the bar opening again sets the selection there was, unmoved).
+        if selectedRange() != before, findBarMovesSelection { selectedByFindBar = selectedRange() }
         if let foundMatch, selectedRange() != foundMatch {
             self.foundMatch = nil
             showSelectionColor()

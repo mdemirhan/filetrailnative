@@ -3,7 +3,7 @@ import Foundation
 
 /// The places of pictures shown together, zoomed and moved as one: each shows the same part of itself, by the share of
 /// its width and height, but for how far a picture was moved on its own (⌥-drag, or a face each is centered on), which
-/// it keeps as they move together again, until they are linked again (Z, fit, another picture, ⌥Z).
+/// it keeps as they move together again, until they are linked again (Z, fit, another picture, L).
 public struct PictureLinks: Equatable, Sendable {
     /// How far each picture's middle is from where the link alone would put it, as a share of its width and height.
     public private(set) var offsets: [CGPoint]

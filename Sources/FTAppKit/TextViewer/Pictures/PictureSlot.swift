@@ -151,16 +151,21 @@ final class PictureSlot {
         return versions.renderTried && versions.rendered == nil && versions.embeddedTried && versions.embedded == nil
     }
 
+    /// Nothing of the file can be drawn: ImageIO and AppKit read no picture in it, or it is a RAW with neither its
+    /// rendering nor an embedded JPEG.
+    var cannotDraw: Bool { versions.isUnreadable || cannotShow }
+
     var header: PictureHeader? { versions.header }
 
-    /// Shows the picture at `path` (nil: none), at `fit` and `scale` once it comes, or keeping the zoom of the one
-    /// shown when `again`, the same file changed on disk.
-    /// The picture shown read again, its zoom kept: what its sidecars say changed (its stars, its turn).
+    /// The picture shown read again, its zoom kept, and the version it showed (the RAW rendered for a part of
+    /// Survey's at 100%, the embedded JPEG J chose): what its sidecars say changed (its stars, its turn).
     func readAgain() {
         guard let path else { return }
         show(path, modified: nil, rawFiles: rawFiles, fit: imageView.fit, scale: imageView.scale, again: true)
     }
 
+    /// Shows the picture at `path` (nil: none), at `fit` and `scale` once it comes, or keeping the zoom of the one
+    /// shown and the version chosen when `again`, the same file changed on disk.
     func show(
         _ path: String?, modified: Date?, rawFiles: RawFilesShow, fit: ViewerImageView.Fit, scale: CGFloat,
         middle: CGPoint? = nil, again: Bool = false
@@ -186,7 +191,8 @@ final class PictureSlot {
         // Another file's faces, or this one's before it changed on disk (cropped, turned), are found again.
         faces = nil
         self.rawFiles = rawFiles
-        prefersEmbedded = rawFiles == .embeddedOnly
+        // The same file read again shows the version it showed; another starts as `rawFiles` says.
+        if !again { prefersEmbedded = rawFiles == .embeddedOnly }
         if again, let path { loader.forget(path) }
         self.path = path
         versions = PictureVersions()
@@ -322,8 +328,7 @@ final class PictureSlot {
         // The part at its own pixels is the RAW rendered's: one drawn over the embedded JPEG would hide it.
         imageView.setDetail(nil, rect: .zero)
         partShown = nil
-        // Another file's focus peaking isn't drawn over this one while its own are made.
-        if first { imageView.peaking = nil }
+        // Shown anew, it has no other file's focus peaking over it while its own are made (`ViewerImageView.show`).
         if first, let opening {
             // Drawn once shown: the picture shown anew, upright at its opening zoom, isn't one a picture compared
             // beside it follows; `onFirstDrawn` sets where it opens, as the other one shows.
@@ -374,7 +379,6 @@ final class PictureSlot {
     /// Whether J does anything: a RAW macOS renders.
     var switchesRaw: Bool { versions.header?.isRaw == true && !isUnsupported }
 
-    /// J: the embedded JPEG, or the RAW rendered, made now if it wasn't.
     /// A RAW shown from its embedded JPEG alone (Survey's, before it is zoomed) has the RAW itself rendered, for the
     /// part shown at 100%; any other picture is as it is.
     func rendersRaw() {
@@ -387,6 +391,7 @@ final class PictureSlot {
         onChange()
     }
 
+    /// J: the embedded JPEG, or the RAW rendered, made now if it wasn't.
     func switchRaw() {
         guard switchesRaw, let path else { return }
         prefersEmbedded = badge == .raw
@@ -451,7 +456,10 @@ final class PictureSlot {
                 PictureReader.part(url, header: header, rect: wanted, hdr: hdr, resolution: resolution)
             }
             let part = header.isRaw ? await loader.renderingPart(read) : await PictureWork.run(read)
-            guard isCurrent(), let self, self.path == path, self.drawn?.image === drawn.image, let part else { return }
+            guard isCurrent(), let self, self.path.map({ samePath($0, path) }) == true,
+                self.drawn?.image === drawn.image,
+                let part
+            else { return }
             self.imageView.setDetail(part, rect: wanted.integral)
             self.partShown = Part(
                 path: path, rect: wanted.integral, resolution: resolution, picture: part, image: drawn.image)
@@ -485,19 +493,39 @@ final class PictureSlot {
 
     // MARK: Faces
 
-    /// The faces in the picture drawn, in Zoom to Next Face's order, found off the main thread the first time they are
-    /// asked for and kept with the file: none before a picture is drawn, or where Vision finds none. A picture drawn
-    /// again larger (the RAW rendered after its embedded JPEG) keeps the faces of the first, the same scene.
     /// `found` taken as the faces of the picture drawn, as if Vision had found them: a test seam, for pictures made
     /// without a face.
     func takeFaces(_ found: [PictureFace]) { faces = found }
 
+    /// How faces are found in a picture drawn: by Vision, off the main thread; a test gives its own.
+    var faceFinder: @Sendable (CGImage) async -> [PictureFace] = { image in
+        await PictureWork.run { FaceFinder.faces(in: image) }
+    }
+    /// The faces being looked for in the picture shown (`shows`): a ⇧Z pressed again meanwhile waits for them rather
+    /// than looking again.
+    private var facesLooking: (shows: Int, task: Task<[PictureFace], Never>)?
+
+    /// The faces in the picture drawn, in Zoom to Next Face's order, found off the main thread the first time they are
+    /// asked for and kept with the file: none before a picture is drawn, or where Vision finds none. A picture drawn
+    /// again larger (the RAW rendered after its embedded JPEG) keeps the faces of the first, the same scene.
     func findFaces() async -> [PictureFace] {
         if let faces { return faces }
-        guard let drawn, let path else { return [] }
-        let image = drawn.image
-        let found = await PictureWork.run { FaceFinder.faces(in: image) }
-        guard self.path == path else { return [] }
+        guard let drawn, path != nil else { return [] }
+        let number = shows
+        let looking: Task<[PictureFace], Never>
+        if let running = facesLooking, running.shows == number {
+            looking = running.task
+        } else {
+            let image = drawn.image
+            let finder = faceFinder
+            looking = Task { await finder(image) }
+            facesLooking = (number, looking)
+        }
+        let found = await looking.value
+        // Another picture shown meanwhile, or this one read again as it changed on disk: what was found is of a
+        // picture no longer shown.
+        guard shows == number else { return [] }
+        if facesLooking?.shows == number { facesLooking = nil }
         if faces == nil { faces = found }
         return faces ?? found
     }
@@ -539,7 +567,7 @@ final class PictureSlot {
         guard tools.focusPeaking, let drawn else {
             peakingWork.cancel()
             imageView.peaking = nil
-            imageView.setDetailPeaking(nil, rect: .zero)
+            imageView.setDetailPeaking(nil, rect: nil)
             return
         }
         let whole = drawn.image
@@ -556,7 +584,7 @@ final class PictureSlot {
                     drawnWidth: whole.width, pixelWidth: header.pixelSize.width,
                     needed: imageView.scale * backing * header.pixelSize.width)
             } ?? false
-        if !zoomedPast { imageView.setDetailPeaking(nil, rect: .zero) }
+        if !zoomedPast { imageView.setDetailPeaking(nil, rect: nil) }
         if zoomedPast, let shown = partShown, shown.image === whole {
             let visible = imageView.visiblePixelRect.intersection(shown.rect)
             if !visible.isEmpty {
@@ -587,7 +615,9 @@ final class PictureSlot {
                     marking.flatMap { $0.image.cropping(to: $0.crop) }.flatMap(PictureAnalysis.focusMarks)
                 )
             }
-            guard isCurrent(), let self, self.path == path, self.drawn?.image === whole, self.tools.focusPeaking else {
+            guard isCurrent(), let self, ViewerPictures.same(self.path, path), self.drawn?.image === whole,
+                self.tools.focusPeaking
+            else {
                 return
             }
             if wantsWhole {

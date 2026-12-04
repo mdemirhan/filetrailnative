@@ -186,7 +186,11 @@ struct ViewerHeaderLayoutTests {
         picture.filmstrip = .init(enabled: true, on: false)
         picture.zoom = [.zoomIn, .actualSize]
         picture.zoomPercent = 39
-        picture.keys.tools = [.viewerZoom: "Z", .viewerRotateRight: "R", .viewerZoomToFace: "⇧Z"]
+        picture.kind = .picture
+        picture.keys.tools = [
+            .viewerZoom: "Z", .viewerZoomActual: "⌃Z", .viewerRotateRight: "R", .viewerZoomToFace: "⇧Z",
+        ]
+        picture.keys.zoom = [.actualSize: "⌘0", .fit: "⌘9"]
         picture.tools = [.viewerZoomToFace: .init(enabled: true, on: false)]
         var actions: [String] = []
         header.onAction = { action in
@@ -213,7 +217,9 @@ struct ViewerHeaderLayoutTests {
         func button(_ id: String) -> NSButton? {
             header.subviews.first { $0.accessibilityIdentifier() == "textViewer.\(id)" } as? NSButton
         }
-        #expect(button("zoomLevel")?.title == "39%" && button("zoomLevel")?.toolTip == "Actual Size (100%) (Z)")
+        // The zoom's tooltip names the key that does what its click does: over a picture Zoom to 100% or to Fit, not Z,
+        // which goes to the zoom last chosen.
+        #expect(button("zoomLevel")?.title == "39%" && button("zoomLevel")?.toolTip == "Actual Size (100%) (⌃Z)")
         #expect(button("zoomOut")?.isEnabled == false && button("zoomIn")?.isEnabled == true)
         #expect(button("rotateRight")?.toolTip == "Rotate Right (R)")
         #expect(
@@ -230,11 +236,20 @@ struct ViewerHeaderLayoutTests {
         picture.zoomPercent = 100
         picture.zoom = [.zoomIn, .zoomOut, .fit]
         header.update(picture)
-        #expect(button("zoomLevel")?.title == "100%")
+        #expect(button("zoomLevel")?.title == "100%" && button("zoomLevel")?.toolTip == "Zoom to Fit (⌃Z)")
         #expect(
             (header.subviews.first { $0.accessibilityIdentifier() == "textViewer.menu" } as? NSPopUpButton)?.menu
                 === menu)
         #expect(button("zoomOut")?.isEnabled == true)
+        // A PDF or a document: View's Actual Size and Zoom to Fit, which Z and ⌃Z don't act on.
+        var document = picture
+        document.kind = .pdf
+        header.update(document)
+        #expect(button("zoomLevel")?.toolTip == "Zoom to Fit (⌘9)")
+        document.zoom = [.zoomIn, .zoomOut, .actualSize]
+        header.update(document)
+        #expect(button("zoomLevel")?.toolTip == "Actual Size (100%) (⌘0)")
+        header.update(picture)
         // Nothing beside the zoom moves as its level gets longer.
         for percent in [100, 1600, 2] {
             picture.zoomPercent = percent

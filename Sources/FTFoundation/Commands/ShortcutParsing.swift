@@ -240,6 +240,11 @@ public enum Shortcuts {
         return parsed.ctrl && !parsed.cmd && textEditingControlKeys.contains(parsed.key)
     }
 
+    /// Whether `shortcut` is a function key, F1 to F20, with any modifiers: a key that types nothing in text.
+    public static func isFunctionKeyShortcut(_ shortcut: String) -> Bool {
+        parse(shortcut).map { isFunctionKey($0.key) } ?? false
+    }
+
     // MARK: Menus
 
     private static func hasCommandOrControl(_ shortcut: String) -> Bool {

@@ -165,25 +165,27 @@ final class PictureLoader {
     /// The setting the budget follows; nil for a loader given a budget of its own, which keeps it.
     private var level: MemoryForSpeed?
 
-    private var cache: CostLimitedCache<String, PictureVersions>
+    /// What is kept of each file, by its path's bytes: two names that differ only in how an accent is stored are two
+    /// files, each with its own pictures (`DiskPath`).
+    private var cache: CostLimitedCache<DiskPath, PictureVersions>
     /// The memory the pictures and the parts at their own pixels may take together.
     private var budget: Int
     /// The files each viewer wants made, by viewer (`keep(only:for:)`).
-    private var wanted: [ObjectIdentifier: Set<String>] = [:]
+    private var wanted: [ObjectIdentifier: Set<DiskPath>] = [:]
     /// The parts at their own pixels the slots keep, by slot, counted in `budget`: the pictures kept give way to them.
     private var parts: [ObjectIdentifier: Int] = [:]
     /// Those waiting for each file's pictures, told of each one made.
-    private var listeners: [String: [Int: (PictureVersions) -> Void]] = [:]
+    private var listeners: [DiskPath: [Int: (PictureVersions) -> Void]] = [:]
     private var listenerCount = 0
     private var pending: [Job] = []
     private var running: [Job] = []
     private var jobCount = 0
     /// The file shown, whose work goes first.
-    private var shown: String?
+    private var shown: DiskPath?
     /// How many times each file was forgotten: work begun before is dropped when it ends.
-    private var forgotten: [String: Int] = [:]
+    private var forgotten: [DiskPath: Int] = [:]
     /// What the file shown asks for, which a job begun for it ahead of need, asking for less, goes on to.
-    private var shownWants: (path: String, wants: PictureWants)?
+    private var shownWants: (path: DiskPath, wants: PictureWants)?
     /// A RAW is being rendered, by a job or for a part at its own pixels: one at a time, as one takes near 1 GB.
     private var rendersRaw = false
     /// The parts at their own pixels waiting for the RAW rendered before them to end.
@@ -192,6 +194,8 @@ final class PictureLoader {
     private struct Job {
         let id: Int
         let path: String
+        /// `path` by its bytes, which the work is compared by.
+        var key: DiskPath { DiskPath(path) }
         var step: Step
         var wants: PictureWants
         var ahead: Bool
@@ -244,7 +248,7 @@ final class PictureLoader {
     }
 
     /// What is kept of `path` now.
-    func versions(of path: String) -> PictureVersions? { cache.peek(path) }
+    func versions(of path: String) -> PictureVersions? { cache.peek(DiskPath(path)) }
 
     /// The bytes the pictures kept take.
     var memoryUsed: Int { cache.totalCost }
@@ -256,7 +260,7 @@ final class PictureLoader {
     var waitingPaths: [String] { pending.map(\.path) }
 
     /// How many listen for `path`'s pictures, for a test.
-    func listenerCount(of path: String) -> Int { listeners[path]?.count ?? 0 }
+    func listenerCount(of path: String) -> Int { listeners[DiskPath(path)]?.count ?? 0 }
 
     /// Asks for `path`'s pictures as `wants` says, `ahead` of need or for the file shown; `onChange` hears of each one
     /// made, and at once of what is kept already, until the returned number is given to `stopListening`. A file whose
@@ -266,17 +270,18 @@ final class PictureLoader {
         _ path: String, wants: PictureWants, modified: Date? = nil, ahead: Bool,
         onChange: ((PictureVersions) -> Void)? = nil
     ) -> Int? {
+        let key = DiskPath(path)
         // What the file shown asks for now (J may ask for the other kind), which its work begun ahead goes on to.
-        if !ahead { shownWants = (path, wants) }
-        if !ahead, shown != path {
-            shown = path
+        if !ahead { shownWants = (key, wants) }
+        if !ahead, shown != key {
+            shown = key
             // Work begun for a file no longer shown, which no one waits for any more, stops holding the file shown's
             // place: stepping fast, the file shown is made at once, not after the files stepped past.
-            for index in running.indices where running[index].path != path && listeners[running[index].path] == nil {
+            for index in running.indices where running[index].key != key && listeners[running[index].key] == nil {
                 running[index].ahead = true
             }
         }
-        if var kept = cache.read(path) {
+        if var kept = cache.read(key) {
             let longest = Self.longestSide(kept.header, room: wants.room)
             let changed = modified != nil && kept.modified != nil && modified != kept.modified
             if changed || (kept.headerTried && kept.longestSide < longest && kept.header != nil) {
@@ -289,8 +294,8 @@ final class PictureLoader {
         if let onChange {
             listenerCount += 1
             token = listenerCount
-            listeners[path, default: [:]][listenerCount] = onChange
-            if let kept = cache.peek(path) { onChange(kept) }
+            listeners[key, default: [:]][listenerCount] = onChange
+            if let kept = cache.peek(key) { onChange(kept) }
         }
         schedule(path, wants: wants, ahead: ahead)
         return token
@@ -298,39 +303,42 @@ final class PictureLoader {
 
     func stopListening(_ path: String, _ token: Int?) {
         guard let token else { return }
-        listeners[path]?[token] = nil
-        if listeners[path]?.isEmpty == true { listeners[path] = nil }
+        let key = DiskPath(path)
+        listeners[key]?[token] = nil
+        if listeners[key]?.isEmpty == true { listeners[key] = nil }
     }
 
     /// Takes back the work not begun for every file but `paths`, those `viewer` wants now: the files left behind by
     /// a step. The loader is every viewer's, so what another viewer wants stays; an empty set gives up all of
     /// `viewer`'s.
-    func keep(only paths: Set<String>, for viewer: ObjectIdentifier) {
-        wanted[viewer] = paths.isEmpty ? nil : paths
-        let all = wanted.values.reduce(into: Set<String>()) { $0.formUnion($1) }
-        pending.removeAll { !all.contains($0.path) }
+    func keep(only paths: [String], for viewer: ObjectIdentifier) {
+        wanted[viewer] = paths.isEmpty ? nil : Set(paths.lazy.map(DiskPath.init))
+        let all = wanted.values.reduce(into: Set<DiskPath>()) { $0.formUnion($1) }
+        pending.removeAll { !all.contains($0.key) }
     }
 
     /// `old` was moved or renamed to `new`: what is kept of it goes with it, and its work not begun is taken back,
     /// to be asked for again by its new name.
     func move(_ old: String, to new: String) {
+        let (old, new) = (DiskPath(old), DiskPath(new))
         if let kept = cache.peek(old) {
             cache.remove(old)
             cache.write(kept, for: new)
         }
-        pending.removeAll { $0.path == old }
+        pending.removeAll { $0.key == old }
     }
 
     /// Forgets what is kept of `path`, which changed on disk.
     func forget(_ path: String) {
-        cache.remove(path)
-        pending.removeAll { $0.path == path }
-        forgotten[path, default: 0] += 1
+        let key = DiskPath(path)
+        cache.remove(key)
+        pending.removeAll { $0.key == key }
+        forgotten[key, default: 0] += 1
     }
 
     /// Lets go of every picture kept.
     func removeAll() {
-        for path in Set(running.map(\.path)) { forgotten[path, default: 0] += 1 }
+        for key in Set(running.map(\.key)) { forgotten[key, default: 0] += 1 }
         cache.removeAll()
         pending.removeAll()
     }
@@ -344,7 +352,8 @@ final class PictureLoader {
     // MARK: Work
 
     private func schedule(_ path: String, wants: PictureWants, ahead: Bool) {
-        let kept = cache.peek(path)
+        let key = DiskPath(path)
+        let kept = cache.peek(key)
         let step: Step?
         let isRaw = kept?.header?.isRaw
         if kept?.headerTried != true || (wants.embedded && kept?.embeddedTried != true && isRaw == true)
@@ -357,16 +366,16 @@ final class PictureLoader {
             step = nil
         }
         guard let step else { return }
-        if let index = pending.firstIndex(where: { $0.path == path && $0.step == step }) {
+        if let index = pending.firstIndex(where: { $0.key == key && $0.step == step }) {
             // Asked for again, now for the file shown: it goes first, with what the file shown asks for.
             pending[index].wants = pending[index].wants.union(wants)
             if !ahead { pending[index].ahead = false }
-        } else if !running.contains(where: { $0.path == path && $0.step == step }) {
+        } else if !running.contains(where: { $0.key == key && $0.step == step }) {
             jobCount += 1
             pending.append(
                 Job(
                     id: jobCount, path: path, step: step, wants: wants, ahead: ahead,
-                    generation: forgotten[path] ?? 0))
+                    generation: forgotten[key] ?? 0))
         }
         pump()
     }
@@ -378,12 +387,12 @@ final class PictureLoader {
         while let index = nextJob() {
             var next = pending[index]
             pending.remove(at: index)
-            let kept = cache.peek(next.path) ?? PictureVersions()
+            let kept = cache.peek(next.key) ?? PictureVersions()
             // A RAW let go from the budget while its rendering waited: its header and embedded JPEG are read again
             // first, and the rendering asked for once they are (`finished`), rather than rendering nothing.
             if next.step == .render, !kept.headerTried {
                 next.step = .first
-                if let shownWants, shownWants.path == next.path { next.wants = next.wants.union(shownWants.wants) }
+                if let shownWants, shownWants.path == next.key { next.wants = next.wants.union(shownWants.wants) }
             }
             let job = next
             running.append(job)
@@ -414,9 +423,9 @@ final class PictureLoader {
             guard (job.ahead ? running.count : shownBusy) < atOnce, running.count < mostRunning else { return false }
             guard job.step == .render else { return true }
             guard !rendersRaw, partsWaiting.isEmpty else { return false }
-            return !job.ahead || job.path == shown || !shownAwaitsRendering
+            return !job.ahead || job.key == shown || !shownAwaitsRendering
         }
-        return pending.firstIndex { $0.path == shown && !$0.ahead && mayStart($0) }
+        return pending.firstIndex { $0.key == shown && !$0.ahead && mayStart($0) }
             ?? pending.firstIndex { !$0.ahead && mayStart($0) } ?? pending.firstIndex(where: mayStart)
     }
 
@@ -461,23 +470,24 @@ final class PictureLoader {
         }
         // The file changed on disk while this was made: what it made is of the file as it was. It was asked for
         // again meanwhile, but no work was added beside this (`schedule`), so it is made now for whoever waits for it.
-        guard job.generation == forgotten[job.path] ?? 0 else {
-            if job.path == shown || listeners[job.path] != nil {
-                let wants = shownWants?.path == job.path ? shownWants!.wants.union(job.wants) : job.wants
-                schedule(job.path, wants: wants, ahead: job.ahead && shown != job.path)
+        let key = job.key
+        guard job.generation == forgotten[key] ?? 0 else {
+            if key == shown || listeners[key] != nil {
+                let wants = shownWants?.path == key ? shownWants!.wants.union(job.wants) : job.wants
+                schedule(job.path, wants: wants, ahead: job.ahead && shown != key)
             } else {
                 pump()
             }
             return
         }
         // Another job for the file may have ended while this one ran: what each made is kept.
-        let made = cache.peek(job.path)?.adding(made) ?? made
-        cache.write(made, for: job.path)
-        for listener in (listeners[job.path] ?? [:]).values { listener(made) }
+        let made = cache.peek(key)?.adding(made) ?? made
+        cache.write(made, for: key)
+        for listener in (listeners[key] ?? [:]).values { listener(made) }
         // The RAW's own rendering, after the embedded JPEG has been shown: as the file shown asks, if it is that.
-        let wants = shownWants?.path == job.path ? shownWants!.wants.union(job.wants) : job.wants
+        let wants = shownWants?.path == key ? shownWants!.wants.union(job.wants) : job.wants
         if job.step == .first, wants.rendered, made.header != nil {
-            schedule(job.path, wants: wants, ahead: job.ahead && shown != job.path)
+            schedule(job.path, wants: wants, ahead: job.ahead && shown != key)
         }
         pump()
     }

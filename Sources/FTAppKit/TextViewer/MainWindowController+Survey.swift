@@ -42,11 +42,12 @@ extension MainWindowController {
         paneChanged(.history, in: pane)
     }
 
-    /// Esc ended Survey: the viewer closes, and the list selects the pictures it still showed.
+    /// Esc ended Survey: the viewer closes, and the list selects the pictures it still showed, those the list shows:
+    /// one its filters hide, selected, would take them away.
     func surveyEnded(_ remaining: [String], in pane: BrowserPane) {
         Task { [weak self] in
             guard let self, await self.closeViewer(in: pane) else { return }
-            let listed = remaining.filter { pane.content.listedEntry(at: $0) != nil }
+            let listed = remaining.filter { pane.content.position(of: $0) != nil }
             if !listed.isEmpty { pane.content.select(paths: listed) }
         }
     }
@@ -65,36 +66,22 @@ extension MainWindowController {
     /// ⇧→ and ⇧←, or a click with ⌘ or ⇧ in the filmstrip: Survey's pictures change as a list's selection does, among
     /// the pictures the viewer steps through (the folder's after the filter bar, or a selection's), files of other
     /// kinds passed over. Survey begins from the picture shown alone or Compare's two, and goes on from its own,
-    /// shown or waiting behind its active picture after Return. What can't change (an end, six already, a file
-    /// that isn't a picture, the last picture) beeps, nothing changed.
+    /// shown or waiting behind its active picture after Return (a step on from there forgets it: `show`). What can't
+    /// change (an end, six already, a file that isn't a picture, the last picture) beeps, nothing changed.
     func changeSurvey(_ change: SurveyChange, in viewer: TextViewerController, of pane: BrowserPane) {
         guard viewer.mode == .inPlace else { return NSSound.beep() }
         let pictures = folderFiles(of: pane).pictures
-        // After Return and a step on to another file, the Survey waiting behind is left: Survey grows anew from the
-        // picture on screen, as the keys always grow from the picture shown.
-        var left = false
-        if let waiting = viewer.pictures.survey, !viewer.isSurveying {
-            if let active = waiting.activePath, let shown = viewer.path {
-                left = !samePath(active, shown)
-            } else {
-                left = true
-            }
-        }
-        guard var survey = surveyToChange(in: viewer, keepingWaiting: !left, pictures: pictures),
-            survey.apply(change, pictures: pictures)
+        guard var survey = surveyToChange(in: viewer, pictures: pictures), survey.apply(change, pictures: pictures)
         else { return NSSound.beep() }
-        if left { viewer.leaveSurveyPictures(forget: true) }
         viewer.showSurvey(survey)
     }
 
-    /// The Survey `viewer` changes from: its own (`keepingWaiting`, when it waits behind its active picture after
-    /// Return), or one about to grow from Compare's select (the anchor) and candidate (the end that moves), or from the
-    /// picture shown alone. Nil with nothing to grow from: a file shown that isn't a picture, or one gone from the
-    /// pictures stepped through.
-    private func surveyToChange(
-        in viewer: TextViewerController, keepingWaiting: Bool, pictures: [String]
-    ) -> SurveyState? {
-        if let survey = viewer.pictures.survey, keepingWaiting || viewer.isSurveying { return survey }
+    /// The Survey `viewer` changes from: its own, shown or waiting behind its active picture after Return, or one
+    /// about to grow from Compare's select (the anchor) and candidate (the end that moves), or from the picture shown
+    /// alone. Nil with nothing to grow from: a file shown that isn't a picture, or one gone from the pictures stepped
+    /// through.
+    private func surveyToChange(in viewer: TextViewerController, pictures: [String]) -> SurveyState? {
+        if let survey = viewer.pictures.survey { return survey }
         guard let path = viewer.path else { return nil }
         if let candidate = viewer.comparePath {
             return SurveyState(growingFrom: [path, candidate], anchor: path, lead: candidate, pictures: pictures)
@@ -108,7 +95,7 @@ extension MainWindowController {
     func surveyShown(in viewer: TextViewerController, of pane: BrowserPane) {
         guard viewer.mode == .inPlace, viewer.isSurveying, let survey = viewer.pictures.survey else { return }
         if survey.grewInViewer, viewer.selectionSet == nil, let active = survey.activePath,
-            pane.content.listedEntry(at: active) != nil
+            pane.content.position(of: active) != nil
         {
             // Selected only when it isn't already: this is asked at each change of Survey's look, a tag's too.
             let selected = pane.content.selection.paths
@@ -125,7 +112,7 @@ extension MainWindowController {
             return showInPlace(path, in: viewer, of: pane, forward: true)
         }
         // The file under Survey, taken out of it: it shows again as it was.
-        if viewer.selectionSet == nil, pane.content.listedEntry(at: path) != nil { pane.content.select(paths: [path]) }
+        if viewer.selectionSet == nil, pane.content.position(of: path) != nil { pane.content.select(paths: [path]) }
         updatePosition(of: viewer, in: pane)
         viewer.refreshChrome()
     }

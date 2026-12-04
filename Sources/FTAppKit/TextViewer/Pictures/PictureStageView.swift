@@ -57,9 +57,14 @@ final class PicturePanel: NSView {
     }
 
     /// In Survey, where the picture is drawn, for its ring, stars, ✕ and caption: as the image view draws it, fitted
-    /// or zoomed; nothing before it is drawn.
+    /// or zoomed; nothing before it is drawn. One that can't be drawn has the room it would have, which says so.
     func placeSurveyPicture() {
         guard !survey.isHidden else { return }
+        if survey.look.cannotShow {
+            let room = imageView.frame.insetBy(dx: Self.margin, dy: Self.margin)
+            survey.picture = room.isEmpty ? .zero : survey.convert(room, from: self).integral
+            return
+        }
         let drawn = imageView.pictureFrame
         survey.picture = drawn.isEmpty ? .zero : survey.convert(drawn, from: imageView).integral
     }
@@ -139,6 +144,13 @@ final class PictureStageView: NSView {
             addSubview(panel)
         }
         return Array(surveyPanels.prefix(count))
+    }
+
+    /// Survey's panels in `order` (the same panels), the first `surveyCount` shown in their places: each picture
+    /// keeps its own panel as others come and go.
+    func orderSurveyPanels(_ order: [PicturePanel]) {
+        surveyPanels = order
+        shownChanged()
     }
 
     /// Two pictures side by side.

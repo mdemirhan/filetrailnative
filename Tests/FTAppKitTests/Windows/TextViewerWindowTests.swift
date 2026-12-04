@@ -968,6 +968,18 @@ extension ExplorerWindowlessTests {
             #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
             #expect(text.selectedRange() == needle)
             #expect(selectionColor() == text.foundMatchColor)
+
+            // A selection made before ⌘F, the bar finding nothing since: Esc leaves it in the color of a selection,
+            // as it was, not a match's.
+            viewer.setEditing(true)
+            let mine = NSRange(location: 4, length: 5)
+            text.setSelectedRange(mine)
+            #expect(selectionColor() == text.selectionColor)
+            viewer.showFind()
+            #expect(text.selectedRange() == mine)
+            #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
+            #expect(text.selectedRange() == mine && window.firstResponder === text)
+            #expect(selectionColor() == text.selectionColor)
         }
 
         @Test func escClosesAFileInPlaceThatIsNotTextAndTabGoesOnBesideTheList() async throws {

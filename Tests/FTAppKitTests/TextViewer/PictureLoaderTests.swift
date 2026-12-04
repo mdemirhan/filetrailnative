@@ -287,6 +287,35 @@ private final class Order: @unchecked Sendable {
         #expect(loader.memoryUsed == 6 * bytes)
     }
 
+    // Two files whose names differ only in how their accent is stored are two files, each with its own picture: kept,
+    // heard of, kept wanted and forgotten apart, never one taken for the other.
+    @Test func twoSpellingsOfOneNameHaveTheirOwnPictures() async throws {
+        let red = try #require(TestPictures.image(width: 10, height: 10, color: .red))
+        let blue = try #require(TestPictures.image(width: 10, height: 10, color: .blue))
+        let composed = "/s/\u{E9}t\u{E9}.jpg"
+        let decomposed = "/s/e\u{301}te\u{301}.jpg"
+        let work: PictureLoader.Work = { _, path, _, kept in
+            var made = kept
+            made.headerTried = true
+            made.header = PictureHeader(pixelSize: CGSize(width: 10, height: 10))
+            let image = path.unicodeScalars.contains("\u{301}") ? blue : red
+            made.rendered = DecodedPicture(image: image, isHDR: false)
+            made.renderTried = true
+            return made
+        }
+        let loader = PictureLoader(memoryLimit: 10_000_000, pressure: MemoryPressure(), work: work)
+        var heard: [String: CGImage] = [:]
+        loader.load(composed, wants: wants(), ahead: false) { heard["composed"] = $0.rendered?.image }
+        loader.load(decomposed, wants: wants(), ahead: false) { heard["decomposed"] = $0.rendered?.image }
+        #expect(await waitUntil { loader.workCount == 0 && heard.count == 2 })
+        #expect(heard["composed"] === red && heard["decomposed"] === blue)
+        #expect(loader.versions(of: composed)?.rendered?.image === red)
+        #expect(loader.versions(of: decomposed)?.rendered?.image === blue)
+        loader.forget(decomposed)
+        #expect(loader.versions(of: decomposed) == nil && loader.versions(of: composed) != nil)
+        #expect(loader.listenerCount(of: composed) == 1 && loader.listenerCount(of: decomposed) == 1)
+    }
+
     // A RAW ImageIO refuses is scanned for its JPEG once: the JPEG found for its header is the one shown, without
     // reading the file again (gone here before it is shown).
     @Test func aRawMacOSCantReadIsScannedOnce() throws {
