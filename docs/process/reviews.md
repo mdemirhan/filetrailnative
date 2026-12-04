@@ -64,3 +64,14 @@ the recommendation says what to do about it now, so the owner can answer each wi
 - **Could simply have been done.**
   Nothing stood in the way.
   This group is empty when a review ends: those are fixed, not listed.
+
+## Reviews by other models
+
+A review by Gemini runs through `scripts/gemini-review.sh --brief <file> --out <file>`, which reviews the branch's changes since it left `main`, committed or not, and writes the report to `--out`.
+The brief says what to look at and asks for the report this page lays out; give it this page.
+It takes 10 to 30 minutes, so an agent runs it in the background.
+`--model` picks another of `agy models` (Gemini 4 Neon High by default); `--base` another commit to review from.
+Don't call `agy` by hand: the script's header says why each of its flags is what it is (a headless run outside plan mode writes files and runs commands on its own; plan mode runs no command, so git's view is given as files).
+What Gemini reports is checked against the code and this page's bar before anything is fixed: it is a reader, not a judge.
+
+A review by another Claude model (Fable, Opus) runs as an agent of the session, read only, with the same brief.
