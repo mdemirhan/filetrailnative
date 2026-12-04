@@ -136,6 +136,19 @@
                 }
                 return .applied
             },
+            // A filter's matching is the pane's once open: a scene's choice goes to the panes already open too, as
+            // the app's own choice goes to the panes opened later.
+            .listFilterMatch: { value, context in
+                guard let mode = value.string.flatMap(NameMatchMode.init(rawValue:)) else {
+                    return .failed("listFilterMatch \(describe(value))")
+                }
+                guard let controller = context.controller else {
+                    return .unsupported("listFilterMatch outside an explorer")
+                }
+                set(.listFilterMatch, value, on: controller)
+                for pane in controller.panes { pane.content.setViewFilterMode(mode) }
+                return .applied
+            },
             .sortBy: { value, context in
                 guard let key = value.string else { return .failed("sortBy \(describe(value))") }
                 guard let controller = context.controller else { return .unsupported("sortBy outside an explorer") }

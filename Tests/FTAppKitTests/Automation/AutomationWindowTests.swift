@@ -46,6 +46,23 @@
                 await harness.close()
             }
 
+            // A filter's matching goes to the panes already open, which keep their own once open, and to the app's
+            // preference for those opened later
+            @Test func filterMatchingGoesToTheOpenPanes() async throws {
+                let harness = try ExplorerHarness.windowless()
+                let tab = try await harness.open()
+                let window = try #require(tab.window)
+                func apply(_ prefs: [String: Scenario.PrefValue]) -> AutomationRunner.Outcome {
+                    AutomationPrefs.apply(prefs, context: .init(controller: tab, window: window, prefs: prefs))
+                }
+                #expect(tab.panes.allSatisfy { $0.content.filterMode == .fuzzy })
+                #expect(apply(["listFilterMatch": .string("contains")]).status == .ok)
+                #expect(tab.preferences.listFilterMatch == .contains)
+                #expect(tab.panes.allSatisfy { $0.content.filterMode == .contains })
+                #expect(apply(["listFilterMatch": .string("loose")]).status == .failed)
+                await harness.close()
+            }
+
             // A field being edited is where the drag goes, and it takes no files.
             @Test func aFieldBeingEditedIsWhereAFileDragGoes() async throws {
                 let harness = try ExplorerHarness.windowless()
