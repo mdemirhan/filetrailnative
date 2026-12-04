@@ -184,13 +184,19 @@ PY
         done
     fi
     # By `open`, so that macOS asks about Screen Recording for this app, not for whatever started the script.
-    # Launch Services can refuse while the scene before is still going away.
+    # Launch Services can refuse while the scene before is still going away, or, as the first launch after the app is
+    # signed again, hand the scene to a copy it still counts as running: `open` then says the app "was already
+    # running" and succeeds, and the scene never runs. So it waits for no copy to run, and a launch counts only once the
+    # scene wrote its report.
     # Dates and numbers follow the region; the pictures show US English's formats whatever this Mac is set to.
     for attempt in 1 2 3 4 5; do
+        for _ in $(seq 30); do pgrep -f "$app/Contents/MacOS/" >/dev/null || break; sleep 1; done
         open -W -n --env "CFFIXED_USER_HOME=$home" --env "FILETRAIL_NOW=2026-10-13T14:46:00" \
             --stdout "$PWD/$out/$scene/app.log" --stderr "$PWD/$out/$scene/app.log" "$app" --args \
             --automation "$PWD/$file" --out "$PWD/$out/$scene" \
-            --elements "$PWD/tools/capture/elements.json" --user-data-dir "$data" -AppleLocale en_US && break
+            --elements "$PWD/tools/capture/elements.json" --user-data-dir "$data" -AppleLocale en_US || true
+        [ -f "$out/$scene/report.json" ] && break
+        echo "  $scene didn't run (attempt $attempt), launching again"
         sleep 2
     done
     if [ "$scene" = two-panes ] || has portfolio; then
