@@ -12,7 +12,7 @@ import Testing
 /// events are made and handed to it, never posted.
 @MainActor
 final class BehaviourRig {
-    let controller = SidebarViewController()
+    let controller = SidebarViewController.withoutDisks()
     var asked: [(String, SidebarOpen)] = []
     private var delivered = 0
     static let home = "/Users/demo"

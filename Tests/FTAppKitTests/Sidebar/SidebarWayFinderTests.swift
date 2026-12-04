@@ -11,7 +11,7 @@ import Testing
 @MainActor
 private func scrolledSidebar() async -> SidebarViewController {
     let top = "/Volumes/Probe"
-    let controller = SidebarViewController()
+    let controller = SidebarViewController.withoutDisks()
     controller.view.frame = NSRect(x: 0, y: 0, width: 260, height: 400)
     // Pinned parents and the button back, which are off at first.
     var options = FolderTreeOptions.defaults
@@ -89,7 +89,7 @@ struct SidebarWayFinderTests {
     /// The bar under the tree names the Trash while it is on screen, though the tree stays where it was, and the
     /// tree's top again once the Trash is left.
     @Test @MainActor func theBarNamesTheTrashWhileItIsOnScreen() async {
-        let controller = SidebarViewController()
+        let controller = SidebarViewController.withoutDisks()
         controller.view.frame = NSRect(x: 0, y: 0, width: 260, height: 400)
         controller.model.homePath = "/Users/demo"
         controller.model.readChildren = { _, _ in [] }

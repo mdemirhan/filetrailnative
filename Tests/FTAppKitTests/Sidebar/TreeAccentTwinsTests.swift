@@ -19,7 +19,7 @@ import Testing
 
     /// A sidebar whose tree is at the disk holding the two folders, each with a folder of its own in it.
     private func sidebar() async -> SidebarViewController {
-        let controller = SidebarViewController()
+        let controller = SidebarViewController.withoutDisks()
         controller.view.frame = NSRect(x: 0, y: 0, width: 260, height: 600)
         var folders: [DiskPath: [TreePaths.Child]] = [:]
         func folder(_ path: String, _ names: [String]) {

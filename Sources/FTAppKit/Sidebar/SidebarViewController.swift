@@ -75,6 +75,9 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     private var optionsCloser: Any?
     /// What the tree draws over its rows so the folder on screen isn't lost (Show Where You Are).
     private(set) lazy var wayFinder = SidebarWayFinder(list: tree)
+    /// The disks listed under Locations, set before the view loads: the app's, or a test's own list, so the disks
+    /// another test mounts or lists meanwhile don't reach it.
+    var volumeSource = SidebarVolumes.shared
     private var volumesToken: SidebarVolumes.Token?
     private var themeObservation: AppearanceModel.Observation?
     private var activity: WindowActivity?
@@ -205,7 +208,11 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             try? await self?.directoryService().treeChildren(path: path, includeHidden: false).path
         }
         applyPreferences()
-        volumesToken = SidebarVolumes.shared.observe { [weak self] volumes in self?.model.setVolumes(volumes) }
+        // The "Folders" heading has its font from the first layout: the label's height is measured from it, so a
+        // heading still in a text field's own font until the view came to a window, or until the appearance next
+        // changed, would make a label of another height.
+        applyChrome()
+        volumesToken = volumeSource.observe { [weak self] volumes in self?.model.setVolumes(volumes) }
         themeObservation = AppearanceModel.shared.observe { [weak self] _ in self?.reloadAll() }
         NotificationCenter.default.addObserver(
             self, selector: #selector(accentDrawnIconsDropped(_:)), name: FileIconStore.accentDrawnIconsDropped,
@@ -249,7 +256,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             // away.
             if !active { self?.tidyTree(animated: false) }
             self?.refresh()
-            if active { SidebarVolumes.shared.refresh() }
+            if active { self?.volumeSource.refresh() }
         }
         self.activity = activity
         // On a window the view has its real appearance: the rows and the "Folders" heading are drawn with it.

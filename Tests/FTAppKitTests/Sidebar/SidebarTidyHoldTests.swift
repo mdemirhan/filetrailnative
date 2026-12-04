@@ -11,7 +11,7 @@ import Testing
 /// free runs at once.
 @MainActor
 private final class HoldRig {
-    let controller = SidebarViewController()
+    let controller = SidebarViewController.withoutDisks()
     var asked: [(String, SidebarOpen)] = []
     private var delivered = 0
     /// The disk: what each folder lists when read.
@@ -489,18 +489,24 @@ struct SidebarTidyHoldTests {
     }
 
     /// The "Folders" label stays whole only while the tree fits under it, the options bar at its foot taken out of the
-    /// room they share: a tree that runs under the bar narrows it.
+    /// room they share: a tree that runs under the bar narrows it. Whole, it is the heading's line under its padding,
+    /// in the heading's font from the first layout, before the sidebar is in a window or the appearance changes (it
+    /// once took a text field's own font until then, so a change of appearance made by another test meanwhile gave
+    /// one sidebar a label of another height).
     @Test @MainActor func theFoldersLabelNarrowsOnceTheTreeRunsUnderTheBar() async throws {
-        var full: CGFloat?
+        let layout = DesignTokens.sidebar
+        let line = SidebarText.lineHeight(ChromeColors.font(size: layout.headingFontSize, weight: 600))
+        let full = CGFloat(
+            ((layout.foldersTitlePadding.top + line + layout.foldersTitlePadding.bottom) * 2).rounded() / 2)
         for count in 1...30 {
             let rig = HoldRig([HoldRig.top: Self.long(count)], height: 500)
             await rig.show(HoldRig.top)
             let header = rig.controller.foldersHeaderHeightNow
-            if count == 1 { full = header }
+            let state = "\(count) folders: tree \(rig.tree.contentHeight) in \(rig.tree.frame.height)"
             if rig.tree.contentHeight > Double(rig.tree.frame.height) + 0.5 {
-                #expect(header < (full ?? 0), "\(count) folders")
+                #expect(header < full, "\(state)")
             } else {
-                #expect(header == full, "\(count) folders")
+                #expect(header == full, "\(state)")
             }
         }
     }
