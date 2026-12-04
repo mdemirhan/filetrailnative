@@ -55,6 +55,35 @@ struct XMPLookupTests {
         #expect(XMPLookup.turn(ofPicture: jpeg.path) == nil)
     }
 
+    // A DNG turned since in itself, its own XMP newer than its sidecar's, isn't turned by the sidecar: the turn the
+    // Icons view, the filmstrip and Info's picture draw by is the one the facts and Info's rows say (`XMPSummary`).
+    // Its own XMP older, the sidecar's turn holds.
+    @Test func aDNGsNewerOwnXMPOutweighsItsSidecarsTurn() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let dng = root.appending("IMG_0160.DNG")
+        func write(date: String) throws {
+            let metadata = CGImageMetadataCreateMutable()
+            #expect(CGImageMetadataSetValueWithPath(metadata, nil, "xmp:MetadataDate" as CFString, date as CFString))
+            let context = try #require(
+                CGContext(
+                    data: nil, width: 8, height: 6, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            let image = try #require(context.makeImage())
+            let destination = try #require(
+                CGImageDestinationCreateWithURL(dng as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+            CGImageDestinationAddImageAndMetadata(destination, image, metadata, nil)
+            #expect(CGImageDestinationFinalize(destination))
+        }
+        try write(date: "2026-12-01T10:00:00Z")
+        try sidecar(root.appending("IMG_0160.xmp"), #"tiff:Orientation="6" xmp:MetadataDate="2026-01-01T10:00:00Z""#)
+        #expect(XMPLookup.summary(ofPicture: dng.path)?.orientation == nil)
+        #expect(XMPLookup.turn(ofPicture: dng.path) == nil)
+        try write(date: "2025-01-01T10:00:00Z")
+        #expect(XMPLookup.summary(ofPicture: dng.path)?.orientation == 6)
+        #expect(XMPLookup.turn(ofPicture: dng.path) == 6)
+    }
+
     // A RAW of a folder a pane shows, whose listing gives it no XMP sidecar, isn't looked beside on disk for its turn:
     // a sidecar there that the listing doesn't know of yet goes unread until the folder's listing gives it, and is
     // read as ever once no pane shows the folder.
