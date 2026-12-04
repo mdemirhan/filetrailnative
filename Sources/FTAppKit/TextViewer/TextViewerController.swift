@@ -1575,9 +1575,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// Next File or Previous File for a file in place, if `command` is one of them and the key is the viewer's now: a
     /// key text uses for itself (← and → move the caret) stays with text being edited, the file's in Edit or the find
-    /// bar's.
+    /// bar's. Not while Survey shows, whose arrows move its active picture (`surveyKey`): the key goes on to it.
     private func fileStep(_ command: ShortcutCommandID?, _ event: NSEvent) -> (() -> Void)? {
-        guard mode == .inPlace else { return nil }
+        guard mode == .inPlace, !pictures.isSurveying else { return nil }
         let step: () -> Void
         switch command {
         case .nextViewerFile: step = onNext

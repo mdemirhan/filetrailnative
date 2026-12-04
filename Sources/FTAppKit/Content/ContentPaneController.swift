@@ -211,9 +211,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onSidecarsChanged: (([String]) -> Void)?
     /// The results' pairing by folder, kept from one poll to the next of the same results (`ListingSidecars.ofResults`).
     private var resultsPairing = ResultsPairing()
-    /// The read of the folder's shared sidecars under way (`narrowSharedSidecars`), and which folder read it is for.
     /// The shared sidecars being read now (`narrowSharedSidecars`), not asked for again until they are read.
     private var sidecarsReading = Set<DiskPath>()
+    /// Awaited before the shared sidecars are read: lets a test hold a read while the folder is read again.
+    var sidecarsReadWaits: (@MainActor () async -> Void)?
     /// What each shared sidecar read said it is for (`photoshop:SidecarForExtension`, nil for none), by its path, with
     /// the time and size its entry had then: the pairings, made again by a folder read, a search's results or their
     /// end, are narrowed by it at once, and only a sidecar not read yet, or changed since, is read again.
@@ -370,6 +371,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if let dayObserver { NotificationCenter.default.removeObserver(dayObserver) }
         loading?.timer?.cancel()
         AvailableSpace.shared.unwatch(self)
+        ListedXMPSidecars.left(by: ObjectIdentifier(self))
     }
 
     // MARK: View
@@ -593,6 +595,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let redrawWaited = pendingFilterRedraw != nil
         readError = nil
         let sameFolder = DiskPath(path) == DiskPath(folderPath)
+        // Which of the folder's pictures have an XMP sidecar, which the Icons view's pictures of RAWs then look for on
+        // disk only for those (`XMPLookup.turn`).
+        if let withXMP = found.withXMP {
+            ListedXMPSidecars.listed(path, pictures: withXMP, by: ObjectIdentifier(self))
+        } else {
+            ListedXMPSidecars.left(by: ObjectIdentifier(self))
+        }
         // The listing has the items' tags as they are now.
         tagNamesChangedHere = [:]
         if !sameFolder {
@@ -739,6 +748,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// A folder that could not be read: its error shows, and nothing is selected.
     func showError(folder path: String, error: FolderReadError) {
         let sameFolder = DiskPath(path) == DiskPath(folderPath)
+        ListedXMPSidecars.left(by: ObjectIdentifier(self))
         if !ratingsWaiting.isEmpty { forgetRatingsWaiting() }
         if searchDisplay != nil, var kept = keptFolder, sameFolder {
             kept.listedWhole = []
@@ -2863,6 +2873,7 @@ extension ContentPaneController {
         sidecarsReading.formUnion(toRead)
         let stamps = toRead.map { (path: $0, modified: entries[$0]?.modifiedMs, size: entries[$0]?.sizeBytes) }
         Task { [weak self] in
+            if let wait = self?.sidecarsReadWaits { await wait() }
             // A sidecar in iCloud only says nothing for now, which isn't kept: downloaded, it keeps its time and size.
             let read = await BlockingWork.run(qos: .utility) {
                 stamps.map { stamp in
@@ -2880,7 +2891,13 @@ extension ContentPaneController {
                 self.sidecarsReading.remove(stamp.path)
                 if local { self.sidecarsNamed[stamp.path] = (stamp.modified, stamp.size, ext) }
             }
-            self.narrowByWhatIsKnown()
+            // A sidecar whose entry changed while it was read (the folder read again with it rewritten) was passed
+            // over by that read's narrowing, as it was being read: it is read again now, as it is.
+            let entries = self.namesKnown().entries
+            let changed = read.contains { stamp, _, _ in
+                entries[stamp.path].map { $0.modifiedMs != stamp.modified || $0.sizeBytes != stamp.size } ?? false
+            }
+            if changed { self.narrowSharedSidecars() } else { self.narrowByWhatIsKnown() }
         }
     }
 

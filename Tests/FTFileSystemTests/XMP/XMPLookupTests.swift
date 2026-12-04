@@ -55,6 +55,49 @@ struct XMPLookupTests {
         #expect(XMPLookup.turn(ofPicture: jpeg.path) == nil)
     }
 
+    // A RAW of a folder a pane shows, whose listing gives it no XMP sidecar, isn't looked beside on disk for its turn:
+    // a sidecar there that the listing doesn't know of yet goes unread until the folder's listing gives it, and is
+    // read as ever once no pane shows the folder.
+    @Test func aRAWWhoseFolderListingHasNoSidecarIsntLookedBeside() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let raw = root.appending("IMG_0150.ARW")
+        let pane = NSObject()
+        let owner = ObjectIdentifier(pane)
+        defer { ListedXMPSidecars.left(by: owner) }
+        #expect(TestPictures.write(raw.path, type: UTType.jpeg.identifier, width: 60, height: 40))
+        ListedXMPSidecars.listed(root.path, pictures: [], by: owner)
+        #expect(ListedXMPSidecars.hasSidecar(raw.path) == false)
+        try sidecar(root.appending("IMG_0150.xmp"), #"tiff:Orientation="6""#)
+        #expect(XMPLookup.turn(ofPicture: raw.path) == nil)
+        ListedXMPSidecars.listed(root.path, pictures: [DiskPath(raw.path)], by: owner)
+        #expect(ListedXMPSidecars.hasSidecar(raw.path) == true)
+        #expect(XMPLookup.turn(ofPicture: raw.path) == 6)
+        ListedXMPSidecars.left(by: owner)
+        #expect(ListedXMPSidecars.hasSidecar(raw.path) == nil)
+        #expect(XMPLookup.turn(ofPicture: raw.path) == 6)
+    }
+
+    // A folder two panes show is kept until both leave it; a pane that goes to another folder leaves the one before,
+    // and what the folder's listing read last says is what holds.
+    @Test func aFolderIsKeptWhileAPaneShowsIt() {
+        let (first, second) = (NSObject(), NSObject())
+        let (one, two) = (ObjectIdentifier(first), ObjectIdentifier(second))
+        defer {
+            ListedXMPSidecars.left(by: one)
+            ListedXMPSidecars.left(by: two)
+        }
+        let picture = "/Shoot-\(UUID().uuidString)/IMG_0001.ARW"
+        let folder = NodePath.dirname(picture)
+        ListedXMPSidecars.listed(folder, pictures: [DiskPath(picture)], by: one)
+        ListedXMPSidecars.listed(folder, pictures: [], by: two)
+        #expect(ListedXMPSidecars.hasSidecar(picture) == false)
+        ListedXMPSidecars.listed("/Elsewhere-\(UUID().uuidString)", pictures: [], by: one)
+        #expect(ListedXMPSidecars.hasSidecar(picture) == false)
+        ListedXMPSidecars.left(by: two)
+        #expect(ListedXMPSidecars.hasSidecar(picture) == nil)
+    }
+
     // A sidecar is read again once it changed, and not before: the Icons view's version of a RAW's picture carries the
     // turn, so a sidecar rewritten with the same turn makes nothing again and a new turn does.
     @Test func aSidecarIsReadAgainOnlyWhenItChanged() throws {

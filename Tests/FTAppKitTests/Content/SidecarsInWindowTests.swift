@@ -485,6 +485,60 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // The folder shown says which of its pictures have an XMP sidecar by name, so the others' turns aren't looked for
+        // beside them on disk; a sidecar added comes with the folder read again.
+        @Test func theFolderShownSaysWhichPicturesHaveAnXMPSidecar() async throws {
+            let window = try await open()
+            let tab = window.tab
+            let folder = DiskPath(tab.folderPath)
+            #expect(ListedXMPSidecars.hasSidecar(folder.appending("IMG_0003.ARW").string) == true)
+            #expect(ListedXMPSidecars.hasSidecar(folder.appending("IMG_0002.JPG").string) == true)
+            #expect(ListedXMPSidecars.hasSidecar(folder.appending("IMG_0004.JPG").string) == false)
+            let sidecar = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("IMG_0004.xmp")
+            try "x".write(to: sidecar, atomically: true, encoding: .utf8)
+            tab.services.directoryService.cache.clear()
+            window.harness.windows.folderChanged(
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [sidecar.path]))
+            #expect(await waitUntil { ListedXMPSidecars.hasSidecar(folder.appending("IMG_0004.JPG").string) == true })
+            await window.close()
+        }
+
+        // A shared sidecar rewritten while it is being read, the folder read again meanwhile: the read, made for the
+        // listing before, is followed by one of the sidecar as it is now, which narrows it.
+        @Test func aSidecarRewrittenWhileItIsReadIsReadAgain() async throws {
+            let window = try await open()
+            let tab = window.tab
+            @MainActor final class Gate { var held = true }
+            let gate = Gate()
+            tab.content.sidecarsReadWaits = {
+                while gate.held { try? await Task.sleep(for: .milliseconds(5)) }
+            }
+            // Into Preview Grid: the shared IMG_0003.xmp of the listing as it is is read, and held.
+            await fold(window)
+            let sidecar = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("IMG_0003.xmp")
+            let text = Data(
+                """
+                <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about="" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+                 photoshop:SidecarForExtension="ARW"/></rdf:RDF></x:xmpmeta>
+                """.utf8)
+            try text.write(to: sidecar)
+            tab.services.directoryService.cache.clear()
+            window.harness.windows.folderChanged(
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [sidecar.path]))
+            #expect(
+                await waitUntil {
+                    tab.content.listedWhole.first { $0.name == "IMG_0003.xmp" }?.sizeBytes == Int64(text.count)
+                })
+            tab.content.sidecarsReadWaits = nil
+            gate.held = false
+            let jpeg = DiskPath(tab.folderPath).appending("IMG_0003.JPG")
+            let raw = DiskPath(tab.folderPath).appending("IMG_0003.ARW")
+            #expect(await waitUntil { tab.content.sidecarMark(for: jpeg) == nil })
+            #expect(tab.content.sidecarMark(for: raw) == "XMP")
+            await window.close()
+        }
+
         // What a shared sidecar said it is for, read once, narrows it at once wherever the pairing is made again: in
         // search results, folded, and in the folder once they end, with no reading of it in between.
         @Test func aNarrowedSidecarStaysNarrowedThroughASearch() async throws {

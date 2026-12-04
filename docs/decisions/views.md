@@ -401,6 +401,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - The stars at the picture's bottom left in the format badge's dark box, "★4" under 100 points wide, a white ✕ on red for Rejected (look A of the ratings mock); where a picture is too small for every badge the stars stay and the format's and the sidecars' badges give way (2026-12-04).
   - The Info panel's Dimensions stay as the file stores them, as Finder's; the turn a sidecar gives a RAW is a row of Rating & Keywords (2026-12-04).
   - Search results show the stars of a picture's own XMP; their sidecars come with search results' sidecars (item 10).
+  - **What the stars and the sidecars cost is taken where a folder has sidecars, and nothing where it has none** (the owner, 2026-12-04: "accept it as long as there is no penalty for folders without xmp files"): 3 to 9% more of the main thread in a folder of 5,000 RAWs with their XMPs, and a folder without any measured as before (`docs/records/photo-culling-speed.md`). A picture with no sidecar is looked for none on disk: the folder's listing says which have one, for the facts and for the Icons view's pictures of RAWs alike (`ListedXMPSidecars`).
 
 ## The viewer
 

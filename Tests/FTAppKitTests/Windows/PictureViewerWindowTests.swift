@@ -51,7 +51,10 @@ extension ExplorerWindowlessTests {
                         windowNumber: window.windowNumber, context: nil, characters: characters,
                         charactersIgnoringModifiers: ignoring, isARepeat: false, keyCode: keyCode))
             }
-            window.sendEvent(try event(.keyDown))
+            // As NSApplication gives a key: offered to the window's views as a key equivalent first (the viewer takes
+            // Next File's there), then sent to the window if none took it.
+            let down = try event(.keyDown)
+            if !window.performKeyEquivalent(with: down) { window.sendEvent(down) }
             tab.viewerKeyUp(try event(.keyUp))
         }
 

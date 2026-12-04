@@ -109,6 +109,8 @@ public enum XMPLookup {
     public static func turn(ofPicture path: String) -> UInt8? {
         let name = NodePath.basename(path)
         guard PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(name).dropFirst())) else { return nil }
+        // A picture of a folder on screen whose listing gives it no XMP sidecar isn't looked beside on disk.
+        guard ListedXMPSidecars.hasSidecar(path) != false else { return nil }
         let packets = sidecars(ofPicture: path).compactMap { sidecar in
             cachedSidecar(sidecar).map { XMPPacket(origin: .sidecar(NodePath.basename(sidecar)), fields: $0) }
         }

@@ -26,6 +26,24 @@ Its eleven texts (one to five stars, "★1" to "★5", ✕) are now measured onc
 - What is left, 3 to 9%, is within what the script says a Mac's numbers move by between runs (10 to 20%); where it is real it is the facts of each picture stamped with its sidecars and the stars drawn on the pictures that have them.
 - The XMP of a picture is read with its header, off the main thread: reading a real ARW's header took 2.08 ms with or without it, a JPEG's 0.1 ms.
 
+## The folder without sidecars, after it all (main from before the plan against main after)
+
+`main` at a5ae3425 (the plan written, nothing of it built) three runs, then `main` at 4e2f3d21 two, Previews 64 pt in Rows and Icons 32 pt, the folder of 5,000 ARWs with no sidecar.
+
+| Folder without sidecars | Before (3 runs) | After, each run |
+|---|---|---|
+| Previews: launch, busy | 778–853 ms | 869, 769 ms |
+| Previews: first entry, busy | 205–212 ms | 230, 213 ms |
+| Previews: flick down, median frame | 24.3–31.2 ms | 23.9, 23.6 ms |
+| Previews: going back in, busy | 101–129 ms | 101, 90 ms |
+| Previews: filter key, busy, average | 96–102 ms | 105, 103 ms |
+| Icons: first entry, busy | 181–187 ms | 184, 186 ms |
+| Icons: flick down, median frame | 19.3–24.4 ms | 19.0, 18.6 ms |
+| Icons: filter cleared, busy | 83–101 ms | 111, 110 ms |
+
+- Every step is within what one build's own runs differ by (the launch's biggest block went from 211 to 370 ms between two runs of the same build), but for the Icons view's filter cleared, about 10 ms more in both runs.
+- Looking for it found the Icons view's pictures of RAWs looking for four sidecar names on disk beside each RAW, twice a picture, off the main thread: nothing to the main thread here, a trip each on a network share. The folder's listing now says which pictures have an XMP sidecar, and the others aren't looked beside (`ListedXMPSidecars`), so a folder without sidecars asks the disk for nothing more than before the plan.
+
 ## Not measured
 
 - A folder on a network share, and a sidecar rewritten by Lightroom while the folder shows (the redraw of one picture is covered by `RatingFilterTests`, not timed).
