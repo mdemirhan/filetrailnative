@@ -830,6 +830,13 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { window.exists("Trip_0003.ARW") && window.exists("Trip_0003.xmp") })
             #expect(!window.exists("IMG_0003.xmp"))
             #expect(await waitUntil { !tab.isWriteLocked })
+            // The pane lists the new names, and the sidecar as theirs, before a request is made of them: a Rename sheet
+            // takes its items from what the list shows, which a request made here by hand would otherwise run ahead of.
+            #expect(
+                await waitUntil {
+                    tab.content.sidecarFiles(for: DiskPath(path(window, "Trip_0003.ARW"))).map(\.name)
+                        == ["Trip_0003.xmp"]
+                })
             let apart = BatchRenameRequest(items: [
                 .init(sourcePath: path(window, "Trip_0003.ARW"), destinationName: "A.ARW", isFolder: false),
                 .init(sourcePath: path(window, "Trip_0003.JPG"), destinationName: "B.JPG", isFolder: false),
