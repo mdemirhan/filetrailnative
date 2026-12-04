@@ -96,7 +96,8 @@ public final class PreviewFactsDiskStore: Sendable {
     }
 
     /// 2: the rating and the sidecar's turn, and the sidecars' stamp; a folder kept by 1 is read again once.
-    static let formatVersion = 2
+    /// 3: a camera's own rating of 0 no longer unrates a picture (`XMPSummary`): the ratings kept by 2 are read again.
+    static let formatVersion = 3
     /// How long writes wait after the last fact came, so a folder's facts go in together, and how long at most while
     /// they keep coming.
     let writeAfter: TimeInterval

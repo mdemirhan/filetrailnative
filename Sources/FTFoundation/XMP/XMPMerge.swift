@@ -128,10 +128,28 @@ public struct XMPSummary: Equatable, Sendable {
             return first.1
         }
         func nonEmpty<Item>(_ list: [Item]) -> [Item]? { list.isEmpty ? nil : list }
-        // An unrating is said as a rating is, and wins as one: the picture then has none.
-        rating =
-            pick(.rating) { fields in fields.rating.map(Optional.some) ?? (fields.saysUnrated ? .some(nil) : nil) }
-            ?? nil
+        // An unrating is said as a rating is, and wins as one: the picture then has none. Not the 0 a camera writes into
+        // a picture of its own, with no date of an app's since, which says only that nothing rated it yet.
+        let unrates = Set(
+            packets.indices.filter { index in
+                let packet = packets[index]
+                guard packet.fields.saysUnrated else { return false }
+                if case .file = packet.origin { return packet.fields.metadataDate != nil }
+                return true
+            })
+        var ratings = packets.enumerated().compactMap { index, packet -> (XMPOrigin, XMPRating?)? in
+            if let rating = packet.fields.rating { return (packet.origin, rating) }
+            return unrates.contains(index) ? (packet.origin, nil) : nil
+        }
+        if let first = ratings.first {
+            origins[.rating] = first.0
+            ratings.removeFirst()
+            for (origin, other) in ratings where other != first.1 {
+                disagreements.insert(.rating)
+                if !dissenters.contains(origin) { dissenters.append(origin) }
+            }
+            rating = first.1
+        }
         labels = pick(.label) { nonEmpty($0.labels) } ?? []
         // Only a sidecar turns a picture, and only a RAW: a JPEG's or a HEIC's own orientation is applied as ever, and
         // so is a RAW's own where its XMP is newer than the sidecar's (a DNG turned since, in itself).

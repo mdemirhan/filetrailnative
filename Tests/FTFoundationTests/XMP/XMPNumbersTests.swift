@@ -45,6 +45,32 @@ struct XMPNumbersTests {
         #expect(XMPSummary(packets: silent, pictureName: "IMG.ARW", isRaw: true).rating == .stars(3))
     }
 
+    // The 0 a camera writes into its own pictures, with no date of an app's edit, rates nothing: a RawTherapee rank or
+    // a sidecar's stars below it are the picture's. The picture's own 0 written by an app since, dated, unrates it.
+    @Test func aCamerasZeroIsNoUnrating() throws {
+        let camera = XMPFields([XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "0")])
+        let rank = try #require(OtherSidecars.fields(name: "IMG.pp3", text: "[General]\nRank=3\n"))
+        let raw = [
+            XMPPacket(origin: .file, fields: camera), XMPPacket(origin: .sidecar("IMG.pp3"), fields: rank),
+        ]
+        #expect(XMPSummary(packets: raw, pictureName: "IMG.ARW", isRaw: true).rating == .stars(3))
+        // A camera's JPEG, its own packet first, and a sidecar's stars with no date either.
+        let stars = XMPFields([XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "4")])
+        let jpeg = [XMPPacket(origin: .file, fields: camera), XMPPacket(origin: .sidecar("IMG.xmp"), fields: stars)]
+        #expect(XMPSummary(packets: jpeg, pictureName: "IMG.JPG", isRaw: false).rating == .stars(4))
+        // Unrated by an app since, in the picture itself: dated, it wins over the older sidecar's stars.
+        let edited = XMPFields([
+            XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "0"),
+            XMPProperty(namespace: XMPNamespace.xmp, name: "MetadataDate", value: "2026-11-02T10:11:12Z"),
+        ])
+        let older = XMPFields([
+            XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "4"),
+            XMPProperty(namespace: XMPNamespace.xmp, name: "MetadataDate", value: "2025-01-01T10:00:00Z"),
+        ])
+        let unrated = [XMPPacket(origin: .file, fields: edited), XMPPacket(origin: .sidecar("IMG.xmp"), fields: older)]
+        #expect(XMPSummary(packets: unrated, pictureName: "IMG.JPG", isRaw: false).rating == nil)
+    }
+
     // A time zone offset no place has is no date, not one in this Mac's zone.
     @Test func anOffsetPastEighteenHoursIsNoDate() {
         #expect(XMPDate.parse("2026-11-02T10:11:12+25:00") == nil)
