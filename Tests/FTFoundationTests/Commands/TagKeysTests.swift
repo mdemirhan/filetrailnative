@@ -328,10 +328,12 @@ struct TagKeysTests {
         // The defaults have keys, so the list has them from the start.
         #expect(
             HelpContent.listShortcuts().contains { $0.shortcut == "Option+1" && $0.description.contains("tag key") })
-        let rows = HelpContent.topic(.files).sections.flatMap(\.rows)
-        #expect(
-            rows.contains { $0.label == "Tag keys" && $0.description.contains("Settings → Shortcuts → Tags has five") })
-        #expect(rows.contains { $0.label == "Tag keys" && $0.description.contains("on the same row after Viewer") })
+        // Photos' row names the five keys, where they change, and the viewer's own key each can have.
+        let rows = HelpContent.topic(.photos).sections.flatMap(\.rows)
+        let row = rows.first { $0.label == "Tag keys" }
+        #expect(row?.description.hasPrefix("{tagKey1} to {tagKey5} put a tag on") == true)
+        #expect(row?.description.contains("Settings → Shortcuts → Tags changes them") == true)
+        #expect(row?.description.contains("a key for the viewer alone") == true)
     }
 }
 

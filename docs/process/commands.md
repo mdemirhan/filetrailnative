@@ -55,14 +55,14 @@ These cases need a line in `CommandPalette` (`Sources/FTFoundation/Commands/Comm
 
 ## Help
 
-- Every table row has a line in `HelpContent.shortcutItems` (`Sources/FTFoundation/Help/HelpTopics.swift`), which the Keyboard Shortcuts page lists.
+- Every table row has a line in `HelpContent.shortcutItems` (`Sources/FTFoundation/Help/HelpTopics.swift`), which the Quick Reference's Keyboard shortcuts page lists, under the topic its `group` names (the guide's ten areas: Getting around, Finding files, Copying and moving, Tabs, Views, Photos, Reading files, Renaming, Sizes).
   `HelpContentTests` fails without it.
 - The command palette shows that line under its list while the command is selected, alone, without the key beside it.
   So it says what the command does and to what, more than its name: "Copy the selected items, to paste into another folder", not "Copy".
   It is a phrase with no period, 80 characters at most.
   `CommandPaletteTests` checks all three.
   A menu item with no table row has its line in `CommandPalette.menuItems`.
-- A command that needs more than its line gets a row in the topic it belongs to, saying what it does and where it is.
+- A command that needs more than its line gets a row in the topic it belongs to: one short sentence of what it does and where it is, with `{command}` for its keys, as the topic's other rows are; the guide on the web says the rest, and the row's section links to it (`guide:`).
 - `Tests/Golden/help-content.json` records the shortcut list and what Help's search finds: a new or changed line goes in each base's list, and in the searches whose words it now holds or no longer does.
 
 ## Goldens

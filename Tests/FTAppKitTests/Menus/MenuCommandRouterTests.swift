@@ -334,7 +334,7 @@ import Testing
 
         choose(item(help, "File Trail Help"), router)
         router.focusedWindow = { nil }
-        choose(item(help, "Keyboard Shortcuts"), router)
+        choose(item(help, "Quick Reference"), router)
 
         #expect(online == 1)
         #expect(topics == [.shortcuts])

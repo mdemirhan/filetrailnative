@@ -2,7 +2,7 @@ import AppKit
 import FTFoundation
 
 /// The Help window (900 by 680, at least 560 by 420): Help's topics beside the files instead of in their place. It follows
-/// the app's theme and accent, and shows each command with the keys it has now. Help ▸ Keyboard Shortcuts opens it;
+/// the app's theme and accent, and shows each command with the keys it has now. Help ▸ Quick Reference opens it;
 /// File Trail Help opens the guide on the web (`HelpSite`), so this window is titled apart from it.
 @MainActor
 public final class HelpWindowController: PageWindowController {

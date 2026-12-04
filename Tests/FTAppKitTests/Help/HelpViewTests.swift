@@ -82,11 +82,12 @@ import Testing
         let view = make()
         #expect(
             view.topicTitles == [
-                "Getting around", "Working with files", "Searching", "Views and panels", "Keyboard shortcuts",
+                "Getting around", "Finding files", "Copying and moving", "Tabs and panes", "Views", "Photos",
+                "Reading files", "Rename and convert", "Sizes and info", "Keyboard shortcuts",
             ])
         #expect(view.currentTopic == .navigation)
         #expect(titles(view) == ["Getting around"])
-        #expect(views("help.topic", in: view).count == 5)
+        #expect(views("help.topic", in: view).count == 10)
         #expect(views("help.search", in: view).count == 1)
     }
 
@@ -95,7 +96,7 @@ import Testing
         view.clickTopic(.search)
         view.layoutSubtreeIfNeeded()
 
-        #expect(titles(view) == ["Searching"])
+        #expect(titles(view) == ["Finding files"])
         #expect(headings(view).contains("Glob patterns"))
         // Patterns are shown as code, with what they match beside them.
         let labels = views("help.row.label", in: view).compactMap { $0 as? ThemedText }
@@ -127,7 +128,12 @@ import Testing
 
     @Test func listsEveryShortcutOnTheKeyboardShortcutsPageGroupedByTopic() {
         let view = make(topic: .shortcuts)
-        #expect(headings(view) == ["Getting around", "Working with files", "Searching", "Views and panels"])
+        // In the topics' order, down the first column and on down the second.
+        #expect(
+            view.page?.sections.map(\.heading.stringValue) == [
+                "Getting around", "Finding files", "Copying and moving", "Tabs and panes", "Views", "Photos",
+                "Reading files", "Rename and convert", "Sizes and info",
+            ])
         let shown = shortcutTexts(view)
         for item in HelpContent.listShortcuts() { #expect(shown.contains(item.description), "\(item.description)") }
         // Nothing leads to Settings unless the window offers it.
@@ -154,7 +160,7 @@ import Testing
         #expect(customized == 1)
 
         // A sentence that named the key names the menu item instead.
-        view.clickTopic(.navigation)
+        view.clickTopic(.tabs)
         view.layoutSubtreeIfNeeded()
         #expect(
             texts("help.row.description", in: view).contains {
@@ -181,12 +187,12 @@ import Testing
         type("trash", in: view)
 
         #expect(titles(view) == ["Results for “trash”"])
-        // A row and a shortcut from Working with files, nothing from other topics.
-        #expect(headings(view).contains("Working with files"))
+        // Rows and shortcuts from Copying and moving, and none from topics that don't speak of the Trash.
+        #expect(headings(view).contains("Copying and moving"))
         let hits = texts("help.row.label", in: view) + shortcutTexts(view)
         #expect(hits.filter { $0 == "Move to Trash" }.count == 1)
         #expect(hits.contains("Move the selected items to the Trash"))
-        #expect(!headings(view).contains("Views and panels"))
+        #expect(!headings(view).contains("Views"))
         // While searching, no topic is marked as the current page.
         #expect(view.currentTopic == nil)
         #expect(view.isSearching)
@@ -216,7 +222,7 @@ import Testing
         view.layoutSubtreeIfNeeded()
 
         #expect(view.query.isEmpty)
-        #expect(titles(view) == ["Views and panels"])
+        #expect(titles(view) == ["Views"])
         #expect(view.currentTopic == .views)
     }
 
@@ -225,7 +231,7 @@ import Testing
         var told: [HelpTopicID] = []
         view.onTopicChange = { told.append($0) }
         view.announceTopic()
-        #expect(titles(view) == ["Searching"])
+        #expect(titles(view) == ["Finding files"])
         #expect(told.last == .search)
 
         view.clickTopic(.files)
@@ -250,10 +256,10 @@ import Testing
     @Test func laysTheSidebarOutByLayoutMode() {
         let wide = make(layout: .wide)
         #expect(wide.sidebar.frame.width == 208)
-        #expect(wide.topicButtons.map(\.frame.height) == Array(repeating: 28, count: 5))
+        #expect(wide.topicButtons.map(\.frame.height) == Array(repeating: 28, count: 10))
         // 12 in, a field of 24, 10, then topics of 28 with 1 between.
         #expect(wide.searchField.frame == NSRect(x: 10, y: 12, width: 187, height: 24))
-        #expect(wide.topicButtons.map(\.frame.minY) == [46, 75, 104, 133, 162])
+        #expect(wide.topicButtons.map(\.frame.minY) == [46, 75, 104, 133, 162, 191, 220, 249, 278, 307])
 
         let narrow = make(layout: .narrow)
         #expect(narrow.sidebar.frame.width == 188)

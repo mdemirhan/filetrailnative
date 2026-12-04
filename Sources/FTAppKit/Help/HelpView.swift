@@ -11,8 +11,9 @@ public final class HelpView: ThemedView {
     public var onTopicChange: ((HelpTopicID) -> Void)?
     /// Opens Settings → Shortcuts. The "Customize…" button is shown only when this is set.
     public var onCustomizeShortcuts: (() -> Void)? { didSet { rebuildPage() } }
-    /// Opens a topic's page of the guide on the web; without it, the topics have no Open in the Guide.
-    public var onOpenGuide: ((HelpTopicID) -> Void)? { didSet { rebuildPage() } }
+    /// Opens a place in the guide on the web: a topic's page, or a section's place in it. Without it, the topics have no
+    /// Open in the Guide and the sections no link.
+    public var onOpenGuide: ((URL) -> Void)? { didSet { rebuildPage() } }
     /// The keys the commands have now.
     public var shortcuts: ShortcutDisplay { didSet { rebuildPage() } }
     /// The single-panel layout: set, or from the width of the view while `automaticLayout`.

@@ -10,11 +10,27 @@ public enum HelpSite {
     /// lists the same pages, so the site's build fails if one of them goes, and a test checks that the two agree.
     public static let topicPages: [HelpTopicID: String] = [
         .navigation: "getting-started.html",
+        .search: "finding-files.html",
         .files: "copy-and-move.html",
-        .search: "finding-files.html#search",
+        .tabs: "tabs.html",
         .views: "views.html",
+        .photos: "photos.html",
+        .reading: "reading.html",
+        .renaming: "renaming.html",
+        .sizes: "sizes.html",
         .shortcuts: "keys.html",
     ]
+
+    /// The guide's places each section of Help links to, in the topics' order, each once.
+    public static var sectionPages: [String] {
+        var seen = Set<String>()
+        return HelpContent.topics.flatMap(\.sections).compactMap(\.guide).filter { seen.insert($0).inserted }
+    }
+
+    /// The guide's page and section for a section of Help.
+    public static func url(forSection guide: String) -> URL {
+        URL(string: address + guide)!
+    }
 
     /// The guide's page for a topic.
     public static func url(for topic: HelpTopicID) -> URL {
@@ -22,6 +38,8 @@ public enum HelpSite {
     }
 
     public static let openTopicTitle = "Open in the Guide"
+    /// A section's link to its place in the guide.
+    public static let sectionLinkTitle = "Guide ↗"
 }
 
 /// The window File Trail shows once, at its first launch: a few things to try, and the way to the guide.

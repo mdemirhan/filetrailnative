@@ -365,7 +365,7 @@ enum ApplicationMenuBuilder {
 
         let helpMenu = context.addSubmenu(to: main, title: "Help") { menu in
             menu.addItem(context.command(.openHelp, "\(applicationMenuName) Help"))
-            menu.addItem(context.command(.openKeyboardShortcuts, "Keyboard Shortcuts"))
+            menu.addItem(context.command(.openKeyboardShortcuts, "Quick Reference"))
         }
 
         return BuiltApplicationMenu(

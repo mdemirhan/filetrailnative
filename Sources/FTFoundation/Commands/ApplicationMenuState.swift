@@ -165,7 +165,7 @@ public struct ApplicationMenuItemState: Equatable, Sendable {
 public enum ApplicationMenu {
     /// The commands that still do something while a window other than an explorer window (Settings) has the keyboard:
     /// the edit commands act on its text field, ⌘W closes it, New Window opens one beside the explorer window in
-    /// front, and Help and Keyboard Shortcuts open Help, as from anywhere.
+    /// front, and File Trail Help and Quick Reference open the guide and the Help window, as from anywhere.
     public static let commandsForAnyWindow: Set<AppCommand> = [
         .undo, .redo, .editCut, .editCopy, .editPaste, .editSelectAll, .closePane, .closeTab,
         .newWindow, .openHelp, .openKeyboardShortcuts,

@@ -403,7 +403,9 @@ for (const [pageName, links] of linksByPage) {
 }
 
 // The pages the app links to (site/app-links.json, as HelpSite.topicPages has them) are all here.
-const appLinks = JSON.parse(readFileSync(join(siteDir, "app-links.json"), "utf8")).topics as Record<string, string>;
+const appLinksFile = JSON.parse(readFileSync(join(siteDir, "app-links.json"), "utf8"));
+const appLinks: Record<string, string> = { ...appLinksFile.topics };
+for (const link of appLinksFile.sections ?? []) appLinks[`section ${link}`] = link;
 for (const [topic, link] of Object.entries(appLinks)) {
   const [target, anchor] = link.split("#");
   if (!idsByPage.has(target)) problems.push(`app-links.json: the app's ${topic} topic links to ${link}, which is no page`);

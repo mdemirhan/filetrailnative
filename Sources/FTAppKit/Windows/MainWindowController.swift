@@ -398,7 +398,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var tagKeyWriting: Task<Void, Never>?
     /// The folder view's popover while it is open (`showFolderViewPopover`).
     var folderViewPopover: FolderViewPopover?
-    /// Opens the Help window on a topic (Keyboard Shortcuts): the app's, unless a test puts its own.
+    /// Opens the Help window on a topic (Quick Reference): the app's, unless a test puts its own.
     var openHelp: ((HelpTopicID?) -> Void)?
     /// Opens the guide on the web (File Trail Help, the toolbar's Help): the app's, unless a test puts its own.
     var openOnlineHelp: (() -> Void)?

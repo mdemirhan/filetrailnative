@@ -6,9 +6,14 @@ enum HelpTopicIcon {
     static func symbolName(for id: HelpTopicID) -> String {
         switch id {
         case .navigation: "location.north.circle"
-        case .files: "document"
         case .search: CommandIcon.search.symbolName
-        case .views: CommandIcon.folderTree.symbolName
+        case .files: "doc.on.doc"
+        case .tabs: "rectangle.split.2x1"
+        case .views: "square.grid.2x2"
+        case .photos: "photo"
+        case .reading: "doc.text"
+        case .renaming: "pencil"
+        case .sizes: "info.circle"
         case .shortcuts: "keyboard"
         }
     }

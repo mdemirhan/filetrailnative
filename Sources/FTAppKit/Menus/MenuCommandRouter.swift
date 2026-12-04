@@ -33,7 +33,7 @@ final class MenuCommandRouter: NSObject, NSMenuItemValidation {
     /// About and Settings are windows of their own; the host opens them when it provides these.
     var onOpenAbout: (() -> Void)?
     var onOpenSettings: (() -> Void)?
-    /// Help's window, on a topic, opened from whichever window has the focus (Keyboard Shortcuts).
+    /// Help's window, on a topic, opened from whichever window has the focus (Quick Reference).
     var onOpenHelp: ((HelpTopicID?) -> Void)?
     /// File Trail Help: the guide on the web, in the browser.
     var onOpenOnlineHelp: (() -> Void)?

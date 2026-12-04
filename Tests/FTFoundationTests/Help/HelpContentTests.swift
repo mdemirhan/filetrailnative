@@ -14,7 +14,10 @@ struct HelpContentTests {
     }
 
     @Test func givesEveryTopicATitleAnIntroductionAndUniquelyNamedSectionsAndRows() {
-        #expect(HelpContent.topics.map(\.id) == [.navigation, .files, .search, .views, .shortcuts])
+        #expect(
+            HelpContent.topics.map(\.id) == [
+                .navigation, .search, .files, .tabs, .views, .photos, .reading, .renaming, .sizes, .shortcuts,
+            ])
         for topic in HelpContent.topics {
             #expect(!topic.title.isEmpty)
             #expect(!topic.intro.isEmpty)
@@ -29,11 +32,16 @@ struct HelpContentTests {
                 }
             }
         }
-        // Getting around, Working with files, Searching, Views and panels, Keyboard shortcuts.
+        // The guide's ten guides, in its order, the shortcut list in place of Keys and settings.
         #expect(
             HelpContent.topics.map(\.title) == [
-                "Getting around", "Working with files", "Searching", "Views and panels", "Keyboard shortcuts",
+                "Getting around", "Finding files", "Copying and moving", "Tabs and panes", "Views", "Photos",
+                "Reading files", "Rename and convert", "Sizes and info", "Keyboard shortcuts",
             ])
+        // Every section but the shortcut list's has its place in the guide.
+        for topic in HelpContent.topics where topic.id != .shortcuts {
+            for section in topic.sections { #expect(section.guide != nil, "\(topic.title): \(section.title)") }
+        }
     }
 
     @Test func listsShortcutsForEachTopicWithoutRepeatingOneWithinATopic() {
@@ -51,7 +59,7 @@ struct HelpContentTests {
         #expect(
             shown.first { $0.description.hasPrefix("Rename") }
                 == HelpShownShortcut(
-                    group: .files, shortcut: "Return",
+                    group: .renaming, shortcut: "Return",
                     description: "Rename the selected item, or several at once in the Rename sheet (F2 also works)"))
     }
 
@@ -123,8 +131,8 @@ struct HelpContentTests {
     @Test func searchesRowsAndShortcutsByTheirWordsAndByTheShortcutAsWritten() {
         #expect(HelpContent.search("   ").isEmpty)
         let trash = HelpContent.search("TRASH")
-        // Searching's row on results after changes says what moving to the Trash does to them.
-        #expect(trash.map(\.topic.id) == [.files, .search])
+        // Copying and moving's rows and shortcuts, Photos' rejects and the viewer's commands in Reading files.
+        #expect(trash.map(\.topic.id) == [.files, .photos, .reading])
         #expect(
             trash.first?.shortcuts.map(\.shortcut) == ["Cmd+Backspace", "Cmd+Option+Backspace", "Cmd+Shift+Backspace"])
         #expect(
@@ -139,8 +147,8 @@ struct HelpContentTests {
         #expect(HelpContent.search("nothing matches this").isEmpty)
     }
 
-    // The app has no zoom of its own window or text: Help speaks of zoom only for a file a pane shows, a PDF or a
-    // document
+    // The app has no zoom of its own window or text: Help speaks of zoom only for a file a pane shows, a picture, a PDF
+    // or a document
     @Test func speaksOfZoomOnlyForAFileShown() {
         let texts =
             HelpContent.topics.flatMap { topic in
@@ -149,7 +157,7 @@ struct HelpContentTests {
         let zooms = texts.filter { $0.lowercased().contains("zoom") }
         #expect(!zooms.isEmpty)
         for text in zooms {
-            #expect(["file", "pdf", "document"].contains { text.lowercased().contains($0) }, "\(text)")
+            #expect(["file", "picture", "pdf", "document"].contains { text.lowercased().contains($0) }, "\(text)")
         }
     }
 

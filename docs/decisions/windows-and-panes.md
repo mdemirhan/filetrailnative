@@ -431,7 +431,9 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   The guide is built from `site/` with the README's screenshots, which `scripts/readme-screenshots.sh` takes from the real app ([site/README.md](../../site/README.md)), and published to the `gh-pages` branch by `scripts/help-site.sh publish`, by the owner or with the owner's yes.
   A page opened in the browser is the browser's connection, as About's GitHub button is, not one of the app's ("No network connections" in [privacy.md](../privacy.md)).
   The Help window stays for what a web page can't do: each command with the keys the person has given it, and the lines the command palette shows.
-  Help ▸ Keyboard Shortcuts and the search field's Help open it, titled File Trail Quick Reference so it is told apart from the guide.
+  Help ▸ Quick Reference (the owner, 2026-12-04; before, Keyboard Shortcuts) and the search field's Help open it, titled File Trail Quick Reference so it is told apart from the guide.
+  Its ten topics are the guide's ten guides, in their order, each a short line for each thing with the keys it has now, and each section has a "Guide ↗" link to its place in the guide (`HelpSection.guide`); the search syntax stays whole, as it is needed while typing a search, offline too (the owner, 2026-12-04).
+  Replaced five topics of long paragraphs, which the guide now says better, with pictures.
   Each of its topics has Open in the Guide, which opens the guide's page for it (`HelpSite.topicPages`); `site/app-links.json` lists the same pages, so the site's build fails when one is gone, and a test checks that the two agree.
   Replaced: File Trail Help opening the Help window.
 - **The first launch shows a Welcome window** (the owner, 2026-12-04).

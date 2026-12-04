@@ -91,7 +91,7 @@ import Testing
                 "Minimize", "Zoom", "-", "Show Previous Tab", "Show Next Tab", "Move Tab to New Window",
                 "Merge All Windows", "-", "Switch to Other Pane", "-", "Bring All to Front",
             ])
-        #expect(titles(submenu(main, "Help")) == ["File Trail Help", "Keyboard Shortcuts"])
+        #expect(titles(submenu(main, "Help")) == ["File Trail Help", "Quick Reference"])
         // The system's own menus are the ones AppKit adds the services, the windows and the search field to.
         #expect(built.windowsMenu === submenu(main, "Window"))
         #expect(built.helpMenu === submenu(main, "Help"))
@@ -374,7 +374,7 @@ import Testing
             ("Window", "Move Tab to New Window", nil, .moveTabToNewWindow),
             ("Window", "Merge All Windows", nil, .mergeAllWindows),
             ("Help", "File Trail Help", nil, .openHelp),
-            ("Help", "Keyboard Shortcuts", nil, .openKeyboardShortcuts),
+            ("Help", "Quick Reference", nil, .openKeyboardShortcuts),
         ]
         for (menu, title, key, command) in expected {
             let found = item(submenu(built.menu, menu), title)

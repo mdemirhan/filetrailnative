@@ -186,10 +186,51 @@ final class HelpNoteView: ThemedView {
     }
 }
 
+/// A section's link to its place in the guide on the web: small text in the accent color, opening the browser.
+@MainActor
+final class HelpGuideLink: NSButton, ThemeApplying {
+    private var theme: Theme
+    private var linkTarget: ClosureTarget?
+
+    init(theme: Theme, open: @escaping () -> Void) {
+        self.theme = theme
+        super.init(frame: .zero)
+        isBordered = false
+        bezelStyle = .inline
+        setButtonType(.momentaryChange)
+        focusRingType = .default
+        let target = ClosureTarget(open)
+        linkTarget = target
+        self.target = target
+        action = ClosureTarget.selector
+        setAccessibilityIdentifier("help.sectionGuide")
+        setAccessibilityLabel("More in the guide")
+        applyTheme(theme)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func applyTheme(_ theme: Theme) {
+        self.theme = theme
+        attributedTitle = NSAttributedString(
+            string: HelpSite.sectionLinkTitle,
+            attributes: [
+                .font: ThemeFonts.sans(DesignTokens.typeScale.callout),
+                .foregroundColor: ChromeColors.color(theme.accent.solid),
+            ])
+    }
+
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+
+    var preferredWidth: CGFloat { ceil(attributedTitle.size().width) + 4 }
+}
+
 /// A section's heading and its rows or shortcuts, laid out down the column.
 @MainActor
 final class HelpSectionView: NSView {
     let heading: ThemedText
+    /// Its place in the guide, at the heading's right; none on the shortcut list and the search results.
+    private(set) var guideLink: HelpGuideLink?
     var rows: [HelpRowView] = []
     var shortcutRows: [HelpShortcutRowView] = []
     var note: HelpNoteView?
@@ -210,6 +251,11 @@ final class HelpSectionView: NSView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    func set(guideLink link: HelpGuideLink) {
+        guideLink = link
+        addSubview(link)
+    }
+
     func add(rows newRows: [HelpRowView]) {
         rows += newRows
         newRows.forEach(addSubview)
@@ -229,8 +275,17 @@ final class HelpSectionView: NSView {
     @discardableResult
     func arrange(width: CGFloat, compact: Bool) -> CGFloat {
         var y: CGFloat = 0
-        let headingHeight = heading.height(forWidth: width)
-        heading.frame = NSRect(x: 0, y: y, width: width, height: headingHeight)
+        // The link takes the heading line's right end; the heading wraps before it.
+        let linkWidth = guideLink.map { $0.preferredWidth + 12 } ?? 0
+        let headingHeight = heading.height(forWidth: width - linkWidth)
+        heading.frame = NSRect(x: 0, y: y, width: width - linkWidth, height: headingHeight)
+        if let guideLink {
+            let lineHeight = ThemeFonts.normalLineHeight(ThemeFonts.sans(DesignTokens.typeScale.body)) * 1.5
+            let height = ceil(guideLink.attributedTitle.size().height) + 2
+            guideLink.frame = NSRect(
+                x: width - guideLink.preferredWidth, y: floor((min(lineHeight, headingHeight) - height) / 2),
+                width: guideLink.preferredWidth, height: height)
+        }
         y += headingHeight + 4
         for row in rows {
             let height = row.height(forWidth: width, compact: compact)
@@ -276,7 +331,7 @@ final class HelpPageView: NSView, ThemeApplying {
 
     init(
         kind: HelpPageKind, display: ShortcutDisplay, theme: Theme, onCustomize: (() -> Void)?,
-        onOpenGuide: ((HelpTopicID) -> Void)? = nil
+        onOpenGuide: ((URL) -> Void)? = nil
     ) {
         self.theme = theme
         let titleText: String
@@ -290,13 +345,14 @@ final class HelpPageView: NSView, ThemeApplying {
         addSubview(title)
         switch kind {
         case .topic(.shortcuts): buildShortcuts(display: display, theme: theme, onCustomize: onCustomize)
-        case .topic(let id): buildTopic(HelpContent.topic(id), display: display, theme: theme)
+        case .topic(let id):
+            buildTopic(HelpContent.topic(id), display: display, theme: theme, onOpenGuide: onOpenGuide)
         case .results(let query): buildResults(query, display: display, theme: theme)
         }
         if case .topic(let id) = kind, let onOpenGuide {
             let button = SystemButton(title: HelpSite.openTopicTitle, theme: theme)
             button.setAccessibilityIdentifier("help.guide")
-            let target = ClosureTarget { onOpenGuide(id) }
+            let target = ClosureTarget { onOpenGuide(HelpSite.url(for: id)) }
             guideTarget = target
             button.target = target
             button.action = ClosureTarget.selector
@@ -330,10 +386,15 @@ final class HelpPageView: NSView, ThemeApplying {
         items.enumerated().map { HelpShortcutRowView(item: $0.element, isFirst: $0.offset == 0, theme: theme) }
     }
 
-    private func buildTopic(_ topic: HelpTopic, display: ShortcutDisplay, theme: Theme) {
+    private func buildTopic(
+        _ topic: HelpTopic, display: ShortcutDisplay, theme: Theme, onOpenGuide: ((URL) -> Void)?
+    ) {
         addIntro(topic.intro, display: display, filled: true)
         for section in topic.sections {
             let view = HelpSectionView(title: section.title)
+            if let guide = section.guide, let onOpenGuide {
+                view.set(guideLink: HelpGuideLink(theme: theme) { onOpenGuide(HelpSite.url(forSection: guide)) })
+            }
             view.add(rows: rows(section.rows, display: display, theme: theme))
             if let note = section.note { view.set(note: HelpNoteView(note: note, display: display, theme: theme)) }
             sections.append(view)

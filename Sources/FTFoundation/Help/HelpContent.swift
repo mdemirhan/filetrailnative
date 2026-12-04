@@ -1,20 +1,31 @@
 import Foundation
 import Synchronization
 
+/// Help's topics, one for each guide of the guide on the web, in its order; the shortcut list is the last.
 public enum HelpTopicID: String, CaseIterable, Sendable, Hashable {
     case navigation
-    case files
     case search
+    case files
+    case tabs
     case views
+    case photos
+    case reading
+    case renaming
+    case sizes
     case shortcuts
 }
 
 /// The topics a shortcut can belong to (everything except the shortcut list itself).
 public enum HelpShortcutGroup: String, CaseIterable, Sendable, Hashable {
     case navigation
-    case files
     case search
+    case files
+    case tabs
     case views
+    case photos
+    case reading
+    case renaming
+    case sizes
 
     public var topicID: HelpTopicID { HelpTopicID(rawValue: rawValue) ?? .navigation }
 }
@@ -34,12 +45,15 @@ public struct HelpRow: Equatable, Sendable {
 
 public struct HelpSection: Equatable, Sendable {
     public var title: String
+    /// Where the guide on the web says more: a page of it and its section ("finding-files.html#search").
+    public var guide: String?
     public var rows: [HelpRow]
     /// A short remark under the rows, for the mistake people make most.
     public var note: String?
 
-    public init(title: String, rows: [HelpRow], note: String? = nil) {
+    public init(title: String, guide: String? = nil, rows: [HelpRow], note: String? = nil) {
         self.title = title
+        self.guide = guide
         self.rows = rows
         self.note = note
     }
@@ -100,7 +114,7 @@ public struct HelpSearchResult: Equatable, Sendable {
 /// Help content is static data so wording can be tuned without touching the view. Text in `backticks` is shown as code,
 /// and `{newTab}` as the key that command has now.
 public enum HelpContent {
-    public static let shortcutGroups: [HelpShortcutGroup] = [.navigation, .files, .search, .views]
+    public static let shortcutGroups: [HelpShortcutGroup] = HelpShortcutGroup.allCases
 
     /// The topics' data is in `HelpTopics.swift`; the shortcuts topic is last and has no sections.
     public static func topic(_ id: HelpTopicID) -> HelpTopic {
