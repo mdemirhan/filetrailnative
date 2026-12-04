@@ -154,6 +154,9 @@ final class SurveyOverlay: NSView {
         name.stringValue = look.name
         details.stringValue = look.details ?? ""
         let onFoot = look.captionPlace == .over
+        // On the picture's foot the caption starts at the line's left, "★4" just before the name, as Previews has
+        // it; below the picture it is centred.
+        for label in [name, details] { label.alignment = onFoot ? .left : .center }
         let color: NSColor =
             onFoot || look.lightText ? NSColor.white.withAlphaComponent(0.96) : NSColor.labelColor
         name.textColor = color
