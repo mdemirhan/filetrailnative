@@ -7,7 +7,8 @@ import os
 /// The facts read of pictures and PDFs (their shape, exposure, pages), for the app: kept by path with the file's
 /// modification time and size as the folder read gave them, so a file changed since is read again. Fifty thousand at
 /// most, or a quarter more than the largest folder shown, up to 200,000; the least recently used let go first; what a file has none of is kept too, so it isn't read again. A file in
-/// iCloud only has none for now, and is read again by the next list of files to read that holds it.
+/// iCloud only has none for now, and a picture whose sidecar is has its own facts for now: either is read again by the
+/// next list of files to read that holds it.
 @MainActor
 final class PreviewFactsCache {
     static let shared = PreviewFactsCache()
@@ -59,8 +60,9 @@ final class PreviewFactsCache {
     enum Known {
         /// Read: its facts, nil when it has none.
         case read(PreviewFacts?)
-        /// In iCloud only when it was looked at: none for now, to be read again.
-        case inCloudOnly
+        /// In iCloud only when it was looked at, the file or a sidecar of it: the picture's own facts for now (nil for a
+        /// file in iCloud only), to be read again.
+        case inCloudOnly(PreviewFacts?)
         case unknown
     }
 
@@ -71,16 +73,17 @@ final class PreviewFactsCache {
         switch found.found {
         case .facts(let facts): return .read(facts)
         case .none: return .read(nil)
-        case .inCloudOnly: return .inCloudOnly
+        case .inCloudOnly: return .inCloudOnly(nil)
+        case .forNow(let facts): return .inCloudOnly(facts)
         }
     }
 
     /// The facts read of the file as it is now: nil while they aren't known, `.some(nil)` when it has none (a file in
-    /// iCloud only, for now).
+    /// iCloud only, for now), and a picture's own facts while a sidecar of it is in iCloud only.
     func facts(of key: DiskPath, _ stamp: Stamp) -> PreviewFacts?? {
         switch known(key, stamp) {
         case .read(let facts): .some(facts)
-        case .inCloudOnly: .some(nil)
+        case .inCloudOnly(let facts): .some(facts)
         case .unknown: nil
         }
     }
@@ -90,7 +93,7 @@ final class PreviewFactsCache {
     func lastFacts(of key: DiskPath) -> PreviewFacts?? {
         guard let found = kept.read(key) else { return nil }
         switch found.found {
-        case .facts(let facts): return .some(facts)
+        case .facts(let facts), .forNow(let facts): return .some(facts)
         case .none, .inCloudOnly: return .some(nil)
         }
     }

@@ -24,7 +24,8 @@ import os
         width: 6000, height: 4000, exposure: "1/250 s · f/8 · ISO 100", pages: nil, dateTakenMs: 1_600_000_000_000)
 
     // What a folder's files were found to have is read back as it was written, by a store made anew as a later launch
-    // makes it: facts, and none for a file that has none. A file in iCloud only isn't kept.
+    // makes it: facts, and none for a file that has none. A file in iCloud only isn't kept, nor facts for now, read
+    // while a sidecar was.
     @Test func aFoldersFactsAreReadBackInALaterLaunch() throws {
         let directory = try TemporaryDirectory()
         defer { directory.remove() }
@@ -33,12 +34,13 @@ import os
         first.record(folder: folder, name: "a.jpg", .init(stamp: stamp, found: .facts(facts)))
         first.record(folder: folder, name: "b.txt", .init(stamp: stamp, found: .none))
         first.record(folder: folder, name: "c.heic", .init(stamp: stamp, found: .inCloudOnly))
+        first.record(folder: folder, name: "d.arw", .init(stamp: stamp, found: .forNow(facts)))
         first.flush()
         let later = store(directory)
         let kept = later.load(folder: folder)
         #expect(kept["a.jpg"] == .init(stamp: stamp, found: .facts(facts)))
         #expect(kept["b.txt"] == .init(stamp: stamp, found: .none))
-        #expect(kept["c.heic"] == nil && kept.count == 2)
+        #expect(kept["c.heic"] == nil && kept["d.arw"] == nil && kept.count == 2)
         #expect(later.load(folder: "/Users/me/Pictures/Other").isEmpty)
         // A second write keeps what the first wrote and replaces a file's entry.
         let newer = PreviewFactsDiskStore.Stamp(modifiedMs: 1_800_000_000_000, sizeBytes: 10)

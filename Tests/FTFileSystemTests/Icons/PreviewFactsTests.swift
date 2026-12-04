@@ -143,6 +143,30 @@ import UniformTypeIdentifiers
         }
     }
 
+    // A sidecar in iCloud only isn't read, which would download it: the RAW's own shape and exposure are its facts for
+    // now, without the sidecar's stars and turn, and not final. Once the sidecar is on the Mac, the facts are whole.
+    @Test func aSidecarInICloudOnlyGivesFactsForNow() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let raw = root.appending("IMG_0141.ARW")
+        try jpeg(raw, width: 600, height: 400, properties: [kCGImagePropertyOrientation: 1])
+        let xmp = root.appending("IMG_0141.xmp")
+        try sidecar(xmp, #"xmp:Rating="4" tiff:Orientation="6""#)
+        let cloud = PreviewFacts.find(raw.path, sidecars: [xmp.path], inCloudOnly: { $0.hasSuffix(".xmp") })
+        guard case .forNow(let now) = cloud else {
+            Issue.record("\(cloud)")
+            return
+        }
+        #expect(now.width == 600 && now.height == 400 && now.rating == nil && now.sidecarTurn == nil)
+        #expect(cloud.facts == now)
+        let here = PreviewFacts.find(raw.path, sidecars: [xmp.path], inCloudOnly: { _ in false })
+        guard case .facts(let whole) = here else {
+            Issue.record("\(here)")
+            return
+        }
+        #expect(whole.rating == .stars(4) && whole.width == 400)
+    }
+
     // A JPEG's sidecar gives it its rating but never its turn: its own orientation is applied as ever.
     @Test func aJPEGsSidecarRatesItButDoesntTurnIt() throws {
         let root = try TemporaryDirectory()

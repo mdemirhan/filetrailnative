@@ -310,8 +310,13 @@ final class PreviewsViewController: IconViewController {
                     case .read(let facts):
                         aspect = facts?.aspect
                         if kind == .picture { takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp) }
-                    case .inCloudOnly:
-                        // In iCloud only, it has no shape to come for now: its row doesn't wait for it.
+                    case .inCloudOnly(let facts):
+                        // In iCloud only, it has no shape to come for now, or its own without a sidecar in iCloud
+                        // only: its row doesn't wait for it, and it is read again.
+                        aspect = facts?.aspect
+                        if kind == .picture, let facts {
+                            takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp)
+                        }
                         wanted.append((index, read))
                     case .unknown:
                         wanted.append((index, read))
@@ -1377,7 +1382,13 @@ final class PreviewsViewController: IconViewController {
                     case .read(let facts):
                         aspect = facts?.aspect ?? aspect
                         if isPicture(entry) { takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp) }
-                    case .inCloudOnly, .unknown:
+                    case .inCloudOnly(let facts):
+                        aspect = facts?.aspect ?? aspect
+                        if isPicture(entry), let facts {
+                            takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp)
+                        }
+                        wanted.append(read)
+                    case .unknown:
                         wanted.append(read)
                     }
                 }

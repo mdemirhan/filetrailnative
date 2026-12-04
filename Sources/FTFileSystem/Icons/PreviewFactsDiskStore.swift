@@ -183,9 +183,12 @@ public final class PreviewFactsDiskStore: Sendable {
     // MARK: Writing
 
     /// Keeps what was found of a file of `folder`, a moment later with the rest of what was found then. A file in
-    /// iCloud only is passed over.
+    /// iCloud only is passed over, and so are facts for now, read while a sidecar was.
     public func record(folder: String, name: String, _ kept: Kept) {
-        if case .inCloudOnly = kept.found { return }
+        switch kept.found {
+        case .inCloudOnly, .forNow: return
+        case .facts, .none: break
+        }
         let uptime = ProcessInfo.processInfo.systemUptime
         let start = state.withLock { state -> Bool in
             state.pending[folder, default: [:]][name] = kept

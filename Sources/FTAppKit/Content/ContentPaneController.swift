@@ -2536,11 +2536,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let key = DiskPath(entry.path)
         switch PreviewFactsCache.shared.known(key, factsStamp(of: entry, key: key)) {
         case .read(let facts): return facts?.dateTaken ?? created
-        case .inCloudOnly:
-            // Its creation date for now; read again once a new listing may have brought it down, as Previews reads it,
-            // but once a listing, so the rows drawn again as dates come don't ask for it over and over.
+        case .inCloudOnly(let facts):
+            // Its own date, or its creation date, for now; read again once a new listing may have brought it down, as
+            // Previews reads it, but once a listing, so the rows drawn again as dates come don't ask for it over and
+            // over.
             if datesTakenAskedThisListing.insert(key).inserted { askDateTaken(key, entry) }
-            return created
+            return facts?.dateTaken ?? created
         case .unknown:
             datesTakenAskedThisListing.insert(key)
             askDateTaken(key, entry)

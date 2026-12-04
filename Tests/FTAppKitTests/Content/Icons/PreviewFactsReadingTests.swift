@@ -174,6 +174,29 @@ import Testing
         #expect(cache.facts(of: key, PreviewFactsCache.Stamp(entry))??.width == 4)
     }
 
+    // A picture whose sidecar is in iCloud only has its own facts for now: its shape is known at once, but they are
+    // not kept as what it has, and the next list holds it again; once the sidecar is on the Mac, its stars come.
+    @Test func factsForNowAreShownAndReadAgainByTheNextList() async {
+        let reads = Reads()
+        reads.found = { _ in .forNow(PreviewFacts(width: 4, height: 3)) }
+        let cache = PreviewFactsCache()
+        let (reading, _) = reading(reads, cache: cache)
+        let entry = ContentModelTests.entry("raw.jpg")
+        let key = DiskPath(entry.path)
+        reading.read(wanted(["raw.jpg"]))
+        #expect(await waitUntil { !reading.isReading })
+        guard case .inCloudOnly(let now) = cache.known(key, PreviewFactsCache.Stamp(entry)) else {
+            Issue.record("not kept as in iCloud only")
+            return
+        }
+        #expect(now?.width == 4 && now?.rating == nil)
+        #expect(cache.facts(of: key, PreviewFactsCache.Stamp(entry))??.aspect == 4.0 / 3.0)
+        reads.found = { _ in .facts(PreviewFacts(width: 4, height: 3, rating: .stars(3))) }
+        reading.read(wanted(["raw.jpg"]))
+        #expect(await waitUntil { !reading.isReading })
+        #expect(cache.facts(of: key, PreviewFactsCache.Stamp(entry))??.rating == .stars(3))
+    }
+
     // A file asked for again with another stamp (changed in place, or still being copied in when it was first read) is
     // read again, added or among the files to read first; asked again as it was, it is passed over.
     @Test func aFileChangedSinceItWasReadIsReadAgain() async {

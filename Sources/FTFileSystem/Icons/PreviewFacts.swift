@@ -65,23 +65,42 @@ public struct PreviewFacts: Sendable, Hashable {
         case none
         /// Its data is in iCloud only, and reading it would download it: it is read again once it may have come.
         case inCloudOnly
+        /// The picture's own facts, read while a sidecar of it is in iCloud only, which reading would download: its
+        /// shape, exposure and date for now, without what that sidecar says (its stars, a RAW's turn). Not kept as
+        /// what the picture has: it is read again as a file in iCloud only is, and never kept on disk.
+        case forNow(PreviewFacts)
+
+        /// The facts it gives, final or for now.
+        public var facts: PreviewFacts? {
+            switch self {
+            case .facts(let facts), .forNow(let facts): facts
+            case .none, .inCloudOnly: nil
+            }
+        }
     }
 
     /// The facts of the file at `path`, whose sidecars are at `sidecars` (from the folder's names, `SidecarIndex`). A
     /// few hundred bytes of its header are read, for a large RAW too, and its sidecars, small files; nothing of a file
-    /// in iCloud only. A picture's own XMP comes from the header already open, at no measurable cost.
-    public static func find(_ path: String, sidecars: [String] = []) -> Found {
+    /// in iCloud only. A picture's own XMP comes from the header already open, at no measurable cost. A sidecar in
+    /// iCloud only (`inCloudOnly`, asked of the disk; a test's stands for one) isn't read either: the picture's facts
+    /// without it are facts for now (`Found.forNow`).
+    public static func find(
+        _ path: String, sidecars: [String] = [],
+        inCloudOnly: (String) -> Bool = { QuickLookThumbnailRenderer.isInCloudOnly($0) }
+    ) -> Found {
         guard let kind = kind(ofExtension: String(NodePath.extname(path).dropFirst())) else { return .none }
         var info = stat()
         guard stat(path, &info) == 0 else { return .none }
         guard info.st_flags & UInt32(SF_DATALESS) == 0 else { return .inCloudOnly }
         let url = DiskPath(path).url(isDirectory: false)
-        let facts: PreviewFacts?
         switch kind {
-        case .picture: facts = picture(url, name: NodePath.basename(path), sidecars: sidecars)
-        case .pdf: facts = pdf(url)
+        case .picture:
+            let here = sidecars.filter { !inCloudOnly($0) }
+            guard let facts = picture(url, name: NodePath.basename(path), sidecars: here) else { return .none }
+            return here.count == sidecars.count ? .facts(facts) : .forNow(facts)
+        case .pdf:
+            return pdf(url).map(Found.facts) ?? .none
         }
-        return facts.map(Found.facts) ?? .none
     }
 
     private static func picture(_ url: URL, name: String, sidecars: [String]) -> PreviewFacts? {
