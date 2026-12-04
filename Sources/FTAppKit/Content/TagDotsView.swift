@@ -173,10 +173,14 @@ final class TagColorsMenuRow: NSView {
         for button in buttons { button.state = states[button.color] }
     }
 
-    /// Each color named with the key of the tag key that puts its tag on, if one does: `keys` by tag
-    /// (`FinderTag.key`), as `TagKeyLabel.labels` gives them.
-    func showKeys(_ keys: [String: String]) {
-        for button in buttons { button.key = keys[button.color.systemName.lowercased()] }
+    /// Each color named as `names` has it (the Mac's, `FinderTagColor.systemNames`), with the key of the tag key that
+    /// puts its tag on, if one does: `keys` by tag (`FinderTag.key`), as `TagKeyLabel.labels` gives them.
+    func showKeys(_ keys: [String: String], names: TagColorNames) {
+        for button in buttons {
+            let name = names[button.color.rawValue] ?? button.color.systemName
+            button.name = name
+            button.key = keys[name.lowercased()]
+        }
     }
 
     override func viewDidMoveToWindow() {
@@ -202,10 +206,14 @@ final class TagColorButton: NSView {
     var state: FinderTagColorState? {
         didSet { needsDisplay = true }
     }
+    /// The color's name, the Mac's at first: its tooltip and what it is called aloud.
+    var name: String {
+        didSet { if name != oldValue { describe() } }
+    }
     /// The key of the tag key that puts this color's tag on: in its tooltip, as a toolbar button names its key.
     var key: String? {
         didSet {
-            toolTip = Tooltips.format(color.systemName, shortcutLabel: key)
+            describe()
             setAccessibilityHelp(key.map { "Tag key \($0)" })
         }
     }
@@ -213,11 +221,16 @@ final class TagColorButton: NSView {
     init(color: FinderTagColor, action: @escaping () -> Void) {
         self.color = color
         self.action = action
+        name = color.systemName
         super.init(frame: .zero)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel(color.systemName)
-        toolTip = color.systemName
+        describe()
+    }
+
+    private func describe() {
+        setAccessibilityLabel(name)
+        toolTip = Tooltips.format(name, shortcutLabel: key)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }

@@ -423,7 +423,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     ) {
         windowID = Self.nextWindowID
         Self.nextWindowID += 1
-        let sizes = FolderSizeService.shared.sizes(for: windowID)
+        let sizes = Self.folderSizesForTests?(windowID) ?? FolderSizeService.shared.sizes(for: windowID)
         folderSizes = sizes
         panes = [BrowserPane(tab: tab, history: history, folderSizes: sizes, startsTheWindow: startsTheWindow)]
         let window = ExplorerTabWindow(
@@ -1218,6 +1218,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Opens the command palette, or closes it: the app's menu sets it, for a key of the palette's that reaches the
     /// window and not the menu.
     static var showCommandPalette: (@MainActor () -> Void)?
+    /// Makes a window's folder sizes, by its number, over measurements of a test's own in place of the app's (tests).
+    static var folderSizesForTests: ((_ windowID: Int) -> WindowFolderSizes)?
     /// The Templates folder File ▸ New File makes files from (`AppStatePaths.templates`); the app sets it.
     static var templatesFolderPath: String?
     /// Told once Open Templates Folder has made sure the folder is there, so it can be watched.

@@ -32,6 +32,30 @@ private final class FailingSearchEngine: SearchEngine {
     func cancel(jobID: String) {}
 }
 
+/// A runtime that finds one picture and, at each look, what lies beside it: the same companion may come twice.
+@MainActor
+private final class CompanionsEngine: SearchEngine {
+    var companions: [[String]] = []
+    private var looks = 0
+
+    func start(_ request: SearchRequest) throws -> String { "search-1" }
+
+    func update(jobID: String, cursor: Int) throws -> SearchUpdate {
+        try update(jobID: jobID, cursor: cursor, companionCursor: 0)
+    }
+
+    func update(jobID: String, cursor: Int, companionCursor: Int) throws -> SearchUpdate {
+        let names = companions.indices.contains(looks) ? companions[looks] : []
+        looks += 1
+        let item = { (name: String) in SearchResults.item(rootPath: "/demo", outputPath: "/demo/" + name) }
+        return SearchUpdate(
+            jobId: jobID, status: .running, items: cursor == 0 ? [item("IMG.JPG")] : [], nextCursor: 1, done: false,
+            truncated: false, error: nil, companions: names.map(item), nextCompanionCursor: looks)
+    }
+
+    func cancel(jobID: String) {}
+}
+
 @MainActor
 @Suite struct SearchSessionAnswersTests {
     let engine = FakeSearchEngine()
@@ -125,6 +149,21 @@ private final class FailingSearchEngine: SearchEngine {
         #expect(
             names(search).map { Array($0.utf8) }.sorted { $0.lexicographicallyPrecedes($1) }
                 == [composed, decomposed].map { Array($0.utf8) }.sorted { $0.lexicographicallyPrecedes($1) })
+    }
+
+    // What is found beside the results is kept once, though a later look brings it again; two spellings of one name
+    // are two files, each kept.
+    @Test func aCompanionFoundAgainIsKeptOnceAndItsAccentTwinToo() {
+        let composed = "Caf\u{E9}.xmp"
+        let decomposed = "Cafe\u{301}.xmp"
+        let companions = CompanionsEngine()
+        companions.companions = [[composed], [composed, decomposed], [decomposed]]
+        let search = session(companions)
+        search.submit("IMG")
+        for _ in 0..<5 { timers.advance(SearchTiming.pollInterval) }
+        let names = search.resultCompanions.map { Array($0.name.utf8) }
+        #expect(names.count == 2)
+        #expect(Set(names) == [Array(composed.utf8), Array(decomposed.utf8)])
     }
 
     // A search that can't start ends in an error with its message.

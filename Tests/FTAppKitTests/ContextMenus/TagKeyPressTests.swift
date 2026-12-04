@@ -520,11 +520,19 @@ extension ExplorerWindowlessTests {
             let kinds = FilterChoicesPopover(group: .category, rows: { [] }, onToggle: { _ in }, onClearGroup: {})
             #expect(kinds.key(of: FilterValue.tag("Green")) == nil)
 
+            // The colors named as a Mac in English names them, whatever this Mac's language.
+            tab.tagColorNames = { TestTagColorNames.english }
             let row = TagColorsMenuRow { _ in }
-            row.showKeys(TagKeyLabel.labels(tab.preferences, colorNames: tab.tagColorNames()))
+            let names = tab.tagColorNames()
+            row.showKeys(TagKeyLabel.labels(tab.preferences, colorNames: names), names: names)
             let greenButton = try #require(row.buttons.first { $0.color == .green })
-            #expect(greenButton.toolTip == "\(FinderTagColor.green.systemName) (⌥1)")
-            #expect(row.buttons.first { $0.color == .red }?.toolTip == FinderTagColor.red.systemName)
+            #expect(greenButton.toolTip == "Green (⌥1)")
+            #expect(row.buttons.first { $0.color == .red }?.toolTip == "Red")
+            // On a Mac in German the green tag is "Grün": the key puts on "Green", another tag, and the color has none.
+            row.showKeys(
+                TagKeyLabel.labels(tab.preferences, colorNames: TestTagColorNames.german),
+                names: TestTagColorNames.german)
+            #expect(greenButton.toolTip == "Grün" && greenButton.key == nil)
             popover.close()
             await harness.close()
         }

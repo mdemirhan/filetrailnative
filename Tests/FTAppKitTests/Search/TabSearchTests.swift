@@ -160,23 +160,42 @@ extension ExplorerWindowlessTests {
         }
 
         // A folder selected in the results has its size in the status bar's size place, as in a folder: not words in
-        // the text, so a measurement shows with Stop and the size it had, and the place is the selection's own.
+        // the text, so a measurement shows with Stop and the size it had, and the place is the selection's own; Stop
+        // ends the selected folder's measurement.
         @Test func aResultsSelectionHasTheSizePlace() async throws {
+            let jobs = FakeJobs()
+            MainWindowController.folderSizesForTests = { WindowFolderSizes(backend: jobs, owner: $0) }
+            defer { MainWindowController.folderSizesForTests = nil }
             let (harness, tab, engine, timers) = try await open()
             engine.finds = { _ in (["Alpha/"], true, false) }
             try type("Al", in: tab)
             timers.advance(0.4)
             #expect(await waitUntil { tab.content.entries.count == 1 })
             let found = try #require(tab.content.entries.first?.path)
+            jobs.nextStart = FolderSizeStartResponse(jobId: "job-1", status: .running)
             tab.content.folderSizes.calculate(found)
-            #expect(await waitUntil { tab.content.folderSizes.readySize(found) != nil })
-            let bytes = try #require(tab.content.folderSizes.readySize(found))
+            jobs.finish("job-1", found, size: 4_096)
+            #expect(await waitUntil { tab.content.folderSizes.readySize(found) == 4_096 })
             tab.content.select(paths: [found])
             let bar = tab.content.contentShell.pathBarRow
             #expect(await waitUntil { bar.statusLine.size != nil })
             #expect(bar.statusLine.text == "Searching… 1 result · 1 selected")
-            #expect(bar.statusLine.size == .size(sizeBytes: bytes, canRefresh: false))
+            #expect(bar.statusLine.size == .size(sizeBytes: 4_096, canRefresh: false))
             #expect(bar.statusLine.sizeOf == .items([DiskPath(found)]))
+            // Measured again: Stop, and the size it had while the measurement's first moment passes.
+            jobs.nextStart = FolderSizeStartResponse(jobId: "job-2", status: .running)
+            tab.content.folderSizes.recalculate(found)
+            #expect(await waitUntil { bar.statusLine.size == .calculating(waiting: false) })
+            #expect(bar.statusLine.sizeOf == .items([DiskPath(found)]))
+            #expect(
+                await waitUntil {
+                    harness.layout(tab)
+                    return !bar.stopButton.isHidden && bar.shownStatusText.contains(SizeText.size(4_096))
+                }, "\(bar.shownStatusText)")
+            bar.stopButton.onClick?()
+            #expect(jobs.cancels == ["job-2"])
+            #expect(await waitUntil { bar.statusLine.size != .calculating(waiting: false) })
+            #expect(tab.content.folderSizes.isAskedFor(found) == false)
             await harness.close()
         }
 

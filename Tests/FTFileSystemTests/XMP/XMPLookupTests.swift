@@ -148,6 +148,27 @@ struct XMPLookupTests {
         #expect(SidecarTurnedRenderer.version(ofPath: raw.path) == FileThumbnailService.fileVersion(ofPath: raw.path))
     }
 
+    // What a sidecar read said is kept by its path's bytes: asked for by another spelling of its name, which a disk
+    // that keeps both would hold as another file, it is read for that spelling, never taken from the other's.
+    @Test func aSidecarReadIsKeptByItsPathsBytes() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        // Spelled as written here: a URL made from a path spells its accents apart.
+        let composed = root.path + "/caf\u{E9}.xmp"
+        let decomposed = root.path + "/cafe\u{301}.xmp"
+        let file = DiskPath(composed).url(isDirectory: false)
+        try sidecar(file, #"xmp:Rating="1""#)
+        var info = stat()
+        #expect(stat(composed, &info) == 0)
+        #expect(XMPLookup.cachedSidecar(composed)?.rating == .stars(1))
+        // Rewritten under the same time and size: only a spelling never read before reads what it says now.
+        try sidecar(file, #"xmp:Rating="2""#)
+        var times = [info.st_atimespec, info.st_mtimespec]
+        #expect(utimensat(AT_FDCWD, composed, &times, 0) == 0)
+        #expect(XMPLookup.cachedSidecar(decomposed)?.rating == .stars(2))
+        #expect(XMPLookup.cachedSidecar(composed)?.rating == .stars(1))
+    }
+
     // The sidecars of other apps beside a picture: a RawTherapee profile's rank and label below an XMP's, and the app a
     // Photos adjustments file says edited it; a profile alone rates the picture, in the Previews views' facts too.
     @Test func otherAppsSidecarsAreReadBelowAnXMPs() throws {

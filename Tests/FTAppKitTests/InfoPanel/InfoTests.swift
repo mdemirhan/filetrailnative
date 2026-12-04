@@ -292,6 +292,56 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // A folder measured and then measured again keeps its subtitle, Contains and Size until the new size comes;
+        // another item and back, still being measured, shows none of them: the measurement kept is of the folder as
+        // it was shown last.
+        @Test func aFolderMeasuredAgainKeepsItsSizeUntilTheNewOneComes() async throws {
+            let jobs = FakeJobs()
+            MainWindowController.folderSizesForTests = { WindowFolderSizes(backend: jobs, owner: $0) }
+            defer { MainWindowController.folderSizesForTests = nil }
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            tab.perform(.toggleInfoPanel)
+            harness.layout(tab)
+            let alpha = path("Alpha", in: tab)
+            select(["Alpha"], in: tab, harness: harness)
+            #expect(await waitUntil { texts("infoPanel.name", in: tab) == ["Alpha"] })
+            func shows(_ subtitle: String, contains: String?, size: String?) -> Bool {
+                harness.layout(tab)
+                return texts("infoPanel.subtitle", in: tab) == [subtitle]
+                    && texts("infoPanel.row.value", in: tab).contains(contains ?? InfoPanelModel.pending)
+                    && texts("infoPanel.folderSize.size", in: tab) == (size.map { [$0] } ?? [])
+            }
+            func line(_ size: Int64) -> String {
+                InfoPanelModel.folderSizeLines(sizeBytes: size, diskBytes: size, fileCount: 2, folderCount: 1).top
+            }
+            jobs.nextStart = FolderSizeStartResponse(jobId: "job-1", status: .running)
+            tab.folderSizes.calculate(alpha)
+            jobs.finish("job-1", alpha, size: 140_000)
+            #expect(
+                await waitUntil {
+                    shows("Folder · 140 KB", contains: "2 files, 1 folder", size: line(140_000))
+                }, "\(texts("infoPanel.subtitle", in: tab)) \(texts("infoPanel.folderSize.size", in: tab))")
+            // Measured again: all of it stays while the new size is read.
+            jobs.nextStart = FolderSizeStartResponse(jobId: "job-2", status: .running)
+            tab.folderSizes.recalculate(alpha)
+            #expect(tab.folderSizes.cachedEntry(alpha) == .calculating(jobID: "job-2"))
+            #expect(shows("Folder · 140 KB", contains: "2 files, 1 folder", size: line(140_000)))
+            jobs.finish("job-2", alpha, size: 150_000)
+            #expect(await waitUntil { shows("Folder · 150 KB", contains: "2 files, 1 folder", size: line(150_000)) })
+            // Measured again, another item shown meanwhile, and back: none of the last measurement shows.
+            jobs.nextStart = FolderSizeStartResponse(jobId: "job-3", status: .running)
+            tab.folderSizes.recalculate(alpha)
+            select(["note.txt"], in: tab, harness: harness)
+            #expect(await waitUntil { texts("infoPanel.name", in: tab) == ["note.txt"] })
+            select(["Alpha"], in: tab, harness: harness)
+            #expect(await waitUntil { texts("infoPanel.name", in: tab) == ["Alpha"] })
+            #expect(
+                await waitUntil { shows("Folder", contains: nil, size: nil) }, "\(texts("infoPanel.subtitle", in: tab))"
+            )
+            await harness.close()
+        }
+
         // Calculate Size measures the selected folders; with nothing
         // selected, the folder on screen.
         @Test func calculateSizeMeasuresTheSelectedFolders() async throws {
