@@ -808,6 +808,8 @@ final class ViewerPictures {
             guard let path = slot.path, changed.contains(DiskPath(path)) else { continue }
             slot.readAgain()
         }
+        // Those made ready ahead were made with what their sidecars said then: made again once stepped to.
+        for path in ahead where changed.contains(DiskPath(path)) { loader.forget(path) }
     }
 
     /// The place of `slot` among the pictures Survey shows.

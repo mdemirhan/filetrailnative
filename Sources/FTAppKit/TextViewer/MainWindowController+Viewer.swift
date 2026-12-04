@@ -552,6 +552,12 @@ extension MainWindowController {
         )
     }
 
+    /// The sidecars of the pictures at `paths` changed on disk, as a pane's folder read again found: each viewer of
+    /// the window that shows one of them, its filmstrip or Survey shows it anew, whichever pane's list told.
+    func sidecarsChanged(_ paths: [String]) {
+        for pane in panes { pane.viewer?.sidecarsChanged(paths) }
+    }
+
     // MARK: In the other pane
 
     /// Open in Other Pane on a file: the other pane shows it in the viewer, and follows the list's selection from then
@@ -873,7 +879,6 @@ extension MainWindowController {
         // The background of the pane's preview view (Preview Grid's from the other views), which follows it, and the
         // captions Survey takes from it.
         viewer.pictureBackground = pane.content.pictureBackground
-        pane.content.onSidecarsChanged = { [weak pane] paths in pane?.viewer?.sidecarsChanged(paths) }
         pane.content.onViewerLookChanged = { [weak pane] in
             guard let pane, let viewer = pane.viewer else { return }
             viewer.pictureBackground = pane.content.pictureBackground

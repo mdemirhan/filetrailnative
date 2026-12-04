@@ -1536,6 +1536,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             if content?.inlineRename == nil { self.recheckFolderChanges() }
             self.notify(.focusedPane)
         }
+        // Pictures whose sidecars changed on disk: every viewer of the window shows them anew, whichever pane's list it
+        // follows (one in the other pane follows this one's).
+        content.onSidecarsChanged = { [weak self] paths in self?.sidecarsChanged(paths) }
         // A refusal the field was showing when its item left the list.
         content.onRenameLost = { [weak self] _, refusal in
             guard let refusal else { return }

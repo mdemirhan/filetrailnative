@@ -885,6 +885,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let changed = Set(paths.map(DiskPath.init))
         if let path, changed.contains(DiskPath(path)), shownBody == .image { reload() }
         pictures.sidecarsChanged(changed)
+        filmstrip.picturesChanged(changed)
     }
 
     /// The file read again after another app changed it, keeping the place in it.

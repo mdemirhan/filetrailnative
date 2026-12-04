@@ -222,6 +222,9 @@ final class FilmstripView: NSView {
     /// What the place at `index` draws now, for a test.
     func drawnPicture(at index: Int) -> NSImage { strip.picture(of: strip.items[index]) }
 
+    /// The pictures of `changed` are made again: their sidecars changed (a RAW's turn).
+    func picturesChanged(_ changed: Set<DiskPath>) { strip.picturesChanged(changed) }
+
     /// The previews drawn, for a test.
     var previewCount: Int { strip.previews.count }
     /// The files whose previews are kept, for a test.
@@ -303,6 +306,32 @@ private final class FilmstripStrip: NSView {
         if range != drawnRange {
             drawnRange = range
             needsDisplay = true
+        }
+    }
+
+    /// The previews of `changed` are asked for again: those on screen now, the old ones shown until the new come, and
+    /// the others once they come on screen.
+    func picturesChanged(_ changed: Set<DiskPath>) {
+        // Their files didn't change, only what is beside them: the previews kept are checked again all the same.
+        store.markChanged(changed)
+        for (path, handle) in loads where changed.contains(DiskPath(path)) {
+            handle.cancel()
+            loads[path] = nil
+        }
+        let range = shownRange
+        for (index, item) in items.enumerated() where !range.contains(index) && changed.contains(DiskPath(item.path)) {
+            previews[item.path] = nil
+        }
+        let size = ThumbnailStore.pixelSize(forIconSize: Double(FilmstripView.place))
+        for index in range where changed.contains(DiskPath(items[index].path)) {
+            let item = items[index]
+            loads[item.path] = store.load(path: item.path, kind: item.kind, size: size, listing: listing) {
+                [weak self] picture in
+                guard let self, let picture, self.items.indices.contains(index), self.items[index].path == item.path
+                else { return }
+                self.previews[item.path] = picture.image
+                self.setNeedsDisplay(self.rect(of: index).insetBy(dx: -4, dy: -4))
+            }
         }
     }
 

@@ -488,4 +488,19 @@ struct InfoImageTests {
         let fields = ImageMetadata.xmpGroups(properties, from: .sidecar("IMG.xmp")).flatMap(\.fields).map(\.key)
         #expect(fields.contains("MicrosoftPhoto:Rating") && fields.contains("exifEX:LensModel"))
     }
+
+    // The turn a sidecar gives a picture comes with its content, so the panel's picture is drawn again by a new turn
+    // though the file itself didn't change.
+    @Test func theTurnASidecarGivesComesWithTheContent() {
+        var details = InfoDetails()
+        details.image = InfoDetails.Image()
+        details.image?.readFromFile = true
+        let turned = XMPPacket(
+            origin: .sidecar("IMG_0138.xmp"),
+            fields: XMPFields([XMPProperty(namespace: XMPNamespace.tiff, name: "Orientation", value: "6")]))
+        details.image?.xmp = XMPSummary(packets: [turned], pictureName: "IMG_0138.ARW", isRaw: true)
+        #expect(Self.content(Self.item("IMG_0138.ARW"), details).pictureTurn == 6)
+        details.image?.xmp = nil
+        #expect(Self.content(Self.item("IMG_0138.ARW"), details).pictureTurn == nil)
+    }
 }

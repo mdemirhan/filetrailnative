@@ -558,6 +558,46 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // A picture shown in the other pane's viewer, which follows this pane's list while that pane shows another
+        // folder: its sidecar changed on disk, found by this pane's folder read again, makes that viewer show it anew.
+        @Test func aViewerInTheOtherPaneFollowsASidecarChanged() async throws {
+            let window = try await open()
+            let tab = window.tab
+            let picture = path(window, "IMG_0001.JPG")
+            try TestPictures.writeJPEG(width: 30, height: 20, color: .red, to: URL(fileURLWithPath: picture))
+            let other = window.harness.folder.appending("Other")
+            try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+            try "note".write(to: other.appendingPathComponent("note.txt"), atomically: true, encoding: .utf8)
+            _ = tab.openSecondPane(at: other.path)
+            tab.focusPane(tab.panes[0])
+            tab.openFileInOtherPane(other.appendingPathComponent("note.txt").path)
+            #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer != nil })
+            tab.focusPane(tab.panes[0])
+            tab.openFileInOtherPane(picture)
+            let viewer = try #require(tab.panes[1].viewer)
+            #expect(await waitUntil { viewer.path.map(DiskPath.init) == DiskPath(picture) })
+            #expect(!samePath(tab.panes[1].folderPath, tab.panes[0].folderPath))
+            let reads = OSAllocatedUnfairLock(initialState: 0)
+            let read = viewer.readFile
+            viewer.readFile = { path in
+                if DiskPath(path) == DiskPath(picture) { reads.withLock { $0 += 1 } }
+                return await read(path)
+            }
+            let sidecar = URL(fileURLWithPath: path(window, "IMG_0001.xmp"))
+            try Data(
+                """
+                <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="5"/>
+                </rdf:RDF></x:xmpmeta>
+                """.utf8
+            ).write(to: sidecar)
+            tab.services.directoryService.cache.clear()
+            window.harness.windows.folderChanged(
+                windowID: tab.windowID, FolderChange(path: tab.panes[0].folderPath, changedPaths: [sidecar.path]))
+            #expect(await waitUntil { reads.withLock { $0 } >= 1 })
+            await window.close()
+        }
+
         // MARK: Writes
 
         private func path(_ window: WritingWindow, _ name: String) -> String {

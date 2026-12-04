@@ -488,7 +488,7 @@ final class InfoPanelContentView: NSView {
     private func applyHeader(_ next: InfoPanelDisplay.Body) {
         switch next {
         case .item(let item):
-            buildHeroIcon(item.item)
+            buildHeroIcon(item.item, turn: item.content.pictureTurn)
             name.stringValue = item.item.name
             name.toolTip = item.item.name
             subtitle.stringValue = item.content.subtitle
@@ -508,7 +508,7 @@ final class InfoPanelContentView: NSView {
         }
     }
 
-    private func buildHeroIcon(_ item: InfoItem) {
+    private func buildHeroIcon(_ item: InfoItem, turn: UInt8?) {
         let kind: IconEntryKind
         switch item.kind {
         case .directory: kind = .directory
@@ -523,8 +523,10 @@ final class InfoPanelContentView: NSView {
         heroIcon.show(
             IconEntry(path: item.path, name: item.name, extension: item.fileExtension, kind: kind), store: iconStore,
             deferLoad: true)
-        // The file's own picture where Quick Look has one, as the Icons view shows it: read for the one item shown.
-        let version = "\(item.modifiedAt?.timeIntervalSince1970 ?? 0)/\(item.sizeBytes ?? -1)"
+        // The file's own picture where Quick Look has one, as the Icons view shows it: read for the one item shown, and
+        // again for the turn a sidecar gives a RAW, which changes the picture and not the file.
+        let version =
+            "\(item.modifiedAt?.timeIntervalSince1970 ?? 0)/\(item.sizeBytes ?? -1)" + (turn.map { "/turn\($0)" } ?? "")
         heroIcon.showPreview(path: item.path, kind: kind, version: version, store: thumbnailStore)
     }
 

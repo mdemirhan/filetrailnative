@@ -21,6 +21,9 @@ extension InfoPanelModel {
     public struct ItemContent: Equatable, Sendable {
         public var sections: [InfoSection]
         public var subtitle: String
+        /// The turn its sidecar gives a picture (a RAW's), which its picture is drawn turned by: another turn draws it
+        /// again. Nil for none.
+        public var pictureTurn: UInt8? = nil
 
         /// Every row, section after section.
         public var rows: [InfoRow] { sections.flatMap(\.rows) }
@@ -190,7 +193,9 @@ extension InfoPanelModel {
         } else {
             summary = SizeText.size(item.sizeBytes, status: item.sizeStatus)
         }
-        return ItemContent(sections: sections, subtitle: summary.map { "\(kind) · \($0)" } ?? kind)
+        return ItemContent(
+            sections: sections, subtitle: summary.map { "\(kind) · \($0)" } ?? kind,
+            pictureTurn: details?.image?.xmp?.orientation)
     }
 
     /// Where a symbolic link or an alias leads: a link to it, "Can't be found", or a dash until it is resolved.
