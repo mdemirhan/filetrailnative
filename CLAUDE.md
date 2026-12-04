@@ -22,6 +22,7 @@ A native macOS file browser in Swift and AppKit. It's a Swift package with no Xc
 - App: `scripts/build-app.sh`, then `open "build/File Trail.app"`. To try a change by hand, `scripts/build-app.sh debug` and a scratch `--automation` scenario: `tools/capture/README.md`.
 - Release: `scripts/release.sh <major|minor|patch|X.Y.Z> --notes <file>` makes a draft GitHub release; publishing stays manual. A release is `minor` unless the owner asks otherwise. Its notes are written before it starts, for the people who use the app, as `docs/decisions/code.md` ("Release notes are written for the people who use the app") says, and become the draft's text and the tag's message. A release run by an agent is published only with the owner's explicit yes.
 - README screenshots: `scripts/readme-screenshots.sh`.
+- The guide on the web (Help ▸ File Trail Help): `scripts/help-site.sh preview` builds `site/` and serves it locally; `publish` pushes it to the `gh-pages` branch, only by the owner or with the owner's yes (`site/README.md`).
 
 ## Test data
 

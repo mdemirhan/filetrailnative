@@ -54,8 +54,8 @@
         /// The ids `run` carries out: every command but the zoom ones.
         static let supported: Set<String> = all.subtracting(leftToTheSystem)
 
-        /// Carries out a command through the window's own command handler, as the menu bar reaches it. Help and
-        /// Keyboard Shortcuts open the Help window, as the menu does.
+        /// Carries out a command through the window's own command handler, as the menu bar reaches it. Keyboard
+        /// Shortcuts opens the Help window, as the menu does; File Trail Help, the guide on the web, is only reported.
         static func run(_ id: String, controller: MainWindowController, window: NSWindow) -> AutomationRunner.Outcome {
             if id == openTagKeySettings {
                 controller.openTagKeySettings()
@@ -66,11 +66,14 @@
                 return .init(.unsupported, "\(id) is left to the system here")
             }
             switch command {
-            case .openHelp, .openKeyboardShortcuts:
+            case .openHelp:
+                // The guide is on the web: a scenario doesn't open the browser.
+                return .init(.ok, "File Trail Help opens \(HelpSite.address) in the browser; a scenario leaves it")
+            case .openKeyboardShortcuts:
                 guard let pages = (NSApp.delegate as? AppDelegate)?.pageWindows else {
                     return .init(.failed, "no Help window")
                 }
-                pages.openHelp(topic: command == .openKeyboardShortcuts ? .shortcuts : nil)
+                pages.openHelp(topic: .shortcuts)
             default:
                 // A text field with the keyboard does Cut, Copy, Paste, Select All and Undo itself. The window's
                 // command sends those to the key window, which a run started from a terminal may not have: here they

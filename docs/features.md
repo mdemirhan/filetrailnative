@@ -2,7 +2,7 @@
 
 The [README](../README.md) has the highlights.
 This page is the complete reference by area, a line or two per capability.
-How to use each command is in File Trail's built-in Help, which also lists every shortcut, including the ones you changed.
+How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github.io/filetrailnative/) (Help ▸ File Trail Help); the app's own Quick Reference (Help ▸ Keyboard Shortcuts) lists every shortcut, including the ones you changed.
 
 - [Getting around](#getting-around)
 - [Tabs, panes, windows and saved views](#tabs-panes-windows-and-saved-views)
@@ -348,7 +348,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
 - **Two custom shortcuts per command**: assign up to two shortcuts to any command in Settings → Shortcuts, with conflict warnings before reassigning an existing key.
   Search the page by name, or click the keyboard button and press keys to see which command has them, or that they're free.
   Only core system shortcuts (`⌘C`, `⌘V`, `⌘Z`, `⌘Q`, and the like) stay fixed.
-- **Live searchable Help**: built-in Help reflects every custom shortcut you set and filters as you type.
+- **The guide and the Quick Reference**: Help ▸ File Trail Help opens the guide on the web, with screenshots of each part of the app, and the first launch points to it; the built-in Quick Reference (Help ▸ Keyboard Shortcuts) reflects every custom shortcut you set and filters as you type.
 
 ## Looks and settings
 

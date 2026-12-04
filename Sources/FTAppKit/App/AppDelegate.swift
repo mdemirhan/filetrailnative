@@ -75,6 +75,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         startLogger(arguments)
         let preferences = store?.preferences() ?? AppPreferences.defaults(theme: .auto)
+        // Read before the first window sets up the favorites, which marks the launch as no longer the first.
+        let showsWelcome = Self.showsWelcome(preferences: preferences, arguments: arguments)
         // A run driven by a script keeps the app's blue for System, so its pictures are the same on every Mac.
         if !Self.isDrivenRun(arguments) { appearance.followSystemAccent() }
         appearance.apply(theme: preferences.theme, accent: preferences.accent)
@@ -126,6 +128,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         if !StallLog.isOn { NSApp.activate() }
+        if showsWelcome { pageWindows.openWelcome() }
         guard let controller = explorerWindows.front as? MainWindowController else { return }
 
         #if DEBUG
@@ -141,6 +144,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         {
             Task { await WindowSnapshot.write(controller, to: DiskPath(snapshot).url(isDirectory: false)) }
         }
+    }
+
+    /// The Welcome window comes at the first launch only: before the first window has set up the favorites, which it
+    /// does at once. A run driven by a script starts from nothing every time and never shows it.
+    static func showsWelcome(preferences: AppPreferences, arguments: [String]) -> Bool {
+        !preferences.favoritesInitialized && !isDrivenRun(arguments)
     }
 
     private static func value(after flag: String, in arguments: [String]) -> String? {
@@ -372,6 +381,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             openAbout: { [weak self] in self?.pageWindows.openAbout() },
             openSettings: { [weak self] in self?.pageWindows.openSettings() },
             openHelp: { [weak self] topic in self?.pageWindows.openHelp(topic: topic) },
+            openOnlineHelp: { [weak self] in self?.pageWindows.openOnlineHelp() },
             openWindowFor: { [weak self] command in
                 // A window opened with none open runs the place chosen once it has opened.
                 self?.host.openDefaultWindow(initialCommand: command)

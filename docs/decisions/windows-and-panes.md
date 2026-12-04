@@ -424,6 +424,20 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
     In a tab with one pane, Close Tab isn't listed beside Close Pane, which reads Close Tab there.
     Any key given to the palette in Settings opens and closes it.
 
+## Help
+
+- **The guide is on the web; the app keeps the reference** (the owner, 2026-12-04: the app's Help was out of date and thin, and a guide rich in pictures, videos and things to try would make the download bigger).
+  File Trail Help (the Help menu, the toolbar's Help button, any key given it in Settings) opens the guide at `HelpSite.address` in the browser.
+  The guide is built from `site/` with the README's screenshots, which `scripts/readme-screenshots.sh` takes from the real app ([site/README.md](../../site/README.md)), and published to the `gh-pages` branch by `scripts/help-site.sh publish`, by the owner or with the owner's yes.
+  A page opened in the browser is the browser's connection, as About's GitHub button is, not one of the app's ("No network connections" in [privacy.md](../privacy.md)).
+  The Help window stays for what a web page can't do: each command with the keys the person has given it, and the lines the command palette shows.
+  Help ▸ Keyboard Shortcuts and the search field's Help open it, titled File Trail Quick Reference so it is told apart from the guide.
+  Replaced: File Trail Help opening the Help window.
+- **The first launch shows a Welcome window** (the owner, 2026-12-04).
+  It names four things to try, each with the keys its commands have, and Open the Guide (Return) opens the guide and closes it; Close or Esc closes it.
+  It comes only while the favorites haven't been set up, which the first window does at once: so once, and only for a new install, never for someone updating.
+  A run a script drives starts from nothing every time and never shows it.
+
 ## Settings and the app's files
 
 - **Settings keeps its own row and card layout.**

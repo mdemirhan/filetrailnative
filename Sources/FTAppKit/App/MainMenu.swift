@@ -146,6 +146,7 @@ public final class MainMenu {
     /// none open. The Settings, Help and About windows and the window controller plug in here.
     func connect(
         openAbout: (() -> Void)? = nil, openSettings: (() -> Void)? = nil, openHelp: ((HelpTopicID?) -> Void)? = nil,
+        openOnlineHelp: (() -> Void)? = nil,
         openWindowFor: @escaping (AppCommand) -> Void, openNewWindowFromFront: @escaping () -> Void,
         openWindowView: ((String, (any ExplorerWindowHandle)?) -> Void)? = nil,
         manageViews: ((ViewsWindowPane) -> Void)? = nil
@@ -155,6 +156,7 @@ public final class MainMenu {
         router.onOpenAbout = openAbout
         router.onOpenSettings = openSettings
         router.onOpenHelp = openHelp
+        router.onOpenOnlineHelp = openOnlineHelp
         // With no window open or on screen, the Go menu's places open one. New Window opens one on the front window's
         // folder, a minimized window's too.
         router.onCommandWithoutExplorerWindow = { command in

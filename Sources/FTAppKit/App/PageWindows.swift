@@ -2,8 +2,8 @@ import AppKit
 import FTFileSystem
 import FTFoundation
 
-/// The windows of the app that are not explorer windows: Settings, Help and About. Each is one at a
-/// time: asking again shows and focuses the one open.
+/// The windows of the app that are not explorer windows: Settings, Help, About and the first launch's Welcome. Each is
+/// one at a time: asking again shows and focuses the one open.
 @MainActor
 public final class PageWindows {
     private let model: AppearanceModel
@@ -11,6 +11,7 @@ public final class PageWindows {
     private var settings: SettingsWindowController?
     private var help: HelpWindowController?
     private var about: AboutWindowController?
+    private var welcome: WelcomeWindowController?
     /// The topic Help was left on, for the next time it opens.
     public private(set) var lastHelpTopic: HelpTopicID?
 
@@ -27,6 +28,8 @@ public final class PageWindows {
     /// The About window's links and clipboard.
     public var aboutActions = AboutActions()
     public var readAboutInfo: () -> AboutInfo? = { AboutInfoReader.read() }
+    /// Opens a page in the browser: the guide on the web (tests put their own, so nothing opens).
+    public var openURL: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
     /// Off, its windows are made and read but never go on screen (the windowless tests, as `ExplorerWindows`').
     var presentsWindows = true
 
@@ -40,6 +43,7 @@ public final class PageWindows {
     public var settingsWindow: SettingsWindowController? { settings }
     public var helpWindow: HelpWindowController? { help }
     public var aboutWindow: AboutWindowController? { about }
+    public var welcomeWindow: WelcomeWindowController? { welcome }
 
     // MARK: Settings
 
@@ -96,6 +100,28 @@ public final class PageWindows {
             }, model: model)
         controller.onClose = { [weak self] in self?.help = nil }
         help = controller
+        controller.ordersWindow = presentsWindows
+        controller.present()
+    }
+
+    /// File Trail Help: the guide on the web, in the browser.
+    public func openOnlineHelp() {
+        openURL(HelpSite.url)
+    }
+
+    // MARK: Welcome
+
+    /// The window of the first launch: a few things to try, with the keys they have, and the way to the guide.
+    public func openWelcome() {
+        if let welcome {
+            welcome.present()
+            return
+        }
+        let controller = WelcomeWindowController(
+            shortcuts: shortcutDisplay(preferences()),
+            openGuide: { [weak self] in self?.openOnlineHelp() }, model: model)
+        controller.onClose = { [weak self] in self?.welcome = nil }
+        welcome = controller
         controller.ordersWindow = presentsWindows
         controller.present()
     }

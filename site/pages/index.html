@@ -1,0 +1,101 @@
+<!--
+title: Home
+description: Learn File Trail, the native file and photo browser for macOS: two panes and a real folder tree, search as you type, a true cut and paste, and a viewer built for culling photos.
+nav: 1
+navTitle: Home
+layout: home
+-->
+<section class="hero">
+  <img class="hero-icon" src="icon.svg" alt="" width="96" height="96">
+  <h1>Get to know File Trail</h1>
+  <p>A fast, native file and photo browser for people who live in their files. If you know Finder, you already know most of it. These guides show you the rest.</p>
+  <div class="buttons">
+    <a class="button primary" href="getting-started.html">Start with the basics</a>
+    <a class="button secondary" href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download File Trail</a>
+  </div>
+  <p class="hero-meta">macOS 26 Tahoe or later · Apple Silicon · Free and open source</p>
+  <div class="hero-shot"><shot name="two-panes" alt="File Trail with a folder tree on the left and two panes side by side: a photos folder in List view with three photos selected, and a Portfolio folder in Preview Rows where those three have just been copied"></shot></div>
+</section>
+
+<h2 class="section-title" id="guides">Start here</h2>
+<p class="section-lead">Three short guides cover what you'll do every day. Each takes about five minutes.</p>
+
+<div class="cards">
+  <a class="card" href="getting-started.html">
+    <div class="card-picture"><img src="img/two-panes.webp" alt="" loading="lazy"></div>
+    <div class="card-text"><span class="card-step">Guide 1</span><h3>Getting started</h3><p>Install, find your way around the window, and learn the handful of keys that make File Trail fast.</p></div>
+  </a>
+  <a class="card" href="finding-files.html">
+    <div class="card-picture"><img src="img/filter.webp" alt="" loading="lazy"></div>
+    <div class="card-text"><span class="card-step">Guide 2</span><h3>Finding files</h3><p>Jump to a folder with Go To, type to filter, narrow with the Filter Bar, and search the disk as you type.</p></div>
+  </a>
+  <a class="card" href="copy-and-move.html">
+    <div class="card-picture"><img src="img/cut-paste.webp" alt="" loading="lazy"></div>
+    <div class="card-text"><span class="card-step">Guide 3</span><h3>Copying and moving</h3><p>Copy between two panes with one key, cut and paste for real, gather files from many folders, and undo anything.</p></div>
+  </a>
+</div>
+
+<h2 class="section-title" id="capabilities">What File Trail can do</h2>
+<p class="section-lead">A tour of the main capabilities. More guides are on the way; until then, each tile links to its part of the complete feature reference.</p>
+
+<div class="tiles">
+  <a class="tile" href="getting-started.html#two-panes">
+    <div class="tile-icon">◫</div>
+    <h3>Two panes and a real folder tree</h3>
+    <p>Split any tab with <kbd>⌘\</kbd> and work in two folders at once. Expand folders in the tree without leaving where you are.</p>
+    <span class="more">Getting started →</span>
+  </a>
+  <a class="tile" href="finding-files.html#search">
+    <div class="tile-icon">🔍</div>
+    <h3>Search as you type</h3>
+    <p>Searches the disk directly, with no index to build. Add conditions like <code>size:&gt;10mb</code> or <code>modified:7d</code>.</p>
+    <span class="more">Finding files →</span>
+  </a>
+  <a class="tile" href="copy-and-move.html#gather">
+    <div class="tile-icon">✂️</div>
+    <h3>True cut, and a clipboard you add to</h3>
+    <p><kbd>⌘X</kbd> then <kbd>⌘V</kbd> moves files. Gather items from many folders and paste them all at once.</p>
+    <span class="more">Copying and moving →</span>
+  </a>
+  <a class="tile" href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/features.md#photo-browsing-preview-grid-and-preview-rows">
+    <div class="tile-icon">🖼️</div>
+    <h3>Photo browsing</h3>
+    <p>Preview Grid and Preview Rows show large thumbnails with exposure captions, ratings from Lightroom, and tag dots.</p>
+    <span class="more external">Feature reference</span>
+  </a>
+  <a class="tile" href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/features.md#picture-viewer-and-raw-culling">
+    <div class="tile-icon">📷</div>
+    <h3>RAW viewer and culling</h3>
+    <p>Press <kbd>Space</kbd> on a photo. Check focus, exposure and the histogram, compare two shots, and tag picks with one key.</p>
+    <span class="more external">Feature reference</span>
+  </a>
+  <a class="tile" href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/features.md#code-markdown-pdfs-and-documents">
+    <div class="tile-icon">📄</div>
+    <h3>Read and edit in place</h3>
+    <p>Highlighted code in nearly 80 languages, rendered Markdown, PDFs and Office files, right in the pane.</p>
+    <span class="more external">Feature reference</span>
+  </a>
+  <a class="tile" href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/features.md#file-views-and-folder-views">
+    <div class="tile-icon">🗂️</div>
+    <h3>A view for every folder</h3>
+    <p>Give a folder its own view, sort and grouping with <kbd>⌘J</kbd>, and save whole tabs and windows as layouts.</p>
+    <span class="more external">Feature reference</span>
+  </a>
+  <a class="tile" href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/features.md#renaming">
+    <div class="tile-icon">✏️</div>
+    <h3>Batch rename and convert</h3>
+    <p>Rename a shoot with counters or the date taken, and convert images to JPEG, HEIC, PNG, TIFF or AVIF.</p>
+    <span class="more external">Feature reference</span>
+  </a>
+</div>
+
+<section class="finder wide" id="finder">
+  <h2>Coming from Finder?</h2>
+  <p>Finder's keys, Quick Look, tabs, Finder tags, drag and drop and the sidebar all work the way you expect. Three differences are worth knowing on day one:</p>
+  <ul>
+    <li><kbd>Space</kbd> opens the file in File Trail's own viewer, right in the pane. Quick Look is on <kbd>⌘Y</kbd>, and you can give it <kbd>Space</kbd> in Settings if you prefer.</li>
+    <li><kbd>⌘X</kbd> really cuts. File Trail keeps its own clipboard for files, so it can remember what was cut and let you gather files from several folders.</li>
+    <li><kbd>F2</kbd> renames. <kbd>Return</kbd> can rename instead, as in Finder: Settings → Files → Opening Files.</li>
+  </ul>
+  <p><a href="getting-started.html#coming-from-finder">More on what's the same and what's different →</a></p>
+</section>

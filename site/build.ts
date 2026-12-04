@@ -1,0 +1,283 @@
+// Builds File Trail's help site from site/pages into build/site (or the folder given): each page wrapped in
+// site/template.html, its screenshots taken from docs/screenshots and made into WebP for the web, its links checked.
+// Usage: bun site/build.ts [out-folder]
+// A page is HTML with a header comment of `key: value` lines (title, description, nav, navTitle, layout). Three
+// elements of the site's own are expanded here, so pages stay short and every picture is checked:
+//   <shot name="filter" alt="…" caption="…"></shot>            a screenshot, opened larger on a click
+//   <switcher label="…"><shot … tab="Go To"></shot>…</switcher>  screenshots behind tabs, one shown at a time
+//   <tour name="two-panes" alt="…"><spot x="12" y="46" title="…">…</spot>…</tour>  numbered places on a screenshot
+// It fails, naming each, on a screenshot no scene makes, a link to a page that isn't there, or an anchor no page has.
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const root = resolve(import.meta.dir, "..");
+const siteDir = join(root, "site");
+const out = resolve(process.argv[2] ?? join(root, "build/site"));
+const shotsDir = join(root, "docs/screenshots");
+const cacheDir = join(root, "build/site-cache");
+/// Where the site is published; the pages' share previews name it in full.
+const siteURL = "https://mdemirhan.github.io/filetrailnative/";
+const repoURL = "https://github.com/mdemirhan/filetrailnative";
+/// The widest a screenshot is served: twice the 1000 points the widest figure is shown at.
+const maxShotWidth = 2000;
+
+type Page = {
+  file: string;
+  out: string;
+  title: string;
+  description: string;
+  navTitle?: string;
+  nav?: number;
+  layout: string;
+  body: string;
+};
+
+const problems: string[] = [];
+const usedShots = new Set<string>();
+
+function escapeHTML(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function attributes(text: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const match of text.matchAll(/([\w-]+)="([^"]*)"/g)) result[match[1]] = match[2];
+  return result;
+}
+
+function slug(text: string): string {
+  return text
+    .replace(/<[^>]+>/g, "")
+    .toLowerCase()
+    .replace(/&[a-z]+;/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+/// A PNG's size in pixels, from its header.
+function pngSize(path: string): { width: number; height: number } {
+  const header = readFileSync(path).subarray(16, 24);
+  return { width: header.readUInt32BE(0), height: header.readUInt32BE(4) };
+}
+
+/// The screenshot as the page shows it: its WebP's path and its size in points (the PNGs are taken at 2x).
+function shotImage(name: string, page: string): { src: string; width: number; height: number } | undefined {
+  const png = join(shotsDir, `${name}.png`);
+  if (!existsSync(png)) {
+    problems.push(`${page}: no screenshot docs/screenshots/${name}.png`);
+    return undefined;
+  }
+  usedShots.add(name);
+  const size = pngSize(png);
+  const scale = Math.min(1, maxShotWidth / size.width);
+  return {
+    src: `img/${name}.webp`,
+    width: Math.round((size.width * scale) / 2),
+    height: Math.round((size.height * scale) / 2),
+  };
+}
+
+function imageTag(name: string | undefined, alt: string, page: string, extra = ""): string {
+  if (!name) {
+    problems.push(`${page}: a <shot> or <tour> with no name="…" (attributes go in double quotes)`);
+    return "";
+  }
+  const image = shotImage(name, page);
+  if (!image) return "";
+  return `<img src="${image.src}" alt="${escapeHTML(alt)}" width="${image.width}" height="${image.height}" loading="lazy" decoding="async"${extra}>`;
+}
+
+function expandShot(attrs: Record<string, string>, page: string): string {
+  const caption = attrs.caption ? `<figcaption>${attrs.caption}</figcaption>` : "";
+  const wide = attrs.size === "narrow" ? " shot-narrow" : "";
+  return `<figure class="shot${wide}"><button class="zoom" type="button" aria-label="Show larger">${imageTag(attrs.name, attrs.alt ?? "", page)}</button>${caption}</figure>`;
+}
+
+let switcherCount = 0;
+function expandSwitcher(attrs: Record<string, string>, inner: string, page: string): string {
+  const id = `switcher-${++switcherCount}`;
+  const shots = [...inner.matchAll(/<shot\b((?:[^>"]|"[^"]*")*)><\/shot>/g)].map((match) => attributes(match[1]));
+  if (shots.length < 2) problems.push(`${page}: a switcher needs two shots or more`);
+  const tabs = shots
+    .map(
+      (shot, index) =>
+        `<button role="tab" type="button" id="${id}-tab-${index}" aria-controls="${id}-panel-${index}" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}">${shot.tab ?? shot.name}</button>`,
+    )
+    .join("");
+  const panels = shots
+    .map((shot, index) => {
+      const caption = shot.caption ? `<p class="switcher-caption">${shot.caption}</p>` : "";
+      return `<div role="tabpanel" id="${id}-panel-${index}" aria-labelledby="${id}-tab-${index}"${index === 0 ? "" : " hidden"}><button class="zoom" type="button" aria-label="Show larger">${imageTag(shot.name, shot.alt ?? "", page)}</button>${caption}</div>`;
+    })
+    .join("");
+  return `<figure class="switcher"><div class="switcher-tabs" role="tablist" aria-label="${escapeHTML(attrs.label ?? "Show")}">${tabs}</div><div class="switcher-panels">${panels}</div></figure>`;
+}
+
+function expandTour(attrs: Record<string, string>, inner: string, page: string): string {
+  const spots = [...inner.matchAll(/<spot\b((?:[^>"]|"[^"]*")*)>([\s\S]*?)<\/spot>/g)].map((match) => ({
+    ...attributes(match[1]),
+    text: match[2].trim(),
+  }));
+  const pins = spots
+    .map(
+      (spot, index) =>
+        `<button class="pin" type="button" style="left:${spot.x}%;top:${spot.y}%" data-spot="${index}" aria-label="${index + 1}: ${escapeHTML(spot.title ?? "")}">${index + 1}</button>`,
+    )
+    .join("");
+  const legend = spots
+    .map(
+      (spot, index) =>
+        `<li data-spot="${index}"><span class="pin-number">${index + 1}</span><div><strong>${spot.title}</strong> ${spot.text}</div></li>`,
+    )
+    .join("");
+  return `<figure class="tour"><div class="tour-picture">${imageTag(attrs.name, attrs.alt ?? "", page)}${pins}</div><ol class="tour-legend">${legend}</ol></figure>`;
+}
+
+function readPage(file: string): Page {
+  const text = readFileSync(join(siteDir, "pages", file), "utf8");
+  const header = text.match(/^<!--([\s\S]*?)-->\s*/);
+  if (!header) throw new Error(`${file}: no header comment`);
+  const fields: Record<string, string> = {};
+  for (const line of header[1].split("\n")) {
+    const match = line.match(/^\s*(\w+):\s*(.*?)\s*$/);
+    if (match) fields[match[1]] = match[2];
+  }
+  if (!fields.title || !fields.description) problems.push(`${file}: the header needs a title and a description`);
+  return {
+    file,
+    out: file,
+    title: fields.title ?? file,
+    description: fields.description ?? "",
+    navTitle: fields.navTitle,
+    nav: fields.nav ? Number(fields.nav) : undefined,
+    layout: fields.layout ?? "guide",
+    body: text.slice(header[0].length),
+  };
+}
+
+/// Gives each h2 and h3 an id from its text where it has none, and lists the h2s for the page's contents.
+function headings(body: string): { body: string; toc: { id: string; text: string }[] } {
+  const toc: { id: string; text: string }[] = [];
+  const result = body.replace(/<(h[23])(\s[^>]*)?>([\s\S]*?)<\/\1>/g, (_all, tag, rest = "", text) => {
+    const given = rest.match(/\bid="([^"]+)"/);
+    const id = given ? given[1] : slug(text);
+    if (tag === "h2") toc.push({ id, text: text.replace(/<[^>]+>/g, "") });
+    return given ? `<${tag}${rest}>${text}</${tag}>` : `<${tag} id="${id}"${rest}>${text}</${tag}>`;
+  });
+  return { body: result, toc };
+}
+
+const template = readFileSync(join(siteDir, "template.html"), "utf8");
+/// Changes with the stylesheet and the script, so a browser never keeps an old one beside a new page.
+const assetVersion = new Bun.CryptoHasher("sha256")
+  .update(readFileSync(join(siteDir, "assets/style.css")))
+  .update(readFileSync(join(siteDir, "assets/site.js")))
+  .digest("hex")
+  .slice(0, 10);
+const pages = readdirSync(join(siteDir, "pages"))
+  .filter((name) => name.endsWith(".html"))
+  .sort()
+  .map(readPage);
+const navPages = pages.filter((page) => page.nav !== undefined).sort((a, b) => (a.nav ?? 0) - (b.nav ?? 0));
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(join(out, "img"), { recursive: true });
+
+const idsByPage = new Map<string, Set<string>>();
+const linksByPage = new Map<string, string[]>();
+const built: { page: Page; html: string }[] = [];
+
+for (const page of pages) {
+  let body = page.body
+    .replace(/<switcher\b((?:[^>"]|"[^"]*")*)>([\s\S]*?)<\/switcher>/g, (_all, attrs, inner) =>
+      expandSwitcher(attributes(attrs), inner, page.file),
+    )
+    .replace(/<tour\b((?:[^>"]|"[^"]*")*)>([\s\S]*?)<\/tour>/g, (_all, attrs, inner) => expandTour(attributes(attrs), inner, page.file))
+    .replace(/<shot\b((?:[^>"]|"[^"]*")*)><\/shot>/g, (_all, attrs) => expandShot(attributes(attrs), page.file));
+  for (const left of body.matchAll(/<(shot|spot|switcher|tour)\b/g))
+    problems.push(`${page.file}: a <${left[1]}> that wasn't expanded (an attribute not in double quotes?)`);
+  // A screenshot a page shows by its WebP's path, outside the site's own elements (the home page's cards).
+  for (const match of body.matchAll(/\bsrc="img\/([\w-]+)\.webp"/g)) shotImage(match[1], page.file);
+  const { body: withIds, toc } = headings(body);
+  body = withIds;
+  idsByPage.set(page.out, new Set([...body.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1])));
+  linksByPage.set(page.out, [...body.matchAll(/\bhref="([^"]+)"/g)].map((match) => match[1]));
+
+  const nav = navPages
+    .map((navPage) => {
+      const current = navPage.out === page.out ? ' aria-current="page"' : "";
+      return `<a href="${navPage.out === "index.html" ? "./" : navPage.out}"${current}>${navPage.navTitle ?? navPage.title}</a>`;
+    })
+    .join("");
+  const tocHTML =
+    page.layout === "guide" && toc.length
+      ? `<nav class="toc" aria-label="On this page"><p>On this page</p><ul>${toc.map((item) => `<li><a href="#${item.id}">${item.text}</a></li>`).join("")}</ul></nav>`
+    : "";
+  const index = navPages.findIndex((navPage) => navPage.out === page.out);
+  const next = index >= 0 && index + 1 < navPages.length ? navPages[index + 1] : undefined;
+  const nextHTML =
+    page.layout === "guide" && next
+      ? `<a class="next-page" href="${next.out}"><span>Next</span>${next.navTitle ?? next.title} →</a>`
+      : "";
+  const html = template
+    .replaceAll("{{title}}", escapeHTML(page.layout === "home" ? "File Trail Help" : `${page.title} · File Trail Help`))
+    .replaceAll("{{heading}}", page.title)
+    .replaceAll("{{description}}", escapeHTML(page.description))
+    .replaceAll("{{lead}}", page.description)
+    .replaceAll("{{url}}", siteURL + (page.out === "index.html" ? "" : page.out))
+    .replaceAll("{{siteURL}}", siteURL)
+    .replaceAll("{{repoURL}}", repoURL)
+    .replaceAll("{{layout}}", page.layout)
+    .replaceAll("{{assetVersion}}", assetVersion)
+    .replaceAll("{{nav}}", nav)
+    .replaceAll("{{toc}}", tocHTML)
+    .replaceAll("{{next}}", nextHTML)
+    .replaceAll("{{content}}", body);
+  built.push({ page, html });
+}
+
+// Every link to a page of the site goes to one, and every anchor is on its page.
+for (const [pageName, links] of linksByPage) {
+  for (const link of links) {
+    if (/^(https?:|mailto:)/.test(link)) continue;
+    const [target, anchor] = link.split("#");
+    const targetPage = target === "" ? pageName : target === "./" ? "index.html" : target;
+    if (!idsByPage.has(targetPage)) {
+      if (!existsSync(join(siteDir, "assets", target)) && !target.startsWith("img/"))
+        problems.push(`${pageName}: a link to ${link}, which is no page of the site`);
+      continue;
+    }
+    if (anchor && !idsByPage.get(targetPage)?.has(anchor))
+      problems.push(`${pageName}: a link to ${link}, and ${targetPage} has no #${anchor}`);
+  }
+}
+
+if (problems.length) {
+  for (const problem of problems) console.error(`FAIL ${problem}`);
+  process.exit(1);
+}
+
+for (const { page, html } of built) writeFileSync(join(out, page.out), html);
+
+// The site's own files, the app's icon, and each screenshot a page shows as WebP (made once, again when the PNG changes).
+for (const name of readdirSync(join(siteDir, "assets"))) copyFileSync(join(siteDir, "assets", name), join(out, name));
+copyFileSync(join(root, "Resources/AppIcon.svg"), join(out, "icon.svg"));
+writeFileSync(join(out, ".nojekyll"), "");
+mkdirSync(join(cacheDir, "img"), { recursive: true });
+for (const name of usedShots) {
+  const png = join(shotsDir, `${name}.png`);
+  const webp = join(cacheDir, "img", `${name}.webp`);
+  if (!existsSync(webp) || statSync(webp).mtimeMs < statSync(png).mtimeMs) {
+    const { width } = pngSize(png);
+    const resize = width > maxShotWidth ? ["-resize", String(maxShotWidth), "0"] : [];
+    const run = spawnSync("cwebp", ["-quiet", "-q", "82", "-alpha_q", "90", ...resize, png, "-o", webp]);
+    if (run.error || run.status !== 0) {
+      console.error(`FAIL cwebp couldn't convert ${name}.png (brew install webp): ${run.error ?? run.stderr}`);
+      process.exit(1);
+    }
+  }
+  copyFileSync(webp, join(out, "img", `${name}.webp`));
+}
+
+console.log(`Built ${built.length} pages and ${usedShots.size} screenshots into ${out}`);

@@ -398,8 +398,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var tagKeyWriting: Task<Void, Never>?
     /// The folder view's popover while it is open (`showFolderViewPopover`).
     var folderViewPopover: FolderViewPopover?
-    /// Opens the Help window on a topic (`?`, the toolbar's Help): the app's, unless a test puts its own.
+    /// Opens the Help window on a topic (Keyboard Shortcuts): the app's, unless a test puts its own.
     var openHelp: ((HelpTopicID?) -> Void)?
+    /// Opens the guide on the web (File Trail Help, the toolbar's Help): the app's, unless a test puts its own.
+    var openOnlineHelp: (() -> Void)?
     /// Previews an item: the system's Quick Look panel, unless a test puts its own, so nothing comes on screen.
     var showQuickLook: ((String) -> Void)?
     /// Shares items: the system's share popover, unless a test puts its own, so nothing comes on screen.
@@ -2516,13 +2518,19 @@ extension MainWindowController: ExplorerWindowHandle {
             } else {
                 (NSApp.delegate as? AppDelegate)?.pageWindows?.openSettings()
             }
-        case .openHelp, .openKeyboardShortcuts:
-            // Help opens where it was left; Keyboard Shortcuts always opens that page.
-            let topic: HelpTopicID? = command == .openKeyboardShortcuts ? .shortcuts : nil
-            if let openHelp {
-                openHelp(topic)
+        case .openHelp:
+            // File Trail Help is the guide on the web.
+            if let openOnlineHelp {
+                openOnlineHelp()
             } else {
-                (NSApp.delegate as? AppDelegate)?.pageWindows?.openHelp(topic: topic)
+                (NSApp.delegate as? AppDelegate)?.pageWindows?.openOnlineHelp()
+            }
+        case .openKeyboardShortcuts:
+            // The Help window, always on the page of the keys.
+            if let openHelp {
+                openHelp(.shortcuts)
+            } else {
+                (NSApp.delegate as? AppDelegate)?.pageWindows?.openHelp(topic: .shortcuts)
             }
         case .openInTerminal:
             let paths = ShortcutTargets.openInTerminalPaths(

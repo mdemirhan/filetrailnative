@@ -1,0 +1,83 @@
+<!--
+title: Getting started
+description: Install File Trail, learn your way around its window, and pick up the few keys that make it fast.
+nav: 2
+navTitle: Getting Started
+-->
+<h2>Install File Trail</h2>
+<ol class="steps">
+  <li><strong>Download it</strong> Get <code>FileTrail-arm64.dmg</code> from the <a href="https://github.com/mdemirhan/filetrailnative/releases/latest">latest release</a>.</li>
+  <li><strong>Drag it into Applications</strong> Open the disk image and drag File Trail into your Applications folder.</li>
+  <li><strong>Open it</strong> File Trail is signed and notarized by Apple, so it opens like any app you download.</li>
+</ol>
+<p>File Trail needs an Apple Silicon Mac with macOS 26 Tahoe or later. It has no account, no analytics, and makes no network connections of its own.</p>
+
+<h2>The window at a glance</h2>
+<p>Hover over or tap a number to see what each part of the window does.</p>
+
+<tour name="two-panes" alt="The File Trail window with a folder tree on the left, a photos folder in List view in the middle and a Portfolio folder in Preview Rows on the right">
+  <spot x="8.5" y="13.5" title="Favorites and Locations">Your favorite folders, then Home, your disks and the Trash. Drag Favorites to reorder them.</spot>
+  <spot x="11.8" y="46.4" title="The folder tree">Expand any folder in place to look inside without leaving the folder you're in.</spot>
+  <spot x="17.1" y="89.2" title="Tree options">Fold branches you've left, shorten crowded folders and pin parent folders as you scroll.</spot>
+  <spot x="29" y="8" title="Back, Forward and the folder's name">Press and hold Back or Forward to pick from the folders they lead to.</spot>
+  <spot x="64.5" y="8" title="View, sort and filter">Choose the view and the order, and open the Filter Bar.</spot>
+  <spot x="75.5" y="8" title="Search">Search everything under the folder on screen as you type.</spot>
+  <spot x="92.2" y="8" title="Two panes and the Info panel">Split the tab into two panes, and show details of the selection.</spot>
+  <spot x="48" y="38" title="The active pane">A thin line along its top shows which pane has the keyboard. This one is in List view.</spot>
+  <spot x="77" y="52" title="The second pane">Its own folder, view and history. This one shows the photos in Preview Rows.</spot>
+  <spot x="30" y="89.2" title="Path bar and selection">Click a folder in the path to go there, and see how many items are selected.</spot>
+  <spot x="87" y="89.2" title="Size slider">Makes icons and previews bigger or smaller. <kbd>⌘+</kbd> and <kbd>⌘−</kbd> do the same.</spot>
+</tour>
+
+<h2>Your first five minutes</h2>
+<p>Try these in any folder. Each one is a key or two, and together they're most of what you'll do every day.</p>
+<ol class="steps">
+  <li><strong>Jump to a folder</strong> Press <kbd>⌘K</kbd> and type a few letters of a folder you've visited. File Trail lists the folders you use most, and your Favorites. Return goes there.</li>
+  <li><strong>Type to filter</strong> In any folder, just start typing. The list narrows to the names with those letters, in order. <kbd>Esc</kbd> shows everything again.</li>
+  <li><strong>Look inside a file</strong> Select a file and press <kbd>Space</kbd>. It opens in the pane: photos, code, Markdown, PDFs, documents. <kbd>→</kbd> and <kbd>←</kbd> step through the folder, and <kbd>Esc</kbd> goes back to the list.</li>
+  <li id="two-panes"><strong>Work in two folders at once</strong> Press <kbd>⌘\</kbd> to split the tab into two panes. <kbd>Tab</kbd> moves between the folder tree and the panes.</li>
+  <li><strong>Copy across</strong> Select files and press <kbd>F5</kbd> to copy them to the other pane, or <kbd>F6</kbd> to move them.</li>
+  <li><strong>Undo anything</strong> <kbd>⌘Z</kbd> undoes renames, moves, copies, tags and Move to Trash, one step at a time.</li>
+  <li><strong>Find any command</strong> Press <kbd>⇧⌘P</kbd> for the command palette. Type part of a command's name to run it and see its keys.</li>
+</ol>
+
+<aside class="tip"><p><strong>Every key can be changed.</strong> Settings → Shortcuts gives any command up to two keys of your own, and warns you before taking a key another command has. Help ▸ Keyboard Shortcuts lists them all, with the ones you changed.</p></aside>
+
+<h2>The keys worth learning first</h2>
+<table>
+  <thead><tr><th>Keys</th><th>What they do</th></tr></thead>
+  <tbody>
+    <tr><td><kbd>⌘K</kbd></td><td>Go to a folder you've visited, or type a path</td></tr>
+    <tr><td><kbd>⌘F</kbd></td><td>Search the folder on screen and everything inside it</td></tr>
+    <tr><td><kbd>⇧⌘F</kbd></td><td>Show the Filter Bar: tags, dates, kinds and extensions</td></tr>
+    <tr><td><kbd>Space</kbd></td><td>Open the selected file in the viewer</td></tr>
+    <tr><td><kbd>⌘\</kbd></td><td>Two panes in this tab, or one again</td></tr>
+    <tr><td><kbd>F5</kbd> <kbd>F6</kbd></td><td>Copy or move the selection to the other pane</td></tr>
+    <tr><td><kbd>⌘T</kbd> <kbd>⇧⌘T</kbd></td><td>New tab, and reopen the tab you closed</td></tr>
+    <tr><td><kbd>⌘1</kbd> to <kbd>⌘5</kbd></td><td>Icons, List, Compact List, Preview Grid, Preview Rows</td></tr>
+    <tr><td><kbd>⌘I</kbd></td><td>Show the Info panel</td></tr>
+    <tr><td><kbd>F2</kbd></td><td>Rename the selected item</td></tr>
+    <tr><td><kbd>⇧⌘P</kbd></td><td>Command palette: every command, by name</td></tr>
+  </tbody>
+</table>
+
+<h2 id="coming-from-finder">Coming from Finder</h2>
+<p>File Trail follows Finder wherever Finder has a command, a key or an order of things. A few things work differently, each for a reason:</p>
+<table class="wrap">
+  <thead><tr><th>In Finder</th><th>In File Trail</th></tr></thead>
+  <tbody>
+    <tr><td><kbd>Space</kbd> opens Quick Look</td><td><kbd>Space</kbd> opens the file in the pane, where you can step through the folder, zoom, and even edit text. Quick Look is <kbd>⌘Y</kbd>, and you can give it <kbd>Space</kbd> in Settings → Shortcuts.</td></tr>
+    <tr><td>Files are copied with <kbd>⌘C</kbd> and moved with <kbd>⌥⌘V</kbd></td><td><kbd>⌘X</kbd> cuts and <kbd>⌘V</kbd> moves, as for text. <kbd>⌥⌘V</kbd> still moves whatever is on the clipboard. <a href="copy-and-move.html#cut-copy-and-paste">Why File Trail has its own clipboard</a></td></tr>
+    <tr><td><kbd>Return</kbd> renames</td><td><kbd>F2</kbd> renames, and <kbd>Return</kbd> opens. Settings → Files → Opening Files can make <kbd>Return</kbd> rename.</td></tr>
+    <tr><td>Folders keep their view in hidden <code>.DS_Store</code> files</td><td>Folder views are kept in File Trail's own settings, so nothing is written into your folders, even on disks you can't write to.</td></tr>
+    <tr><td>Search uses Spotlight's index</td><td>Search reads the disk directly as you type, so there's no index to build or fall out of date, and hidden files are one click away.</td></tr>
+  </tbody>
+</table>
+
+<h2>Make it yours</h2>
+<ul>
+  <li><strong>Light, Dark and accent color.</strong> Follow macOS, or keep File Trail light or dark, with your system accent color or one of your own. Settings → General.</li>
+  <li><strong>The toolbar.</strong> Right-click the toolbar, or choose View ▸ Customize Toolbar, to add, remove and reorder buttons as in Finder.</li>
+  <li><strong>Pick up where you left off.</strong> File Trail can reopen your windows, tabs and panes when it starts.</li>
+  <li><strong>Your apps.</strong> Choose the text editor <kbd>⌘E</kbd> opens and the terminal <kbd>⌥⌘T</kbd> opens, and the apps listed first in Open With.</li>
+</ul>

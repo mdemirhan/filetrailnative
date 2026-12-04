@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="{{url}}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:url" content="{{url}}">
+  <meta property="og:image" content="{{siteURL}}img/two-panes.webp">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v={{assetVersion}}">
+  <script src="site.js?v={{assetVersion}}" defer></script>
+</head>
+<body class="layout-{{layout}}">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"><span>File Trail <em>Help</em></span></a>
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Guides">
+        {{nav}}
+        <a href="{{repoURL}}/blob/main/docs/features.md" class="external">All features</a>
+        <a class="download" href="{{repoURL}}/releases/latest">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="content">
+    <div class="page-head">
+      <h1>{{heading}}</h1>
+      <p class="lead">{{lead}}</p>
+    </div>
+    <div class="page-body">
+      {{toc}}
+      <article class="prose">
+        {{content}}
+        {{next}}
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p><img src="icon.svg" alt="" width="20" height="20"> File Trail is a native file and photo browser for macOS 26 and Apple Silicon. Free and open source under the MIT License.</p>
+      <ul>
+        <li><a href="{{repoURL}}/releases/latest">Download</a></li>
+        <li><a href="{{repoURL}}">Source on GitHub</a></li>
+        <li><a href="{{repoURL}}/issues">Report an issue</a></li>
+        <li><a href="{{repoURL}}/blob/main/docs/privacy.md">Privacy</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" aria-label="Screenshot">
+    <form method="dialog"><button class="lightbox-close" aria-label="Close">×</button></form>
+    <img alt="">
+    <p class="lightbox-caption"></p>
+  </dialog>
+</body>
+</html>

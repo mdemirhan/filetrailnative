@@ -1347,7 +1347,7 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.showCommandPalette), "Find any command by its name, and run it"),
         HelpShortcutItem(group: .views, .command(.settings), "Change File Trail’s settings and keyboard shortcuts"),
-        HelpShortcutItem(group: .views, .command(.openHelp), "Open File Trail’s Help"),
+        HelpShortcutItem(group: .views, .command(.openHelp), "Open File Trail’s guide on the web, with pictures"),
         HelpShortcutItem(group: .views, .command(.openKeyboardShortcuts), "List every keyboard shortcut, in Help"),
         HelpShortcutItem(group: .views, .command(.quit), "Close every window and quit File Trail"),
         HelpShortcutItem(group: .views, .fixed("Esc"), "Clear the search in Help"),

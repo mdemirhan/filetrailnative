@@ -171,7 +171,7 @@ Press `Space` to inspect files right inside the pane, or `⌥⌘↓` to open the
   <img src="docs/screenshots/command-palette.png" alt="The Command Palette with pane typed, listing matching commands with their menu paths, shortcuts, and description" width="900">
 </p>
 
-- **Command Palette (`⇧⌘P`) & custom shortcuts.** Run any command by name with recent commands ranked first. Assign up to two shortcuts per command in Settings with conflict warnings, and check searchable built-in Help for your live keybindings.
+- **Command Palette (`⇧⌘P`) & custom shortcuts.** Run any command by name with recent commands ranked first. Assign up to two shortcuts per command in Settings with conflict warnings, and check the searchable built-in Quick Reference for your live keybindings.
 
 ## Batch rename, convert images, and everyday tools
 
@@ -221,6 +221,7 @@ Focusing on macOS 26 and Apple Silicon keeps the app small, fast, and maintainab
 
 ## Learn more
 
+- [The guide](https://mdemirhan.github.io/filetrailnative/) — getting started, finding files, copying and moving, with screenshots (Help ▸ File Trail Help in the app)
 - [Everything File Trail does](docs/features.md) — complete feature reference by area
 - [Building and contributing](docs/development.md) — Swift package layout, tests, and local builds
 - [Privacy](docs/privacy.md) — what stays on your Mac and why nothing leaves it

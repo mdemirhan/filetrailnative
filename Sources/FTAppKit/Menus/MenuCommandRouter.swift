@@ -33,8 +33,10 @@ final class MenuCommandRouter: NSObject, NSMenuItemValidation {
     /// About and Settings are windows of their own; the host opens them when it provides these.
     var onOpenAbout: (() -> Void)?
     var onOpenSettings: (() -> Void)?
-    /// Help is a window too, opened from whichever window has the focus.
+    /// Help's window, on a topic, opened from whichever window has the focus (Keyboard Shortcuts).
     var onOpenHelp: ((HelpTopicID?) -> Void)?
+    /// File Trail Help: the guide on the web, in the browser.
+    var onOpenOnlineHelp: (() -> Void)?
     /// A command chosen with no explorer window open (`ApplicationMenu.commandsWithoutExplorerWindow`).
     var onCommandWithoutExplorerWindow: ((AppCommand) -> Void)?
     /// New Window chosen while another window (Settings) has the keyboard: the host opens it beside the explorer window
@@ -149,8 +151,12 @@ final class MenuCommandRouter: NSObject, NSMenuItemValidation {
     }
 
     func send(_ command: AppCommand, focusedWindow focused: NSWindow?) {
-        if command == .openHelp || command == .openKeyboardShortcuts, let onOpenHelp {
-            onOpenHelp(command == .openKeyboardShortcuts ? .shortcuts : nil)
+        if command == .openHelp, let onOpenOnlineHelp {
+            onOpenOnlineHelp()
+            return
+        }
+        if command == .openKeyboardShortcuts, let onOpenHelp {
+            onOpenHelp(.shortcuts)
             return
         }
         // The menu is shared by every window. When another window (Settings) is focused, edit commands act on its

@@ -320,12 +320,15 @@ import Testing
         #expect(opened == 1)
     }
 
+    // File Trail Help opens the guide on the web, Keyboard Shortcuts the Help window on its page, from any window.
     @Test func opensHelpsWindowFromAnyWindowOnTheKeyboardShortcutsPageForThatItem() {
         let (built, router, _) = make()
         let explorer = FakeExplorerWindow(id: 1)
         routeTo(router, explorer)
         var topics: [HelpTopicID?] = []
+        var online = 0
         router.onOpenHelp = { topics.append($0) }
+        router.onOpenOnlineHelp = { online += 1 }
         let help = submenu(built.menu, "Help")
         router.focusedWindow = { makeOffscreenWindow() }
 
@@ -333,7 +336,8 @@ import Testing
         router.focusedWindow = { nil }
         choose(item(help, "Keyboard Shortcuts"), router)
 
-        #expect(topics == [nil, .shortcuts])
+        #expect(online == 1)
+        #expect(topics == [.shortcuts])
         #expect(explorer.performed.isEmpty)
     }
 

@@ -96,17 +96,20 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // Help opens from its commands. ? on its own is no command's key: in the list or the tree it is typed, as any
-        // other character is.
+        // Help opens from its commands: File Trail Help the guide on the web, Keyboard Shortcuts the Help window on its
+        // page. ? on its own is no command's key: in the list or the tree it is typed, as any other character is.
         @Test func helpOpensFromItsCommandsAndQuestionMarkIsTyped() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, list) = try await harness.openList()
             var opened: [HelpTopicID?] = []
+            var online = 0
             tab.openHelp = { opened.append($0) }
+            tab.openOnlineHelp = { online += 1 }
             tab.perform(.openHelp)
-            #expect(opened.count == 1)
+            #expect(online == 1)
+            #expect(opened.isEmpty)
             tab.perform(.openKeyboardShortcuts)
-            #expect(opened.last == .some(.shortcuts))
+            #expect(opened == [.shortcuts])
             tab.content.focusList()
             let question = try #require(
                 NSEvent.keyEvent(
@@ -117,7 +120,8 @@ extension ExplorerWindowlessTests {
             tab.perform(.focusTreePane)
             #expect(tab.focusedPane == .tree)
             tab.window?.firstResponder?.keyDown(with: question)
-            #expect(opened.count == 2)
+            #expect(opened.count == 1)
+            #expect(online == 1)
             await harness.close()
         }
 

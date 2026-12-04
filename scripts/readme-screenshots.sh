@@ -9,8 +9,8 @@
 # sidebar, so eject those first.
 # A new picture is a new scene: tools/capture/readme/<name>.json ends in a windowShot (or marqueeShot) called <name>,
 # and lands in docs/screenshots/<name>.png. When the UI changes, run this again and every picture is taken again; a
-# scene whose step no longer works fails by name. At the end it names any picture README.md or docs/features.md shows
-# that no scene makes, and any picture in docs/screenshots that neither shows.
+# scene whose step no longer works fails by name. At the end it names any picture README.md, docs/features.md or the
+# guide on the web (site/pages) shows that no scene makes, and any picture in docs/screenshots that none of them shows.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -189,18 +189,25 @@ PY
     fi
 done
 
-# What the pages show against what the scenes make.
-shown="$(grep -ohE 'screenshots/[a-z0-9-]+\.png' README.md docs/features.md | sed 's|.*/||; s|\.png$||' | sort -u)"
+# What the pages show against what the scenes make: the README, features.md, and the guide on the web (site/pages,
+# whose <shot> and <tour> elements name a picture, and whose cards show its WebP).
+shown="$(
+    {
+        grep -ohE 'screenshots/[a-z0-9-]+\.png' README.md docs/features.md | sed 's|.*/||; s|\.png$||'
+        grep -ohE '<(shot|tour) [^>]*name="[a-z0-9-]+"' site/pages/*.html | sed -E 's/.*name="([a-z0-9-]+)"/\1/'
+        grep -ohE 'img/[a-z0-9-]+\.webp' site/pages/*.html | sed 's|img/||; s|\.webp$||'
+    } | sort -u
+)"
 for name in $shown; do
     if [ ! -f "tools/capture/readme/$name.json" ] || [ ! -f "docs/screenshots/$name.png" ]; then
-        echo "FAIL $name is shown in README.md or docs/features.md, and no scene makes it"
+        echo "FAIL $name is shown in README.md, docs/features.md or the guide, and no scene makes it"
         status=1
     fi
 done
 for file in docs/screenshots/*.png; do
     name="$(basename "$file" .png)"
     if ! echo "$shown" | grep -qx "$name"; then
-        echo "FAIL $file is shown in neither README.md nor docs/features.md: remove it and its scene, or show it"
+        echo "FAIL $file is shown in neither README.md, docs/features.md nor the guide: remove it and its scene, or show it"
         status=1
     fi
 done

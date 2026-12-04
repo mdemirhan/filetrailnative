@@ -51,7 +51,8 @@ import Testing
         init(_ preferences: AppPreferences) { self.preferences = preferences }
     }
 
-    // Help is titled "File Trail Help", 900 by 680, at least 560 by 420
+    // Help is titled "File Trail Quick Reference" (File Trail Help is the guide on the web), 900 by 680, at least 560
+    // by 420
     @Test func helpIsAWindowOf900By680() {
         _ = NSApplication.shared
         var told: [HelpTopicID] = []
@@ -59,7 +60,7 @@ import Testing
             shortcuts: .defaults, topic: .files, onTopicChange: { told.append($0) }, onCustomize: {},
             model: AppearanceModel())
         let window = controller.window
-        #expect(window?.title == "File Trail Help")
+        #expect(window?.title == "File Trail Quick Reference")
         #expect(window?.contentRect(forFrameRect: window?.frame ?? .zero).size == NSSize(width: 900, height: 680))
         #expect(window?.contentMinSize == NSSize(width: 560, height: 420))
         #expect(window?.styleMask.contains(.resizable) == true)
@@ -158,7 +159,7 @@ import Testing
 
 }
 
-/// Puts the Help and About windows on screen: only with FILETRAIL_GUI_TESTS=1.
+/// Puts the Help, About and Welcome windows on screen: only with FILETRAIL_GUI_TESTS=1.
 @MainActor
 @Suite(.serialized, .holdsMainLoop, .enabled(if: ProcessInfo.processInfo.environment["FILETRAIL_GUI_TESTS"] == "1"))
 struct PageWindowsGUITests {
@@ -168,9 +169,12 @@ struct PageWindowsGUITests {
         pages.presentsWindows = true
         pages.openHelp()
         pages.openAbout()
+        pages.openWelcome()
         #expect(pages.helpWindow?.window?.isVisible == true)
         #expect(pages.aboutWindow?.window?.isVisible == true)
+        #expect(pages.welcomeWindow?.window?.isVisible == true)
         pages.helpWindow?.window?.close()
         pages.aboutWindow?.window?.close()
+        pages.welcomeWindow?.window?.close()
     }
 }
