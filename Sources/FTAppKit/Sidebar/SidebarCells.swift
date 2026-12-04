@@ -276,7 +276,7 @@ final class SidebarItemCell: NSTableCellView {
                 color: selectedFocused ? onSelection : ChromeColors.color(accent.solid))
         case .favorite:
             icon.content = .symbol(
-                (item.icon ?? .folder).symbolName, pointSize: layout.symbolPointSize,
+                SidebarIcons.favoriteSymbolName(for: item.icon), pointSize: layout.symbolPointSize,
                 color: selectedFocused ? onSelection : ChromeColors.color(accent.solid))
         case .location:
             icon.content = .symbol(

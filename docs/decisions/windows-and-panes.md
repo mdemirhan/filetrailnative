@@ -254,6 +254,8 @@ The plan they were built from, with the reasons for each and what was dropped, i
   - **Change Icon… offers about 240 of the system's symbols** (SF Symbols), in groups of what they are about, each found by a word for it (its name, its symbol's name, words such as "pets" or "git");
     no icons of the app's own.
     They are a list kept in the app (`FavoriteSymbols`), which a new symbol joins in one line.
+    What is typed is split into words as the symbols' names are, at spaces, dots and dashes, so "Wi-Fi", "doc.text" and "aid" (of "first aid") find theirs.
+    Only the symbols the running macOS has are offered; a favorite saved with a symbol it hasn't (from a later macOS) shows a folder.
     Dropped: every symbol the system has, about 8,600, read with Apple's search words from the system's undocumented CoreGlyphs files, which a later macOS may change, and most of which are letters, numbers and arrows.
   - **The picker is a popover as Tags… is** (the owner, 2026-12-03): a title, a filter with the keyboard, then the symbols in a grid of 8 with the favorite's own marked, and the name of the one highlighted at its foot.
     The arrows move the highlight while the filter keeps the keyboard, Return or a click gives the favorite that icon and closes it (a favorite has one icon, where an item has several tags), and Esc clears the filter, then closes it.

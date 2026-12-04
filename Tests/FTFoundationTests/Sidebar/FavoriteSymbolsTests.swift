@@ -21,6 +21,24 @@ struct FavoriteSymbolsTests {
         #expect(!names("older").contains("folder"))
     }
 
+    // The text typed is split into words as a symbol's are, on spaces, dots and dashes: a word of several ("first
+    // aid", "thumbs up", "apple watch") is found by any of them or all; a title or a symbol's name typed as spelled
+    // ("Wi-Fi", "Plug-ins", "doc.text", "arrow.down.circle") finds it; text with no word in it finds nothing.
+    @Test func wordsAreSplitAlikeInWhatIsTypedAndInTheSymbols() {
+        func names(_ text: String) -> [String] { FavoriteSymbols.matching(text).map(\.icon.symbolName) }
+        #expect(names("first aid").contains("cross.case"))
+        #expect(names("aid").contains("cross.case"))
+        #expect(names("thumbs").contains("hand.thumbsup"))
+        #expect(names("thumbs up").contains("hand.thumbsup"))
+        #expect(names("apple watch").contains("applewatch"))
+        #expect(names("Wi-Fi").contains("wifi"))
+        #expect(names("Plug-ins").contains("puzzlepiece"))
+        #expect(names("doc.text").contains("doc.text"))
+        #expect(names("arrow.down.circle").contains("arrow.down.circle"))
+        #expect(names("-").isEmpty)
+        #expect(names(" . ").isEmpty)
+    }
+
     // Each symbol once, each with a name; a favorite's icon of before is among them, and so is every place's.
     @Test func everySymbolIsThereOnceWithAName() {
         let names = FavoriteSymbols.all.map(\.icon.symbolName)

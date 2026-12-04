@@ -90,6 +90,17 @@ extension CommandIcon {
 
 /// System symbols drawn by the app's own views.
 enum SymbolGlyph {
+    @MainActor private static var known: [String: Bool] = [:]
+
+    /// Whether the running macOS has the symbol `name`: one added in a later release than this one has none, and
+    /// would draw as nothing. Asked once a name.
+    @MainActor static func exists(_ name: String) -> Bool {
+        if let answer = known[name] { return answer }
+        let answer = NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+        known[name] = answer
+        return answer
+    }
+
     /// The symbol `name` as a template image; `pointSize` nil leaves its size to whatever shows it.
     static func image(_ name: String, pointSize: Double? = nil, weight: NSFont.Weight = .regular) -> NSImage {
         guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil) else { return NSImage() }

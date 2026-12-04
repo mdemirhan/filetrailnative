@@ -85,12 +85,10 @@ public enum FavoriteSymbols {
             self.words = words
         }
 
-        /// Every word it is found by: its title's, its symbol name's parts and `words`, folded.
+        /// Every word it is found by: those of its title, of its symbol's name and of `words`, each split where a
+        /// space, a dot or a dash is ("Wi-Fi", "doc.text", "first aid"), folded.
         fileprivate var searchWords: [String] {
-            let parts =
-                title.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
-                + icon.symbolName.split(separator: ".").map(String.init) + words
-            return parts.map(FavoriteSymbols.fold)
+            ([title, icon.symbolName] + words).flatMap(FavoriteSymbols.words)
         }
     }
 
@@ -99,15 +97,23 @@ public enum FavoriteSymbols {
         byName[name]
     }
 
-    /// The symbols whose words start with every word of `text`, in the order of `all`: all of them for no text.
-    /// Case and accents don't count ("Fotos" doesn't find Photos; "photo" and "PHOTO" do).
+    /// The symbols whose words start with every word of `text`, in the order of `all`: all of them for no text, none
+    /// for text with no word in it ("-", "."). The text is split into words as the symbols' are, so a title or a
+    /// symbol's name typed as it is spelled finds it ("Wi-Fi", "doc.text"). Case and accents don't count ("Fotos"
+    /// doesn't find Photos; "photo" and "PHOTO" do).
     public static func matching(_ text: String) -> [Symbol] {
-        let typed = fold(text).split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !typed.isEmpty else { return all }
+        guard text.contains(where: { !$0.isWhitespace }) else { return all }
+        let typed = words(text)
+        guard !typed.isEmpty else { return [] }
         return all.filter { symbol in
             let words = symbol.searchWords
             return typed.allSatisfy { part in words.contains { $0.hasPrefix(part) } }
         }
+    }
+
+    /// The words of `text`, folded: split wherever there is neither a letter nor a digit.
+    static func words(_ text: String) -> [String] {
+        fold(text).split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
     }
 
     static func fold(_ text: String) -> String {

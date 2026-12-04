@@ -67,6 +67,29 @@ import Testing
         #expect(SidebarIcons.symbol("internaldrive", pointSize: 16) != nil)
     }
 
+    // A favorite whose symbol the running macOS hasn't (saved on a later release) draws a folder, never nothing; one
+    // it has draws its own.
+    @Test func aFavoriteWhoseSymbolMacOSLacksIsAFolder() throws {
+        #expect(SidebarIcons.favoriteSymbolName(for: FavoriteIconID("no.such.symbol")) == "folder")
+        #expect(SidebarIcons.favoriteSymbolName(for: .music) == "music.note")
+        #expect(SidebarIcons.favoriteSymbolName(for: nil) == "folder")
+        #expect(SidebarIcons.favoriteSymbolName(for: .music, exists: { $0 != "music.note" }) == "folder")
+        #expect(try symbol(favorite(FavoriteIconID("no.such.symbol"))).name == "folder")
+        #expect(SymbolGlyph.exists("folder") && !SymbolGlyph.exists("no.such.symbol"))
+    }
+
+    // Change Icon… offers only the symbols the running macOS has: one it lacks is no blank cell, nor found by a word.
+    @Test func thePickerOffersOnlyTheSymbolsMacOSHas() {
+        let lacking: Set<String> = ["music.note", "wifi"]
+        let picker = FavoriteIconPopover(
+            name: "Box", current: .folder, symbolExists: { !lacking.contains($0) }, choose: { _ in })
+        #expect(!picker.symbols.contains { lacking.contains($0.icon.symbolName) })
+        #expect(picker.symbols.count == FavoriteSymbols.all.count - lacking.count)
+        picker.view.filter.stringValue = "wi"
+        picker.filterChanged()
+        #expect(!picker.symbols.contains { $0.icon.symbolName == "wifi" })
+    }
+
     // The disclosure chevron turns over 120 ms, ending where the row is.
     @Test func theChevronTurnsToWhereItIs() async {
         let chevron = SidebarChevronView()

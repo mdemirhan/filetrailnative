@@ -32,6 +32,16 @@ enum SidebarIcons {
         return icon == .server ? "network" : icon.symbolName
     }
 
+    /// The symbol of a favorite: its own, or a folder's when it has none or the running macOS hasn't its own (a symbol
+    /// saved on a later release), which would draw as nothing.
+    @MainActor
+    static func favoriteSymbolName(
+        for icon: FavoriteIconID?, exists: @MainActor (String) -> Bool = SymbolGlyph.exists
+    ) -> String {
+        let name = (icon ?? .folder).symbolName
+        return exists(name) ? name : FavoriteIconID.folder.symbolName
+    }
+
     /// A symbol at a point size, a template that takes the color of whatever shows it.
     static func symbol(_ name: String, pointSize: Double) -> NSImage? {
         NSImage(systemSymbolName: name, accessibilityDescription: nil)?

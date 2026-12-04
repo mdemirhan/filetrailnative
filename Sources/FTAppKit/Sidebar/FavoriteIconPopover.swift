@@ -17,14 +17,22 @@ final class FavoriteIconPopover: NSObject, NSPopoverDelegate {
     /// The favorite's icon as it opened.
     let current: FavoriteIconID
     private let choose: (FavoriteIconID) -> Void
+    /// Whether the running macOS has a symbol: one it hasn't would be a blank cell, so it isn't offered.
+    private let symbolExists: @MainActor (String) -> Bool
     /// The symbols the filter leaves, in the grid's order.
-    private(set) var symbols = FavoriteSymbols.all
+    private(set) var symbols: [FavoriteSymbols.Symbol]
     let view: FavoriteIconPickerView
 
-    /// `name`: the favorite's, for the title. `choose`: what a symbol chosen does.
-    init(name: String, current: FavoriteIconID, choose: @escaping (FavoriteIconID) -> Void) {
+    /// `name`: the favorite's, for the title. `choose`: what a symbol chosen does. `symbolExists`: whether macOS has
+    /// a symbol (tests give their own).
+    init(
+        name: String, current: FavoriteIconID, symbolExists: @escaping @MainActor (String) -> Bool = SymbolGlyph.exists,
+        choose: @escaping (FavoriteIconID) -> Void
+    ) {
         self.current = current
         self.choose = choose
+        self.symbolExists = symbolExists
+        symbols = FavoriteSymbols.all.filter { symbolExists($0.icon.symbolName) }
         view = FavoriteIconPickerView(title: "Icon for \u{201C}\(name)\u{201D}")
         super.init()
         view.owner = self
@@ -76,7 +84,7 @@ final class FavoriteIconPopover: NSObject, NSPopoverDelegate {
     /// The symbols the filter's text finds; the first is highlighted, or with no text the favorite's own.
     func filterChanged() {
         let text = view.filter.stringValue
-        symbols = FavoriteSymbols.matching(text)
+        symbols = FavoriteSymbols.matching(text).filter { symbolExists($0.icon.symbolName) }
         let highlighted = text.isEmpty ? symbols.firstIndex { $0.icon == current } : (symbols.isEmpty ? nil : 0)
         view.show(symbols, current: current, highlighted: highlighted)
         view.revealHighlighted()
