@@ -51,8 +51,17 @@ extension WriteCoordinator {
         for item in request.items where !sources.insert(NameKeys.Exact(item.sourcePath)).inserted {
             throw WriteCoordinatorError("\u{201C}\(NodePath.basename(item.sourcePath))\u{201D} is in the list twice.")
         }
+        // A copy is made beside its file: one under the file's own name would be nothing.
+        request.copies = try payload.copies.compactMap { copy in
+            let source = NodePath.resolve(copy.sourcePath)
+            let name = InlineRenameRules.trimmedName(copy.destinationName)
+            guard !sameText(NodePath.basename(source), name) else { return nil }
+            if let refusal = ItemNames.error(for: name) { throw WriteCoordinatorError(refusal) }
+            return BatchRenameRequest.Copy(sourcePath: source, destinationName: name)
+        }
         let sourcePaths = request.items.map(\.sourcePath)
-        try WriteGuards.assertNotProtectedPath(sourcePaths, homePath: homePath)
+        let copied = request.copies.map(\.sourcePath)
+        try WriteGuards.assertNotProtectedPath(sourcePaths + copied, homePath: homePath)
         try await assertNotSystemLocation(sourcePaths, verb: "renamed")
         try await assertOnOneDisk(sourcePaths)
         return request
@@ -86,7 +95,7 @@ extension WriteCoordinator {
         _ request: BatchRenameRequest, _ operation: LocalWriteOperation, _ fileSystem: LocalBatchRenameFileSystem
     ) async {
         let startedAt = Date()
-        let totalItemCount = request.items.count
+        let totalItemCount = request.items.count + request.copies.count
         let operationId = operation.operationId
         let action = operation.action
         let signal = operation.signal
@@ -104,6 +113,14 @@ extension WriteCoordinator {
                 }
             }
         }
+        // The copies first, while every file is still under the name they are made from.
+        let copies = request.copies.map {
+            (source: $0.sourcePath, destination: NodePath.join(NodePath.dirname($0.sourcePath), $0.destinationName))
+        }
+        let disk = fileSystem.disk
+        let made =
+            copies.isEmpty
+            ? [] : await LocalOperations.onDisk { LocalOperations.copyFiles(copies, disk, signal: signal) }
         var run: BatchRenameRun
         do {
             run = try await LocalOperations.onDisk {
@@ -120,9 +137,12 @@ extension WriteCoordinator {
                 },
                 completedItemCount: 0, cancelled: false)
         }
-        let failedItemCount = run.items.filter { $0.status == .failed }.count
+        let copiedCount = made.filter { $0.item.status == .completed }.count
+        let allItems = run.items + made.map(\.item)
+        let completedItemCount = run.completedItemCount + copiedCount
+        let failedItemCount = allItems.filter { $0.status == .failed }.count
         let status = LocalWriteResults.terminalStatus(
-            cancelled: run.cancelled, completedItemCount: run.completedItemCount, failedItemCount: failedItemCount)
+            cancelled: run.cancelled, completedItemCount: completedItemCount, failedItemCount: failedItemCount)
         // One folder when all the items are in it, for the window to look at.
         var seen = Set<NameKeys.Exact>()
         let folders = request.items.map { NodePath.dirname(NodePath.resolve($0.sourcePath)) }
@@ -130,17 +150,26 @@ extension WriteCoordinator {
         let error: String? =
             run.cancelled
             ? LocalWriteResults.stoppedMessage(run.completedItemCount, "renamed")
-            : failedItemCount > 0 ? (run.items.first { $0.status == .failed }?.error ?? "Rename failed.") : nil
+            : failedItemCount > 0 ? (allItems.first { $0.status == .failed }?.error ?? "Rename failed.") : nil
         let result = LocalWriteResults.result(
             operationId: operationId, action: action, targetPath: folders.count == 1 ? folders[0] : nil,
             startedAt: startedAt, finishedAt: Date(), totalItemCount: totalItemCount,
-            completedItemCount: run.completedItemCount, items: run.items, status: status, error: error)
+            completedItemCount: completedItemCount, items: allItems, status: status, error: error)
         let items = run.items
         let renamedItems = await LocalOperations.onDisk { BatchRenameExecution.movedItemsOf(fileSystem, items) }
-        let step = UndoStep.batchRenamed(items: renamedItems)
+        // One step of Undo: the copies go to the Trash and the items take their old names back. A copy on a disk
+        // without a Trash couldn't be taken back, so then none of it can be undone, as for New Folder.
+        let steps = made.compactMap(\.step) + (renamedItems.isEmpty ? [] : [UndoStep.batchRenamed(items: renamedItems)])
+        let copiesWithoutTrash = made.contains {
+            guard $0.step != nil, let path = $0.item.destinationPath else { return false }
+            return !canBeTrashed(in: NodePath.dirname(path))
+        }
+        let undoLog: UndoLog? =
+            steps.isEmpty
+            ? nil : copiesWithoutTrash ? .notUndoable(reason: .noTrash) : .undoable(units: [UndoUnit(steps: steps)])
         operation.emit(
             operation.progress(
-                status, completedItemCount: run.completedItemCount, totalItemCount: totalItemCount, result: result),
-            undoLog: renamedItems.isEmpty ? nil : .undoable(units: [UndoUnit(steps: [step])]))
+                status, completedItemCount: completedItemCount, totalItemCount: totalItemCount, result: result),
+            undoLog: undoLog)
     }
 }

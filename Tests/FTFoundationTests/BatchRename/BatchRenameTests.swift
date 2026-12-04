@@ -1180,6 +1180,37 @@ private enum ClashCase {
             made.items.map(outcome) == ["skippedTaken:AA1.ARW", "skippedTaken:AA1.JPG", "skippedTaken:AAA1.xmp"])
     }
 
+    // A copy of a sidecar a picture takes asks for its new name with the picture's, and is numbered with it when that
+    // name is taken.
+    @Test func aCopiedSidecarAsksForItsNameWithThePictures() {
+        let raw = BatchRenameItem(path: "/trip/IMG_1.ARW", name: "IMG_1.ARW", copiedSidecars: ["IMG_1.xmp"])
+        let trip = BatchRenameSettings(find: "IMG", replaceWith: "Trip")
+        #expect(plan(trip, [raw], others: ["IMG_1.xmp"]).items.map(outcome) == ["Trip_1.ARW"])
+        let numbered = plan(trip, [raw], others: ["IMG_1.xmp", "Trip_1.xmp"])
+        #expect(numbered.items.map(outcome) == ["Trip_1 2.ARW"])
+        #expect(numbered.takenSidecars == [0: [0]])
+    }
+
+    // A copy whose name is the sidecar's own as the disk compares names (only its case changed, case ignored) is
+    // none: it holds nothing back.
+    @Test func aCopyUnderTheSidecarsOwnNameHoldsNothingBack() {
+        let raw = BatchRenameItem(path: "/trip/IMG_1.ARW", name: "IMG_1.ARW", copiedSidecars: ["IMG_1.xmp"])
+        let lower = BatchRenameSettings(find: "IMG", replaceWith: "img", matchCase: true)
+        let made = plan(lower, [raw], others: ["IMG_1.xmp"])
+        #expect(made.items.map(outcome) == ["img_1.ARW"])
+        #expect(made.takenSidecars.isEmpty)
+    }
+
+    // A copy is made before anything is renamed: a name another item of the batch gives up is still taken for it.
+    @Test func aCopysNameIsTakenWhileAnItemStillHasIt() {
+        let raw = BatchRenameItem(path: "/trip/A.ARW", name: "A.ARW", copiedSidecars: ["A.xmp"])
+        let going = BatchRenameItem(path: "/trip/AA.xmp", name: "AA.xmp")
+        let doubled = BatchRenameSettings(find: "^(.)", replaceWith: "$1$1", useRegex: true)
+        // A.ARW's copy wants AA.xmp, which AA.xmp gives up becoming AAA.xmp: still there when the copy is made.
+        let made = plan(doubled, [raw, going], others: ["A.xmp"])
+        #expect(made.items.map(outcome) == ["AA 2.ARW", "AAA.xmp"])
+    }
+
     // Two pictures given different names give their shared sidecar two: the second's is no name the first gave it.
     @Test func aSharedSidecarGivenTwoNamesIsAskedForTwice() {
         let items = [picture("IMG_1.ARW", ["IMG_1.xmp"]), picture("IMG_1.JPG", ["IMG_1.xmp"])]

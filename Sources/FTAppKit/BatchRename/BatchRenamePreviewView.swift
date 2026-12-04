@@ -63,8 +63,11 @@ struct BatchRenamePreviewRow: Equatable {
             guard !target.sidecars.isEmpty else { continue }
             let names = sidecarNames(index)
             for (place, sidecar) in target.sidecars.enumerated() {
+                let outcome = names.indices.contains(place) ? names[place] : .keeps
+                // Shown under another picture of it.
+                if outcome == .withAnother { continue }
                 var row = BatchRenamePreviewRow(kind: .item, path: sidecar.path, oldName: sidecar.name, isSidecar: true)
-                switch names.indices.contains(place) ? names[place] : .keeps {
+                switch outcome {
                 case .renamed(let name):
                     row.newName = name
                     row.segments = sidecarSegments(name, picture: new?.segments ?? [])
@@ -73,12 +76,13 @@ struct BatchRenamePreviewRow: Equatable {
                     row.newName = name
                     row.segments = sidecarSegments(name, picture: new?.segments ?? [])
                     row.tone = BatchRenameSheetText.rowTone(item)
-                    row.note = BatchRenameSheetText.describeSidecar(
-                        item, held: taken.contains(place), sharedLeft: false)
-                case .keeps:
+                    row.note = BatchRenameSheetText.describeSidecar(item, held: taken.contains(place))
+                case .copied(let name, let keptBy):
+                    row.newName = name
+                    row.segments = sidecarSegments(name, picture: new?.segments ?? [])
+                    row.note = BatchRenameSheetText.describeSidecarCopy(keptBy: keptBy)
+                case .keeps, .withAnother:
                     break
-                case .sharedApart:
-                    row.note = BatchRenameSheetText.describeSidecar(item, held: false, sharedLeft: true)
                 }
                 rows.append(row)
             }

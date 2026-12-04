@@ -13,16 +13,18 @@ extension BatchRename {
     /// a name only where theirs are free too, a number goes to all of them, and one left as it is keeps them as they
     /// are. A sidecar two pictures share (a RAW's and its JPEG's `IMG_0138.xmp`) is among the sidecars of each: the name
     /// one of them gives it is no clash for the other giving it the same, so the two take one name, or one number,
-    /// together.
+    /// together. A copy of a sidecar a picture takes (`BatchRenameItem.copiedSidecars`) asks for its name with the
+    /// picture's too, but gives up no name, and finds taken any name the folder has now.
     public static func planBatchRename(_ input: BatchRenamePlanInput) -> BatchRenamePlan {
         let proposed = proposeNames(settings: input.settings, items: input.items, now: input.now)
         var plan = [BatchRenamePlanItem](repeating: .unchanged, count: input.items.count)
         var takenSidecars: [Int: [Int]] = [:]
-        // The names an item has now, and would have as `name`: its own, then its sidecars' in their own form.
+        // The names an item has now and gives up, and would have as `name`: its own, then its sidecars' in their own
+        // form, then its copies'.
         func oldNames(_ item: BatchRenameItem) -> [String] { [item.name] + item.sidecars }
         func newNames(_ item: BatchRenameItem, _ name: String, caseSensitive: Bool) -> [String] {
             [name]
-                + item.sidecars.map {
+                + (item.sidecars + item.copiedSidecars).map {
                     SidecarNames.renamed($0, picture: item.name, to: name, caseSensitive: caseSensitive)
                 }
         }
@@ -61,6 +63,8 @@ extension BatchRename {
                 }
             }
             var taken = Set((folder?.names ?? []).map(key))
+            // What the folder has now: a copy is made before any name is given up.
+            let there = taken
             // The number to try first for each name wanted more than once: names are only ever added to `taken`,
             // so the numbers below the last one given stay taken.
             var nextNumber: [NameKeys.Exact: Int] = [:]
@@ -73,9 +77,14 @@ extension BatchRename {
             // same sidecar, by another picture sharing it, isn't.
             func isTaken(_ names: [NameKeys.Exact], _ place: Int, of item: BatchRenameItem) -> Bool {
                 let name = names[place]
+                if place > item.sidecars.count {
+                    // A copy under the sidecar's own name, as the disk compares names, is none: nothing is asked.
+                    if name == key((item.sidecars + item.copiedSidecars)[place - 1]) { return false }
+                    if there.contains(name) { return true }
+                }
                 guard taken.contains(name) else { return false }
                 guard place > 0, let sidecar = givenSidecar[name] else { return true }
-                return sidecar != key(item.sidecars[place - 1])
+                return sidecar != key((item.sidecars + item.copiedSidecars)[place - 1])
             }
             func clashes(_ item: BatchRenameItem, _ name: String) -> Bool {
                 let names = newNames(item, name, caseSensitive: caseSensitive).map(key)
@@ -85,7 +94,7 @@ extension BatchRename {
                 for (place, name) in newNames(item, name, caseSensitive: caseSensitive).map(key).enumerated() {
                     taken.insert(name)
                     given[name, default: []].append(index)
-                    if place > 0 { givenSidecar[name] = key(item.sidecars[place - 1]) }
+                    if place > 0 { givenSidecar[name] = key((item.sidecars + item.copiedSidecars)[place - 1]) }
                 }
             }
             // Items skipped for a clash: they keep their old names.

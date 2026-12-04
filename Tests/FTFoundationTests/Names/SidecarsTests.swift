@@ -111,6 +111,50 @@ struct SidecarsTests {
                 == "Trip.ARW.xmp")
     }
 
+    // Pictures that part on a sidecar each keep one: with one keeping its name, every new name is a copy; with none,
+    // the last new name takes the sidecar itself and the others a copy; names alike are one, and a new name that
+    // leaves the sidecar its own counts as keeping it.
+    @Test func picturesThatPartOnASidecarEachKeepOne() {
+        #expect(
+            SidecarParting.of(current: "IMG_1.xmp", newNames: ["Trip.xmp"], kept: false)
+                == SidecarParting(renamedTo: "Trip.xmp", copiedTo: []))
+        #expect(
+            SidecarParting.of(current: "IMG_1.xmp", newNames: ["Trip.xmp"], kept: true)
+                == SidecarParting(renamedTo: nil, copiedTo: ["Trip.xmp"]))
+        #expect(
+            SidecarParting.of(current: "IMG_1.xmp", newNames: ["A.xmp", "B.xmp"], kept: false)
+                == SidecarParting(renamedTo: "B.xmp", copiedTo: ["A.xmp"]))
+        #expect(
+            SidecarParting.of(current: "IMG_1.xmp", newNames: ["Trip.xmp", "Trip.xmp"], kept: false)
+                == SidecarParting(renamedTo: "Trip.xmp", copiedTo: []))
+        #expect(
+            SidecarParting.of(current: "IMG_1.xmp", newNames: ["IMG_1.xmp", "Trip.xmp"], kept: false)
+                == SidecarParting(renamedTo: nil, copiedTo: ["Trip.xmp"]))
+        #expect(
+            SidecarParting.of(current: "IMG_1.xmp", newNames: [], kept: true)
+                == SidecarParting(renamedTo: nil, copiedTo: []))
+    }
+
+    // On a disk that ignores case, a new name that changes only the sidecar's case still matches it: the picture
+    // keeps it, and needs no copy; all of its pictures changing only its case take it along. Where case counts, such
+    // a name is a name of its own.
+    @Test func aCaseOnlyChangeKeepsTheSidecarWhereCaseIsIgnored() {
+        #expect(
+            SidecarParting.of(current: "IMG_1.xmp", newNames: ["img_1.xmp"], kept: true, caseSensitive: false)
+                == SidecarParting(renamedTo: nil, copiedTo: []))
+        #expect(
+            SidecarParting.of(
+                current: "IMG_1.xmp", newNames: ["img_1.xmp", "Trip.xmp"], kept: false, caseSensitive: false)
+                == SidecarParting(renamedTo: nil, copiedTo: ["Trip.xmp"]))
+        #expect(
+            SidecarParting.of(
+                current: "IMG_1.xmp", newNames: ["img_1.xmp", "img_1.xmp"], kept: false, caseSensitive: false)
+                == SidecarParting(renamedTo: "img_1.xmp", copiedTo: []))
+        #expect(
+            SidecarParting.of(current: "IMG_1.xmp", newNames: ["img_1.xmp"], kept: true, caseSensitive: true)
+                == SidecarParting(renamedTo: nil, copiedTo: ["img_1.xmp"]))
+    }
+
     @Test func theMarkAndTheWords() {
         #expect(SidecarNames.mark("IMG_0138.xmp") == "XMP")
         #expect(SidecarNames.mark("IMG_0138.ARW.aae") == "AAE")

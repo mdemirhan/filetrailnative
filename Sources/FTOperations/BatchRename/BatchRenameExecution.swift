@@ -18,15 +18,32 @@ public struct BatchRenameRequest: Equatable, Sendable {
         }
     }
 
+    /// A file copied beside itself under another name, never over an item there, before anything is renamed: a
+    /// sidecar two pictures share when only one of them takes a new name, so each keeps one.
+    public struct Copy: Equatable, Sendable {
+        public var sourcePath: String
+        public var destinationName: String
+
+        public init(sourcePath: String, destinationName: String) {
+            self.sourcePath = sourcePath
+            self.destinationName = destinationName
+        }
+    }
+
     public var items: [Item]
     public var onConflict: BatchRenameOnConflict
     /// " ", "-" or "_": what goes before a number added to a name found taken.
     public var numberSeparator: String
+    /// Made first, in the same step of Undo; a name found taken leaves that copy out and is said, never numbered.
+    public var copies: [Copy]
 
-    public init(items: [Item], onConflict: BatchRenameOnConflict = .number, numberSeparator: String = " ") {
+    public init(
+        items: [Item], onConflict: BatchRenameOnConflict = .number, numberSeparator: String = " ", copies: [Copy] = []
+    ) {
         self.items = items
         self.onConflict = onConflict
         self.numberSeparator = numberSeparator
+        self.copies = copies
     }
 }
 

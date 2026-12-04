@@ -187,15 +187,20 @@ public enum BatchRenameSheetText {
     }
 
     /// What is said under a sidecar's new name: why it is held with its picture when its own name is what is taken
-    /// (`held`), or that a sidecar two pictures share stays as it is when their new names would give it two.
-    public static func describeSidecar(_ item: BatchRenamePlanItem, held: Bool, sharedLeft: Bool) -> RowNote? {
-        if sharedLeft { return RowNote(text: "Left as it is: its pictures get different names", tone: .muted) }
+    /// (`held`).
+    public static func describeSidecar(_ item: BatchRenamePlanItem, held: Bool) -> RowNote? {
         guard held, case .problem(_, _, let problem) = item else { return nil }
         switch problem {
         case .taken: return RowNote(text: "An item in this folder already has this name", tone: .danger)
         case .skippedTaken: return RowNote(text: "Left as it is: the name is taken", tone: .muted)
         default: return nil
         }
+    }
+
+    /// What is said under the name a copy of a sidecar takes, which pictures share: the picture that keeps the sidecar
+    /// itself, by its name once renamed (a RAW renamed beside its JPEG takes a copy, and the JPEG keeps the sidecar).
+    public static func describeSidecarCopy(keptBy picture: String) -> RowNote {
+        RowNote(text: "A copy: \u{201C}\(picture)\u{201D} keeps the sidecar", tone: .muted)
     }
 
     /// How a row is drawn as a whole.

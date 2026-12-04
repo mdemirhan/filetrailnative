@@ -66,8 +66,10 @@ extension MainWindowController {
         let clipboard = services.clipboard
         let current = clipboard.contents
         let plan = ClipboardRules.planAdd(current, mode, paths, entries: entries)
-        let (next, report) = ClipboardRules.applyAdd(
-            plan, to: current, answer: answer, stamp: WindowWriteActions.clipboardStamp())
+        let stamp = WindowWriteActions.clipboardStamp()
+        let (added, report) = ClipboardRules.applyAdd(plan, to: current, answer: answer, stamp: stamp)
+        // A sidecar is moved only with every picture of its, copied while one stays.
+        let next = settlingSidecarIntents(added, of: paths, at: stamp)
         if next != current {
             clipboard.set(next, from: windowID)
             clipboardChanged()
@@ -85,8 +87,11 @@ extension MainWindowController {
     func removeFromClipboard(_ paths: [String]) {
         let clipboard = services.clipboard
         let (carried, kept) = clipboardSidecars(with: paths, keptBy: clipboard.contents.sourcePaths)
-        let paths = paths + carried.filter { !kept.contains(DiskPath($0)) }
-        let next = ClipboardRules.removeItems(clipboard.contents, paths)
+        let removing = paths + carried.filter { !kept.contains(DiskPath($0)) }
+        // A sidecar a picture still on the clipboard keeps is moved only while every picture of its is.
+        let next = settlingSidecarIntents(
+            ClipboardRules.removeItems(clipboard.contents, removing), of: paths,
+            at: WindowWriteActions.clipboardStamp())
         guard next != clipboard.contents else { return }
         clipboard.set(next, follows: clipboard.contents.capturedAt, from: windowID)
         clipboardChanged()
@@ -95,8 +100,10 @@ extension MainWindowController {
     /// Copy Instead of Moving, Move Instead of Copying: the items at `paths` are pasted as `mode` says from now on.
     func setClipboardMode(_ paths: [String], to mode: ClipboardMode) {
         let clipboard = services.clipboard
-        let next = ClipboardRules.setMode(
-            clipboard.contents, paths, to: mode, at: WindowWriteActions.clipboardStamp())
+        let stamp = WindowWriteActions.clipboardStamp()
+        // The sidecars of the pictures switched are moved only while every picture of theirs is.
+        let next = settlingSidecarIntents(
+            ClipboardRules.setMode(clipboard.contents, paths, to: mode, at: stamp), of: paths, at: stamp)
         guard next != clipboard.contents else { return }
         clipboard.set(next, follows: clipboard.contents.capturedAt, from: windowID)
         clipboardChanged()

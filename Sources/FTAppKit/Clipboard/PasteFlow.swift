@@ -162,6 +162,23 @@ final class PreparingDialog {
 }
 
 extension WindowWriteActions {
+    /// Those of `copied` in `destination` that are sidecars of pictures among `inPlace` (left where they are, as they
+    /// are in `destination` already), told from the names alone as a folder's sidecars are (`SidecarIndex`), case
+    /// ignored: only where every picture of it the paste names is left so, as one copied beside it takes a copy of it.
+    static func sidecarsBeside(_ inPlace: [String], copied: [String], in destination: String) -> [String] {
+        guard !inPlace.isEmpty else { return [] }
+        let here = DiskPath(NodePath.resolve(destination))
+        let candidates = copied.filter { DiskPath(NodePath.dirname(NodePath.resolve($0))) == here }
+        guard !candidates.isEmpty else { return [] }
+        let names = (inPlace + candidates).map(NodePath.basename)
+        let index = SidecarIndex(
+            names: names, isFolder: Array(repeating: false, count: names.count), caseSensitive: false)
+        return candidates.indices.compactMap { place in
+            let pictures = index.picturesOf[inPlace.count + place] ?? []
+            return !pictures.isEmpty && pictures.allSatisfy { $0 < inPlace.count } ? candidates[place] : nil
+        }
+    }
+
     /// The analysis found issues: the sources it leaves out, and what follows.
     func leaveOut(
         _ report: CopyPasteAnalysisReport, mode: FTOperations.CopyPasteMode, sources: [String], destination: String,
@@ -187,7 +204,12 @@ extension WindowWriteActions {
             return .blocked(message: message)
         }
         if !leftOut.missing.isEmpty { onSourcesMissing?(leftOut.missing) }
-        let out = Set((leftOut.alreadyInPlace + leftOut.missing).map(PathBox.init))
+        // A sidecar to be copied, as a picture of it stays, goes no more than that picture where another picture of it
+        // is left where it is: a copy into its own folder would be a second one beside it.
+        let moved = Set((cutSources ?? []).map(PathBox.init))
+        let copied = mode == .cut ? [] : sources.filter { !moved.contains(PathBox($0)) }
+        let beside = Self.sidecarsBeside(leftOut.alreadyInPlace, copied: copied, in: destination)
+        let out = Set((leftOut.alreadyInPlace + leftOut.missing + beside).map(PathBox.init))
         let remaining = sources.filter { !out.contains(PathBox($0)) }
         if !remaining.isEmpty {
             return await copyLike(

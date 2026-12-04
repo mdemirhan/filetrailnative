@@ -104,37 +104,32 @@ extension MainWindowController {
     }
 
     /// The sheet's items with the sidecars the Previews view folds into its pictures under them
-    /// (`sidecarsCarried`), each taking its picture's new name, as the rename will carry them. A sidecar its pictures
-    /// share goes only when they are all in the sheet, and is listed under the last of them. A sidecar given as an item
-    /// of its own (a Try Again of a rename that carried it) is listed under its picture instead.
+    /// (`sidecarsWithPictures`), each taking its picture's new name, as the rename will carry them. A sidecar pictures
+    /// share is listed under each of them in the sheet, with the others there and those outside it; the sheet shows it
+    /// once where they take it along together, and under each where they part on it (`BatchRenameSheetModel`). A
+    /// sidecar given as an item of its own (a Try Again of a rename that carried it) is listed under its picture
+    /// instead.
     func withSidecars(_ targets: [BatchRenameTarget]) -> [BatchRenameTarget] {
         let pictures = targets.filter { !$0.isFolder }.map(\.path)
-        let going = sidecarsCarried(with: pictures, onlyWhenAllGo: true)
-        guard !going.isEmpty else { return targets }
-        let goes = Set(going.map { DiskPath($0.path) })
-        // Each picture's sidecars that go, asked once, and each sidecar's pictures among the targets, in their order.
-        var ofPicture: [DiskPath: [DirectoryEntry]] = [:]
-        var owners: [DiskPath: [String]] = [:]
-        for path in pictures {
-            let going = sidecarsCarried(with: [path], onlyWhenAllGo: false).filter { goes.contains(DiskPath($0.path)) }
-            guard !going.isEmpty else { continue }
-            ofPicture[DiskPath(path)] = going
-            for sidecar in going { owners[DiskPath(sidecar.path), default: []].append(path) }
-        }
-        var listed = Set<DiskPath>()
-        return targets.compactMap { target in
-            guard !goes.contains(DiskPath(target.path)) else { return nil }
-            var target = target
-            guard !target.isFolder else { return target }
-            target.sidecars = (ofPicture[DiskPath(target.path)] ?? []).compactMap { sidecar in
-                let key = DiskPath(sidecar.path)
-                guard let owning = owners[key], owning.last.map(DiskPath.init) == DiskPath(target.path),
-                    listed.insert(key).inserted
-                else { return nil }
-                return BatchRenameTarget.Sidecar(
-                    path: sidecar.path, name: sidecar.name,
-                    sharedWith: owning.filter { DiskPath($0) != DiskPath(target.path) })
+        let found = sidecarsWithPictures(of: pictures)
+        guard !found.isEmpty else { return targets }
+        let inSheet = Set(pictures.map(DiskPath.init))
+        var ofPicture: [DiskPath: [BatchRenameTarget.Sidecar]] = [:]
+        for (sidecar, owners) in found {
+            let here = owners.filter { inSheet.contains($0) }
+            let outside = owners.filter { !inSheet.contains($0) }.map(\.string)
+            for owner in here {
+                ofPicture[owner, default: []].append(
+                    BatchRenameTarget.Sidecar(
+                        path: sidecar.path, name: sidecar.name,
+                        sharedWith: here.filter { $0 != owner }.map(\.string), keptBy: outside))
             }
+        }
+        let listed = Set(found.map { DiskPath($0.sidecar.path) })
+        return targets.compactMap { target in
+            guard !listed.contains(DiskPath(target.path)) else { return nil }
+            var target = target
+            if !target.isFolder { target.sidecars = ofPicture[DiskPath(target.path)] ?? [] }
             return target
         }
     }
@@ -158,11 +153,14 @@ extension MainWindowController {
         openBatchRenameSheet(Self.retryTargets(result, folders: Self.batchRenameFolders[batchRenameWindowKey] ?? [:]))
     }
 
-    /// The targets of a Try Again: the items not completed, under their names now. `folders` says which were folders,
-    /// by the paths asked for.
+    /// The targets of a Try Again: the items not completed, under their names now, but a copy not made. `folders` says
+    /// which were folders, by the paths asked for.
     static func retryTargets(_ result: WriteOperationResult, folders: [DiskPath: Bool]) -> [BatchRenameTarget] {
         result.items.compactMap { item in
-            guard item.status != .completed, let path = item.destinationPath ?? item.sourcePath, !path.isEmpty else {
+            // A copy of a sidecar that wasn't made: its sidecar is where it was, with its pictures.
+            guard item.status != .completed, item.mode != .copy, let path = item.destinationPath ?? item.sourcePath,
+                !path.isEmpty
+            else {
                 return nil
             }
             let isFolder = folders[DiskPath(item.sourcePath ?? path)] ?? false

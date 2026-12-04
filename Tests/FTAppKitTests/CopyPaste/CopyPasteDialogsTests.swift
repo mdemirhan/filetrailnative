@@ -475,6 +475,36 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // Try Again of a move that copied a sidecar a picture left behind shares goes as each item went: the picture is
+        // moved and the sidecar copied, so the picture left keeps it.
+        @Test func retryOfAMoveThatCopiedASidecarCopiesItAgain() async throws {
+            let window = try await WritingWindow.open()
+            let tab = window.tab
+            try FileManager.default.createDirectory(
+                at: window.folder.appendingPathComponent("Beta"), withIntermediateDirectories: true)
+            for name in ["IMG_3.JPG", "IMG_3.ARW", "IMG_3.xmp"] { try write(window, name) }
+            let jpeg = window.folder.appendingPathComponent("IMG_3.JPG").path
+            let sidecar = window.folder.appendingPathComponent("IMG_3.xmp").path
+            let beta = window.folder.appendingPathComponent("Beta").path
+            let event = result(
+                .moveTo,
+                [
+                    WriteOperationItem(
+                        sourcePath: jpeg, destinationPath: nil, status: .cancelled, error: "Not reached.", mode: .cut),
+                    WriteOperationItem(
+                        sourcePath: sidecar, destinationPath: nil, status: .cancelled, error: "Not reached.",
+                        mode: .copy),
+                ], status: .cancelled, target: beta)
+            results.present(event, in: tab)
+            let sheet = try #require(results.sheet)
+            sheet.retryButton?.perform()
+            func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: path) }
+            #expect(await waitUntil { exists(beta + "/IMG_3.JPG") && exists(beta + "/IMG_3.xmp") })
+            #expect(await waitUntil { !exists(jpeg) })
+            #expect(exists(sidecar))
+            await window.close()
+        }
+
         // Retry analyzes the failed and never-started top-level items again into the same folder; a folder that half
         // arrived is reviewed with the retry policy (files skipped, folders merged), so nothing is copied twice.
         @Test func retryReviewsTheFailedItemsWithTheRetryPolicy() async throws {

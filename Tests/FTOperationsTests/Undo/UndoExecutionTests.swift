@@ -192,6 +192,56 @@ struct UndoExecutionTests {
         }
     }
 
+    // A file copied into the new folder beside the items moved (a sidecar a picture left outside shares) is one step
+    // of Undo with them: Undo takes the copy away and the folder, the original untouched; Redo puts it all back.
+    @Test func copiesIntoTheNewFolderAndOneUndoTakesTheCopyAway() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.write("\(root)/IMG_1.JPG", "jpeg")
+            try UndoDisk.write("\(root)/IMG_1.ARW", "raw")
+            try UndoDisk.write("\(root)/IMG_1.xmp", "edits")
+            let t = UndoTest(root: root, trashDir: trashDir)
+            let before = t.snapshot()
+            let made = try await t.finish(
+                t.coordinator.newFolderWithSelection(
+                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG"], copiedPaths: ["\(root)/IMG_1.xmp"],
+                    folderName: "untitled folder", window: t.window))
+            #expect(made.status == .completed)
+            #expect(made.result?.items.map(\.mode) == [nil, .copy])
+            #expect(UndoDisk.names("\(root)/untitled folder") == ["IMG_1.JPG", "IMG_1.xmp"])
+            #expect(try UndoDisk.read("\(root)/untitled folder/IMG_1.xmp") == "edits")
+            #expect(try UndoDisk.read("\(root)/IMG_1.xmp") == "edits")
+            #expect(UndoDisk.exists("\(root)/IMG_1.ARW"))
+            let after = t.snapshot()
+            #expect(try await t.prepare().changed.isEmpty)
+            #expect(try await t.undo().status == .completed)
+            #expect(t.snapshot() == before)
+            #expect(try await t.undo(.redo).status == .completed)
+            #expect(t.snapshot() == after)
+            await t.shutDown()
+        }
+    }
+
+    // Nothing moved in: no copy is made, and the empty folder goes.
+    @Test func makesNoCopyWhenNothingWentIntoTheNewFolder() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.write("\(root)/IMG_1.JPG", "jpeg")
+            try UndoDisk.write("\(root)/IMG_1.xmp", "edits")
+            let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
+                fileSystem.renameExclusiveImpl = { _, _ in
+                    throw codedError(.errno(EACCES), "EACCES: permission denied")
+                }
+            }
+            let before = t.snapshot()
+            let made = try await t.finish(
+                t.coordinator.newFolderWithSelection(
+                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG"], copiedPaths: ["\(root)/IMG_1.xmp"],
+                    folderName: "untitled folder", window: t.window))
+            #expect(made.status == .failed)
+            #expect(t.snapshot() == before)
+            await t.shutDown()
+        }
+    }
+
     @Test func asksBeforeUndoingANewFolderWithSelectionSomethingElseWasPutIn() async throws {
         try await withUndoFolder { root, trashDir in
             try UndoDisk.write("\(root)/a.txt", "a")
@@ -635,6 +685,82 @@ struct UndoExecutionTests {
             #expect(try await t.undo().status == .completed)
             #expect(try UndoDisk.read("\(root)/Downloads/report.pdf") == "another report")
             #expect(!UndoDisk.exists("\(root)/Documents/report.pdf"))
+            await t.shutDown()
+        }
+    }
+
+    // MARK: A rename that copies
+
+    // A rename that copies a file beside it under a new name (a sidecar the picture renamed shares with one that
+    // isn't) makes the copy first, and is one step of Undo: Undo takes the copy away and the old name back, the
+    // original untouched; Redo makes it all again.
+    @Test func aRenameThatCopiesIsOneStepOfUndo() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.write("\(root)/IMG_1.ARW", "raw")
+            try UndoDisk.write("\(root)/IMG_1.JPG", "jpeg")
+            try UndoDisk.write("\(root)/IMG_1.xmp", "edits")
+            let t = UndoTest(root: root, trashDir: trashDir)
+            let before = t.snapshot()
+            let renamed = try await t.batchRename(
+                BatchRenameRequest(
+                    items: [.init(sourcePath: "\(root)/IMG_1.ARW", destinationName: "Trip.ARW", isFolder: false)],
+                    onConflict: .block,
+                    copies: [.init(sourcePath: "\(root)/IMG_1.xmp", destinationName: "Trip.xmp")]))
+            #expect(renamed.status == .completed)
+            #expect(renamed.completedItemCount == 2)
+            #expect(items(renamed).map(\.mode) == [nil, .copy])
+            #expect(
+                UndoDisk.names(root).filter { !$0.hasPrefix(".") } == [
+                    "IMG_1.JPG", "IMG_1.xmp", "Trip.ARW", "Trip.xmp",
+                ])
+            #expect(try UndoDisk.read("\(root)/Trip.xmp") == "edits")
+            // The copy is counted with the rename, as a sidecar renamed is.
+            #expect(t.history.menu() == UndoMenuLabels(undo: "Rename of 2 Items", redo: nil, cantUndo: false))
+            let after = t.snapshot()
+            #expect(try await t.undo().status == .completed)
+            #expect(t.snapshot() == before)
+            #expect(try await t.undo(.redo).status == .completed)
+            #expect(t.snapshot() == after)
+            await t.shutDown()
+        }
+    }
+
+    // A copy whose name is taken is left out and said; nothing is replaced, the rename goes on, and Undo takes back
+    // what was done.
+    @Test func aCopyWhoseNameIsTakenIsLeftOutAndSaid() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.write("\(root)/IMG_1.ARW", "raw")
+            try UndoDisk.write("\(root)/IMG_1.xmp", "edits")
+            try UndoDisk.write("\(root)/Trip.xmp", "another")
+            let t = UndoTest(root: root, trashDir: trashDir)
+            let before = t.snapshot()
+            let renamed = try await t.batchRename(
+                BatchRenameRequest(
+                    items: [.init(sourcePath: "\(root)/IMG_1.ARW", destinationName: "Trip.ARW", isFolder: false)],
+                    copies: [.init(sourcePath: "\(root)/IMG_1.xmp", destinationName: "Trip.xmp")]))
+            #expect(renamed.status == .partial)
+            #expect(items(renamed).map(\.status) == [.completed, .failed])
+            #expect(items(renamed).last?.error == "An item named \u{201C}Trip.xmp\u{201D} already exists.")
+            #expect(try UndoDisk.read("\(root)/Trip.xmp") == "another")
+            #expect(UndoDisk.exists("\(root)/Trip.ARW") && UndoDisk.exists("\(root)/IMG_1.xmp"))
+            #expect(try await t.undo().status == .completed)
+            #expect(t.snapshot() == before)
+            await t.shutDown()
+        }
+    }
+
+    // A copy under its file's own name is nothing, and left out.
+    @Test func aCopyUnderItsOwnNameIsLeftOut() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.write("\(root)/IMG_1.ARW", "raw")
+            try UndoDisk.write("\(root)/IMG_1.xmp", "edits")
+            let t = UndoTest(root: root, trashDir: trashDir)
+            let renamed = try await t.batchRename(
+                BatchRenameRequest(
+                    items: [.init(sourcePath: "\(root)/IMG_1.ARW", destinationName: "IMG_1.dng", isFolder: false)],
+                    copies: [.init(sourcePath: "\(root)/IMG_1.xmp", destinationName: "IMG_1.xmp")]))
+            #expect(renamed.status == .completed)
+            #expect(items(renamed).count == 1)
             await t.shutDown()
         }
     }

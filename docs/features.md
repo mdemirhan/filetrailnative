@@ -237,6 +237,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
   the picture viewer inherits the active preview view's backdrop.
 - **Sidecar Files** (View menu and status-bar options): in Preview Grid and Preview Rows, display editor sidecars (XMP, AAE, and related formats) as separate files or fold them into their paired photos.
   Folded photos display an XMP badge and automatically carry their sidecars when copied, moved, renamed, or moved to the Trash.
+  A sidecar shared by a RAW and its JPEG stays with whichever is left: moving or renaming only one of them gives it a copy, and moving one to the Trash leaves the sidecar with the other.
 
 ### Grouping, sorting and tags
 

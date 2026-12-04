@@ -2621,6 +2621,13 @@ extension ContentPaneController {
         return sidecars.carried(with: paths, onlyWhenAllGo: onlyWhenAllGo)
     }
 
+    /// The sidecars folded into the pictures among `paths`, each with every picture it belongs to
+    /// (`ListingSidecars.sidecarsWithPictures`); none while they show as files.
+    func sidecarsWithPictures(of paths: [String]) -> [(sidecar: DirectoryEntry, pictures: [DiskPath])] {
+        guard foldsSidecars else { return [] }
+        return sidecars.sidecarsWithPictures(of: paths)
+    }
+
     /// View ▸ Sidecar Files or the status bar's toggle chose how the pane shows sidecars: in the Previews view the
     /// folder's items are shown again with or without them, the selection and the scroll kept, and the pane keeps the
     /// choice.

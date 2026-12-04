@@ -96,4 +96,20 @@ struct ListingSidecars: Sendable {
         }
         return carried
     }
+
+    /// Each sidecar of the pictures among `paths`, once, in their order, with every picture it belongs to, whether
+    /// among `paths` or not; a sidecar among `paths` too is one of them.
+    func sidecarsWithPictures(of paths: [String]) -> [(sidecar: DirectoryEntry, pictures: [DiskPath])] {
+        guard !isEmpty else { return [] }
+        var seen = Set<DiskPath>()
+        var found: [(sidecar: DirectoryEntry, pictures: [DiskPath])] = []
+        for path in paths {
+            for sidecar in byPicture[DiskPath(path)] ?? [] {
+                let key = DiskPath(sidecar.path)
+                guard seen.insert(key).inserted else { continue }
+                found.append((sidecar, picturesOf[key] ?? []))
+            }
+        }
+        return found
+    }
 }

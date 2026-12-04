@@ -12,6 +12,28 @@ extension MainWindowController {
     /// as files carries none, whatever another pane on the same folder does. Search results in the active pane carry
     /// none: the items came from them, where sidecars are files. A folder no pane shows carries none.
     func sidecarsCarried(with paths: [String], onlyWhenAllGo: Bool) -> [DirectoryEntry] {
+        byDecidingPane(paths) { $0.sidecarsCarried(with: $1, onlyWhenAllGo: onlyWhenAllGo) }
+    }
+
+    /// The sidecars folded into the pictures among `paths`, each with every picture it belongs to, as the pane that
+    /// decides for their folder has them (`sidecarsCarried`). A sidecar among `paths` too is one of them.
+    func sidecarsWithPictures(of paths: [String]) -> [(sidecar: DirectoryEntry, pictures: [DiskPath])] {
+        byDecidingPane(paths) { $0.sidecarsWithPictures(of: $1) }
+    }
+
+    /// What a move of `paths` takes with them (`sidecarsCarried`), parted: the sidecars that go with them, and those a
+    /// picture of theirs that stays shares, copied instead, so each keeps one (a JPEG moved away from the RAW it
+    /// shares `IMG_0138.xmp` with takes a copy).
+    func sidecarsCarriedByMove(_ paths: [String]) -> (moved: [String], copied: [String]) {
+        let carried = sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path)
+        guard !carried.isEmpty else { return ([], []) }
+        let whole = Set(sidecarsCarried(with: paths, onlyWhenAllGo: true).map { DiskPath($0.path) })
+        return (carried.filter { whole.contains(DiskPath($0)) }, carried.filter { !whole.contains(DiskPath($0)) })
+    }
+
+    /// `ask` of the pane that decides for each folder `paths` are in, given that folder's paths, the answers in the
+    /// order the folders first come.
+    private func byDecidingPane<T>(_ paths: [String], _ ask: (ContentPaneController, [String]) -> [T]) -> [T] {
         guard !paths.isEmpty, !activePane.showsSearchResults else { return [] }
         let others = (NSApp.delegate as? AppDelegate)?.explorerWindows?.allTabs.filter { $0 !== self } ?? []
         let candidates =
@@ -34,15 +56,15 @@ extension MainWindowController {
             }
             byFolder[key]?.paths.append(path)
         }
-        var carried: [DirectoryEntry] = []
+        var answers: [T] = []
         for key in order {
             guard let (folder, inFolder) = byFolder[key],
                 let pane = showing.first(where: { NameKeys.pathsMatchIgnoringEncoding($0.content.folderPath, folder) }),
                 pane.content.foldsSidecars
             else { continue }
-            carried += pane.content.sidecarsCarried(with: inFolder, onlyWhenAllGo: onlyWhenAllGo)
+            answers += ask(pane.content, inFolder)
         }
-        return carried
+        return answers
     }
 }
 
@@ -58,5 +80,35 @@ extension MainWindowController {
         let others = staying.filter { !acted.contains(DiskPath($0)) }
         guard !others.isEmpty else { return (carried, []) }
         return (carried, Set(sidecarsCarried(with: others, onlyWhenAllGo: false).map { DiskPath($0.path) }))
+    }
+
+    /// `clipboard` with each sidecar folded into a picture among `paths` to be moved only while every picture of its
+    /// is to be moved too, and to be copied otherwise, so a picture left where it is keeps its own: a RAW and its JPEG
+    /// share `IMG_0138.xmp`, and with the JPEG alone to be moved, the sidecar is copied. A sidecar not on the
+    /// clipboard stays off it.
+    func settlingSidecarIntents(_ clipboard: CopyPasteClipboard, of paths: [String], at stamp: String)
+        -> CopyPasteClipboard
+    {
+        guard clipboard.hasItems else { return clipboard }
+        let found = sidecarsWithPictures(of: paths)
+        guard !found.isEmpty else { return clipboard }
+        // Each item's intent, by its path, looked up once: a Cut of thousands of pictures asks for each twice.
+        var intents: [DiskPath: ClipboardMode] = [:]
+        for pick in clipboard.picks { intents[DiskPath(pick.path)] = pick.mode }
+        var toCopy: [String] = []
+        var toMove: [String] = []
+        for (sidecar, pictures) in found {
+            guard let intent = intents[DiskPath(sidecar.path)] else { continue }
+            let moves = !pictures.isEmpty && pictures.allSatisfy { intents[$0] == .cut }
+            switch (intent, moves) {
+            case (.cut, false): toCopy.append(sidecar.path)
+            case (.copy, true): toMove.append(sidecar.path)
+            default: break
+            }
+        }
+        var next = clipboard
+        if !toCopy.isEmpty { next = ClipboardRules.setMode(next, toCopy, to: .copy, at: stamp) }
+        if !toMove.isEmpty { next = ClipboardRules.setMode(next, toMove, to: .cut, at: stamp) }
+        return next
     }
 }

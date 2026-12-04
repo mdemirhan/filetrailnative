@@ -63,11 +63,14 @@ final class WindowWriteActions {
     /// (each path once, empty ones dropped).
     func putOnClipboard(_ mode: ClipboardMode, paths: [String], entries: [DiskPath: ClipboardSourceEntry] = [:]) {
         guard !paths.isEmpty, let clipboard = session.clipboard else { return }
-        // A picture goes on with the sidecars folded into it, so a paste anywhere takes them along.
+        // A picture goes on with the sidecars folded into it, so a paste anywhere takes them along; one a picture left
+        // where it is shares is copied rather than moved, so each keeps one.
+        let pictures = paths
         let paths = paths + (tab?.sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path) ?? [])
-        let kept = clipboard.replace(
-            with: ClipboardRules.set(mode, paths, capturedAt: Self.clipboardStamp(), entries: entries),
-            from: tab?.windowID)
+        let stamp = Self.clipboardStamp()
+        var next = ClipboardRules.set(mode, paths, capturedAt: stamp, entries: entries)
+        if mode == .cut, let tab { next = tab.settlingSidecarIntents(next, of: pictures, at: stamp) }
+        let kept = clipboard.replace(with: next, from: tab?.windowID)
         tab?.clipboardChanged()
         // A clipboard built with Add can be put back.
         if let kept { tab?.clipboardReplaced(keeping: kept) }
@@ -122,11 +125,18 @@ final class WindowWriteActions {
         defaultPolicy: CopyPastePolicy = WindowWriteActions.safePolicy, carriesSidecars: Bool = true
     ) async -> CopyLikeOutcome {
         if checksBusy, refuseWhileBusy(.operation(action)) { return .cancelled }
-        // Pictures take the sidecars folded into them: those of the pictures moved are moved too.
-        let sources = carriesSidecars ? withSidecars(sources) : sources
-        let cutSources = cutSources.map { cut in
-            guard carriesSidecars else { return cut }
-            return cut + (tab?.sidecarsCarried(with: cut, onlyWhenAllGo: false).map(\.path) ?? [])
+        // Pictures take the sidecars folded into them: those of the pictures moved are moved too, but one a picture
+        // that stays shares is copied, so each keeps one.
+        var mode = mode
+        var sources = sources
+        var cutSources = cutSources
+        if carriesSidecars, let tab {
+            let moving = mode == .cut ? sources : (cutSources ?? [])
+            (mode, sources, cutSources) = Self.withCarriedSidecars(
+                mode: mode, sources: sources, cutSources: cutSources,
+                carried: tab.sidecarsCarried(with: sources, onlyWhenAllGo: false).map(\.path),
+                movedWhole: Set(tab.sidecarsCarried(with: moving, onlyWhenAllGo: true).map { DiskPath($0.path) }),
+                destination: destination)
         }
         session.applyCard(
             WriteOperationCardState(
@@ -298,9 +308,15 @@ final class WindowWriteActions {
     /// Renames `path` to `name` (checked and asked about already). A refusal is `.error`, for the
     /// caller to show where the name was typed; while another write runs, the busy notice is shown.
     func rename(_ path: String, to name: String) async -> CopyLikeOutcome {
-        // A picture's sidecars take its new name with it, in the same step of Undo.
-        let sidecars = tab?.sidecarsCarried(with: [path], onlyWhenAllGo: true) ?? []
-        if !sidecars.isEmpty { return await rename(path, to: name, with: sidecars) }
+        // A picture's sidecars take its new name with it, in the same step of Undo; one another picture shares stays
+        // with it, and the picture renamed takes a copy under its new name.
+        let carried = tab?.sidecarsCarried(with: [path], onlyWhenAllGo: false) ?? []
+        if !carried.isEmpty {
+            let whole = Set((tab?.sidecarsCarried(with: [path], onlyWhenAllGo: true) ?? []).map { DiskPath($0.path) })
+            return await rename(
+                path, to: name, with: carried.filter { whole.contains(DiskPath($0.path)) },
+                copying: carried.filter { !whole.contains(DiskPath($0.path)) })
+        }
         return await startLocal(
             .rename,
             card: WriteOperationCardState(
@@ -388,7 +404,9 @@ final class WindowWriteActions {
     /// items of that folder moved into it; its name is then edited in its row.
     func newFolderWithSelection(_ items: [String], in folder: String) async -> CopyLikeOutcome {
         let listedNames = tab?.content.listedWhole.map(\.name) ?? []
-        let items = withSidecars(items)
+        // A sidecar a picture left outside shares is copied in, so each keeps one.
+        let (moved, copied) = tab?.sidecarsCarriedByMove(items) ?? ([], [])
+        let items = items + moved
         let name = LocalWriteRules.freeNewFolderName(listedNames)
         if refuseWhileBusy(.operation(.newFolderWithSelection)) { return .cancelled }
         let pendingPath = Self.childPath(folder, name)
@@ -396,11 +414,13 @@ final class WindowWriteActions {
         let outcome = await startLocal(
             .newFolderWithSelection,
             card: WriteOperationCardState(
-                action: .newFolderWithSelection, stage: .starting, targetPath: folder, totalItemCount: items.count),
+                action: .newFolderWithSelection, stage: .starting, targetPath: folder,
+                totalItemCount: items.count + copied.count),
             showsRefusal: false,
             start: { [coordinator, session] in
                 try await coordinator.newFolderWithSelection(
-                    parentDirectoryPath: folder, itemPaths: items, folderName: name, window: session)
+                    parentDirectoryPath: folder, itemPaths: items, copiedPaths: copied, folderName: name,
+                    window: session)
             })
         if case .queued = outcome { return outcome }
         if session.pendingInlineRenamePath == pendingPath { session.pendingInlineRenamePath = nil }
@@ -871,37 +891,49 @@ final class WindowWriteActions {
     }
 
     /// A picture renamed with the sidecars folded into it, as one rename of several items, so one Undo puts them all
-    /// back. Each sidecar takes the picture's new name in its own form (`SidecarNames.renamed`). A name taken by
+    /// back. Each sidecar takes the picture's new name in its own form (`SidecarNames.renamed`); one another picture
+    /// shares (`copying`) stays as it is, and a copy of it takes that name instead, so each keeps one. A name taken by
     /// another item, the picture's or a sidecar's, refuses the whole rename as a rename of one item refuses it, and
     /// nothing is renamed.
-    private func rename(_ path: String, to name: String, with sidecars: [DirectoryEntry]) async -> CopyLikeOutcome {
+    private func rename(
+        _ path: String, to name: String, with sidecars: [DirectoryEntry], copying shared: [DirectoryEntry]
+    ) async -> CopyLikeOutcome {
         let folder = NodePath.dirname(path)
         let oldName = NodePath.basename(path)
         let caseSensitive = tab?.content.sidecars.caseSensitive ?? false
+        func newName(_ sidecar: DirectoryEntry) -> String {
+            SidecarNames.renamed(sidecar.name, picture: oldName, to: name, caseSensitive: caseSensitive)
+        }
         let items =
             [BatchRenameRequest.Item(sourcePath: path, destinationName: name, isFolder: false)]
             + sidecars.map {
-                BatchRenameRequest.Item(
-                    sourcePath: $0.path,
-                    destinationName: SidecarNames.renamed(
-                        $0.name, picture: oldName, to: name, caseSensitive: caseSensitive),
-                    isFolder: false)
+                BatchRenameRequest.Item(sourcePath: $0.path, destinationName: newName($0), isFolder: false)
             }
+        // A new name that leaves a shared sidecar its own (only the picture's extension changed, or only its case on a
+        // disk that ignores case, where the sidecar still matches the picture) makes no copy.
+        let copies = shared.compactMap { sidecar -> BatchRenameRequest.Copy? in
+            let copyName = newName(sidecar)
+            guard !copyName.utf8.elementsEqual(sidecar.name.utf8),
+                caseSensitive || !NameKeys.namesMatchIgnoringCase(copyName, sidecar.name)
+            else { return nil }
+            return BatchRenameRequest.Copy(sourcePath: sidecar.path, destinationName: copyName)
+        }
         // A name taken by another item: only a name that differs in case or accents from the item's own is its own.
-        for item in items {
-            let current = NodePath.basename(item.sourcePath)
-            let destination = Self.childPath(folder, item.destinationName)
-            if FileManager.default.fileExists(atPath: destination),
-                !NameKeys.namesMatchIgnoringCase(current, item.destinationName)
+        let wanted =
+            items.map { (current: NodePath.basename($0.sourcePath), name: $0.destinationName) }
+            + copies.map { (current: "", name: $0.destinationName) }
+        for (current, wantedName) in wanted {
+            if FileManager.default.fileExists(atPath: Self.childPath(folder, wantedName)),
+                !NameKeys.namesMatchIgnoringCase(current, wantedName)
             {
-                return .error(message: "An item named \u{201C}\(item.destinationName)\u{201D} already exists.")
+                return .error(message: "An item named \u{201C}\(wantedName)\u{201D} already exists.")
             }
         }
-        let request = BatchRenameRequest(items: items, onConflict: .block)
+        let request = BatchRenameRequest(items: items, onConflict: .block, copies: copies)
         return await startLocal(
             .batchRename,
             card: WriteOperationCardState(
-                action: .batchRename, stage: .starting, targetPath: path, totalItemCount: items.count,
+                action: .batchRename, stage: .starting, targetPath: path, totalItemCount: items.count + copies.count,
                 currentSourcePath: path),
             showsRefusal: false
         ) { [coordinator, session] in
@@ -920,8 +952,8 @@ final class WindowWriteActions {
         return await startLocal(
             .batchRename,
             card: WriteOperationCardState(
-                action: .batchRename, stage: .starting, targetPath: first, totalItemCount: request.items.count,
-                currentSourcePath: first),
+                action: .batchRename, stage: .starting, targetPath: first,
+                totalItemCount: request.items.count + request.copies.count, currentSourcePath: first),
             showsRefusal: true
         ) { [coordinator, session] in
             try await coordinator.batchRename(request, window: session)
@@ -965,6 +997,29 @@ final class WindowWriteActions {
 
     // MARK: Sidecars
 
+    /// A copy or move of `sources` (those of `cutSources` moved, in a copy that moves some) with the sidecars folded
+    /// into its pictures (`carried`), of which `movedWhole` go with the pictures moved, every picture of theirs among
+    /// them. Every other sidecar is copied: by a copy, and by a move where a picture that stays shares it (a JPEG moved
+    /// away from the RAW it shares `IMG_0138.xmp` with), which then copies that sidecar and moves the rest. In a move,
+    /// a sidecar copied that way is left out where it is already in `destination`: its picture, there too, isn't
+    /// moved.
+    static func withCarriedSidecars(
+        mode: FTOperations.CopyPasteMode, sources: [String], cutSources: [String]?, carried: [String],
+        movedWhole: Set<DiskPath>, destination: String
+    ) -> (mode: FTOperations.CopyPasteMode, sources: [String], cutSources: [String]?) {
+        guard !carried.isEmpty else { return (mode, sources, cutSources) }
+        let moved = carried.filter { movedWhole.contains(DiskPath($0)) }
+        let moving = mode == .cut || !(cutSources ?? []).isEmpty
+        guard moving else { return (mode, sources + carried, cutSources) }
+        let parted = carried.filter { !movedWhole.contains(DiskPath($0)) }
+        if mode == .cut && parted.isEmpty { return (mode, sources + carried, cutSources) }
+        // In a move, a copy into its own folder would be a second one beside it.
+        let here = DiskPath(NodePath.resolve(destination))
+        let copied = mode == .cut ? parted.filter { DiskPath(NodePath.dirname($0)) != here } : parted
+        let cut = (mode == .cut ? sources : (cutSources ?? [])) + moved
+        return (.copy, sources + moved + copied, cut)
+    }
+
     /// `paths` and the sidecars their pictures carry, where the pane that shows them folds sidecars into pictures
     /// (`MainWindowController.sidecarsCarried`), each once, after them. Every write
     /// that moves, copies, renames or removes items takes its paths through here, so none leaves a picture's sidecars
@@ -975,35 +1030,39 @@ final class WindowWriteActions {
     }
 
     /// The Rename sheet's items, and after them the sidecars of the pictures among them, each taking its picture's new
-    /// name in its own form.
+    /// name in its own form. A sidecar pictures share goes with them when they all take one name for it; where one of
+    /// them keeps its name, or they give it several, each takes one: a copy for each new name, and the sidecar itself
+    /// to the last picture's when none keeps it (`SidecarParting`). A sidecar the request names already, renamed or
+    /// copied (the sheet's own request lists them), is left as it says.
     private func withSidecars(_ request: BatchRenameRequest) -> BatchRenameRequest {
-        let caseSensitive = tab?.content.sidecars.caseSensitive ?? false
+        guard let tab else { return request }
+        let caseSensitive = tab.content.sidecars.caseSensitive
         var next = request
-        let renamed = Set(request.items.lazy.map { DiskPath($0.sourcePath) })
+        let handled = Set((request.items.map(\.sourcePath) + request.copies.map(\.sourcePath)).map(DiskPath.init))
         let pictures = request.items.filter { !$0.isFolder }
-        // The sidecars that go with the sheet's pictures, asked of them all at once: a sidecar a RAW and its JPEG
-        // share goes only with the last of them, which one at a time it never was.
-        let going = Set(
-            (tab?.sidecarsCarried(with: pictures.map(\.sourcePath), onlyWhenAllGo: true) ?? []).map {
-                DiskPath($0.path)
-            })
-        // Each one takes its pictures' new name in its own form; pictures given different names leave it as it is.
-        var names: [DiskPath: (sidecar: DirectoryEntry, names: Set<String>)] = [:]
-        var order: [DiskPath] = []
-        for item in pictures {
-            for sidecar in tab?.sidecarsCarried(with: [item.sourcePath], onlyWhenAllGo: false) ?? [] {
-                let key = DiskPath(sidecar.path)
-                guard going.contains(key), !renamed.contains(key) else { continue }
-                let name = SidecarNames.renamed(
-                    sidecar.name, picture: NodePath.basename(item.sourcePath), to: item.destinationName,
-                    caseSensitive: caseSensitive)
-                if names[key] == nil { order.append(key) }
-                names[key, default: (sidecar, [])].names.insert(name)
-            }
+        var renamedTo: [DiskPath: (place: Int, name: String)] = [:]
+        for (place, item) in pictures.enumerated() {
+            renamedTo[DiskPath(item.sourcePath)] = (place, item.destinationName)
         }
-        for key in order {
-            guard let (sidecar, given) = names[key], given.count == 1, let name = given.first else { continue }
-            next.items.append(BatchRenameRequest.Item(sourcePath: sidecar.path, destinationName: name, isFolder: false))
+        for (sidecar, owners) in tab.sidecarsWithPictures(of: pictures.map(\.sourcePath))
+        where !handled.contains(DiskPath(sidecar.path)) {
+            let renamed = owners.compactMap { owner in renamedTo[owner].map { (owner: owner, $0.place, $0.name) } }
+                .sorted { $0.1 < $1.1 }
+            let parting = SidecarParting.of(
+                current: sidecar.name,
+                newNames: renamed.map {
+                    SidecarNames.renamed(
+                        sidecar.name, picture: NodePath.basename($0.owner.string), to: $0.2,
+                        caseSensitive: caseSensitive)
+                },
+                kept: renamed.count < owners.count, caseSensitive: caseSensitive)
+            next.copies += parting.copiedTo.map {
+                BatchRenameRequest.Copy(sourcePath: sidecar.path, destinationName: $0)
+            }
+            if let name = parting.renamedTo {
+                next.items.append(
+                    BatchRenameRequest.Item(sourcePath: sidecar.path, destinationName: name, isFolder: false))
+            }
         }
         return next
     }

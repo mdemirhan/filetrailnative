@@ -155,6 +155,48 @@ public struct SidecarIndex: Equatable, Sendable {
     }
 }
 
+/// What becomes of a sidecar when its pictures are renamed, so that each picture keeps one: a RAW renamed beside the
+/// JPEG it shares `IMG_0138.xmp` with takes a copy under its new name, and the JPEG keeps the sidecar.
+public struct SidecarParting: Equatable, Sendable {
+    /// The name the sidecar itself takes; nil where it keeps its own.
+    public var renamedTo: String?
+    /// The names copies of it are made under, beside it.
+    public var copiedTo: [String]
+
+    public init(renamedTo: String?, copiedTo: [String]) {
+        self.renamedTo = renamedTo
+        self.copiedTo = copiedTo
+    }
+
+    /// `newNames`: the name each of its pictures being renamed gives it (`SidecarNames.renamed`), in their order; one
+    /// that leaves it its own name keeps it, and on a disk that ignores case (`caseSensitive` false) so does one that
+    /// changes only its case, as the sidecar still matches that picture. `kept`: a picture of it keeps its name (it
+    /// isn't renamed). With a picture keeping it, every other new name is a copy; with none, the last picture's new
+    /// name takes the sidecar itself and the others each a copy. Names alike are one. Pictures that all change only the
+    /// case of its name take it along to the last one's.
+    public static func of(current: String, newNames: [String], kept: Bool, caseSensitive: Bool = true)
+        -> SidecarParting
+    {
+        func same(_ left: String, _ right: String) -> Bool { left.utf8.elementsEqual(right.utf8) }
+        var names: [String] = []
+        var caseOnly: [String] = []
+        var keeps = kept
+        for name in newNames {
+            if same(name, current) {
+                keeps = true
+            } else if !caseSensitive && NameKeys.namesMatchIgnoringCase(name, current) {
+                caseOnly.append(name)
+            } else if !names.contains(where: { same($0, name) }) {
+                names.append(name)
+            }
+        }
+        if names.isEmpty && !keeps, let last = caseOnly.last { return SidecarParting(renamedTo: last, copiedTo: []) }
+        keeps = keeps || !caseOnly.isEmpty
+        guard !keeps, let last = names.last else { return SidecarParting(renamedTo: nil, copiedTo: names) }
+        return SidecarParting(renamedTo: last, copiedTo: Array(names.dropLast()))
+    }
+}
+
 /// Names and words for sidecars.
 public enum SidecarNames {
     /// The name a sidecar takes when its picture is renamed from `oldName` to `newName`: one named after the picture's

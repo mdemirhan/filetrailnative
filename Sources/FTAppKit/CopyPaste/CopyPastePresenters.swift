@@ -213,10 +213,13 @@ final class CopyPasteResultPresenter: WriteResultPresenting {
         guard let actions = tab.writeActions, CopyLikeAction(event.action) != nil else { return }
         let paths = CopyPasteResultText.retrySourcePaths(result.items.map(ResultItem.init))
         guard !paths.isEmpty else { return }
-        // The items of a paste that copied some and moved others go again as each went.
+        // The items of a write that copied some and moved others go again as each went: a paste of both, or a move
+        // that copied a sidecar a picture left behind shares.
         let moved = Set(result.items.filter { $0.mode == .cut }.compactMap(\.sourcePath).map(PathBox.init))
-        let cutSources = event.action == .moveTo ? nil : paths.filter { moved.contains(PathBox($0)) }
-        let moves = event.action == .moveTo || !(cutSources ?? []).isEmpty
+        let byItem = result.items.contains { $0.mode != nil }
+        let movesAll = event.action == .moveTo && !byItem
+        let cutSources = movesAll ? nil : paths.filter { moved.contains(PathBox($0)) }
+        let moves = movesAll || !(cutSources ?? []).isEmpty
         // Only the clipboard holding these same items lets go of what the retry moves, never an unrelated one.
         var retriedCut: String?
         if moves, let contents = actions.session.clipboard?.contents, let capturedAt = contents.capturedAt,
@@ -228,7 +231,7 @@ final class CopyPasteResultPresenter: WriteResultPresenting {
         let action = event.action
         Task { @MainActor in
             let outcome = await actions.copyLike(
-                mode: action == .moveTo ? .cut : .copy, sources: paths, destination: destination, action: action,
+                mode: movesAll ? .cut : .copy, sources: paths, destination: destination, action: action,
                 cutSources: cutSources, clearsCutClipboard: retriedCut, defaultPolicy: CopyPasteReview.retryPolicy,
                 // The items that didn't go, sidecars among them, and no others.
                 carriesSidecars: false)

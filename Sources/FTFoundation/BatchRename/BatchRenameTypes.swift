@@ -189,10 +189,15 @@ public struct BatchRenameItem: Equatable, Sendable {
     /// The names of the sidecars beside it that take its new name, each in its own form (`SidecarNames.renamed`):
     /// those the Previews view folds into the picture. Its new name is given only where theirs are free too.
     public var sidecars: [String]
+    /// The names of sidecars beside it that another picture of theirs keeps, of which it takes a copy under its new
+    /// name, in the same form: their own names stay taken, and a copy's new name is free only where nothing in the
+    /// folder has it now, as copies are made before anything is renamed.
+    public var copiedSidecars: [String]
 
     public init(
         path: String, name: String, isFolder: Bool = false, createdAt: LocalDateTime? = nil,
-        modifiedAt: LocalDateTime? = nil, takenAt: LocalDateTime? = nil, sidecars: [String] = []
+        modifiedAt: LocalDateTime? = nil, takenAt: LocalDateTime? = nil, sidecars: [String] = [],
+        copiedSidecars: [String] = []
     ) {
         self.path = path
         self.name = name
@@ -201,6 +206,7 @@ public struct BatchRenameItem: Equatable, Sendable {
         self.modifiedAt = modifiedAt
         self.takenAt = takenAt
         self.sidecars = sidecars
+        self.copiedSidecars = copiedSidecars
     }
 }
 
@@ -281,7 +287,7 @@ public struct BatchRenamePlan: Equatable, Sendable {
     /// Items that must be fixed before anything is renamed.
     public var blockingCount: Int
     /// For an item whose own new name was free but a sidecar's was not, by the item's place: the places among its
-    /// `sidecars` of those whose names were taken (what held it back, or had it numbered).
+    /// `sidecars`, then its `copiedSidecars`, of those whose names were taken (what held it back, or had it numbered).
     public var takenSidecars: [Int: [Int]] = [:]
 }
 
