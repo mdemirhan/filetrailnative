@@ -778,6 +778,26 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // A link that leads nowhere at a sidecar's new name takes the name as any item does: the rename is refused
+        // before anything is renamed. The picture's own name in other capitals is its own.
+        @Test func aBrokenLinkAtASidecarsNewNameRefusesTheRename() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            try FileManager.default.createSymbolicLink(
+                atPath: path(window, "Trip.xmp"), withDestinationPath: path(window, "gone.xmp"))
+            let picture = path(window, "IMG_0001.JPG")
+            let outcome = await tab.writeActions?.rename(picture, to: "Trip.JPG")
+            #expect(outcome == .error(message: "An item named \u{201C}Trip.xmp\u{201D} already exists."))
+            #expect(window.exists("IMG_0001.JPG") && window.exists("IMG_0001.xmp") && !window.exists("Trip.JPG"))
+            let folder = NodePath.dirname(picture)
+            #expect(!WindowWriteActions.nameIsTaken("img_0001.jpg", in: folder, byOtherThan: "IMG_0001.JPG"))
+            #expect(WindowWriteActions.nameIsTaken("IMG_0002.JPG", in: folder, byOtherThan: "IMG_0001.JPG"))
+            #expect(WindowWriteActions.nameIsTaken("IMG_0001.JPG", in: folder, byOtherThan: ""))
+            #expect(!WindowWriteActions.nameIsTaken("free.JPG", in: folder, byOtherThan: "IMG_0001.JPG"))
+            await window.close()
+        }
+
         // Copy, Move and Duplicate take the sidecars along.
         @Test func copyMoveAndDuplicateCarryTheSidecars() async throws {
             let window = try await open()

@@ -507,6 +507,18 @@ final class WindowWriteActions {
         parent == "/" ? "/\(name)" : "\(parent)/\(name)"
     }
 
+    /// Whether `name` in `folder` is an item other than the one named `current` there ("" for none): anything at the
+    /// name, a link that leads nowhere included (`lstat`), but the item itself, which a name that differs only in case
+    /// or accents finds on a disk that ignores them, and only there.
+    static func nameIsTaken(_ name: String, in folder: String, byOtherThan current: String) -> Bool {
+        var there = stat()
+        guard lstat(childPath(folder, name), &there) == 0 else { return false }
+        guard !current.isEmpty, NameKeys.namesMatchIgnoringCase(current, name) else { return true }
+        var own = stat()
+        guard lstat(childPath(folder, current), &own) == 0 else { return true }
+        return own.st_dev != there.st_dev || own.st_ino != there.st_ino
+    }
+
     // MARK: Paste as File
 
     /// File ▸ New File: a file holding `contents` (none for Text File, a template's for a template) in the folder on
@@ -918,16 +930,15 @@ final class WindowWriteActions {
             else { return nil }
             return BatchRenameRequest.Copy(sourcePath: sidecar.path, destinationName: copyName)
         }
-        // A name taken by another item: only a name that differs in case or accents from the item's own is its own.
+        // A name taken by another item refuses it before anything is renamed: whatever is there, a link that leads
+        // nowhere too, unless it is the item itself under a name that differs only in case or accents, as the disk
+        // finds it.
         let wanted =
             items.map { (current: NodePath.basename($0.sourcePath), name: $0.destinationName) }
             + copies.map { (current: "", name: $0.destinationName) }
-        for (current, wantedName) in wanted {
-            if FileManager.default.fileExists(atPath: Self.childPath(folder, wantedName)),
-                !NameKeys.namesMatchIgnoringCase(current, wantedName)
-            {
-                return .error(message: "An item named \u{201C}\(wantedName)\u{201D} already exists.")
-            }
+        for (current, wantedName) in wanted
+        where Self.nameIsTaken(wantedName, in: folder, byOtherThan: current) {
+            return .error(message: "An item named \u{201C}\(wantedName)\u{201D} already exists.")
         }
         let request = BatchRenameRequest(items: items, onConflict: .block, copies: copies)
         return await startLocal(
