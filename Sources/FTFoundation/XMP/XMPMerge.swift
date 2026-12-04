@@ -74,8 +74,9 @@ public struct XMPSummary: Equatable, Sendable {
 
     /// The packets of the picture named `pictureName`, put together. A sidecar that names another picture's extension
     /// (`photoshop:SidecarForExtension`) is left out; of the rest, one that names this picture's comes first, then the
-    /// newer. Between the sidecars and the picture's own XMP, the newer `xmp:MetadataDate` wins; where either has no
-    /// date, the sidecar for a RAW and the picture's own for any other, as the app that wrote it meant. The sidecars of
+    /// newer. Between the sidecars and the picture's own XMP, the newer `xmp:MetadataDate` wins. The picture's own with
+    /// no date (what its camera wrote) gives way to a sidecar, whatever the picture; a dated one beside a sidecar with
+    /// none wins for a picture that isn't a RAW, as the app that wrote it meant, and gives way for a RAW. The sidecars of
     /// other apps (`OtherSidecars`: a `.pp3`, a `.aae`…) come after all of those, in the order given. Each field is the
     /// first packet's, in that order, that says it.
     public init(packets: [XMPPacket], pictureName: String, isRaw: Bool) {
@@ -107,7 +108,13 @@ public struct XMPSummary: Equatable, Sendable {
             let sidecarDate = sidecars.first?.fields.metadataDate
             let ownDate = own.fields.metadataDate
             let ownFirst: Bool =
-                if let sidecarDate, let ownDate { ownDate > sidecarDate } else { !isRaw }
+                if let sidecarDate, let ownDate {
+                    ownDate > sidecarDate
+                } else if ownDate == nil {
+                    false
+                } else {
+                    !isRaw
+                }
             if ownFirst { ordered.insert(own, at: 0) } else { ordered.append(own) }
             turnedSince = ownFirst
         }

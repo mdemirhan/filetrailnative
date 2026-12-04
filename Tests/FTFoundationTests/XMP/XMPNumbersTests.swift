@@ -54,7 +54,7 @@ struct XMPNumbersTests {
             XMPPacket(origin: .file, fields: camera), XMPPacket(origin: .sidecar("IMG.pp3"), fields: rank),
         ]
         #expect(XMPSummary(packets: raw, pictureName: "IMG.ARW", isRaw: true).rating == .stars(3))
-        // A camera's JPEG, its own packet first, and a sidecar's stars with no date either.
+        // A camera's JPEG, and a sidecar's stars with no date either.
         let stars = XMPFields([XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "4")])
         let jpeg = [XMPPacket(origin: .file, fields: camera), XMPPacket(origin: .sidecar("IMG.xmp"), fields: stars)]
         #expect(XMPSummary(packets: jpeg, pictureName: "IMG.JPG", isRaw: false).rating == .stars(4))
@@ -69,6 +69,43 @@ struct XMPNumbersTests {
         ])
         let unrated = [XMPPacket(origin: .file, fields: edited), XMPPacket(origin: .sidecar("IMG.xmp"), fields: older)]
         #expect(XMPSummary(packets: unrated, pictureName: "IMG.JPG", isRaw: false).rating == nil)
+    }
+
+    // A picture's own XMP with no date is what its camera wrote: a sidecar's word comes first, for a JPEG as for a
+    // RAW, whatever stars the camera gave it. Dated, it is an app's since, and for a JPEG it wins over a sidecar with
+    // no date; for a RAW the sidecar wins; both dated, the newer.
+    @Test func aPicturesOwnUndatedXMPGivesWayToASidecar() {
+        let camera = XMPFields([
+            XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "2"),
+            XMPProperty(namespace: XMPNamespace.dublinCore, name: "title", value: "Camera"),
+        ])
+        let sidecar = XMPFields([
+            XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "5"),
+            XMPProperty(namespace: XMPNamespace.dublinCore, name: "title", value: "Edited"),
+        ])
+        let packets = [
+            XMPPacket(origin: .file, fields: camera), XMPPacket(origin: .sidecar("IMG.xmp"), fields: sidecar),
+        ]
+        for (name, isRaw) in [("IMG.JPG", false), ("IMG.HEIC", false), ("IMG.ARW", true)] {
+            let summary = XMPSummary(packets: packets, pictureName: name, isRaw: isRaw)
+            #expect(summary.rating == .stars(5), "\(name)")
+            #expect(summary.title == "Edited" && summary.origins[.rating] == .sidecar("IMG.xmp"), "\(name)")
+            #expect(summary.sources == [.sidecar("IMG.xmp"), .file], "\(name)")
+            #expect(summary.dissenters == [.file], "\(name)")
+        }
+        let dated = XMPFields([
+            XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "2"),
+            XMPProperty(namespace: XMPNamespace.xmp, name: "MetadataDate", value: "2026-11-02T10:11:12Z"),
+        ])
+        let app = [XMPPacket(origin: .file, fields: dated), packets[1]]
+        #expect(XMPSummary(packets: app, pictureName: "IMG.JPG", isRaw: false).rating == .stars(2))
+        #expect(XMPSummary(packets: app, pictureName: "IMG.ARW", isRaw: true).rating == .stars(5))
+        let newer = XMPFields([
+            XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "5"),
+            XMPProperty(namespace: XMPNamespace.xmp, name: "MetadataDate", value: "2026-12-01T10:00:00Z"),
+        ])
+        let both = [XMPPacket(origin: .file, fields: dated), XMPPacket(origin: .sidecar("IMG.xmp"), fields: newer)]
+        #expect(XMPSummary(packets: both, pictureName: "IMG.JPG", isRaw: false).rating == .stars(5))
     }
 
     // A time zone offset no place has is no date, not one in this Mac's zone.
