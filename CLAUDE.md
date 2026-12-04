@@ -34,6 +34,11 @@ A native macOS file browser in Swift and AppKit. It's a Swift package with no Xc
 
 - The system's look and Finder's commands, keys and order, except where `docs/decisions.md` says otherwise (the standing decisions there, and the keys that differ from Finder's in `docs/decisions/windows-and-panes.md`).
 
+## The guide on the web and the README
+
+- The README is a copy of the guide's home page (`site/pages/index.html`), with every link going to the guide at https://mdemirhan.github.io/filetrailnative/ (`docs/decisions/code.md`, "The README is the guide's home page"). Change both in the same commit: a guide or capability added, renamed or removed, a heading or a line reworded, a picture changed. The README shows pictures from `docs/screenshots` where the home page shows the guide's own. `bun site/build.ts` fails when they differ (a guide, capability or heading of the home page missing from the README, or a README link to a page or section the guide doesn't have): run it after changing either.
+- A feature added or changed gets its line in `docs/features.md`, which is also the guide's All Features page, and in the guide's page for its area where there is one (`site/README.md` says how pages and pictures are made). What a page says is checked against the app.
+
 ## Working in this repository
 
 - Never commit to `main` until the owner says so. Work in a worktree of its own (`.claude/worktrees/<name>`, branch `claude/<name>`), never in the main checkout, and commit there. When the owner says to land it, it goes onto local `main` by fast-forward or rebase, with no pull requests and no merge commits. Nothing is pushed unless the owner asks (`docs/decisions/code.md`).

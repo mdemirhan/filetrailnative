@@ -376,6 +376,29 @@ for (const [pageName, links] of linksByPage) {
   }
 }
 
+// The README is a copy of the home page, its links going to the site (CLAUDE.md, "The README and the guide's home page"):
+// each link of it into the site goes to a page and section there is, and each guide, capability and heading of the
+// home page is in it.
+{
+  const readme = readFileSync(join(root, "README.md"), "utf8");
+  const home = pages.find((page) => page.out === "index.html")?.body ?? "";
+  for (const match of readme.matchAll(new RegExp(`${siteURL.replace(/[.]/g, "\\.")}([^"\\s)]*)`, "g"))) {
+    const [target, anchor] = (match[1] || "index.html").split("#");
+    const targetPage = target || "index.html";
+    if (!idsByPage.has(targetPage)) problems.push(`README.md: a link to ${match[0]}, which is no page of the site`);
+    else if (anchor && !idsByPage.get(targetPage)?.has(anchor))
+      problems.push(`README.md: a link to ${match[0]}, and ${targetPage} has no #${anchor}`);
+  }
+  for (const match of home.matchAll(/<a class="(?:card|tile)" href="([^"]+)"/g))
+    if (!readme.includes(`${siteURL}${match[1]}`))
+      problems.push(`README.md: the home page links to ${match[1]} and the README doesn't (copy the home page's change)`);
+  for (const match of home.matchAll(/<h[123][^>]*>([\s\S]*?)<\/h[123]>/g)) {
+    const text = match[1].replace(/<[^>]+>/g, "").trim();
+    if (text && !readme.includes(text))
+      problems.push(`README.md: the home page has "${text}" and the README doesn't (copy the home page's change)`);
+  }
+}
+
 // The pages the app links to (site/app-links.json, as HelpSite.topicPages has them) are all here.
 const appLinks = JSON.parse(readFileSync(join(siteDir, "app-links.json"), "utf8")).topics as Record<string, string>;
 for (const [topic, link] of Object.entries(appLinks)) {

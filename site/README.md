@@ -38,6 +38,12 @@ The elements of the site's own keep pages short (`build.ts` says how each is wri
 - `<beforeafter>`: two screenshots, one over the other, and a divider dragged across them: an option off and on.
 - `<clip>`: screenshots played in turn with a caption each, like a short movie, paused by a button or a step chosen; still where the reader asked for less motion.
 
+## The README
+
+`README.md` is a copy of the home page (`pages/index.html`), its links going to the guide on the web: a change to one is made to the other in the same commit (`CLAUDE.md`).
+GitHub shows it without styles or scripts, so its cards and tiles are tables, and its pictures are the README's own from `docs/screenshots`.
+The build fails when a guide, capability or heading of the home page is missing from the README, or when a link of the README goes to a page or section the site doesn't have.
+
 ## The rest of the site
 
 - **All Features** (`features.html`) is `docs/features.md`, made into a page by the build: one text, edited in `docs/`, read on GitHub and on the site.
