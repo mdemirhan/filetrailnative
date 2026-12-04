@@ -326,4 +326,30 @@ import Testing
         #expect(view.model.query.isEmpty)
         #expect(view.groups.contains { $0.group == .tags })
     }
+
+    // A search by keys is cleared too, found or still taking keys: the Tags group shows, every command with it, and
+    // the field takes typing again.
+    @Test func settingsOpenedAtTheTagKeysLeavesASearchByKeys() async throws {
+        let (controller, _) = Kit.make(tab: .shortcuts)
+        let view = try #require(controller.settingsView.page?.shortcuts)
+        let all = view.rows.count
+        // Keys found (⌘N: no row of the Tags group has it), the button no longer taking keys.
+        view.keySearchPressed()
+        view.keySearchPressed("Cmd+N")
+        view.keySearchLeft()
+        #expect(view.model.keyQuery != nil && !view.groups.contains { $0.group == .tags })
+        controller.show(shortcutGroup: .tags)
+        #expect(view.model.keyQuery == nil && view.model.query.isEmpty)
+        #expect(view.groups.contains { $0.group == .tags } && view.rows.count == all)
+        #expect(view.searchField.text.isEmpty && view.searchField.input.isEditable)
+
+        // The button still taking keys, with ⌥ held: it stops, and nothing is searched.
+        view.keySearchPressed()
+        view.keySearchModifiers(control: false, option: true, shift: false, command: false)
+        #expect(view.keySearchButton.isListening && view.model.keyQuery != nil)
+        controller.show(shortcutGroup: .tags)
+        #expect(!view.keySearchButton.isListening && view.model.keyQuery == nil)
+        #expect(view.rows.count == all && view.searchField.input.isEditable)
+        #expect(view.searchField.placeholder == ShortcutSettingsText.searchPlaceholder)
+    }
 }

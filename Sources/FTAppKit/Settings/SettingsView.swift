@@ -392,10 +392,10 @@ final class SettingsView: ThemedView {
     }
 
     /// Scrolls Settings → Shortcuts so `group` starts at the top of what shows (as far as the page goes), its search
-    /// cleared first so the group is there.
+    /// cleared first, by words or by keys, so the group is there.
     func reveal(shortcutGroup group: ShortcutGroup) {
         guard let shortcuts = page?.shortcuts else { return }
-        if !shortcuts.model.query.isEmpty { shortcuts.setQuery("") }
+        shortcuts.clearSearch()
         needsLayout = true
         layoutSubtreeIfNeeded()
         guard let view = shortcuts.groups.first(where: { $0.group == group }) else { return }

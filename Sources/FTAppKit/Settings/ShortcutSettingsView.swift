@@ -1066,6 +1066,12 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         search(text)
     }
 
+    /// Every command shown again: no words searched and no keys, and the keyboard button no longer taking keys.
+    func clearSearch() {
+        guard !model.query.isEmpty || model.keyQuery != nil || keySearchButton.isListening else { return }
+        setQuery("")
+    }
+
     // MARK: Pointer
 
     /// The page scrolled: a scroll moves the rows, not the pointer, and the rows' own enter and exit miss a row
