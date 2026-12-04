@@ -171,7 +171,11 @@ public struct XMPSummary: Equatable, Sendable {
             }
         }
         keywords = pick(.keywords) { nonEmpty($0.keywords) } ?? []
-        hierarchicalKeywords = packets.lazy.map(\.fields.hierarchicalKeywords).first { !$0.isEmpty } ?? []
+        if let hierarchy = packets.first(where: { !$0.fields.hierarchicalKeywords.isEmpty }) {
+            hierarchicalKeywords = hierarchy.fields.hierarchicalKeywords
+            // Shown as the keywords where no packet has plain ones: where they came from is the keywords'.
+            if keywords.isEmpty { origins[.keywords] = hierarchy.origin }
+        }
         title = pick(.title) { $0.title }
         caption = pick(.caption) { $0.caption }
         creators = pick(.creator) { nonEmpty($0.creators) } ?? []

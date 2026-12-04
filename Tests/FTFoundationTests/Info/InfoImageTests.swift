@@ -310,6 +310,16 @@ struct InfoImageTests {
         details.image?.xmp = XMPSummary(packets: [hierarchy], pictureName: "IMG_0138.ARW", isRaw: true)
         let kept = Self.content(Self.item("IMG_0138.ARW"), details)
         #expect(InfoPanelModelTests.row(kept, .ratings, "Keywords")?.value == .text("Places \u{203A} Lisbon"))
+        // Where they came from is said, as for any field shown; beside a packet with plain keywords, those are shown,
+        // and from where they are.
+        #expect(InfoPanelModelTests.row(kept, .ratings, "From")?.value == .text("Sidecar IMG_0138.xmp"))
+        let plain = XMPPacket(
+            origin: .file,
+            fields: XMPFields([XMPProperty(namespace: XMPNamespace.dublinCore, name: "subject", values: ["Lisbon"])]))
+        details.image?.xmp = XMPSummary(packets: [hierarchy, plain], pictureName: "IMG_0138.ARW", isRaw: true)
+        let plainToo = Self.content(Self.item("IMG_0138.ARW"), details)
+        #expect(InfoPanelModelTests.row(plainToo, .ratings, "Keywords")?.value == .text("Lisbon"))
+        #expect(InfoPanelModelTests.row(plainToo, .ratings, "From")?.value == .text("In the file"))
 
         // Rejected, from the file alone, which a JPEG's own XMP wins.
         let rejected = XMPPacket(
