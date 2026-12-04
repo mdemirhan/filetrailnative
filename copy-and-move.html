@@ -13,8 +13,8 @@
   <meta property="og:url" content="https://mdemirhan.github.io/filetrailnative/copy-and-move.html">
   <meta property="og:image" content="https://mdemirhan.github.io/filetrailnative/img/two-panes.webp">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=72fef80f0c">
-  <script src="site.js?v=72fef80f0c" defer></script>
+  <link rel="stylesheet" href="style.css?v=7401f1461b">
+  <script src="site.js?v=7401f1461b" defer></script>
 </head>
 <body class="layout-guide">
   <a class="skip" href="#content">Skip to content</a>
@@ -25,7 +25,7 @@
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
       <nav class="site-nav" id="site-nav" aria-label="Guides">
-        <a href="./">Home</a><a href="getting-started.html">Getting Started</a><a href="finding-files.html">Finding Files</a><a href="copy-and-move.html" aria-current="page">Copying & Moving</a>
+        <a href="./">Home</a><a href="getting-started.html">Getting Started</a><a href="finding-files.html">Finding Files</a><a href="copy-and-move.html" aria-current="page">Copying & Moving</a><a href="views.html">Views</a><a href="photos.html">Photos</a>
         <a href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/features.md" class="external">All features</a>
         <a class="download" href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a>
       </nav>
@@ -53,7 +53,7 @@
   </tbody>
 </table>
 <p>You can also drag files from one pane to the other, or right-click and use the <em>Other Pane</em> submenu. <kbd>⌥</kbd>-click a folder in the tree to open it in the other pane.</p>
-<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/two-panes.webp" alt="Two panes side by side: photos in List view on the left with three selected, and the Portfolio folder in Preview Rows on the right where they were just copied" width="1000" height="628" loading="lazy" decoding="async"></button><figcaption>Three photos selected on the left, copied with F5 into the Portfolio folder on the right.</figcaption></figure>
+<figure class="clip" id="clip-1" aria-label="Copying three photos to the other pane"><div class="clip-frames"><div class="clip-frame current" data-caption="The photos on the left, the Portfolio folder on the right."><img src="img/clip-copy-1.webp" alt="Two panes: the photos folder in List view on the left, the Portfolio folder in Preview Rows on the right" width="1000" height="628" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Select the photos to copy."><img src="img/clip-copy-2.webp" alt="Three photos selected in the left pane" width="1000" height="628" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="F5: they're copied into the other pane's folder. F6 would have moved them."><img src="img/clip-copy-3.webp" alt="The three photos now also in the Portfolio folder on the right" width="1000" height="628" loading="lazy" decoding="async"></div></div><div class="clip-controls"><button type="button" class="clip-play" aria-label="Play">▶</button><div class="clip-dots"><button type="button" class="clip-dot" aria-label="Step 1 of 3" aria-current="step"></button><button type="button" class="clip-dot" aria-label="Step 2 of 3"></button><button type="button" class="clip-dot" aria-label="Step 3 of 3"></button></div></div><figcaption class="clip-caption" aria-live="polite">The photos on the left, the Portfolio folder on the right.</figcaption></figure>
 
 <h2 id="cut-copy-and-paste">Cut, copy and paste</h2>
 <p><kbd>⌘C</kbd> copies, <kbd>⌘X</kbd> cuts and <kbd>⌘V</kbd> pastes, across tabs and windows, as you'd expect for text. Cut items are marked with scissors until you paste them, and the Clipboard button in the toolbar counts what's waiting and lists it.</p>
@@ -68,6 +68,7 @@
   <li><strong>Add more</strong> In the next folder, press <kbd>⌃⌘C</kbd> (<em>Add to Copied Items</em>) or <kbd>⌃⌘X</kbd> (<em>Add to Cut Items</em>). Keep going through as many folders as you like.</li>
   <li><strong>Paste once</strong> Go to the destination and press <kbd>⌘V</kbd>. The copied items are copied and the cut items are moved, all in one step that a single <kbd>⌘Z</kbd> undoes.</li>
 </ol>
+<figure class="clip" id="clip-2" aria-label="Gathering photos from two shoots"><div class="clip-frames"><div class="clip-frame current" data-caption="Monday: two photos cut with ⌘X."><img src="img/clip-gather-1.webp" alt="Two photos cut in the Monday folder, marked with scissors" width="1000" height="663" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Tuesday: two more added with ⌃⌘X."><img src="img/clip-gather-2.webp" alt="Two more photos added to the cut items in the Tuesday folder" width="1000" height="663" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Keepers: the Clipboard button lists all four, from both folders."><img src="img/clip-gather-3.webp" alt="The empty Keepers folder with the clipboard list showing four cut photos" width="1000" height="663" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="⌘V: all four moved here in one step."><img src="img/clip-gather-4.webp" alt="The four photos now in Keepers" width="1000" height="663" loading="lazy" decoding="async"></div></div><div class="clip-controls"><button type="button" class="clip-play" aria-label="Play">▶</button><div class="clip-dots"><button type="button" class="clip-dot" aria-label="Step 1 of 4" aria-current="step"></button><button type="button" class="clip-dot" aria-label="Step 2 of 4"></button><button type="button" class="clip-dot" aria-label="Step 3 of 4"></button><button type="button" class="clip-dot" aria-label="Step 4 of 4"></button></div></div><figcaption class="clip-caption" aria-live="polite">Monday: two photos cut with ⌘X.</figcaption></figure>
 <ul>
   <li><strong>Change your mind on the way.</strong> The Clipboard button's list keeps cuts and copies apart. Click an item to switch it between the two, or take it off.</li>
   <li><strong>Move everything.</strong> <kbd>⌥⌘V</kbd> (<em>Move Items Here</em>) moves every item on the clipboard, however it was added.</li>
@@ -125,7 +126,7 @@
   </tbody>
 </table>
 
-        
+        <a class="next-page" href="views.html"><span>Next</span>Views →</a>
       </article>
     </div>
   </main>

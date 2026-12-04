@@ -92,3 +92,62 @@
     }
   }
 })();
+
+// Before and after: the range under the pointer moves the divider.
+for (const figure of document.querySelectorAll(".beforeafter")) {
+  const range = figure.querySelector('input[type="range"]');
+  const move = () => figure.style.setProperty("--position", `${range.value}%`);
+  range.addEventListener("input", move);
+  move();
+}
+
+// Clips: each picture in turn, the last held longer, round again. They play while on screen, unless the reader asked
+// for less motion; the button pauses and plays, a dot shows that step.
+for (const clip of document.querySelectorAll(".clip")) {
+  const frames = [...clip.querySelectorAll(".clip-frame")];
+  const dots = [...clip.querySelectorAll(".clip-dot")];
+  const play = clip.querySelector(".clip-play");
+  const caption = clip.querySelector(".clip-caption");
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let index = 0;
+  let timer = null;
+  let playing = !still;
+  let visible = false;
+  const show = (next) => {
+    index = (next + frames.length) % frames.length;
+    frames.forEach((frame, i) => frame.classList.toggle("current", i === index));
+    dots.forEach((dot, i) => (i === index ? dot.setAttribute("aria-current", "step") : dot.removeAttribute("aria-current")));
+    caption.textContent = frames[index].dataset.caption;
+  };
+  const schedule = () => {
+    clearTimeout(timer);
+    if (!playing || !visible) return;
+    timer = setTimeout(() => {
+      show(index + 1);
+      schedule();
+    }, index === frames.length - 1 ? 3200 : 1700);
+  };
+  const setPlaying = (value) => {
+    playing = value;
+    play.textContent = playing ? "❚❚" : "▶";
+    play.setAttribute("aria-label", playing ? "Pause" : "Play");
+    schedule();
+  };
+  play.addEventListener("click", () => setPlaying(!playing));
+  dots.forEach((dot, i) =>
+    dot.addEventListener("click", () => {
+      show(i);
+      setPlaying(false);
+    }),
+  );
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(
+      (entries) => {
+        visible = entries.some((entry) => entry.isIntersecting);
+        schedule();
+      },
+      { threshold: 0.4 },
+    ).observe(clip);
+  } else visible = true;
+  setPlaying(playing);
+}
