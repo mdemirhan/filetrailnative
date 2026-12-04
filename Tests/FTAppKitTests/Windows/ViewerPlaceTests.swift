@@ -128,9 +128,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pane.folderPath == real(harness, "Alpha") && pane.viewer == nil })
         }
 
-        // A file in place with edits, its pane sent to another folder by the tree or the path bar: the edits are asked
-        // about before the pane moves. Cancel leaves the pane, the file and the tree's row as they were; Don't Save
-        // and Save close the viewer and the pane goes where it was sent.
+        // A file in the Viewer view with edits, its pane sent to another folder by the tree or the path bar: the edits
+        // are asked about before the pane moves. Cancel leaves the pane, the file and the tree's row as they were; after
+        // Don't Save and Save the pane goes where it was sent, staying in the Viewer view, a view of that folder.
         @Test func aCommandSendingAPaneWithEditsElsewhereAsksFirst() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -168,7 +168,8 @@ extension ExplorerWindowlessTests {
 
             model.selectItem(.filesystem(alpha), byClick: true)
             try await answer("Don\u{2019}t Save", about: "a.swift")
-            #expect(await waitUntil { pane.folderPath == alpha && pane.viewer == nil }, "in \(pane.folderPath)")
+            #expect(await waitUntil { pane.folderPath == alpha }, "in \(pane.folderPath)")
+            #expect(pane.content.mode == .viewer && pane.viewer === viewer && !viewer.isDirty)
             #expect(try String(contentsOfFile: real(harness, "a.swift"), encoding: .utf8) == "let a = 1\n")
 
             tab.go(to: real(harness))
@@ -176,13 +177,14 @@ extension ExplorerWindowlessTests {
             _ = try await edit("b.json")
             tab.go(to: real(harness, "Work"))
             try await answer("Save", about: "b.json")
-            #expect(await waitUntil { pane.folderPath == real(harness, "Work") && pane.viewer == nil })
+            #expect(await waitUntil { pane.folderPath == real(harness, "Work") })
+            #expect(pane.content.mode == .viewer && pane.viewer?.isDirty == false)
             #expect(try String(contentsOfFile: real(harness, "b.json"), encoding: .utf8) == "// new\n{\"b\": 2}\n")
         }
 
-        // Don't Save closes the viewer as agreed also where the pane doesn't go elsewhere after all: to a folder that
-        // can't be read, or to the folder on screen by another spelling of its path (a link to it). The text with its
-        // edits let go is never left on screen with nothing to save it, and Back goes to the folder, not the file.
+        // Don't Save lets the edits go also where the pane doesn't go elsewhere after all: to a folder that can't be
+        // read, or to the folder on screen by another spelling of its path (a link to it). The Viewer view stays on the
+        // file, as saved, and Back goes to the folder, not the file.
         @Test func dontSaveClosesTheViewerWhereverThePaneEnds() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -212,7 +214,8 @@ extension ExplorerWindowlessTests {
                 _ = try await edit()
                 tab.go(to: target)
                 try await dontSave()
-                #expect(await waitUntil { pane.viewer == nil }, "\(target)")
+                #expect(await waitUntil { pane.viewer?.isDirty == false }, "\(target)")
+                #expect(pane.content.mode == .viewer)
                 await settled(pane)
                 #expect(pane.folderPath == real(harness), "\(pane.folderPath)")
                 #expect(try String(contentsOfFile: real(harness, "a.swift"), encoding: .utf8) == "let a = 1\n")
@@ -274,9 +277,10 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.isDirty && viewer.textView.string == "let a = 1\n" && viewer.isEditing)
         }
 
-        // A file in place renamed by another app, then moved to a folder of its own: the viewer shows it where it
-        // is, its step of the history goes with it, and it has no place among the folder's files once it left.
-        @Test func aFileInPlaceFollowsItsRenameAndMove() async throws {
+        // A file in the Viewer view renamed by another app: the viewer shows it where it is, and the list read again
+        // selects it under its new name. Moved to another folder, it leaves the folder shown: the list read again lets
+        // go of it, and the Viewer goes on to the file that took its place, as for a file gone.
+        @Test func aFileInTheViewerFollowsItsRenameAndMovesOnWhenMovedAway() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
@@ -290,23 +294,20 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == real(harness, "c.swift") }, "shows \(shown(viewer))")
             #expect(viewer.isText && viewer.textView.string == "let a = 1\n")
             #expect(viewer.gone == nil)
-            #expect(pane.navigationHistory.current == real(harness, "c.swift"))
-            // The list under it reads its folder again (the windowless harness watches no folder).
+            // The list reads its folder again (the windowless harness watches no folder): the file selected anew.
             readAgain(pane, in: tab)
+            #expect(await waitUntil { pane.content.selection.paths == [real(harness, "c.swift")] })
             #expect(await waitUntil { viewer.position != nil }, "still one of its folder's files")
+            #expect(viewer.path == real(harness, "c.swift"))
 
             try FileManager.default.moveItem(
                 atPath: real(harness, "c.swift"), toPath: real(harness, "Alpha") + "/c.swift")
             #expect(await waitUntil { viewer.path == real(harness, "Alpha/c.swift") }, "shows \(shown(viewer))")
-            #expect(pane.navigationHistory.current == real(harness, "Alpha/c.swift"))
             readAgain(pane, in: tab)
-            #expect(await waitUntil { viewer.position == nil }, "no longer one of its folder's files")
-            #expect(viewer.isText)
-
-            // Back returns to the folder it was opened in, with nothing selected: the file is no longer there.
-            #expect(await tab.closeViewer(in: pane))
-            #expect(pane.folderPath == real(harness))
-            #expect(pane.content.selection.paths.isEmpty)
+            // note.txt took c.swift's place in the list.
+            #expect(await waitUntil { pane.content.selection.paths == [real(harness, "note.txt")] })
+            #expect(await waitUntil { viewer.path == real(harness, "note.txt") }, "shows \(shown(viewer))")
+            #expect(pane.folderPath == real(harness) && tab.shownViewMode == .viewer)
         }
 
         // A file changed by another app and renamed just as the viewer reads it again for the change: the read finds
@@ -437,8 +438,8 @@ extension ExplorerWindowlessTests {
             try FileManager.default.moveItem(atPath: real(harness, "a.swift"), toPath: renamed)
             #expect(await waitUntil { viewer.path == renamed }, "shows \(shown(viewer))")
             #expect(viewer.gone == nil && viewer.textView.string == "let a = 1\n")
-            #expect(pane.navigationHistory.current == renamed)
             readAgain(pane, in: tab)
+            #expect(await waitUntil { pane.content.selection.paths == [renamed] }, "selected under its new name")
             #expect(await waitUntil { viewer.position != nil }, "still one of its folder's files")
 
             viewer.setEditing(true)
@@ -464,7 +465,8 @@ extension ExplorerWindowlessTests {
             try FileManager.default.moveItem(atPath: real(harness, "a.swift"), toPath: renamed)
             tab.viewersFollow([PathMove(from: real(harness) + "/a.swift", to: renamed)])
             #expect(viewer.path == renamed && viewer.gone == nil)
-            #expect(pane.navigationHistory.current == renamed)
+            // The Viewer view's selection goes along at once, under the new name.
+            #expect(pane.content.selection.paths == [renamed])
 
             // A folder it is in, moved: the file goes along.
             let inWork = real(harness, "Work") + "/c.swift"

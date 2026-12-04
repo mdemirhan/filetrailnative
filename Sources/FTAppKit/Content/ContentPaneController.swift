@@ -514,13 +514,32 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     private var hadKeyboard = false
 
+    /// Makes the Viewer view's pane, its viewer wired by the window; nil where no window shows the pane (a test's
+    /// content alone), which shows the List in its place, as a view with none registered does. Given once the pane is
+    /// in the Viewer view already (a pane brought back in it, its view made before the window wired it), the Viewer
+    /// takes the List's place.
+    var makeViewerPane: (() -> ViewerFolderPane?)? {
+        didSet {
+            guard makeViewerPane != nil, mode == .viewer, pane != nil, !(pane is ViewerFolderPane) else { return }
+            installPane()
+            reloadPane(scrollToTop: true)
+            pane?.syncSelection()
+        }
+    }
+    /// The Viewer view's pane went, with its viewer: another view took its place.
+    var onViewerPaneGone: ((ViewerFolderPane) -> Void)?
+
+    /// The Viewer view's pane while it shows.
+    var viewerPane: ViewerFolderPane? { pane as? ViewerFolderPane }
+
     private func installPane() {
         hadKeyboard = pane?.hasKeyboard ?? false
         if let old = pane {
             old.host = nil
             old.removeFromParent()
+            if let viewer = old as? ViewerFolderPane { onViewerPaneGone?(viewer) }
         }
-        let next = ContentViewRegistry.make(mode)
+        let next: any FolderPane = (mode == .viewer ? makeViewerPane?() ?? nil : nil) ?? ContentViewRegistry.make(mode)
         next.host = self
         addChild(next)
         pane = next
@@ -1773,6 +1792,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                     error: searchDisplay.error, errorIsQuiet: searchDisplay.errorIsQuiet, filterQuery: filter
                 ).map { .search($0) } ?? .none
         }
+        // The Viewer view keeps a file with edits not saved on screen, so they can be saved, whatever the list holds
+        // meanwhile (the file gone from an empty folder, a filter or a search that matches nothing).
+        if let viewer = viewerPane?.viewer, viewer.isDirty, viewer.path != nil { kind = .none }
         container.stateView.onSearchSubfolders = onSearchSubfolders
         // A filter nothing matches is said in place of the whole view, the List's column header too.
         if case .noMatches = kind { nothingMatches = true } else { nothingMatches = false }
@@ -1816,7 +1838,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         updateStatus()
         if notify {
             selectionAnnouncementOwed = false
-            onSelectionChanged?(next)
+            // The selection as it is now: the Viewer view may have changed it again as it took this one.
+            onSelectionChanged?(selection)
         } else if pendingFilterRedraw != nil {
             selectionAnnouncementOwed = true
         }
@@ -1842,8 +1865,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let order = takeOrderBeforeRemoval() ?? entryPaths
         let listed = order + selection.paths.filter { position(of: $0) == nil }
         let staying = listed.filter { !left.contains(DiskPath($0)) }
+        droppedByWrite = left
+        defer { droppedByWrite = [] }
         setSelection(selection.sanitized(entryPaths: staying, previousPaths: order), notify: true)
     }
+
+    /// The items a write is taking away, while the selection lets go of them (`dropFromSelection`): a view that shows
+    /// the selection tells their going from an item merely deselected.
+    private(set) var droppedByWrite: Set<DiskPath> = []
 
     /// Called just before the sizes of what a write or a drag took away are forgotten: the order on screen is kept for
     /// where the selected items that left stood.
@@ -2364,7 +2393,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         case .icons: iconSizeChanged(next, save: true)
         case .list: compactListWidthChanged(next, save: true)
         case .previewGrid, .previewRows: previewSizeChanged(next, save: true)
-        case .details: return
+        case .details, .viewer: return
         }
         syncSizeSlider()
         shell.pathBarRow.flashSizeValue()
@@ -2381,7 +2410,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         case .previewGrid, .previewRows:
             // Any size, in Rows as in Grid: Make Bigger and Make Smaller step by the pictures a row holds.
             previewSizeChanged(value, save: save)
-        case .details: break
+        case .details, .viewer: break
         }
     }
 
@@ -2419,7 +2448,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             bar.sizeValue = previewSize
             slider.toolTip = Tooltips.sizeSliderTooltip(mode, shortcuts: sizeShortcuts)
             bar.showsSizeSlider = true
-        case .details:
+        // The List has no size, and the Viewer's file has its own zoom, in its bar.
+        case .details, .viewer:
             bar.showsSizeSlider = false
         }
     }

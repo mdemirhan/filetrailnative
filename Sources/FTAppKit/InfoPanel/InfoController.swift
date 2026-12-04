@@ -202,8 +202,8 @@ final class InfoController {
 
     // MARK: The target
 
-    /// Where the views point: the Get Info target, else Survey's active picture, else the selection's lead, else the
-    /// folder on screen.
+    /// Where the views point: the Get Info target, else Compare's candidate or Survey's active picture, else the
+    /// selection's lead, else the folder on screen.
     var targetPath: String? {
         if let targetOverride { return targetOverride }
         if let surveyed { return surveyed }
@@ -211,14 +211,14 @@ final class InfoController {
         return folderPath.isEmpty ? nil : folderPath
     }
 
-    /// Survey's active picture in the active pane, or the one it shows alone (Return): the panel describes it, not the
-    /// pictures selected under Survey.
-    private var surveyed: String? { host.activePane.viewer?.surveyedPath }
+    /// Compare's candidate or Survey's active picture in the active pane's Viewer view: the panel describes it, not the
+    /// pictures selected for Compare or Survey.
+    private var surveyed: String? { host.activePane.viewer?.layoutPicture }
     /// `surveyed` as the panel was last brought up to date.
     private var describedSurveyed: String?
 
-    /// A viewer's state changed: the panel follows Survey's active picture when another is active, or Survey began or
-    /// ended; the rest of a viewer's changes leave it as it is.
+    /// A viewer's state changed: the panel follows Compare's candidate and Survey's active picture when another is
+    /// active, or Compare or Survey began or ended; the rest of a viewer's changes leave it as it is.
     func viewerMayHaveChanged() {
         guard surveyed != describedSurveyed else { return }
         update()

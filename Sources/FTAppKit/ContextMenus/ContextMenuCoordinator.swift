@@ -95,22 +95,21 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         CommandEntry(path: entry.path, kind: AliasOriginals.shared.commandKind(entry))
     }
 
-    /// A file of the filmstrip under the file `pane` shows in place: the list's menu for it, which the list selects
-    /// under the viewer, its items doing what they do in the list. Left out are Open in Viewer, as the file shows
-    /// there, and New Folder with Selection, which names its folder in a row of the list out of sight. The keys shown
-    /// are those that act on it now, as the viewer has the keyboard (`viewerKeys`).
+    /// An item of the Viewer view's filmstrip right-clicked, `entry`, selected: the list's menu for what is selected,
+    /// as in a list, its items doing what they do there. Left out are Open in Viewer, as the Viewer shows it, and New
+    /// Folder with Selection, which names its folder in a row of a list. The keys shown are those that act now, as
+    /// the viewer has the keyboard (`viewerKeys`).
     func filmstripMenu(for entry: DirectoryEntry, in pane: BrowserPane) -> NSMenu? {
         tab.activate(pane)
+        let selected = pane.content.selectedEntries
+        let entries = selected.contains { DiskPath($0.path) == DiskPath(entry.path) } ? selected : [entry]
+        let folder = pane.shownFolderPath
+        let surface: ContextMenuSurface =
+            tab.searchRootPath != nil ? .search : (Paths.isInsideTrash(folder, homePath: home) ? .trash : .content)
         let subject = ContextMenuSubject(
-            surface: tab.searchRootPath != nil ? .search : .content, scope: .selection, paths: [entry.path],
-            targetPath: entry.path, entries: [Self.commandEntry(entry)])
-        var hidden: Set<ContextMenuActionID> = [.openInViewer, .newFolderWithSelection]
-        // As the viewer's own menu: no Move to Trash where ⌘⌫ wouldn't take the file (the select while Compare shows
-        // a candidate, a file gone from the folder's list).
-        if pane.viewer?.mode == .inPlace, tab.fileInPlaceToTrash.map({ DiskPath($0) != DiskPath(entry.path) }) ?? true {
-            hidden.insert(.trash)
-        }
-        return menu(for: subject, hidden: hidden, keyShown: viewerKeys())
+            surface: surface, scope: .selection, paths: entries.map(\.path), targetPath: entry.path,
+            entries: entries.map(Self.commandEntry))
+        return menu(for: subject, hidden: [.openInViewer, .newFolderWithSelection], keyShown: viewerKeys())
     }
 
     /// A right-click on the file a pane's viewer shows, `path` (Compare's candidate, or the select): the list's items
@@ -126,7 +125,12 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         let entry = listed.map(Self.commandEntry) ?? CommandEntry(path: path, kind: .file)
         var hidden = Set<ContextMenuActionID>()
         if !viewer.showsPicture { hidden.formUnion([.rotateLeft, .rotateRight]) }
-        if viewer.mode == .inPlace, tab.fileInPlaceToTrash.map({ DiskPath($0) != DiskPath(path) }) ?? true {
+        // In the Viewer view, Move to Trash for the file the keys act on, as ⌘⌫ takes it (Compare's candidate, not its
+        // select); none for a file in the Trash or gone from the list.
+        if viewer.mode == .inPlace,
+            pane.content.listedEntry(at: path) == nil || Paths.isInsideTrash(path, homePath: home)
+                || viewer.targetPath.map({ DiskPath($0) != DiskPath(path) }) ?? true
+        {
             hidden.insert(.trash)
         }
         let subject = ContextMenuSubject(

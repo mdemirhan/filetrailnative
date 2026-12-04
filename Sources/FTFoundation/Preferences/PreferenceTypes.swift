@@ -11,12 +11,13 @@ public enum ThemePreference: String, Codable, CaseIterable, Sendable, Hashable {
 }
 
 /// The file list's views. "details" is the one called List, the table; "list" is Compact List, names in columns;
-/// "previewGrid" and "previewRows" show large previews of the files' content, in a grid or in rows.
+/// "previewGrid" and "previewRows" show large previews of the files' content, in a grid or in rows; "viewer" shows the
+/// selection's lead file large, over a filmstrip of the folder's items.
 public enum ExplorerViewMode: String, Codable, CaseIterable, Sendable, Hashable {
-    case icons, list, details, previewGrid, previewRows
+    case icons, list, details, previewGrid, previewRows, viewer
 
     /// The views in the order every menu lists them.
-    public static let menuOrder: [ExplorerViewMode] = [.icons, .details, .list, .previewGrid, .previewRows]
+    public static let menuOrder: [ExplorerViewMode] = [.icons, .details, .list, .previewGrid, .previewRows, .viewer]
 
     /// The names the menus give the views.
     public var menuName: String {
@@ -26,6 +27,7 @@ public enum ExplorerViewMode: String, Codable, CaseIterable, Sendable, Hashable 
         case .list: "Compact List"
         case .previewGrid: "Preview Grid"
         case .previewRows: "Preview Rows"
+        case .viewer: "Viewer"
         }
     }
 

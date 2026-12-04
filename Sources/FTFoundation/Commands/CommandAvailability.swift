@@ -126,7 +126,11 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     /// Compare can begin or end: over a file shown, as the viewer's C would; from the list, a picture selected with
     /// another to compare it with (nil: as the selection's extensions say).
     public var canCompare: Bool?
-    /// The active pane shows a file in place of its folder (Open in Viewer): what acts on the folder or its items
+    /// The active pane shows its folder in the Viewer view: the selection's lead large over a filmstrip of the items.
+    /// Commands act on the selection as in any view; the size commands zoom the file, and what the Viewer doesn't
+    /// have (groups, Open in Viewer) is dimmed.
+    public var viewerViewShown = false
+    /// The active pane is a viewer beside the other pane's list, showing a file: what acts on the folder or its items
     /// waits, as neither is on screen.
     public var paneShowsFile = false
     /// The file shown in place of the folder is there to move to the Trash: Move to Trash acts on it (on Compare's
@@ -437,7 +441,8 @@ public enum CommandAvailability {
     public static func waitsWhileAFileShows(_ command: AppCommand) -> Bool {
         if ShortcutPolicy.treeFocusBucket(of: command) == .contentOnly { return true }
         switch command {
-        case .viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviewGrid, .viewAsPreviewRows, .togglePreviewLayout,
+        case .viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviewGrid, .viewAsPreviewRows, .viewAsViewer,
+            .togglePreviewLayout,
             .survey, .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
             .previewCaptionsOver, .groupByNone, .groupByName, .groupByModified,
             .groupByCreated, .groupByLastOpened, .groupByAdded, .groupByDateTaken, .groupBySize, .groupByKind,
@@ -528,14 +533,25 @@ public enum CommandAvailability {
             return false
         }
         // The size commands zoom a file the pane shows, and Zoom to Fit does nothing else.
-        if context.paneShowsFile, ViewSize.Change(command) != nil {
+        let showsFile = context.paneShowsFile || context.viewerViewShown
+        if showsFile, ViewSize.Change(command) != nil {
             return context.fileZoom.contains(command)
         }
         if command == .zoomToFit {
-            return context.paneShowsFile && context.fileZoom.contains(command)
+            return showsFile && context.fileZoom.contains(command)
         }
         if command == .goToPage {
-            return context.paneShowsFile && context.filePageCount > 1
+            return showsFile && context.filePageCount > 1
+        }
+        // The Viewer shows the folder already, and has no groups (the owner, 2026-12-04).
+        if context.viewerViewShown {
+            switch command {
+            case .viewFile, .groupByNone, .groupByName, .groupByModified, .groupByCreated, .groupByLastOpened,
+                .groupByAdded, .groupByDateTaken, .groupBySize, .groupByKind, .groupByCategory, .groupByTags,
+                .groupByFolder, .reverseGroupOrder:
+                return false
+            default: break
+            }
         }
         let focusedPane = context.shortcutContext.focusedPane
         let selectedCount = context.selectedPathsInViewOrder.count
@@ -681,8 +697,8 @@ public enum CommandAvailability {
         case .calculateSize:
             return !calculateSizePaths(target).isEmpty
         case .revealInFolder:
-            // A search result, in the folder it is in.
-            return context.isSearchMode && selectedCount > 0
+            // A search result, in the folder it is in; an item of the Viewer view, in the view the pane was in before.
+            return (context.isSearchMode || context.viewerViewShown) && selectedCount > 0
         case .toggleFavorite:
             return favoriteTargetPath(target) != nil
         case .showInFinder:
@@ -788,7 +804,7 @@ public enum CommandAvailability {
             return (context.previewsShown ?? true) && (context.previewCaptionsShown ?? true)
         // A preview view's background: of the view on screen, or of the one a file shown borrows it from.
         case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
-            return (context.previewsShown ?? true) || context.paneShowsFile
+            return (context.previewsShown ?? true) || context.paneShowsFile || context.viewerViewShown
         default:
             return true
         }

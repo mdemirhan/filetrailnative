@@ -1041,6 +1041,7 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
         case .list: .viewAsList
         case .previewGrid: .viewAsPreviewGrid
         case .previewRows: .viewAsPreviewRows
+        case .viewer: .viewAsViewer
         }
     }
 

@@ -494,6 +494,7 @@ public enum CommandPalette {
         case .viewAsList: .list
         case .viewAsPreviewGrid: .previewGrid
         case .viewAsPreviewRows: .previewRows
+        case .viewAsViewer: .viewer
         case .sortByName, .sortByFolder, .sortByKind, .sortByCategory, .sortByModified, .sortByCreated, .sortByAdded,
             .sortByLastOpened,
             .sortByDateTaken, .sortBySize, .sortByTags:

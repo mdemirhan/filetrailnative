@@ -51,7 +51,7 @@ import Testing
             ])
         #expect(
             titles(submenu(main, "View")) == [
-                "as Icons", "as List", "as Compact List", "as Preview Grid", "as Preview Rows",
+                "as Icons", "as List", "as Compact List", "as Preview Grid", "as Preview Rows", "as Viewer",
                 "Switch Preview Grid and Rows", "Captions",
                 "Background Behind Pictures", "Compare", "Survey", "-", "Make Bigger",
                 "Make Smaller",
@@ -440,9 +440,9 @@ import Testing
                 #expect(accelerator(found) == nil)
             }
         }
-        // Right under the five views, after the switch between the two preview views.
+        // Right under the six views, after the switch between the two preview views.
         let viewTitles = titles(view)
-        let rows = viewTitles.firstIndex(of: "as Preview Rows") ?? 0
+        let rows = viewTitles.firstIndex(of: "as Viewer") ?? 0
         #expect(
             Array(viewTitles[(rows + 1)...].prefix(5)) == [
                 "Switch Preview Grid and Rows", "Captions", "Background Behind Pictures", "Compare", "Survey",

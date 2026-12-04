@@ -16,7 +16,7 @@ public struct ViewSize: Equatable, Sendable {
         self.defaultValue = defaultValue
     }
 
-    /// The size of a view; nil for the List. `previewSize` is that of the preview view on screen, each having its own;
+    /// The size of a view; nil for the List, and for the Viewer, whose size commands zoom its file. `previewSize` is that of the preview view on screen, each having its own;
     /// nil is that view's default.
     public static func of(_ mode: ExplorerViewMode, iconSize: Int, compactListWidth: Int, previewSize: Int? = nil)
         -> ViewSize?
@@ -36,7 +36,7 @@ public struct ViewSize: Equatable, Sendable {
                 value: compactListWidth, range: AppPreferenceLimits.compactListWidthRange,
                 step: AppPreferenceLimits.compactListWidthStep,
                 defaultValue: AppPreferenceLimits.compactListWidthDefault)
-        case .details:
+        case .details, .viewer:
             return nil
         }
     }

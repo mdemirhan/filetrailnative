@@ -193,6 +193,7 @@ enum ApplicationMenuBuilder {
             menu.addItem(context.command(.viewAsList, "as Compact List"))
             menu.addItem(context.command(.viewAsPreviewGrid, "as Preview Grid"))
             menu.addItem(context.command(.viewAsPreviewRows, "as Preview Rows"))
+            menu.addItem(context.command(.viewAsViewer, "as Viewer"))
             menu.addItem(context.command(.togglePreviewLayout, "Switch Preview Grid and Rows"))
             // The preview views' own options under them, each view's own, dimmed in the other views, as the status bar
             // has them; then what is behind pictures there and in the viewer.

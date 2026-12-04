@@ -29,9 +29,8 @@ extension TextViewerController {
     /// Whether `command`, a picture tool's, can run now. The filmstrip is every file's, in place of a folder.
     func pictureCommandApplies(_ command: ShortcutCommandID) -> Bool {
         if command == .viewerFilmstrip { return filmstripApplies }
-        // Survey's own pictures, the picture shown alone or Compare's (`canChangeSurvey`): Survey opened from the list
-        // shows before the file under it is read, which the stage waits for.
-        if Self.surveyChangeCommands.contains(command) { return mode == .inPlace && canChangeSurvey() }
+        // The selection, which runs to the next or previous file whatever shows.
+        if Self.surveyChangeCommands.contains(command) { return mode == .inPlace && canExtendSelection() }
         // A Survey of two compares them, as C does there.
         if command == .viewerCompare, pictures.isSurveying {
             return mode == .inPlace && pictures.survey?.paths.count == 2
@@ -59,7 +58,7 @@ extension TextViewerController {
             onSettingsChange(next)
         case .viewerCompare:
             if pictures.isSurveying {
-                compareSurveysTwo()
+                _ = onSurveyCompare()
             } else if pictures.isComparing {
                 endCompare()
             } else {
@@ -70,7 +69,7 @@ extension TextViewerController {
         case .viewerSwapCompare:
             onCompareMove(.swap)
         case .viewerExtendSurveyRight, .viewerExtendSurveyLeft:
-            onChangeSurvey(.extend(forward: command == .viewerExtendSurveyRight))
+            return onExtendSelection(command == .viewerExtendSurveyRight)
         default:
             pictures.run(command)
         }
@@ -87,6 +86,16 @@ extension TextViewerController {
 
     /// The file a key that acts on the file shown acts on: Compare's candidate, or the file shown.
     var targetPath: String? { surveyActivePath ?? comparePath ?? path }
+
+    /// The picture a command acts on in place of the selection, the group looked at, while a layout of pictures shows:
+    /// Compare's candidate, also while Compare waits for its select to be read; Survey's active picture, also shown
+    /// alone after Return, and while it is read. Nil in the one-file layout.
+    var layoutPicture: String? {
+        if isComparing { return comparePath }
+        if let candidate = compareWhenShown { return candidate }
+        guard pictures.survey != nil else { return nil }
+        return surveyActivePath ?? path
+    }
 
     /// Compare begins with `candidate` on the right; the picture shown stays on the left, drawn or begun (from Survey,
     /// whose active picture is begun as the one shown as Compare begins).
@@ -114,11 +123,19 @@ extension TextViewerController {
         stepCompare(to: candidate)
     }
 
-    /// Esc or C: Compare ends, and the picture shown, the select, is alone again.
+    /// Esc or C: Compare ends, and the window shows the candidate, the selection's lead, alone.
     func endCompare() {
         guard pictures.isComparing else { return }
         pictures.endCompare()
         onCompare(false)
+        refreshChrome()
+    }
+
+    /// Compare ends as the selection ended it, the window showing what it says next.
+    func endCompareQuietly() {
+        compareWhenShown = nil
+        guard pictures.isComparing else { return }
+        pictures.endCompare()
         refreshChrome()
     }
 
@@ -142,14 +159,14 @@ extension TextViewerController {
         pictures.prepareAhead(paths, aheadCount: aheadCount, memory: memory)
     }
 
-    /// The folder's files in the filmstrip, `current` ringed, and Survey's pictures at `members` more lightly; none
-    /// beside the list, where the list shows them. A step among the files it shows already moves its ring alone.
-    func showFilmstrip(_ folder: ViewerFolderFiles, current: Int?, members: IndexSet = []) {
-        if filmstripFiles === folder {
+    /// The list's items in the filmstrip, `current`, the lead, ringed in the accent, and the rest of the selection at
+    /// `members` more lightly. A step among the items it shows already moves its rings alone.
+    func showFilmstrip(_ strip: ViewerStrip, current: Int?, members: IndexSet = []) {
+        if filmstripItems === strip {
             filmstrip.ring(current, members: members)
         } else {
-            filmstripFiles = folder
-            filmstrip.show(folder.filmstripItems, current: current, members: members)
+            filmstripItems = strip
+            filmstrip.show(strip.filmstripItems, current: current, members: members)
         }
         updateFilmstripShown()
     }

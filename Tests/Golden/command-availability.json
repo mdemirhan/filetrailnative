@@ -296,6 +296,7 @@
           "viewAsList",
           "viewAsPreviewGrid",
           "viewAsPreviewRows",
+          "viewAsViewer",
           "viewFile",
           "zoomToFit"
         ],
@@ -617,6 +618,7 @@
           "viewAsList",
           "viewAsPreviewGrid",
           "viewAsPreviewRows",
+          "viewAsViewer",
           "viewFile",
           "zoomToFit"
         ],
@@ -982,6 +984,7 @@
             "viewAsList",
             "viewAsPreviewGrid",
             "viewAsPreviewRows",
+            "viewAsViewer",
             "viewFile"
           ]
         },
@@ -1204,7 +1207,8 @@
             "viewAsIcons",
             "viewAsList",
             "viewAsPreviewGrid",
-            "viewAsPreviewRows"
+            "viewAsPreviewRows",
+            "viewAsViewer"
           ]
         },
         "newTab": "/Users/me/.Trash/old",
@@ -2056,6 +2060,7 @@
             "viewAsList",
             "viewAsPreviewGrid",
             "viewAsPreviewRows",
+            "viewAsViewer",
             "viewFile"
           ]
         },

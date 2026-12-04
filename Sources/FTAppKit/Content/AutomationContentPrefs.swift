@@ -38,6 +38,7 @@
                 // "previews", a scenario's word from before the view was two, is Preview Grid.
                 case "previews", "previewGrid": controller.perform(.viewAsPreviewGrid)
                 case "previewRows": controller.perform(.viewAsPreviewRows)
+                case "viewer": controller.perform(.viewAsViewer)
                 default: return .failed("viewMode \(value)")
                 }
                 return .applied

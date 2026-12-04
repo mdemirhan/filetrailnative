@@ -530,7 +530,7 @@ struct ShortcutsTests {
             (.focusFileSearch, ["Cmd+F"]), (.showLastSearchResults, []),
             (.advancedSearch, ["Cmd+Option+F"]), (.clearSearchConditions, []), (.revealInFolder, []),
             (.viewAsIcons, ["Cmd+1"]), (.viewAsDetails, ["Cmd+2"]), (.viewAsList, ["Cmd+3"]),
-            (.viewAsPreviewGrid, ["Cmd+4"]), (.viewAsPreviewRows, ["Cmd+5"]),
+            (.viewAsPreviewGrid, ["Cmd+4"]), (.viewAsPreviewRows, ["Cmd+5"]), (.viewAsViewer, ["Cmd+6"]),
             (.togglePreviewLayout, []), (.compare, ["Ctrl+Cmd+Y"]), (.survey, ["Cmd+Shift+Y"]),
             (.previewCaptionNone, []), (.previewCaptionName, []), (.previewCaptionDetails, []),
             (.previewCaptionsUnder, []), (.previewCaptionsOver, []), (.pictureBackgroundWindow, []),

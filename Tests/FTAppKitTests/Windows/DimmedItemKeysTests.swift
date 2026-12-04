@@ -51,9 +51,10 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // While the pane shows a file in place, Show Filters (dimmed: the folder isn't on screen) takes its key and
-        // beeps, rather than show or hide the folder's bar out of sight.
-        @Test func showFiltersKeyChangesNothingWhileAFileShows() async throws {
+        // In the Viewer view Show Filters shows and hides the folder's bar, as in any view (the owner, 2026-12-04). A
+        // viewer beside the other pane's list has no folder of its own on screen: there Show Filters, dimmed, takes its
+        // key and beeps, rather than show or hide the bar of the folder it covers.
+        @Test func showFiltersWorksInTheViewerAndWaitsBesideTheList() async throws {
             let harness = try ExplorerHarness.windowless()
             let folder = try harness.makeFolder(named: "Shots", files: 0)
             let picture = folder.appendingPathComponent("shot.jpg")
@@ -65,10 +66,22 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.showsPicture })
-            #expect(!tab.canPerform(.toggleFilterBar))
+            #expect(tab.canPerform(.toggleFilterBar))
             let shown = tab.content.paneFilters.isShown
-            #expect(tab.keyOfDimmedItem(try key(3, "f", [.command, .shift])))
+            tab.perform(.toggleFilterBar)
+            #expect(tab.content.paneFilters.isShown != shown)
+            tab.perform(.toggleFilterBar)
             #expect(tab.content.paneFilters.isShown == shown)
+            #expect(await tab.closeViewer(in: pane))
+
+            tab.perform(.openSelectionInOtherPane)
+            let beside = try #require(tab.otherPane)
+            #expect(await waitUntil { beside.viewer?.showsPicture == true })
+            tab.activate(beside)
+            #expect(!tab.canPerform(.toggleFilterBar))
+            let besideShown = beside.content.paneFilters.isShown
+            #expect(tab.keyOfDimmedItem(try key(3, "f", [.command, .shift])))
+            #expect(beside.content.paneFilters.isShown == besideShown)
             await harness.close()
         }
 

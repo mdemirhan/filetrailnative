@@ -145,6 +145,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewAsList
     case viewAsPreviewGrid
     case viewAsPreviewRows
+    case viewAsViewer
     case togglePreviewLayout
     case compare
     case survey
@@ -605,6 +606,10 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .viewAsPreviewRows, label: "View as Preview Rows", group: .view, defaults: ["Cmd+5"],
             menuPath: "View > as Preview Rows"),
+        // The sixth view, the next key after the five; Finder's Gallery view is its ⌘4, which is Preview Grid here
+        // (the owner, 2026-12-04).
+        ShortcutCommandDefinition(
+            id: .viewAsViewer, label: "View as Viewer", group: .view, defaults: ["Cmd+6"], menuPath: "View > as Viewer"),
         // The one preview view to the other: no key until one is chosen. Their captions and what is behind their
         // pictures and the viewer's are chosen once and left, so they are never given a key (`keyless`).
         ShortcutCommandDefinition(

@@ -82,15 +82,24 @@ extension MainWindowController {
     var tagKeyCanRun: Bool { tagKeyTarget() != nil }
 
     private func tagKeyTarget() -> TagKeyTarget? {
+        // The Viewer view: what its commands act on, the selection, or Compare's candidate or Survey's active picture.
+        // One file tagged moves on to the next when the viewer's setting says so. The folder tree with the keyboard
+        // tags nothing there, as in the other views.
+        if let viewer = viewerInView {
+            guard focusedPane != .tree else { return nil }
+            // Whatever has the keyboard in it, its text being edited too, where a function key types nothing: what
+            // its commands act on, none of it in the Trash.
+            let paths = selectedPaths
+            guard !paths.isEmpty, !paths.contains(where: { Paths.isInsideTrash($0, homePath: trashHomePath) }) else {
+                return nil
+            }
+            let neighbors = Self.neighbors(of: paths, in: viewerStrip(of: activePane).files)
+            return TagKeyTarget(
+                paths: paths, pane: activePane, viewer: viewer, after: neighbors.after, before: neighbors.before,
+                inViewer: paths.count == 1)
+        }
         if let pane = panes.first(where: { $0.viewer?.hasKeyboard == true }), let viewer = pane.viewer {
             guard let path = viewer.targetPath, !Paths.isInsideTrash(path, homePath: trashHomePath) else { return nil }
-            if viewer.mode == .inPlace {
-                let files = viewableFiles(of: pane)
-                let neighbors = Self.neighbors(of: [path], in: files)
-                return TagKeyTarget(
-                    paths: [path], pane: pane, viewer: viewer, after: neighbors.after, before: neighbors.before,
-                    inViewer: true)
-            }
             // The viewer beside follows the other pane's list: the next item there is selected, and shown.
             let followed = panes.first { $0 !== pane }
             let neighbors = Self.neighbors(of: [path], in: followed?.content.entries.map(\.path) ?? [])
@@ -98,8 +107,9 @@ extension MainWindowController {
                 paths: [path], pane: followed, viewer: nil, after: neighbors.after, before: neighbors.before,
                 inViewer: true)
         }
-        // A file shown whose viewer hasn't the keyboard (the path bar has it): never the list's selection under it.
-        guard activePane.viewer == nil, selectionAllows(.editTags) else { return nil }
+        // A file shown beside the list whose viewer hasn't the keyboard (the path bar has it): never the selection of
+        // the pane it covers.
+        guard besideViewer == nil, selectionAllows(.editTags) else { return nil }
         let paths = content.selection.paths
         let neighbors = Self.neighbors(of: paths, in: content.entries.map(\.path))
         return TagKeyTarget(paths: paths, pane: activePane, after: neighbors.after, before: neighbors.before)
@@ -127,18 +137,9 @@ extension MainWindowController {
         }
         guard let next = target.after ?? (orBefore ? target.before : nil) else { return false }
         if let viewer = target.viewer {
-            guard pane.viewer === viewer, let path = viewer.targetPath else { return false }
-            // Compare's candidate steps through the pictures, past the select.
-            if viewer.isComparing {
-                stepFile(by: target.after != nil ? 1 : -1)
-                return true
-            }
-            let files = viewableFiles(of: pane)
-            guard let from = files.firstIndex(where: { samePath($0, path) }),
-                let to = files.firstIndex(where: { samePath($0, next) })
-            else { return false }
-            stepFile(by: to - from)
-            return true
+            // The Viewer view steps on, as → does; Compare's candidate through the pictures, past the select.
+            guard viewerOfView(in: pane) === viewer else { return false }
+            return stepFile(by: target.after != nil ? 1 : -1, beeps: false)
         } else if pane.content.position(of: next) != nil {
             pane.content.select(paths: [next])
             return true

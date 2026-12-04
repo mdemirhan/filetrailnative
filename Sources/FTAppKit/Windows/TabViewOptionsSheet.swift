@@ -827,6 +827,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         case .list: CommandIcon.list.symbolName
         case .previewGrid: CommandIcon.previewGrid.symbolName
         case .previewRows: CommandIcon.previewRows.symbolName
+        case .viewer: CommandIcon.viewer.symbolName
         }
     }
 

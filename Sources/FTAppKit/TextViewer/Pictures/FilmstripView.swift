@@ -50,6 +50,8 @@ final class FilmstripView: NSView {
     var onChoose: (Int, FilmstripClick) -> Void = { _, _ in }
     /// A file was right-clicked, by its place in `items`: its menu.
     var onMenu: (Int) -> NSMenu? = { _ in nil }
+    /// An item was double-clicked, by its place in `items`, after its first click chose it.
+    var onOpen: (Int) -> Void = { _ in }
     private let scroll = NSScrollView()
     private let strip = FilmstripStrip()
 
@@ -68,6 +70,7 @@ final class FilmstripView: NSView {
         addSubview(scroll)
         strip.onChoose = { [weak self] index, click in self?.onChoose(index, click) }
         strip.onMenu = { [weak self] index in self?.onMenu(index) }
+        strip.onOpen = { [weak self] index in self?.onOpen(index) }
         NotificationCenter.default.addObserver(
             self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
     }
@@ -254,6 +257,7 @@ private final class FilmstripStrip: NSView {
     }
     var onChoose: (Int, FilmstripClick) -> Void = { _, _ in }
     var onMenu: (Int) -> NSMenu? = { _ in nil }
+    var onOpen: (Int) -> Void = { _ in }
     private(set) var previews: [String: NSImage] = [:]
     /// The icons of the kinds of file in the strip, by extension.
     private var icons: [String: NSImage] = [:]
@@ -418,7 +422,10 @@ private final class FilmstripStrip: NSView {
 
     override func mouseDown(with event: NSEvent) {
         guard let index = index(at: convert(event.locationInWindow, from: nil)) else { return }
-        onChoose(index, FilmstripClick(event.modifierFlags))
+        // The second click of a plain double-click opens what the first chose, as a list's does.
+        let click = FilmstripClick(event.modifierFlags)
+        if event.clickCount == 2, click == .plain { return onOpen(index) }
+        onChoose(index, click)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {

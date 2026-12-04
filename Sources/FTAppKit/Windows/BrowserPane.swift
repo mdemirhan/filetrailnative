@@ -90,6 +90,18 @@ final class BrowserPane {
     private(set) var folderPath: String
     /// A file shown in place of the folder, or following the other pane's selection; nil while the folder shows.
     var viewer: TextViewerController?
+    /// The view the pane was in before the Viewer view, which Esc's last step and the bar's ✕ go back to; nil before it
+    /// was ever in one.
+    var viewBeforeViewer: ExplorerViewMode?
+    /// The Viewer view, left with nothing selected, selects a file once the change that left nothing is over: not nil
+    /// while it waits to, the items a write let go of meanwhile, still listed until the folder is read again.
+    var viewerFileSoonSkips: Set<DiskPath>?
+    /// The Viewer view's selection names items File Trail just renamed or moved, not listed under those names until
+    /// the folder is read again: what the selection shows waits for that read (`viewersFollow`).
+    var viewerWaitsForRead = false
+    /// Where another app moved or renamed the file the Viewer view shows, until the list shows it there and selects
+    /// it: the selection follows the file, as the viewer does.
+    var viewerFileMovedTo: (from: String, to: String)?
     /// The zoom last chosen for a picture in the pane's viewer, which Z, a click, the holds and the faces zoom to (the
     /// owner, 2026-12-04): kept while the app runs, through viewers closed and opened, and never saved.
     var viewerLastZoom: CGFloat?
@@ -554,6 +566,27 @@ final class BrowserPane {
         reload(changedPaths: [])
     }
 
+    /// What a write made or brought back is selected. In the Viewer view's Survey, which shows the selection, the
+    /// pictures among it join the pictures selected and the first leads: a picture moved to the Trash and brought back
+    /// by Undo comes back into Survey, active, as before the selection was Survey's (the owner, 2026-12-04). Anything
+    /// else written (a folder made, a text pasted) is selected alone, as in any view.
+    private func selectWritten(_ paths: [String]) {
+        guard let viewer, viewer.isSurveying, content.viewerPane?.viewer === viewer else {
+            return content.select(paths: paths)
+        }
+        let listed = paths.filter { path in
+            content.position(of: path) != nil
+                && content.listedEntry(at: path).map {
+                    !$0.isDirectoryLike && PictureReader.isPicture(extension: $0.fileExtension)
+                } == true
+        }
+        guard let first = listed.first else { return content.select(paths: paths) }
+        var next = content.selection
+        next.paths = ContentSelection.merged(entryPaths: content.entryPaths, current: next.paths, next: listed)
+        next.leadPath = first
+        content.selectionChanged(next)
+    }
+
     /// The pane won't show the write's end: it left the folder, or couldn't read it.
     private func dropWriteEndRead() {
         guard let waiting = writeEndRead else { return }
@@ -580,7 +613,7 @@ final class BrowserPane {
         let made = (waiting.selecting ?? []) + (waiting.naming.map { [$0] } ?? [])
         let unlisted = Array(Set(made.lazy.map(DiskPath.init)).filter { content.listedEntry(at: $0.string) == nil })
         guard !unlisted.isEmpty else {
-            if let selecting = waiting.selecting { content.select(paths: selecting) }
+            if let selecting = waiting.selecting { selectWritten(selecting) }
             waiting.finish?(true, [:])
             return
         }
@@ -596,7 +629,7 @@ final class BrowserPane {
             let onDisk = Dictionary(uniqueKeysWithValues: zip(unlisted, named))
             // Something picked meanwhile stays picked.
             if let selecting = waiting.selecting, self.content.selection == selection {
-                self.content.select(paths: selecting.map { onDisk[DiskPath($0)]?.string ?? $0 })
+                self.selectWritten(selecting.map { onDisk[DiskPath($0)]?.string ?? $0 })
             }
             waiting.finish?(true, onDisk)
         }
@@ -964,13 +997,16 @@ final class BrowserPane {
         }
         navigationToken += 1
         let token = navigationToken
-        // Save or Don't Save closes the viewer, as agreed, wherever the pane ends: one that arrives elsewhere closes it
-        // (`paneWasSentElsewhere`), and so does one whose folder couldn't be read, or that came to the folder on screen
-        // by another spelling of its path, rather than leave the text on screen with its edits let go and nothing to
-        // save them with. Edits made since the question stay, to be asked about; a navigation sent after this one
-        // takes it on.
+        // Save or Don't Save closes the viewer beside the list, as agreed, wherever the pane ends: one that arrives
+        // elsewhere closes it (`paneWasSentElsewhere`), and so does one whose folder couldn't be read, or that came to
+        // the folder on screen by another spelling of its path, rather than leave the text on screen with its edits let
+        // go and nothing to save them with. Edits made since the question stay, to be asked about; a navigation sent
+        // after this one takes it on. The Viewer view stays, a view of whichever folder the pane shows, its text as
+        // saved or as it was before the edits.
         defer {
-            if let leftEdits, viewer === leftEdits, !leftEdits.isDirty, token == navigationToken {
+            if let leftEdits, viewer === leftEdits, !leftEdits.isDirty, token == navigationToken,
+                content.viewerPane?.viewer !== leftEdits
+            {
                 tab?.closeViewerLeft(leftEdits, in: self)
             }
         }

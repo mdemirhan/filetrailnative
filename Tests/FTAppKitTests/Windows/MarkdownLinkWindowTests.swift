@@ -43,47 +43,31 @@ extension ExplorerWindowlessTests {
             viewer.previewView.clicked(onLink: link, at: range.location)
         }
 
-        // A file in the same folder shows in place of the one read, a step of Back: Back shows the file the link was
-        // in, then the folder; Forward goes over them again. Esc shows the folder, and Back from there the file.
-        @Test func aLinkToAFileShowsItInTheViewerAsAStepOfBack() async throws {
+        // A file in the same folder is selected and shows in the Viewer view in place of the one read; Back and
+        // Forward go between folders only, so it is no step of theirs. Esc leaves the Viewer view, the file selected.
+        @Test func aLinkToAFileSelectsItInTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, viewer) = try await notesInPlace(harness, "# Notes\n\nSee [the data](b.json).\n")
             let pane = tab.activePane
-            let notes = real(harness, "notes.md")
             let data = real(harness, "b.json")
+            let history = pane.navigationHistory
 
             try click("the data", in: viewer)
             #expect(await waitUntil { viewer.path == data && viewer.isText })
-            #expect(pane.viewer === viewer)
+            #expect(pane.viewer === viewer && tab.shownViewMode == .viewer)
             #expect(viewer.textView.string == "{\"b\": 2}\n")
-            #expect(pane.navigationHistory.current == data)
             #expect(pane.content.selection.paths == [data])
+            #expect(pane.navigationHistory == history, "no step of Back")
 
-            tab.perform(.goBack)
-            #expect(await waitUntil { pane.viewer?.path == notes && pane.viewer?.isText == true })
-            #expect(pane.navigationHistory.current == notes)
-            tab.perform(.goBack)
-            #expect(await waitUntil { pane.viewer == nil })
-            #expect(pane.content.selection.paths == [notes])
-
-            tab.perform(.goForward)
-            #expect(await waitUntil { pane.viewer?.path == notes && pane.viewer?.isText == true })
-            tab.perform(.goForward)
-            #expect(await waitUntil { pane.viewer?.path == data && pane.viewer?.isText == true })
-
-            // Esc: the folder, as a step of its own after the file, so Back comes back to it.
             try #require(pane.viewer).previewView.cancelOperation(nil)
             #expect(await waitUntil { pane.viewer == nil })
             #expect(pane.content.selection.paths == [data])
-            #expect(pane.navigationHistory.backTarget == data)
-            tab.perform(.goBack)
-            #expect(await waitUntil { pane.viewer?.path == data })
         }
 
         // A link to a heading of the file brings it to the top of the Preview, whatever its letter case; one to a
-        // file in another folder opens that folder first, then the file at the heading the link names, and Back goes
-        // back through the folder to the file the link was in.
+        // file in another folder goes to that folder, a step of Back, the Viewer view kept, and selects the file, its
+        // Preview at the heading the link names. Back goes back to the folder the link was in.
         @Test func aLinkToAHeadingGoesThereInThisFileOrTheOneItNames() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -101,27 +85,26 @@ extension ExplorerWindowlessTests {
                     at: viewer.previewView.firstCharacterShown, in: viewer.previewView.attributedString())
             }
             let endLine = try #require(MarkdownLink.headingLine("the-end", in: markdown))
+            let history = pane.navigationHistory
 
             try click("Later", in: viewer)
             #expect(clip.bounds.origin.y > 0)
             #expect(topLine(viewer) == endLine)
-            #expect(pane.navigationHistory.current == real(harness, "notes.md"), "a heading is no step of Back")
+            #expect(pane.navigationHistory == history, "a heading is no step of Back")
 
             clip.scroll(to: .zero)
             try click("the guide", in: viewer)
             let guide = real(harness, "Alpha/guide.md")
             #expect(await waitUntil { pane.viewer?.path == guide && pane.viewer?.isText == true })
             let opened = try #require(pane.viewer)
-            #expect(samePath(pane.shownFolderPath, real(harness, "Alpha")))
+            #expect(samePath(pane.shownFolderPath, real(harness, "Alpha")) && tab.shownViewMode == .viewer)
+            #expect(pane.content.selection.paths == [guide])
             let usage = try #require(MarkdownLink.headingLine("usage-now", in: guideText))
             #expect(await waitUntil { topLine(opened) == usage }, "\(String(describing: topLine(opened)))")
 
             tab.perform(.goBack)
-            #expect(await waitUntil { pane.viewer == nil })
-            #expect(samePath(pane.shownFolderPath, real(harness, "Alpha")))
-            tab.perform(.goBack)
-            #expect(await waitUntil { pane.viewer?.path == real(harness, "notes.md") })
-            #expect(samePath(pane.shownFolderPath, real(harness, ".")))
+            #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, ".")) })
+            #expect(tab.shownViewMode == .viewer)
         }
 
         // Another file starts at its top, by a link or by Next File, wherever the Preview of the one before was
@@ -153,8 +136,8 @@ extension ExplorerWindowlessTests {
             #expect(clip.bounds.origin.y == 0)
         }
 
-        // A folder opens in the pane as a step of Back; one that isn't there says so and leaves the file shown; a web
-        // page is handed to the system, and the file stays.
+        // A folder opens in the pane as a step of Back, the Viewer view kept; one that isn't there says so and leaves
+        // the file shown; a web page is handed to the system, and the file stays.
         @Test func aFolderOpensAMissingItemSaysSoAndAWebPageGoesToTheSystem() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -175,9 +158,11 @@ extension ExplorerWindowlessTests {
             #expect(handed == [URL(string: "https://example.com/a")!])
             #expect(pane.viewer === viewer)
 
+            // A folder: the pane goes there, a step of Back, in the Viewer view still.
             try click("Alpha", in: viewer)
-            #expect(await waitUntil { pane.viewer == nil && samePath(pane.shownFolderPath, real(harness, "Alpha")) })
-            #expect(pane.navigationHistory.backTarget.map { samePath($0, real(harness, "notes.md")) } == true)
+            #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Alpha")) })
+            #expect(tab.shownViewMode == .viewer)
+            #expect(pane.navigationHistory.backTarget.map { samePath($0, real(harness, ".")) } == true)
         }
 
         // Beside the list, a file a link leads to shows in the same viewer, which stops following the list.

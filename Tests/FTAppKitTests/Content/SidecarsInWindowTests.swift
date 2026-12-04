@@ -175,7 +175,9 @@ extension ExplorerWindowlessTests {
             let window = try await open()
             let tab = window.tab
             await fold(window)
-            func steps() -> [String] { tab.viewableFiles(of: tab.activePane).map { NodePath.basename($0) }.sorted() }
+            func steps() -> [String] {
+                tab.viewerStrip(of: tab.activePane).files.map { NodePath.basename($0) }.sorted()
+            }
             #expect(steps() == Self.folded)
             await show(tab, .viewAsDetails, .details)
             #expect(steps().count == 10 && Set(steps()).isSuperset(of: Self.sidecars))

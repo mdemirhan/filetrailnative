@@ -78,8 +78,11 @@ extension ExplorerWindowlessTests {
 
         /// The bar's menu `id` names: the Picture menu (`textViewer.pictureMenu`) or ⋯ (`textViewer.menu`); nil for the
         /// Picture menu while no picture shows.
+        /// As it opens: brought up to date by its delegate, as AppKit asks before showing it.
         private func barMenu(_ id: String, in viewer: TextViewerController) -> NSMenu? {
-            (identified(id, in: viewer.view).first as? NSPopUpButton).flatMap { $0.isHidden ? nil : $0.menu }
+            let menu = (identified(id, in: viewer.view).first as? NSPopUpButton).flatMap { $0.isHidden ? nil : $0.menu }
+            if let menu { menu.delegate?.menuNeedsUpdate?(menu) }
+            return menu
         }
 
         /// The item called `title` of the bar's menus, the Picture menu's first, then ⋯'s.
@@ -316,8 +319,8 @@ extension ExplorerWindowlessTests {
             #expect(picture.fits && picture.scale < 1)
         }
 
-        // C: the picture shown stays on the left as the select; ← → step the candidate on the right, which the list
-        // selects; zoom, place and rotation move together; Esc ends it, the select alone again.
+        // C: the picture shown stays on the left as the select; ← → step the candidate on the right, the selection the
+        // two, the candidate leading; zoom, place and rotation move together; Esc ends it, the candidate alone.
         @Test func compareKeepsTheSelectAndStepsTheCandidate() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -336,7 +339,9 @@ extension ExplorerWindowlessTests {
             try press("c", 8, in: tab)
             #expect(viewer.isComparing)
             #expect(viewer.comparePath == real(harness, "2.jpg"))
-            #expect(tab.activePane.content.selection.paths == [real(harness, "2.jpg")])
+            // The selection is the select and the candidate, the candidate leading.
+            #expect(tab.activePane.content.selection.paths == [one, real(harness, "2.jpg")])
+            #expect(tab.activePane.content.selection.leadPath == real(harness, "2.jpg"))
             let candidate = viewer.pictures.candidate
             #expect(await waitUntil { candidate.drawn != nil })
             #expect(!candidate.panel.isHidden && candidate.panel.caption.stringValue == "Candidate: 2.jpg")
@@ -346,7 +351,7 @@ extension ExplorerWindowlessTests {
                 (identified("textViewer.\(id)", in: viewer.view).first as? NSTextField)?.stringValue
             }
             #expect(barSays("name") == "2.jpg")
-            let files = tab.viewableFiles(of: tab.activePane)
+            let files = tab.viewerStrip(of: tab.activePane).files
             let place = try #require(files.firstIndex(of: real(harness, "2.jpg")))
             #expect(barSays("position") == "\(place + 1) of \(files.count)")
 
@@ -376,10 +381,12 @@ extension ExplorerWindowlessTests {
             #expect(abs(middle.x - viewer.imageView.place.middle.x) < 0.02)
             #expect(abs(middle.y - viewer.imageView.place.middle.y) < 0.02)
 
+            // Esc ends it: the candidate, the lead, alone, the two still selected (the owner, 2026-12-04).
             try press("\u{1b}", 53, in: tab)
             #expect(!viewer.isComparing && candidate.panel.isHidden)
-            #expect(tab.activePane.viewer === viewer && viewer.path == one)
-            #expect(tab.activePane.content.selection.paths == [one])
+            #expect(await waitUntil { tab.activePane.viewer === viewer && viewer.path == real(harness, "2.jpg") })
+            #expect(tab.activePane.content.selection.paths == [one, real(harness, "2.jpg")])
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             try press("c", 8, in: tab)
             #expect(viewer.isComparing)
             try press("c", 8, in: tab)
@@ -457,13 +464,14 @@ extension ExplorerWindowlessTests {
                 try arrow(right: right, in: tab)
                 #expect(viewer.comparePath == two && viewer.path == one)
                 #expect(viewer.targetPath == two)
-                #expect(tab.activePane.content.selection.paths == [two])
+                #expect(tab.activePane.content.selection.paths == [one, two])
+                #expect(tab.activePane.content.selection.leadPath == two)
             }
         }
 
         // S makes the candidate the select and the picture after it the candidate, the old select leaving Compare;
-        // ⇧S swaps the two. The list selects the candidate, Back lands on the select, and the turn, zoom and place go
-        // on as they were. From the last picture the candidate is the one before; with no other left Compare ends.
+        // ⇧S swaps the two. The selection is the two, the candidate leading, and the turn, zoom and place go on as they
+        // were. From the last picture the candidate is the one before; with no other left Compare ends.
         @Test func makeSelectAndSwapMoveComparesPictures() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -496,7 +504,8 @@ extension ExplorerWindowlessTests {
             try press("s", 1, in: tab)
             #expect(viewer.isComparing)
             #expect(name(viewer.path) == "2.jpg" && name(viewer.comparePath) == "3.jpg")
-            #expect(tab.activePane.content.selection.paths == [real(harness, "3.jpg")])
+            #expect(tab.activePane.content.selection.paths == [real(harness, "2.jpg"), real(harness, "3.jpg")])
+            #expect(tab.activePane.content.selection.leadPath == real(harness, "3.jpg"))
             #expect(await waitUntil { main.drawn != nil && candidate.drawn != nil && main.path == viewer.path })
             #expect(main.panel.caption.stringValue == "Select: 2.jpg")
             #expect(candidate.panel.caption.stringValue == "Candidate: 3.jpg")
@@ -509,7 +518,8 @@ extension ExplorerWindowlessTests {
             // ⇧S: the two change round.
             try press("S", 1, [.shift], in: tab)
             #expect(name(viewer.path) == "3.jpg" && name(viewer.comparePath) == "2.jpg")
-            #expect(tab.activePane.content.selection.paths == [real(harness, "2.jpg")])
+            #expect(tab.activePane.content.selection.paths == [real(harness, "2.jpg"), real(harness, "3.jpg")])
+            #expect(tab.activePane.content.selection.leadPath == real(harness, "2.jpg"))
             #expect(await waitUntil { main.path == viewer.path && main.drawn != nil && candidate.drawn != nil })
             #expect(main.imageView.rotation.quarters == 1 && candidate.imageView.rotation.quarters == 1)
 
@@ -519,13 +529,13 @@ extension ExplorerWindowlessTests {
             try press("s", 1, in: tab)
             #expect(name(viewer.path) == "4.jpg" && name(viewer.comparePath) == "2.jpg")
 
-            // Back lands on the select shown in place, not on a select left behind.
-            #expect(tab.activePane.navigationHistory.current == real(harness, "4.jpg"))
+            // No file is a step of Back: the history is the folder's.
+            #expect(tab.activePane.navigationHistory.current.map { samePath($0, real(harness, "4.jpg")) } != true)
 
-            // Escape ends Compare with the new select alone.
+            // Escape ends Compare with the candidate alone, the two still selected.
             try press("\u{1b}", 53, in: tab)
-            #expect(!viewer.isComparing && viewer.path == real(harness, "4.jpg"))
-            #expect(tab.activePane.content.selection.paths == [real(harness, "4.jpg")])
+            #expect(await waitUntil { !viewer.isComparing && viewer.path == real(harness, "2.jpg") })
+            #expect(tab.activePane.content.selection.paths == [real(harness, "2.jpg"), real(harness, "4.jpg")])
         }
 
         // A link made the select by S: its original, found as the file is read, goes on as the select, Compare kept.
@@ -1119,7 +1129,6 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: a) != nil })
             let viewer = try open(a, in: tab)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
-            #expect(tab.fileInPlaceToTrash == nil)
             #expect(!tab.canPerform(.trashSelection))
             tab.perform(.trashSelection)
             try await Task.sleep(for: .milliseconds(300))
@@ -1279,8 +1288,8 @@ extension ExplorerWindowlessTests {
             #expect(checked?.state == .on)
         }
 
-        // The filmstrip shows the folder's files under the picture, the one shown ringed; a click goes there. It is
-        // shown at first, and F hides it.
+        // The filmstrip shows the list under the picture, its folders too, the one shown ringed; a click selects it and
+        // shows it. It is shown at first, and F hides it.
         @Test func theFilmstripShowsTheFolderAndAClickGoesThere() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1295,16 +1304,17 @@ extension ExplorerWindowlessTests {
             let strip = viewer.filmstrip
             #expect(!strip.isHidden)
             #expect(
-                strip.items.map(\.path) == ["a.jpg", "b.jpg", "c.jpg", "note.txt"].map { real(harness, $0) },
+                strip.items.map(\.path)
+                    == ["Alpha", "Beta", "Gamma", "a.jpg", "b.jpg", "c.jpg", "note.txt"].map { real(harness, $0) },
                 "\(strip.items.map { NodePath.basename($0.path) })")
-            #expect(strip.current == 0)
+            #expect(strip.current == 3)
             // Their previews come the first time, without a step.
             #expect(await waitUntil { strip.previewCount >= 3 }, "\(strip.previewCount) previews")
             let lists = strip.listsShown
-            strip.onChoose(2, .plain)
+            strip.onChoose(5, .plain)
             #expect(
                 await waitUntil {
-                    viewer.path == real(harness, "c.jpg") && strip.current == 2 && viewer.pictures.main.drawn != nil
+                    viewer.path == real(harness, "c.jpg") && strip.current == 5 && viewer.pictures.main.drawn != nil
                 })
             #expect(tab.activePane.content.selection.paths == [real(harness, "c.jpg")])
             // A step among the same files moves the ring alone; another list of files is shown anew.
@@ -1312,7 +1322,7 @@ extension ExplorerWindowlessTests {
             try TestPictures.writeJPEG(width: 200, height: 150, color: .blue, to: harness.folder.appending("b2.jpg"))
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { strip.items.contains { $0.path == real(harness, "b2.jpg") } })
-            #expect(strip.listsShown > lists && strip.current == 3)
+            #expect(strip.listsShown > lists && strip.current == 6)
             try press("f", 3, in: tab)
             #expect(strip.isHidden && !tab.preferences.textViewerSettings.pictureTools.filmstrip)
             try press("f", 3, in: tab)
@@ -1377,7 +1387,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.paletteKeyCommandCanRun(.viewerZoom25) == false)
 
             // The folder's files, the harness's own among them, as the viewer steps through them.
-            let files = tab.viewableFiles(of: tab.activePane)
+            let files = tab.viewerStrip(of: tab.activePane).files
             let (first, last) = (try #require(files.first), try #require(files.last))
             #expect(first != b && last != b)
             // L, given to Last File, as the window hands a key to the viewer (`sendEvent`), never sent through it.
@@ -1507,7 +1517,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !FileManager.default.fileExists(atPath: a) && !tab.isWriteLocked })
             #expect(tab.activePane.viewer === viewer && viewer.gone == nil)
             // From the last file, the one before it shows: the steps don't go round to the first.
-            let files = tab.viewableFiles(of: tab.activePane)
+            let files = tab.viewerStrip(of: tab.activePane).files
             let (last, beforeLast) = (try #require(files.last), files[files.count - 2])
             while tab.stepFile(by: 1, beeps: false) {}
             #expect(await waitUntil { viewer.path == last })
@@ -1864,7 +1874,7 @@ extension ExplorerWindowlessTests {
 
         private func arrow(_ scalar: Int) -> String { String(UnicodeScalar(UInt16(scalar)).map(Character.init) ?? " ") }
 
-        /// A folder of four pictures, the first three of them selected.
+        /// A folder of four pictures, the first three of them selected, the first leading.
         private func surveyed(_ harness: ExplorerHarness) async throws -> (MainWindowController, [String]) {
             let tab = try await tab(harness, last: "4.jpg") {
                 for (index, color) in [TestPictures.Color.red, .green, .blue, .grey].enumerated() {
@@ -1874,13 +1884,14 @@ extension ExplorerWindowlessTests {
             }
             let chosen = ["1.jpg", "2.jpg", "3.jpg"].map { real(harness, $0) }
             tab.activePane.content.select(paths: chosen)
+            tab.activePane.content.selectionChanged(
+                ContentSelection(paths: chosen, anchorPath: chosen[0], leadPath: chosen[0]))
             return (tab, chosen)
         }
 
-        // Over a file shown, the commands its right-click menu has act on it from the menus and keys too, not on the
-        // list's selection under it: Copy Path copies the picture shown of the three being stepped through. Add to
-        // Favorites waits. The List's columns are dimmed in the other views.
-        @Test func theRightClickMenusCommandsActOnTheFileShown() async throws {
+        // In the Viewer view the commands act on the selection, as in any view: Copy Path copies the three selected
+        // while the second shows, and Share… shares them. The List's columns are dimmed in the other views.
+        @Test func inTheViewerTheCommandsActOnTheSelection() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, chosen) = try await surveyed(harness)
@@ -1890,32 +1901,33 @@ extension ExplorerWindowlessTests {
             #expect(tab.canPerform(.showSizeColumn))
             tab.perform(.viewFile)
             let viewer = try #require(tab.activePane.viewer)
+            #expect(!tab.canPerform(.showSizeColumn))
             #expect(await waitUntil { viewer.path == chosen[0] && viewer.shownBodyIsPicture })
             #expect(tab.runPaletteKeyCommand(.nextViewerFile))
             #expect(await waitUntil { viewer.path == chosen[1] })
-            #expect(tab.activePane.content.selection.paths.count == 3)
+            #expect(tab.activePane.content.selection.paths == chosen)
             for command in [
-                AppCommand.copyPath, .renameSelection, .duplicateSelection, .editTags, .shareSelection, .revealInFolder,
-                .showInFinder, .openSelectionInOtherPane,
+                AppCommand.copyPath, .renameSelection, .duplicateSelection, .editTags, .shareSelection, .showInFinder,
             ] {
                 #expect(tab.canPerform(command), "\(command)")
             }
+            // As the list's: Open in Other Pane takes one item, Add to Favorites a folder. Reveal in Folder shows the
+            // selection in the view the pane was in before.
+            #expect(!tab.canPerform(.openSelectionInOtherPane) && tab.canPerform(.revealInFolder))
             #expect(!tab.canPerform(.toggleFavorite))
-            #expect(tab.tagColorPaths == [chosen[1]])
+            #expect(tab.tagColorPaths == chosen)
             tab.perform(.copyPath)
-            #expect(harness.pasteboard.string(forType: .string) == chosen[1])
-            #expect(tab.activePane.content.selection.paths.count == 3)
-            // Share…, the toolbar's button too, shares the picture shown, not the three under it.
+            #expect(harness.pasteboard.string(forType: .string) == chosen.joined(separator: "\n"))
             var shared: [[String]] = []
             tab.showSharePicker = { paths, _, _ in shared.append(paths) }
             tab.perform(.shareSelection)
             tab.shareSelection(from: try #require(tab.window?.contentView))
-            #expect(shared == [[chosen[1]], [chosen[1]]])
+            #expect(shared == [chosen, chosen])
         }
 
-        // ⌃⌘Y, View ▸ Compare, from the list, does what Space and then C do: two pictures selected open in Compare, the
-        // first the select and the second the candidate, the viewer stepping through those selected only. Over the
-        // file shown it is the viewer's C, and ends Compare. One picture selected is compared with the next in the
+        // ⌃⌘Y, View ▸ Compare, from the list, does what Space and then C do: two pictures selected open in Compare in
+        // the Viewer view, the first the select and the second the candidate. In the Viewer it is the viewer's C, and
+        // ends Compare, the candidate alone. One picture selected is compared with the next in the
         // folder, the last with the one before it.
         @Test func compareFromTheListOpensTheSelectedPicturesInCompare() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -1927,7 +1939,7 @@ extension ExplorerWindowlessTests {
             let viewer = try #require(tab.activePane.viewer)
             #expect(await waitUntil { viewer.isComparing })
             #expect(viewer.path == chosen[0] && viewer.comparePath == chosen[2])
-            #expect(viewer.selectionSet != nil)
+            #expect(tab.shownViewMode == .viewer)
             // The candidate renamed (F2 takes it): Compare goes on with it under its new name.
             let renamed = real(harness, "3.jpg").replacingOccurrences(of: "/3.jpg", with: "/3 kept.jpg")
             try FileManager.default.moveItem(atPath: chosen[2], toPath: renamed)
@@ -1938,7 +1950,7 @@ extension ExplorerWindowlessTests {
             tab.viewersFollow([PathMove(from: renamed, to: chosen[2])])
             #expect(tab.canPerform(.compare))
             tab.perform(.compare)
-            #expect(!viewer.isComparing && viewer.path == chosen[0])
+            #expect(await waitUntil { !viewer.isComparing && viewer.path == chosen[2] }, "the candidate alone")
             _ = await tab.closeViewer(in: tab.activePane)
             #expect(tab.activePane.viewer == nil)
 
@@ -1967,8 +1979,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { survey.isSurveying && survey.pictures.surveyShown.count == 2 })
             #expect(tab.canPerform(.compare))
             tab.perform(.compare)
+            // The lead, the last selected, is Survey's active picture, and the select.
             #expect(await waitUntil { survey.isComparing })
-            #expect(survey.path == chosen[0] && survey.comparePath == chosen[1])
+            #expect(survey.path == chosen[1] && survey.comparePath == chosen[0])
         }
 
         // ⇧⌘Y shows the pictures selected together, the first active and the bar saying how many; → and ← move the
@@ -1991,8 +2004,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.surveyShown.allSatisfy { $0.drawn != nil } })
             try #require(tab.window).layoutIfNeeded()
             #expect(viewer.pictures.stage.surveyRows.reduce(0, +) == 3)
-            // Not again from a viewer.
-            #expect(!tab.canPerform(.survey))
+            // Survey is a layout of the Viewer view, there to choose from it too.
+            #expect(tab.canPerform(.survey))
             let active = { viewer.pictures.surveyShown.map(\.panel.survey.look.isActive) }
             #expect(active() == [true, false, false])
             // The bar has no tools in Survey, the Picture menu and ⋯ have them: those Survey has enabled, the others
@@ -2003,7 +2016,8 @@ extension ExplorerWindowlessTests {
             ] {
                 #expect(item(title)?.isEnabled == true, "\(title)")
             }
-            #expect(item("Zoom to Next Face")?.isEnabled == true && item("Zoom to 200%")?.isEnabled == true)
+            #expect(item("Zoom to Next Face")?.isEnabled == true)
+            #expect(item("Zoom to 200%")?.isEnabled == true)
             #expect(item("Histogram")?.isEnabled == false && item("Zoom In") == nil)
             #expect(item("Link Pictures Again")?.isEnabled == false)
             // View ▸ Zoom's commands, Page Up and Down are off: the pictures zoom by Z and 25%, 50% and 200%, move by a
@@ -2059,7 +2073,10 @@ extension ExplorerWindowlessTests {
             try press("\r", 36, in: tab)
             #expect(viewer.isSurveying && viewer.pictures.surveyShown.count == 2)
 
-            // Esc: Survey ends, the list selecting what it showed.
+            // Esc: Survey ends, the lead alone, the selection kept; a second Esc leaves the Viewer view.
+            try press("\u{1b}", 53, in: tab)
+            #expect(!viewer.isSurveying && viewer.pictures.survey == nil && tab.activePane.viewer === viewer)
+            #expect(Set(tab.activePane.content.selection.paths) == Set([chosen[1], chosen[2]]))
             try press("\u{1b}", 53, in: tab)
             #expect(await waitUntil { tab.activePane.viewer == nil })
             #expect(await waitUntil { Set(tab.activePane.content.selection.paths) == Set([chosen[1], chosen[2]]) })
@@ -2116,20 +2133,23 @@ extension ExplorerWindowlessTests {
             #expect(viewer.path == chosen[2] && viewer.comparePath == chosen[1])
             #expect(await waitUntil { viewer.pictures.main.drawn != nil && viewer.pictures.candidate.drawn != nil })
 
-            tab.activePane.content.select(paths: chosen)
             try press("\u{1b}", 53, in: tab)
             try press("\u{1b}", 53, in: tab)
             #expect(await waitUntil { tab.activePane.viewer == nil })
+            // Two selected, the first leading: ⌫ takes the active one out, and the other shows alone.
             tab.activePane.content.select(paths: Array(chosen.prefix(2)))
+            tab.activePane.content.selectionChanged(
+                ContentSelection(paths: Array(chosen.prefix(2)), anchorPath: chosen[0], leadPath: chosen[0]))
             tab.perform(.survey)
             let again = try #require(tab.activePane.viewer)
             try press("\u{7f}", 51, in: tab)
-            #expect(!again.isSurveying && again.pictures.survey == nil && again.path == chosen[1])
+            #expect(!again.isSurveying && again.pictures.survey == nil)
+            #expect(await waitUntil { again.path == chosen[1] })
         }
 
         // ⌘⌫ at once after ⇧⌘Y: the first picture, the file the viewer opened on, goes out of Survey and to the
         // Trash, the viewer showing another of Survey's pictures under it, so Survey stays on screen; Undo brings the
-        // picture back into its place. A tag key that moves on makes the next of Survey's pictures active, and the
+        // picture back, selected again and so in its place in Survey. A tag key that moves on makes the next of Survey's pictures active, and the
         // file under Survey stays where it is.
         @Test func surveyTrashOfTheFirstPictureAndATagKeyStayInSurvey() async throws {
             PreparingSheet.isEnabled = false
@@ -2196,6 +2216,8 @@ extension ExplorerWindowlessTests {
             }
             let chosen = names.map { real(harness, $0) }
             tab.activePane.content.select(paths: chosen)
+            tab.activePane.content.selectionChanged(
+                ContentSelection(paths: chosen, anchorPath: chosen[0], leadPath: chosen[0]))
             tab.perform(.survey)
             let viewer = try #require(tab.activePane.viewer)
             let pictures = viewer.pictures

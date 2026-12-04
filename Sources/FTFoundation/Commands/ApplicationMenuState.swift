@@ -277,6 +277,7 @@ public enum ApplicationMenu {
             case .viewAsDetails: state.viewMode == .details
             case .viewAsPreviewGrid: state.viewMode == .previewGrid
             case .viewAsPreviewRows: state.viewMode == .previewRows
+            case .viewAsViewer: state.viewMode == .viewer
             // The pane's own, which shows while it is in Previews; the items are dimmed in the other views.
             case .previewCaptionNone: state.previewLook.caption == .none
             case .previewCaptionName: state.previewLook.caption == .name

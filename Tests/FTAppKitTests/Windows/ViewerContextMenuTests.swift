@@ -67,9 +67,9 @@ extension ExplorerWindowlessTests {
                     pressure: 1))
         }
 
-        // A file right-clicked in the filmstrip is shown first, as the list selects what it right-clicks, and its menu
-        // is the list's for it: the same items in the same order, enabled alike, but Open in Viewer and New Folder
-        // with Selection, whose row is out of sight. Its keys are those that act now: ⌘⌫ moves the file shown to the
+        // A file right-clicked in the filmstrip is selected and shown first, as the list selects what it right-clicks,
+        // and its menu is the list's for it: the same items in the same order, enabled alike, but Open in Viewer and
+        // New Folder with Selection, which names its folder in a list's row. Its keys are those that act now: ⌘⌫ moves the file shown to the
         // Trash, ⌘C copies the file shown. Its items act on that file, Move to Trash going on to the next one.
         @Test func theFilmstripsMenuIsTheListsForTheFileRightClicked() async throws {
             PreparingSheet.isEnabled = false
@@ -83,7 +83,9 @@ extension ExplorerWindowlessTests {
             let viewer = try open(a, in: tab)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
 
-            let menu = try #require(viewer.filmstrip.onMenu(1))
+            // The strip is the list, its folders first: b.jpg's place is its place in the list.
+            let place = try #require(tab.activePane.content.position(of: b))
+            let menu = try #require(viewer.filmstrip.onMenu(place))
             #expect(viewer.path == b && tab.activePane.content.selection.paths == [b])
             let leftOut: Set = ["Open in Viewer", "New Folder with Selection"]
             #expect(rows(menu) == rows(listMenu).filter { !leftOut.contains($0) })
@@ -104,7 +106,7 @@ extension ExplorerWindowlessTests {
             #expect(pasteboard.string(forType: .string) == b)
 
             // Move to Trash on the file shown goes on to the next file, as ⌘⌫ does.
-            try choose("Move to Trash", in: viewer.filmstrip.onMenu(1))
+            try choose("Move to Trash", in: viewer.filmstrip.onMenu(place))
             #expect(await waitUntil { viewer.path == c })
             #expect(await waitUntil { !FileManager.default.fileExists(atPath: b) && !tab.isWriteLocked })
             #expect(tab.activePane.viewer === viewer && viewer.gone == nil)

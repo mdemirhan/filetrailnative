@@ -103,7 +103,7 @@ final class ToolbarTitleView: NSView, TextStyleSource {
     }
 }
 
-/// The view switch, the system's segmented control: five icons, one selected. Search results are one table: it is
+/// The view switch, the system's segmented control: six icons, one selected. Search results are one table: it is
 /// disabled in search mode.
 final class ToolbarViewSwitch: NSSegmentedControl {
     static let modes: [(ExplorerViewMode, CommandIcon, String, ShortcutCommandID)] = [
@@ -111,6 +111,7 @@ final class ToolbarViewSwitch: NSSegmentedControl {
         (.list, .list, "View as Compact List", .viewAsList),
         (.previewGrid, .previewGrid, "View as Preview Grid", .viewAsPreviewGrid),
         (.previewRows, .previewRows, "View as Preview Rows", .viewAsPreviewRows),
+        (.viewer, .viewer, "View as Viewer", .viewAsViewer),
     ]
     /// Finder's selected segment, read from its screenshots; the system's fit around these icons is 30.
     static let segmentWidth = 34.0

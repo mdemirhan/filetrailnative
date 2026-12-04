@@ -204,7 +204,6 @@ final class ViewerPictures {
     /// their files, each its zoom, place and turn kept. The picture shown follows its own (`moved`).
     func follow(_ rename: (String) -> String) {
         survey?.follow(rename)
-        surveyGone = surveyGone.map(rename)
         surveyLinked = surveyLinked.map(rename)
         for slot in surveySlots {
             if let path = slot.path { slot.moved(to: rename(path)) }
@@ -600,8 +599,6 @@ final class ViewerPictures {
     private(set) var isSurveying = false
     /// What Survey shows and which picture is active, while it is on or its active picture shows alone (Return).
     var survey: SurveyState?
-    /// The pictures taken out of Survey because their files went (Move to Trash), which come back if they do (Undo).
-    var surveyGone: [String] = []
 
     /// The slot of Survey's active picture.
     var surveyActiveSlot: PictureSlot? {

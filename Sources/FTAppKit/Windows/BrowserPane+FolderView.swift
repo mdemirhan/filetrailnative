@@ -158,8 +158,26 @@ extension BrowserPane {
             sortBy: shownSortBy, direction: shownSortDirection, foldersFirst: shownFoldersFirst,
             includeHidden: includeHidden, groupBy: shownGroupBy, groupReversed: shownGroupReversed)
         refreshColumns()
-        if searchStore?.showsResults != true { content.setMode(shownMode) }
+        if searchStore?.showsResults != true { showShownMode() }
         folderViewChanged()
+    }
+
+    /// The content shows the pane's view. One taking away a Viewer view whose file has edits not saved asks about
+    /// them first, the Viewer view staying meanwhile; Cancel keeps it as the pane's view, as if chosen again.
+    private func showShownMode() {
+        guard content.mode == .viewer, shownMode != .viewer, let tab else { return content.setMode(shownMode) }
+        let now = tab.viewerViewMayGo(
+            in: self,
+            leave: { [weak self] in
+                guard let self, self.searchStore?.showsResults != true, self.content.mode == .viewer else { return }
+                self.content.setMode(self.shownMode)
+                self.folderViewChanged()
+            },
+            stay: { [weak self] in
+                guard let self, self.searchStore?.showsResults != true, self.shownMode != .viewer else { return }
+                self.setMode(.viewer)
+            })
+        if now { content.setMode(shownMode) }
     }
 
     /// What the status bar's symbol and the menus show of the folder's view changed.

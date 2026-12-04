@@ -16,6 +16,8 @@ extension CommandIcon {
         case .list: "rectangle.split.3x1"
         case .previewGrid: "photo.on.rectangle"
         case .previewRows: "rectangle.grid.1x2"
+        // Finder's Gallery view: one large item over a row of small ones.
+        case .viewer: "squares.below.rectangle"
         case .sortBy: "arrow.up.arrow.down"
         // Finder's Group button.
         case .groupBy: "square.grid.3x1.below.line.grid.1x2"

@@ -81,6 +81,9 @@ public enum ViewerCard: String, CaseIterable, Sendable, Hashable {
     case webLink
     /// Open with its app.
     case other
+    /// A folder selected in the Viewer view: Open goes into it, staying in the Viewer; the line is how many items it
+    /// holds.
+    case folder
 
     /// The button's title. `appName`: the app the file opens in (the browser, for a web link); nil when none is known.
     public func buttonTitle(appName: String?) -> String {
@@ -92,15 +95,20 @@ public enum ViewerCard: String, CaseIterable, Sendable, Hashable {
         case .link: MakeAlias.showOriginalLabel
         case .webLink: appName.map { "Open in \($0)" } ?? "Open"
         case .other: appName.map { "Open with \($0)" } ?? "Open"
+        case .folder: "Open"
         }
     }
 
-    /// The line under the details: an app's version, where a link leads, a web link's address; nil for none.
-    public static func extraLine(_ card: ViewerCard, version: String?, original: String?, address: String?) -> String? {
+    /// The line under the details: an app's version, where a link leads, a web link's address, how many items a
+    /// folder holds; nil for none.
+    public static func extraLine(
+        _ card: ViewerCard, version: String?, original: String?, address: String?, items: Int? = nil
+    ) -> String? {
         switch card {
         case .app: version.map { "Version \($0)" }
         case .link: original
         case .webLink: address
+        case .folder: items.map { $0 == 1 ? "1 item" : "\(FormatLocale.count($0)) items" }
         case .archive, .diskImage, .installer, .other: nil
         }
     }

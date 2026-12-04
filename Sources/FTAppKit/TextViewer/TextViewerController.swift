@@ -52,23 +52,21 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var position: (index: Int, count: Int)? {
         didSet { refreshChrome() }
     }
-    /// The folder's files this viewer steps through, kept for the list they were worked out from (`ViewerFolderFiles`).
-    var folderFiles: ViewerFolderFiles?
-    /// The selection of several items the viewer steps through, in place of the folder's files; nil for one file.
-    var selectionSet: ViewerSelectionSet? {
-        didSet { folderFiles = nil }
-    }
+    /// The Viewer view's items, kept for the list they were worked out from (`ViewerStrip`).
+    var strip: ViewerStrip?
+    /// The last step went to the next file, not the previous: the files ahead that way are made first.
+    var lastStepForward = true
     /// `position` is the file's place among the selected files: "3 of 12 selected".
     var positionIsOfSelection = false {
         didSet { if positionIsOfSelection != oldValue { refreshChrome() } }
     }
-    /// The folder's files the filmstrip shows: a step among the same files moves its ring only.
-    weak var filmstripFiles: ViewerFolderFiles?
+    /// The items the filmstrip shows: a step among the same items moves its rings only.
+    weak var filmstripItems: ViewerStrip?
     /// The folder's files under whatever file shows, in place of the folder: shown or hidden for every kind of file
     /// alike, as the viewer's settings keep it.
     let filmstrip = FilmstripView()
     /// The filmstrip has files to show: the viewer is in place of a folder that has some.
-    var filmstripApplies: Bool { mode == .inPlace && filmstripFiles?.files.isEmpty == false }
+    var filmstripApplies: Bool { mode == .inPlace && (filmstripItems?.count ?? 0) > 0 }
     var settings: TextViewerSettings {
         didSet {
             guard settings != oldValue else { return }
@@ -138,37 +136,31 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var commandForKey: (NSEvent) -> ShortcutCommandID? = { _ in nil }
     /// A command's key as Settings → Shortcuts has it, written as the menus write it ("⌘S"), for the ⋯ menu.
     var keyLabel: (ShortcutCommandID) -> String? = { ShortcutDisplay.defaults.label($0) }
-    /// Compare asked for: the window finds the candidate, the file after the one shown, and begins it
-    /// (`beginCompare`). Compare ended: the window selects the select again.
+    /// Compare asked for (C): the window finds the select and the candidate among the selection, and begins it
+    /// (`beginCompare`). Compare ended (C, Esc): the window shows the selection's lead, the candidate, alone.
     var onCompare: (_ begins: Bool) -> Void = { _ in }
-    /// C in Survey with two pictures left: Compare begins on the one shown, the active one, with `candidate`, the other.
-    var onSurveyCompare: (_ candidate: String) -> Void = { _ in }
-    /// Survey shows its active picture alone (Return, one left, C, Esc of a Survey grown in the viewer): the window
-    /// shows it in place, as a step does, and with `selects` the list selects it, as one file's viewer has it; nil
-    /// shows it here alone.
-    var onSurveyShows: ((_ path: String, _ selects: Bool) -> Void)?
-    /// Survey's pictures to change, by ⇧→ and ⇧← or from the Picture menu and the palette, or by a click with ⌘ or ⇧ in the
-    /// filmstrip: the window, which knows the pictures stepped through, works out what Survey is next and shows it
-    /// (`showSurvey(_:)`).
-    var onChangeSurvey: (SurveyChange) -> Void = { _ in }
-    /// Whether Survey's pictures can change now: a picture shown in place, Compare's or Survey's, with another picture
-    /// to put in.
-    var canChangeSurvey: () -> Bool = { false }
-    /// What Survey shows changed (its pictures, the active one): the filmstrip rings them, and the list selects the
-    /// active picture of a Survey grown in the viewer, as it selects Compare's candidate.
-    var onSurveyShown: () -> Void = {}
-    /// The candidate C in Survey chose, for Compare to begin with once the file shown is read as a picture: Survey
-    /// may begin before the first file it opened on was read.
+    /// C in Survey with two pictures: Compare of the two, the active one the select; false where it can't.
+    var onSurveyCompare: () -> Bool = { false }
+    /// Survey's active picture changed (its arrows, a click on a picture): the window has it lead the selection.
+    var onSurveyActivated: () -> Void = {}
+    /// ⌫ or a picture's ✕ in Survey: the window takes the picture out of the selection, and so out of Survey.
+    var onSurveyTakeOut: (String) -> Void = { _ in }
+    /// ⇧→ (`forward`) and ⇧←: the window's selection runs to the next or previous file; false at an end.
+    var onExtendSelection: (_ forward: Bool) -> Bool = { _ in false }
+    /// Whether the selection can run to another file (⇧→ and ⇧←): the Viewer view shows a file with another beside it.
+    var canExtendSelection: () -> Bool = { false }
+    /// The candidate Compare begins with once the select, the file shown, is read as a picture: Compare may begin
+    /// before the file it opened on was read.
     var compareWhenShown: String?
+    /// Compare began on `compareWhenShown` once the select was read: the window shows the strip as it now is.
+    var onCompareBegun: () -> Void = {}
     /// Whether there is another picture to compare the one shown with.
     var canCompare: () -> Bool = { false }
     /// Make Select or Swap asked for in Compare: the window finds the pictures, and shows them
     /// (`showComparing(select:candidate:)`).
     var onCompareMove: (CompareMove) -> Void = { _ in }
-    /// Esc ended Survey: the pictures it still showed, which the list selects.
-    var onSurveyEnd: ([String]) -> Void = { _ in }
-    /// The file hidden under Survey went, and left Survey: the window shows Survey's active picture under it.
-    var onFileUnderSurveyGone: () -> Void = {}
+    /// Esc ended Survey: the window shows the selection's lead alone, the selection kept.
+    var onSurveyEnd: () -> Void = {}
     /// Survey's pictures are going for its active picture shown alone (Return): the file hidden under Survey gives way
     /// to it, and isn't taken meanwhile for Quick Look's if it can't be drawn, which would end the Survey waiting.
     var surveyGivesWay = false
@@ -180,6 +172,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onFilmstripChoice: (Int, FilmstripClick) -> Void = { _, _ in }
     /// A file right-clicked in the filmstrip, by its place in it: the window's menu for it.
     var onFilmstripMenu: (Int) -> NSMenu? = { _ in nil }
+    /// An item double-clicked in the filmstrip, by its place in it.
+    var onFilmstripOpen: (Int) -> Void = { _ in }
     /// The menu of a right-click on the file shown, for `path` (the select or Compare's candidate): the window's items
     /// for the file after `own`, the items of the view clicked (the text's, a PDF's).
     var fileMenu: (_ path: String, _ own: NSMenu?) -> NSMenu? = { $1 }
@@ -400,6 +394,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         pictures.room = { [weak self] in self?.pictureRoom ?? (CGSize(width: 3840, height: 2160), false) }
         filmstrip.onChoose = { [weak self] index, click in self?.onFilmstripChoice(index, click) }
         filmstrip.onMenu = { [weak self] index in self?.onFilmstripMenu(index) }
+        filmstrip.onOpen = { [weak self] index in self?.onFilmstripOpen(index) }
         filmstrip.isHidden = true
         pictures.settings = settings
         findBar.isHidden = true
@@ -435,8 +430,15 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         themeObservation = AppearanceModel.shared.observe { [weak self] _ in self?.applyLook() }
         applyLook()
-        showMessage(.empty)
+        showMessage(nothingShown)
     }
+
+    /// The title of the message shown in place of a file ("No Files Here"); nil while a file shows.
+    var messageTitle: String? { shownBody == .message ? message.shownTitle : nil }
+
+    /// What shows with no file: the Viewer view selects a file whenever its folder has one, so it has none; beside the
+    /// list, nothing is selected there.
+    private var nothingShown: ViewerMessageView.Kind { mode == .inPlace ? .noFiles : .empty }
 
     // MARK: Showing a file
 
@@ -473,10 +475,28 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Whether Copy copies what is selected in the file shown rather than the file: the keyboard in a PDF, a movie or
-    /// Quick Look's preview. Over a picture Copy copies the file, as Cut does; Copy Image copies its pixels.
+    /// Quick Look's preview, or in text being read with some of it selected. Over a picture Copy copies the file, as
+    /// Cut does; Copy Image copies its pixels.
     var copiesWhatIsSelected: Bool {
         guard let responder = view.window?.firstResponder as? NSView else { return false }
+        if keyboardInReadText, let text = responder as? NSTextView { return text.selectedRange().length > 0 }
         return [pdfView, quickLook, mediaView].contains { responder.isDescendant(of: $0) }
+    }
+
+    /// Whether Select All selects in the file shown rather than the folder's items: the keyboard in text, a PDF or Quick
+    /// Look's preview, which select their own text. Over a picture, a movie or a card it selects the folder's files;
+    /// beside the list, where the viewer's own is all there is, everything shown selects its own.
+    var selectsAllItsOwn: Bool {
+        guard let responder = view.window?.firstResponder as? NSView else { return false }
+        if mode != .inPlace || keyboardInReadText { return true }
+        return [pdfView, quickLook].contains { responder.isDescendant(of: $0) }
+    }
+
+    /// Whether the keyboard is in the text, or Markdown's Preview, being read, not edited: its own Select All and Copy
+    /// act there, and the window's keys as over any view.
+    var keyboardInReadText: Bool {
+        guard let text = view.window?.firstResponder as? ViewerTextView, !text.isEditable else { return false }
+        return text === textView || text === previewView
     }
 
     /// What takes the keyboard when the pane is focused: the text or its Preview while it shows, a PDF, Quick Look's
@@ -849,7 +869,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         isEditing = false
         textView.isEditable = false
         guard let path else {
-            showMessage(.empty)
+            showMessage(nothingShown)
             refreshChrome()
             return
         }
@@ -918,6 +938,19 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
+    /// Survey begun over another kind of file (a text or a PDF leading the selection): `path`, its active picture, is
+    /// the file under it, begun at once as a picture after a picture is, so Survey's pictures show on the stage without
+    /// waiting for the read. Edits not saved are the caller's to ask about first.
+    func showUnderSurvey(_ path: String) {
+        show(path, keepsSurvey: true)
+        guard shownBody != .image else { return }
+        showBody(.image)
+        layoutViews()
+        let (fit, scale) = pictureZoom
+        pictures.show(path, modified: nil, fit: fit, scale: scale, middle: keptMiddle)
+        labelPicture()
+    }
+
     private func apply(_ file: ViewerFile, keepingPlace: Bool) {
         self.file = file
         knownModified = file.modified
@@ -971,7 +1004,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                     pictures.confirm(modified: file.modified)
                 }
                 labelPicture()
-                if let compareWith { onSurveyCompare(compareWith) }
+                if let compareWith, mode == .inPlace {
+                    beginCompare(candidate: compareWith)
+                    onCompareBegun()
+                }
             } else if let pdf = file.pdf {
                 // Shown before its pages are set, so it has the pane's width to fit them to.
                 let again = keepingPlace && shownBody == .pdf
@@ -991,7 +1027,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .card:
             showCard()
         case .folder:
-            showMessage(.folder(fileName ?? ""))
+            // In the Viewer view a folder selected is a card that opens it; beside the list, a file in it is asked for.
+            if mode == .inPlace { showCard() } else { showMessage(.folder(fileName ?? "")) }
         case .tooLarge(let size):
             showMessage(.tooLarge(fileName ?? "", size))
         case .unreadable(let text):
@@ -1117,12 +1154,22 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// The file shown is a card's: its kind, or nil for any other file.
     var shownCard: ViewerCard? {
-        guard shownBody == .card, let file, case .card(let kind) = file.content else { return nil }
-        return kind
+        guard shownBody == .card, let file else { return nil }
+        switch file.content {
+        case .card(let kind): return kind
+        case .folder: return .folder
+        default: return nil
+        }
     }
 
     private func showCard() {
-        guard let file, case .card(let kind) = file.content else { return }
+        guard let file else { return }
+        let kind: ViewerCard
+        switch file.content {
+        case .card(let card): kind = card
+        case .folder: kind = .folder
+        default: return
+        }
         card.show(name: fileName ?? "", facts: file.cardFacts, unavailable: cardUnavailable(kind))
         showBody(.card)
     }
@@ -1452,9 +1499,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             if !self.zoom(zoom) { NSSound.beep() }
             return true
         }
-        // ⇧→ and ⇧←: Survey's pictures grow or shrink by one at each press, held down too, as ← and → step; what can't
-        // change beeps (`changeSurvey`). Over what isn't a picture they go on to the view with the keyboard, where
-        // they extend a selection of text or a PDF's, or beep.
+        // ⇧→ and ⇧←: the selection grows or shrinks by one file at each press, held down too, as ← and → step, and
+        // Survey with it while it shows; at an end the key beeps. Over text being edited they go on to the text.
         if let command, Self.surveyChangeCommands.contains(command) {
             guard hasKeyboard, !keyStaysWithText(event), pictureCommandApplies(command) else { return false }
             runPictureCommand(command)
@@ -1553,8 +1599,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerRotateLeft,
     ]
 
-    /// Extend Survey Right and Left (⇧→ and ⇧←), which change Survey's pictures; picture commands too, for the Picture menu
-    /// and the palette, but run at each press of a key held down, as a step is.
+    /// Extend Selection Right and Left (⇧→ and ⇧←), which run the selection to the next or previous file, and Survey's
+    /// pictures with it; picture commands too, for the Picture menu and the palette, but run at each press of a key
+    /// held down, as a step is.
     static let surveyChangeCommands: Set<ShortcutCommandID> = [.viewerExtendSurveyRight, .viewerExtendSurveyLeft]
 
     /// What the viewer's bar does with a click, and Esc, which keys can be given in Settings → Shortcuts (none has one
@@ -1686,6 +1733,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             return true
         }
         switch (flags, key) {
+        case ([], "\r") where keyboardOutsideText && shownCard == .folder:
+            // A folder's card: Return goes into it, as its Open does.
+            pressedCardButton()
+            return true
         case ([], "\u{1b}") where keyboardOutsideText:
             // Quick Look's preview, a picture or a message has the keyboard: Esc is the viewer's, before the view
             // with the keyboard can keep it.
@@ -1945,13 +1996,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             fileMoved(from: path, to: found)
             return
         }
-        // The file hidden under Survey went (Finder, Delete Immediately, Move To…): it leaves Survey as one moved to
-        // the Trash does, coming back if its file does, and Survey's active picture is the file under it from now on.
-        if pictures.isSurveying {
-            surveyFileGone(path)
-            if pictures.isSurveying { onFileUnderSurveyGone() }
-            return
-        }
+        // The file hidden under Survey went (Finder, Delete Immediately, Move To…): Survey shows the selection, which
+        // the list's next read takes it out of, and has nothing gone to tell of.
+        if pictures.isSurveying { return }
         let how: GoneFile = inTrash ? .trashed : .missing
         guard gone != how else { return }
         gone = how

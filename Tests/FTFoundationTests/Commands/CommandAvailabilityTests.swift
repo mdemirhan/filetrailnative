@@ -104,6 +104,18 @@ struct CommandAvailabilityTests {
                 }))
     }
 
+    // A pane that is a viewer beside the other pane's list shows a file, not a folder: no view of a folder switches to,
+    // the Viewer view's ⌘6 neither; the Viewer view itself is a folder's, and switches.
+    @Test func theViewsWaitBesideAList() {
+        let views: [AppCommand] = [
+            .viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviewGrid, .viewAsPreviewRows, .viewAsViewer,
+        ]
+        let beside = Self.context { $0.paneShowsFile = true }
+        for command in views { #expect(!Self.run(command, beside), "\(command)") }
+        let inView = Self.context { $0.viewerViewShown = true }
+        for command in views { #expect(Self.run(command, inView), "\(command)") }
+    }
+
     // Over a file shown, what its right-click menu does to it acts on it: Rename, Duplicate and Tags… on a file they can
     // change, the others on any file shown, but Share… nothing in the Trash and Open in Other Pane only a file in place
     // of the folder. From its text read they run too, not while it is edited. The tree keeps its own, Add to Favorites

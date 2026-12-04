@@ -95,13 +95,15 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
     private var drivesField: Bool { tab.activePane === pane }
 
     /// Esc in the results, with no filter to clear first, puts them away and leaves the keyboard in the list.
-    /// Keys of a text field (a rename, the filter field) are left alone.
+    /// Keys of a text field (a rename, the filter field) are left alone, and so is the Viewer view's Esc, which steps
+    /// back one level at a time (a find bar, Edit, a layout, then to the view before, the results' list).
     private func escapeInResults(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown, event.keyCode == 53,
             event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty, session.isSearchMode
         else { return false }
         let content = pane.content
-        guard content.filter.isEmpty, content.inlineRename == nil, let focus = content.focusView,
+        guard content.mode != .viewer, content.filter.isEmpty, content.inlineRename == nil,
+            let focus = content.focusView,
             tab.window?.firstResponder === focus
         else { return false }
         session.hideResults()
@@ -184,6 +186,14 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         let content = pane.content
         guard session.isSearchMode else {
             guard showsResults else { return }
+            // Results in the Viewer view with a file's edits not saved: asked about before the folder takes their
+            // place; Cancel brings the results back.
+            guard
+                content.mode != .viewer
+                    || tab.viewerViewMayGo(
+                        in: pane, leave: { [weak self] in self?.refreshDisplay(.visibility) },
+                        stay: { [weak self] in self?.session.showCachedResults() })
+            else { return }
             showsResults = false
             content.endSearch()
             content.contentShell.searchHeader = nil
@@ -194,6 +204,15 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
             return
         }
         let opening = !showsResults
+        // The Viewer view with a file's edits not saved: asked about before results take the folder's place, the
+        // search going on meanwhile; Cancel puts the results away.
+        if opening, content.mode == .viewer,
+            !tab.viewerViewMayGo(
+                in: pane, leave: { [weak self] in self?.refreshDisplay(.visibility) },
+                stay: { [weak self] in self?.session.hideResults() })
+        {
+            return
+        }
         if opening {
             showsResults = true
             content.setMode(pane.searchViewMode)

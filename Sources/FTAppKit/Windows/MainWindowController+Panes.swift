@@ -341,7 +341,6 @@ extension MainWindowController {
         switch change {
         case .selection: followSelection(of: pane)
         case .folder:
-            inPlaceViewerListChanged(in: pane)
             followSelection(of: pane)
         default: break
         }

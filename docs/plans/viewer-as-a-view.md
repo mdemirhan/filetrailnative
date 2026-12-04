@@ -216,17 +216,37 @@ The Viewer view works over search results as over a folder (they have their own 
 - "Right-click menus over the file shown are the list's own … The file shown has the list's items for what is done to the file itself" (the short list, 2026-11-30), and the strip's right-click making a picture active.
 - Survey's membership and its strip clicks as its own (they become the selection's).
 - Compare from the list as Space then C (2026-12-04).
+- "Back returns to the file a Markdown link was in" (views.md): Back and Forward go between folders only (Q3); a link to a file in the same folder selects it, and the selection is how to go back (the owner, 2026-12-05).
 - In the code: `waitsWhileAFileShows` for most commands, `actsOnFileShown`, `fileShownToChange`, `fileInPlaceTo…`, `ViewerSelectionSet`, the clipboard's viewer exceptions, the routing in `performOnFileShown`.
 
 ## Phases
 
-1. **One selection, the strip as the list.** The viewer reads and sets the pane's selection; the strip is a view of the list's items; the hidden list goes. Commands act on the selection; the special routing goes. Paste goes into the folder shown. Ends the conflicts.
-2. **The Viewer view.** ⌘6, the toolbar segment, Esc and ✕ to the view before, folder changes staying in it, saved state and migration, folder and tab views.
-3. **Layouts.** Compare and Survey on the selection, the strip's marks, ⇧← ⇧→ as selection keys.
+As built (2026-12-04), the layouts moved into the first phase: in Compare and Survey the selection is the group looked at, so one selection can't come without them.
+
+1. **One selection, the strip as the list, the Viewer a view of the pane.** The Viewer view (`ExplorerViewMode.viewer`, `ViewerFolderPane`) is the pane's view of the folder, with no list under it; the viewer reads and sets the pane's selection in every layout (one file, Compare, Survey); the strip is the list's items, folders too, a folder selected a card. Commands act on the selection, or Compare's candidate and Survey's active picture; Paste goes into the folder shown; Back and Forward go between folders; edits not saved are asked about before the selection leaves them.
+2. **Getting in and out, saved state.** The toolbar's segment and View As, Esc and ✕ to the view before, folder changes staying in it, saved state and migration, folder, tab and window views, the Viewer's own background and sidecar choice, filters in the Viewer.
+3. **The layouts' marks and keys.** The strip's marks (the select's "S"), N for Survey, drag and drop from and onto the strip.
 4. **Menus.** The item menu for the large area and the strip, the content's items trimmed, the keys shown.
-5. **The other pane** (Q9), if the linked view is chosen.
+5. **The other pane** (Q9).
 
 Each phase ends with the full CI, the viewer's tests moved to the new model, and Help, the README, the feature list and the decisions brought along.
+
+### Read from the plan while building it
+
+- **⇧→ and ⇧← "grow the selection, and Survey shows it"**: the viewer's own gestures that grow or shrink the selection (⇧→ and ⇧←, a ⌘- or ⇧-click in the strip), over a picture, Compare's or Survey's, show Survey once two pictures are selected, as Survey grew from the picture shown before (the owner's decision of the same day); the run's far end moves, what was put in apart from it stays, and Survey stays at six. Elsewhere (Select All, a list's selection) the layout doesn't change.
+- **Survey's active picture is the selection's lead**, so ⇧⌘Y over pictures selected by a ⇧-click from the first to the last opens on the last.
+- **Survey follows the list's order**: a picture renamed moves to its new place, its zoom kept.
+- **Undo of a Move to Trash in Survey** selects the picture again, and so puts it back into Survey, active, as before.
+- **⌘W in the Viewer view** leaves it for the view before, as Close Viewer does, before it closes a pane or the tab.
+- **A folder's own view wins** over the Viewer view when the pane goes to a folder that keeps one, as it wins over any view.
+
+### Decided while building it
+
+The owner, 2026-12-05, on what the reviews of the first phase asked:
+
+- **Space, Return and double-click are a passing look.** Entering the Viewer view by them saves nothing: not the app's view for search results, not a folder's view. ⌘6, View ▸ as Viewer and the toolbar's segment choose the Viewer view as any view is chosen, and save it as one.
+- **⌘↑ and ⌘↓ in a text being read scroll it** to its top and its end, as in any text, before Enclosing Folder and Open take them.
+- **A Markdown link's file in the same folder is selected**, and Back stays a folder step (listed under "What it replaces").
 
 ## Decided
 

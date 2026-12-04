@@ -38,9 +38,11 @@ extension ExplorerWindowlessTests {
             return (tab, paths)
         }
 
-        /// Survey of `chosen`, selected and opened with ⇧⌘Y, every picture drawn.
+        /// Survey of `chosen`, selected, the first leading, and opened with ⇧⌘Y, every picture drawn.
         private func survey(_ chosen: [String], in tab: MainWindowController) async throws -> TextViewerController {
             tab.activePane.content.select(paths: chosen)
+            tab.activePane.content.selectionChanged(
+                ContentSelection(paths: chosen, anchorPath: chosen.first, leadPath: chosen.first))
             tab.perform(.survey)
             let viewer = try #require(tab.activePane.viewer)
             #expect(
@@ -109,10 +111,10 @@ extension ExplorerWindowlessTests {
 
         // MARK: What the list shows
 
-        // Survey shows what the list shows: a picture the filter bar comes to hide (Remove All Tags taking off the tag
-        // the bar keeps) leaves it, ⇧→ goes on from what is left, and taking the filter off puts it back in its place.
-        // The filters stay on meanwhile: nothing Survey selects in the list is one they hide.
-        @Test func aPictureTheFiltersHideLeavesSurveyAndComesBack() async throws {
+        // Survey shows the selection, which the list narrows: a picture the filter bar comes to hide (Remove All Tags
+        // taking off the tag the bar keeps) leaves the selection and Survey, the next one active; ⇧→ goes on from what
+        // is left; taking the filter off doesn't select it again, as in any view. The filters stay on meanwhile.
+        @Test func aPictureTheFiltersHideLeavesSurvey() async throws {
             PreparingSheet.isEnabled = false
             let harness = try ExplorerHarness.windowless()
             let writes = try harness.writeOperations()
@@ -129,32 +131,33 @@ extension ExplorerWindowlessTests {
             tab.removeAllTagsByKey()
             #expect(await waitUntil { viewer.pictures.survey?.paths == Array(pictures[1...2]) })
             #expect(content.paneFilters.isFiltering && content.position(of: pictures[0]) == nil)
-            #expect(viewer.isSurveying && viewer.pictures.surveyGone == [pictures[0]])
+            #expect(viewer.isSurveying && viewer.surveyActivePath == pictures[1])
+            #expect(content.selection.paths == Array(pictures[1...2]))
             // It was the file under Survey: Survey's active picture is from now on, as for a file gone.
-            #expect(viewer.path == viewer.surveyActivePath && viewer.path == pictures[1])
+            #expect(await waitUntil { viewer.path == pictures[1] })
             try arrow(right: true, .shift, in: tab)
             #expect(viewer.pictures.survey?.paths == Array(pictures[1...3]))
 
             content.setPaneFilters(PaneFilters())
-            #expect(await waitUntil { viewer.pictures.survey?.paths == pictures })
-            #expect(viewer.pictures.surveyGone.isEmpty)
+            #expect(await waitUntil { content.position(of: pictures[0]) != nil })
+            #expect(viewer.pictures.survey?.paths == Array(pictures[1...3]))
 
-            // The filters back, the picture still without its tag leaves again; Esc with them on leaves them on, the
-            // list selecting the pictures Survey still showed.
+            // Esc shows the lead alone, the filters left on, the selection kept; a second Esc leaves the Viewer view.
             content.setPaneFilters(PaneFilters(isShown: true, chosen: [.tags: [FilterValue.tag("Green").id]]))
-            #expect(await waitUntil { viewer.pictures.survey?.paths == Array(pictures[1...3]) })
+            #expect(await waitUntil { content.position(of: pictures[0]) == nil })
+            // Esc ends Survey, the lead alone; a second Esc leaves the Viewer view.
+            try press("\u{1b}", 53, in: tab)
             try press("\u{1b}", 53, in: tab)
             #expect(await waitUntil { tab.activePane.viewer == nil })
-            #expect(await waitUntil { content.selection.paths == Array(pictures[1...3]) }, "\(content.selection.paths)")
+            #expect(content.selection.paths == Array(pictures[1...3]), "\(content.selection.paths)")
             #expect(content.paneFilters.isShown && content.paneFilters.isFiltering)
-            #expect(content.position(of: pictures[0]) == nil)
             await harness.close()
         }
 
         // MARK: Renamed and gone
 
-        // A picture of Survey renamed by File Trail goes on in Survey under its new name, in its own place with its
-        // zoom; so does Compare's candidate, its caption saying its new name.
+        // A picture of Survey renamed by File Trail goes on in Survey under its new name, at its place in the list's
+        // order, with its zoom; so does Compare's candidate, its caption saying its new name.
         @Test func aPictureOfSurveyOrCompareRenamedGoesOnWhereItIs() async throws {
             PreparingSheet.isEnabled = false
             let harness = try ExplorerHarness.windowless()
@@ -168,12 +171,15 @@ extension ExplorerWindowlessTests {
 
             _ = await tab.writeActions?.rename(pictures[1], to: "two.jpg")
             let two = real(harness, "two.jpg")
-            #expect(await waitUntil { viewer.pictures.survey?.paths == [pictures[0], two, pictures[2]] })
-            #expect(viewer.isSurveying && viewer.pictures.surveyShown[1] === slot && slot.path == two)
+            // In the list's order, as the selection: two.jpg after 3.jpg now, its own slot, zoom and all, moved there.
+            #expect(await waitUntil { viewer.pictures.survey?.paths == [pictures[0], pictures[2], two] })
+            #expect(viewer.isSurveying && viewer.pictures.surveyShown[2] === slot && slot.path == two)
             #expect(slot.panel.survey.look.name == "two.jpg" && slot.imageView.isActualSize)
             #expect(await waitUntil { !tab.isWriteLocked })
 
             // Compare: the candidate renamed.
+            // Esc ends Survey, the lead alone; a second Esc leaves the Viewer view.
+            try press("\u{1b}", 53, in: tab)
             try press("\u{1b}", 53, in: tab)
             #expect(await waitUntil { tab.activePane.viewer == nil })
             let compared = try open(pictures[0], in: tab)
@@ -190,8 +196,9 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // The file hidden under Survey deleted another way than by the viewer (Finder, Delete Immediately): it leaves
-        // Survey as one moved to the Trash does, and Survey's active picture is the file under it; Survey stays.
+        // The file hidden under Survey deleted another way than by the viewer (Finder, Delete Immediately): the list
+        // read again lets go of it, so it leaves Survey as one moved to the Trash does, and Survey's active picture is
+        // the file under it; Survey stays.
         @Test func theFileUnderSurveyGoneLeavesSurveyAndSurveyStays() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -200,6 +207,9 @@ extension ExplorerWindowlessTests {
             #expect(viewer.path == pictures[0])
             #expect(await waitUntil { viewer.file != nil })
             try FileManager.default.removeItem(atPath: pictures[0])
+            // Read again as the folder's watch would have it: the windowless harness watches no folder.
+            tab.services.directoryService.cache.clear()
+            tab.activePane.reload(changedPaths: nil)
             #expect(await waitUntil { viewer.pictures.survey?.paths == Array(pictures[1...2]) })
             #expect(await waitUntil { viewer.path == viewer.surveyActivePath })
             #expect(viewer.isSurveying && viewer.gone == nil && tab.activePane.viewer === viewer)
@@ -219,6 +229,8 @@ extension ExplorerWindowlessTests {
             let broken = real(harness, "0.jpg")
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: broken) != nil })
             tab.activePane.content.select(paths: [broken] + pictures)
+            tab.activePane.content.selectionChanged(
+                ContentSelection(paths: [broken] + pictures, anchorPath: broken, leadPath: broken))
             tab.perform(.survey)
             let viewer = try #require(tab.activePane.viewer)
             #expect(viewer.path == broken)
@@ -250,6 +262,8 @@ extension ExplorerWindowlessTests {
             let broken = real(harness, "0.jpg")
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: broken) != nil })
             tab.activePane.content.select(paths: [broken] + pictures)
+            tab.activePane.content.selectionChanged(
+                ContentSelection(paths: [broken] + pictures, anchorPath: broken, leadPath: broken))
             tab.perform(.survey)
             let viewer = try #require(tab.activePane.viewer)
             let shown = viewer.pictures.surveyShown
@@ -323,41 +337,21 @@ extension ExplorerWindowlessTests {
             return (left, right)
         }
 
-        // Follow turned on for a file in place leaves Survey: beside the list the viewer shows one file, also where the
-        // list beside it selects the file Survey was over.
-        @Test func followTurnedOnLeavesSurvey() async throws {
+        // Follow is a viewer's beside the other pane's list: the Viewer view shows its own pane's selection, Survey and
+        // Compare among it, and has none.
+        @Test func theViewerViewHasNoFollow() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, pictures) = try await pictures(harness, count: 3)
-            let (_, right) = try await twoPanes(harness, tab, last: pictures[2])
+            _ = try await twoPanes(harness, tab, last: pictures[2])
             let viewer = try await survey(pictures, in: tab)
-            right.content.select(paths: [pictures[0]])
-            #expect(viewer.canFollow())
-            viewer.onFollowChange(true)
-            #expect(viewer.mode == .following)
-            #expect(!viewer.isSurveying && viewer.pictures.survey == nil && viewer.path == pictures[0])
-            #expect(viewer.pictures.surveyShown.isEmpty && viewer.pictures.main.path == pictures[0])
+            #expect(!viewer.canFollow())
+            #expect(!viewer.barCommandApplies(.viewerFollow))
         }
 
-        // Follow turned on for a file in place leaves Compare, also where the list beside it selects the select.
-        @Test func followTurnedOnLeavesCompare() async throws {
-            let harness = try ExplorerHarness.windowless()
-            defer { Task { await harness.close() } }
-            let (tab, pictures) = try await pictures(harness, count: 3)
-            let (_, right) = try await twoPanes(harness, tab, last: pictures[2])
-            let viewer = try open(pictures[1], in: tab)
-            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
-            try press("c", 8, in: tab)
-            #expect(await waitUntil { viewer.isComparing })
-            right.content.select(paths: [pictures[1]])
-            viewer.onFollowChange(true)
-            #expect(viewer.mode == .following)
-            #expect(!viewer.isComparing && viewer.comparePath == nil && viewer.path == pictures[1])
-        }
-
-        // Open in Other Pane on a picture while the other pane shows Survey in place: Survey ends, and the picture
-        // shows alone beside the list.
-        @Test func openInOtherPaneLeavesSurvey() async throws {
+        // Open in Other Pane on a picture while the other pane shows Survey in its Viewer view: that pane selects the
+        // picture, Survey over, and shows it in the Viewer view.
+        @Test func openInOtherPaneSelectsThereAndSurveyEnds() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, pictures) = try await pictures(harness, count: 4)
@@ -370,10 +364,12 @@ extension ExplorerWindowlessTests {
             tab.activate(left)
             tab.openFileInOtherPane(pictures[3])
             #expect(await waitUntil { viewer.path == pictures[3] })
-            #expect(viewer.mode != .inPlace && !viewer.isSurveying && viewer.pictures.survey == nil)
+            #expect(right.shownViewMode == .viewer && viewer.mode == .inPlace)
+            #expect(right.content.selection.paths == [pictures[3]])
+            #expect(!viewer.isSurveying && viewer.pictures.survey == nil)
         }
 
-        // A file shown from the pane's history while Survey shows ends Survey, as any other file shown does.
+        // A file from the pane's history while Survey shows is selected alone, which ends Survey.
         @Test func aFileFromTheHistoryLeavesSurvey() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -481,6 +477,8 @@ extension ExplorerWindowlessTests {
             #expect(told == 0)
             viewer.onStateChange = stateChange
 
+            // Esc ends Survey, the lead alone; a second Esc leaves the Viewer view.
+            try press("\u{1b}", 53, in: tab)
             try press("\u{1b}", 53, in: tab)
             #expect(await waitUntil { tab.activePane.viewer == nil })
             let compared = try open(pictures[0], in: tab)
@@ -593,6 +591,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { slot.panel.survey.look.rating == .stars(4) })
             #expect(slot.imageView.isActualSize)
 
+            // Esc ends Survey, the lead alone; a second Esc leaves the Viewer view.
+            try press("\u{1b}", 53, in: tab)
             try press("\u{1b}", 53, in: tab)
             #expect(await waitUntil { tab.activePane.viewer == nil })
             let one = real(harness, "1.jpg")

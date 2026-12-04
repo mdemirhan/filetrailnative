@@ -665,8 +665,26 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         if responder is MetadataTableView { return true }
         guard let editor = responder as? NSTextView else { return false }
         // The viewer's text, and any text typed in (the Advanced Search box's), is edited as a field is: ⌘C, ⌘V, ⌘A and
-        // ⌘Z act on its text, not on files.
-        return editor.isFieldEditor || editor.isEditable || editor is ViewerTextView
+        // ⌘Z act on its text, not on files. The Viewer view's text being read is the view of the folder, as a list
+        // is: the window's commands act on the selection, Copy and Select All on the text (`performCommand`).
+        if editor.isFieldEditor || editor.isEditable { return true }
+        return editor is ViewerTextView
+            && !panes.contains { pane in
+                viewerOfView(in: pane).map { editor.isDescendant(of: $0.view) } ?? false
+            }
+    }
+
+    /// ⌘↑ and ⌘↓ in the Viewer view's text being read, its source or its Preview, scroll it to its top and its end, as
+    /// in any text, rather than go to the enclosing folder or open the selection (the owner, 2026-12-04). The text is
+    /// the view of the folder for the window's other commands (`isTextFieldEditing`).
+    private func viewerReadTextKeepsKey(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown,
+            event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
+            let key = event.charactersIgnoringModifiers?.unicodeScalars.first?.value,
+            key == UInt32(NSUpArrowFunctionKey) || key == UInt32(NSDownArrowFunctionKey),
+            let text = textEditingWindow?.firstResponder as? ViewerTextView, !text.isEditable
+        else { return false }
+        return panes.contains { pane in viewerOfView(in: pane).map { text.isDescendant(of: $0.view) } ?? false }
     }
 
     /// The window whose text the edit commands act on: the key window when it is part of this tab (a popover of it,
@@ -1290,7 +1308,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             viewer.save()
             return true
         case .nextViewerFile, .previousViewerFile:
-            guard activePane.viewer?.mode == .inPlace else { return false }
+            guard viewerInView != nil else { return false }
             stepFile(by: id == .nextViewerFile ? 1 : -1)
             return true
         case _ where TextViewerController.pictureCommands.contains(id):
@@ -1338,7 +1356,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // What waits while the pane shows a file acts on the folder or its list, neither on screen: its key beeps,
         // rather than change them out of sight (Show Filters, the Previews' layout).
         // What acts on the file shown instead runs, to say why it can't (a file gone beeps, a busy write says so).
-        if activePane.viewer != nil, CommandAvailability.waitsWhileAFileShows(command),
+        if besideViewer != nil, CommandAvailability.waitsWhileAFileShows(command),
             CommandAvailability.actsOnFileShown[command] == nil
         {
             NSSound.beep()
@@ -1349,17 +1367,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// ⌘↓: what is selected in the focused pane, the list or the tree, is activated, whatever the limit: over it, the
-    /// limit's notice says so. A file shown in place opens in its app, as ⌘O opens it, never the list under it.
+    /// limit's notice says so. A file shown beside the list opens in its app, as ⌘O opens it.
     private func openSelectedItem() -> Bool {
         guard ShortcutPolicy.canHandleExplorerKeyboardShortcuts(shortcutContext) else { return false }
-        if focusedPane != .tree, activePane.viewer != nil {
+        if focusedPane != .tree, besideViewer != nil {
             // Nothing there to open (a file that went), as ⌘O: a beep.
             if let path = fileInPlaceToOpen { openFileShown(path) } else { NSSound.beep() }
             return true
         }
         switch focusedPane {
         case .content:
-            let selected = content.selectedEntries
+            let selected = actedOnEntries
             guard !selected.isEmpty else { return false }
             open(selected)
         case .tree: _ = sidebar.openSelectedItem()
@@ -1368,8 +1386,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         return true
     }
 
-    /// `isTextEditingShortcut` with a text field that has the keyboard.
+    /// `isTextEditingShortcut` with a text field that has the keyboard; ⌘↑ and ⌘↓ with the Viewer view's text being
+    /// read (`viewerReadTextKeepsKey`).
     func textFieldKeepsKey(_ event: NSEvent) -> Bool {
+        if viewerReadTextKeepsKey(event) { return true }
         guard isTextFieldEditing, !event.modifierFlags.intersection([.command, .control]).isEmpty,
             let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event))
         else { return false }
@@ -1401,7 +1421,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// F2, Rename and Return: one item is renamed in its row, several in the Rename sheet.
     /// While another write runs it is said now, before a name is typed that couldn't be used until it ends.
     func renameSelected() {
-        let selected = content.selectedEntries
+        let selected = actedOnEntries
         if !selected.isEmpty, let actions = writeActions,
             actions.refuseWhileBusy(.operation(selected.count > 1 ? .batchRename : .rename))
         {
@@ -1409,6 +1429,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         switch selected.count {
         case 0: return
+        // The Viewer view has no row to rename in: the Rename dialog names it (the owner, 2026-12-04).
+        case 1 where viewerInView != nil:
+            guard let actions = writeActions else { return }
+            let hidden = includeHidden
+            Task { await actions.renameInDialog(selected[0].path, hiddenFilesShown: hidden) }
         case 1: _ = content.beginRename(path: selected[0].path)
         default: openBatchRename?(selected)
         }
@@ -1564,13 +1589,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             self?.renameNotice(title: WriteStartAction.operation(.rename).failureTitle, message: refusal)
         }
         content.onSearchSubfolders = { [weak self] in self?.focusFileSearch() }
-        // The View menu's filter items follow the name typed and the bar's filters, and so does a file in place: its
-        // place among the files, and Survey, which shows what the list shows.
-        content.onFilterStateChanged = { [weak self, weak pane] in
-            guard let self else { return }
-            self.notify(.commands)
-            if let pane { self.inPlaceViewerListChanged(in: pane) }
-        }
+        // The View menu's filter items follow the name typed and the bar's filters.
+        content.onFilterStateChanged = { [weak self] in self?.notify(.commands) }
         // The tab keeps the bar as each change to it is made: quit writes only what the tab last kept.
         content.onFiltersChanged = { [weak self] in
             guard let self else { return }
@@ -1684,6 +1704,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         if let filters = pane.startFilters { content.setPaneFilters(filters) }
         content.sizeShortcuts = sizeShortcuts
         content.setColumns(pane.columns(from: preferences))
+        // The Viewer view's viewer is the window's, wired as every viewer is.
+        content.makeViewerPane = { [weak self, weak pane] in
+            guard let self, let pane else { return nil }
+            return self.makeViewerPane(for: pane)
+        }
+        content.onViewerPaneGone = { [weak self, weak pane] folderPane in
+            guard let self, let pane else { return }
+            self.viewerPaneGone(folderPane, of: pane)
+        }
         content.setMode(pane.shownMode)
     }
 
@@ -1767,7 +1796,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// The folder selected in the file list, if it is the one item selected and a folder: its row's path.
     private var selectedContentFolder: String? {
-        let items = content.selectedEntries
+        let items = actedOnEntries
         // An alias of a folder is a file: nothing is rooted or made in it.
         guard items.count == 1, items[0].isDirectoryLike, !items[0].kind.isAlias else { return nil }
         return items[0].path
@@ -1800,7 +1829,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// What the command rules look at of the selection in the file list.
-    private var commandEntries: [CommandEntry] { commandEntries(content.selectedEntries) }
+    private var commandEntries: [CommandEntry] { commandEntries(actedOnEntries) }
 
     /// The folder File ▸ Add to Favorites acts on.
     var favoriteTargetPath: String? {
@@ -1914,7 +1943,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             shownColumns: shownColumns, shownSearchColumns: shownSearchColumns,
             clipboardCutCount: services.clipboard.contents.cutPaths.count,
             clipboardCopiedCount: services.clipboard.contents.copiedPaths.count,
-            fileShown: context.paneShowsFile, fileShowsText: activePane.viewer?.isText == true,
+            // The size commands are the zoom's over a file, the Viewer view's or a viewer's beside the list.
+            fileShown: context.paneShowsFile || context.viewerViewShown,
+            fileShowsText: activePane.viewer?.isText == true,
             sidecarMode: content.columnState.previewSidecars[content.shownLayout],
             folderTree: preferences.folderTree, treeSingleClickExpand: preferences.singleClickExpandTreeItems,
             treeFavoritesApart: preferences.favoritesPlacement == .separate
@@ -1986,8 +2017,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     // MARK: Actions
 
     @objc func goBack(_ sender: Any?) {
-        if backFromFileInPlace() { return }
-        if leaveFileInPlace() { return }
+        // Back closes a viewer beside the other pane's list; the Viewer view goes back a folder, as any view does.
+        if besideViewer != nil, leaveFileInPlace() { return }
         guard let target = navigationHistory.backTarget else { return }
         if openFileFromHistory(target, move: .back) { return }
         go(to: target, history: .back)
@@ -2000,7 +2031,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc func goToEnclosingFolder(_ sender: Any?) {
-        if leaveFileInPlace() { return }
+        // A viewer beside the other pane's list closes; the Viewer view goes up a folder, as any view does.
+        if besideViewer != nil, leaveFileInPlace() { return }
         guard !folderLetGo, folderPath != "/" else { return }
         go(to: DiskPath(folderPath).parent.string)
     }
@@ -2018,9 +2050,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// File ▸ Open, ⌘O and the toolbar's Open (`openPaths`): opens the items.
     @objc func openSelection(_ sender: Any?) {
         if let path = fileInPlaceToOpen { return openFileShown(path) }
-        // A pane showing no file it can open ("Nothing selected", a file that went) opens nothing: never the list's
-        // selection out of sight under it.
-        if activePane.viewer != nil { return NSSound.beep() }
+        // A viewer beside the list showing no file it can open ("Nothing selected", a file that went) opens nothing.
+        if besideViewer != nil { return NSSound.beep() }
         perform(OpenItems.openPlan(commandEntries, limit: preferences.openItemLimit))
     }
 
@@ -2045,7 +2076,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The view search results show in, whether they show now or not.
     func setSearchViewMode(_ mode: ExplorerViewMode) { activePane.setSearchViewMode(mode) }
 
-    func setMode(_ mode: ExplorerViewMode) { activePane.setMode(mode) }
+    /// The active pane shows its folder in `mode`: into the Viewer view, the view left is the one Esc goes back to;
+    /// out of it, a file with edits not saved is asked about first.
+    func setMode(_ mode: ExplorerViewMode) { switchView(of: activePane, to: mode) }
 
     func sort(by field: SortByPreference) { activePane.sort(by: field) }
 
@@ -2284,11 +2317,14 @@ extension MainWindowController: ExplorerWindowHandle {
     ])
 
     private func performCommand(_ command: AppCommand) {
-        // Select All while the keyboard is in a PDF, a picture or Quick Look's preview acts there, and Copy but over a
-        // picture: the list's selection isn't what is in front. Over a picture Copy copies the file shown, as Cut does.
+        // Select All while the keyboard is in a PDF, a picture, Quick Look's preview or text being read acts there, and
+        // Copy but over a picture and text with nothing selected: the list's selection isn't what is in front. Over a
+        // picture Copy copies the file shown, as Cut does.
         if command == .editCopy || command == .editSelectAll,
-            let viewer = panes.first(where: { $0.viewer?.keyboardInPages == true })?.viewer,
-            command == .editSelectAll || viewer.copiesWhatIsSelected
+            let viewer = panes.first(where: {
+                $0.viewer?.keyboardInPages == true || $0.viewer?.keyboardInReadText == true
+            })?.viewer,
+            command == .editSelectAll ? viewer.selectsAllItsOwn : viewer.copiesWhatIsSelected
         {
             if !viewer.performEdit(command) { NSSound.beep() }
             return
@@ -2316,6 +2352,7 @@ extension MainWindowController: ExplorerWindowHandle {
         case .viewAsList: setMode(.list)
         case .viewAsPreviewGrid: setMode(.previewGrid)
         case .viewAsPreviewRows: setMode(.previewRows)
+        case .viewAsViewer: setMode(.viewer)
         case .compare: compareSelection()
         case .survey: survey()
         case .togglePreviewLayout:
@@ -2418,8 +2455,11 @@ extension MainWindowController: ExplorerWindowHandle {
         case .clearSearchConditions:
             search.clearConditions()
         case .revealInFolder:
-            // The lead result's folder, or the first selected's when there is no lead.
-            if searchRootPath != nil, let path = content.selection.leadPath ?? selectedPaths.first {
+            // In the Viewer view, what its commands act on, in the view before (a search result in its folder); else
+            // the lead result's folder, or the first selected's when there is no lead.
+            if viewerInView != nil, let path = viewerInView?.layoutPicture ?? viewerLead(of: activePane) {
+                revealFileShown(path)
+            } else if searchRootPath != nil, let path = content.selection.leadPath ?? selectedPaths.first {
                 revealSearchResult(path)
             }
         case .customizeToolbar: beginCustomizingToolbar()
@@ -2499,20 +2539,24 @@ extension MainWindowController: ExplorerWindowHandle {
             guard commandEntries.count == selectedPaths.count, commandEntries.allSatisfy(\.kind.isEditableFile)
             else { return }
             let prefs = preferences
-            self.perform(OpenItems.editPlan(content.selection.paths, limit: prefs.openItemLimit))
+            self.perform(OpenItems.editPlan(selectedPaths, limit: prefs.openItemLimit))
         case .focusFileSearch: if !findInViewer() { focusFileSearch() }
         case .quickLookSelection: quickLookSelection()
         case .editSelectAll:
             // Every entry while the file list has the keyboard, sent to the pane and not up a
             // responder chain that needs the window to be key; any other view does its own Select All.
-            if focusedPane == .content {
+            if focusedPane == .content, viewerInView != nil {
+                selectAllInViewer(of: activePane)
+            } else if focusedPane == .content {
                 content.selectAllEntries()
             } else {
                 _ = window?.firstResponder?.tryToPerform(#selector(NSResponder.selectAll(_:)), with: nil)
             }
         case .openTemplatesFolder: openTemplatesFolder()
-        case .deselectAll: content.deselectAllEntries()
-        case .invertSelection: content.invertSelection()
+        case .deselectAll:
+            if viewerInView != nil { deselectAllInViewer(of: activePane) } else { content.deselectAllEntries() }
+        case .invertSelection:
+            if viewerInView != nil { invertSelectionInViewer(of: activePane) } else { content.invertSelection() }
         case .calculateSize: infoController?.calculateSizeCommand()
         case .showClipboard: showClipboard()
         case .clearClipboard: clearClipboard()
@@ -2618,7 +2662,7 @@ extension MainWindowController: ExplorerWindowContext {
 
     var historyPaths: [String] { navigationHistory.paths }
     var historyIndex: Int { max(0, navigationHistory.index) }
-    var canGoBack: Bool { navigationHistory.canGoBack || activePane.viewer?.mode == .inPlace }
+    var canGoBack: Bool { navigationHistory.canGoBack }
     var canGoForward: Bool { navigationHistory.canGoForward }
 
     func goToHistoryIndex(_ index: Int) {
@@ -2680,7 +2724,8 @@ extension MainWindowController: ExplorerWindowContext {
             tabCount: group?.tabs.count ?? 1, paneCount: panes.count,
             otherPanePath: otherPane.map { otherPaneDestination($0) ?? "" },
             otherPaneFolder: otherPane.map(\.shownFolderPath),
-            trashPath: FavoriteLabel.trashPath(homePath: home), homePath: home,
+            // What is in the Trash is told by the home whose Trash this window shows (a test's own).
+            trashPath: FavoriteLabel.trashPath(homePath: home), homePath: trashHomePath,
             trashIsEmpty: trashIsEmpty, ejectTargetPath: ejectTargetPath,
             trashIsFavorite: sidebar.isFavorite(FavoriteLabel.trashPath(homePath: home)),
             viewSizeSteps: content.viewSize?.steps ?? .unavailable, filterPinnable: content.canTogglePin,
@@ -2697,14 +2742,14 @@ extension MainWindowController: ExplorerWindowContext {
         // As Survey counts them: the pictures the viewer shows.
         context.picturesToSurvey = hasPicturesToSurvey
         context.canCompare = canCompareNow
-        context.paneShowsFile = activePane.viewer != nil
-        context.fileShownCanGoToTrash = fileInPlaceToTrash != nil
+        context.viewerViewShown = viewerInView != nil
+        // A viewer beside the other pane's list: what acts on a file acts on the one it shows.
+        context.paneShowsFile = besideViewer != nil
         context.fileShownCanOpen = fileInPlaceToOpen != nil
-        context.fileShownInPlace = activePane.viewer?.mode == .inPlace
         context.fileShownIsInTrash = fileInPlaceToOpen.map { Paths.isInsideTrash($0, homePath: trashHomePath) } ?? false
         context.fileShownCanChange = fileShownToChange != nil
         context.fileShownTextIsEdited = isTextFieldEditing && !viewerTextIsRead
-        context.fileShownHasKeyboard = activePane.viewer?.hasKeyboard == true
+        context.fileShownHasKeyboard = besideViewer?.hasKeyboard == true
         context.fileZoom = Set(
             (commandViewer?.zoomSteps ?? []).compactMap { AppCommand(rawValue: $0.command.rawValue) })
         context.filePageCount = commandViewer?.pageCount ?? 0
@@ -2723,7 +2768,18 @@ extension MainWindowController: ExplorerWindowContext {
             trashPath: trashPath, trashIsFavorite: sidebar.isFavorite(trashPath), focusedPane: commandPane)
     }
 
-    var selectedPaths: [String] { content.selection.paths }
+    /// What the commands act on in the active pane: its selection, as in any view; in the Viewer view's Compare and
+    /// Survey, where the selection is the group being looked at, the picture the keys are on alone (Compare's
+    /// candidate, Survey's active picture), so ⌘⌫ throws away one picture, not the group (the owner, 2026-12-04).
+    var selectedPaths: [String] { actedOnEntries.map(\.path) }
+
+    /// The entries `selectedPaths` names.
+    var actedOnEntries: [DirectoryEntry] {
+        if let target = viewerInView?.layoutPicture {
+            return content.listedEntry(at: target).map { [$0] } ?? []
+        }
+        return content.selectedEntries
+    }
 
     var focusedPane: ExplorerPane? {
         // Starting a rename leaves no pane focused: the window's own shortcuts wait. So does any other text

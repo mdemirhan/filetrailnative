@@ -187,8 +187,10 @@ final class ViewerHeaderView: NSView {
     private let badge = FlushTextField(labelWithString: "")
     private let spinner = NSProgressIndicator()
     private var state: State?
-    /// The state changed only in its zoom since the ⋯ menu was made: it is made again as it opens.
+    /// The state changed only in its zoom since the ⋯ menu and the Picture menu were made: each is made again as it
+    /// opens, the zoom's items (Zoom to 25%, 50% and 200%) as they apply now.
     private var menuIsStale = false
+    private var pictureMenuIsStale = false
     /// The controls the state shows; layout leaves out those that don't fit.
     private var stateShown = Set<ObjectIdentifier>()
     private var managed: [NSView] {
@@ -535,8 +537,9 @@ final class ViewerHeaderView: NSView {
         state = next
         showZoom(next)
         if onlyZoomChanged {
-            // The ⋯ menu's zoom items follow it as the menu opens.
+            // The menus' zoom items follow it as each opens.
             menuIsStale = true
+            pictureMenuIsStale = true
             needsLayout = true
             return
         }
@@ -611,6 +614,7 @@ final class ViewerHeaderView: NSView {
         pictureMenuButton.menu = next.pictureMenu ? pictureMenu(next) : nil
         pictureMenuButton.menu?.delegate = self
         menuIsStale = false
+        pictureMenuIsStale = false
         stateShown = Set(managed.filter { !$0.isHidden }.map(ObjectIdentifier.init))
         needsLayout = true
     }
@@ -1180,6 +1184,8 @@ final class ViewerConflictBar: NSView {
 final class ViewerMessageView: NSView {
     enum Kind {
         case empty
+        /// The Viewer view on a folder with no file in it, folders alone.
+        case noFiles
         case folder(String)
         case tooLarge(String, Int64)
         case unreadable(String)
@@ -1216,6 +1222,9 @@ final class ViewerMessageView: NSView {
 
     @objc private func openInEditor() { onOpenInEditor() }
 
+    /// The title shown, as it reads.
+    var shownTitle: String { title.stringValue }
+
     func show(_ kind: Kind) {
         button.isHidden = true
         switch kind {
@@ -1223,6 +1232,10 @@ final class ViewerMessageView: NSView {
             icon.image = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
             title.stringValue = "No File Selected"
             detail.stringValue = "Select a file in the other pane to see it here."
+        case .noFiles:
+            icon.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
+            title.stringValue = "No Files Here"
+            detail.stringValue = "Open a folder in the strip below to see its files."
         case .folder(let name):
             icon.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
             title.stringValue = name
@@ -1310,11 +1323,19 @@ extension ViewerHeaderView: NSMenuDelegate {
         for case let item as ClosureMenuItem in menu.items { item.keyEquivalent = "" }
     }
 
-    /// The ⋯ menu made again as it opens when only the zoom changed since it was made.
+    /// The ⋯ menu or the Picture menu made again as it opens when only the zoom changed since it was made.
     func menuNeedsUpdate(_ menu: NSMenu) {
-        guard menuIsStale, let state, menu === menuButton.menu else { return }
-        menuIsStale = false
-        let fresh = viewerMenu(state)
+        guard let state else { return }
+        let fresh: NSMenu
+        if menuIsStale, menu === menuButton.menu {
+            menuIsStale = false
+            fresh = viewerMenu(state)
+        } else if pictureMenuIsStale, menu === pictureMenuButton.menu, state.pictureMenu {
+            pictureMenuIsStale = false
+            fresh = pictureMenu(state)
+        } else {
+            return
+        }
         menu.removeAllItems()
         for item in fresh.items {
             fresh.removeItem(item)

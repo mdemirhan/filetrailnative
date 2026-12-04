@@ -61,7 +61,8 @@ public enum Tooltips {
         case .icons: (label, bigger, smaller) = ("Icon Size", "bigger", "smaller")
         case .list: (label, bigger, smaller) = ("Column Width", "wider", "narrower")
         case .previewGrid, .previewRows: (label, bigger, smaller) = ("Preview Size", "bigger", "smaller")
-        case .details: return nil
+        // The List has no size; the Viewer's size commands zoom the file it shows, and its bar has no slider.
+        case .details, .viewer: return nil
         }
         let keys = [(ShortcutCommandID.increaseSize, bigger), (.decreaseSize, smaller), (.resetSize, "default")]
             .compactMap { id, effect in shortcuts.label(id).map { "\($0) \(effect)" } }

@@ -484,7 +484,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 (0..<switcher.segmentCount).map { switcher.toolTip(forSegment: $0) } == [
                     "View as Icons (⌘1)", "View as List (⌘2)", "View as Compact List (⌘3)",
-                    "View as Preview Grid (⌘4)", "View as Preview Rows (⌘5)",
+                    "View as Preview Grid (⌘4)", "View as Preview Rows (⌘5)", "View as Viewer (⌘6)",
                 ])
             switcher.choose(segment: 1)
             #expect(tab.viewState.viewMode == .details)
@@ -499,15 +499,17 @@ extension ExplorerWindowlessTests {
             setItems(tab, ToolbarItems.defaultTopItems + [.view], harness)
             let switcher = try #require(tab.explorerToolbar.viewSwitch)
             for segment in 0..<switcher.segmentCount { #expect(switcher.menu(forSegment: segment) == nil) }
-            #expect(switcher.segmentCount == 5)
+            #expect(switcher.segmentCount == 6)
             switcher.choose(segment: 3)
             #expect(tab.viewState.viewMode == .previewGrid && switcher.selected == .previewGrid)
             switcher.choose(segment: 4)
             #expect(tab.viewState.viewMode == .previewRows && switcher.selected == .previewRows)
+            switcher.choose(segment: 5)
+            #expect(tab.viewState.viewMode == .viewer && switcher.selected == .viewer)
             await harness.close()
         }
 
-        // The View Mode Menu is the view switch in one button: it shows the view on screen, its menu has the five views
+        // The View Mode Menu is the view switch in one button: it shows the view on screen, its menu has the six views
         // with their keys, and it can sit in the toolbar beside the switch.
         @Test func switchesTheViewFromTheViewModeMenu() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -520,7 +522,7 @@ extension ExplorerWindowlessTests {
             #expect(button.iconName == .details && button.tooltip == "View as List")
             #expect(button.accessibilityRole() == .menuButton)
             _ = button.accessibilityPerformPress()
-            #expect(titles(menu) == ["Icons", "List", "Compact List", "Preview Grid", "Preview Rows"])
+            #expect(titles(menu) == ["Icons", "List", "Compact List", "Preview Grid", "Preview Rows", "Viewer"])
             #expect(menu?.items.filter { $0.checked == true }.map(\.title) == ["List"])
             #expect(
                 menu?.items.first?.key
@@ -541,7 +543,7 @@ extension ExplorerWindowlessTests {
             #expect(button.iconName == .previewRows)
             _ = button.accessibilityPerformPress()
             // The view's own options follow the five views, checked as the View menu checks them.
-            #expect(menu?.items.prefix(5).filter { $0.checked == true }.map(\.title) == ["Preview Rows"])
+            #expect(menu?.items.prefix(6).filter { $0.checked == true }.map(\.title) == ["Preview Rows"])
             let titles = menu?.items.map(\.title) ?? []
             #expect(
                 ["Captions", "Name", "Below", "Background", "Neutral Grey", "Sidecar Files", "Fold into Pictures"]
@@ -557,7 +559,7 @@ extension ExplorerWindowlessTests {
             #expect(entry.title == "View Mode")
             #expect(
                 entry.submenu?.items.map(\.title)
-                    == ["as Icons", "as List", "as Compact List", "as Preview Grid", "as Preview Rows"])
+                    == ["as Icons", "as List", "as Compact List", "as Preview Grid", "as Preview Rows", "as Viewer"])
             await harness.close()
         }
 

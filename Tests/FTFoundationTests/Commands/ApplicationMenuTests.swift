@@ -101,7 +101,7 @@ struct ApplicationMenuTests {
                 "toggleTreeFolding": false, "toggleTreeShortening": false,
                 "toggleTreePinnedParents": false, "toggleTreeBackButton": false,
                 "toggleTreeSingleClickExpand": false, "toggleTreeFavoritesApart": false,
-                "viewAsPreviewGrid": false, "viewAsPreviewRows": false,
+                "viewAsPreviewGrid": false, "viewAsPreviewRows": false, "viewAsViewer": false,
                 "previewCaptionNone": false, "previewCaptionName": true, "previewCaptionDetails": false,
                 "previewCaptionsUnder": true, "previewCaptionsOver": false, "pictureBackgroundWindow": true,
                 "pictureBackgroundNeutralGrey": false, "pictureBackgroundBlack": false, "rememberFolderView": false,

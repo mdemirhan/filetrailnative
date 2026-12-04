@@ -445,7 +445,7 @@ final class FolderViewPopover {
             case .list: "Column Width"
             case .previewGrid: "Preview Grid"
             case .previewRows: "Preview Rows"
-            case .details: "Size"
+            case .details, .viewer: "Size"
             }
         }
     }
@@ -465,6 +465,7 @@ final class FolderViewPopover {
         case .list: .list
         case .previewGrid: .previewGrid
         case .previewRows: .previewRows
+        case .viewer: .viewer
         }
     }
 
@@ -493,7 +494,7 @@ final class FolderViewPopover {
                     through: AppPreferenceLimits.previewSizeRange.upperBound,
                     by: AppPreferenceLimits.previewSizeStep * 4))
             return Set(steps + [current]).sorted().map { ($0, "\($0) pt") }
-        case .details:
+        case .details, .viewer:
             return []
         }
     }
@@ -582,7 +583,7 @@ final class FolderViewPopover {
             return nil
         case .size:
             let mode = pane.shownMode
-            guard let size = current.size, mode != .details else { return nil }
+            guard let size = current.size, mode != .details, mode != .viewer else { return nil }
             // A preview view's own: each has its own.
             let layout = mode.previewsLayout ?? .grid
             let now =

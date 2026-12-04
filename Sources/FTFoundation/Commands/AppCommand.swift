@@ -107,6 +107,7 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case viewAsDetails
     case viewAsPreviewGrid
     case viewAsPreviewRows
+    case viewAsViewer
     case togglePreviewLayout
     case compare
     case survey

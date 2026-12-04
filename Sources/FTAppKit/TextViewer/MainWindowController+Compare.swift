@@ -16,57 +16,38 @@ extension MainWindowController {
         }.map(\.path)
     }
 
-    /// Whether View ▸ Compare can act now: over a file shown, as the viewer's C can; from the list, two pictures among
-    /// those selected, or one picture selected alone and another in the folder, as Space and then C would compare.
-    /// Asked at every change of the menus, so counted up to two, not over the whole list.
+    /// Whether View ▸ Compare can act now: in the Viewer view, as its C can; from another view, two pictures among
+    /// those selected, or one picture selected alone and another in the folder. Asked at every change of the menus,
+    /// so counted up to two, not over the whole list.
     var canCompareNow: Bool {
         let pane = activePane
-        if let viewer = pane.viewer { return viewer.pictureCommandApplies(.viewerCompare) }
+        if let viewer = viewerOfView(in: pane) { return viewer.pictureCommandApplies(.viewerCompare) }
+        guard pane.viewer == nil else { return false }
         let content = pane.content
         var selectedPictures = 0
         for path in content.selection.paths {
-            guard let entry = content.listedEntry(at: path), !entry.isDirectoryLike,
-                PictureReader.isPicture(extension: entry.fileExtension)
-            else { continue }
+            guard let entry = content.listedEntry(at: path), Self.isPictureEntry(entry) else { continue }
             selectedPictures += 1
             if selectedPictures == 2 { return true }
         }
         guard selectedPictures == 1, content.selection.paths.count == 1 else { return false }
-        return content.entries.lazy.filter {
-            !$0.isDirectoryLike && PictureReader.isPicture(extension: $0.fileExtension)
-        }.prefix(2).count == 2
+        return content.entries.lazy.filter(Self.isPictureEntry).prefix(2).count == 2
     }
 
-    /// ⌃⌘Y, View ▸ Compare. Over a file shown, Compare begins or ends, as C does there. From the list, what Space and
-    /// then C do: two pictures or more selected open in the viewer as a set, the first the select and the second the
-    /// candidate, which steps through the rest; one picture selected alone opens alone, compared with the picture
-    /// after it in the folder (before it, from the last); one picture among other items has nothing to compare with
-    /// in the set Space would open, and beeps. Compare begins once the first picture is read.
+    /// ⌃⌘Y, View ▸ Compare. In the Viewer view, Compare begins or ends, as C does there. From another view, the pane
+    /// goes to the Viewer view and Compare begins there: two pictures or more selected, the first the select and the
+    /// second the candidate, which steps through the rest; one picture selected alone, compared with the picture
+    /// after it in the folder (before it, from the last). One picture among other items has nothing to compare it
+    /// with, and beeps.
     func compareSelection() {
         let pane = activePane
-        if let viewer = pane.viewer {
+        if let viewer = viewerOfView(in: pane) {
             if !viewer.runPictureCommand(.viewerCompare) { NSSound.beep() }
             return
         }
-        let pictures = selectedPictures
-        guard let first = pictures.first, pictures.count >= 2 || pane.content.selection.paths.count == 1 else {
+        guard canCompareNow, let first = selectedPictures.first, viewFile(leading: first) else {
             return NSSound.beep()
         }
-        if pictures.count >= 2 {
-            guard viewSelection(in: pane, start: first), let viewer = pane.viewer else { return NSSound.beep() }
-            viewer.compareWhenShown = pictures[1]
-            return
-        }
-        let folder = pane.content.entries.filter {
-            !$0.isDirectoryLike && PictureReader.isPicture(extension: $0.fileExtension)
-        }.map(\.path)
-        guard let index = folder.firstIndex(where: { samePath($0, first) }), folder.count > 1 else {
-            return NSSound.beep()
-        }
-        let candidate = folder[index + 1 < folder.count ? index + 1 : index - 1]
-        pane.navigationHistory.record(first, mode: .push)
-        let viewer = openViewer(in: pane, mode: .inPlace, path: first, focus: true)
-        viewer.compareWhenShown = candidate
-        paneChanged(.history, in: pane)
+        compare(true, in: pane)
     }
 }

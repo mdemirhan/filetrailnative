@@ -898,46 +898,52 @@ private final class HeldWork: @unchecked Sendable {
         #expect(ran == [1, 5, 6] && taken == [1, 5])
     }
 
-    // The folder's files a viewer steps through: worked out from a list, kept for that list only, its pictures among
-    // them, each file found beside the last one found and anywhere else.
-    @Test func theFolderFilesAreKeptForTheirListAndFoundBesideTheLast() {
-        var list = ["a.jpg", "notes.txt", "b.dng", "c.png", "Sub"].map { name in
-            ContentModelTests.entry(name, kind: name == "Sub" ? .directory : .file)
+    // The Viewer view's strip: worked out from a list, kept for that list only, every item a place, the files the
+    // arrows stop at and the pictures among them; a step goes over folders, and nothing selected finds the file that
+    // took the place of those that went.
+    @Test func theStripIsKeptForItsListAndStepsOverFolders() {
+        var list = ["a.jpg", "Sub", "notes.txt", "b.dng", "c.png", "Zed"].map { name in
+            ContentModelTests.entry(name, kind: name == "Sub" || name == "Zed" ? .directory : .file)
         }
-        let folder = ViewerFolderFiles(list)
-        #expect(folder.files == ["/f/a.jpg", "/f/notes.txt", "/f/b.dng", "/f/c.png"])
-        #expect(folder.pictures == ["/f/a.jpg", "/f/b.dng", "/f/c.png"])
-        #expect(folder.isOf(list))
+        let strip = ViewerStrip(list)
+        #expect(strip.count == 6 && strip.fileCount == 4)
+        #expect(strip.files == ["/f/a.jpg", "/f/notes.txt", "/f/b.dng", "/f/c.png"])
+        #expect(strip.pictures == ["/f/a.jpg", "/f/b.dng", "/f/c.png"])
+        #expect(strip.isOf(list))
         let copy = list
-        #expect(folder.isOf(copy))
+        #expect(strip.isOf(copy))
         // A list changed, even to one equal to it, is another.
         list[0] = ContentModelTests.entry("a.jpg")
-        #expect(!folder.isOf(list))
-        #expect(!folder.isOf(Array(copy.reversed())))
-        #expect(folder.place(of: "/f/c.png") == 3)
-        #expect(folder.place(of: "/f/a.jpg") == 0)
-        #expect(folder.place(of: "/f/b.dng", amongPictures: true) == 1)
-        #expect(folder.place(of: "/f/notes.txt", amongPictures: true) == nil)
-        #expect(folder.place(of: "/f/gone.jpg") == nil)
-        // Told apart by its bytes, as two spellings of an accent are two files.
-        let accented = ViewerFolderFiles([ContentModelTests.entry("e\u{301}.jpg")])
-        #expect(accented.place(of: "/f/\u{E9}.jpg") == nil)
+        #expect(!strip.isOf(list))
+        #expect(!strip.isOf(Array(copy.reversed())))
+        #expect(strip.fileRank(at: 0) == 0 && strip.fileRank(at: 1) == nil && strip.fileRank(at: 2) == 1)
+        #expect(strip.file(from: 0, by: 1) == "/f/notes.txt", "over the folder")
+        #expect(strip.file(from: 0, by: 2) == "/f/b.dng")
+        #expect(strip.file(from: 4, by: 1) == nil, "past the last file, a folder only")
+        #expect(strip.file(from: 2, by: -1) == "/f/a.jpg")
+        #expect(strip.picture(from: 0, by: 1) == "/f/b.dng", "over the text")
+        #expect(strip.picture(from: 0, by: -1) == nil)
+        #expect(strip.endFile(last: true) == "/f/c.png" && strip.endFile(last: false) == "/f/a.jpg")
+        #expect(strip.file(near: nil) == "/f/a.jpg")
+        #expect(strip.file(near: 1) == "/f/notes.txt", "the folder passed over")
+        #expect(strip.file(near: 5) == "/f/c.png", "from the end, the one before")
+        #expect(ViewerStrip([ContentModelTests.entry("Sub", kind: .directory)]).file(near: 0) == nil)
     }
 
-    // A step through a folder of thousands finds the next file beside the last, the list told apart without going
-    // through it: a thousand steps cost less than working the files out once, which a step did before.
+    // A step through a folder of thousands goes from the item shown, the list told apart without going through it: a
+    // thousand steps cost less than working the strip out once.
     @Test func aStepCostsTheSameInAFolderOfThousands() {
-        let list = (0..<5_000).map { ContentModelTests.entry("IMG_\($0).\($0 % 3 == 0 ? "dng" : "jpg")") }
-        let (folder, once) = CPUTime.measureThread { () -> ViewerFolderFiles in
-            let folder = ViewerFolderFiles(list)
-            _ = folder.pictures
-            return folder
+        let list = (0..<5_000).map { ContentModelTests.entry("IMG_\($0).\($0 % 3 == 0 ? "dng" : "txt")") }
+        let (strip, once) = CPUTime.measureThread { () -> ViewerStrip in
+            let strip = ViewerStrip(list)
+            _ = strip.pictures
+            return strip
         }
         let (found, steps) = CPUTime.measureThread { () -> Int in
             var found = 0
-            for step in 0..<1_000 where folder.isOf(list) {
-                if folder.place(of: folder.files[step]) == step { found += 1 }
-                if folder.place(of: folder.pictures[step], amongPictures: true) == step { found += 1 }
+            for step in 0..<1_000 where strip.isOf(list) {
+                if strip.file(from: step, by: 1) == list[step + 1].path { found += 1 }
+                if strip.picture(from: step * 3, by: 1) == list[step * 3 + 3].path { found += 1 }
             }
             return found
         }

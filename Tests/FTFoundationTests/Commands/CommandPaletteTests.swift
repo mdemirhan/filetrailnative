@@ -260,6 +260,7 @@ struct CommandPaletteTests {
         }
         #expect(Self.entry("viewAsPreviewGrid")?.icon == .previewGrid)
         #expect(Self.entry("viewAsPreviewRows")?.icon == .previewRows)
+        #expect(Self.entry("viewAsViewer")?.icon == .viewer)
     }
 
     // Folder View Options has the symbol its toolbar button has.

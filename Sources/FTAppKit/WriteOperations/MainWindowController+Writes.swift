@@ -55,7 +55,7 @@ extension MainWindowController {
         // A command the focused pane doesn't take does nothing (Move To with the tree focused, Cut on a favorite). The
         // clipboard's own act on a file shown from its viewer too, its text with the keyboard among them.
         let fromViewer =
-            [.addToCopied, .addToCut, .removeFromClipboard].contains(command) && activePane.viewer?.hasKeyboard == true
+            [.addToCopied, .addToCut, .removeFromClipboard].contains(command) && besideViewer?.hasKeyboard == true
             || runsFromViewerText(command)
         guard fromViewer || Self.canRunWriteCommand(command, writeCommandContext), let actions = writeActions else {
             return true
@@ -158,14 +158,15 @@ extension MainWindowController {
             guard let target = pasteAsFileTargetPath(actions) else { return true }
             Task { _ = await actions.pasteAsFile(in: target, from: systemClipboard) }
         case .trashSelection:
-            // A file shown in place: it goes, and the viewer goes on to the next file.
-            if activePane.viewer != nil {
-                trashFileInPlace(actions)
+            // A viewer beside the other pane's list covers this pane's list: nothing out of sight under it goes, by
+            // whichever key arrives (one of Settings' own reaches the window without the menu item, dimmed).
+            guard besideViewer == nil else {
+                NSSound.beep()
                 return true
             }
             let paths = selectedPaths
             guard !paths.isEmpty else { return true }
-            Task { _ = await actions.trash(paths) }
+            trash(paths, actions)
         case .deleteImmediately:
             // What is selected in the Trash, after Finder's question; never anything outside it, whichever way the
             // key arrives (a dimmed item's key still reaches the window).
@@ -267,6 +268,13 @@ extension MainWindowController {
         let name = (onDisk[DiskPath(path)] ?? DiskPath(path)).name
         guard let row = pane.content.listed.first(where: { $0.name.utf16.elementsEqual(name.utf16) }) else { return }
         if let actions = writeActions, actions.refuseWhileBusy(.operation(.rename)) { return }
+        // The Viewer view has no row to name it in: the Rename dialog names it, as Rename does there.
+        if pane.content.viewerPane != nil {
+            guard let actions = writeActions else { return }
+            let hidden = pane.includeHidden
+            Task { await actions.renameInDialog(row.path, hiddenFilesShown: hidden) }
+            return
+        }
         pane.content.beginRename(path: row.path)
     }
 
@@ -282,7 +290,11 @@ extension MainWindowController {
         switch action {
         case .rename:
             guard !paths.isEmpty else { return }
-            if fromTree || activePane.viewer != nil
+            if !fromTree, paths.count > 1, viewerInView != nil {
+                // Several selected in the Viewer view's strip: the Rename sheet renames them, as in a list.
+                let entries = paths.compactMap { content.listedEntry(at: $0) }
+                if !entries.isEmpty, !actions.refuseWhileBusy(.operation(.batchRename)) { openBatchRename?(entries) }
+            } else if fromTree || activePane.viewer != nil
                 || paths.count == 1 && !content.listed.contains(where: { $0.path == paths[0] })
             {
                 if paths.count == 1, !actions.refuseWhileBusy(.operation(.rename)) {
@@ -328,10 +340,7 @@ extension MainWindowController {
             guard let target = ContextMenuRules.pasteAsFileDestination(subject, world) else { return }
             Task { _ = await actions.pasteAsFile(in: target, from: systemClipboard) }
         case .trash:
-            if paths.count == 1, let shown = fileInPlaceToTrash, DiskPath(shown) == DiskPath(paths[0]) {
-                return trashFileInPlace(actions)
-            }
-            Task { _ = await actions.trash(paths, askFirst: subject.surface == .treeFolder) }
+            trash(paths, actions, askFirst: subject.surface == .treeFolder)
         case .deleteImmediately:
             Task { _ = await actions.deleteImmediately(paths) }
         case .emptyTrash:
@@ -430,9 +439,8 @@ extension MainWindowController {
     }
 
     var clipboardSourcePaths: [String] {
-        // While a pane shows a file, Cut and Copy act on that file, as Move to Trash, Open and the tag keys do: never
-        // on the list's selection out of sight under it (a set of twelve being stepped through, the fifth shown).
-        if focusedPane != .tree, activePane.viewer != nil {
+        // While a pane shows a file beside the list, Cut and Copy act on that file, as Open and the tag keys do.
+        if focusedPane != .tree, besideViewer != nil {
             return fileInPlaceToOpen.map { [$0] } ?? []
         }
         return Self.clipboardSource(
@@ -581,5 +589,25 @@ extension SidebarModel {
         }
         var unique = Set<ExactKeyBox>()
         for path in paths where unique.insert(ExactKeyBox(path)).inserted { await refresh(path) }
+    }
+}
+
+extension MainWindowController {
+    /// Moves `paths` to the Trash. A file the Viewer view shows with edits not saved among them is asked about first,
+    /// and Cancel keeps it all; the Viewer then goes on to the file that takes their place, as the list's selection
+    /// does.
+    func trash(_ paths: [String], _ actions: WindowWriteActions, askFirst: Bool = false) {
+        let pane = activePane
+        guard let viewer = viewerOfView(in: pane), viewer.isDirty, let shown = viewer.path,
+            paths.contains(where: { samePath($0, shown) })
+        else {
+            Task { _ = await actions.trash(paths, askFirst: askFirst) }
+            return
+        }
+        guard !actions.refuseWhileBusy(.operation(.trash)) else { return }
+        Task {
+            guard await viewer.confirmLeave() else { return }
+            _ = await actions.trash(paths, askFirst: askFirst)
+        }
     }
 }

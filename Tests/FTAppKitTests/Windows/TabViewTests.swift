@@ -367,7 +367,8 @@ extension ExplorerWindowlessTests {
             let opens = try #require(
                 SheetInput.control("tabViewOptions.keep.Opens the Viewer", in: sheet, as: NSButton.self))
             let view = try #require(SheetInput.control("tabViewOptions.view", in: sheet, as: NSPopUpButton.self))
-            #expect(!view.itemTitles.contains("Viewer"))
+            // The Viewer is a view a tab view can name, as any other.
+            #expect(view.itemTitles.contains("Viewer"))
             #expect(opens.isEnabled)
             try SheetInput.choose("Two", in: "tabViewOptions.panes", of: sheet)
             #expect(opens.isEnabled)
@@ -574,8 +575,8 @@ extension ExplorerWindowlessTests {
             #expect(tab.panes[1].viewer?.mode == .following)
         }
 
-        // A tab view of one pane opens the viewer over its list, on the file selected as a step of Back, read or
-        // edited as it says; with nothing selected, the viewer opens with nothing in it.
+        // A tab view of one pane that opens the viewer shows the pane in the Viewer view, on the file selected, read or
+        // edited as it says; with nothing selected, on the first file, as the Viewer shows a file while there is one.
         @Test func aOnePaneTabViewOpensTheViewerInPlace() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -595,14 +596,13 @@ extension ExplorerWindowlessTests {
                 })
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.isEditing })
-            #expect(pane.navigationHistory.current.map { samePath($0, note) } == true)
-            #expect(pane.viewerDefaults.editing)
+            #expect(tab.shownViewMode == .viewer && pane.viewerDefaults.editing)
 
             #expect(await tab.closeViewer(in: pane))
             pane.content.select(paths: [])
             tab.applyTabView(id: "one")
             #expect(await waitUntil { pane.viewer?.mode == .inPlace })
-            #expect(pane.viewer?.path == nil)
+            #expect(await waitUntil { pane.viewer?.path.map { samePath($0, note) } == true })
         }
 
         // A second pane closed in another folder than the list's comes back with the viewer the tab view gives it:

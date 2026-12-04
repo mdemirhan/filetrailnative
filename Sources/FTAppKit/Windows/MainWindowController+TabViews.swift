@@ -250,6 +250,14 @@ extension MainWindowController {
     /// one.
     func apply(_ keeps: TabViewKeeps) {
         let applied = TabViews.applying(keeps, to: tabViewState, columnWidth: workspace.paneColumnWidth)
+        // A pane given settings whose Viewer view shows a file with edits not saved: they are asked about before its
+        // view or folder changes; Cancel applies nothing.
+        if let index = keeps.paneKeeps(active: activePaneIndex).map(\.0).first(where: { index in
+            panes.indices.contains(index) && viewerOfView(in: panes[index])?.isDirty == true
+        }) {
+            afterLeavingViewer(of: panes[index]) { $0.apply(keeps) }
+            return
+        }
         if case .closed(let index)? = applied.secondPane, panes.indices.contains(index),
             panes[index].viewer?.isDirty == true
         {

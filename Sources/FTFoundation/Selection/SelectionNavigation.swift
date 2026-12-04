@@ -12,7 +12,7 @@ public enum SelectionKey: String, Sendable, Codable, CaseIterable {
 
 public enum SelectionNavigation {
     /// Arrow-key movement differs by view mode: the Compact List uses columns for left/right jumps, the Icon view
-    /// uses them for up/down jumps, and the List behaves as a single vertical sequence.
+    /// uses them for up/down jumps, and the List and the Viewer's filmstrip behave as a single sequence.
     ///
     /// - `columns`: icons per row (Icons) or rows per column (Compact List); 1 for the List.
     /// - `gapIndex`: with nothing selected, where the selected items were before they left the list.
@@ -34,7 +34,8 @@ public enum SelectionNavigation {
             switch viewMode {
             case .icons, .previewGrid, .previewRows: movesByStep = key == .up || key == .down
             case .list: movesByStep = key == .left || key == .right
-            case .details: movesByStep = false
+            // The Viewer's strip is one row, stepped through as the List's rows are.
+            case .details, .viewer: movesByStep = false
             }
             if !movesByStep {
                 let forward = key == .down || key == .right
@@ -49,7 +50,7 @@ public enum SelectionNavigation {
         let index = currentIndex
         let step = max(1, columns)
         switch viewMode {
-        case .details:
+        case .details, .viewer:
             return clamp(key == .up || key == .left ? index - 1 : index + 1, itemCount)
         case .icons, .previewGrid, .previewRows:
             // Icon view reads left to right, then down: Left and Right move one item, Up and Down one row. Down from the

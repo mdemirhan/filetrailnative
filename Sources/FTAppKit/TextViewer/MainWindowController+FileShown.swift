@@ -1,21 +1,26 @@
-// The menus' and the keys' commands that act on the file a pane shows in place of the list's selection under it, as
-// the right-click menu over that file does
+// The menus' and the keys' commands that act on the file a viewer beside the other pane's list shows, as the
+// right-click menu over that file does; the Viewer view's act on the pane's selection, as any view's
+
 import AppKit
 import FTFileSystem
 import FTFoundation
 
 extension MainWindowController {
+    /// The active pane's viewer when it shows a file beside the other pane's list, not as the pane's view.
+    var besideViewer: TextViewerController? {
+        guard let viewer = activePane.viewer, viewer.mode != .inPlace else { return nil }
+        return viewer
+    }
+
     /// Runs `command` on the file the active pane shows, when it is one of those that act on it there
     /// (`CommandAvailability.actsOnFileShown`): Rename, Duplicate and Tags… on one of the folder's files, as Move to
     /// Trash takes it; Copy Path, Share…, Reveal in Folder, Show in Finder and Open in Other Pane on any file shown.
     /// False for any other command, or with no file shown, for the list's selection to have it.
     func performOnFileShown(_ command: AppCommand) -> Bool {
-        guard focusedPane != .tree, activePane.viewer != nil,
+        guard focusedPane != .tree, besideViewer != nil,
             let changes = CommandAvailability.actsOnFileShown[command]
         else { return false }
-        guard let path = changes ? fileShownToChange : fileInPlaceToOpen,
-            command != .openSelectionInOtherPane || activePane.viewer?.mode == .inPlace
-        else {
+        guard let path = changes ? fileShownToChange : fileInPlaceToOpen, command != .openSelectionInOtherPane else {
             NSSound.beep()
             return true
         }
@@ -35,18 +40,18 @@ extension MainWindowController {
         return true
     }
 
-    /// The file Rename, Duplicate and Tags… take while the active pane shows one: in place of the folder, the file Move
-    /// to Trash takes (one of the folder's files); beside the list, the file shown. Never one in the Trash or gone.
+    /// The file Rename, Duplicate and Tags… take while the active pane shows one beside the list: the file shown.
+    /// Never one in the Trash or gone.
     var fileShownToChange: String? {
-        guard let viewer = activePane.viewer, viewer.gone == nil, let target = viewer.targetPath,
+        guard let viewer = besideViewer, viewer.gone == nil, let target = viewer.targetPath,
             !Paths.isInsideTrash(target, homePath: trashHomePath)
         else { return nil }
-        return viewer.mode == .inPlace ? fileInPlaceToTrash : target
+        return target
     }
 
-    /// What the File menu's row of tag colors acts on: the list's selection, or over a file shown, that file.
+    /// What the File menu's row of tag colors acts on: what the commands act on, or beside the list, the file shown.
     var tagColorPaths: [String] {
-        guard focusedPane != .tree, activePane.viewer != nil else { return selectedPaths }
+        guard focusedPane != .tree, besideViewer != nil else { return selectedPaths }
         return fileShownToChange.map { [$0] } ?? []
     }
 
@@ -54,7 +59,7 @@ extension MainWindowController {
     /// (its find bar's) has the keyboard.
     var viewerTextIsRead: Bool {
         guard let text = textEditingWindow?.firstResponder as? ViewerTextView, !text.isEditable,
-            let viewer = activePane.viewer, viewer.hasKeyboard
+            let viewer = besideViewer, viewer.hasKeyboard
         else { return false }
         return text.isDescendant(of: viewer.view)
     }
@@ -68,9 +73,14 @@ extension MainWindowController {
     /// The key's command, when it is one the file shown runs while its text is read: the text keeps no key for it
     /// (⌘⌫ moves the file to the Trash), and the window takes it (F2 renames it).
     func viewerTextCommand(_ event: NSEvent) -> AppCommand? {
-        guard viewerTextIsRead, let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
+        // The Viewer view's text being read counts as the pane's view (`focusedPane` is the content): the same keys
+        // the text keeps for nothing go to the window there.
+        let inView = viewerInView?.keyboardInReadText == true && focusedPane == .content
+        guard viewerTextIsRead || inView,
+            let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
             let id = ShortcutCommands.resolve(preferences.shortcutOverrides).command(pressed: pressed),
-            let command = AppCommand(rawValue: id.rawValue), runsFromViewerText(command)
+            let command = AppCommand(rawValue: id.rawValue),
+            inView ? CommandAvailability.runsFromViewerText.contains(command) : runsFromViewerText(command)
         else { return nil }
         return command
     }

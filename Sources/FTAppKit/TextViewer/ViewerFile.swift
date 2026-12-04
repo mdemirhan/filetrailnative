@@ -91,7 +91,12 @@ struct ViewerFile: @unchecked Sendable {
             return unread
         }
         let isPackage = values.isDirectory == true && values.isPackage == true
-        if values.isDirectory == true, !isPackage { return file(.folder) }
+        if values.isDirectory == true, !isPackage {
+            // The Viewer view shows a folder selected as a card; beside the list it says to select a file in it.
+            var folder = file(.folder)
+            folder.cardFacts = ViewerCardFacts.read(.folder, shownPath: shownPath, original: path, size: nil)
+            return folder
+        }
         func card(_ kind: ViewerCard) -> ViewerFile {
             var made = file(.card(kind))
             made.cardFacts = ViewerCardFacts.read(kind, shownPath: shownPath, original: path, size: values.fileSize)
@@ -257,6 +262,17 @@ struct ViewerCardFacts: @unchecked Sendable {
                 card, version: nil, original: nil, address: WebLinkFile.address(in: originalURL))
         case .installer, .other:
             facts.appName = appName(toOpen: originalURL)
+        case .folder:
+            // As the folder lists it, without what is hidden; no size, which is worked out only when asked. The home
+            // folder's Desktop, Documents and Downloads aren't read for it: macOS would ask for permission first, though
+            // nothing was opened.
+            facts.size = nil
+            if !FinderTags.asksPermission(original) {
+                let items = try? FileManager.default.contentsOfDirectory(
+                    at: DiskPath(original).url(isDirectory: true), includingPropertiesForKeys: [],
+                    options: .skipsHiddenFiles)
+                facts.extra = ViewerCard.extraLine(card, version: nil, original: nil, address: nil, items: items?.count)
+            }
         case .archive, .diskImage:
             break
         }
