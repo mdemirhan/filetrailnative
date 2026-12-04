@@ -3,31 +3,40 @@ import AppKit
 import FTFileSystem
 import FTFoundation
 
-/// The room left on the disk of each path a status bar shows, for every window. It is the file system's own count of
-/// free blocks (`statfs`, a few microseconds), not the space macOS could also clear (snapshots, caches), which takes a
-/// system service some milliseconds to work out.
+/// The room left on the disk of each path a status bar shows, for every window, kept by disk: every folder on one
+/// disk shares what was read of it, so a status bar going into another folder there keeps saying it while it is read
+/// again. It is the file system's own count of free blocks (`statfs`, a few microseconds), not the space macOS could
+/// also clear (snapshots, caches), which takes a system service some milliseconds to work out.
 ///
-/// It is read off the main thread, as a network disk can take its time or stop answering, and at most once at a time
-/// for a path: a read that never ends keeps one thread, not one each time it is asked. macOS says nothing when free
-/// space changes, so it is read again when something may have changed it: the folder on screen read again (at most
-/// every `readAgainGap`), the app's own writes ending, and the app coming to the front. No timer reads it (the owner,
-/// 2026-12-03): a change made elsewhere on the disk while the app is in front shows at the next of those.
+/// A path's disk is the mount it is under in the kernel's mount table (`MountTable`, which asks no file system, so it
+/// is quick enough for the main thread); the folders the app shows are real paths, with no link in them that could
+/// lead to another disk. The startup disk's system and data volumes, which the folders in it are on as their links in
+/// the system's own folders lead, share one container and so the same room.
+///
+/// The room is read off the main thread, as a network disk can take its time or stop answering, and at most once at
+/// a time for a disk: a read that never ends keeps one thread, not one each time it is asked. macOS says nothing when
+/// free space changes, so it is read again when something may have changed it: a status bar going to another folder,
+/// the folder on screen read again (at most every `readAgainGap`), the app's own writes ending, and the app coming to
+/// the front. No timer reads it (the owner, 2026-12-03): a change made elsewhere on the disk while the app is in front
+/// shows at the next of those.
 @MainActor
 final class AvailableSpace {
     static let shared = AvailableSpace()
 
-    /// How the room left is read (tests put their own).
+    /// How the room left on a disk is read, by its mount point (tests put their own).
     var read: @Sendable (String) -> Int64? = { VolumeInfo.sizes(atPath: $0).availableBytes }
+    /// Where the disks are mounted (tests put their own).
+    var mountPoints: () -> [String] = { MountTable.list().map(\.path) }
     /// The least time between two reads for a folder read again.
     var readAgainGap = 2.0
 
-    /// What was read of each path a status bar shows; let go of once none shows it.
+    /// What was read of each disk a status bar shows, by its mount point; let go of once none shows it.
     private var known: [String: Int64?] = [:]
     private var reading: Set<String> = []
-    /// Paths to read again once the read under way ends.
+    /// Disks to read again once the read under way ends.
     private var again: Set<String> = []
-    /// Each status bar showing a path, and what it does when that path's room is read.
-    private var watchers: [ObjectIdentifier: (path: String, changed: () -> Void)] = [:]
+    /// Each status bar showing a path, the disk it is on, and what it does when that disk's room is read.
+    private var watchers: [ObjectIdentifier: (path: String, disk: String, changed: () -> Void)] = [:]
     /// When a folder read again last read the room again (`systemUptime`, which a clock set back doesn't move), and
     /// whether one waits for the gap to pass.
     private var lastFolderRead: TimeInterval?
@@ -54,32 +63,47 @@ final class AvailableSpace {
     /// Whether the app coming to the front reads what the status bars show again.
     var readsOnActivation: Bool { activation != nil }
 
-    /// The room left on `path`'s disk, as last read; nil until a read answers, or when it can't be told. Asks for a
-    /// read the first time.
-    func bytes(for path: String) -> Int64? {
-        if known[path] == nil { start(path) }
-        return known[path] ?? nil
+    /// The mount point of the disk `path` is on: the deepest mount the path is in.
+    func disk(of path: String) -> String {
+        let path = DiskPath(path)
+        var deepest: DiskPath?
+        for mount in mountPoints().map(DiskPath.init) where path.isAtOrInside(mount) {
+            if deepest.map({ mount.isInside($0) }) ?? true { deepest = mount }
+        }
+        return deepest?.string ?? "/"
     }
 
-    /// `owner` shows `path`'s room, and is told each time it is read. A path it comes to again (another folder opened,
-    /// then this one) is read again, as what was read then may be old.
+    /// The room left on `path`'s disk, as last read; nil until a read of that disk answers, or when it can't be told.
+    /// Asks for a read the first time.
+    func bytes(for path: String) -> Int64? {
+        let disk = watchers.values.first { $0.path == path }?.disk ?? disk(of: path)
+        if known[disk] == nil { start(disk) }
+        return known[disk] ?? nil
+    }
+
+    /// `owner` shows `path`'s room, and is told each time its disk's is read. A status bar going to another path reads
+    /// its disk again, as what was read may be old, and says what was read until the answer comes.
     func watch(_ owner: AnyObject, path: String, changed: @escaping () -> Void) {
         let id = ObjectIdentifier(owner)
-        let before = watchers[id]?.path
-        watchers[id] = (path, changed)
-        guard before != path else { return }
-        if let before { letGoIfUnseen(before) }
-        if known[path] != nil { readAgain(path) }
+        let before = watchers[id]
+        guard before?.path != path else {
+            watchers[id]?.changed = changed
+            return
+        }
+        let disk = disk(of: path)
+        watchers[id] = (path, disk, changed)
+        if let before, before.disk != disk { letGoIfUnseen(before.disk) }
+        if known[disk] != nil { readAgain(disk) }
     }
 
     /// `owner` shows no room any more.
     func unwatch(_ owner: AnyObject) {
-        guard let before = watchers.removeValue(forKey: ObjectIdentifier(owner))?.path else { return }
+        guard let before = watchers.removeValue(forKey: ObjectIdentifier(owner))?.disk else { return }
         letGoIfUnseen(before)
     }
 
     /// A folder a status bar shows was read again: what it holds changed, and with it maybe the room on its disk, and
-    /// on the disk another status bar shows if it is the same. Every path shown is read again, at most every
+    /// on the disk another status bar shows if it is the same. Every disk shown is read again, at most every
     /// `readAgainGap`.
     func folderReadAgain(_ path: String) {
         guard watchers.values.contains(where: { $0.path == path }), !folderReadWaits else { return }
@@ -102,43 +126,43 @@ final class AvailableSpace {
 
     /// Something may have changed the room on every disk: what the status bars show is read again.
     func readAllAgain() {
-        for path in Set(watchers.values.map(\.path)) { readAgain(path) }
+        for disk in Set(watchers.values.map(\.disk)) { readAgain(disk) }
     }
 
-    private func isShown(_ path: String) -> Bool { watchers.values.contains { $0.path == path } }
+    private func isShown(_ disk: String) -> Bool { watchers.values.contains { $0.disk == disk } }
 
-    private func letGoIfUnseen(_ path: String) {
-        guard !isShown(path) else { return }
-        known[path] = nil
-        again.remove(path)
+    private func letGoIfUnseen(_ disk: String) {
+        guard !isShown(disk) else { return }
+        known[disk] = nil
+        again.remove(disk)
     }
 
-    private func readAgain(_ path: String) {
-        guard !reading.contains(path) else {
-            again.insert(path)
+    private func readAgain(_ disk: String) {
+        guard !reading.contains(disk) else {
+            again.insert(disk)
             return
         }
-        start(path)
+        start(disk)
     }
 
-    private func start(_ path: String) {
-        guard !reading.contains(path) else { return }
-        reading.insert(path)
+    private func start(_ disk: String) {
+        guard !reading.contains(disk) else { return }
+        reading.insert(disk)
         let read = read
         Task { [weak self] in
-            let bytes = await BlockingWork.run(qos: .utility) { read(path) }
-            self?.answered(path, bytes)
+            let bytes = await BlockingWork.run(qos: .utility) { read(disk) }
+            self?.answered(disk, bytes)
         }
     }
 
-    private func answered(_ path: String, _ bytes: Int64?) {
-        reading.remove(path)
+    private func answered(_ disk: String, _ bytes: Int64?) {
+        reading.remove(disk)
         // No status bar shows it any more: nothing is kept.
-        guard isShown(path) else { return letGoIfUnseen(path) }
-        let changed = known[path] == nil || known[path] != bytes
-        known[path] = .some(bytes)
-        if again.remove(path) != nil { start(path) }
+        guard isShown(disk) else { return letGoIfUnseen(disk) }
+        let changed = known[disk] == nil || known[disk] != bytes
+        known[disk] = .some(bytes)
+        if again.remove(disk) != nil { start(disk) }
         guard changed else { return }
-        for watcher in watchers.values where watcher.path == path { watcher.changed() }
+        for watcher in watchers.values where watcher.disk == disk { watcher.changed() }
     }
 }

@@ -37,11 +37,51 @@ struct AvailableSpaceTests {
         }
     }
 
+    /// Disks mounted at /, /a, /b and /a/inner.
     private func space(_ reads: Reads) -> AvailableSpace {
         // The app coming to the front, which a test process does while its tests run, would read again.
         let space = AvailableSpace(readsOnActivation: false)
         space.read = { reads.read($0) }
+        space.mountPoints = { ["/", "/a", "/b", "/a/inner"] }
         return space
+    }
+
+    // A path's disk is the deepest mount it is in, part by part.
+    @Test func aPathsDiskIsTheDeepestMountItIsIn() {
+        let space = space(Reads())
+        #expect(space.disk(of: "/a") == "/a")
+        #expect(space.disk(of: "/a/x/y") == "/a")
+        #expect(space.disk(of: "/a/inner/z") == "/a/inner")
+        #expect(space.disk(of: "/ab/c") == "/")
+        #expect(space.disk(of: "/Users/me") == "/")
+    }
+
+    // Folders on one disk share what was read of it: a status bar going into a folder there says the room at once,
+    // never nothing, while the disk is read again, and says the new room when the read answers. A folder on another
+    // disk has its own.
+    @Test func foldersOnOneDiskShareItsRoom() async {
+        let reads = Reads()
+        let space = space(reads)
+        let owner = NSObject()
+        var told = 0
+        space.watch(owner, path: "/a/one") { told += 1 }
+        _ = space.bytes(for: "/a/one")
+        #expect(await waitUntil { told == 1 })
+        reads.hold()
+        reads.bytes = 40
+        space.watch(owner, path: "/a/one/two") { told += 1 }
+        #expect(space.bytes(for: "/a/one/two") == 42)
+        space.watch(owner, path: "/a") { told += 1 }
+        #expect(space.bytes(for: "/a") == 42)
+        reads.release()
+        #expect(await waitUntil { told == 2 && space.bytes(for: "/a") == 40 })
+        // Asked again while the read was under way, the disk is read once more after it.
+        #expect(await waitUntil { reads.paths == ["/a", "/a", "/a"] }, "\(reads.paths)")
+        // Another disk, or a disk mounted inside this one, is read for itself.
+        space.watch(owner, path: "/a/inner/x") { told += 1 }
+        #expect(space.bytes(for: "/a/inner/x") == nil)
+        #expect(await waitUntil { space.bytes(for: "/a/inner/x") == 40 })
+        #expect(reads.paths.last == "/a/inner", "\(reads.paths)")
     }
 
     // Asked once, read once, off the main thread; the status bar showing it is told when the answer comes.

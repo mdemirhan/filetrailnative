@@ -370,7 +370,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         for observer in windowObservers { NotificationCenter.default.removeObserver(observer) }
         if let dayObserver { NotificationCenter.default.removeObserver(dayObserver) }
         loading?.timer?.cancel()
-        AvailableSpace.shared.unwatch(self)
+        availableSpace.unwatch(self)
         ListedXMPSidecars.left(by: ObjectIdentifier(self))
     }
 
@@ -610,7 +610,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         } else {
             tags.markChanged(changedPaths)
             // What the folder holds changed, and with it maybe the room on its disk.
-            AvailableSpace.shared.folderReadAgain(path)
+            availableSpace.folderReadAgain(path)
         }
         // The folder read again under search results (hidden files, a change on disk) waits for them to close; the
         // results keep their own listing and sidecars meanwhile.
@@ -2388,6 +2388,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         didSet { if showsAvailableSpace != oldValue { updateStatus() } }
     }
 
+    /// Where the status bar's room left on the disk is read: the app's, shared by every window; tests give their own.
+    var availableSpace = AvailableSpace.shared {
+        didSet {
+            oldValue.unwatch(self)
+            updateStatus()
+        }
+    }
+
     /// Settings → General ▸ Use more memory, disk and processor for speed, from the preferences: how far ahead the
     /// Previews view reads (`PreviewThumbnails.memory` is the app's, which the budgets follow).
     var memoryForSpeed = MemoryForSpeed.standard {
@@ -2733,10 +2741,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             }
         }
         if let space = availableSpacePath {
-            AvailableSpace.shared.watch(self, path: space) { [weak self] in self?.updateStatus() }
-            line.available = AvailableSpace.shared.bytes(for: space).map { "\(SizeText.size($0)) available" }
+            availableSpace.watch(self, path: space) { [weak self] in self?.updateStatus() }
+            line.available = availableSpace.bytes(for: space).map { "\(SizeText.size($0)) available" }
         } else {
-            AvailableSpace.shared.unwatch(self)
+            availableSpace.unwatch(self)
         }
         shell.pathBarRow.statusLine = line
         // The status bar's options offer the choice of how sidecars show, sidecars or not, for a folder and for search
