@@ -396,6 +396,40 @@ extension ExplorerWindowlessTests {
             #expect(viewer.isEditing)
         }
 
+        @Test func saveKeyWithNothingToSaveIsQuietInEditAndBeepsInRead() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let a = real(harness, "a.swift")
+            select(a, in: tab)
+            tab.perform(.openSelectionInOtherPane)
+            let viewer = try #require(tab.otherPane?.viewer)
+            #expect(await waitUntil { viewer.isText })
+            var beeps = 0
+            viewer.saveKeyBeep = { beeps += 1 }
+            let window = try #require(tab.window)
+            let save = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [.command], timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, characters: "s", charactersIgnoringModifiers: "s",
+                    isARepeat: false, keyCode: 1))
+
+            // Edit with nothing to save: the key is taken and nothing happens.
+            viewer.setEditing(true, chosen: true)
+            tab.focusPane(try #require(tab.otherPane))
+            window.makeFirstResponder(viewer.textView)
+            #expect(!viewer.isDirty)
+            #expect(window.performKeyEquivalent(with: save))
+            #expect(beeps == 0)
+            #expect(try String(contentsOfFile: a, encoding: .utf8) == "let a = 1\n")
+
+            // Read: there is nothing to save, and the key beeps.
+            viewer.setEditing(false, chosen: true)
+            window.makeFirstResponder(viewer.keyboardView)
+            #expect(window.performKeyEquivalent(with: save))
+            #expect(beeps == 1)
+        }
+
         @Test func escLeavesEditThenTheFileInPlaceAndUndoBackLeavesNothingToSave() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

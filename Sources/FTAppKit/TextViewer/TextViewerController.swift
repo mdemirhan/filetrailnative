@@ -35,6 +35,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
     private(set) var isEditing = false
     private(set) var isDirty = false
+    /// The beep of Save File's key in Read with nothing to save; a test listens for it.
+    var saveKeyBeep: () -> Void = { NSSound.beep() }
     /// The text as the file has it: Undo back to it leaves nothing to save.
     private var savedText: NSString = ""
     /// Markdown shows its preview while reading.
@@ -1626,13 +1628,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// ⌘S, ⌘F, and for a file in place Next File and Previous File, while the keyboard is in the viewer. Save File's
     /// key, which may be a letter on its own, stays with text being edited that types it, as every viewer command's
-    /// does.
+    /// does. With nothing to save it does nothing in Edit, as an editor's Save does, and beeps in Read.
     private func handleKey(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
         let command = commandForKey(event)
         if command == .saveViewerFile, !keyStaysWithText(event) {
-            if isDirty { save() } else { NSSound.beep() }
+            if isDirty { save() } else if !isEditing { saveKeyBeep() }
             return true
         }
         if let step = fileStep(command, event) {
