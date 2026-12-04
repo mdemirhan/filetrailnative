@@ -8,13 +8,15 @@ public enum ImageMetadataReader {
     /// for, for the one picture, off the main thread.
     public static func read(_ path: String, dates: DateText = .shared) -> ImageMetadata? {
         guard let (properties, source) = header(path) else { return nil }
-        // Its XMP, its own then its sidecars', by namespace.
+        // Its XMP, its own then its sidecars', by namespace. A sidecar that says it is for another extension
+        // (`photoshop:SidecarForExtension`, the RAW's beside its JPEG) is that picture's, as everywhere else.
         var xmp: [(origin: XMPOrigin, properties: [XMPProperty])] = []
         if let own = XMPReader.embeddedProperties(in: source) { xmp.append((.file, own)) }
+        let ownExtension = NodePath.extname(path).dropFirst().lowercased()
         for sidecar in XMPLookup.sidecars(ofPicture: path) {
-            if let read = XMPReader.sidecarProperties(at: sidecar) {
-                xmp.append((.sidecar(NodePath.basename(sidecar)), read))
-            }
+            guard let read = XMPReader.sidecarProperties(at: sidecar) else { continue }
+            if let named = XMPFields(read).sidecarForExtension, !named.isEmpty, named != ownExtension { continue }
+            xmp.append((.sidecar(NodePath.basename(sidecar)), read))
         }
         return ImageMetadata(properties: properties, xmp: xmp, dates: dates)
     }

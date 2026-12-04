@@ -165,6 +165,21 @@ struct PictureDetailsTests {
             // The sidecar's groups come after ImageIO's and the picture's own.
             let first = try #require(names.firstIndex { $0.hasPrefix("a.xmp") })
             #expect(names[..<first].contains("EXIF") && names[first...].allSatisfy { $0.hasPrefix("a.xmp") })
+
+            // A sidecar that says it is the RAW's isn't the JPEG's: none of its groups; saying it is the JPEG's, it is.
+            func say(_ ext: String) throws {
+                let named = packet.replacingOccurrences(
+                    of: #"xmp:Rating="4""#,
+                    with: #"xmp:Rating="4" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/" "#
+                        + #"photoshop:SidecarForExtension="\#(ext)""#)
+                try Data(named.utf8).write(to: folder.appending("a.xmp"))
+            }
+            try say("ARW")
+            let other = try #require(ImageMetadataReader.read(path, dates: Self.dates))
+            #expect(!other.groups.contains { $0.name.hasPrefix("a.xmp") })
+            try say("JPG")
+            let own = try #require(ImageMetadataReader.read(path, dates: Self.dates))
+            #expect(own.groups.contains { $0.name == "a.xmp \u{00B7} Basic" })
         }
     }
 
