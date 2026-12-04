@@ -147,6 +147,13 @@ struct SelectionStatusTests {
         #expect(
             StatusSummary.search(isSearching: false, shown: 120, totalCount: 120, selectedCount: 0, itemsRead: 3880)
                 == "120 results")
+        // Results with their sidecars folded say how many, as a folder does, while nothing is selected.
+        #expect(
+            StatusSummary.search(isSearching: false, shown: 15, totalCount: 15, selectedCount: 0, withSidecars: 8)
+                == "15 results · 8 with sidecars")
+        #expect(
+            StatusSummary.search(isSearching: false, shown: 15, totalCount: 15, selectedCount: 1, withSidecars: 8)
+                == "15 results · 1 selected")
     }
 
     // Counts are grouped as the region groups digits, as Finder writes "1,234 items" (US English in a test process).

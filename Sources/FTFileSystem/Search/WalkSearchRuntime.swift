@@ -20,19 +20,40 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         /// Items the conditions read beyond their folder's entry.
         private let read = OSAllocatedUnfairLock(initialState: 0)
         private var items: [SearchResultItem] = []
+        /// What was found beside the results as each folder was listed, nothing more read (`folderDone`): the sidecars
+        /// of the pictures matched, which the search didn't match itself, and the other pictures a sidecar of theirs is
+        /// shared with.
+        private var companionItems: [SearchResultItem] = []
         private(set) var truncated = false
         private(set) var tooSlow = false
         fileprivate var handle: OpaquePointer?
 
         /// One for each of the walk's threads, each touched by its own thread alone.
         private let scratches: [SearchNameMatch.Scratch]
+        /// What each thread noted of the folder it is listing, touched by that thread alone.
+        private let notes: [FolderNotes]
+        /// The disk searched tells names apart by case, for pairing sidecars with their pictures.
+        let caseSensitive: Bool
 
-        init(rootPath: String, match: SearchNameMatch, conditions: SearchConditionCheck, limit: Int, threads: Int) {
+        /// The items of the folder a thread is listing that matter to sidecars: those with a sidecar's extension, the
+        /// pictures and movies (a sidecar's partners), and those the search kept.
+        final class FolderNotes {
+            var sidecars: [(name: String, path: String, isHidden: Bool)] = []
+            var pictures: [(name: String, path: String, isHidden: Bool)] = []
+            var kept: [(name: String, isFolder: Bool)] = []
+        }
+
+        init(
+            rootPath: String, match: SearchNameMatch, conditions: SearchConditionCheck, limit: Int, threads: Int,
+            caseSensitive: Bool = false
+        ) {
             self.rootPath = rootPath
             self.match = match
             self.conditions = conditions
             self.limit = limit
+            self.caseSensitive = caseSensitive
             scratches = (0..<max(1, threads)).map { _ in SearchNameMatch.Scratch() }
+            notes = (0..<max(1, threads)).map { _ in FolderNotes() }
         }
 
         deinit {
@@ -60,6 +81,86 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             }
         }
 
+        var companionCount: Int { lock.withLock { companionItems.count } }
+
+        func companions(from cursor: Int) -> (items: [SearchResultItem], next: Int) {
+            lock.withLock {
+                let start = max(0, min(cursor, companionItems.count))
+                return (Array(companionItems[start...]), companionItems.count)
+            }
+        }
+
+        /// Whether the name at `nameOffset` of `path` has a sidecar's extension (`SidecarIndex.extensions`), from its
+        /// bytes: a look at what follows its last dot, nothing made.
+        static func hasSidecarExtension(_ path: UnsafeBufferPointer<UInt8>, nameOffset: Int) -> Bool {
+            var dot = path.count - 1
+            while dot > nameOffset, path[dot] != UInt8(ascii: ".") { dot -= 1 }
+            let length = path.count - dot - 1
+            guard dot > nameOffset, length == 3 else { return false }
+            func lower(_ byte: UInt8) -> UInt8 { byte >= 65 && byte <= 90 ? byte + 32 : byte }
+            let (a, b, c) = (lower(path[dot + 1]), lower(path[dot + 2]), lower(path[dot + 3]))
+            for ext in sidecarExtensionBytes where ext.0 == a && ext.1 == b && ext.2 == c { return true }
+            return false
+        }
+
+        private static let sidecarExtensionBytes: [(UInt8, UInt8, UInt8)] = SidecarIndex.extensions.map { ext in
+            let bytes = Array(ext.utf8)
+            return (bytes[0], bytes[1], bytes[2])
+        }
+
+        /// Whether the name at `nameOffset` of `path` has a picture's or a movie's extension, which a sidecar can belong
+        /// to (`PreviewKind`): its extension, at most eight bytes, lowercased into a short string, looked up.
+        static func hasPictureExtension(_ path: UnsafeBufferPointer<UInt8>, nameOffset: Int) -> Bool {
+            var dot = path.count - 1
+            while dot > nameOffset, path[dot] != UInt8(ascii: ".") { dot -= 1 }
+            let length = path.count - dot - 1
+            guard dot > nameOffset, length > 0, length <= 8 else { return false }
+            // Short enough to be held in the string itself: nothing is allocated for it.
+            let ext = String(unsafeUninitializedCapacity: length) { buffer in
+                for offset in 0..<length {
+                    let byte = path[dot + 1 + offset]
+                    buffer[offset] = byte >= 65 && byte <= 90 ? byte + 32 : byte
+                }
+                return length
+            }
+            let kind = PreviewKind.of(fileExtension: ext)
+            return kind == .pictures || kind == .movies
+        }
+
+        /// A thread has listed `folder`: what it noted is paired as the folder's listing pairs it (`SidecarIndex`), and
+        /// kept beside the results: each sidecar of a picture it kept that the search didn't keep itself, and each other
+        /// picture such a sidecar, or one the search kept, is shared with.
+        func folderDone(worker: Int, folder: String) {
+            let noted = notes[worker % notes.count]
+            defer {
+                noted.sidecars.removeAll(keepingCapacity: true)
+                noted.pictures.removeAll(keepingCapacity: true)
+                noted.kept.removeAll(keepingCapacity: true)
+            }
+            guard !noted.sidecars.isEmpty, !noted.kept.isEmpty else { return }
+            let keptNames = Set(noted.kept.map(\.name))
+            // The folder's items as far as sidecars go: those kept first, then the rest of its sidecars and pictures.
+            let others = (noted.sidecars + noted.pictures).filter { !keptNames.contains($0.name) }
+            let names = noted.kept.map(\.name) + others.map(\.name)
+            let folders = noted.kept.map(\.isFolder) + others.map { _ in false }
+            let index = SidecarIndex(names: names, isFolder: folders, caseSensitive: caseSensitive)
+            let keptCount = noted.kept.count
+            var found = Set<Int>()
+            for (sidecar, pictures) in index.picturesOf where pictures.contains(where: { $0 < keptCount }) {
+                // A sidecar of a picture kept: itself, unless kept, and the pictures it is shared with.
+                if sidecar >= keptCount { found.insert(sidecar) }
+                for picture in pictures where picture >= keptCount { found.insert(picture) }
+            }
+            guard !found.isEmpty else { return }
+            let items = found.sorted().map { position in
+                let item = others[position - keptCount]
+                return SearchResults.item(
+                    rootPath: rootPath, path: item.path, name: item.name, parentPath: folder, isFolder: false,
+                    isHidden: item.isHidden)
+            }
+            lock.withLock { companionItems.append(contentsOf: items) }
+        }
+
         /// Whether an item the walk passed is what the search looks for, from a worker thread (`FT_SEARCH_…`). Its
         /// name, or its whole path, is matched from its bytes; a pattern that took too long ends the walk.
         /// The conditions that the folder's entry answers (kind, extension, a link) come after the name, as cheap.
@@ -69,6 +170,20 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             // A folder the search leaves out, before anything else is asked of it: neither listed nor gone into.
             if isFolder, conditions.skips(UnsafeBufferPointer(rebasing: pathBytes[nameOffset...])) {
                 return Int32(FT_SEARCH_SKIP)
+            }
+            // A sidecar's name, or a picture's, matched or not, is noted: its picture may be, or a picture it shares a
+            // sidecar with (`folderDone`).
+            if !isFolder, !isLink {
+                let isSidecar = Self.hasSidecarExtension(pathBytes, nameOffset: nameOffset)
+                if isSidecar || Self.hasPictureExtension(pathBytes, nameOffset: nameOffset) {
+                    let name = String(decoding: pathBytes[nameOffset...], as: UTF8.self)
+                    let item = (name, String(decoding: pathBytes, as: UTF8.self), name.hasPrefix("."))
+                    if isSidecar {
+                        notes[worker % notes.count].sidecars.append(item)
+                    } else {
+                        notes[worker % notes.count].pictures.append(item)
+                    }
+                }
             }
             let scratch = scratches[worker % scratches.count]
             switch match.outcome(path: pathBytes, nameOffset: nameOffset, worker: worker, scratch: scratch) {
@@ -107,7 +222,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         /// The conditions that read the item are checked here, of what the name and the entry kept.
         func keep(
             _ path: UnsafeRawBufferPointer, nameOffset: Int, isFolder: Bool, isHidden: Bool, isLink: Bool,
-            info: UnsafePointer<stat>? = nil, folder: Int32 = -1
+            info: UnsafePointer<stat>? = nil, folder: Int32 = -1, worker: Int = 0
         ) -> Bool {
             let fullPath = String(decoding: path, as: UTF8.self)
             let name = String(decoding: path[nameOffset...], as: UTF8.self)
@@ -139,10 +254,10 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 item.isSymlink = true
                 item.kind = .symlinkFile
             }
-            return lock.withLock {
+            let ended: Bool? = lock.withLock {
                 guard items.count < limit else {
                     truncated = true
-                    return true
+                    return nil
                 }
                 items.append(item)
                 if items.count >= limit {
@@ -151,6 +266,10 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 }
                 return false
             }
+            guard let ended else { return true }
+            // Kept: a sidecar of it found in its folder goes with it.
+            notes[worker % notes.count].kept.append((name, isFolder))
+            return ended
         }
     }
 
@@ -168,6 +287,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         var error: String?
         var itemCount: Int
         var unreadableFolders: Bool
+        var companionCount = 0
     }
 
     /// Worker threads per walk; 0 for the walk's own default.
@@ -207,14 +327,16 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         }
         let walk = Walk(
             rootPath: rootPath, match: match, conditions: conditions, limit: limit,
-            threads: threads > 0 ? threads : Self.defaultThreads)
+            threads: threads > 0 ? threads : Self.defaultThreads,
+            // Asked of the disk searched once; one that can't say is taken to ignore case, as Macs' disks do.
+            caseSensitive: pathconf(rootPath, _PC_CASE_SENSITIVE) == 1)
         let options = ft_search_options(
             recursive: request.recursive ? 1 : 0, include_hidden: request.includeHidden ? 1 : 0,
             skip_git: request.skipGitFolders ? 1 : 0, skip_system_volumes: rootPath == "/" ? 1 : 0,
             threads: Int32(threads), qos_class: 0, include_links: conditions.wantsLinks ? 1 : 0,
             wants_stat: conditions.needsStat ? 1 : 0)
         let handle = ft_search_create(
-            rootPath, options, Self.match, Self.keep, Unmanaged.passUnretained(walk).toOpaque())
+            rootPath, options, Self.match, Self.keep, Self.folderDone, Unmanaged.passUnretained(walk).toOpaque())
         guard let handle else {
             return failed(Errno.description(of: ENOMEM))
         }
@@ -261,13 +383,20 @@ public final class WalkSearchRuntime: @unchecked Sendable {
     }
 
     private static let keep: ft_search_keep = {
-        context, _, path, length, nameOffset, isFolder, isHidden, isLink, info, folder in
+        context, worker, path, length, nameOffset, isFolder, isHidden, isLink, info, folder in
         guard let context, let path else { return 1 }
         let walk = Unmanaged<Walk>.fromOpaque(context).takeUnretainedValue()
         let bytes = UnsafeRawBufferPointer(start: path, count: length)
         return walk.keep(
             bytes, nameOffset: nameOffset, isFolder: isFolder != 0, isHidden: isHidden != 0, isLink: isLink != 0,
-            info: info, folder: folder) ? 1 : 0
+            info: info, folder: folder, worker: Int(worker)) ? 1 : 0
+    }
+
+    private static let folderDone: ft_search_folder_done = { context, worker, folder, length in
+        guard let context, let folder else { return }
+        let walk = Unmanaged<Walk>.fromOpaque(context).takeUnretainedValue()
+        let path = String(decoding: UnsafeRawBufferPointer(start: folder, count: length), as: UTF8.self)
+        walk.folderDone(worker: Int(worker), folder: path)
     }
 
     private func finish(_ jobId: String, walk: Walk, result: ft_search_result) {
@@ -290,21 +419,25 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         }
     }
 
-    public func getUpdate(jobId: String, cursor: Int) throws -> SearchUpdate {
+    /// What the job found since `cursor`, and the sidecars of its pictures since `companionCursor`.
+    public func getUpdate(jobId: String, cursor: Int, companionCursor: Int = 0) throws -> SearchUpdate {
         try lock.withLock {
             guard let job = jobs[jobId] else {
                 guard let finished = finishedJobs[jobId] else { throw UnknownSearchJob(jobId: jobId) }
                 return SearchUpdate(
                     jobId: jobId, status: finished.status, items: [],
                     nextCursor: max(0, min(cursor, finished.itemCount)), done: true, truncated: finished.truncated,
-                    error: finished.error, unreadableFolders: finished.unreadableFolders)
+                    error: finished.error, unreadableFolders: finished.unreadableFolders,
+                    nextCompanionCursor: max(0, min(companionCursor, finished.companionCount)))
             }
+            // The sidecars first: one found after its picture was read here would otherwise wait for the next look.
+            let (companions, nextCompanion) = job.walk.companions(from: companionCursor)
             let (items, next) = job.walk.items(from: cursor)
             let truncated = job.status == .truncated
             let update = SearchUpdate(
                 jobId: jobId, status: job.status, items: items, nextCursor: next, done: job.done,
                 truncated: truncated, error: job.error, unreadableFolders: job.unreadableFolders,
-                itemsRead: job.walk.itemsRead)
+                itemsRead: job.walk.itemsRead, companions: companions, nextCompanionCursor: nextCompanion)
             if job.done {
                 // The final response carries every remaining item, so the job is let go, its end remembered so later
                 // polls answer the same.
@@ -313,7 +446,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                     jobId,
                     FinishedJob(
                         status: job.status, truncated: truncated, error: job.error, itemCount: next,
-                        unreadableFolders: job.unreadableFolders))
+                        unreadableFolders: job.unreadableFolders, companionCount: nextCompanion))
             }
             return update
         }
@@ -333,7 +466,8 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 jobId,
                 FinishedJob(
                     status: job.status, truncated: job.status == .truncated, error: job.error,
-                    itemCount: job.walk.count, unreadableFolders: job.unreadableFolders))
+                    itemCount: job.walk.count, unreadableFolders: job.unreadableFolders,
+                    companionCount: job.walk.companionCount))
             return running ? job.walk : nil
         }
         walk?.cancel()

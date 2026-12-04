@@ -742,6 +742,8 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     /// How each of the pane's preview views shows a picture's sidecar files: as items, or folded into the picture
     /// (View ▸ Sidecar Files).
     public var previewSidecars: PreviewSidecars
+    /// The same for search results, apart from folders'.
+    public var searchPreviewSidecars: PreviewSidecars
 
     /// The app's own: those set last.
     public init(_ preferences: AppPreferences) {
@@ -769,6 +771,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         viewerFollows = true
         pictureTools = preferences.textViewerSettings.pictureTools
         previewSidecars = preferences.previewSidecars
+        searchPreviewSidecars = preferences.searchPreviewSidecars
     }
 
     /// `preferences` with what differs between `before` and these set to these: what a change from `before` writes
@@ -791,6 +794,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
             take(\.previewLooks[layout], \.previewLooks[layout])
             take(\.searchPreviewLooks[layout], \.searchPreviewLooks[layout])
             take(\.previewSidecars[layout], \.previewSidecars[layout])
+            take(\.searchPreviewSidecars[layout], \.searchPreviewSidecars[layout])
         }
         for key in OptionalDetailColumnKey.allCases where before.detailColumns[key] != detailColumns[key] {
             next.detailColumns[key] = detailColumns[key]
@@ -843,6 +847,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         shown.searchRecursive = searchRecursive
         shown.searchSkipGitFolders = searchSkipGitFolders
         shown.previewSidecars = previewSidecars
+        shown.searchPreviewSidecars = searchPreviewSidecars
         return shown
     }
 }

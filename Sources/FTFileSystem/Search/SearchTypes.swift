@@ -84,11 +84,20 @@ public struct SearchUpdate: Sendable, Equatable {
     /// How many items its conditions have read so far, beyond what their folders list; 0 for a search with none that
     /// read.
     public var itemsRead: Int
+    /// What was found beside the results, found since the companion cursor asked from: the sidecars of the pictures
+    /// found, which the search didn't match itself, and the other pictures a sidecar of theirs is shared with (a RAW
+    /// beside a JPEG found), so the results fold, carry and copy sidecars as the folder would. Never results
+    /// themselves; each picture's come once its folder has been listed.
+    public var companions: [SearchResultItem]
+    public var nextCompanionCursor: Int
 
     public init(
         jobId: String, status: SearchJobStatus, items: [SearchResultItem], nextCursor: Int, done: Bool,
-        truncated: Bool, error: String?, unreadableFolders: Bool = false, itemsRead: Int = 0
+        truncated: Bool, error: String?, unreadableFolders: Bool = false, itemsRead: Int = 0,
+        companions: [SearchResultItem] = [], nextCompanionCursor: Int = 0
     ) {
+        self.companions = companions
+        self.nextCompanionCursor = nextCompanionCursor
         self.jobId = jobId
         self.status = status
         self.items = items

@@ -65,10 +65,6 @@ final class PathBarRowView: NSView {
     var sidecarMode = SidecarMode.files {
         didSet { previewOptions.sidecarMode = sidecarMode }
     }
-    /// Whether the options offer the choice: everywhere but search results, where it is dimmed, as in the toolbar.
-    var sidecarsOffered = true {
-        didSet { previewOptions.sidecarsOffered = sidecarsOffered }
-    }
     /// A way of showing sidecars chosen in the bar.
     var onSidecarMode: (SidecarMode) -> Void = { _ in }
     /// The size the slider sets, in points ("64 pt"): it shows over the status text while the slider moves, and fades

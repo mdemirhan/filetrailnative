@@ -52,6 +52,7 @@ struct ft_search {
     ft_search_options options;
     ft_search_match match;
     ft_search_keep keep;
+    ft_search_folder_done folder_done;
     void *context;
 
     pthread_mutex_t lock;
@@ -326,6 +327,8 @@ static void search_list(search_worker *worker, int fd, const char *folder, size_
             }
         }
     }
+    /* Every item of the folder has passed: what was noted of them is settled, the folder's path in `folder`. */
+    if (search->folder_done) search->folder_done(search->context, worker->index, folder, folder_length);
     closedir(listing);
 }
 
@@ -358,7 +361,7 @@ static void *search_worker_main(void *argument) {
 int ft_search_default_threads(void) { return SEARCH_DEFAULT_THREADS; }
 
 ft_search *ft_search_create(const char *root_path, ft_search_options options, ft_search_match match,
-                            ft_search_keep keep, void *context) {
+                            ft_search_keep keep, ft_search_folder_done folder_done, void *context) {
     ft_search *search = calloc(1, sizeof(ft_search));
     if (!search) return NULL;
     search->root_path = strdup(root_path);
@@ -369,6 +372,7 @@ ft_search *ft_search_create(const char *root_path, ft_search_options options, ft
     search->options = options;
     search->match = match;
     search->keep = keep;
+    search->folder_done = folder_done;
     search->context = context;
     pthread_mutex_init(&search->lock, NULL);
     pthread_cond_init(&search->cond, NULL);

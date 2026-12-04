@@ -9,8 +9,9 @@ extension MainWindowController {
     /// pane, then the other windows' panes, each window's active one first (a drag whose pane is gone). A drag asks the
     /// pane it came from instead (`TabDragDrop.sidecars`). Only a pane that shows the
     /// folder in the Previews view with its sidecars folded carries them: the active pane showing it in another view or
-    /// as files carries none, whatever another pane on the same folder does. Search results in the active pane carry
-    /// none: the items came from them, where sidecars are files. A folder no pane shows carries none.
+    /// as files carries none, whatever another pane on the same folder does. Search results in the active pane decide
+    /// alone, as their own choice says: folded, they carry their pictures' sidecars whatever folders they are in; as
+    /// files, none. A folder no pane shows carries none.
     func sidecarsCarried(with paths: [String], onlyWhenAllGo: Bool) -> [DirectoryEntry] {
         byDecidingPane(paths) { $0.sidecarsCarried(with: $1, onlyWhenAllGo: onlyWhenAllGo) }
     }
@@ -34,7 +35,12 @@ extension MainWindowController {
     /// `ask` of the pane that decides for each folder `paths` are in, given that folder's paths, the answers in the
     /// order the folders first come.
     private func byDecidingPane<T>(_ paths: [String], _ ask: (ContentPaneController, [String]) -> [T]) -> [T] {
-        guard !paths.isEmpty, !activePane.showsSearchResults else { return [] }
+        guard !paths.isEmpty else { return [] }
+        // Search results in the active pane decide alone, as their own choice says, whatever folders they are in.
+        if activePane.showsSearchResults {
+            let results = activePane.content
+            return results.foldsSidecars ? ask(results, paths) : []
+        }
         let others = (NSApp.delegate as? AppDelegate)?.explorerWindows?.allTabs.filter { $0 !== self } ?? []
         let candidates =
             [activePane] + panes.filter { $0 !== activePane }

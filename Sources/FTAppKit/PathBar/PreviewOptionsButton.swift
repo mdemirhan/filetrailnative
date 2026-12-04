@@ -22,10 +22,6 @@ final class PreviewOptionsButton: NSView {
     var sidecarMode = SidecarMode.files {
         didSet { if sidecarMode != oldValue { show() } }
     }
-    /// Whether Sidecar Files can be chosen: not over search results, which show sidecars as files.
-    var sidecarsOffered = true {
-        didSet { if sidecarsOffered != oldValue { show() } }
-    }
 
     static let symbol = "text.below.photo"
 
@@ -86,10 +82,9 @@ final class PreviewOptionsButton: NSView {
         needsLayout = true
     }
 
-    /// Where nothing shows, there is no place to choose; search results don't fold.
+    /// Where nothing shows, there is no place to choose.
     private func isEnabled(_ command: AppCommand) -> Bool {
         if PreviewCaptionPlace.allCases.contains(where: { $0.command == command }) { return look.caption != .none }
-        if SidecarMode.allCases.contains(where: { $0.command == command }) { return sidecarsOffered }
         return true
     }
 

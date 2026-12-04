@@ -22,7 +22,7 @@ public struct PaneViewer: Codable, Equatable, Sendable {
 }
 
 /// How a pane shows search results, kept whole by a tab view: their view, order, grouping, List columns (shown, their
-/// order and widths) and sizes.
+/// order and widths), sizes, and how the preview views show sidecars.
 public struct SearchResultsKeeps: Codable, Equatable, Sendable {
     public var view: ExplorerViewMode
     public var sortBy: SearchResultsSortByPreference
@@ -37,6 +37,8 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
     /// The Previews view's sizes, Grid's and Rows'.
     public var previewSizes: PreviewSizes
     public var previewLooks: PreviewLooks
+    /// How each preview view shows the results' sidecars: as files, or folded into their pictures.
+    public var previewSidecars: PreviewSidecars
 
     /// As a pane with `preferences` (its own laid over the app's) and these view and groups shows results.
     public init(
@@ -54,6 +56,7 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
         compactListWidth = preferences.searchCompactListWidth
         previewSizes = preferences.searchPreviewSizes
         previewLooks = preferences.searchPreviewLooks
+        previewSidecars = preferences.searchPreviewSidecars
     }
 
     /// Read part by part and checked, as a pane's own settings are (`PreferencesSanitizer.searchResultsKeeps`): a
@@ -86,6 +89,7 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
         next.searchCompactListWidth = compactListWidth
         next.searchPreviewSizes = previewSizes
         next.searchPreviewLooks = previewLooks
+        next.searchPreviewSidecars = previewSidecars
         return next
     }
 

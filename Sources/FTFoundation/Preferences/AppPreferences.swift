@@ -39,6 +39,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var searchPreviewLooks: PreviewLooks
     /// How each preview view shows a picture's sidecar files, as set last in any pane: as files at first.
     public var previewSidecars: PreviewSidecars
+    /// The same for search results, apart from folders': as files at first.
+    public var searchPreviewSidecars: PreviewSidecars
     public var notificationsEnabled: Bool
     /// Items that were copied or cut flash and keep a mark, in the folder tree and the file list.
     public var markClipboardItems: Bool
@@ -143,6 +145,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             searchIconSize: AppPreferenceLimits.iconSizeDefault, searchPreviewSizes: .defaults,
             searchPreviewLooks: .defaults,
             previewSidecars: .defaults,
+            searchPreviewSidecars: .defaults,
             notificationsEnabled: true,
             markClipboardItems: true, iconPreviewKindsOff: [],
             autoCalculateFolderSizes: true, showAvailableSpace: false, folderTreeOpen: true, propertiesOpen: false,

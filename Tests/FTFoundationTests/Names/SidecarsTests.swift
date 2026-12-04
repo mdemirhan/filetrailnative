@@ -243,8 +243,8 @@ struct SidecarsTests {
         #expect(read.previewGrid?.sidecars == .fold && read.previewRows?.sidecars == .fold)
     }
 
-    // View > Sidecar Files is the preview views': dimmed in the other views, as their captions are, and over search
-    // results.
+    // View > Sidecar Files is the preview views': dimmed in the other views, as their captions are; over search results
+    // it chooses theirs.
     @Test func theMenusChoiceIsThePreviewsViewsOwn() {
         var context = CommandAvailabilityContext()
         context.previewsShown = false
@@ -253,6 +253,6 @@ struct SidecarsTests {
         context.previewsShown = true
         #expect(CommandAvailability.canRun(.sidecarsFolded, context))
         #expect(CommandAvailability.canRun(.sidecarsAsFiles, context))
-        #expect(!CommandAvailability.canRun(.sidecarsFolded, CommandAvailabilityContext(isSearchMode: true)))
+        #expect(CommandAvailability.canRun(.sidecarsFolded, CommandAvailabilityContext(isSearchMode: true)))
     }
 }

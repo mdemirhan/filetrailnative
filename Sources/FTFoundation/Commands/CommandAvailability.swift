@@ -653,10 +653,10 @@ public enum CommandAvailability {
             return context.isSearchMode
         case .toggleFoldersFirst:
             return !context.isSearchMode
-        // Sidecars fold into a folder's pictures in the Previews view alone, dimmed in the others as its layout is;
-        // search results show them as files.
+        // Sidecars fold into pictures in the Previews view alone, dimmed in the others as its layout is: a folder's, or
+        // search results' with a choice of their own.
         case .sidecarsAsFiles, .sidecarsFolded:
-            return !context.isSearchMode && (context.previewsShown ?? true)
+            return context.previewsShown ?? true
         case .togglePinFilter:
             return context.filterPinnable != false
         // The bar's filters narrow a folder; search results keep their own field for now.

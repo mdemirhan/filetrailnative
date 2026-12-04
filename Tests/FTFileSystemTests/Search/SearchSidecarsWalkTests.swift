@@ -1,0 +1,161 @@
+// The walk finds what goes with the pictures it matches, as it lists their folders, nothing more read: their sidecars,
+// and the pictures those are shared with
+import Darwin
+import FTFoundation
+import FTTestSupport
+import Foundation
+import Testing
+
+@testable import FTFileSystem
+
+struct SearchSidecarsWalkTests {
+    /// A search to its end, with what it found beside its results (`companions`).
+    private func run(
+        _ runtime: WalkSearchRuntime, _ top: String, query: String = "", conditions: [SearchCondition] = []
+    ) throws -> (items: Set<String>, sidecars: Set<String>) {
+        let started = runtime.startSearch(SearchRequest(rootPath: top, query: query, conditions: conditions))
+        var items: [SearchResultItem] = []
+        var sidecars: [SearchResultItem] = []
+        var cursor = 0
+        var companionCursor = 0
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline {
+            let update = try runtime.getUpdate(jobId: started.jobId, cursor: cursor, companionCursor: companionCursor)
+            items += update.items
+            sidecars += update.companions
+            cursor = update.nextCursor
+            companionCursor = update.nextCompanionCursor
+            if update.done {
+                #expect(update.status == .complete, "\(update.error ?? "")")
+                // Each was found beside a result in its folder, and none is a result.
+                let found = Set(items.map(\.path))
+                for sidecar in sidecars {
+                    #expect(sidecar.parentPath == NodePath.dirname(sidecar.path))
+                    #expect(found.contains { NodePath.dirname($0) == sidecar.parentPath }, "\(sidecar.path)")
+                    #expect(!found.contains(sidecar.path))
+                }
+                let rel = { (item: SearchResultItem) in String(item.path.dropFirst(top.count + 1)) }
+                return (Set(items.map(rel)), Set(sidecars.map(rel)))
+            }
+            Thread.sleep(forTimeInterval: 0.002)
+        }
+        throw CocoaError(.fileReadUnknown)
+    }
+
+    /// A shoot: RAWs and JPEGs with their sidecars, by both names, in a folder and one inside it, and a sidecar whose
+    /// picture isn't there.
+    private func makeShoot(_ top: String) throws {
+        try makeSearchFolder(top + "/day2")
+        for name in [
+            "IMG_0001.CR2", "IMG_0001.xmp", "IMG_0002.CR2", "IMG_0002.CR2.xmp", "IMG_0002.JPG", "IMG_0003.jpg",
+            "IMG_0003.AAE", "orphan.xmp", "notes.txt", "day2/DSC_0100.NEF", "day2/DSC_0100.xmp", "day2/DSC_0100.pp3",
+            "day2/clip.MP4", "day2/clip.SRT",
+        ] {
+            try makeSearchFile(top + "/" + name, "x")
+        }
+    }
+
+    // `kind:image` finds no sidecar, yet each picture found has its sidecars beside it, in every folder; a sidecar
+    // whose picture isn't there stays out, and a movie's flight log goes with the movie only where it is found.
+    @Test func aSearchForPicturesFindsTheirSidecars() throws {
+        let runtime = WalkSearchRuntime()
+        defer { runtime.close() }
+        try withTemporaryDirectory { folder in
+            let top = folder.path
+            try makeShoot(top)
+            let (items, sidecars) = try run(runtime, top, conditions: [.kind(["image"])])
+            #expect(items == ["IMG_0001.CR2", "IMG_0002.CR2", "IMG_0002.JPG", "IMG_0003.jpg", "day2/DSC_0100.NEF"])
+            #expect(
+                sidecars == [
+                    "IMG_0001.xmp", "IMG_0002.CR2.xmp", "IMG_0003.AAE", "day2/DSC_0100.xmp", "day2/DSC_0100.pp3",
+                ])
+            let movies = try run(runtime, top, conditions: [.kind(["movie"])])
+            #expect(movies.items == ["day2/clip.MP4"] && movies.sidecars == ["day2/clip.SRT"])
+        }
+    }
+
+    // A name search: a sidecar that matched is a result, not one of the sidecars found; one whose picture matched
+    // and that didn't is.
+    @Test func aSidecarThatMatchedIsAResult() throws {
+        let runtime = WalkSearchRuntime()
+        defer { runtime.close() }
+        try withTemporaryDirectory { folder in
+            let top = folder.path
+            try makeShoot(top)
+            let named = try run(runtime, top, query: "IMG_0002")
+            #expect(named.items == ["IMG_0002.CR2", "IMG_0002.CR2.xmp", "IMG_0002.JPG"])
+            #expect(named.sidecars.isEmpty)
+            let one = try run(runtime, top, query: "IMG_0001.CR2")
+            #expect(one.items == ["IMG_0001.CR2"] && one.sidecars == ["IMG_0001.xmp"])
+            // A search for the sidecars themselves: they are the results, their pictures not found.
+            let xmp = try run(runtime, top, conditions: [.fileExtension(["xmp"])])
+            #expect(xmp.items == ["IMG_0001.xmp", "IMG_0002.CR2.xmp", "orphan.xmp", "day2/DSC_0100.xmp"])
+            #expect(xmp.sidecars.isEmpty)
+        }
+    }
+
+    // A folder of many files, its sidecars listed before and after their pictures as the disk has them: every one is
+    // found, once, whatever order the folder lists them in, by the walk's threads together.
+    @Test func everySidecarIsFoundOnceInWhateverOrder() throws {
+        let runtime = WalkSearchRuntime()
+        defer { runtime.close() }
+        try withTemporaryDirectory { folder in
+            let top = folder.path
+            for sub in 0..<6 {
+                try makeSearchFolder(top + "/s\(sub)")
+                for index in 0..<120 {
+                    let base = "\(top)/s\(sub)/P\(index)"
+                    // Sidecars made first in half the folders, last in the rest.
+                    if sub.isMultiple(of: 2) { try makeSearchFile(base + ".xmp") }
+                    try makeSearchFile(base + ".ARW")
+                    if !sub.isMultiple(of: 2) { try makeSearchFile(base + ".xmp") }
+                }
+            }
+            let (items, sidecars) = try run(runtime, top, conditions: [.fileExtension(["arw"])])
+            #expect(items.count == 720 && sidecars.count == 720)
+            #expect(sidecars == Set(items.map { $0.replacingOccurrences(of: ".ARW", with: ".xmp") }))
+        }
+    }
+
+    // A JPEG found alone brings the sidecar it shares with its RAW, and the RAW: the results then know the sidecar
+    // isn't the JPEG's alone. A sidecar of the JPEG's own brings nothing more.
+    @Test func aSharedSidecarBringsThePictureItIsSharedWith() throws {
+        let runtime = WalkSearchRuntime()
+        defer { runtime.close() }
+        try withTemporaryDirectory { folder in
+            let top = folder.path
+            for name in [
+                "IMG_0005.ARW", "IMG_0005.JPG", "IMG_0005.xmp", "IMG_0006.ARW", "IMG_0006.JPG", "IMG_0006.JPG.xmp",
+            ] {
+                try makeSearchFile(top + "/" + name, "x")
+            }
+            let (items, companions) = try run(runtime, top, conditions: [.fileExtension(["jpg"])])
+            #expect(items == ["IMG_0005.JPG", "IMG_0006.JPG"])
+            #expect(companions == ["IMG_0005.xmp", "IMG_0005.ARW", "IMG_0006.JPG.xmp"])
+        }
+    }
+
+    // The extensions the walk notes, from a name's bytes: a picture's or a movie's, in any case, and no other.
+    @Test func aPicturesExtensionIsKnownFromItsBytes() {
+        func has(_ path: String, _ nameOffset: Int) -> Bool {
+            Array(path.utf8).withUnsafeBufferPointer {
+                WalkSearchRuntime.Walk.hasPictureExtension($0, nameOffset: nameOffset)
+            }
+        }
+        #expect(has("/a/IMG.ARW", 3) && has("/a/IMG.jpeg", 3) && has("/a/c.MP4", 3) && has("/a/x.heic", 3))
+        #expect(!has("/a/IMG.xmp", 3) && !has("/a/notes.txt", 3) && !has("/a/jpg", 3) && !has("/a/.jpg", 3))
+        #expect(!has("/a/x.verylongextension", 3))
+    }
+
+    // The extensions the walk notes, from a name's bytes: a sidecar's, in any case, and nothing else.
+    @Test func aSidecarsExtensionIsKnownFromItsBytes() {
+        func has(_ path: String, _ nameOffset: Int) -> Bool {
+            Array(path.utf8).withUnsafeBufferPointer {
+                WalkSearchRuntime.Walk.hasSidecarExtension($0, nameOffset: nameOffset)
+            }
+        }
+        #expect(has("/a/IMG.xmp", 3) && has("/a/IMG.XMP", 3) && has("/a/x.Pp3", 3) && has("/a/c.srt", 3))
+        #expect(!has("/a/IMG.jpg", 3) && !has("/a/xmp", 3) && !has("/a/.xmp", 3) && !has("/a/IMG.xmpp", 3))
+        #expect(!has("/a.xmp/IMG", 8))
+    }
+}

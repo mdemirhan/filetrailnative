@@ -13,6 +13,9 @@ struct ContentSearchDisplay {
     var run = 0
     /// What the search found, narrowed to the committed text and in the chosen order.
     var results: [SearchResultItem]
+    /// What was found beside the results (`SearchUpdate.companions`): their pictures' sidecars, and the pictures those
+    /// are shared with, to fold, carry and copy sidecars by.
+    var companions: [SearchResultItem] = []
     var sortBy: SearchResultsSortByPreference
     var sortDirection: SortDirectionPreference
     /// What the search matched in names, to mark.

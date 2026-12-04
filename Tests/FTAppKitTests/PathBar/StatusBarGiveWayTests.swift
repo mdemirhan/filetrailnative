@@ -14,7 +14,6 @@ struct StatusBarGiveWayTests {
         bar.showsSizeSlider = true
         bar.previewLook = PreviewLooks.defaults.grid
         bar.sidecarMode = .fold
-        bar.sidecarsOffered = true
         bar.statusLine = .init(
             text: "3 of 120 selected", size: .size(sizeBytes: 2_400_000, canRefresh: true), available: available)
         bar.layoutSubtreeIfNeeded()
@@ -224,15 +223,14 @@ struct StatusBarGiveWayTests {
         try options.choose("Details")
         try options.choose("Show as Files")
         #expect(looks.map(\.caption) == [.details] && modes == [.files])
-        // Over search results, Sidecar Files is still listed, dimmed, the pane's choice checked, and does nothing.
+        // Search results have a choice of their own, which the bar offers as a folder's.
         bar.sidecarMode = .files
-        bar.sidecarsOffered = false
         #expect(options.headings == ["Captions", "Background", "Sidecar Files"])
         #expect(options.checkedTitles.last == "Show as Files")
         let fold = try #require(options.button.menu?.items.first { $0.title == "Fold into Pictures" })
-        #expect(!fold.isEnabled)
+        #expect(fold.isEnabled)
         options.choose(.sidecarsFolded)
-        #expect(modes == [.files] && !bar.previewOptions.isHidden)
+        #expect(modes == [.files, .fold] && !bar.previewOptions.isHidden)
     }
 }
 

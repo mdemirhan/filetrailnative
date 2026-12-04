@@ -93,6 +93,11 @@ final class SearchSession {
 
     private(set) var jobID: String?
     private(set) var cursor = 0
+    /// Where the next look takes what was found beside the results from.
+    private(set) var companionCursor = 0
+    /// What was found beside the results (`SearchUpdate.companions`): kept with them, so the sidecars fold into their
+    /// pictures, also when Show Last Search Results brings them back.
+    private(set) var resultCompanions: [SearchResultItem] = []
     /// Results kept from the previous search because they also match the new one; the new search finds them again,
     /// and they are not listed twice.
     private var keptResultPaths: Set<String> = []
@@ -365,6 +370,7 @@ final class SearchSession {
         rootPath = ""
         conditions = []
         results = []
+        resultCompanions = []
         resultsGeneration += 1
         keptResultPaths = []
         refinedCache = nil
@@ -393,6 +399,13 @@ final class SearchSession {
     func applyWrite(_ write: SearchAfterWrite) {
         guard hasCachedSearch else { return }
         var change: Change = []
+        // What a write carried with the results went or was renamed with them.
+        if let patched = SearchResults.afterWrite(
+            resultCompanions, rootPath: rootPath, removed: write.removed, renamed: write.renamed)
+        {
+            resultCompanions = patched
+            change.insert(.results)
+        }
         if let patched = SearchResults.afterWrite(
             results, rootPath: rootPath, removed: write.removed, renamed: write.renamed)
         {
@@ -723,6 +736,9 @@ final class SearchSession {
         refinedCache = nil
         keptResultPaths = Set(kept.map(\.path))
         results = kept
+        // The sidecars of the results kept stay, as their pictures do; the new search finds them again, and those
+        // of the rest only fold into pictures that are found again.
+        if kept.isEmpty { resultCompanions = [] }
         resultsGeneration += 1
         runNumber += 1
         committedQuery = trimmed
@@ -756,6 +772,7 @@ final class SearchSession {
             let started = try engine.start(request)
             jobID = started
             cursor = 0
+            companionCursor = 0
             poll(jobID: started, counter: counter)
         } catch {
             jobID = nil
@@ -784,7 +801,7 @@ final class SearchSession {
         guard counter == sessionCounter, self.jobID == jobID else { return }
         let update: SearchUpdate
         do {
-            update = try engine.update(jobID: jobID, cursor: cursor)
+            update = try engine.update(jobID: jobID, cursor: cursor, companionCursor: companionCursor)
         } catch {
             self.jobID = nil
             clearPolling()
@@ -809,12 +826,25 @@ final class SearchSession {
         // as much as there are of them, every poll of a long search.
         var change: Change =
             update.status != status || update.error != error || update.truncated != truncated ? .status : []
+        // Each once, though the search before may have found it too.
+        let newCompanions =
+            resultCompanions.isEmpty
+            ? update.companions
+            : {
+                let known = Set(resultCompanions.map(\.path))
+                return update.companions.filter { !known.contains($0.path) }
+            }()
+        if !newCompanions.isEmpty {
+            resultCompanions += newCompanions
+            change.insert(.results)
+        }
         if !newItems.isEmpty {
             results = SearchResults.append(results, newItems)
             resultsChanged()
             change.insert(.results)
         }
         cursor = update.nextCursor
+        companionCursor = update.nextCompanionCursor
         // The search stopped at its limit while the text in the field is narrower than what it looked for: it may
         // have missed matches, so that text is looked for itself. Other text typed since waits for its rest and is
         // searched then.

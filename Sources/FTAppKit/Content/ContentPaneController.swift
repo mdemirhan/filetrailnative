@@ -187,6 +187,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// results show, which have no sidecars folded.
     private(set) var listedWhole: [DirectoryEntry] = []
     private(set) var sidecars = ListingSidecars.none
+    /// Whether the disk last searched tells case apart (`resultsCaseSensitive`).
+    private var resultsCase: (root: String, sensitive: Bool)?
     /// The read of the folder's shared sidecars under way (`narrowSharedSidecars`), and which folder read it is for.
     private var sidecarsNarrowing: Task<Void, Never>?
     private var sidecarsGeneration = 0
@@ -300,6 +302,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private struct KeptFolder {
         var filterMode: NameMatchMode
         var listed: [DirectoryEntry]
+        /// The folder's listing whole and its sidecars, while the results have their own.
+        var listedWhole: [DirectoryEntry]
+        var sidecars: ListingSidecars
         var loadState: ContentLoadState
         var hiddenItemCount: Int
         var details: PathReadCache<EntryMetadata>
@@ -571,20 +576,23 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             // What the folder holds changed, and with it maybe the room on its disk.
             AvailableSpace.shared.folderReadAgain(path)
         }
-        listedWhole = whole
-        sidecars = found
-        narrowSharedSidecars()
-        // The items shown: without the sidecars while the pane folds them into their pictures.
-        let newEntries = foldedListing
-        // The folder read again under search results (hidden files, a change on disk) waits for them to close.
+        // The folder read again under search results (hidden files, a change on disk) waits for them to close; the
+        // results keep their own listing and sidecars meanwhile.
         if searchDisplay != nil, var kept = keptFolder, sameFolder {
-            kept.listed = newEntries
+            kept.listed = whole
+            kept.listedWhole = whole
+            kept.sidecars = found
             kept.loadState = .loaded
             // What changed meanwhile is read again once the results close (nil: everything).
             kept.details.markChanged(changedPaths)
             keptFolder = kept
             return
         }
+        listedWhole = whole
+        sidecars = found
+        narrowSharedSidecars()
+        // The items shown: without the sidecars while the pane folds them into their pictures.
+        let newEntries = foldedListing
         endLoading()
         if !sameFolder {
             listFilter.clear()
@@ -698,8 +706,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let sameFolder = DiskPath(path) == DiskPath(folderPath)
         if searchDisplay != nil, var kept = keptFolder, sameFolder {
             kept.listed = []
-            listedWhole = []
-            sidecars = .none
+            kept.listedWhole = []
+            kept.sidecars = .none
             kept.loadState = .failed(error)
             keptFolder = kept
             return
@@ -1878,8 +1886,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if entering {
             endLoading()
             keptFolder = KeptFolder(
-                filterMode: viewFilterMode, listed: listed, loadState: settled,
-                hiddenItemCount: hiddenItemCount, details: details,
+                filterMode: viewFilterMode, listed: listed, listedWhole: listedWhole, sidecars: sidecars,
+                loadState: settled, hiddenItemCount: hiddenItemCount, details: details,
                 scroll: pane?.scrollPosition ?? (0, 0))
         }
         // What was read for the results' order and groups stays while the same folder is searched: another query,
@@ -1903,7 +1911,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         settle(.loaded)
         let previousKeys = entryKeys
         let groupsBefore = groups
-        listed = display.results.map(SearchResults.entry)
+        // The results whole and their sidecars, paired by folder as a folder's listing is, with those of their
+        // pictures the walk found; without the sidecars while the results' own choice folds them.
+        let sidecarsBefore = sidecars
+        listedWhole = display.results.map(SearchResults.entry)
+        sidecars = ListingSidecars.ofResults(
+            listedWhole, companions: display.companions.map(SearchResults.entry),
+            caseSensitive: resultsCaseSensitive(display))
+        if sidecars.byPicture.count != sidecarsBefore.byPicture.count || newList { narrowSharedSidecars() }
+        listed = foldedListing
         rowsCache = nil
         reorder()
         readSearchValues()
@@ -1917,6 +1933,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         pane?.syncSelection()
         refreshState()
         updateStatus()
+    }
+
+    /// Whether the disk searched tells names apart by case, for pairing the results' sidecars: asked of it once for
+    /// each place searched.
+    private func resultsCaseSensitive(_ display: ContentSearchDisplay) -> Bool {
+        if let known = resultsCase, known.root == display.rootPath { return known.sensitive }
+        let sensitive = pathconf(display.rootPath, _PC_CASE_SENSITIVE) == 1
+        resultsCase = (display.rootPath, sensitive)
+        return sensitive
     }
 
     /// The results are put away: the folder comes back as it was, scrolled where it was.
@@ -1934,6 +1959,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         // The folder's view comes back in its own mode, whatever the results' was.
         if let kept { viewFilterMode = kept.filterMode }
+        sidecarsNarrowing?.cancel()
+        listedWhole = kept?.listedWhole ?? []
+        sidecars = kept?.sidecars ?? .none
         // As the pane shows sidecars now, which may have been chosen while the results showed.
         listed = kept == nil ? [] : foldedListing
         settle(kept?.loadState ?? .idle)
@@ -2216,7 +2244,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let slider = bar.sizeSlider
         bar.previewLook = mode.isPreviews ? previewLook : nil
         bar.sidecarMode = columnState.previewSidecars[shownLayout]
-        bar.sidecarsOffered = searchDisplay == nil
         switch mode {
         case .icons:
             let range = AppPreferenceLimits.iconSizeRange
@@ -2596,7 +2623,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                     selectedCount: selection.paths.count,
                     selectionSize: selection.isEmpty
                         ? nil : StatusSummary.selectionSlot(selectionSize(), offersCalculate: false),
-                    itemsRead: searchDisplay.itemsRead))
+                    itemsRead: searchDisplay.itemsRead, withSidecars: sidecarPicturesShown))
         } else {
             let text = StatusSummary.content(
                 itemCount: listed.count,
@@ -2637,10 +2664,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             AvailableSpace.shared.unwatch(self)
         }
         shell.pathBarRow.statusLine = line
-        // The status bar's options offer the choice of how sidecars show, sidecars or not, but over search results, as
-        // the toolbar's view menu does.
+        // The status bar's options offer the choice of how sidecars show, sidecars or not, for a folder and for search
+        // results, each its own, as the toolbar's view menu does.
         shell.pathBarRow.sidecarMode = columnState.previewSidecars[shownLayout]
-        shell.pathBarRow.sidecarsOffered = searchDisplay == nil
         shell.pathBarRow.needsLayout = true
         onDetailsChanged?()
     }
@@ -2700,10 +2726,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 // MARK: Sidecars
 
 extension ContentPaneController {
-    /// Whether the pane folds sidecars into their pictures now: View ▸ Sidecar Files says so, the pane shows the
-    /// Previews view, and of a folder. The other views are about files, and show every sidecar as one, whatever the
-    /// pane's choice, which is kept for Previews.
-    var foldsSidecars: Bool { foldsInView && searchDisplay == nil }
+    /// Whether the pane folds sidecars into their pictures now: View ▸ Sidecar Files says so, for a folder or for search
+    /// results, each with its own choice, and the pane shows the Previews view. The other views are about files, and
+    /// show every sidecar as one, whatever the pane's choice, which is kept for Previews.
+    var foldsSidecars: Bool { foldsInView }
 
     /// The view on screen is a preview view, the only ones that fold, and its own choice is to fold.
     private var foldsInView: Bool { mode.previewsLayout.map { columnState.previewSidecars[$0] == .fold } ?? false }
@@ -2715,7 +2741,7 @@ extension ContentPaneController {
 
     /// A folder's listing, read, with sidecars in it: what shows can be taken again from it with or without them.
     private var canRefold: Bool {
-        searchDisplay == nil && !folderPath.isEmpty && !sidecars.isEmpty && loadState == .loaded
+        !sidecars.isEmpty && (searchDisplay != nil || (!folderPath.isEmpty && loadState == .loaded))
     }
 
     /// The mark on a picture whose sidecars are folded into it: the first one's extension in capitals ("XMP"); nil for
@@ -2729,8 +2755,7 @@ extension ContentPaneController {
     }
 
     func sidecarFiles(for key: DiskPath) -> [DirectoryEntry] {
-        guard searchDisplay == nil else { return [] }
-        return sidecars.byPicture[key] ?? []
+        sidecars.byPicture[key] ?? []
     }
 
     func sidecarMark(for key: DiskPath) -> String? {
@@ -2738,8 +2763,8 @@ extension ContentPaneController {
         return SidecarNames.mark(first.name)
     }
 
-    /// The sidecars a write on `paths` carries with them while the pane folds them (`ListingSidecars.carried`); none
-    /// while it shows them as files, or search results show.
+    /// The sidecars a write on `paths` carries with them while the pane folds them (`ListingSidecars.carried`), in a
+    /// folder or search results; none while it shows them as files.
     func sidecarsCarried(with paths: [String], onlyWhenAllGo: Bool) -> [DirectoryEntry] {
         guard foldsSidecars else { return [] }
         return sidecars.carried(with: paths, onlyWhenAllGo: onlyWhenAllGo)
@@ -2797,9 +2822,14 @@ extension ContentPaneController {
 
     private func refold() {
         guard canRefold else { return }
-        show(
-            folder: folderPath, entries: listedWhole, sidecars: sidecars, selecting: nil, keepingScroll: true,
-            changedPaths: [])
+        if let display = searchDisplay {
+            // The results shown again with or without their sidecars, the selection kept where it is still shown.
+            showSearch(display)
+        } else {
+            show(
+                folder: folderPath, entries: listedWhole, sidecars: sidecars, selecting: nil, keepingScroll: true,
+                changedPaths: [])
+        }
         // The pictures that stayed put gain or lose their mark.
         pane?.refresh(paths: Set(sidecars.byPicture.keys))
     }

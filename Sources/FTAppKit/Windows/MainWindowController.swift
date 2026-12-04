@@ -1605,7 +1605,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
                 pane.changeShownFolderView { $0.size?.previewSidecars[layout] = mode }
             } else {
-                pane.changeOwnSettings { $0.previewSidecars[layout] = mode }
+                // Search results have a choice of their own, apart from the folders'.
+                let results = pane.showsSearchResults
+                pane.changeOwnSettings {
+                    if results { $0.searchPreviewSidecars[layout] = mode } else { $0.previewSidecars[layout] = mode }
+                }
             }
             if let self {
                 self.group?.tabChanged(self)
@@ -2287,10 +2291,8 @@ extension MainWindowController: ExplorerWindowHandle {
             PreviewLook.apply(command, to: &look)
             content.previewLookChanged(look)
         case .sidecarsAsFiles, .sidecarsFolded:
-            // A folder's own: search results show sidecars as files.
-            guard !activePane.showsSearchResults,
-                let mode = SidecarMode.allCases.first(where: { $0.command == command })
-            else { return }
+            // The folder's own, or the search results' while they show.
+            guard let mode = SidecarMode.allCases.first(where: { $0.command == command }) else { return }
             content.sidecarModeChanged(mode)
         case .increaseSize, .decreaseSize, .resetSize, .zoomToFit:
             // A file the pane shows zooms; the folder's view isn't on screen.

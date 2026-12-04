@@ -46,15 +46,17 @@ public enum StatusSummary {
 
     /// One line of search status: the result count, and the selection with its size when known. While a search with
     /// conditions that read items runs, how many it has looked at. That folders couldn't be read isn't said, as Finder
-    /// doesn't say it.
+    /// doesn't say it. `withSidecars`: how many results are pictures with their sidecars folded into them, said after
+    /// the count while nothing is selected, as in a folder.
     public static func search(
         isSearching: Bool, shown: Int, totalCount: Int, selectedCount: Int, selectionSize: StatusSizeSlot? = nil,
-        itemsRead: Int = 0
+        itemsRead: Int = 0, withSidecars: Int = 0
     ) -> String {
         let noun = totalCount == 1 ? "result" : "results"
         let total = FormatLocale.count(totalCount)
         let count = shown == totalCount ? "\(total) \(noun)" : "\(FormatLocale.count(shown)) of \(total) \(noun)"
         var parts = [isSearching ? "Searching… \(count)" : count]
+        if selectedCount == 0, withSidecars > 0 { parts.append(SidecarNames.statusCount(withSidecars)) }
         if isSearching && itemsRead > 0 {
             parts.append("\(FormatLocale.count(itemsRead)) \(itemsRead == 1 ? "item" : "items") checked")
         }

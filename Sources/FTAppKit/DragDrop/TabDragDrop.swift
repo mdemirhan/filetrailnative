@@ -649,11 +649,13 @@ final class TabDragDrop {
         return mine.count == dropped.count && zip(mine, dropped).allSatisfy { DiskPath($0) == DiskPath($1) }
     }
 
-    /// The sidecars the pane a drag came from folds into the pictures among `paths`: none from search results, where
-    /// sidecars are files, nor from a pane that shows them as files or shows another folder.
+    /// The sidecars the pane a drag came from folds into the pictures among `paths`: from search results as their own
+    /// choice folds them, whatever folders they are in; from a folder those of its own items; none from a pane that
+    /// shows them as files or shows another folder.
     static func sidecars(of paths: [String], foldedIn pane: BrowserPane) -> [String] {
         let content = pane.content
-        guard !pane.showsSearchResults, content.foldsSidecars else { return [] }
+        guard content.foldsSidecars else { return [] }
+        if pane.showsSearchResults { return content.sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path) }
         let shown = paths.filter { NameKeys.pathsMatchIgnoringEncoding(NodePath.dirname($0), content.folderPath) }
         guard !shown.isEmpty else { return [] }
         return content.sidecarsCarried(with: shown, onlyWhenAllGo: false).map(\.path)

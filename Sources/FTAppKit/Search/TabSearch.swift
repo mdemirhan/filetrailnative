@@ -204,7 +204,8 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         content.showSearch(
             ContentSearchDisplay(
                 rootPath: rootPath, viewKey: "search:\(rootPath):\(session.committedQuery)", run: session.runNumber,
-                results: session.shownResults, sortBy: session.sortBy, sortDirection: session.sortDirection,
+                results: session.shownResults, companions: session.resultCompanions, sortBy: session.sortBy,
+                sortDirection: session.sortDirection,
                 highlight: session.highlightPattern, isRunning: session.isRunning, error: session.error,
                 errorIsQuiet: session.errorIsQuiet, itemsRead: session.itemsRead, startupDiskName: disk))
         // Results opened start in the mode new views start with; results brought back are given theirs after.
@@ -237,6 +238,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         state.compactListWidth = preferences.searchCompactListWidth
         state.previewSizes = preferences.searchPreviewSizes
         state.previewLooks = preferences.searchPreviewLooks
+        state.previewSidecars = preferences.searchPreviewSidecars
         return state
     }
 

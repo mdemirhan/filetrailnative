@@ -159,6 +159,7 @@ public enum PreferencesSanitizer {
             sizes.pictureTools = PictureToolsShown.sanitize(tools, defaults: sizes.pictureTools)
         }
         sizes.previewSidecars = previewSidecars(record, sizes.previewSidecars)
+        sizes.searchPreviewSidecars = previewSidecars(record, sizes.searchPreviewSidecars, key: "searchPreviewSidecars")
         return sizes
     }
 
@@ -182,6 +183,7 @@ public enum PreferencesSanitizer {
         keeps.compactListWidth = compactListWidth(record, "compactListWidth", keeps.compactListWidth)
         keeps.previewSizes = previewSizes(record, "previewSizes", counts: "previewCounts", keeps.previewSizes)
         keeps.previewLooks = previewLooks(record, "previewLooks", earlier: "previewLook", keeps.previewLooks)
+        keeps.previewSidecars = previewSidecars(record, keeps.previewSidecars)
         return keeps
     }
 
@@ -345,11 +347,14 @@ public enum PreferencesSanitizer {
 
     /// How each preview view shows sidecars (`previewSidecars`: `grid`, `rows`), or the one Previews view's choice of
     /// an earlier file (`sidecars`), which becomes both views'.
-    static func previewSidecars(_ record: [String: JSONNode], _ fallback: PreviewSidecars) -> PreviewSidecars {
-        if let each = record["previewSidecars"]?.object {
+    /// Search results' (`searchPreviewSidecars`) have no earlier form.
+    static func previewSidecars(
+        _ record: [String: JSONNode], _ fallback: PreviewSidecars, key: String = "previewSidecars"
+    ) -> PreviewSidecars {
+        if let each = record[key]?.object {
             return PreviewSidecars(grid: choice(each, "grid", fallback.grid), rows: choice(each, "rows", fallback.rows))
         }
-        guard record["sidecars"] != nil else { return fallback }
+        guard key == "previewSidecars", record["sidecars"] != nil else { return fallback }
         return PreviewSidecars(both: choice(record, "sidecars", fallback.grid))
     }
 
@@ -404,6 +409,8 @@ public enum PreferencesSanitizer {
                 defaults.searchPreviewLooks.withBackground(
                     choice(record, "pictureBackground", PictureBackground.window))),
             previewSidecars: previewSidecars(record, defaults.previewSidecars),
+            searchPreviewSidecars: previewSidecars(
+                record, defaults.searchPreviewSidecars, key: "searchPreviewSidecars"),
             notificationsEnabled: bool(record, "notificationsEnabled", defaults.notificationsEnabled),
             markClipboardItems: bool(record, "markClipboardItems", defaults.markClipboardItems),
             iconPreviewKindsOff: choices(record["iconPreviewKindsOff"], defaults.iconPreviewKindsOff),

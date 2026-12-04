@@ -77,6 +77,42 @@ struct ListingSidecars: Sendable {
         }.value
     }
 
+    /// Search results' sidecars: each folder's results, with what the walk found beside them (`companions`: their
+    /// pictures' sidecars the search didn't match itself, and the pictures those are shared with), paired as the
+    /// folder's listing pairs them, all put together. A result that is a sidecar folds into its picture where the
+    /// picture is a result too, and stays an item where it isn't; companions are never items, and only the results
+    /// have sidecars of their own (`byPicture`), while a shared sidecar knows every picture it belongs to, so a
+    /// picture moved alone takes a copy and one trashed leaves it. Only the folders that hold a sidecar are paired.
+    static func ofResults(
+        _ results: [DirectoryEntry], companions: [DirectoryEntry], caseSensitive: Bool
+    ) -> ListingSidecars {
+        var folders = Set<String>()
+        for entry in results where SidecarIndex.extensions.contains(entry.fileExtension) {
+            folders.insert(NodePath.dirname(entry.path))
+        }
+        for entry in companions where SidecarIndex.extensions.contains(entry.fileExtension) {
+            folders.insert(NodePath.dirname(entry.path))
+        }
+        guard !folders.isEmpty else { return .none }
+        var byFolder: [String: [DirectoryEntry]] = [:]
+        for entry in results + companions {
+            let folder = NodePath.dirname(entry.path)
+            if folders.contains(folder) { byFolder[folder, default: []].append(entry) }
+        }
+        let shown = Set(results.lazy.map { DiskPath($0.path) })
+        var byPicture: [DiskPath: [DirectoryEntry]] = [:]
+        var picturesOf: [DiskPath: [DiskPath]] = [:]
+        for entries in byFolder.values {
+            let paired = ListingSidecars(entries, caseSensitive: caseSensitive)
+            for (picture, sidecars) in paired.byPicture where shown.contains(picture) { byPicture[picture] = sidecars }
+            picturesOf.merge(paired.picturesOf) { first, _ in first }
+        }
+        guard !byPicture.isEmpty else { return .none }
+        let folded = results.filter { picturesOf[DiskPath($0.path)] == nil }
+        return ListingSidecars(
+            folded: folded, byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive)
+    }
+
     /// The XMP sidecars several pictures share by name (a RAW's and its JPEG's `IMG_0138.xmp`): one may say which of
     /// them it is for (`photoshop:SidecarForExtension`), which its names alone can't tell.
     var shared: [DiskPath] {

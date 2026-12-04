@@ -73,7 +73,7 @@ extension ExplorerWindowlessTests {
             #expect(Set(names(tab)).isSuperset(of: Self.sidecars))
             #expect(checked(tab, .sidecarsAsFiles) == true && checked(tab, .sidecarsFolded) == false)
             let bar = tab.content.contentShell.pathBarRow
-            #expect(bar.sidecarsOffered && bar.previewOptions.headings.last == "Sidecar Files")
+            #expect(bar.previewOptions.headings.last == "Sidecar Files")
             #expect(bar.previewOptions.checkedTitles.last == "Show as Files")
             #expect(bar.statusLine.text == "10 items")
             #expect(
@@ -144,7 +144,7 @@ extension ExplorerWindowlessTests {
             }
             await show(tab, .viewAsPreviewGrid, .previewGrid)
             #expect(names(tab) == Self.folded)
-            #expect(bar.sidecarMode == .fold && bar.sidecarsOffered && !bar.previewOptions.isHidden)
+            #expect(bar.sidecarMode == .fold && !bar.previewOptions.isHidden)
             #expect(bar.statusLine.text == "7 items · 4 with sidecars")
             #expect(sameListing(tab.content.listedWhole, read))
             // Back to files from the status bar's menu: they come back.
@@ -313,12 +313,98 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
-        // Search results show sidecars as files: the choice waits.
-        @Test func theChoiceWaitsOverSearchResults() {
-            let context = CommandAvailabilityContext(isSearchMode: true)
+        // Search results have a choice of their own: it can be made over them, in a preview view.
+        @Test func theChoiceIsMadeOverSearchResultsToo() {
+            var context = CommandAvailabilityContext(isSearchMode: true)
+            #expect(CommandAvailability.canRun(.sidecarsFolded, context))
+            #expect(CommandAvailability.canRun(.sidecarsAsFiles, context))
+            context.previewsShown = false
             #expect(!CommandAvailability.canRun(.sidecarsFolded, context))
-            #expect(!CommandAvailability.canRun(.sidecarsAsFiles, context))
-            #expect(CommandAvailability.canRun(.sidecarsFolded, CommandAvailabilityContext()))
+        }
+
+        /// Searches the folder for `text` from the field, with the app's own walk, and waits for it to end.
+        private func search(_ text: String, in tab: MainWindowController) async throws {
+            let field = try #require(tab.searchField)
+            field.stringValue = text
+            tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+            #expect(await waitUntil(timeout: .seconds(30)) { tab.content.searchDisplay?.isRunning == false })
+        }
+
+        // Search results have a choice of their own, Show as Files at first whatever the folder's: folded, each picture
+        // found takes its sidecars, those the search matched and those the walk found beside it; the folder keeps its
+        // own choice, and the pane keeps the results' with its settings. A Move to Trash from folded results takes a
+        // picture's sidecar along.
+        @Test func searchResultsFoldWithAChoiceOfTheirOwn() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            try await search("JPG", in: tab)
+            if tab.content.mode != .previewGrid { await show(tab, .viewAsPreviewGrid, .previewGrid) }
+            let asFiles = ["IMG_0001.JPG", "IMG_0002.JPG", "IMG_0002.JPG.xmp", "IMG_0003.JPG", "IMG_0004.JPG"]
+            #expect(await waitUntil { names(tab) == asFiles }, "\(names(tab))")
+            #expect(checked(tab, .sidecarsAsFiles) == true && tab.canPerform(.sidecarsFolded))
+            #expect(tab.content.sidecarMark(for: DiskPath(path(window, "IMG_0001.JPG"))) == nil)
+
+            tab.perform(.sidecarsFolded)
+            let folded = ["IMG_0001.JPG", "IMG_0002.JPG", "IMG_0003.JPG", "IMG_0004.JPG"]
+            #expect(await waitUntil { names(tab) == folded }, "\(names(tab))")
+            #expect(checked(tab, .sidecarsFolded) == true)
+            func sidecars(_ name: String) -> [String] {
+                tab.content.sidecarFiles(for: DiskPath(path(window, name))).map(\.name)
+            }
+            // Matched by the search, or found by the walk beside its picture; the one a RAW not found shares too.
+            #expect(sidecars("IMG_0002.JPG") == ["IMG_0002.JPG.xmp"])
+            #expect(sidecars("IMG_0001.JPG") == ["IMG_0001.xmp"])
+            #expect(sidecars("IMG_0003.JPG") == ["IMG_0003.xmp"])
+            #expect(tab.content.sidecarMark(for: DiskPath(path(window, "IMG_0001.JPG"))) == "XMP")
+            tab.content.select(paths: [])
+            #expect(tab.content.contentShell.pathBarRow.statusLine.text == "4 results · 3 with sidecars")
+            #expect(tab.activePane.viewSizes?.searchPreviewSidecars.grid == .fold)
+            #expect(tab.activePane.viewSizes?.previewSidecars.grid == .fold)
+
+            // Trashed from the results, the picture takes its sidecar.
+            tab.content.select(paths: [path(window, "IMG_0001.JPG")])
+            tab.perform(.trashSelection)
+            #expect(
+                await waitUntil(timeout: .seconds(30)) {
+                    !FileManager.default.fileExists(atPath: path(window, "IMG_0001.JPG"))
+                        && !FileManager.default.fileExists(atPath: path(window, "IMG_0001.xmp")) && !tab.isWriteLocked
+                })
+            #expect(FileManager.default.fileExists(atPath: path(window, "IMG_0002.JPG.xmp")))
+            // The sidecar the JPEG shares with its RAW, which the search didn't find, stays with the RAW.
+            tab.content.select(paths: [path(window, "IMG_0003.JPG")])
+            tab.perform(.trashSelection)
+            #expect(
+                await waitUntil(timeout: .seconds(30)) {
+                    !FileManager.default.fileExists(atPath: path(window, "IMG_0003.JPG")) && !tab.isWriteLocked
+                })
+            #expect(FileManager.default.fileExists(atPath: path(window, "IMG_0003.xmp")))
+
+            // The folder comes back folded as it was; shown as files there, the results stay folded.
+            tab.search.session.clearCommittedSearch()
+            #expect(await waitUntil { tab.content.searchDisplay == nil })
+            tab.perform(.sidecarsAsFiles)
+            #expect(await waitUntil { tab.content.entries.contains { $0.name == "IMG_0002.JPG.xmp" } })
+            #expect(tab.activePane.viewSizes?.previewSidecars.grid == .files)
+            #expect(tab.activePane.viewSizes?.searchPreviewSidecars.grid == .fold)
+            await window.close()
+        }
+
+        // Shown as files, the results carry no sidecar into a write: a picture trashed from them leaves its sidecar.
+        @Test func searchResultsShownAsFilesCarryNoSidecars() async throws {
+            let window = try await open()
+            let tab = window.tab
+            try await search("IMG_0004", in: tab)
+            try await search("IMG_0001.JPG", in: tab)
+            #expect(await waitUntil { names(tab) == ["IMG_0001.JPG"] })
+            tab.content.select(paths: [path(window, "IMG_0001.JPG")])
+            tab.perform(.trashSelection)
+            #expect(
+                await waitUntil(timeout: .seconds(30)) {
+                    !FileManager.default.fileExists(atPath: path(window, "IMG_0001.JPG")) && !tab.isWriteLocked
+                })
+            #expect(FileManager.default.fileExists(atPath: path(window, "IMG_0001.xmp")))
+            await window.close()
         }
 
         // MARK: Writes

@@ -81,6 +81,7 @@
           "searchPreviewSizes": {"grid": 160, "rows": 192},
           "searchPreviewLooks": {"grid": {"caption": "name", "captionPlace": "under", "background": "window"}, "rows": {"caption": "none", "captionPlace": "under", "background": "window"}},
           "previewSidecars": {"grid": "files", "rows": "files"},
+          "searchPreviewSidecars": {"grid": "files", "rows": "files"},
           "notificationsEnabled": true,
           "markClipboardItems": true,
           "iconPreviewKindsOff": [],
@@ -194,7 +195,7 @@
             "wrapLines": true,
             "lineNumbers": true,
             "opensForEditing": false,
-            "pictureTools": {"histogram": false, "exposureWarnings": false, "info": false, "filmstrip": true, "navigator": true},
+            "pictureTools": {"histogram": false, "exposureWarnings": false, "focusPeaking": false, "info": false, "filmstrip": true, "navigator": true},
             "rawFiles": "embeddedThenRaw"
           },
           "tabViews": [],
@@ -342,6 +343,7 @@
           "searchPreviewSizes": {"grid": 160, "rows": 192},
           "searchPreviewLooks": {"grid": {"caption": "name", "captionPlace": "under", "background": "window"}, "rows": {"caption": "none", "captionPlace": "under", "background": "window"}},
           "previewSidecars": {"grid": "files", "rows": "files"},
+          "searchPreviewSidecars": {"grid": "files", "rows": "files"},
           "notificationsEnabled": true,
           "markClipboardItems": true,
           "iconPreviewKindsOff": [],
@@ -455,7 +457,7 @@
             "wrapLines": true,
             "lineNumbers": true,
             "opensForEditing": false,
-            "pictureTools": {"histogram": false, "exposureWarnings": false, "info": false, "filmstrip": true, "navigator": true},
+            "pictureTools": {"histogram": false, "exposureWarnings": false, "focusPeaking": false, "info": false, "filmstrip": true, "navigator": true},
             "rawFiles": "embeddedThenRaw"
           },
           "tabViews": [],
