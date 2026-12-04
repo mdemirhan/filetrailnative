@@ -302,7 +302,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
   press `J` to switch between them, or choose *Embedded, then RAW*, *Embedded only*, or *RAW only* in Settings.
   RAWs from cameras macOS does not yet decode still display their embedded JPEG.
 - **Single-key photography tools** (all customizable in Settings → Shortcuts → Viewer):
-  - `Z`: toggle between fit and the zoom last chosen in the pane (100% until another is chosen), at the point under the pointer (or click a point to zoom there and drag to pan); hold `Z`, or hold the mouse on the photo, for a loupe at that zoom that follows the pointer and springs back when let go; with the pointer off the photo, `Z` goes back to where the pane last zoomed; `⌃Z` toggles 100% and fit.
+  - `Z`: toggle between fit and the zoom last chosen in the pane (100% until another is chosen), at the place last zoomed to (the middle at first); click a point to zoom there and drag to pan; hold the mouse on the photo for a loupe at that zoom that follows the pointer and springs back when let go; `⌃Z` toggles 100% and fit.
   - **Navigator**: when zoomed past the pane, a top-left overview shows the full frame with the visible region outlined — drag the box or click anywhere in it to jump (can be hidden from the `⋯` menu).
   - `H`: RGB histogram with shadow and highlight clipping percentages.
   - `E`: exposure warnings highlighting blown highlights in red and blocked shadows in blue.

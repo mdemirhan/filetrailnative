@@ -275,17 +275,14 @@ final class ViewerImageView: NSScrollView {
 
     // MARK: Held
 
-    /// The mouse held on a picture shown fitted (the owner, 2026-12-03, Lightroom's loupe): the zoom last chosen (100% at
-    /// first) at the point pressed,
-    /// following the pointer while held, and fitted again as it was when let go. A click zooms as it always has. Z
-    /// pressed on a picture shown fitted is one too, following the pointer while Z is down (`keyZoomBegan`).
+    /// The mouse held on a picture shown fitted (the owner, 2026-12-03, Lightroom's loupe): the zoom last chosen (100%
+    /// at first) at the point pressed, following the pointer while held, and fitted again as it was when let go. A
+    /// click zooms as it always has; Z, a key, has no hold (the owner, 2026-12-04).
     private struct Loupe {
         /// How the picture was sized before, given back when the mouse is let go.
         var fit: Fit
         /// The picture fitted, in the window: where the pointer is on it, as a share, is the point shown zoomed.
         var fitted: NSRect
-        /// Begun by Z, not by the mouse.
-        var byKey = false
     }
 
     private var loupe: Loupe?
@@ -299,10 +296,10 @@ final class ViewerImageView: NSScrollView {
             setMagnification(zoomTarget, centeredAt: loupePoint(window))
             onChange()
         case .moved(let window):
-            guard loupe?.byKey == false else { return }
+            guard loupe != nil else { return }
             follow(window)
         case .ended:
-            guard let held = loupe, !held.byKey else { return }
+            guard let held = loupe else { return }
             loupe = nil
             fit = held.fit
             refit()
@@ -321,62 +318,11 @@ final class ViewerImageView: NSScrollView {
         reflectScrolledClipView(contentView)
     }
 
-    /// Whether the picture is shown zoomed while the mouse or Z is held on it.
+    /// Whether the picture is shown zoomed while the mouse is held on it.
     var isHeld: Bool { loupe != nil }
-
-    /// Z pressed (the owner, 2026-12-04): on a picture shown fitted, the zoom last chosen at the point under the pointer
-    /// (`window`, in
-    /// the window, on the picture; nil: the middle), the part shown following the pointer over the picture until Z is
-    /// let go (`keyZoomEnded`), as the mouse held does; at any other zoom, Z toggles as a click does, at the pointer.
-    func keyZoomBegan(at window: NSPoint?) {
-        guard image != nil else { return }
-        guard fit != .none, loupe == nil else {
-            zoomToggle(at: window.map { canvas.convert($0, from: nil) })
-            return
-        }
-        loupe = Loupe(fit: fit, fitted: canvas.convert(canvas.bounds, to: nil), byKey: true)
-        // With the pointer off the picture, at the place last zoomed to.
-        zoom(to: zoomTarget, at: window.map(loupePoint))
-        onChange()
-    }
-
-    /// The pointer moved to `window` while Z is down: over the picture as it was fitted, the part shown follows it.
-    func keyZoomMoved(to window: NSPoint) {
-        guard let held = loupe, held.byKey, held.fitted.contains(window) else { return }
-        follow(window)
-    }
-
-    /// Z let go: `springsBack`, held past the key's repeat delay, the picture is sized again as before it was pressed;
-    /// a tap leaves it zoomed where the pointer took it. False when Z began no loupe here.
-    @discardableResult
-    func keyZoomEnded(springsBack: Bool) -> Bool {
-        guard let held = loupe, held.byKey else { return false }
-        loupe = nil
-        if springsBack {
-            fit = held.fit
-            refit()
-        } else {
-            // Tapped: it rests where the pointer took it.
-            onPlaceRested(place.middle)
-        }
-        onChange()
-        return true
-    }
 
     /// A mouse held on the picture lets go: it fits again as before (the window lost the keyboard).
     func letGoOfHold() { canvas.endHold() }
-
-    /// Sizes the picture as `fit` says, or at `place` where it was zoomed: what it showed before a Z held.
-    func restore(fit kept: Fit, place shown: (scale: CGFloat, middle: CGPoint)) {
-        guard image != nil else { return }
-        if kept == .none {
-            show(place: shown)
-        } else {
-            fit = kept
-            refit()
-        }
-        onChange()
-    }
 
     /// The point of the picture shown zoomed for the pointer at `window`: where it is on the picture as it was fitted,
     /// as a share of it, kept within the picture.

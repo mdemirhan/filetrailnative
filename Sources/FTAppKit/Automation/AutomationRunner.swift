@@ -280,8 +280,6 @@
             case .maximize:
                 if !window.isZoomed { window.zoom(nil) }
                 return window.isZoomed ? Outcome(.ok) : Outcome(.failed, "the window didn't zoom")
-            case .viewerPointer, .viewerZoomDown, .viewerZoomUp:
-                return viewerZoomStep(step, window: window)
             case .prefs(let prefs):
                 return AutomationPrefs.apply(
                     prefs, context: .init(controller: currentController, window: window, prefs: prefs))

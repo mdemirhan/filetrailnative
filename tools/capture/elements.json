@@ -504,6 +504,7 @@
     "tab views apply": {"swift": "tabViews.apply"},
     "window views row name": {"swift": "windowViews.name"},
     "window views edit": {"swift": "windowViews.edit"},
-    "viewer close button": {"swift": "textViewer.close"}
+    "viewer close button": {"swift": "textViewer.close"},
+    "viewer picture": {"swift": "textViewer.image"}
   }
 }

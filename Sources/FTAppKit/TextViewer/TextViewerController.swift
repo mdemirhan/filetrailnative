@@ -83,18 +83,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onChromeLookChange: (Bool) -> Void = { _ in }
     /// The look the bars were last given: dark, the theme's, or none yet.
     private var chromeDark: Bool?
-    /// Z pressed over a picture: the picture it zoomed, how it was sized before, and when, so a Z held past the key's
-    /// repeat delay gives that back when let go (the owner, 2026-12-03); a tap toggles as it always has. While Z is
-    /// down, a picture zoomed from fitted follows the pointer (the owner, 2026-12-04).
-    private var zoomPress: ZoomPress?
-
-    private struct ZoomPress {
-        var time: TimeInterval
-        var keyCode: UInt16
-        weak var view: ViewerImageView?
-        var fit: ViewerImageView.Fit
-        var place: (scale: CGFloat, middle: CGPoint)
-    }
     /// In full screen, the bar and the filmstrip hidden until the pointer nears them (`updateFullScreenBars`).
     private(set) var barsHidden = false
     /// Whether a window is in full screen; a test says so of a window it never shows.
@@ -424,8 +412,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         root.onMouseMoved = { [weak self] point in
             guard let self else { return }
             self.updateFullScreenBars(pointer: point)
-            // Z down: the picture it zoomed from fitted follows the pointer.
-            self.zoomPress?.view?.keyZoomMoved(to: self.view.convert(point, to: nil))
             self.pictures.surveyPointerMoved()
         }
         root.onMouseExited = { [weak self] in self?.pictures.surveyPointerMoved() }
@@ -808,7 +794,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         stopWatching = nil
         conflictBar.isHidden = true
         gone = nil
-        // A Z or the mouse held on the picture before lets go first, so the zoom kept for this file is the one from
+        // The mouse held on the picture before lets go first, so the zoom kept for this file is the one from
         // before the hold, not its 100%.
         letGoOfHolds()
         keepMiddleOfPicture()
@@ -1411,17 +1397,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // The picture's tools, for every file: a tool that doesn't apply beeps.
         if let command, Self.pictureCommands.contains(command), hasKeyboard, !keyStaysWithText(event) {
             guard !event.isARepeat else { return true }
-            // Z over a picture: at the pointer, following it while held.
-            if command == .viewerZoom, showsPicture {
-                if let pressed = pressPictureZoom() {
-                    zoomPress = ZoomPress(
-                        time: event.timestamp, keyCode: event.keyCode, view: pressed.view, fit: pressed.fit,
-                        place: pressed.place)
-                } else {
-                    NSSound.beep()
-                }
-                return true
-            }
             if !runPictureCommand(command) { NSSound.beep() }
             return true
         }
@@ -1577,7 +1552,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// A key let go: an arrow held down in a PDF or a picture eases to a stop.
     func arrowKeyUp(_ event: NSEvent) {
-        if let press = zoomPress, event.keyCode == press.keyCode { releaseZoom(at: event.timestamp) }
         pdfView.arrowKeyUp(event)
         imageView.arrowKeyUp(event)
         pictures.candidate.imageView.arrowKeyUp(event)
@@ -2200,24 +2174,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         updateChromeLook()
     }
 
-    /// Z let go at `time`: held past the key's repeat delay, the picture is sized again as before it was pressed; a
-    /// tap leaves it zoomed (or fitted) as Z made it.
-    private func releaseZoom(at time: TimeInterval) {
-        guard let press = zoomPress else { return }
-        zoomPress = nil
-        guard let view = press.view else { return }
-        let held = time - press.time >= NSEvent.keyRepeatDelay && showsPicture
-        // Zoomed from fitted: the following ends, fitted again if held, left where the pointer took it if tapped.
-        if view.keyZoomEnded(springsBack: held) { return }
-        // In Compare and Survey, the others follow the picture pressed, as they are linked.
-        guard held else { return }
-        view.restore(fit: press.fit, place: press.place)
-    }
-
-    /// The window lost the keyboard, or another picture shows: a Z held, and the mouse held on a picture (Survey's
-    /// too), let go, as if released now.
+    /// The window lost the keyboard, or another picture shows: the mouse held on a picture (Survey's too) lets go, as
+    /// if released now.
     func letGoOfHolds() {
-        if zoomPress != nil { releaseZoom(at: ProcessInfo.processInfo.systemUptime) }
         imageView.letGoOfHold()
         pictures.candidate.imageView.letGoOfHold()
         for slot in pictures.surveySlots { slot.imageView.letGoOfHold() }

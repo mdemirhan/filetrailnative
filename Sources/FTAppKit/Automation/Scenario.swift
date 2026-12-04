@@ -86,14 +86,6 @@
             /// The tree's rows as drawn, one a line in the step's message: its top, the name in the bar under it, then each row indented by depth,
             /// "▾" open, "▸" closed, "⊟" folded with its trail, "…" a "N more", "*" selected.
             case treeState
-            /// The pointer over the picture `picture` the active pane's viewer shows (0 the select, 1 Compare's
-            /// candidate, or Survey's pictures in order), at `x` and `y` shares across and down of the picture as it was
-            /// last shown fitted, as the viewer is told of a pointer's move; the real pointer doesn't move.
-            case viewerPointer(picture: Int, x: Double, y: Double)
-            /// Z's key down over the viewer, as the system sends it.
-            case viewerZoomDown
-            /// Z's key let go: `held` past the key's repeat delay, or a tap.
-            case viewerZoomUp(held: Bool)
 
             /// The step's name as written in the file.
             var kind: String {
@@ -125,9 +117,6 @@
                 case .clickTreeRow: "clickTreeRow"
                 case .pointerOffTree: "pointerOffTree"
                 case .treeState: "treeState"
-                case .viewerPointer: "viewerPointer"
-                case .viewerZoomDown: "viewerZoomDown"
-                case .viewerZoomUp: "viewerZoomUp"
                 }
             }
         }
@@ -253,13 +242,6 @@
                 return .window(width: try number("width"), height: try number("height"))
             case "maximize":
                 return .maximize
-            case "viewerPointer":
-                return .viewerPointer(
-                    picture: step["picture"] as? Int ?? 0, x: try number("x"), y: step["y"] as? Double ?? 0.5)
-            case "viewerZoomDown":
-                return .viewerZoomDown
-            case "viewerZoomUp":
-                return .viewerZoomUp(held: step["held"] as? Bool ?? false)
             case "prefs":
                 guard let values = step["prefs"] as? [String: Any] else { throw fail("missing \"prefs\"") }
                 var prefs: [String: PrefValue] = [:]
