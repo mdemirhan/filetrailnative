@@ -217,13 +217,23 @@ extension ExplorerWindowlessTests {
             #expect(handedToMacOS.count == 4)
         }
 
-        // The viewer's right-click menu starts with Open, which opens the file shown as ⌘O does; ⌘O opens it too.
+        // The viewer's right-click menu, the list's for the file shown, starts with Open, which opens it as ⌘O does;
+        // ⌘O opens it too. Either way it is handed to macOS (a stand-in here).
         @Test func theViewersOpenAndCommandOOpenTheFileShown() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithKinds(harness)
-            var handedToMacOS: [String] = []
-            tab.openFile = { handedToMacOS.append($0.path) }
+            final class Handed: @unchecked Sendable { var paths: [String] = [] }
+            let handed = Handed()
+            var handedToMacOS: [String] { handed.paths }
+            tab.openFile = { handed.paths.append($0.path) }
+            let spy = SystemOpener(
+                openPath: { path in
+                    await MainActor.run { handed.paths.append(path) }
+                    return ""
+                }, openWithApplication: { _, _ in }, reveal: { _ in }, openURL: { _ in })
+            tab.opener = spy
+            tab.contextMenus.opener = spy
             let b = real(harness, "b.txt")
             let viewer = try await open(b, in: tab)
             #expect(await waitUntil { viewer.isText })

@@ -153,6 +153,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onExtendSelection: (_ forward: Bool) -> Bool = { _ in false }
     /// Whether the selection can run to another file (⇧→ and ⇧←): the Viewer view shows a file with another beside it.
     var canExtendSelection: () -> Bool = { false }
+    /// The filmstrip's empty part right-clicked: the window's menu for the folder shown.
+    var onFilmstripBackgroundMenu: () -> NSMenu? = { nil }
     /// The filmstrip's places on screen, as they come into view: the window asks for their tags.
     var onFilmstripShown: (Range<Int>) -> Void = { _ in }
     /// An item of the filmstrip dragged, by its place, from the event: the window drags it, or the selection it was in
@@ -407,6 +409,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         pictures.room = { [weak self] in self?.pictureRoom ?? (CGSize(width: 3840, height: 2160), false) }
         filmstrip.onChoose = { [weak self] index, click in self?.onFilmstripChoice(index, click) }
         filmstrip.onMenu = { [weak self] index in self?.onFilmstripMenu(index) }
+        filmstrip.onBackgroundMenu = { [weak self] in self?.onFilmstripBackgroundMenu() }
         filmstrip.onOpen = { [weak self] index in self?.onFilmstripOpen(index) }
         filmstrip.onBeginDrag = { [weak self] index, event, selected in
             self?.onFilmstripDrag(index, event, selected) ?? false

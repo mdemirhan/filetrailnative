@@ -33,6 +33,10 @@ extension TextViewerController {
         if Self.surveyChangeCommands.contains(command) { return mode == .inPlace && canExtendSelection() }
         // Survey of the selected pictures, which shows whatever the file shown is, or Survey itself to end.
         if command == .viewerSurvey { return mode == .inPlace && (pictures.survey != nil || canSurvey()) }
+        // Two pictures selected compare whatever shows, as from a list: the first the select, the second the candidate.
+        if command == .viewerCompare, mode == .inPlace, !pictures.isComparing, !pictures.isSurveying, canSurvey() {
+            return true
+        }
         // A Survey of two compares them, as C does there.
         if command == .viewerCompare, pictures.isSurveying {
             return mode == .inPlace && pictures.survey?.paths.count == 2

@@ -612,13 +612,30 @@ extension MainWindowController {
             guard let self, let pane else { return }
             self.filmstripOpened(index, in: pane)
         }
+        // The strip's empty part: the list's background menu (New Folder, Paste, View As, Sort By), as the list's own.
+        viewer.onFilmstripBackgroundMenu = { [weak self, weak pane, weak viewer] in
+            guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return nil }
+            self.activate(pane)
+            return pane.content.contextMenu(for: nil)
+        }
         viewer.onFilmstripMenu = { [weak self, weak pane] index in
             guard let self, let pane else { return nil }
             return self.filmstripMenu(index, in: pane)
         }
         viewer.fileMenu = { [weak self, weak pane, weak viewer] path, own in
             guard let self, let pane, let viewer, pane.viewer === viewer else { return own }
-            return self.contextMenus.viewerMenu(for: path, adding: own, viewer: viewer, in: pane)
+            guard self.viewerOfView(in: pane) === viewer else {
+                return self.contextMenus.viewerMenu(for: path, adding: own, viewer: viewer, in: pane)
+            }
+            // The Viewer view: the list's menu, for the selection in the one-file layout, for the picture clicked in
+            // Compare and Survey, and for Survey's active picture shown alone after Return, as the keys act on it
+            // (the owner, 2026-12-04).
+            let content = pane.content
+            guard let clicked = content.listedEntry(at: path) else { return own }
+            let layout = viewer.layoutPicture != nil
+            let selected = content.selection.paths.contains { samePath($0, path) }
+            let entries = !layout && selected ? content.selectedEntries : [clicked]
+            return self.contextMenus.viewerViewMenu(for: entries, target: path, adding: own, in: pane)
         }
         viewer.onCardAction = { [weak self] card, path in self?.runCardAction(card, on: path) }
         viewer.cardUnavailable = { [weak self] card in self?.cardActionUnavailable(card) }

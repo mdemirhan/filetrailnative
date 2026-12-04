@@ -802,6 +802,17 @@ extension MainWindowController {
             }
             return viewerSelectionChanged(in: pane)
         }
+        // Begun over a file with edits not saved (a text leading two pictures selected), they are asked about first,
+        // as Survey asks.
+        if viewer.isDirty {
+            Task { [weak self, weak pane] in
+                guard await viewer.confirmLeave(), let self, let pane, self.viewerOfView(in: pane) === viewer else {
+                    return
+                }
+                self.compare(true, in: pane)
+            }
+            return
+        }
         let strip = viewerStrip(of: pane)
         let selected = strip.pictures(among: content.selection.paths, in: content)
         let select: String

@@ -96,20 +96,39 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     }
 
     /// An item of the Viewer view's filmstrip right-clicked, `entry`, selected: the list's menu for what is selected,
-    /// as in a list, its items doing what they do there. Left out are Open in Viewer, as the Viewer shows it, and New
-    /// Folder with Selection, which names its folder in a row of a list. The keys shown are those that act now, as
-    /// the viewer has the keyboard (`viewerKeys`).
+    /// as in a list, its items doing what they do there, Open in Viewer left out, as the Viewer shows it. The keys
+    /// shown are those that would act on the same items now (`viewerKeys`).
     func filmstripMenu(for entry: DirectoryEntry, in pane: BrowserPane) -> NSMenu? {
         tab.activate(pane)
         let selected = pane.content.selectedEntries
         let entries = selected.contains { DiskPath($0.path) == DiskPath(entry.path) } ? selected : [entry]
+        return viewerViewSession(for: entries, target: entry.path, in: pane)?.menu
+    }
+
+    /// A right-click on the Viewer view's large area: the list's menu for `entries` (the selection in the one-file
+    /// layout, the picture clicked in Compare and Survey), as a list's for its items, below `own`, the viewer's items
+    /// for what it shows (Compare's moves, the turns, a text's or a PDF's own) (the owner, 2026-12-04).
+    func viewerViewMenu(for entries: [DirectoryEntry], target: String, adding own: NSMenu?, in pane: BrowserPane)
+        -> NSMenu?
+    {
+        tab.activate(pane)
+        guard let session = viewerViewSession(for: entries, target: target, in: pane) else { return own }
+        return session.adding(to: own)
+    }
+
+    /// The list's menu for items of the Viewer view's folder: Open in Viewer left out, as the Viewer shows them. New
+    /// Folder with Selection names its folder in the Rename dialog, as there is no row to name it in. The keys shown
+    /// are those that would act on the same items now (`viewerKeys`).
+    private func viewerViewSession(for entries: [DirectoryEntry], target: String, in pane: BrowserPane)
+        -> ContextMenuSession?
+    {
         let folder = pane.shownFolderPath
         let surface: ContextMenuSurface =
             tab.searchRootPath != nil ? .search : (Paths.isInsideTrash(folder, homePath: home) ? .trash : .content)
         let subject = ContextMenuSubject(
-            surface: surface, scope: .selection, paths: entries.map(\.path), targetPath: entry.path,
+            surface: surface, scope: .selection, paths: entries.map(\.path), targetPath: target,
             entries: entries.map(Self.commandEntry))
-        return menu(for: subject, hidden: [.openInViewer, .newFolderWithSelection], keyShown: viewerKeys())
+        return session(for: subject, hidden: [.openInViewer], keyShown: viewerKeys(for: subject.paths))
     }
 
     /// A right-click on the file a pane's viewer shows, `path` (Compare's candidate, or the select): the list's items
@@ -140,15 +159,34 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     }
 
     /// The keys a menu over the file shown shows: those the window would run now, as the viewer has the keyboard;
-    /// ⌘C beside Copy over a picture, where it copies the file (text, a PDF or a movie copy what is selected in
-    /// them); and R and ⇧R, the viewer's own.
-    private func viewerKeys() -> (ShortcutCommandID) -> Bool {
+    /// ⌘C beside Copy where it copies the files; and R and ⇧R, the viewer's own. `paths`, in the Viewer view, the
+    /// items the menu is for: the file commands' keys show only when those are the items the keys act on
+    /// (`selectedPaths`), not over Compare's select, whose keys act on the candidate, nor over the selection in Compare
+    /// and Survey, whose keys act on one picture.
+    private func viewerKeys(for paths: [String]? = nil) -> (ShortcutCommandID) -> Bool {
         let canRun = tab.commandAvailability()
-        let copiesFile = tab.activePane.viewer.map { $0.shownBodyIsPicture && $0.targetPath != nil } ?? false
+        let viewer = tab.activePane.viewer
+        let actsOnThem = paths.map { Set($0.map(DiskPath.init)) == Set(tab.selectedPaths.map(DiskPath.init)) } ?? true
+        // ⌘C copies the files, not text or a PDF's selection: in the Viewer view over a picture, Survey, a card or text
+        // being read with nothing selected in it (a document, a movie, a PDF or text selected copy their own), or
+        // over a picture beside a list. Text being edited, or a field with the keyboard, copies its text.
+        let fieldHasKeyboard = tab.isTextFieldEditing
+        let copiesFile =
+            !fieldHasKeyboard
+            && (viewer.map { viewer in
+                viewer.mode == .inPlace
+                    ? !viewer.copiesWhatIsSelected : viewer.shownBodyIsPicture && viewer.targetPath != nil
+            } ?? false)
         return { command in
             if command == .viewerRotateLeft || command == .viewerRotateRight { return true }
-            if command == .copy { return copiesFile }
-            return AppCommand(rawValue: command.rawValue).map(canRun) ?? false
+            guard actsOnThem else { return false }
+            switch command {
+            case .copy: return copiesFile
+            case .cut: return !fieldHasKeyboard && canRun(.cutSelection)
+            // Paste shows over one folder, pasting into it, where ⌘V pastes into the folder on screen.
+            case .paste: return false
+            default: return AppCommand(rawValue: command.rawValue).map(canRun) ?? false
+            }
         }
     }
 
@@ -193,13 +231,14 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             subject: subject, world: world, shortcutContext: shortcutContext,
             shortcuts: ShortcutDisplay(
                 shortcuts: ShortcutCommands.resolve(preferences.shortcutOverrides),
-                returnKeyAction: preferences.returnKeyAction(in: tab.openingViews)),
+                // In the Viewer view Return is the file's, not Rename's: Rename shows no Return there.
+                returnKeyAction: tab.viewerInView != nil ? .viewer : preferences.returnKeyAction(in: tab.openingViews)),
             textEditorName: preferences.defaultTextEditor.appName,
             pinnedApps: preferences.openWithApplications,
             // The view on screen: search results' own, the folder's, or the Viewer view over either.
             viewMode: tab.activePane.shownViewMode,
             sortBy: tab.activePane.shownSortBy)
-        if tab.showsTwoPanes { request.otherPane = otherPaneItems(subject, request.shortcuts) }
+        if tab.showsTwoPanes { request.otherPane = otherPaneItems(subject, request.shortcuts, keyShown: keyShown) }
         if subject.surface == .background {
             if !world.isSearchMode { request.folderView = folderViewItems(request.shortcuts) }
             request.groupBy = groupByItems(request.shortcuts)
@@ -267,10 +306,13 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     /// The Other Pane submenu for what the menu is for: Open, Copy and Move for items of the list, and for the list's
     /// background Show This Folder and Go to Its Folder. What can't run now is dimmed, so the submenu keeps its shape.
     /// A folder of the tree or the favorites has one thing to do there, so its menu has Open in Other Pane itself.
-    private func otherPaneItems(_ subject: ContextMenuSubject, _ shortcuts: ShortcutDisplay) -> [OtherPaneMenuItem] {
+    /// `keyShown`: which keys show, as for the menu's other items.
+    private func otherPaneItems(
+        _ subject: ContextMenuSubject, _ shortcuts: ShortcutDisplay, keyShown: ((ShortcutCommandID) -> Bool)?
+    ) -> [OtherPaneMenuItem] {
         func key(_ command: AppCommand) -> MenuKeyEquivalent? {
-            ShortcutCommandID(rawValue: command.rawValue).flatMap { shortcuts.written($0) }
-                .flatMap(MenuKeyEquivalent.parse)
+            guard let id = ShortcutCommandID(rawValue: command.rawValue), keyShown?(id) ?? true else { return nil }
+            return shortcuts.written(id).flatMap(MenuKeyEquivalent.parse)
         }
         func item(_ title: String, _ command: AppCommand, _ enabled: Bool) -> OtherPaneMenuItem {
             OtherPaneMenuItem(title: title, command: command, enabled: enabled, key: key(command))
@@ -497,8 +539,9 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             return
         }
         switch action {
-        case .revealInFolder where subject.surface == .viewer:
-            if let first = subject.paths.first { tab.revealFileShown(first) }
+        // From a viewer, as its key does: the view before the Viewer, the file selected in its folder.
+        case .revealInFolder where subject.surface == .viewer || tab.viewerInView != nil:
+            if let file = subject.targetPath ?? subject.paths.first { tab.revealFileShown(file) }
         case .revealInFolder:
             if let first = subject.paths.first { revealSearchResult(first) }
         case .rotateLeft:

@@ -651,7 +651,8 @@ extension ExplorerWindowlessTests {
             #expect(viewer.path == real(harness, "2.jpg") && viewer.comparePath == real(harness, "3.jpg"))
             // Outside Compare the right-click has neither.
             try press("\u{1b}", 53, in: tab)
-            #expect(!titles(over: viewer.pictures.main.panel).contains { $0.title.contains("Select") })
+            let outside = titles(over: viewer.pictures.main.panel).map(\.title)
+            #expect(!outside.contains("Make Select") && !outside.contains("Swap Select and Candidate"))
         }
 
         // Over Neutral Grey and Black the viewer's bar, its filmstrip and find bar, and the pane's status bar take the

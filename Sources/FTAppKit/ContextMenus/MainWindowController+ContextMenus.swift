@@ -33,8 +33,11 @@ extension MainWindowController {
         guard isRightClick, panes.contains(where: { $0.viewer != nil }), let content = window?.contentView,
             let hit = content.hitTest(
                 content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow),
-            let menu = panes.lazy.compactMap({ $0.viewer?.fileMenuInPlaceOfTheirs(at: hit) }).first
+            let viewer = panes.lazy.compactMap(\.viewer).first(where: { $0.makesItsOwnMenu(at: hit) })
         else { return false }
+        // The pane and the viewer take the keyboard first, as a press there does, so the keys shown are theirs.
+        viewerPressed(viewer.view)
+        guard let menu = viewer.fileMenuInPlaceOfTheirs(at: hit) else { return false }
         NSMenu.popUpContextMenu(menu, with: event, for: hit)
         return true
     }

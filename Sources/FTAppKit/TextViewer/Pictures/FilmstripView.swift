@@ -50,6 +50,8 @@ final class FilmstripView: NSView {
     var onChoose: (Int, FilmstripClick) -> Void = { _, _ in }
     /// A file was right-clicked, by its place in `items`: its menu.
     var onMenu: (Int) -> NSMenu? = { _ in nil }
+    /// The strip's empty part was right-clicked, past its files, above or below them: the list's background menu.
+    var onBackgroundMenu: () -> NSMenu? = { nil }
     /// An item was double-clicked, by its place in `items`, after its first click chose it.
     var onOpen: (Int) -> Void = { _ in }
     /// An item was pressed and the pointer moved away with the button down: a drag of it, or of the selection it was
@@ -75,6 +77,7 @@ final class FilmstripView: NSView {
         addSubview(scroll)
         strip.onChoose = { [weak self] index, click in self?.onChoose(index, click) }
         strip.onMenu = { [weak self] index in self?.onMenu(index) }
+        strip.onBackgroundMenu = { [weak self] in self?.onBackgroundMenu() }
         strip.onOpen = { [weak self] index in self?.onOpen(index) }
         strip.onBeginDrag = { [weak self] index, event, selected in self?.onBeginDrag(index, event, selected) ?? false }
         // Only while the strip shows: hidden (F off), its places' tags aren't asked for.
@@ -102,7 +105,8 @@ final class FilmstripView: NSView {
     /// The strip's own view, which takes the presses on its items.
     var pressTarget: NSView { strip }
 
-    /// The place of the item under `point`, in the window's coordinates; nil off the strip, between items or past them.
+    /// The place of the item under `point`, in the window's coordinates, the near half of the gap on either side with
+    /// it; nil off the strip or past the items.
     func index(atWindowPoint point: NSPoint) -> Int? {
         guard !isHidden, bounds.contains(convert(point, from: nil)) else { return nil }
         return strip.index(at: strip.convert(point, from: nil))
@@ -335,6 +339,7 @@ private final class FilmstripStrip: NSView {
     }
     var onChoose: (Int, FilmstripClick) -> Void = { _, _ in }
     var onMenu: (Int) -> NSMenu? = { _ in nil }
+    var onBackgroundMenu: () -> NSMenu? = { nil }
     var onOpen: (Int) -> Void = { _ in }
     var onBeginDrag: (Int, NSEvent, Bool) -> Bool = { _, _, _ in false }
     var onShown: (Range<Int>) -> Void = { _ in }
@@ -541,6 +546,11 @@ private final class FilmstripStrip: NSView {
     /// to go up, so the whole selection can be dragged; the pointer moved with the button down drags the selection, or
     /// the item pressed alone.
     override func mouseDown(with event: NSEvent) {
+        // ⌃-click is a right-click, as in a list.
+        if event.modifierFlags.contains(.control) {
+            if let menu = menu(for: event) { NSMenu.popUpContextMenu(menu, with: event, for: self) }
+            return
+        }
         guard let index = index(at: convert(event.locationInWindow, from: nil)) else { return }
         // The second click of a plain double-click opens what the first chose, as a list's does.
         let click = FilmstripClick(event.modifierFlags)
@@ -563,13 +573,15 @@ private final class FilmstripStrip: NSView {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        index(at: convert(event.locationInWindow, from: nil)).flatMap(onMenu)
+        guard let index = index(at: convert(event.locationInWindow, from: nil)) else { return onBackgroundMenu() }
+        return onMenu(index)
     }
 
     /// The place of the file at `point`, the near half of the gap on either side with it; nil past the files.
     func index(at point: NSPoint) -> Int? {
         let step = FilmstripView.place + FilmstripView.gap
-        let index = Int(((point.x - FilmstripView.inset) / step).rounded(.down))
+        // Each file's place reaches half the gap on either side of it.
+        let index = Int(((point.x - FilmstripView.inset + FilmstripView.gap / 2) / step).rounded(.down))
         guard items.indices.contains(index), rect(of: index).insetBy(dx: -FilmstripView.gap / 2, dy: -8).contains(point)
         else { return nil }
         return index

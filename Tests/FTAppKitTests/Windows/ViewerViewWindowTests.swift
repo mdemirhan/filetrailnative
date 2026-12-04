@@ -603,6 +603,59 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.pictureCommandApplies(.viewerExtendSurveyRight), "over text the keys are the text's")
         }
 
+        // Two pictures selected compare from the Viewer view whatever shows, a text leading too, as from a list.
+        @Test func twoPicturesSelectedCompareOverAText() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let text = real(harness, "t.txt")
+            pane.content.select(paths: [text])
+            tab.perform(.viewAsViewer)
+            let viewer = try viewer(tab)
+            #expect(await waitUntil { viewer.isText })
+            let chosen = ["p1.jpg", "p2.jpg", "t.txt"].map { real(harness, $0) }
+            pane.content.selectionChanged(ContentSelection(paths: chosen, anchorPath: chosen[0], leadPath: text))
+            #expect(tab.canPerform(.compare))
+            tab.perform(.compare)
+            #expect(await waitUntil { viewer.isComparing })
+            #expect(viewer.path == real(harness, "p1.jpg") && viewer.comparePath == real(harness, "p2.jpg"))
+        }
+
+        // Compare begun over a text with edits not saved asks about them first: Cancel keeps the text and its edits;
+        // Don't Save begins Compare.
+        @Test func compareOverATextWithEditsAsksFirst() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let text = real(harness, "t.txt")
+            pane.content.select(paths: [text])
+            tab.perform(.viewAsViewer)
+            let viewer = try viewer(tab)
+            #expect(await waitUntil { viewer.isText })
+            let chosen = ["p1.jpg", "p2.jpg", "t.txt"].map { real(harness, $0) }
+            pane.content.selectionChanged(ContentSelection(paths: chosen, anchorPath: chosen[0], leadPath: text))
+            viewer.setEditing(true)
+            viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+            #expect(viewer.isDirty)
+            tab.perform(.compare)
+            #expect(await waitUntil { tab.frontAlert != nil })
+            #expect(viewer.path == text && !viewer.isComparing, "the text stays while it asks")
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await waitUntil { tab.frontAlert == nil })
+            #expect(viewer.path == text && viewer.isDirty && !viewer.isComparing)
+            tab.perform(.compare)
+            #expect(await waitUntil { tab.frontAlert != nil })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
+            #expect(await waitUntil { viewer.isComparing })
+            #expect(viewer.path == real(harness, "p1.jpg") && viewer.comparePath == real(harness, "p2.jpg"))
+        }
+
+        // MARK: Edits
+
+        // Going to another folder over a text with edits not saved asks about them first; after Don't Save the pane
+        // stays in the Viewer view, a view of the folder it went to, as it does without edits.
         @Test func goingElsewhereWithEditsStaysInTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

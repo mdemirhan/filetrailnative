@@ -20,8 +20,40 @@ final class ViewerTextView: NSTextView {
     var onMenu: ((NSMenu?) -> NSMenu?)?
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        let own = super.menu(for: event)
+        let own = super.menu(for: event).map { isEditable ? $0 : Self.readOnly($0) }
         return onMenu.map { $0(own) } ?? own
+    }
+
+    /// The editing items a text being read can't use, by what they do: Cut and the Pastes, and the submenus of Font,
+    /// Substitutions, Transformations and Spelling. Copy, Look Up, Translate, Search and Speech stay (the owner,
+    /// 2026-12-04).
+    private static let editingActions: Set<Selector> = [
+        #selector(NSText.cut(_:)), #selector(NSText.paste(_:)), #selector(NSTextView.pasteAsPlainText(_:)),
+        #selector(NSTextView.pasteAsRichText(_:)), #selector(NSText.delete(_:)),
+        #selector(NSFontManager.orderFrontFontPanel(_:)), #selector(NSTextView.orderFrontSubstitutionsPanel(_:)),
+        #selector(NSTextView.toggleAutomaticQuoteSubstitution(_:)), #selector(NSText.uppercaseWord(_:)),
+        #selector(NSText.showGuessPanel(_:)), #selector(NSText.checkSpelling(_:)),
+        #selector(NSTextView.toggleContinuousSpellChecking(_:)), #selector(NSText.underline(_:)),
+        #selector(NSFontManager.addFontTrait(_:)),
+    ]
+
+    /// `menu` without what only editing does, and the separators left doubled or at an end.
+    static func readOnly(_ menu: NSMenu) -> NSMenu {
+        func edits(_ item: NSMenuItem) -> Bool {
+            if let action = item.action, editingActions.contains(action) { return true }
+            return item.submenu?.items.contains(where: edits) ?? false
+        }
+        for item in menu.items where edits(item) { menu.removeItem(item) }
+        var previousWasSeparator = true
+        for item in menu.items {
+            if item.isSeparatorItem, previousWasSeparator {
+                menu.removeItem(item)
+            } else {
+                previousWasSeparator = item.isSeparatorItem
+            }
+        }
+        while let last = menu.items.last, last.isSeparatorItem { menu.removeItem(last) }
+        return menu
     }
 
     override func clicked(onLink link: Any, at charIndex: Int) {
