@@ -40,9 +40,10 @@ The elements of the site's own keep pages short (`build.ts` says how each is wri
 
 ## The README
 
-`README.md` is a copy of the home page (`pages/index.html`), its links going to the guide on the web: a change to one is made to the other in the same commit (`CLAUDE.md`).
+`README.md` shares three sections with the home page (`pages/index.html`): "Start here", "What File Trail can do" and "Coming from Finder?", its links going to the guide on the web; a change to them in one is made to the other in the same commit (`CLAUDE.md`).
+Its introduction, "Why switch to File Trail", FAQ and footer are its own, as the home page's hero is the guide's.
 GitHub shows it without styles or scripts, so its cards and tiles are tables, and its pictures are the README's own from `docs/screenshots`.
-The build fails when a guide, capability or heading of the home page is missing from the README, or when a link of the README goes to a page or section the site doesn't have.
+The build fails when a guide, capability or heading of the shared sections is missing from the README, or when a link of the README goes to a page or section the site doesn't have.
 
 ## The rest of the site
 

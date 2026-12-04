@@ -1,32 +1,35 @@
-<!-- A copy of the guide's home page (site/pages/index.html), each link going to the guide on the web. Change both
-     together (CLAUDE.md, "The README and the guide's home page"): site/build.ts fails when a link here goes to a page or
-     section the guide doesn't have, or when a guide or capability on the home page is missing here. -->
-
-<p align="center">
-  <a href="https://mdemirhan.github.io/filetrailnative/">Guides</a>
-  &nbsp;·&nbsp; <a href="https://mdemirhan.github.io/filetrailnative/features.html">All Features</a>
-  &nbsp;·&nbsp; <a href="https://github.com/mdemirhan/filetrailnative/releases/latest"><strong>Download</strong></a>
-</p>
+<!-- The README's own: this introduction, "Why switch to File Trail", the FAQ and the footer. Shared with the guide's
+     home page (site/pages/index.html), and changed with it in the same commit: "Start here", "What File Trail can do"
+     and "Coming from Finder?", each link going to the guide on the web (CLAUDE.md, "The guide on the web and the
+     README"). site/build.ts fails when a guide, capability or heading of those sections is missing here, or a link here
+     goes to a page or section the guide doesn't have. -->
 
 <p align="center">
   <img src="Resources/AppIcon.svg" alt="" width="96" height="96">
 </p>
 
-<h1 align="center">Get to know File Trail</h1>
+<h1 align="center">File Trail</h1>
 
-<p align="center">A fast, native file and photo browser for people who live in their files. If you know Finder, you already know most of it. These guides show you the rest.</p>
+<p align="center"><strong>A fast, native file and photo browser for macOS.</strong> Two panes and a real folder tree, search that's instant and always finds what's there, a true cut and paste, and a photo viewer built for culling a shoot. Built in Swift and AppKit, about 15 MB, free and open source, with no telemetry and no network connections of its own.</p>
 
 <p align="center">
-  <a href="https://mdemirhan.github.io/filetrailnative/getting-started.html"><strong>Start with the basics</strong></a>
-  &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="https://github.com/mdemirhan/filetrailnative/releases/latest"><strong>Download File Trail</strong></a>
+  <a href="https://github.com/mdemirhan/filetrailnative/releases/latest"><strong>Download for Mac</strong></a>
+  &nbsp;·&nbsp; <a href="https://mdemirhan.github.io/filetrailnative/"><strong>User Guide</strong></a>
+  &nbsp;·&nbsp; macOS 26 Tahoe or later &nbsp;·&nbsp; Apple Silicon
 </p>
-
-<p align="center"><sub>macOS 26 Tahoe or later · Apple Silicon · Free and open source</sub></p>
 
 <p align="center">
   <img src="docs/screenshots/two-panes.png" alt="File Trail with a folder tree on the left and two panes side by side: a photos folder in List view with three photos selected, and a Portfolio folder in Preview Rows where those three have just been copied" width="900">
 </p>
+
+## Why switch to File Trail
+
+- **Search that always finds it.** Results appear as you type, from the folder you're in or the whole disk, with nothing to wait for and nothing quietly left out. Narrow by kind, size, date or tag in the same box. [Finding files →](https://mdemirhan.github.io/filetrailnative/finding-files.html#search)
+- **Cut and paste that really moves files.** <kbd>⌘X</kbd> and <kbd>⌘V</kbd> move files as they do text, and you can gather files from several folders and paste them all at once. Anything you do, <kbd>⌘Z</kbd> takes back. [Copying and moving →](https://mdemirhan.github.io/filetrailnative/copy-and-move.html)
+- **Two folders at once, without losing your place.** Split any tab into two panes and copy across with one key, while a real folder tree keeps you oriented in deep projects. [Tabs, panes and windows →](https://mdemirhan.github.io/filetrailnative/tabs.html)
+- **Every folder the way you like it.** Your photos as large previews sorted by the date taken, your downloads grouped by date added, your code in a list, remembered for each folder and the folders inside it, with nothing written into your folders. [Views and photos →](https://mdemirhan.github.io/filetrailnative/views.html#a-view-for-each-folder)
+- **Cull a shoot right where it is.** Flip through RAW files at full speed, check focus and exposure with one key, compare shots side by side and tag your picks, with no catalog to import into first. [Viewing and culling photos →](https://mdemirhan.github.io/filetrailnative/photos.html)
+- **Native, small and private.** It looks and behaves like the Mac, it's about 15 MB, it never sends anything anywhere, and it's free and open source under the MIT License.
 
 <h2 align="center">Start here</h2>
 
@@ -146,6 +149,17 @@ Finder's keys, Quick Look, tabs, Finder tags, drag and drop and the sidebar all 
 - <kbd>F2</kbd> renames. <kbd>Return</kbd> can rename instead, as in Finder: Settings → Files → Opening Files.
 
 [More on what's the same and what's different →](https://mdemirhan.github.io/filetrailnative/getting-started.html#coming-from-finder)
+
+## FAQ
+
+**Why does File Trail use its own clipboard for files?**
+The Mac's clipboard holds a plain list of files, with no idea of "cut". File Trail's own clipboard knows what was cut and what was copied, lets you gather files from several folders into one paste, follows files you rename or move before pasting, and lets you check and change what's waiting from the toolbar's Clipboard button. To move files between File Trail and other apps, drag them. To move a picture or text in or out of other apps, use **Paste as File** (<kbd>⇧⌘V</kbd>), **Copy Contents** (<kbd>⇧⌘C</kbd>) and **Copy Path**.
+
+**Why is there no built-in SFTP or FTP, and no automatic update check?**
+File Trail makes no network connections of its own: no analytics, no update checks, and no pictures fetched from the web for a Markdown file. Servers you connect to in macOS (SMB, AFP, WebDAV and others) show in the sidebar under Locations and work like any disk, as do iCloud and other synced folders.
+
+**Why macOS 26 Tahoe and Apple Silicon only?**
+Supporting only current Macs keeps File Trail small, fast and easy to keep right: it uses today's macOS directly, with no older code paths to carry.
 
 ---
 

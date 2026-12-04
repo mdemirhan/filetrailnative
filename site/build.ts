@@ -376,12 +376,15 @@ for (const [pageName, links] of linksByPage) {
   }
 }
 
-// The README is a copy of the home page, its links going to the site (CLAUDE.md, "The README and the guide's home page"):
-// each link of it into the site goes to a page and section there is, and each guide, capability and heading of the
-// home page is in it.
+// The README shares the home page's sections after its introduction (CLAUDE.md, "The guide on the web and the README"):
+// each link of it into the site goes to a page and section there is, and each guide, capability and heading of those
+// sections is in it. Its own introduction, Why switch, FAQ and footer are its own.
 {
-  const readme = readFileSync(join(root, "README.md"), "utf8");
-  const home = pages.find((page) => page.out === "index.html")?.body ?? "";
+  // What the README shows: a comment naming a section doesn't count as having it.
+  const readme = readFileSync(join(root, "README.md"), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+  const homePage = pages.find((page) => page.out === "index.html")?.body ?? "";
+  // The home page's hero is its own, as the README's introduction is.
+  const home = homePage.slice(homePage.indexOf("</section>") + "</section>".length);
   for (const match of readme.matchAll(new RegExp(`${siteURL.replace(/[.]/g, "\\.")}([^"\\s)]*)`, "g"))) {
     const [target, anchor] = (match[1] || "index.html").split("#");
     const targetPage = target || "index.html";
