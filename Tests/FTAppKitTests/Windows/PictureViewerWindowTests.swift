@@ -763,12 +763,14 @@ extension ExplorerWindowlessTests {
             #expect(image.isActualSize && image.place.middle.x < 0.4)
             try movePointer(to: right, over: viewer, in: window)
             #expect(image.place.middle.x < 0.4)
-            // At 100%, a tap fits again; with the pointer off the picture, Z zooms at the middle.
+            // Zoomed, a tap fits again; with the pointer off the picture, Z zooms at the place it last rested zoomed,
+            // which the pane keeps.
+            #expect(try #require(tab.activePane.viewerLastPlace).x < 0.4)
             try press("z", 6, in: tab)
             #expect(!image.isActualSize)
             viewer.pictures.pointer = { nil }
             try press("z", 6, in: tab)
-            #expect(image.isActualSize && abs(image.place.middle.x - 0.5) < 0.02)
+            #expect(image.isActualSize && image.place.middle.x < 0.4)
         }
 
         // Z zooms to the zoom last chosen in the pane, 100% at first: a zoom chosen by hand (200%, Zoom to 100%) is the
@@ -788,8 +790,9 @@ extension ExplorerWindowlessTests {
             try #require(tab.window).layoutIfNeeded()
             var image = viewer.imageView
             #expect(tab.activePane.viewerLastZoom == nil && image.zoomTarget == 1)
+            // No place zoomed to yet, and no pointer over the picture: the middle.
             try press("z", 6, in: tab)
-            #expect(image.isActualSize)
+            #expect(image.isActualSize && abs(image.place.middle.x - 0.5) < 0.02)
             // Chosen by hand: 200%. Z fits, and Z again comes back to 200%.
             #expect(viewer.zoom(to: 2))
             #expect(tab.activePane.viewerLastZoom == 2)
@@ -797,10 +800,10 @@ extension ExplorerWindowlessTests {
             #expect(image.fit != .none)
             try press("z", 6, in: tab)
             #expect(abs(image.scale - 2) < 0.001)
-            // Zoom to 100% or to Fit: 100%, chosen, then fit; Z then goes to 100%.
-            #expect(viewer.runPictureCommand(.viewerZoomActual))
+            // Zoom to 100% or to Fit, ⌃Z: 100%, chosen, then fit; Z then goes to 100%.
+            try press("z", 6, .control, in: tab)
             #expect(image.isActualSize && tab.activePane.viewerLastZoom == 1)
-            #expect(viewer.runPictureCommand(.viewerZoomActual))
+            try press("z", 6, .control, in: tab)
             #expect(image.fit != .none)
             #expect(viewer.zoom(to: 2))
             // A zoom out to the picture fitted or under it isn't one to come back to.

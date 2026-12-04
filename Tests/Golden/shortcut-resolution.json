@@ -208,7 +208,7 @@
           "viewerZoom50": [],
           "viewerZoom200": [],
           "viewerZoom": ["Z"],
-          "viewerZoomActual": [],
+          "viewerZoomActual": ["Ctrl+Z"],
           "viewerZoomToFace": ["Shift+Z"],
           "viewerZoomToPreviousFace": ["Option+Shift+Z"],
           "viewerRawPreview": ["J"],
@@ -331,6 +331,7 @@
           ["Cmd+S", "saveViewerFile"],
           ["Cmd+Option+]", "nextViewerFile"],
           ["Cmd+Option+[", "previousViewerFile"],
+          ["Ctrl+Z", "viewerZoomActual"],
           ["Option+Shift+Z", "viewerZoomToPreviousFace"],
           ["Ctrl+P", "viewerFocusPeaking"]
         ],

@@ -55,11 +55,23 @@ final class ViewerPictures {
     var lastZoom: () -> CGFloat? = { nil }
     /// A zoom chosen by hand in any of the pictures, for the pane to keep.
     var onZoomChosen: (CGFloat) -> Void = { _ in }
+    /// The place last zoomed to in the pane, kept by the pane while the app runs (the owner, 2026-12-04): where Z
+    /// zooms with the pointer off the picture, as a share of it. Nil: none yet, the middle.
+    var lastPlace: () -> CGPoint? = { nil }
+    /// The select, or Survey's active picture, came to rest zoomed in at this middle, for the pane to keep.
+    var onPlaceRested: (CGPoint) -> Void = { _ in }
 
-    /// The picture of `slot` zooms to the pane's last zoom and tells it of one chosen.
+    /// The picture of `slot` zooms to the pane's last zoom and place, and tells it of a zoom chosen and of where the
+    /// picture leading the others rests.
     private func keepsZoom(_ slot: PictureSlot) {
         slot.imageView.lastZoom = { [weak self] in self?.lastZoom() }
         slot.imageView.onZoomChosen = { [weak self] zoom in self?.onZoomChosen(zoom) }
+        slot.imageView.lastPlace = { [weak self] in self?.lastPlace() }
+        slot.imageView.onPlaceRested = { [weak self, weak slot] middle in
+            guard let self, let slot else { return }
+            let leads = self.isSurveying ? slot === self.surveyActiveSlot : slot === self.main
+            if leads { self.onPlaceRested(middle) }
+        }
     }
 
     init(loader: PictureLoader = .shared) {
@@ -419,11 +431,7 @@ final class ViewerPictures {
             // From the menu or the palette: the active picture, at the place last zoomed to; Z's key zooms at the
             // pointer (`zoomAtPointer`).
             case .viewerZoom: zoomSurvey(at: surveyActiveSlot, window: nil, byKey: false)
-            case .viewerZoomActual:
-                if let slot = surveyActiveSlot {
-                    slot.imageView.actualSizeToggle()
-                    linkSurvey(from: slot)
-                }
+            case .viewerZoomActual: actualSizeAtPointer()
             case .viewerRotateRight, .viewerRotateLeft: turnSurvey(right: command == .viewerRotateRight)
             case .viewerLinkAgain: linkAgain()
             default: break
@@ -433,7 +441,7 @@ final class ViewerPictures {
         }
         switch command {
         case .viewerZoom: main.imageView.zoomToggle()
-        case .viewerZoomActual: main.imageView.actualSizeToggle()
+        case .viewerZoomActual: actualSizeAtPointer()
         case .viewerZoomToFace: zoomToFace(by: 1)
         case .viewerZoomToPreviousFace: zoomToFace(by: -1)
         case .viewerLinkAgain: linkAgain()
@@ -475,9 +483,6 @@ final class ViewerPictures {
     }
     /// One of Survey's pictures moving the others, so their moves don't move it again.
     private var linkingSurvey = false
-    /// The middle of what showed, as a share of the picture, when this Survey's pictures were zoomed last: where Z with
-    /// the pointer over none zooms again.
-    private var surveyZoomedAt: CGPoint?
     /// How Survey's pictures move together, in the order shown.
     private(set) var surveyLinks = PictureLinks(count: 0)
     /// The pictures `surveyLinks` is of, in its order.
@@ -593,7 +598,6 @@ final class ViewerPictures {
     func endSurvey() {
         guard isSurveying else { return }
         isSurveying = false
-        surveyZoomedAt = nil
         surveyView = nil
         surveyLinks = PictureLinks(count: 0)
         surveyLinked = []
@@ -683,32 +687,26 @@ final class ViewerPictures {
         surveyShown.firstIndex { $0 === slot }
     }
 
-    /// Z in Survey: every picture between fit and 100% together, at the point under the pointer (`window`, in the
-    /// window) of the picture `at`, or the place last zoomed to. `byKey`: Z's key, whose 100% from fitted follows the
-    /// pointer while Z is down (`ViewerImageView.keyZoomBegan`). The picture zoomed.
+    /// Z in Survey: every picture between fit and the zoom last chosen together, at the point under the pointer
+    /// (`window`, in the window) of the picture `at`, or with none at the place last zoomed to in the pane. `byKey`: Z's
+    /// key, whose zoom from fitted follows the pointer while Z is down (`ViewerImageView.keyZoomBegan`). The picture
+    /// zoomed.
     @discardableResult
     func zoomSurvey(at slot: PictureSlot?, window: NSPoint?, byKey: Bool) -> ViewerImageView? {
         guard isSurveying, let slot = slot ?? surveyShown.first(where: { $0.drawn != nil }) else { return nil }
         let view = slot.imageView
-        if window == nil, view.fit != .none, view.image != nil, let middle = surveyZoomedAt {
-            // With the pointer over no picture: 100% at the place last zoomed to in this Survey.
-            view.show(place: (view.zoomTarget, middle))
-        } else if byKey {
+        if byKey {
             view.keyZoomBegan(at: window)
         } else {
             view.zoomToggle(at: window.map { view.keyboardView.convert($0, from: nil) })
         }
-        if view.fit == .none { surveyZoomedAt = view.place.middle }
         linkSurvey(from: slot)
         return view
     }
 
-    /// Z's key (the owner, 2026-12-04): the picture under the pointer zooms at the point under it, as a click does:
-    /// from fitted to 100%, the part shown following the pointer while Z is down; at another zoom it toggles. With the
-    /// pointer over no picture, the select at its middle, or Survey's active picture at the place last zoomed to (the
-    /// owner, 2026-12-03). The picture that took the key, and how it was sized before, for the key's release.
-    func zoomAtPointer() -> (view: ViewerImageView, fit: ViewerImageView.Fit, place: (scale: CGFloat, middle: CGPoint))?
-    {
+    /// The picture under the pointer, and the pointer in the window over it; with the pointer over no picture, the
+    /// select, or Survey's active picture, and no point.
+    private func pointed() -> (slot: PictureSlot, window: NSPoint?)? {
         let pointer = pointer()
         // Over the picture itself, not the room around it.
         let under = pointer.flatMap { pointer in
@@ -716,9 +714,27 @@ final class ViewerPictures {
                 slot.drawn != nil && slot.imageView.pictureFrame.contains(slot.imageView.convert(pointer, from: nil))
             }
         }
-        let window = under == nil ? nil : pointer
-        let target = under ?? (isSurveying ? surveyActiveSlot ?? surveyShown.first { $0.drawn != nil } : main)
-        guard let target else { return nil }
+        if let under { return (under, pointer) }
+        let leading = isSurveying ? surveyActiveSlot ?? surveyShown.first { $0.drawn != nil } : main
+        return leading.map { ($0, nil) }
+    }
+
+    /// Zoom to 100% or to Fit (⌃Z): the picture under the pointer at the point under it, or with the pointer over none
+    /// the select (Survey's active picture) at the place last zoomed to; the others follow, linked.
+    func actualSizeAtPointer() {
+        guard let (slot, window) = pointed() else { return }
+        let view = slot.imageView
+        view.actualSizeToggle(at: window.map { view.keyboardView.convert($0, from: nil) })
+        if isSurveying { linkSurvey(from: slot) }
+    }
+
+    /// Z's key (the owner, 2026-12-04): the picture under the pointer zooms at the point under it, as a click does:
+    /// from fitted to the zoom last chosen, the part shown following the pointer while Z is down; zoomed, back to fit.
+    /// With the pointer over no picture, the select, or Survey's active picture, at the place last zoomed to in the
+    /// pane. The picture that took the key, and how it was sized before, for the key's release.
+    func zoomAtPointer() -> (view: ViewerImageView, fit: ViewerImageView.Fit, place: (scale: CGFloat, middle: CGPoint))?
+    {
+        guard let (target, window) = pointed() else { return nil }
         let before = (view: target.imageView, fit: target.imageView.fit, place: target.imageView.place)
         if isSurveying {
             zoomSurvey(at: target, window: window, byKey: true)

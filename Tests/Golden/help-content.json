@@ -210,6 +210,11 @@
           },
           {
             "group": "files",
+            "shortcut": "Ctrl+Z",
+            "description": "Show the picture in the viewer at 100%, or fit it again"
+          },
+          {
+            "group": "files",
             "shortcut": "Shift+Z",
             "description": "Zoom the picture in a file shown to its next face’s eyes, keeping its zoom"
           },
@@ -1744,6 +1749,11 @@
             "group": "files",
             "shortcut": "Z",
             "description": "Show the picture in a file shown at the zoom last chosen, or fit it again"
+          },
+          {
+            "group": "files",
+            "shortcut": "Ctrl+Z",
+            "description": "Show the picture in the viewer at 100%, or fit it again"
           },
           {
             "group": "files",

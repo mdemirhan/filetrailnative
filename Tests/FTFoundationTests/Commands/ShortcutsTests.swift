@@ -551,7 +551,7 @@ struct ShortcutsTests {
             (.firstViewerFile, []), (.lastViewerFile, []), (.closeViewer, []), (.viewerEditing, []),
             (.viewerFollow, []),
             (.viewerZoom50, []), (.viewerZoom200, []),
-            (.viewerZoom, ["Z"]), (.viewerZoomActual, []), (.viewerZoomToFace, ["Shift+Z"]),
+            (.viewerZoom, ["Z"]), (.viewerZoomActual, ["Ctrl+Z"]), (.viewerZoomToFace, ["Shift+Z"]),
             (.viewerZoomToPreviousFace, ["Option+Shift+Z"]), (.viewerRawPreview, ["J"]),
             (.viewerHistogram, ["H"]), (.viewerExposureWarnings, ["E"]), (.viewerFocusPeaking, ["Ctrl+P"]),
             (.viewerInfo, ["I"]), (.viewerNavigator, []),

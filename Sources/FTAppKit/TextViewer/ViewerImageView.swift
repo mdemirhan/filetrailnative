@@ -195,6 +195,26 @@ final class ViewerImageView: NSScrollView {
     var lastZoom: () -> CGFloat? = { nil }
     /// A zoom chosen by hand, above the picture fitted: ⌘+ and ⌘−, a pinch, Zoom to 50%, 200% or 100%.
     var onZoomChosen: (CGFloat) -> Void = { _ in }
+    /// The place last zoomed to in the pane, the middle of what showed as a share of the picture (the owner,
+    /// 2026-12-04): where Z zooms with the pointer off the picture. Nil: none yet, the middle.
+    var lastPlace: () -> CGPoint? = { nil }
+    /// The picture came to rest zoomed in, at this middle (a Z, a click, a drag, a face), not held.
+    var onPlaceRested: (CGPoint) -> Void = { _ in }
+
+    /// Zooms to `scale` at `point` of the picture (in its points), or with none at the place last zoomed to in the
+    /// pane, else the middle of what shows.
+    private func zoom(to scale: CGFloat, at point: NSPoint?) {
+        fit = .none
+        if let point {
+            setMagnification(scale, centeredAt: point)
+        } else if let middle = lastPlace() {
+            magnification = min(max(scale, Self.scales.lowerBound), Self.scales.upperBound)
+            center(on: middle)
+        } else {
+            let visible = contentView.bounds
+            setMagnification(scale, centeredAt: NSPoint(x: visible.midX, y: visible.midY))
+        }
+    }
 
     /// What Z zooms this picture to: the zoom last chosen, or 100% where none was or it isn't above this picture
     /// fitted (25% chosen on a large picture, then a small one).
@@ -228,29 +248,29 @@ final class ViewerImageView: NSScrollView {
     /// Whether a click zooms, as it does on the picture shown; in Survey a click chooses the picture, and Z zooms.
     var clickZooms = true
 
-    /// Z, and a click: fitted, the zoom last chosen (`zoomTarget`), at the point clicked (in the picture's points) or at
-    /// the middle of what shows; zoomed, the picture fits the pane again.
+    /// Z, and a click: fitted, the zoom last chosen (`zoomTarget`), at the point clicked (in the picture's points) or,
+    /// with none, at the place last zoomed to; zoomed, the picture fits the pane again.
     func zoomToggle(at point: NSPoint? = nil) {
         guard image != nil else { return }
         if fit == .none {
             fitToPane()
             return
         }
-        let visible = contentView.bounds
-        fit = .none
-        setMagnification(zoomTarget, centeredAt: point ?? NSPoint(x: visible.midX, y: visible.midY))
+        zoom(to: zoomTarget, at: point)
         onChange()
     }
 
-    /// Zoom to 100% or to Fit: 100%, at the middle of what shows, chosen as the zoom to come back to; at 100%
-    /// already, the picture fits the pane again.
-    func actualSizeToggle() {
+    /// Zoom to 100% or to Fit: 100% at `point` (in the picture's points) or, with none, at the place last zoomed to,
+    /// chosen as the zoom to come back to; at 100% already, the picture fits the pane again.
+    func actualSizeToggle(at point: NSPoint? = nil) {
         guard image != nil else { return }
         if isActualSize {
             fitToPane()
-        } else {
-            setChosen(1)
+            return
         }
+        zoom(to: 1, at: point)
+        zoomChosen()
+        onChange()
     }
 
     // MARK: Held
@@ -315,9 +335,8 @@ final class ViewerImageView: NSScrollView {
             return
         }
         loupe = Loupe(fit: fit, fitted: canvas.convert(canvas.bounds, to: nil), byKey: true)
-        fit = .none
-        setMagnification(
-            zoomTarget, centeredAt: window.map(loupePoint) ?? NSPoint(x: canvas.bounds.midX, y: canvas.bounds.midY))
+        // With the pointer off the picture, at the place last zoomed to.
+        zoom(to: zoomTarget, at: window.map(loupePoint))
         onChange()
     }
 
@@ -336,6 +355,9 @@ final class ViewerImageView: NSScrollView {
         if springsBack {
             fit = held.fit
             refit()
+        } else {
+            // Tapped: it rests where the pointer took it.
+            onPlaceRested(place.middle)
         }
         onChange()
         return true
@@ -413,7 +435,12 @@ final class ViewerImageView: NSScrollView {
     private func viewChanged() {
         onViewChange()
         settleWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.onSettled() }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.onSettled()
+            // At rest zoomed in, and not held: the place to come back to with the pointer off the picture.
+            if self.fit == .none, self.loupe == nil, self.image != nil { self.onPlaceRested(self.place.middle) }
+        }
         settleWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.settleDelay, execute: work)
     }

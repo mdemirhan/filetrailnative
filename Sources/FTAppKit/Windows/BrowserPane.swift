@@ -93,6 +93,9 @@ final class BrowserPane {
     /// The zoom last chosen for a picture in the pane's viewer, which Z, a click, the holds and the faces zoom to (the
     /// owner, 2026-12-04): kept while the app runs, through viewers closed and opened, and never saved.
     var viewerLastZoom: CGFloat?
+    /// The place last zoomed to in the pane's viewer, the middle of what showed as a share of the picture, where Z zooms
+    /// with the pointer off the picture (the owner, 2026-12-04): kept as the last zoom is.
+    var viewerLastPlace: CGPoint?
     /// The pane let go of its folder: it shows none until one is opened, and keeps none: its label, snapshot and saved
     /// tab have an empty path (`shownFolderPath`). `folderPath` is then only where a new read would start from.
     private(set) var folderLetGo = false

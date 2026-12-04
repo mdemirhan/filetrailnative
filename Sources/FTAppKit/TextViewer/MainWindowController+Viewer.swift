@@ -870,6 +870,8 @@ extension MainWindowController {
         }
         viewer.pictures.lastZoom = { [weak pane] in pane?.viewerLastZoom }
         viewer.pictures.onZoomChosen = { [weak pane] zoom in pane?.viewerLastZoom = zoom }
+        viewer.pictures.lastPlace = { [weak pane] in pane?.viewerLastPlace }
+        viewer.pictures.onPlaceRested = { [weak pane] middle in pane?.viewerLastPlace = middle }
         viewer.listedSize = { [weak pane] path in
             guard let content = pane?.content, let entry = content.listedEntry(at: path) else { return nil }
             return content.sizeBytes(of: entry)

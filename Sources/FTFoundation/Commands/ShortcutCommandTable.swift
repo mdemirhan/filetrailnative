@@ -837,11 +837,12 @@ extension ShortcutCommands {
         // The picture's tools: Z and C are Lightroom's keys for Zoom and Compare, the rest a letter of the tool's name
         // (J for the JPEG the camera put in a RAW).
         // Z zooms to the zoom last chosen in the pane, 100% at first (the owner, 2026-12-04), as Lightroom's Z goes back
-        // to the Navigator's zoom; 100% itself has a row of its own, with no key.
+        // to the Navigator's zoom; 100% itself has a row of its own, ⌃Z, the Z keys being the zoom's (the owner,
+        // 2026-12-04): no command has it, and ⌃Z is no undo on the Mac.
         ShortcutCommandDefinition(
             id: .viewerZoom, label: "Zoom to Fit or Last Zoom", group: .viewer, defaults: ["Z"]),
         ShortcutCommandDefinition(
-            id: .viewerZoomActual, label: "Zoom to 100% or to Fit", group: .viewer, defaults: []),
+            id: .viewerZoomActual, label: "Zoom to 100% or to Fit", group: .viewer, defaults: ["Ctrl+Z"]),
         // Two scales of their own, with no keys to begin with: 200% to look closer than 100%, 50% to see more.
         ShortcutCommandDefinition(id: .viewerZoom50, label: "Zoom to 50%", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerZoom200, label: "Zoom to 200%", group: .viewer, defaults: []),
