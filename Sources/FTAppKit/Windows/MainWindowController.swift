@@ -226,6 +226,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         case failed
         /// A newer navigation took over.
         case superseded
+        /// The file the pane shows has edits, and leaving them was cancelled.
+        case declined
 
         var didOpen: Bool {
             if case .opened = self { return true }

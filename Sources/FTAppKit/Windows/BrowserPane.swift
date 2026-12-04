@@ -447,7 +447,7 @@ final class BrowserPane {
         }
         switch await attemptNavigation(to: folderPath, history: .none, cause: .followingDisk) {
         case .opened: return true
-        case .superseded: return false
+        case .superseded, .declined: return false
         case .failed: break
         }
         let home = DiskPath.home.string
@@ -693,7 +693,7 @@ final class BrowserPane {
         for candidate in ExplorerTabs.pathAndAncestors(path).dropFirst() {
             switch await attemptNavigation(to: candidate, history: .replace, cause: .followingDisk) {
             case .opened: return true
-            case .superseded: return false
+            case .superseded, .declined: return false
             case .failed: continue
             }
         }
@@ -949,6 +949,14 @@ final class BrowserPane {
                 restoringView: restoringView, arrives: arrives, cause: cause)
             finishFirstRead(outcome.didOpen)
             return outcome
+        }
+        // A command sending the pane to another folder asks about the edits of the file it shows before anything
+        // moves: Cancel leaves the pane, its file and the sidebar's row as they were.
+        if cause == .command, let viewer, viewer.isDirty, !samePath(path, folderPath) {
+            guard await viewer.confirmLeave() else {
+                if drivesSidebar { sidebar.openDeclined() }
+                return .declined
+            }
         }
         navigationToken += 1
         let token = navigationToken

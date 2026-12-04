@@ -1117,8 +1117,10 @@ extension MainWindowController {
     }
 
     /// A command sent a pane with a viewer to another folder, and it arrived (the tree, the path bar, Back, a search's
-    /// result): the viewer gives way to the folder, unless it has edits, which stay on screen until they are saved or
-    /// dropped. Nothing the pane reads on its own closes it (`NavigationCause`).
+    /// result): the viewer gives way to the folder. Its edits were asked about before the pane moved
+    /// (`BrowserPane.attemptNavigation`); any made after that, or a folder reached by another spelling of the path on
+    /// screen, stay on screen until they are saved or dropped. Nothing the pane reads on its own closes it
+    /// (`NavigationCause`).
     func paneWasSentElsewhere(_ pane: BrowserPane) {
         guard let viewer = pane.viewer, !viewer.isDirty else { return }
         pane.viewer = nil

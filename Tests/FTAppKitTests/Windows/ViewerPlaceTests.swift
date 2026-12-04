@@ -128,6 +128,58 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pane.folderPath == real(harness, "Alpha") && pane.viewer == nil })
         }
 
+        // A file in place with edits, its pane sent to another folder by the tree or the path bar: the edits are asked
+        // about before the pane moves. Cancel leaves the pane, the file and the tree's row as they were; Don't Save
+        // and Save close the viewer and the pane goes where it was sent.
+        @Test func aCommandSendingAPaneWithEditsElsewhereAsksFirst() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            await settled(pane)
+            func edit(_ name: String) async throws -> TextViewerController {
+                pane.content.select(paths: [real(harness, name)])
+                tab.perform(.viewFile)
+                let viewer = try #require(pane.viewer)
+                #expect(await waitUntil { viewer.isText })
+                viewer.setEditing(true)
+                viewer.textView.insertText("// new\n", replacementRange: NSRange(location: 0, length: 0))
+                #expect(viewer.isDirty)
+                return viewer
+            }
+            func answer(_ button: String, about name: String) async throws {
+                let asked = "Save changes to \u{201C}\(name)\u{201D}?"
+                #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == asked })
+                let alert = try #require(tab.frontAlert)
+                try #require(alert.buttons.first { $0.title == button }).performClick(nil)
+            }
+            let model = tab.sidebarController.model
+            let rowOnScreen = model.selected
+            let alpha = real(harness, "Alpha")
+
+            let viewer = try await edit("a.swift")
+            model.selectItem(.filesystem(alpha), byClick: true)
+            #expect(model.selected == .filesystem(alpha), "the row chosen shows at once")
+            try await answer("Cancel", about: "a.swift")
+            #expect(await waitUntil { model.selected == rowOnScreen }, "the row of the folder on screen again")
+            await settled(pane)
+            #expect(pane.folderPath == real(harness), "in \(pane.folderPath)")
+            #expect(pane.viewer === viewer && viewer.isDirty)
+
+            model.selectItem(.filesystem(alpha), byClick: true)
+            try await answer("Don\u{2019}t Save", about: "a.swift")
+            #expect(await waitUntil { pane.folderPath == alpha && pane.viewer == nil }, "in \(pane.folderPath)")
+            #expect(try String(contentsOfFile: real(harness, "a.swift"), encoding: .utf8) == "let a = 1\n")
+
+            tab.go(to: real(harness))
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "b.json")) != nil })
+            _ = try await edit("b.json")
+            tab.go(to: real(harness, "Work"))
+            try await answer("Save", about: "b.json")
+            #expect(await waitUntil { pane.folderPath == real(harness, "Work") && pane.viewer == nil })
+            #expect(try String(contentsOfFile: real(harness, "b.json"), encoding: .utf8) == "// new\n{\"b\": 2}\n")
+        }
+
         // A file in place renamed by another app, then moved to a folder of its own: the viewer shows it where it
         // is, its step of the history goes with it, and it has no place among the folder's files once it left.
         @Test func aFileInPlaceFollowsItsRenameAndMove() async throws {

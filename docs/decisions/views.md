@@ -489,6 +489,9 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Following goes on while editing: a new selection asks Save, Don't Save or Cancel when there are edits.
   - **The viewer gives way only to a command, and keeps to its file** (the owner, 2026-11-22).
     It closes when a command sends its pane to another folder (the tree, the path bar, Back and Forward, a favorite, a search's result, the Go menu), never because of what the pane reads on its own: its first folder, the folder again, the folder above one that went, a folder followed to its new name, Home for a disk that went.
+    **With edits, the command asks Save, Don't Save or Cancel before the pane moves** (the owner, 2026-12-04): Save or Don't Save closes the viewer and the pane goes where it was sent; Cancel leaves the pane, the file and its edits as they were, and the sidebar's row goes back to the folder on screen.
+    Replaced: the pane went to the new folder under the viewer, which stayed with its edits, and closing it later showed a folder nothing had asked about. Back already asked first.
+    A viewer in the other pane, beside the list, isn't asked about when the list's pane goes elsewhere: its own pane hasn't moved, and Follow asks only once the list selects another file (below).
     It knows its file by what it is, not by its path: renamed or moved, by this app or another, the file is shown, watched and saved where it went, its edits kept, and a file in place takes its step of Back and Forward along (its Next and Previous File go once it has left the folder).
     Beside the list, Follow on shows what the list selects, and the edited file stays until something else is chosen;
     Follow off stays on the file.
@@ -501,7 +504,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **Read or Edit is remembered** for the next file, and with each pane in a saved tab.
     Save is ⌘S, only in the pane that shows the file, written beside the file and put in its place so it keeps its permissions, tags and dates.
     Edited means the text differs from the file.
-    Leaving a file with edits asks: Back, another file, closing the viewer, the pane, the tab or the window, and quitting.
+    Leaving a file with edits asks: Back, another file, its pane sent to another folder, closing the viewer, the pane, the tab or the window, and quitting.
   - **The keyboard goes into the text when its pane is focused**, and a click anywhere in the viewer makes its pane active and gives it the keyboard.
     In Read the arrows, Space, Home and End move the text, and Tab goes on to the next pane.
     Esc in Edit goes to Read and Return in Read goes to Edit, for that file only;

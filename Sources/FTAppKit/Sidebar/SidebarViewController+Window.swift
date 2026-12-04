@@ -78,6 +78,10 @@ extension SidebarViewController {
         model.openFailed()
     }
 
+    func openDeclined() {
+        model.openDeclined()
+    }
+
     func hiddenFilesChanged(_ include: Bool) {
         model.includeHidden = include
         model.hiddenFilesChanged()

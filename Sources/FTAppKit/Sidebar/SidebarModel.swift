@@ -114,6 +114,9 @@ final class SidebarModel {
     private(set) var selected: TreeItemID?
     /// The row just pressed, shown selected before its folder has opened.
     private(set) var optimistic: TreeItemID?
+    /// The row the folder on screen selected as it arrived, and the part of the sidebar it is in: selected again when
+    /// the pane stays where it is after a row was chosen (`openDeclined`).
+    private var rowOnScreen: (id: TreeItemID?, subview: SidebarSubview) = (nil, .tree)
     private(set) var subview: SidebarSubview = .tree
     private(set) var favoritesExpanded = true { didSet { dropPresentations() } }
     private(set) var locationsExpanded = true { didSet { dropPresentations() } }
@@ -907,6 +910,7 @@ final class SidebarModel {
             }
         }
         optimistic = nil
+        rowOnScreen = (selected, subview)
         onChange()
     }
 
@@ -947,6 +951,7 @@ final class SidebarModel {
             select(nil, subview: nil)
         }
         optimistic = nil
+        rowOnScreen = (selected, subview)
         onChange()
     }
 
@@ -989,6 +994,15 @@ final class SidebarModel {
             break
         }
         optimistic = nil
+        rowOnScreen = (selected, subview)
+        onChange()
+    }
+
+    /// The pane stayed where it was after a row was chosen (Cancel kept a file's edits): the tree is shaped for the
+    /// folder on screen again and its row is selected as it was.
+    func openDeclined() {
+        openFailed()
+        select(rowOnScreen.id, subview: rowOnScreen.subview)
         onChange()
     }
 
@@ -1063,6 +1077,7 @@ final class SidebarModel {
         opening = nil
         selected = id
         optimistic = nil
+        rowOnScreen = (selected, subview)
         onChange()
     }
 
