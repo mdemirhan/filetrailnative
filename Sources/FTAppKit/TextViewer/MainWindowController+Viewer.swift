@@ -924,6 +924,7 @@ extension MainWindowController {
             let look = pane?.content.previewLook ?? PreviewLook(caption: .name)
             return (look.caption, look.captionPlace)
         }
+        viewer.pictures.memory = preferences.memoryForSpeed
         viewer.pictures.lastZoom = { [weak pane] in pane?.viewerLastZoom }
         viewer.pictures.onZoomChosen = { [weak pane] zoom in pane?.viewerLastZoom = zoom }
         viewer.pictures.lastPlace = { [weak pane] in pane?.viewerLastPlace }

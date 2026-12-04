@@ -297,36 +297,47 @@ private final class HeldWork: @unchecked Sendable {
         #expect(abs(PictureSlot.partResolution(shown: 0.3) - 0.3536) < 0.001)
     }
 
-    // The parts at their own pixels the slots keep are counted in the pictures' memory: the pictures kept give way
-    // to them, down to a quarter of it, and take it back once they go.
-    @Test func thePartsKeptAreCountedInThePicturesMemory() async throws {
+    // What is on screen at its own pixels takes nothing from the pictures kept: a large picture looked at never pushes
+    // out the pictures made ahead. A part kept of a file stepped away from is counted, and gives way to them.
+    @Test func thePartsOnScreenTakeNothingFromThePicturesKept() async throws {
         let image = try #require(TestPictures.image(width: 100, height: 100, color: .red))
-        let work: PictureLoader.Work = { _, _, _, kept in
-            var made = kept
+        let work: PictureLoader.Work = { job in
+            var made = job.kept
             made.headerTried = true
             made.header = PictureHeader(pixelSize: CGSize(width: 100, height: 100))
             made.rendered = DecodedPicture(image: image, isHDR: false)
             made.renderTried = true
-            return made
+            return PictureMade(made)
         }
         let bytes = DecodedPicture(image: image, isHDR: false).bytes
         let loader = PictureLoader(memoryLimit: bytes * 8, pressure: MemoryPressure(), work: work)
         let paths = (0..<6).map { "/\($0).jpg" }
+        // The files read ahead and behind: wanted, so their pictures never give way to parts kept for later.
+        loader.keep(only: paths, for: ObjectIdentifier(loader))
         for path in paths { loader.load(path, wants: wants(), ahead: true) }
         #expect(await waitUntil { loader.workCount == 0 })
         #expect(loader.memoryUsed == 6 * bytes)
         let slot = ObjectIdentifier(Started())
-        loader.holdParts(bytes * 5, for: slot)
-        #expect(loader.partsHeld == bytes * 5)
-        #expect(loader.memoryUsed == 3 * bytes, "\(loader.memoryUsed / bytes)")
-        // Never below a quarter.
-        loader.holdParts(bytes * 100, for: slot)
-        #expect(loader.memoryUsed == 2 * bytes, "\(loader.memoryUsed / bytes)")
-        loader.holdParts(0, for: slot)
-        #expect(loader.partsHeld == 0)
-        for path in paths { loader.load(path, wants: wants(), ahead: true) }
-        #expect(await waitUntil { loader.workCount == 0 })
+        func part(_ bytes: Int, shown: Bool) throws -> HeldPart {
+            let picture = try #require(TestPictures.image(width: 1, height: 1, color: .red))
+            return HeldPart(image: picture, bytes: bytes, path: "/shown.jpg", shown: shown, whole: nil)
+        }
+        let onScreen = try part(bytes * 100, shown: true)
+        loader.holdParts([onScreen], for: slot)
+        #expect(loader.partsShown == bytes * 100 && loader.partsHeld == 0)
         #expect(loader.memoryUsed == 6 * bytes)
+        // Kept of a file stepped away from: past what the pictures leave free, it gives way.
+        var released = 0
+        loader.onPartBehindWanted(by: slot) {
+            released += 1
+            loader.holdParts([onScreen], for: slot)
+        }
+        loader.holdParts([onScreen, try part(bytes, shown: false)], for: slot)
+        #expect(released == 0 && loader.partsHeld == bytes)
+        loader.holdParts([onScreen, try part(bytes * 3, shown: false)], for: slot)
+        #expect(released == 1 && loader.partsHeld == 0 && loader.memoryUsed == 6 * bytes)
+        loader.forgetSlot(slot)
+        #expect(loader.partsShown == 0)
     }
 
     // Two files whose names differ only in how their accent is stored are two files, each with its own picture: kept,
@@ -336,14 +347,14 @@ private final class HeldWork: @unchecked Sendable {
         let blue = try #require(TestPictures.image(width: 10, height: 10, color: .blue))
         let composed = "/s/\u{E9}t\u{E9}.jpg"
         let decomposed = "/s/e\u{301}te\u{301}.jpg"
-        let work: PictureLoader.Work = { _, path, _, kept in
-            var made = kept
+        let work: PictureLoader.Work = { job in
+            var made = job.kept
             made.headerTried = true
             made.header = PictureHeader(pixelSize: CGSize(width: 10, height: 10))
-            let image = path.unicodeScalars.contains("\u{301}") ? blue : red
+            let image = job.path.unicodeScalars.contains("\u{301}") ? blue : red
             made.rendered = DecodedPicture(image: image, isHDR: false)
             made.renderTried = true
-            return made
+            return PictureMade(made)
         }
         let loader = PictureLoader(memoryLimit: 10_000_000, pressure: MemoryPressure(), work: work)
         var heard: [String: CGImage] = [:]
@@ -385,7 +396,10 @@ private final class HeldWork: @unchecked Sendable {
         let image = try #require(TestPictures.image(width: 8, height: 8, color: .red))
         let picture = DecodedPicture(image: image, isHDR: false)
         let rendering = Gate()
-        let work: PictureLoader.Work = { step, _, wants, kept in
+        let work: PictureLoader.Work = { job in
+            let step = job.step
+            let wants = job.wants
+            let kept = job.kept
             var made = kept
             switch step {
             case .first:
@@ -401,8 +415,10 @@ private final class HeldWork: @unchecked Sendable {
                 rendering.wait()
                 made.rendered = picture
                 made.renderTried = true
+            case .whole:
+                break
             }
-            return made
+            return PictureMade(made)
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         let path = "/shot.dng"
@@ -424,12 +440,14 @@ private final class HeldWork: @unchecked Sendable {
     @Test func theFileShownIsNotHeldBehindFilesSteppedPast() async throws {
         let held = Gate()
         let started = Started()
-        let work: PictureLoader.Work = { _, path, _, kept in
+        let work: PictureLoader.Work = { job in
+            let path = job.path
+            let kept = job.kept
             started.add(path)
             if path != "/c.jpg" { held.wait() }
             var made = kept
             made.headerTried = true
-            return made
+            return PictureMade(made)
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         #expect(loader.atOnce == 2)
@@ -455,7 +473,9 @@ private final class HeldWork: @unchecked Sendable {
         let held = Gate()
         let calls = Order()
         let image = try #require(TestPictures.image(width: 8, height: 8, color: .red))
-        let work: PictureLoader.Work = { _, path, _, kept in
+        let work: PictureLoader.Work = { job in
+            let path = job.path
+            let kept = job.kept
             calls.begin(path)
             if calls.begun.count == 1 { held.wait() }
             calls.end()
@@ -465,7 +485,7 @@ private final class HeldWork: @unchecked Sendable {
             made.rendered = DecodedPicture(image: image, isHDR: false)
             made.renderTried = true
             made.modified = Date(timeIntervalSince1970: Double(calls.begun.count))
-            return made
+            return PictureMade(made)
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         var heard: [PictureVersions] = []
@@ -486,13 +506,15 @@ private final class HeldWork: @unchecked Sendable {
     @Test func aPictureChangedWhileItIsMadeAheadIsLeft() async throws {
         let held = Gate()
         let calls = Order()
-        let work: PictureLoader.Work = { _, path, _, kept in
+        let work: PictureLoader.Work = { job in
+            let path = job.path
+            let kept = job.kept
             calls.begin(path)
             held.wait()
             calls.end()
             var made = kept
             made.headerTried = true
-            return made
+            return PictureMade(made)
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         loader.load("/ahead.jpg", wants: wants(), ahead: true)
@@ -510,7 +532,9 @@ private final class HeldWork: @unchecked Sendable {
     @Test func aSlotClearedAsItHearsOfAPictureKeptListensNoLonger() async throws {
         let readable = Started()
         let image = try #require(TestPictures.image(width: 8, height: 8, color: .red))
-        let work: PictureLoader.Work = { _, path, _, kept in
+        let work: PictureLoader.Work = { job in
+            let path = job.path
+            let kept = job.kept
             var made = kept
             made.headerTried = true
             if path != "/bad.jpg" || readable.has("/bad.jpg") {
@@ -518,7 +542,7 @@ private final class HeldWork: @unchecked Sendable {
                 made.rendered = DecodedPicture(image: image, isHDR: false)
                 made.renderTried = true
             }
-            return made
+            return PictureMade(made)
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         let pictures = ViewerPictures(loader: loader)
@@ -551,11 +575,11 @@ private final class HeldWork: @unchecked Sendable {
     // what the loader decides doesn't hang on how busy the Mac is.
     @Test func steppingFastDoesntPileUpWorkForFilesSteppedPast() async throws {
         let held = HeldWork()
-        let work: PictureLoader.Work = { _, path, _, kept in
-            held.run(path)
-            var made = kept
+        let work: PictureLoader.Work = { job in
+            held.run(job.path)
+            var made = job.kept
             made.headerTried = true
-            return made
+            return PictureMade(made)
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         let paths = (0..<40).map { "/\($0).jpg" }
@@ -612,7 +636,11 @@ private final class HeldWork: @unchecked Sendable {
         let renders = Started()
         let image = try #require(TestPictures.image(width: 100, height: 100, color: .red))
         let picture = DecodedPicture(image: image, isHDR: false)
-        let work: PictureLoader.Work = { step, path, wants, kept in
+        let work: PictureLoader.Work = { job in
+            let step = job.step
+            let path = job.path
+            let wants = job.wants
+            let kept = job.kept
             var made = kept
             switch step {
             case .first:
@@ -633,11 +661,13 @@ private final class HeldWork: @unchecked Sendable {
             case .render:
                 renders.add(path)
                 if path == "/y.arw" { held.wait() }
-                guard made.header != nil else { return made }
+                guard made.header != nil else { return PictureMade(made) }
                 made.rendered = picture
                 made.renderTried = true
+            case .whole:
+                break
             }
-            return made
+            return PictureMade(made)
         }
         // Room for three pictures.
         let loader = PictureLoader(memoryLimit: picture.bytes * 3, pressure: MemoryPressure(), work: work)
@@ -666,12 +696,14 @@ private final class HeldWork: @unchecked Sendable {
     @Test func aStepInOneViewerKeepsTheOthersWork() async throws {
         let held = Gate()
         let started = Started()
-        let work: PictureLoader.Work = { _, path, _, kept in
+        let work: PictureLoader.Work = { job in
+            let path = job.path
+            let kept = job.kept
             started.add(path)
             if path.hasPrefix("/busy") { held.wait() }
             var made = kept
             made.headerTried = true
-            return made
+            return PictureMade(made)
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         let first = Gate()
@@ -701,7 +733,11 @@ private final class HeldWork: @unchecked Sendable {
     // says it has nothing to show, for Quick Look to show it.
     @Test func rawOnlyShowsTheEmbeddedJPEGOfARawThatDoesntRender() async throws {
         let image = try #require(TestPictures.image(width: 100, height: 100, color: .red))
-        let work: PictureLoader.Work = { step, path, wants, kept in
+        let work: PictureLoader.Work = { job in
+            let step = job.step
+            let path = job.path
+            let wants = job.wants
+            let kept = job.kept
             var made = kept
             switch step {
             case .first:
@@ -716,8 +752,10 @@ private final class HeldWork: @unchecked Sendable {
                 }
             case .render:
                 made.renderTried = true
+            case .whole:
+                break
             }
-            return made
+            return PictureMade(made)
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         let pictures = ViewerPictures(loader: loader)
@@ -734,10 +772,11 @@ private final class HeldWork: @unchecked Sendable {
 
     // A slot gone listens no longer.
     @Test func aSlotGoneStopsListening() async throws {
-        let work: PictureLoader.Work = { _, _, _, kept in
+        let work: PictureLoader.Work = { job in
+            let kept = job.kept
             var made = kept
             made.headerTried = true
-            return made
+            return PictureMade(made)
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         do {
@@ -753,7 +792,11 @@ private final class HeldWork: @unchecked Sendable {
     @Test func rawsAreRenderedOneAtATimeTheFileShownsFirst() async throws {
         let renders = Started()
         let order = Order()
-        let work: PictureLoader.Work = { step, path, wants, kept in
+        let work: PictureLoader.Work = { job in
+            let step = job.step
+            let path = job.path
+            let wants = job.wants
+            let kept = job.kept
             var made = kept
             switch step {
             case .first:
@@ -768,8 +811,10 @@ private final class HeldWork: @unchecked Sendable {
                 order.end()
                 made.renderTried = true
                 renders.add(path)
+            case .whole:
+                break
             }
-            return made
+            return PictureMade(made)
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         loader.use(.more)
@@ -790,7 +835,11 @@ private final class HeldWork: @unchecked Sendable {
     // embedded JPEG only.
     @Test func everyRawAheadIsRenderedAndTheOneBehindIsNot() async throws {
         let renders = Started()
-        let work: PictureLoader.Work = { step, path, wants, kept in
+        let work: PictureLoader.Work = { job in
+            let step = job.step
+            let path = job.path
+            let wants = job.wants
+            let kept = job.kept
             var made = kept
             switch step {
             case .first:
@@ -802,8 +851,10 @@ private final class HeldWork: @unchecked Sendable {
             case .render:
                 made.renderTried = true
                 renders.add(path)
+            case .whole:
+                break
             }
-            return made
+            return PictureMade(made)
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         let pictures = ViewerPictures(loader: loader)

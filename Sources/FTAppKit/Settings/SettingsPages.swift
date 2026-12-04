@@ -162,8 +162,9 @@ final class SettingsPageView: NSView {
             \.showAvailableSpace)
         popup(
             behavior, "Use more memory, disk and processor for speed",
-            "More makes pictures further ahead in the viewer and renders camera RAWs ahead, keeps more previews in "
-                + "memory and the folders you just left, and keeps up to 2 GB of previews on disk instead of 1 GB.",
+            "More makes pictures further ahead in the viewer, renders camera RAWs ahead and the picture shown at full "
+                + "size for zooming in, keeps more previews in memory and the folders you just left, and keeps up to 2 GB "
+                + "of previews on disk instead of 1 GB.",
             label: "Use more memory, disk and processor for speed",
             options: MemoryForSpeed.allCases.map { ($0, $0.label) }, \.memoryForSpeed)
     }

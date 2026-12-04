@@ -38,6 +38,22 @@ import Testing
         #expect(cache.count == 3 && cache.costingCount == 1 && cache.totalCost == 8)
     }
 
+    // Trimmed to a limit with some entries kept whatever they cost: the least recently used of the others go, only as
+    // many as bring the cost down to the limit, and what they cost is said.
+    @Test func aTrimLetsGoOnlyOfWhatMayGo() {
+        var cache = cache(costLimit: 100)
+        for (name, cost) in [("old", 3), ("kept", 5), ("middle", 4), ("new", 2)] { cache.write(cost, for: name) }
+        #expect(cache.cost(where: { $0 != "kept" }) == 9)
+        // 14 down to 9: "old" (3) and "middle" (4) go, the oldest first; "kept" stays, "new" isn't needed.
+        #expect(cache.trim(to: 9) { $0 != "kept" } == 7)
+        #expect(cache.peek("old") == nil && cache.peek("middle") == nil)
+        #expect(cache.peek("kept") == 5 && cache.peek("new") == 2 && cache.totalCost == 7)
+        // Under the limit already: nothing goes.
+        #expect(cache.trim(to: 7) { _ in true } == 0 && cache.totalCost == 7)
+        // Nothing that may go is left to bring it down: what may not stays over the limit.
+        #expect(cache.trim(to: 0) { $0 == "new" } == 2 && cache.peek("kept") == 5 && cache.totalCost == 5)
+    }
+
     @Test func anEntryWrittenAgainMovesToItsList() {
         var cache = cache()
         cache.write(0, for: "a")

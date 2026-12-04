@@ -857,7 +857,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // waits for the picture only. The read then finds it begun (a link's original is shown once it is found).
         if shownBody == .image, PictureReader.isPicture(path: path) {
             let (fit, scale) = pictureZoom
-            pictures.show(path, modified: nil, fit: fit, scale: scale, middle: keptMiddle, keepsCompare: keepsCompare)
+            pictures.show(
+                path, modified: nil, fit: fit, scale: scale, middle: keptMiddle, keepsCompare: keepsCompare,
+                handsWholeOver: keepsCompare)
             labelPicture()
         }
         refreshChrome()

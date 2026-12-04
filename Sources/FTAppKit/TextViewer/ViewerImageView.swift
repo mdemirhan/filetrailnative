@@ -406,6 +406,12 @@ final class ViewerImageView: NSScrollView {
 
     private func viewChanged() {
         onViewChange()
+        settleSoon()
+    }
+
+    /// Tells of the view at rest (`onSettled`) once it has been still for `settleDelay`, as after a change: a picture
+    /// shown again where it was (behind Survey's pictures) does what a view coming to rest does.
+    func settleSoon() {
         settleWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }

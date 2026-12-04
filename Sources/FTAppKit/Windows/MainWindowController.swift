@@ -2206,10 +2206,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         if areas.contains(.previews) {
             // The Previews view's budgets are the app's: the same in every window.
             PreviewThumbnails.apply(preferences.memoryForSpeed)
+            // So are the viewer's pictures, which every viewer shares, whether one is open or not.
+            PictureLoader.shared.use(preferences.memoryForSpeed)
             for pane in panes {
                 pane.content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
                 pane.content.showsFormatBadges = preferences.previewFormatBadges
                 pane.content.memoryForSpeed = preferences.memoryForSpeed
+                // What the viewer's pictures make and keep follows at once, before its next step.
+                pane.viewer?.pictures.memory = preferences.memoryForSpeed
             }
         }
         if areas.contains(.statusBar) {

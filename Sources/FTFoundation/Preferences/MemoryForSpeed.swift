@@ -46,7 +46,7 @@ public enum MemoryForSpeed: String, Codable, CaseIterable, Sendable, Hashable {
     }
 
     /// The viewer's pictures: a share of the Mac's memory (its divisor), kept between a floor and a cap. Standard is a
-    /// thirty-second, from 256 MB to 1 GB; More a sixteenth, from 512 MB to 2 GB.
+    /// thirty-second, from 256 MB to 1 GB; More a sixteenth, from 512 MB to 2 GB. What is on screen is outside it.
     public var pictureMemoryDivisor: UInt64 {
         switch self {
         case .standard: 32

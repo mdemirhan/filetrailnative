@@ -245,7 +245,7 @@ enum PictureReader {
 
     /// The part `rect` of the picture at its own pixels (in its upright pixels, from the top left), for a picture
     /// zoomed past the size it was decoded at, or at `resolution`, a share of them: a RAW rendered from its data, any
-    /// other decoded and cut, Core Image reading a JPEG's part without decoding the whole.
+    /// other decoded and cut (`upright`; a part of a JPEG of 144 megapixels took 0.1 s and 0.5 GB while it was made).
     static func part(
         _ url: URL, header: PictureHeader, rect: CGRect, hdr: Bool, resolution: CGFloat = 1
     ) -> DecodedPicture? {
@@ -268,10 +268,12 @@ enum PictureReader {
                 height: flipped.height * sy)
             return render(filter, part: part, hdr: hdr && header.isProRaw)
         }
-        var options: [CIImageOption: Any] = [.applyOrientationProperty: true]
         let wantsHDR = hdr && header.hasGainMap
-        if wantsHDR { options[.expandToHDR] = true }
-        guard let image = CIImage(contentsOf: url, options: options) else { return nil }
+        let read =
+            wantsHDR
+            ? CIImage(contentsOf: url, options: [.applyOrientationProperty: true, .expandToHDR: true])
+            : upright(url)
+        guard let image = read else { return nil }
         let part = image.cropped(to: flipped)
         guard resolution < 1 else { return render(part, hdr: wantsHDR) }
         // Cut first, then made smaller, its edges carried on so none comes out dark: only the part is read.
@@ -283,6 +285,64 @@ enum PictureReader {
             .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: resolution])
             .cropped(to: CGRect(origin: .zero, size: size))
         return render(smaller, hdr: wantsHDR)
+    }
+
+    /// The picture whole at all its pixels, as `part` makes it.
+    static func whole(_ url: URL, header: PictureHeader, hdr: Bool) -> DecodedPicture? {
+        part(url, header: header, rect: CGRect(origin: .zero, size: header.pixelSize), hdr: hdr)
+    }
+
+    /// A RAW rendered once whole at all its pixels, and its picture at the screen's size, no larger than
+    /// `longestSide`, made from that whole rather than by a second rendering: the two took 0.02 to 0.2 s more than the
+    /// picture at the screen's size alone, against 0.2 to 0.65 s for a rendering of its own (measured 2026-12-04).
+    /// Nil for a RAW macOS can't render; the whole alone nil where it adds nothing to the picture at the screen's size.
+    static func renderedWithWhole(
+        _ url: URL, header: PictureHeader, longestSide: Int, hdr: Bool
+    ) -> (rendered: DecodedPicture, whole: DecodedPicture?)? {
+        guard header.isRaw, let filter = rawFilter(url, header: header) else { return nil }
+        let wantsHDR = hdr && header.isProRaw
+        // Not rendered whole (memory for so many pixels refused): rendered at the screen's size as before, so a RAW
+        // macOS renders is never taken for one it doesn't.
+        guard let whole = render(filter, part: nil, hdr: wantsHDR) else {
+            return rendered(url, header: header, longestSide: longestSide, hdr: hdr).map { ($0, nil) }
+        }
+        // Made no larger than the screen's size: it is that picture, and no whole is drawn over it.
+        guard max(whole.image.width, whole.image.height) > longestSide else { return (whole, nil) }
+        // Made smaller it couldn't be: the picture at the screen's size is rendered as before, never the whole in its
+        // place, which would be kept with the pictures at many times their size.
+        guard let smaller = smaller(whole, longestSide: longestSide) else {
+            return rendered(url, header: header, longestSide: longestSide, hdr: hdr).map { ($0, nil) }
+        }
+        return (smaller, whole)
+    }
+
+    /// `picture` made smaller, its longer side `longestSide` pixels, as sharp as Core Image's Lanczos makes it, its
+    /// edges carried on so none comes out dark; with the light above white it holds.
+    private static func smaller(_ picture: DecodedPicture, longestSide: Int) -> DecodedPicture? {
+        let width = CGFloat(picture.image.width)
+        let height = CGFloat(picture.image.height)
+        let scale = CGFloat(longestSide) / max(width, height)
+        let size = CGSize(
+            width: max(1, (width * scale).rounded()), height: max(1, (height * scale).rounded()))
+        let made = CIImage(cgImage: picture.image).clampedToExtent()
+            .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale])
+            .cropped(to: CGRect(origin: .zero, size: size))
+        return render(made, hdr: picture.isHDR)
+    }
+
+    /// The picture upright, as Core Image reads it: a JPEG decoded by ImageIO and handed to Core Image, any other kind
+    /// read by Core Image itself. For a JPEG as fast as Core Image reading the file, and 0.3 s rather than 2.5 s for one
+    /// of 50 megapixels saved without chroma subsampling (4:4:4, as exports at the highest quality are), which Core
+    /// Image read slowly from about 47 megapixels up (measured 2026-12-04).
+    private static func upright(_ url: URL) -> CIImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions),
+            let type = (CGImageSourceGetType(source) as String?).flatMap(UTType.init), type.conforms(to: .jpeg),
+            let image = CGImageSourceCreateImageAtIndex(source, 0, sourceOptions)
+        else { return CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) }
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, sourceOptions) as? [CFString: Any]
+        let orientation =
+            (properties?[kCGImagePropertyOrientation] as? UInt32).flatMap(CGImagePropertyOrientation.init) ?? .up
+        return CIImage(cgImage: image).oriented(orientation)
     }
 
     private static func render(_ filter: CIRAWFilter, part: CGRect?, hdr: Bool) -> DecodedPicture? {

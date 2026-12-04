@@ -17,6 +17,22 @@ final class ViewerPictures {
     private(set) var isComparing = false
     /// The files made ready ahead.
     private(set) var ahead: [String] = []
+    /// The select's whole as Make Select or Swap took it away, for the candidate stepped to next if that is its file
+    /// (Swap): handed over rather than made again.
+    private var wholeHandedOver: PictureSlot.HandedWhole?
+    /// Settings → General ▸ Use more memory, disk and processor for speed: what the pictures shown make and keep
+    /// (`PictureSlot.memory`, `keepsPartBehind`) and the loader's budget. Given as the viewer is made and whenever the
+    /// setting changes, so the first picture shown has it too, and a viewer beside the list, which reads nothing ahead.
+    var memory = MemoryForSpeed.standard {
+        didSet {
+            guard memory != oldValue else { return }
+            loader.use(memory)
+            for slot in [main, candidate] {
+                slot.keepsPartBehind = memory.keepsPartBehind
+                slot.memory = memory
+            }
+        }
+    }
     /// A picture's zoom and place moving the other's, so the second move doesn't move the first again.
     private var linking = false
     /// The select's turn, zoom and place as Make Select or Swap found them, for the picture that becomes the select
@@ -143,10 +159,11 @@ final class ViewerPictures {
     /// Shows the picture at `path`, opening at `fit` and `scale`, with the middle of what shows at `middle` (a share of
     /// the picture's width and height) when it opens zoomed in; `again`: the same file changed on disk, its zoom kept.
     /// Compare ends with another file.
-    /// `keepsCompare`: Compare goes on with `path` as its select, the candidate stepped to after (Make Select, Swap).
+    /// `keepsCompare`: Compare goes on with `path` as its select (Make Select, Swap, or a link's original found as it
+    /// is read); `handsWholeOver`: the select's whole goes to the candidate stepped to next (Make Select, Swap).
     func show(
         _ path: String, modified: Date?, fit: ViewerImageView.Fit, scale: CGFloat, middle: CGPoint? = nil,
-        again: Bool = false, keepsCompare: Bool = false
+        again: Bool = false, keepsCompare: Bool = false, handsWholeOver: Bool = false
     ) {
         if !again, !keepsCompare, isComparing { endCompare() }
         if !again {
@@ -158,6 +175,7 @@ final class ViewerPictures {
         // (a link's original found as it is read) keeps what was taken as it was begun.
         let taken = selectView
         selectView = nil
+        wholeHandedOver = handsWholeOver && keepsCompare && isComparing ? main.wholeShown : nil
         if keepsCompare, isComparing {
             let view = main.imageView
             selectView =
@@ -166,7 +184,7 @@ final class ViewerPictures {
         }
         main.show(
             path, modified: modified, rawFiles: settings.rawFiles, fit: fit, scale: scale, middle: middle, again: again)
-        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
+        keepWanted()
     }
 
     /// The picture shown, begun before its file was read, was read with the date `modified`: one made of the file
@@ -178,7 +196,7 @@ final class ViewerPictures {
     /// The file shown was moved or renamed from `old` to `new`: its picture follows it.
     func moved(from old: String, to new: String) {
         if let path = main.path, samePath(path, old) { main.moved(to: new) }
-        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
+        keepWanted()
     }
 
     /// File Trail renamed or moved files, or folders they are in, and `rename` gives where each path is now: the
@@ -197,9 +215,13 @@ final class ViewerPictures {
 
     /// Nothing shown: another kind of file is.
     func clear() {
+        wholeHandedOver = nil
         if isComparing { endCompare() }
         main.clear()
-        candidate.clear()
+        candidate.clear(keepingBehind: false)
+        // The files around stay wanted: another kind of file shown between pictures keeps the read-ahead its step
+        // made (`prepareAhead` follows each step and changes it).
+        keepWanted()
     }
 
     /// Makes the pictures among `paths` ready, the files around the one shown, nearest first: the first `aheadCount`
@@ -207,9 +229,7 @@ final class ViewerPictures {
     /// the nearest pictures ahead have their RAW rendered too, as many as `memory` says. The work for any other file
     /// not begun is taken back.
     func prepareAhead(_ paths: [String], aheadCount: Int, memory: MemoryForSpeed = .standard) {
-        loader.use(memory)
-        main.keepsPartBehind = memory.keepsPartBehind
-        candidate.keepsPartBehind = memory.keepsPartBehind
+        self.memory = memory
         var wanted: [(path: String, wants: PictureWants)] = []
         for (index, path) in paths.enumerated() where PictureReader.isPicture(path: path) {
             var wants = main.wantsAhead(settings.rawFiles)
@@ -218,7 +238,7 @@ final class ViewerPictures {
             wanted.append((path, wants))
         }
         ahead = wanted.map(\.path)
-        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
+        keepWanted()
         for each in wanted { loader.load(each.path, wants: each.wants, ahead: true) }
     }
 
@@ -235,6 +255,11 @@ final class ViewerPictures {
         case (let one?, let other?): one.utf8.elementsEqual(other.utf8)
         default: false
         }
+    }
+
+    /// Takes back the work not begun for the files no longer wanted.
+    private func keepWanted() {
+        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
     }
 
     /// The slots that show a picture now.
@@ -255,7 +280,7 @@ final class ViewerPictures {
         candidate.panel.caption.isHidden = false
         main.panel.needsLayout = true
         candidate.panel.needsLayout = true
-        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
+        keepWanted()
         onChange()
     }
 
@@ -265,9 +290,13 @@ final class ViewerPictures {
         // Another candidate is linked again: the face's rank, kept, places it again once drawn.
         compareLinks.relink()
         updateCaptions()
-        candidate.show(path, modified: nil, rawFiles: settings.rawFiles, fit: main.imageView.fit, scale: 1)
+        // Swap: the select's whole goes to the candidate, which shows its file now, drawn as soon as it is.
+        let handed = wholeHandedOver
+        wholeHandedOver = nil
+        candidate.show(
+            path, modified: nil, rawFiles: settings.rawFiles, fit: main.imageView.fit, scale: 1, handed: handed)
         candidate.confirmWithDisk()
-        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
+        keepWanted()
         onChange()
     }
 
@@ -279,12 +308,14 @@ final class ViewerPictures {
         compareLinks.relink()
         captionNames = nil
         stage.comparing = false
-        candidate.clear()
+        wholeHandedOver = nil
+        // The candidate's pictures, the one kept of the file it showed before too, are let go with it.
+        candidate.clear(keepingBehind: false)
         main.panel.caption.isHidden = true
         candidate.panel.caption.isHidden = true
         main.panel.needsLayout = true
         candidate.panel.needsLayout = true
-        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
+        keepWanted()
         onChange()
     }
 
@@ -627,6 +658,8 @@ final class ViewerPictures {
         // The walk through the faces of the picture shown alone doesn't go on in Survey.
         if !isSurveying { faceWalk = nil }
         isSurveying = true
+        // The picture shown alone, hidden behind Survey's pictures, asks for no whole while they show.
+        main.makesWholes = false
         // The files on either side of the one under Survey aren't stepped to: those made ready ahead as the viewer
         // opened on it are let go, those not begun never made.
         ahead = []
@@ -683,13 +716,15 @@ final class ViewerPictures {
         // Those coming in drawn at once, from memory, take the view they share now.
         for slot in comingIn where slot.drawn != nil { placeSurveyPicture(slot, from: surveyView) }
         stage.needsLayout = true
-        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
+        keepWanted()
         onChange()
     }
 
     /// A slot for Survey's pictures, shown in `panel`.
     private func makeSurveySlot(_ panel: PicturePanel) -> PictureSlot {
         let slot = PictureSlot(panel: panel, loader: loader)
+        // Survey's pictures are small: each has the part shown made, not its whole.
+        slot.makesWholes = false
         slot.tools = surveyTools
         slot.imageView.clickZooms = false
         slot.imageView.keepsMiddleWhenResized = true
@@ -734,7 +769,9 @@ final class ViewerPictures {
         surveyLinked = []
         for slot in surveySlots where slot.path != nil { slot.clear() }
         stage.surveyCount = 0
-        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
+        // Shown alone again: zoomed in, it asks for its whole again.
+        main.makesWholes = true
+        keepWanted()
         onChange()
     }
 

@@ -1037,7 +1037,7 @@ extension ExplorerWindowlessTests {
         }
 
         // A picture too large to be made whole has the part shown made, a quarter more on each side, at the share of
-        // its pixels the screen shows, and counted in the pictures' memory.
+        // its pixels the screen shows, outside the pictures' memory as everything on screen is.
         @Test func aLargePictureHasThePartShownMadeAtTheScreensShare() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1045,7 +1045,7 @@ extension ExplorerWindowlessTests {
                 try TestPictures.writeJPEG(
                     width: 10_000, height: 5_200, color: .green, exif: nil, to: harness.folder.appending("big.jpg"))
             }
-            #expect(10_000 * 5_200 > PictureSlot.wholePartPixels)
+            #expect(10_000 * 5_200 > PictureWholeRules().largePicturePixels)
             let viewer = try open(real(harness, "big.jpg"), in: tab)
             let slot = viewer.pictures.main
             let picture = slot.imageView
@@ -1060,7 +1060,8 @@ extension ExplorerWindowlessTests {
             #expect(full.rect != whole && full.rect.contains(picture.visiblePixelRect))
             #expect(full.rect.width <= picture.visiblePixelRect.width * 1.5 + 2)
             #expect(full.resolution == 1 && full.size == full.rect.size)
-            #expect(PictureLoader.shared.partsHeld >= Int(full.size.width * full.size.height) * 4)
+            // On screen: outside the pictures' memory, which gives way to nothing for it.
+            #expect(PictureLoader.shared.partsShown >= Int(full.size.width * full.size.height) * 4)
             #expect(isGreen(TestPictures.middleColor(of: try #require(slot.imageView.detailImage))))
 
             // Between the size drawn and 100%: the part at the share the screen shows, up to twice as many pixels.

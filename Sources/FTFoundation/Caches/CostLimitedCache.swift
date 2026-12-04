@@ -103,6 +103,28 @@ public struct CostLimitedCache<Key: Hashable, Value> {
         free.keepNewest(free.count / 2)
     }
 
+    /// What the costing entries whose key `matches` cost.
+    @inlinable
+    public func cost(where matches: (Key) -> Bool) -> Int {
+        costing.nodesFromOldest.reduce(0) { total, node in matches(node.key) ? total + cost(node.value) : total }
+    }
+
+    /// Lets the least recently used costing entries whose key `mayGo` go until all cost at most `limit`; the others
+    /// stay whatever they cost. Returns what was let go, in bytes.
+    @inlinable
+    @discardableResult
+    public mutating func trim(to limit: Int, onlyWhere mayGo: (Key) -> Bool) -> Int {
+        guard spent > limit else { return 0 }
+        var freed = 0
+        for node in costing.nodesFromOldest where spent > limit && mayGo(node.key) {
+            guard let dropped = costing.remove(node.key) else { continue }
+            let bytes = cost(dropped)
+            spent -= bytes
+            freed += bytes
+        }
+        return freed
+    }
+
     /// Lets the least recently used costing entries go until they cost at most `limit`; while keeping one, the most
     /// recent stays whatever it costs.
     @inlinable
