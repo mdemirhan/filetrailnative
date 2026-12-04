@@ -349,8 +349,9 @@ struct PictureAnalysis: @unchecked Sendable {
         return PictureAnalysis(histogram: histogram, marks: image)
     }
 
-    /// The longest side focus peaking's marks are made at, for the picture drawn and for a part at its own pixels.
-    static let peakingSide = 8192
+    /// The longest side focus peaking's marks are made at, for the picture drawn and for a part at its own pixels: a
+    /// screen's width and more, which a part of what shows at 100% fits in.
+    static let peakingSide = 4096
 
     /// Focus peaking's marks of `image`, its shape, made at its own size up to `peakingSide`; nil with nothing marked.
     static func focusMarks(of image: CGImage) -> CGImage? {

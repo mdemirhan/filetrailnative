@@ -24,23 +24,27 @@ public enum FocusPeaking {
             rgba.count >= bytesPerRow * (height - 1) + width * 4
         else { return 0 }
         let source = rgba.bindMemory(to: UInt8.self)
-        let target = marks.bindMemory(to: UInt32.self)
-        // The luminance of each pixel, read once.
-        var light = [Int32](repeating: 0, count: width * height)
+        // Written a pixel at a time by unaligned stores: a few pixels' marks may be held where a UInt32 can't be bound.
+        func setMark(_ index: Int, _ value: UInt32) {
+            marks.storeBytes(of: value, toByteOffset: index * 4, as: UInt32.self)
+        }
+        // The luminance of each pixel, read once, a byte each.
+        var light = [UInt8](repeating: 0, count: width * height)
         for row in 0..<height {
             var at = row * bytesPerRow
             let start = row * width
             for column in 0..<width {
-                light[start + column] =
-                    (77 * Int32(source[at]) + 150 * Int32(source[at + 1]) + 29 * Int32(source[at + 2])) >> 8
+                light[start + column] = UInt8(
+                    (77 * Int32(source[at]) + 150 * Int32(source[at + 1]) + 29 * Int32(source[at + 2])) >> 8)
                 at += 4
             }
         }
-        for index in 0..<(width * height) { target[index] = 0 }
+        for index in 0..<(width * height) { setMark(index, 0) }
         guard width > 2, height > 2 else { return 0 }
         let threshold = Int32(level)
         var marked = 0
-        light.withUnsafeBufferPointer { lum in
+        light.withUnsafeBufferPointer { bytes in
+            func lum(_ index: Int) -> Int32 { Int32(bytes[index]) }
             for row in 1..<(height - 1) {
                 let above = (row - 1) * width
                 let here = row * width
@@ -49,13 +53,13 @@ public enum FocusPeaking {
                     let left = column - 1
                     let right = column + 1
                     let x =
-                        (lum[above + right] + 2 * lum[here + right] + lum[below + right])
-                        - (lum[above + left] + 2 * lum[here + left] + lum[below + left])
+                        (lum(above + right) + 2 * lum(here + right) + lum(below + right))
+                        - (lum(above + left) + 2 * lum(here + left) + lum(below + left))
                     let y =
-                        (lum[below + left] + 2 * lum[below + column] + lum[below + right])
-                        - (lum[above + left] + 2 * lum[above + column] + lum[above + right])
+                        (lum(below + left) + 2 * lum(below + column) + lum(below + right))
+                        - (lum(above + left) + 2 * lum(above + column) + lum(above + right))
                     if abs(x) + abs(y) >= threshold {
-                        target[here + column] = mark
+                        setMark(here + column, mark)
                         marked += 1
                     }
                 }

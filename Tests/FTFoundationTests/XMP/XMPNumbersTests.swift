@@ -25,4 +25,29 @@ struct XMPNumbersTests {
         #expect(XMPFields.rating(microsoft: "1e20") == nil)
         #expect(XMPFields.rating(microsoft: "75") == .stars(4))
     }
+
+    // Rating 0 says the picture has no rating: it wins over an older packet's stars, and over Windows' rating in the
+    // same packet, as a rating would.
+    @Test func anUnratingWinsAsARatingWould() {
+        let unrated = XMPFields([
+            XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "0"),
+            XMPProperty(namespace: XMPNamespace.microsoftPhoto, name: "Rating", value: "75"),
+        ])
+        #expect(unrated.rating == nil && unrated.saysUnrated)
+        let stars = XMPFields([XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "3")])
+        let packets = [
+            XMPPacket(origin: .sidecar("IMG.xmp"), fields: unrated), XMPPacket(origin: .file, fields: stars),
+        ]
+        let summary = XMPSummary(packets: packets, pictureName: "IMG.ARW", isRaw: true)
+        #expect(summary.rating == nil && summary.disagreements.contains(.rating))
+        // Without the unrating, the file's stars.
+        let silent = [XMPPacket(origin: .sidecar("IMG.xmp"), fields: XMPFields()), packets[1]]
+        #expect(XMPSummary(packets: silent, pictureName: "IMG.ARW", isRaw: true).rating == .stars(3))
+    }
+
+    // A time zone offset no place has is no date, not one in this Mac's zone.
+    @Test func anOffsetPastEighteenHoursIsNoDate() {
+        #expect(XMPDate.parse("2026-11-02T10:11:12+25:00") == nil)
+        #expect(XMPDate.parse("2026-11-02T10:11:12+01:00") != nil)
+    }
 }

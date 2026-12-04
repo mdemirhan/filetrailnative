@@ -97,6 +97,8 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
     }
 
     private(set) var lines: [Line] = []
+    /// The words the table was filtered by last; nil before it was.
+    private var filtered: String?
 
     static let width: CGFloat = 440
     static let inset: CGFloat = 14
@@ -193,11 +195,14 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
     func applyFilter() {
         guard let metadata else { return }
         let query = filter.stringValue
+        // A key is heard both as a change of the text and as the field's action: the second finds the same.
+        guard query != filtered else { return }
+        filtered = query
         shown = metadata.matching(query)
         lines = Self.lines(of: shown)
         table.deselectAll(nil)
         table.reloadData()
-        table.scrollRowToVisible(0)
+        if !lines.isEmpty { table.scrollRowToVisible(0) }
         let found = !lines.isEmpty
         scroll.isHidden = !found
         noMatch.isHidden = found

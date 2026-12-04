@@ -27,7 +27,8 @@ public enum XMPLookup {
                 guard lstat(candidate, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
                     seen.insert(UInt64(info.st_ino)).inserted
                 else { continue }
-                found.append(candidate)
+                // By the name it has on its disk: one that ignores case finds `IMG.XMP` asked for as `IMG.xmp`.
+                found.append(DiskPath.nameOnDisk(candidate).map { folder.appending($0).string } ?? candidate)
             }
         }
         return found
@@ -128,10 +129,11 @@ public enum XMPLookup {
     private static let kept = OSAllocatedUnfairLock(initialState: (byPath: [String: Kept](), order: [String]()))
     static let keptLimit = 1000
 
-    /// What the sidecar at `path` says, read again only when its time or size changed.
+    /// What the sidecar at `path` says, read again only when its time or size changed. One in iCloud only says nothing
+    /// for now, which isn't kept: downloaded, it keeps its time and size.
     public static func cachedSidecar(_ path: String) -> XMPFields? {
         var info = stat()
-        guard stat(path, &info) == 0 else { return nil }
+        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         let (seconds, nanoseconds, size) = (info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec, Int64(info.st_size))
         if let known = kept.withLock({ $0.byPath[path] }), known.modifiedSeconds == seconds,
             known.modifiedNanoseconds == nanoseconds, known.size == size

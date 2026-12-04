@@ -175,14 +175,19 @@ final class ConvertImagesSheetView: DialogPanelView {
         }
     }
 
-    /// Looks at the folder off the main thread; Convert waits for the answer.
+    /// Looks at the folder off the main thread; Convert waits for the answer. Only the last look's answer is taken: an
+    /// earlier look at the same folder, chosen again since, may answer after it.
     private func look(at folder: String) {
         let check = checkFolder
+        lookNumber += 1
+        let number = lookNumber
         Task { [weak self] in
             let problem = await check(folder)
-            self?.change { $0.destinationLooked(problem, at: folder) }
+            guard let self, number == self.lookNumber else { return }
+            self.change { $0.destinationLooked(problem, at: folder) }
         }
     }
+    private var lookNumber = 0
 
     private func change(_ edit: (inout ConvertImagesSheet) -> Void) {
         edit(&sheet)

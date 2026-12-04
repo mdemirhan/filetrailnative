@@ -97,7 +97,14 @@ final class SearchSession {
     private(set) var companionCursor = 0
     /// What was found beside the results (`SearchUpdate.companions`): kept with them, so the sidecars fold into their
     /// pictures, also when Show Last Search Results brings them back.
-    private(set) var resultCompanions: [SearchResultItem] = []
+    private(set) var resultCompanions: [SearchResultItem] = [] {
+        didSet { if resultCompanions.isEmpty { companionPaths = [] } }
+    }
+    /// Whether the disk searched tells names apart by case (`SearchUpdate.caseSensitive`), which the results' sidecars
+    /// are paired by; as Macs' disks are, not, until the search says.
+    private(set) var resultsCaseSensitive = false
+    /// The paths of `resultCompanions`, kept with them, so a poll's are checked against them without making a set.
+    private var companionPaths = Set<String>()
     /// Results kept from the previous search because they also match the new one; the new search finds them again,
     /// and they are not listed twice.
     private var keptResultPaths: Set<String> = []
@@ -404,6 +411,7 @@ final class SearchSession {
             resultCompanions, rootPath: rootPath, removed: write.removed, renamed: write.renamed)
         {
             resultCompanions = patched
+            companionPaths = Set(patched.map(\.path))
             change.insert(.results)
         }
         if let patched = SearchResults.afterWrite(
@@ -422,6 +430,14 @@ final class SearchSession {
             cachedSearchSelection = Self.selection(cachedSearchSelection, after: write.renamed)
             change.insert(.results)
         }
+        // A sidecar the write put beside a result (a shared one copied for a picture renamed alone) is a companion, as
+        // the walk would have found it: the picture it belongs to folds it and carries it.
+        let arrived = Self.companionsArrived(write.arrived, results: results, known: companionPaths)
+        if !arrived.isEmpty {
+            resultCompanions += arrived
+            companionPaths.formUnion(arrived.map(\.path))
+            change.insert(.results)
+        }
         if !mayBeMissingItems, write.addsInside(rootPath) || (isRunning && !change.isEmpty) {
             mayBeMissingItems = true
             change.insert(.status)
@@ -431,6 +447,33 @@ final class SearchSession {
 
     /// The results' paths, for a write to tell whether it acted on them.
     var resultPaths: Set<ExactPath> { Set(results.map { ExactPath($0.path) }) }
+    /// The results' paths and their companions': a write that acted only on a companion (the RAW of a JPEG found,
+    /// trashed from the other pane) changes what the results fold.
+    var resultAndCompanionPaths: Set<ExactPath> { resultPaths.union(companionPaths.lazy.map(ExactPath.init)) }
+
+    /// The files of `arrived` with a sidecar's extension in a folder of `results`, neither a result nor `known`, as
+    /// companions: named from their paths, nothing read.
+    static func companionsArrived(_ arrived: [String], results: [SearchResultItem], known: Set<String>)
+        -> [SearchResultItem]
+    {
+        let candidates = arrived.filter { path in
+            !known.contains(path) && SidecarIndex.extensions.contains(NodePath.extname(path).dropFirst().lowercased())
+        }
+        guard !candidates.isEmpty else { return [] }
+        let resultPaths = Set(results.lazy.map(\.path))
+        var folders: [String: String] = [:]
+        for result in results where folders[result.parentPath] == nil {
+            folders[result.parentPath] = result.relativeParentPath
+        }
+        return candidates.compactMap { path in
+            let folder = NodePath.dirname(path)
+            guard !resultPaths.contains(path), let relative = folders[folder] else { return nil }
+            let name = NodePath.basename(path)
+            return SearchResultItem(
+                path: path, name: name, fileExtension: NodePath.extname(path).dropFirst().lowercased(), kind: .file,
+                isHidden: name.hasPrefix("."), parentPath: folder, relativeParentPath: relative)
+        }
+    }
 
     /// `selection` with what was renamed at its new paths.
     static func selection(_ selection: ContentSelection, after renamed: [SearchResultRename]) -> ContentSelection {
@@ -827,13 +870,11 @@ final class SearchSession {
         var change: Change =
             update.status != status || update.error != error || update.truncated != truncated ? .status : []
         // Each once, though the search before may have found it too.
-        let newCompanions =
-            resultCompanions.isEmpty || update.companions.isEmpty
-            ? update.companions
-            : {
-                let known = Set(resultCompanions.map(\.path))
-                return update.companions.filter { !known.contains($0.path) }
-            }()
+        if let sensitive = update.caseSensitive, sensitive != resultsCaseSensitive {
+            resultsCaseSensitive = sensitive
+            change.insert(.results)
+        }
+        let newCompanions = update.companions.filter { companionPaths.insert($0.path).inserted }
         if !newCompanions.isEmpty {
             resultCompanions += newCompanions
             change.insert(.results)

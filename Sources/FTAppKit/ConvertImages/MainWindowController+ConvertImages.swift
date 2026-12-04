@@ -10,12 +10,19 @@ extension MainWindowController {
             _ = await actions.convertImages(paths, options: options, destination: destination)
         }
 
-    /// Whether a folder takes the new images: there, writable, and not in the Trash. Read off the main thread, as a
-    /// share or a slow disk may take a while to answer. Tests swap it.
-    static var checkConvertDestination: @Sendable (String, String) async -> ConvertImagesSheet.DestinationProblem? = {
+    /// Whether a folder takes the new images (`lookAtConvertDestination`); tests swap it.
+    static var checkConvertDestination: @Sendable (String, String) async -> ConvertImagesSheet.DestinationProblem? =
+        lookAtConvertDestination
+
+    /// Whether a folder takes the new images: there, writable, and not in the Trash, nor a link into it. Read off the
+    /// main thread, as a share or a slow disk may take a while to answer.
+    static let lookAtConvertDestination: @Sendable (String, String) async -> ConvertImagesSheet.DestinationProblem? = {
         folder, home in
         if Paths.isInsideTrash(folder, homePath: home) { return .inTrash }
         return await BlockingWork.run(qos: .userInitiated) {
+            let resolved = FolderIdentity.realPath(folder)
+            let resolvedHome = FolderIdentity.realPath(home)
+            if resolved != folder, Paths.isInsideTrash(resolved, homePath: resolvedHome) { return .inTrash }
             var isFolder: ObjCBool = false
             guard FileManager.default.fileExists(atPath: folder, isDirectory: &isFolder), isFolder.boolValue else {
                 return .gone
@@ -85,7 +92,8 @@ extension MainWindowController {
 
     /// The folder the other pane shows, where there are two and it shows one (not search results).
     private var otherPaneFolderForConvert: String? {
-        guard showsTwoPanes, let other = panes.first(where: { $0 !== activePane }), other.searchRootPath == nil
+        guard showsTwoPanes, let other = panes.first(where: { $0 !== activePane }), other.searchRootPath == nil,
+            !other.shownFolderPath.isEmpty
         else { return nil }
         return other.shownFolderPath
     }

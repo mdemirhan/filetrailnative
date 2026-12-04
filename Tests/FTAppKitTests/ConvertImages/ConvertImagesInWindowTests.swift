@@ -178,6 +178,23 @@ extension ExplorerWindowlessTests {
         }
 
         // A Mac that can't write AVIF isn't offered it, and a format chosen on one that can gives way.
+        @Test func aFolderInTheTrashOrALinkIntoItTakesNoImages() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let home = harness.folder.url.appendingPathComponent("home").path
+            let inTrash = home + "/.Trash/Kept"
+            try FileManager.default.createDirectory(atPath: inTrash, withIntermediateDirectories: true)
+            let link = harness.folder.url.appendingPathComponent("Link").path
+            try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: inTrash)
+            let plain = harness.folder.url.appendingPathComponent("Plain").path
+            try FileManager.default.createDirectory(atPath: plain, withIntermediateDirectories: true)
+            let look = MainWindowController.lookAtConvertDestination
+            #expect(await look(inTrash, home) == .inTrash)
+            #expect(await look(link, home) == .inTrash)
+            #expect(await look(plain, home) == nil)
+            #expect(await look(plain + "/Gone", home) == .gone)
+        }
+
         @Test func onlyTheFormatsTheMacCanWriteAreOffered() async throws {
             let formats = MainWindowController.writableImageFormats
             defer { MainWindowController.writableImageFormats = formats }

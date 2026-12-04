@@ -145,7 +145,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
 
     /// `write` changes the results when it acted on them, and the selection on screen follows what it renamed.
     func applyWrite(_ write: SearchAfterWrite) {
-        guard session.hasCachedSearch, write.actsOn(session.resultPaths) else { return }
+        guard session.hasCachedSearch, write.actsOn(session.resultAndCompanionPaths) else { return }
         let selecting = showsResults ? SearchSession.selection(pane.content.selection, after: write.renamed) : nil
         session.applyWrite(write)
         if let selecting, showsResults, selecting != pane.content.selection {
@@ -204,7 +204,8 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         content.showSearch(
             ContentSearchDisplay(
                 rootPath: rootPath, viewKey: "search:\(rootPath):\(session.committedQuery)", run: session.runNumber,
-                results: session.shownResults, companions: session.resultCompanions, sortBy: session.sortBy,
+                results: session.shownResults, companions: session.resultCompanions,
+                caseSensitive: session.resultsCaseSensitive, sortBy: session.sortBy,
                 sortDirection: session.sortDirection,
                 highlight: session.highlightPattern, isRunning: session.isRunning, error: session.error,
                 errorIsQuiet: session.errorIsQuiet, itemsRead: session.itemsRead, startupDiskName: disk))

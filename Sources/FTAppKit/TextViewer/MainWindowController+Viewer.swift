@@ -365,7 +365,13 @@ extension MainWindowController {
 
     /// Tags were read again in a pane: every viewer's bar says its file's as they are now.
     func viewersTagsRead() {
-        for pane in panes { pane.viewer?.refreshChrome() }
+        for pane in panes {
+            guard let viewer = pane.viewer else { continue }
+            viewer.refreshChrome()
+            // The tags on the pictures too: Info over the picture, Compare's panels, Survey's active picture's dots.
+            viewer.labelPicture()
+            viewer.lookSurvey()
+        }
     }
 
     /// Back, Forward or a jump in the history to a file: its folder, then the file in place of it. A file shown in
@@ -778,6 +784,7 @@ extension MainWindowController {
         viewer.onStateChange = { [weak self] in
             self?.commandsChanged()
             self?.viewersChanged()
+            self?.infoController?.viewerMayHaveChanged()
         }
         viewer.onSettingsChange = { [weak self, weak pane] settings in
             // The picture tools are the pane's, and the app's as chosen last; Read or Edit is the pane's too
@@ -830,6 +837,7 @@ extension MainWindowController {
         // The background of the pane's preview view (Preview Grid's from the other views), which follows it, and the
         // captions Survey takes from it.
         viewer.pictureBackground = pane.content.pictureBackground
+        pane.content.onSidecarsChanged = { [weak pane] paths in pane?.viewer?.sidecarsChanged(paths) }
         pane.content.onViewerLookChanged = { [weak pane] in
             guard let pane, let viewer = pane.viewer else { return }
             viewer.pictureBackground = pane.content.pictureBackground
@@ -859,6 +867,10 @@ extension MainWindowController {
         viewer.surveyCaptions = { [weak pane] in
             let look = pane?.content.previewLook ?? PreviewLook(caption: .name)
             return (look.caption, look.captionPlace)
+        }
+        viewer.listedSize = { [weak pane] path in
+            guard let content = pane?.content, let entry = content.listedEntry(at: path) else { return nil }
+            return content.sizeBytes(of: entry)
         }
         viewer.onSurveyEnd = { [weak self, weak pane, weak viewer] remaining in
             guard let self, let pane, let viewer, pane.viewer === viewer else { return }
@@ -999,7 +1011,9 @@ extension MainWindowController {
             let command = windowShortcuts.shortcuts.viewerCommand(pressed: pressed)
         else { return false }
         let slotCommand = TagKeys.slotCommand(of: command)
-        guard slotCommand != nil || command == .viewerRemoveAllTags else { return false }
+        // The window's Remove All Tags (⌥0) as well as the viewer's own row, as the window's tag keys are.
+        let removesAll = command == .removeAllTags || command == .viewerRemoveAllTags
+        guard slotCommand != nil || removesAll else { return false }
         if let text = viewer.view.window?.firstResponder as? NSTextView, text.isEditable,
             event.modifierFlags.intersection([.command, .control]).isEmpty
         {

@@ -288,6 +288,29 @@ struct InfoImageTests {
         #expect(value("From") == .text("Sidecar IMG_0138.xmp (the file says otherwise on the rating)"))
         #expect(value("Title") == nil && value("Caption") == nil)
 
+        // The file shows its title and still says otherwise on the rating: the notice says so.
+        let titled = XMPPacket(
+            origin: .file,
+            fields: XMPFields([
+                XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "2"),
+                XMPProperty(namespace: XMPNamespace.dublinCore, name: "title", value: "Tram 28"),
+            ]))
+        details.image?.xmp = XMPSummary(packets: [sidecar, titled], pictureName: "IMG_0138.ARW", isRaw: true)
+        let both = Self.content(Self.item("IMG_0138.ARW"), details)
+        #expect(
+            InfoPanelModelTests.row(both, .ratings, "From")?.value
+                == .text("Sidecar IMG_0138.xmp, In the file (the file says otherwise on the rating)"))
+
+        // Lightroom's keywords in their hierarchy alone: shown as such, not an empty section.
+        let hierarchy = XMPPacket(
+            origin: .sidecar("IMG_0138.xmp"),
+            fields: XMPFields([
+                XMPProperty(namespace: XMPNamespace.lightroom, name: "hierarchicalSubject", values: ["Places|Lisbon"])
+            ]))
+        details.image?.xmp = XMPSummary(packets: [hierarchy], pictureName: "IMG_0138.ARW", isRaw: true)
+        let kept = Self.content(Self.item("IMG_0138.ARW"), details)
+        #expect(InfoPanelModelTests.row(kept, .ratings, "Keywords")?.value == .text("Places \u{203A} Lisbon"))
+
         // Rejected, from the file alone, which a JPEG's own XMP wins.
         let rejected = XMPPacket(
             origin: .file, fields: XMPFields([XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "-1")]))

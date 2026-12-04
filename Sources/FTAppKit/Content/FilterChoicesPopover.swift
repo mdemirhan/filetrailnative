@@ -386,8 +386,9 @@ final class FilterChoiceCell: NSTableCellView {
         dot.color = ListFilterBarView.tagColor(named: row.value.title)
         name.stringValue = row.value.title
         name.font = .systemFont(ofSize: NSFont.systemFontSize)
-        name.textColor = row.count == 0 && !row.isChosen ? .secondaryLabelColor : .labelColor
-        count.stringValue = FormatLocale.count(row.count)
+        name.textColor = row.countKnown && row.count == 0 && !row.isChosen ? .secondaryLabelColor : .labelColor
+        count.stringValue = row.countKnown ? FormatLocale.count(row.count) : ""
+
         setAccessibilityIdentifier("filterChoices.row")
         setAccessibilityLabel(row.value.title)
         setAccessibilityValue(row.isChosen ? "Chosen" : "Not chosen")

@@ -56,6 +56,8 @@ public struct XMPSummary: Equatable, Sendable {
     public var origins: [Field: XMPOrigin] = [:]
     /// Fields whose packets say different things.
     public var disagreements: Set<Field> = []
+    /// The packets that say otherwise than the one shown on any of those fields, in the order they win.
+    public var dissenters: [XMPOrigin] = []
     /// Every packet read, in the order they win.
     public var sources: [XMPOrigin] = []
 
@@ -100,32 +102,45 @@ public struct XMPSummary: Equatable, Sendable {
             return (a.fields.metadataDate ?? .distantPast) > (b.fields.metadataDate ?? .distantPast)
         }
         var ordered = sidecars
+        var turnedSince = false
         if let own {
             let sidecarDate = sidecars.first?.fields.metadataDate
             let ownDate = own.fields.metadataDate
             let ownFirst: Bool =
                 if let sidecarDate, let ownDate { ownDate > sidecarDate } else { !isRaw }
             if ownFirst { ordered.insert(own, at: 0) } else { ordered.append(own) }
+            turnedSince = ownFirst
         }
-        self.init(ordered: ordered + others, isRaw: isRaw)
+        self.init(ordered: ordered + others, isRaw: isRaw, ownIsNewer: turnedSince)
     }
 
-    private init(ordered packets: [XMPPacket], isRaw: Bool) {
+    /// `ownIsNewer`: the picture's own XMP is newer than its XMP sidecars', whose turn then gives way to its own.
+    private init(ordered packets: [XMPPacket], isRaw: Bool, ownIsNewer: Bool) {
         sources = packets.map(\.origin)
         func pick<Value: Equatable>(_ field: Field, _ value: (XMPFields) -> Value?) -> Value? {
             let said = packets.compactMap { packet in value(packet.fields).map { (packet.origin, $0) } }
             guard let first = said.first else { return nil }
             origins[field] = first.0
-            if said.dropFirst().contains(where: { $0.1 != first.1 }) { disagreements.insert(field) }
+            for (origin, other) in said.dropFirst() where other != first.1 {
+                disagreements.insert(field)
+                if !dissenters.contains(origin) { dissenters.append(origin) }
+            }
             return first.1
         }
         func nonEmpty<Item>(_ list: [Item]) -> [Item]? { list.isEmpty ? nil : list }
-        rating = pick(.rating) { $0.rating }
+        // An unrating is said as a rating is, and wins as one: the picture then has none.
+        rating =
+            pick(.rating) { fields in fields.rating.map(Optional.some) ?? (fields.saysUnrated ? .some(nil) : nil) }
+            ?? nil
         labels = pick(.label) { nonEmpty($0.labels) } ?? []
-        // Only a sidecar turns a picture, and only a RAW: a JPEG's or a HEIC's own orientation is applied as ever.
+        // Only a sidecar turns a picture, and only a RAW: a JPEG's or a HEIC's own orientation is applied as ever, and
+        // so is a RAW's own where its XMP is newer than the sidecar's (a DNG turned since, in itself).
         if isRaw {
-            let sidecarsOnly = packets.filter { if case .sidecar = $0.origin { true } else { false } }
-            if let turned = sidecarsOnly.first(where: { $0.fields.orientation != nil }) {
+            let turning = packets.filter { packet in
+                guard case .sidecar(let name) = packet.origin else { return false }
+                return !ownIsNewer || (name as NSString).pathExtension.lowercased() != "xmp"
+            }
+            if let turned = turning.first(where: { $0.fields.orientation != nil }) {
                 orientation = turned.fields.orientation
                 origins[.orientation] = turned.origin
             }

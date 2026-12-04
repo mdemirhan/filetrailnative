@@ -286,8 +286,11 @@ final class PreviewsViewController: IconViewController {
         var learned: [DiskPath: Double] = [:]
         var wanted: [(index: Int, wanted: PreviewFactsReading.Wanted)] = []
         var waits = IndexSet()
+        let takenBefore = turnsTaken
+        turnsTaken = [:]
         for (index, entry) in entries.enumerated() {
             let key = keys[index]
+            if let stamp = takenBefore[key] { turnsTaken[key] = stamp }
             var aspect: Double?
             if !entry.isDirectoryLike {
                 let slot: Int
@@ -304,7 +307,9 @@ final class PreviewsViewController: IconViewController {
                     if kind == .picture { found[slot].pictures += 1 }
                     let read = factsWanted(entry, key: key)
                     switch cache.known(key, read.stamp) {
-                    case .read(let facts): aspect = facts?.aspect
+                    case .read(let facts):
+                        aspect = facts?.aspect
+                        if kind == .picture { takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp) }
                     case .inCloudOnly:
                         // In iCloud only, it has no shape to come for now: its row doesn't wait for it.
                         wanted.append((index, read))
@@ -674,6 +679,20 @@ final class PreviewsViewController: IconViewController {
 
     /// The turns sidecars give the RAWs whose facts were read: a turn that comes, changes or goes (its sidecar removed)
     /// makes that picture's preview again; a RAW with sidecars that waited for its facts has its preview asked for now.
+    /// The turn facts known already give a picture (read by the Rating filter in another view, or before): its preview
+    /// is made turned as its shape is.
+    private func takeTurn(of facts: PreviewFacts?, path: String, key: DiskPath, stamp: PreviewFactsCache.Stamp) {
+        let turns = PreviewThumbnails.sidecarTurns
+        let turn = facts?.sidecarTurn
+        if turns.turn(ofPath: path) != turn { _ = turns.set(turn, forPath: path) }
+        turnsTaken[key] = stamp
+    }
+
+    /// The pictures whose turn was taken from their facts, by the stamp the facts were read for: their previews no
+    /// longer wait for the facts, which the cache may let go of since (macOS short of memory, another folder's facts)
+    /// with nothing to read them again, the turn being kept in `PreviewThumbnails.sidecarTurns`.
+    private var turnsTaken: [DiskPath: PreviewFactsCache.Stamp] = [:]
+
     private func takeTurns(_ read: [DiskPath]) {
         let listed = indexByPath
         let cache = PreviewFactsCache.shared
@@ -689,7 +708,10 @@ final class PreviewsViewController: IconViewController {
                 if PreviewThumbnails.sidecarTurns.set(nil, forPath: entry.path) { turned.insert(key) }
                 continue
             }
-            let facts = cache.facts(of: key, PreviewFactsCache.Stamp(entry, sidecars: sidecars)) ?? nil
+            let stamp = PreviewFactsCache.Stamp(entry, sidecars: sidecars)
+            guard let known = cache.facts(of: key, stamp) else { continue }
+            turnsTaken[key] = stamp
+            let facts = known
             if PreviewThumbnails.sidecarTurns.set(facts?.sidecarTurn, forPath: entry.path) {
                 turned.insert(key)
             } else {
@@ -712,7 +734,9 @@ final class PreviewsViewController: IconViewController {
         guard isPicture(entry), PicturePreviewRenderer.isRaw(extension: entry.fileExtension) else { return false }
         let sidecars = host?.sidecarFiles(for: key) ?? []
         guard !sidecars.isEmpty else { return false }
-        return PreviewFactsCache.shared.facts(of: key, PreviewFactsCache.Stamp(entry, sidecars: sidecars)) == nil
+        let stamp = PreviewFactsCache.Stamp(entry, sidecars: sidecars)
+        if turnsTaken[key] == stamp { return false }
+        return PreviewFactsCache.shared.facts(of: key, stamp) == nil
     }
 
     /// Whether the rating an item shows isn't its file's as read now.
@@ -1348,7 +1372,9 @@ final class PreviewsViewController: IconViewController {
                 if !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil {
                     let read = factsWanted(entry, key: key)
                     switch cache.known(key, read.stamp) {
-                    case .read(let facts): aspect = facts?.aspect ?? aspect
+                    case .read(let facts):
+                        aspect = facts?.aspect ?? aspect
+                        if isPicture(entry) { takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp) }
                     case .inCloudOnly, .unknown:
                         wanted.append(read)
                     }

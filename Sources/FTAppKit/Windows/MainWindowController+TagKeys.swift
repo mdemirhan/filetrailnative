@@ -118,11 +118,15 @@ extension MainWindowController {
     /// to show.
     @discardableResult
     private func showNext(after target: TagKeyTarget, orBefore: Bool) -> Bool {
-        guard let pane = target.pane, let next = target.after ?? (orBefore ? target.before : nil) else { return false }
+        guard let pane = target.pane else { return false }
+        // In Survey the next of its pictures becomes active, whatever the list shows after it; the file under it
+        // doesn't step.
+        if let viewer = target.viewer, viewer.isSurveying {
+            return pane.viewer === viewer && viewer.activateNextInSurvey()
+        }
+        guard let next = target.after ?? (orBefore ? target.before : nil) else { return false }
         if let viewer = target.viewer {
             guard pane.viewer === viewer, let path = viewer.targetPath else { return false }
-            // In Survey the next of its pictures becomes active; the file under it doesn't step.
-            if viewer.isSurveying { return target.after != nil && viewer.activateNextInSurvey() }
             // Compare's candidate steps through the pictures, past the select.
             if viewer.isComparing {
                 stepFile(by: target.after != nil ? 1 : -1)

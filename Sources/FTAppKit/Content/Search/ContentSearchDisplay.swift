@@ -16,6 +16,8 @@ struct ContentSearchDisplay {
     /// What was found beside the results (`SearchUpdate.companions`): their pictures' sidecars, and the pictures those
     /// are shared with, to fold, carry and copy sidecars by.
     var companions: [SearchResultItem] = []
+    /// Whether the disk searched tells names apart by case, which the sidecars are paired by.
+    var caseSensitive = false
     var sortBy: SearchResultsSortByPreference
     var sortDirection: SortDirectionPreference
     /// What the search matched in names, to mark.

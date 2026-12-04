@@ -361,6 +361,18 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.contentShell.pathBarRow.statusLine.text == "4 results · 3 with sidecars")
             #expect(tab.activePane.viewSizes?.searchPreviewSidecars.grid == .fold)
             #expect(tab.activePane.viewSizes?.previewSidecars.grid == .fold)
+            // A filter typed over them finds among what shows: the folded sidecar that matches stays folded.
+            tab.content.setSearchFilter("IMG_0002")
+            #expect(await waitUntil { names(tab) == ["IMG_0002.JPG"] }, "\(names(tab))")
+            tab.content.setSearchFilter("")
+            #expect(await waitUntil { names(tab) == folded })
+            // Dragged from the results, a picture takes its own sidecar whole, and one it shares with a RAW out of
+            // sight is copied.
+            let own = TabDragDrop.draggedSidecars(of: [path(window, "IMG_0001.JPG")], foldedIn: tab.activePane)
+            #expect(own.carried == [path(window, "IMG_0001.xmp")])
+            #expect(own.movedWhole == [DiskPath(path(window, "IMG_0001.xmp"))])
+            let shared = TabDragDrop.draggedSidecars(of: [path(window, "IMG_0003.JPG")], foldedIn: tab.activePane)
+            #expect(shared.carried == [path(window, "IMG_0003.xmp")] && shared.movedWhole.isEmpty)
 
             // Trashed from the results, the picture takes its sidecar.
             tab.content.select(paths: [path(window, "IMG_0001.JPG")])

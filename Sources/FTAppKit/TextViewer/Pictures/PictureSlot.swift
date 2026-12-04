@@ -155,6 +155,12 @@ final class PictureSlot {
 
     /// Shows the picture at `path` (nil: none), at `fit` and `scale` once it comes, or keeping the zoom of the one
     /// shown when `again`, the same file changed on disk.
+    /// The picture shown read again, its zoom kept: what its sidecars say changed (its stars, its turn).
+    func readAgain() {
+        guard let path else { return }
+        show(path, modified: nil, rawFiles: rawFiles, fit: imageView.fit, scale: imageView.scale, again: true)
+    }
+
     func show(
         _ path: String?, modified: Date?, rawFiles: RawFilesShow, fit: ViewerImageView.Fit, scale: CGFloat,
         middle: CGPoint? = nil, again: Bool = false
@@ -177,7 +183,8 @@ final class PictureSlot {
         peakingWork.cancel()
         peaked = nil
         detailPeaked = nil
-        if !again { faces = nil }
+        // Another file's faces, or this one's before it changed on disk (cropped, turned), are found again.
+        faces = nil
         self.rawFiles = rawFiles
         prefersEmbedded = rawFiles == .embeddedOnly
         if again, let path { loader.forget(path) }
@@ -481,6 +488,10 @@ final class PictureSlot {
     /// The faces in the picture drawn, in Zoom to Next Face's order, found off the main thread the first time they are
     /// asked for and kept with the file: none before a picture is drawn, or where Vision finds none. A picture drawn
     /// again larger (the RAW rendered after its embedded JPEG) keeps the faces of the first, the same scene.
+    /// `found` taken as the faces of the picture drawn, as if Vision had found them: a test seam, for pictures made
+    /// without a face.
+    func takeFaces(_ found: [PictureFace]) { faces = found }
+
     func findFaces() async -> [PictureFace] {
         if let faces { return faces }
         guard let drawn, let path else { return [] }
@@ -535,9 +546,18 @@ final class PictureSlot {
         let wholeID = ObjectIdentifier(whole)
         if let peaked, peaked.image == wholeID { imageView.peaking = peaked.marks }
         let wantsWhole = peaked?.image != wholeID
-        // The part shown, and the share of it to mark: what shows of it and a quarter more on each side.
+        // The part shown, and the share of it to mark: what shows of it and a quarter more on each side; only while the
+        // zoom shows more than the picture drawn has, else the picture drawn's marks show whole.
         var part: (image: CGImage, crop: CGRect, rect: CGRect)?
-        if let shown = partShown, shown.image === whole {
+        let backing = imageView.window?.backingScaleFactor ?? 2
+        let zoomedPast =
+            versions.header.map { header in
+                Self.partAdds(
+                    drawnWidth: whole.width, pixelWidth: header.pixelSize.width,
+                    needed: imageView.scale * backing * header.pixelSize.width)
+            } ?? false
+        if !zoomedPast { imageView.setDetailPeaking(nil, rect: .zero) }
+        if zoomedPast, let shown = partShown, shown.image === whole {
             let visible = imageView.visiblePixelRect.intersection(shown.rect)
             if !visible.isEmpty {
                 if let detailPeaked, detailPeaked.image == ObjectIdentifier(shown.picture.image),

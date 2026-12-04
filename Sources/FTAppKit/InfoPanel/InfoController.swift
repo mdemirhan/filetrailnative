@@ -202,11 +202,25 @@ final class InfoController {
 
     // MARK: The target
 
-    /// Where the views point: the Get Info target, else the selection's lead, else the folder on screen.
+    /// Where the views point: the Get Info target, else Survey's active picture, else the selection's lead, else the
+    /// folder on screen.
     var targetPath: String? {
         if let targetOverride { return targetOverride }
+        if let surveyed { return surveyed }
         if let lead = content.selection.leadPath { return lead }
         return folderPath.isEmpty ? nil : folderPath
+    }
+
+    /// Survey's active picture in the active pane: the panel describes it, not the pictures selected under Survey.
+    private var surveyed: String? { host.activePane.viewer?.surveyActivePath }
+    /// `surveyed` as the panel was last brought up to date.
+    private var describedSurveyed: String?
+
+    /// A viewer's state changed: the panel follows Survey's active picture when another is active, or Survey began or
+    /// ended; the rest of a viewer's changes leave it as it is.
+    func viewerMayHaveChanged() {
+        guard surveyed != describedSurveyed else { return }
+        update()
     }
 
     /// "Get Info": the panel opens and describes `path`.
@@ -502,6 +516,7 @@ final class InfoController {
     /// Describes the target again (cheap: nothing is read from disk here).
     func update() {
         guard liveHost != nil else { return }
+        describedSurveyed = surveyed
         let popOut = InfoPopOut.shared
         popOut.sync(host.preferences, host: host)
         // The panel is in a window of its own: a window's own column shows none; asked open (a window view, the
@@ -657,7 +672,7 @@ final class InfoController {
     }
 
     private func selectionDetails() -> SelectionDetails? {
-        guard content.selection.paths.count > 1 else { return nil }
+        guard surveyed == nil, content.selection.paths.count > 1 else { return nil }
         let entries = shownSelectedEntries
         guard entries.count > 1 else { return nil }
         requestFileDetails(entries)
@@ -816,7 +831,7 @@ final class InfoController {
         let shown = targetOverride == nil ? nil : resolved?.item
         // Several selected: the folders among those shown, from the top of the list down.
         var several: [(path: String, kind: FTFoundation.EntryKind)] = []
-        if measures, panelOpen, content.selection.paths.count > 1 {
+        if measures, panelOpen, surveyed == nil, content.selection.paths.count > 1 {
             let placed = content.selectedEntries.filter(\.isFolderSizeEligible).compactMap { entry in
                 content.position(of: entry.path).map { (entry, $0) }
             }

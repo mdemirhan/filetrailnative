@@ -47,5 +47,9 @@ struct PictureLinksTests {
         #expect(near(links.middle(of: 1, whenMoved: 0, to: CGPoint(x: 0.2, y: 0.2)), 0.3, 0.2))
         // Out of range: the middle as moved.
         #expect(near(links.middle(of: 5, whenMoved: 0, to: CGPoint(x: 0.2, y: 0.2)), 0.2, 0.2))
+        // The one left behind taken out: the two left have the same offset, and move as linked.
+        #expect(links.isUnlinked)
+        links.remove(at: 0)
+        #expect(!links.isUnlinked)
     }
 }

@@ -131,6 +131,40 @@ struct PictureDetailsTests {
         }
     }
 
+    // After ImageIO's groups, the picture's XMP by namespace: its own, without the EXIF and TIFF ImageIO fills it with
+    // (their groups show them), then its sidecar's, every namespace the sidecar has.
+    @Test func allMetadataListsTheXMPByNamespace() throws {
+        try withTemporaryDirectory { folder in
+            let path = folder.appending("a.jpg").path
+            #expect(
+                TestPictures.write(
+                    path, type: "public.jpeg", width: 64, height: 48, properties: TestPictures.cameraProperties))
+            let packet = """
+                <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+                 xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" xmlns:tiff="http://ns.adobe.com/tiff/1.0/"
+                 xmlns:dc="http://purl.org/dc/elements/1.1/"
+                 xmp:Rating="4" crs:Exposure2012="+0.35" tiff:Orientation="6">
+                <dc:subject><rdf:Bag><rdf:li>Lisbon</rdf:li><rdf:li>Tram</rdf:li></rdf:Bag></dc:subject>
+                </rdf:Description></rdf:RDF></x:xmpmeta>
+                """
+            try Data(packet.utf8).write(to: folder.appending("a.xmp"))
+            let metadata = try #require(ImageMetadataReader.read(path, dates: Self.dates))
+            func value(_ group: String, _ key: String) -> String? {
+                metadata.groups.first { $0.name == group }?.fields.first { $0.key == key }?.value
+            }
+            #expect(value("a.xmp \u{00B7} XMP", "xmp:Rating") == "4")
+            #expect(value("a.xmp \u{00B7} Camera Raw", "crs:Exposure2012") == "+0.35")
+            #expect(value("a.xmp \u{00B7} Dublin Core", "dc:subject") == "Lisbon, Tram")
+            #expect(value("a.xmp \u{00B7} TIFF", "tiff:Orientation") == "6")
+            let names = metadata.groups.map(\.name)
+            #expect(!names.contains("XMP \u{00B7} EXIF") && !names.contains("XMP \u{00B7} TIFF"))
+            // The sidecar's groups come after ImageIO's and the picture's own.
+            let first = try #require(names.firstIndex { $0.hasPrefix("a.xmp") })
+            #expect(names[..<first].contains("EXIF") && names[first...].allSatisfy { $0.hasPrefix("a.xmp") })
+        }
+    }
+
     // ImageIO's values are kept as plain ones: whole numbers, decimals, yes or no, lists, dictionaries and bytes.
     @Test func imageIOsValuesAreKeptPlain() {
         #expect(ImageMetadataReader.value(NSNumber(value: 3)) == .integer(3))

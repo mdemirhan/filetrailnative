@@ -88,6 +88,99 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pictures(tab) == ["a.jpg"] })
         }
 
+        // In Preview Grid, its sidecars folded, a sidecar another app rewrites gives its picture's stars at once: the
+        // picture is drawn again with them, though its own file didn't change; and a viewer showing it reads it again.
+        @Test func aSidecarRewrittenRedrawsItsPicturesStars() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let folder = try shoot(harness)
+            let tab = try await harness.open(folder)
+            tab.perform(.viewAsPreviewGrid)
+            tab.perform(.sidecarsFolded)
+            #expect(await waitUntil { tab.content.mode == .previewGrid })
+            let previews = try #require(tab.content.pane as? PreviewsViewController)
+            let b = try #require(tab.content.entries.first { $0.name == "b.jpg" })
+            let key = DiskPath(b.path)
+            #expect(await waitUntil { previews.itemLook(for: b, key: key)?.rating == .stars(2) })
+            try sidecar(URL(fileURLWithPath: folder).appendingPathComponent("b.xmp"), rating: 4)
+            tab.services.directoryService.cache.clear()
+            harness.windows.folderChanged(
+                windowID: tab.windowID,
+                FolderChange(path: tab.folderPath, changedPaths: [folder + "/b.xmp"]))
+            #expect(
+                await waitUntil {
+                    let now = tab.content.entries.first { $0.name == "b.jpg" }
+                    return now.flatMap { previews.itemLook(for: $0, key: key)?.rating } == .stars(4)
+                })
+            // Shown in the viewer: rewritten again, the viewer's stars follow.
+            tab.content.select(paths: [b.path])
+            tab.perform(.viewFile)
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { viewer.namedRating == .stars(4) })
+            try sidecar(URL(fileURLWithPath: folder).appendingPathComponent("b.xmp"), rating: 1)
+            tab.services.directoryService.cache.clear()
+            harness.windows.folderChanged(
+                windowID: tab.windowID,
+                FolderChange(path: tab.folderPath, changedPaths: [folder + "/b.xmp"]))
+            #expect(await waitUntil { viewer.namedRating == .stars(1) })
+        }
+
+        // A RAW and a JPEG of one shot share a sidecar that names the RAW, which is read after the folder shows: the
+        // JPEG loses the sidecar's mark, and its facts, read with the sidecars it has by name and stamped by them, stay
+        // known (no second read of its header) and never take the RAW's rating.
+        @Test func aPictureThatLosesASharedSidecarKeepsItsFacts() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let folder = harness.folder.url.appendingPathComponent("Pair")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try TestPictures.writeDNG(folder.appendingPathComponent("IMG.dng").path)
+            try TestPictures.writeJPEG(width: 40, height: 30, color: .red, to: folder.appendingPathComponent("IMG.jpg"))
+            let packet = """
+                <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+                 xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/" xmp:Rating="3"
+                 photoshop:SidecarForExtension="DNG"/></rdf:RDF></x:xmpmeta>
+                """
+            try Data(packet.utf8).write(to: folder.appendingPathComponent("IMG.xmp"))
+            let tab = try await harness.open(folder.path)
+            tab.perform(.viewAsPreviewGrid)
+            tab.perform(.sidecarsFolded)
+            #expect(await waitUntil { tab.content.mode == .previewGrid })
+            let jpeg = DiskPath(folder.path).appending("IMG.jpg")
+            let raw = DiskPath(folder.path).appending("IMG.dng")
+            #expect(
+                await waitUntil {
+                    tab.content.sidecarMark(for: raw) == "XMP" && tab.content.sidecarMark(for: jpeg) == nil
+                })
+            let entry = try #require(tab.content.entries.first { $0.name == "IMG.jpg" })
+            #expect(tab.content.sidecarFiles(for: jpeg).map(\.name) == ["IMG.xmp"])
+            let stamp = PreviewFactsCache.Stamp(entry, sidecars: tab.content.sidecarFiles(for: jpeg))
+            #expect(await waitUntil { PreviewFactsCache.shared.facts(of: jpeg, stamp) != nil })
+            #expect(PreviewFactsCache.shared.facts(of: jpeg, stamp)??.rating == nil)
+        }
+
+        // A RAW with a sidecar waits for its facts to make its preview, which a sidecar may turn; its facts read, it
+        // doesn't wait again though the facts kept in memory are let go of (macOS short of memory), nothing being
+        // there to read them again.
+        @Test func aRAWsPreviewWaitsForItsTurnOnce() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let folder = harness.folder.url.appendingPathComponent("Turned")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try TestPictures.writeDNG(folder.appendingPathComponent("IMG.dng").path)
+            try sidecar(folder.appendingPathComponent("IMG.xmp"), rating: 3)
+            let tab = try await harness.open(folder.path)
+            tab.perform(.viewAsPreviewGrid)
+            #expect(await waitUntil { tab.content.mode == .previewGrid })
+            let previews = try #require(tab.content.pane as? PreviewsViewController)
+            let raw = try #require(tab.content.entries.first { $0.name == "IMG.dng" })
+            let key = DiskPath(raw.path)
+            #expect(await waitUntil { previews.itemLook(for: raw, key: key)?.rating == .stars(3) })
+            #expect(!previews.previewWaitsForTurn(raw, key: key))
+            PreviewFactsCache.shared.removeAll()
+            #expect(!previews.previewWaitsForTurn(raw, key: key))
+        }
+
         // A folder with no pictures doesn't offer Rating; one with pictures does.
         @Test func ratingIsOfferedWherePicturesAre() async throws {
             let harness = try ExplorerHarness.windowless()

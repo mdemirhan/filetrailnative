@@ -55,6 +55,39 @@ struct SearchSidecarsWalkTests {
         }
     }
 
+    // A walk stopped at its limit in the middle of a folder keeps none of that folder's sidecars: one it noted might
+    // be shared with a picture it hadn't reached, and would be taken for one picture's alone.
+    @Test func aFolderNotListedToItsEndKeepsNoSidecars() throws {
+        let runtime = WalkSearchRuntime(threads: 1, limit: 2)
+        defer { runtime.close() }
+        try withTemporaryDirectory { folder in
+            let top = folder.path
+            for name in [
+                "IMG_0001.CR2", "IMG_0001.xmp", "IMG_0002.CR2", "IMG_0002.xmp", "IMG_0003.CR2", "IMG_0004.CR2",
+            ] {
+                try makeSearchFile(top + "/" + name, "x")
+            }
+            let started = runtime.startSearch(SearchRequest(rootPath: top, query: "", conditions: [.kind(["image"])]))
+            var companions: [SearchResultItem] = []
+            var cursor = 0
+            var companionCursor = 0
+            var last: SearchUpdate?
+            let deadline = Date().addingTimeInterval(60)
+            while Date() < deadline {
+                let update = try runtime.getUpdate(
+                    jobId: started.jobId, cursor: cursor, companionCursor: companionCursor)
+                companions += update.companions
+                cursor = update.nextCursor
+                companionCursor = update.nextCompanionCursor
+                last = update
+                if update.done { break }
+                Thread.sleep(forTimeInterval: 0.002)
+            }
+            #expect(last?.done == true && last?.truncated == true)
+            #expect(companions.isEmpty, "\(companions.map(\.name))")
+        }
+    }
+
     // `kind:image` finds no sidecar, yet each picture found has its sidecars beside it, in every folder; a sidecar
     // whose picture isn't there stays out, and a movie's flight log goes with the movie only where it is found.
     @Test func aSearchForPicturesFindsTheirSidecars() throws {

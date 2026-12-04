@@ -671,7 +671,11 @@ final class TabDragDrop {
     static func draggedSidecars(of paths: [String], foldedIn pane: BrowserPane) -> DraggedSidecars {
         let carried = sidecars(of: paths, foldedIn: pane)
         guard !carried.isEmpty else { return DraggedSidecars(carried: [], movedWhole: []) }
-        let shown = paths.filter { NameKeys.pathsMatchIgnoringEncoding(NodePath.dirname($0), pane.content.folderPath) }
+        // Search results' pictures are in folders of their own; a folder's are its items.
+        let shown =
+            pane.showsSearchResults
+            ? paths
+            : paths.filter { NameKeys.pathsMatchIgnoringEncoding(NodePath.dirname($0), pane.content.folderPath) }
         let whole = pane.content.sidecarsCarried(with: shown, onlyWhenAllGo: true).map { DiskPath($0.path) }
         return DraggedSidecars(carried: carried, movedWhole: Set(whole))
     }

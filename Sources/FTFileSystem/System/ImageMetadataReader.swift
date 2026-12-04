@@ -7,12 +7,21 @@ public enum ImageMetadataReader {
     /// The metadata of the picture at `path`, from its header; nil where ImageIO can't read it. It is read when asked
     /// for, for the one picture, off the main thread.
     public static func read(_ path: String, dates: DateText = .shared) -> ImageMetadata? {
-        properties(path).map { ImageMetadata(properties: $0, dates: dates) }
+        guard let (properties, source) = header(path) else { return nil }
+        // Its XMP, its own then its sidecars', by namespace.
+        var xmp: [(origin: XMPOrigin, properties: [XMPProperty])] = []
+        if let own = XMPReader.embeddedProperties(in: source) { xmp.append((.file, own)) }
+        for sidecar in XMPLookup.sidecars(ofPicture: path) {
+            if let read = XMPReader.sidecarProperties(at: sidecar) {
+                xmp.append((.sidecar(NodePath.basename(sidecar)), read))
+            }
+        }
+        return ImageMetadata(properties: properties, xmp: xmp, dates: dates)
     }
 
-    /// ImageIO's properties of the picture's first image, as plain values; nil for a file whose data is in iCloud only,
-    /// which reading would download.
-    static func properties(_ path: String) -> [String: MetadataValue]? {
+    /// ImageIO's properties of the picture's first image, as plain values, and its source, open; nil for a file whose
+    /// data is in iCloud only, which reading would download.
+    private static func header(_ path: String) -> (properties: [String: MetadataValue], source: CGImageSource)? {
         var info = stat()
         guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
@@ -20,7 +29,7 @@ public enum ImageMetadataReader {
             CGImageSourceGetCount(source) > 0,
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [String: Any]
         else { return nil }
-        return properties.compactMapValues(value)
+        return (properties.compactMapValues(value), source)
     }
 
     /// A value of ImageIO's as a plain one; nil for a kind of value it never gives.

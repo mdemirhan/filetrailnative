@@ -84,6 +84,8 @@ extension TextViewerController {
 
     /// ← and → in Compare: the candidate steps to `path`.
     func stepCompare(to path: String) {
+        // A hold lets go on the candidate before, as a step of the file does.
+        letGoOfHolds()
         pictures.stepCandidate(to: path)
         labelPicture()
         refreshChrome()

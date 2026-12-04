@@ -24,6 +24,8 @@ struct OtherSidecarsTests {
     // Rank is the stars, ColorLabel the label, read from [General] only.
     @Test func aRawTherapeeProfileGivesItsRankAndLabel() {
         let read = RawTherapeeProfile(profile)
+        // A byte order mark before the first line changes nothing.
+        #expect(RawTherapeeProfile("\u{FEFF}[General]\nRank=2\n").rating == .stars(2))
         #expect(read.rating == .stars(3))
         #expect(read.label == XMPLabel(color: .blue, name: "Blue"))
         // 0 is none; out of range is nothing; the keys of another section aren't read.
@@ -75,6 +77,27 @@ struct OtherSidecarsTests {
         #expect(alone.rating == .stars(3))
     }
 
+    // A sidecar's turn takes the place of a RAW's own, unless the RAW's own XMP is the newer (a DNG turned since, in
+    // itself): its own orientation is applied then, as ImageIO applies it.
+    @Test func aRAWsNewerOwnXMPKeepsItsOwnTurn() {
+        var sidecar = XMPFields()
+        sidecar.orientation = 6
+        sidecar.metadataDate = Date(timeIntervalSince1970: 1_000)
+        var own = XMPFields()
+        own.orientation = 1
+        own.metadataDate = Date(timeIntervalSince1970: 2_000)
+        let packets = [XMPPacket(origin: .sidecar("IMG.xmp"), fields: sidecar), XMPPacket(origin: .file, fields: own)]
+        #expect(XMPSummary(packets: packets, pictureName: "IMG.DNG", isRaw: true).orientation == nil)
+        // The sidecar the newer: its turn.
+        own.metadataDate = Date(timeIntervalSince1970: 500)
+        let older = [packets[0], XMPPacket(origin: .file, fields: own)]
+        #expect(XMPSummary(packets: older, pictureName: "IMG.DNG", isRaw: true).orientation == 6)
+        // No date on one of them: the sidecar's, for a RAW.
+        own.metadataDate = nil
+        let undated = [packets[0], XMPPacket(origin: .file, fields: own)]
+        #expect(XMPSummary(packets: undated, pictureName: "IMG.DNG", isRaw: true).orientation == 6)
+    }
+
     // DJI's flight logs in the forms its drones write, the first position taken.
     @Test func aFlightLogGivesItsFirstPlace() {
         let mini = """
@@ -102,5 +125,11 @@ struct OtherSidecarsTests {
         #expect(FlightLog.firstPlace(late).map { [$0.latitude, $0.longitude] } == [-33.8568, 151.2153])
         #expect(FlightLog.firstPlace("1\n00:00:00,000 --> 00:00:01,000\nHello") == nil)
         #expect(FlightLog.firstPlace("[latitude: 95.0] [longitude: 10.0]") == nil)
+        // A sign before a number, and a unit or a bracket after it, are passed over.
+        #expect(
+            FlightLog.firstPlace("[latitude: +47.37] [longitude: +8.54]").map { [$0.latitude, $0.longitude] } == [
+                47.37, 8.54,
+            ])
+        #expect(FlightLog.firstPlace("GPS: 47.37, 8.54 m").map { [$0.latitude, $0.longitude] } == [47.37, 8.54])
     }
 }

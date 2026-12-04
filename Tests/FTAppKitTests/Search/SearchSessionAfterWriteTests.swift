@@ -187,6 +187,36 @@ import Testing
         #expect(session.mayBeMissingItems)
     }
 
+    // A picture renamed alone from the results, the sidecar it shared copied for it: the copy is its companion, which
+    // it folds and carries; a file of another kind, or in a folder of no result, is none.
+    @Test func aSidecarCopiedBesideARenamedResultIsItsCompanion() {
+        let session = searched(["no.jpg", "nobody.md"])
+        let started = Date(timeIntervalSince1970: 0)
+        let items = [
+            WriteOperationItem(sourcePath: "/demo/no.jpg", destinationPath: "/demo/trip.jpg", status: .completed),
+            WriteOperationItem(
+                sourcePath: "/demo/no.xmp", destinationPath: "/demo/trip.xmp", status: .completed, mode: .copy),
+        ]
+        session.applyWrite(
+            SearchAfterWrite(
+                WriteOperationResult(
+                    operationId: "op", action: .rename, status: .completed, targetPath: nil, startedAt: started,
+                    finishedAt: started,
+                    summary: CopyPasteOperationSummary(
+                        topLevelItemCount: 2, totalItemCount: 2, completedItemCount: 2, failedItemCount: 0,
+                        skippedItemCount: 0, cancelledItemCount: 0, completedByteCount: 0, totalBytes: nil),
+                    items: items, error: nil),
+                homePath: "/Users/demo"))
+        #expect(names(session) == ["nobody.md", "trip.jpg"])
+        #expect(session.resultCompanions.map(\.path) == ["/demo/trip.xmp"])
+        #expect(session.resultCompanions.first?.relativeParentPath == ".")
+        #expect(host.changes.last?.contains(.results) == true)
+        let none = SearchSession.companionsArrived(
+            ["/demo/trip.txt", "/elsewhere/a.xmp", "/demo/trip.xmp"], results: session.results,
+            known: ["/demo/trip.xmp"])
+        #expect(none.isEmpty)
+    }
+
     // With no search, a write does nothing.
     @Test func noSearchNothingChanges() {
         let session = SearchSession(preferences: .defaults(), includeHidden: false, engine: engine, timers: timers)

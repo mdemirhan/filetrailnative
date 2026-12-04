@@ -96,4 +96,19 @@ struct FocusPeakingTests {
         }
         #expect(count == self.marks(tight, width: width, height: height).count && count > 0)
     }
+
+    // A picture of a few pixels, its marks held in a `Data` small enough to be kept inline, unaligned: cleared, nothing
+    // marked, nothing trapped.
+    @Test func aFewPixelsMarksAreWrittenWhereverTheyAre() {
+        for (width, height) in [(1, 1), (2, 1), (3, 1), (1, 3)] {
+            let rgba = Data(repeating: 200, count: width * height * 4)
+            var marks = Data(repeating: 9, count: width * height * 4)
+            let count = rgba.withUnsafeBytes { source in
+                marks.withUnsafeMutableBytes { target in
+                    FocusPeaking.draw(rgba: source, width: width, height: height, bytesPerRow: width * 4, into: target)
+                }
+            }
+            #expect(count == 0 && marks.allSatisfy { $0 == 0 })
+        }
+    }
 }

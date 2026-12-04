@@ -17,8 +17,12 @@ public struct PictureLinks: Equatable, Sendable {
         self.offsets = offsets
     }
 
-    /// Whether one was moved on its own since they were last linked.
-    public var isUnlinked: Bool { offsets.contains { $0 != .zero } }
+    /// Whether one was moved on its own since they were last linked: their offsets differ. The same offset left on
+    /// each (the one moved alone taken out of Survey) moves them as linked.
+    public var isUnlinked: Bool {
+        guard let first = offsets.first else { return false }
+        return offsets.contains { $0 != first }
+    }
 
     /// Where picture `index`'s middle goes when picture `moved` shows its middle at `middle`.
     public func middle(of index: Int, whenMoved moved: Int, to middle: CGPoint) -> CGPoint {

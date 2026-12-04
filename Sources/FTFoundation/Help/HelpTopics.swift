@@ -315,7 +315,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Converting images",
                             description:
-                                "Choose Convert Images from the right-click menu, the Info panel or {convertImages} to make a copy of the selected images in another format (JPEG, HEIC, PNG, TIFF or AVIF), or smaller, beside each original: Photo.HEIC as JPEG becomes Photo.jpg, numbered when that name is taken. It is offered only when every selected item is an image. The size can fit within a longest side, be a percentage or be a width and height of your own, and no image is ever made larger. Keep metadata keeps the camera’s details, and Remove location takes out where the photo was taken. The originals stay as they are, and Undo moves the new files to the Trash."
+                                "Choose Convert Images from the right-click menu, the Info panel or {convertImages} to make a copy of the selected images in another format (JPEG, HEIC, PNG, TIFF or AVIF), or smaller, beside each original or in another folder you choose: Photo.HEIC as JPEG becomes Photo.jpg, numbered when that name is taken. It is offered only when every selected item is an image. The size can fit within a longest side, be a percentage or be a width and height of your own, and no image is ever made larger. Keep metadata keeps the camera’s details, and Remove location takes out where the photo was taken. The originals stay as they are, and Undo moves the new files to the Trash."
                         ),
                         HelpRow(
                             label: "From the folder tree",

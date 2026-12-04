@@ -156,8 +156,9 @@ public enum InfoDetailsReader {
         var image = InfoDetails.Image()
         if readFile {
             fillFromHeader(&image, path: path)
-            // Its sidecars beside it and its own XMP, for Rating & Keywords: a few small files.
-            if image.readFromFile { image.xmp = XMPLookup.summary(ofPicture: path) }
+            // Its sidecars beside it and its own XMP, for Rating & Keywords: a few small files. A RAW macOS can't read
+            // has its sidecars' all the same.
+            image.xmp = XMPLookup.summary(ofPicture: path)
         }
         if image.width == nil { fillFromSpotlight(&image, Spotlight(path)) }
         return image.isEmpty ? nil : image
@@ -295,25 +296,33 @@ public enum InfoDetailsReader {
     /// How much of a flight log is read for its first position: a log has a line for each frame, the first near its top.
     static let flightLogHead = 64 * 1024
 
-    /// The place a drone's flight log beside the movie (`DJI_0001.SRT` beside `DJI_0001.MP4`) gives for its start.
+    /// The place a drone's flight log beside the movie (`DJI_0001.SRT`, or `DJI_0001.MP4.srt`, beside `DJI_0001.MP4`)
+    /// gives for its start: the first log that has one.
     static func fillFromFlightLog(_ media: inout InfoDetails.Media, path: String) {
         let movie = DiskPath(path)
         let stem = (movie.name as NSString).deletingPathExtension
-        for spelled in ["srt", "SRT"] {
-            let log = movie.parent.appending("\(stem).\(spelled)").string
-            var info = stat()
-            guard lstat(log, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_flags & UInt32(SF_DATALESS) == 0,
-                let handle = FileHandle(forReadingAtPath: log)
-            else { continue }
-            defer { try? handle.close() }
-            guard let data = try? handle.read(upToCount: flightLogHead),
-                let place = FlightLog.firstPlace(String(decoding: data, as: UTF8.self))
-            else { return }
-            media.latitude = place.latitude
-            media.longitude = place.longitude
-            media.placeLog = DiskPath.nameOnDisk(log) ?? NodePath.basename(log)
-            return
+        for name in [stem, movie.name] {
+            for spelled in ["srt", "SRT"]
+            where fillFromFlightLog(&media, log: movie.parent.appending("\(name).\(spelled)").string) {
+                return
+            }
         }
+    }
+
+    /// The place the flight log at `log` gives for its start; false where it isn't there or gives none.
+    private static func fillFromFlightLog(_ media: inout InfoDetails.Media, log: String) -> Bool {
+        var info = stat()
+        guard lstat(log, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_flags & UInt32(SF_DATALESS) == 0,
+            let handle = FileHandle(forReadingAtPath: log)
+        else { return false }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: flightLogHead),
+            let place = FlightLog.firstPlace(String(decoding: data, as: UTF8.self))
+        else { return false }
+        media.latitude = place.latitude
+        media.longitude = place.longitude
+        media.placeLog = DiskPath.nameOnDisk(log) ?? NodePath.basename(log)
+        return true
     }
 
     private static func fillFromSpotlight(_ media: inout InfoDetails.Media, _ spotlight: Spotlight) {

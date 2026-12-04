@@ -373,14 +373,32 @@ final class ViewerImageView: NSScrollView {
     func show(place: (scale: CGFloat, middle: CGPoint)) {
         fit = .none
         magnification = min(max(place.scale, Self.scales.lowerBound), Self.scales.upperBound)
+        center(on: place.middle)
+        onChange()
+    }
+
+    /// Scrolls so that `middle`, a share of the picture's width and height, is at the middle of what shows.
+    private func center(on middle: CGPoint) {
         let size = canvas.bounds.size
         let visible = contentView.bounds
         let origin = NSPoint(
-            x: place.middle.x * size.width - visible.width / 2, y: place.middle.y * size.height - visible.height / 2)
+            x: middle.x * size.width - visible.width / 2, y: middle.y * size.height - visible.height / 2)
         let next = contentView.constrainBoundsRect(NSRect(origin: origin, size: visible.size)).origin
         contentView.scroll(to: next)
         reflectScrolledClipView(contentView)
-        onChange()
+    }
+
+    /// A zoomed picture keeps the part it shows at its middle as its view changes size (Survey's places as one is taken
+    /// out), rather than its top left; off, as a scroll view keeps it, elsewhere.
+    var keepsMiddleWhenResized = false
+
+    override func setFrameSize(_ newSize: NSSize) {
+        guard keepsMiddleWhenResized, fit == .none, image != nil, newSize != frame.size else {
+            return super.setFrameSize(newSize)
+        }
+        let middle = place.middle
+        super.setFrameSize(newSize)
+        center(on: middle)
     }
 
     /// Fits the picture as `other` is fitted, or not.

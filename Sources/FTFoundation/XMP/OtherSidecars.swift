@@ -48,7 +48,8 @@ public struct RawTherapeeProfile: Equatable, Sendable {
     public init(_ text: String) {
         var inGeneral = false
         for raw in text.split(whereSeparator: \.isNewline) {
-            let line = raw.trimmingCharacters(in: .whitespaces)
+            // A byte order mark before the first line, as an editor on Windows may leave, is no part of it.
+            let line = raw.trimmingCharacters(in: Self.blank)
             if line.hasPrefix("[") {
                 inGeneral = line == "[General]"
                 continue
@@ -69,6 +70,8 @@ public struct RawTherapeeProfile: Equatable, Sendable {
             }
         }
     }
+
+    private static let blank = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\u{FEFF}"))
 }
 
 /// A drone's flight log beside its movie (DJI's `.srt`): where the movie began, from the log's first position.
@@ -87,12 +90,11 @@ public enum FlightLog {
             }
             if let range = line.range(of: "GPS(") {
                 let inside = line[range.upperBound...].prefix { $0 != ")" }
-                let parts = inside.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+                let parts = inside.split(separator: ",").compactMap { leadingNumber($0) }
                 if parts.count >= 2, let place = valid(parts[1], parts[0]) { return place }
             }
             if let range = line.range(of: "GPS:") {
-                let parts = line[range.upperBound...].split(separator: ",").prefix(2)
-                    .compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+                let parts = line[range.upperBound...].split(separator: ",").prefix(2).compactMap { leadingNumber($0) }
                 if parts.count == 2, let place = valid(parts[0], parts[1]) { return place }
             }
         }
@@ -109,12 +111,19 @@ public enum FlightLog {
     private static func number(after keys: [String], in line: String) -> Double? {
         for key in keys {
             guard let range = line.range(of: key, options: .caseInsensitive) else { continue }
-            var rest = line[range.upperBound...].drop { $0 == " " }
+            let rest = line[range.upperBound...].drop { $0 == " " }
             guard rest.first == ":" else { continue }
-            rest = rest.dropFirst().drop { $0 == " " }
-            let digits = rest.prefix { $0.isNumber || $0 == "." || $0 == "-" }
-            if let value = Double(digits) { return value }
+            if let value = leadingNumber(rest.dropFirst()) { return value }
         }
         return nil
+    }
+
+    /// The number `text` begins with, spaces before it passed over, signed or not; what follows it (a unit, a bracket)
+    /// is no part of it.
+    private static func leadingNumber(_ text: Substring) -> Double? {
+        let rest = text.drop { $0 == " " }
+        var digits = rest.prefix { $0.isNumber || $0 == "." || $0 == "-" || $0 == "+" }
+        if digits.first == "+" { digits = digits.dropFirst() }
+        return Double(digits)
     }
 }

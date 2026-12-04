@@ -32,6 +32,9 @@ final class ViewerHeaderView: NSView {
         var pictureBar: PictureBar?
         /// The picture's tools in the ⋯ menu, while a picture shows: dimmed where they don't apply to it.
         var tools: [ShortcutCommandID: Tool] = [:]
+        /// The ⋯ menu has the picture's tools and what RAW files show: while a picture shows, Survey's pictures too,
+        /// whose bar has no tools.
+        var pictureMenu = false
         /// The filmstrip, in the bar and the menu for every kind of file in place of a folder; nil beside the list,
         /// where the list is the strip.
         var filmstrip: Tool?
@@ -439,7 +442,7 @@ final class ViewerHeaderView: NSView {
             }
         }
         // A picture's tools while a picture shows, dimmed where they don't apply to it, then what pictures show.
-        if state.pictureBar != nil {
+        if state.pictureMenu {
             separate()
             for command in Self.menuTools where command != .viewerFilmstrip {
                 if command == .viewerRotateRight { menu.addItem(.separator()) }

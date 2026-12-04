@@ -65,9 +65,8 @@ extension TextViewerController {
             look.captions = captions
             look.captionPlace = place
             look.name = NodePath.basename(path)
-            look.details = slot.header.flatMap { header in
-                PreviewCaptionText.details(exposure: header.facts.exposure, sizeBytes: nil, pages: nil)
-            }
+            look.details = PreviewCaptionText.details(
+                exposure: slot.header?.facts.exposure, sizeBytes: listedSize(path), pages: nil)
             look.rating = slot.header?.rating
             look.tags = tags.colors
             look.isActive = index == survey.active
@@ -195,8 +194,8 @@ extension TextViewerController {
             refreshChrome()
             return true
         default:
-            let key = event.charactersIgnoringModifiers?.lowercased()
-            if key == "c", flags.isEmpty, survey.paths.count == 2, let active = survey.activePath,
+            // Compare's key, as Settings → Shortcuts gives it (C at first).
+            if commandForKey(event) == .viewerCompare, survey.paths.count == 2, let active = survey.activePath,
                 let other = survey.paths.first(where: { $0 != active })
             {
                 leaveSurveyPictures(forget: true)

@@ -158,7 +158,8 @@ final class PreviewFactsReading {
         /// list was replaced, paused or stopped.
         func take(_ generation: Int) -> (wanted: Wanted, first: Bool)? {
             state.withLock { state in
-                guard state.generation == generation, !state.paused else { return nil }
+                // Files added to be looked up on disk are, before any is read: the reader goes back to look them up.
+                guard state.generation == generation, !state.paused, state.toLookUp.isEmpty else { return nil }
                 while state.nextFirst < state.first.count {
                     let wanted = state.first[state.nextFirst]
                     state.nextFirst += 1
@@ -346,6 +347,9 @@ final class PreviewFactsReading {
         let lookUp = lookingUp && disk != nil
         queue.state.withLock { state in
             if lookUp { state.toLookUp.append(contentsOf: wanted) }
+            // Files the Rating filter asks for are those whose facts aren't known: read before for this list, the facts
+            // kept of them were let go of since (macOS short of memory), and they are read again.
+            if lookingUp { state.taken.subtract(wanted.map(\.version)) }
             state.list.append(contentsOf: wanted)
             state.first = Array(state.first[state.nextFirst...]) + wanted
             state.nextFirst = 0

@@ -353,7 +353,13 @@ extension InfoPanelModel {
                     label.name.caseInsensitiveCompare(label.color.title) == .orderedSame
                         ? label.name : "\(label.name) (\(label.color.title))"
                 }.joined(separator: ", "))
-        add("Keywords", xmp.keywords.joined(separator: ", "))
+        // Lightroom's keywords in their hierarchy where the file has no plain ones: "Places › Lisbon".
+        add(
+            "Keywords",
+            xmp.keywords.isEmpty
+                ? xmp.hierarchicalKeywords.map { $0.replacingOccurrences(of: "|", with: " \u{203A} ") }.joined(
+                    separator: ", ")
+                : xmp.keywords.joined(separator: ", "))
         add("Title", xmp.title)
         add("Caption", xmp.caption)
         add("Creator", xmp.creators.joined(separator: ", "))
@@ -367,12 +373,14 @@ extension InfoPanelModel {
         }
         let from = origins.map(\.title).joined(separator: ", ")
         let differ = XMPSummary.Field.allCases.filter { xmp.disagreements.contains($0) }.map(InfoText.fieldName)
-        let others = xmp.sources.filter { !origins.contains($0) }.map(\.phrase)
+        // Those that say otherwise, though another of their fields is shown.
+        let others = xmp.dissenters.map(\.phrase)
+        let say = others.count == 1 ? "says" : "say"
         add(
             "From",
             differ.isEmpty || others.isEmpty
                 ? from
-                : "\(from) (\(others.joined(separator: ", ")) says otherwise on \(differ.joined(separator: ", ")))")
+                : "\(from) (\(others.joined(separator: ", ")) \(say) otherwise on \(differ.joined(separator: ", ")))")
         return rows
     }
 

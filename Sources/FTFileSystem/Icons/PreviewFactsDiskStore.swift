@@ -112,6 +112,8 @@ public final class PreviewFactsDiskStore: Sendable {
         var limit: Int
         /// The facts waiting to be written, by folder, then by file name.
         var pending: [String: [String: Kept]] = [:]
+        /// Those being written now, which a load in the meantime finds as it would the file written.
+        var writing: [String: [String: Kept]] = [:]
         var writeWaits = false
         /// When the first and the last of the facts waiting came (system uptime).
         var firstPending: TimeInterval = 0
@@ -170,8 +172,9 @@ public final class PreviewFactsDiskStore: Sendable {
             kept.reserveCapacity(stored.files.count)
             for (name, file) in stored.files { kept[name] = file.kept }
         }
-        // Written since, not yet on disk: the newer.
-        let pending = state.withLock { $0.pending[folder] } ?? [:]
+        // Written since, not yet on disk, or being written: the newer, those waiting the newest.
+        let (writing, pending) = state.withLock { ($0.writing[folder] ?? [:], $0.pending[folder] ?? [:]) }
+        for (name, file) in writing { kept[name] = file }
         for (name, file) in pending { kept[name] = file }
         return kept
     }
@@ -217,6 +220,7 @@ public final class PreviewFactsDiskStore: Sendable {
     private func writePending() {
         let pending = state.withLock { state -> [String: [String: Kept]] in
             state.writeWaits = false
+            state.writing = state.pending
             defer { state.pending = [:] }
             return state.pending
         }
@@ -224,6 +228,7 @@ public final class PreviewFactsDiskStore: Sendable {
         for (folder, files) in pending where keeps(folder: folder) {
             write(folder: folder, files: files)
         }
+        state.withLock { $0.writing = [:] }
         let trim = state.withLock { state -> Bool in
             state.writtenSinceCheck += pending.count
             guard state.writtenSinceCheck >= Self.checkEvery else { return false }

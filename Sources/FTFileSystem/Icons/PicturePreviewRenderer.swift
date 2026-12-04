@@ -90,6 +90,27 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         case read(URL, PreviewDiskCache.Source?)
     }
 
+    /// What is found of the file at `path`, turned by `turn`: its picture in the disk cache, else where to read it, or
+    /// Quick Look's to make. Blocks: run outside Swift's shared pool.
+    private static func found(
+        _ path: String, inCloudOnly: @Sendable (String) -> Bool, cache: PreviewDiskCache?, bucket: Int?, turn: UInt8?,
+        space: Space
+    ) -> Found {
+        guard let url = readable(path, inCloudOnly: inCloudOnly) else { return .quickLook }
+        guard let cache, let bucket,
+            var source = url.withUnsafeFileSystemRepresentation({ $0.map { String(cString: $0) } })
+                .flatMap(PreviewDiskCache.source(ofPath:))
+        else { return .read(url, nil) }
+        source.turn = turn ?? 0
+        if let kept = cache.read(source, bucket: bucket),
+            let drawn = drawn(kept.image, opaque: kept.isOpaque, in: space.space)
+        {
+            return .kept(ThumbnailPicture(cgImage: drawn, isOpaque: kept.isOpaque, averageColor: kept.averageColor))
+        }
+        SlowDiskForTrying.wait(before: path)
+        return .read(url, source)
+    }
+
     public func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
         let asked = min(max(size, 16), 8192)
         // Made at the disk cache's step, so a picture read back and one made are the same.
@@ -97,22 +118,14 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         let side = bucket ?? asked
         let (cache, reader, inCloudOnly) = (diskCache, self.reader, self.inCloudOnly)
         let space = Space(space: colorSpace())
-        let turn = self.turn?(path)
-        // The file is read outside Swift's shared pool, as its disk may have stopped answering.
-        let found = await BlockingWork.run { () -> Found in
-            guard let url = Self.readable(path, inCloudOnly: inCloudOnly) else { return .quickLook }
-            guard let cache, let bucket,
-                var source = url.withUnsafeFileSystemRepresentation({ $0.map { String(cString: $0) } })
-                    .flatMap(PreviewDiskCache.source(ofPath:))
-            else { return .read(url, nil) }
-            source.turn = turn ?? 0
-            if let kept = cache.read(source, bucket: bucket),
-                let drawn = Self.drawn(kept.image, opaque: kept.isOpaque, in: space.space)
-            {
-                return .kept(ThumbnailPicture(cgImage: drawn, isOpaque: kept.isOpaque, averageColor: kept.averageColor))
-            }
-            SlowDiskForTrying.wait(before: path)
-            return .read(url, source)
+        let turnOf = self.turn
+        // The file, and a sidecar that turns it, are read outside Swift's shared pool, as their disk may have stopped
+        // answering.
+        let (found, turn) = await BlockingWork.run { () -> (Found, UInt8?) in
+            let turn = turnOf?(path)
+            return (
+                Self.found(path, inCloudOnly: inCloudOnly, cache: cache, bucket: bucket, turn: turn, space: space), turn
+            )
         }
         let url: URL
         let source: PreviewDiskCache.Source?
@@ -251,12 +264,19 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         return picture
     }
 
-    /// Whether files of the extension are a camera's RAW.
+    /// Whether files of the extension are a camera's RAW, found once per extension: asked for every picture bound and
+    /// made ready ahead as a view scrolls.
     public static func isRaw(extension fileExtension: String) -> Bool {
-        UTType(filenameExtension: fileExtension.lowercased())?.conforms(to: .rawImage) == true
+        let lowered = fileExtension.lowercased()
+        guard !lowered.isEmpty else { return false }
+        if let known = raws.withLock({ $0[lowered] }) { return known }
+        let raw = UTType(filenameExtension: lowered)?.conforms(to: .rawImage) == true
+        raws.withLock { $0[lowered] = raw }
+        return raw
     }
 
     private static let pictures = OSAllocatedUnfairLock(initialState: [String: Bool]())
+    private static let raws = OSAllocatedUnfairLock(initialState: [String: Bool]())
     private static let icons: [UTType] = [.icns, .ico] + [UTType("com.microsoft.cur")].compactMap { $0 }
     private static let imageIOTypes: [UTType] = ((CGImageSourceCopyTypeIdentifiers() as? [String]) ?? []).compactMap {
         UTType($0)

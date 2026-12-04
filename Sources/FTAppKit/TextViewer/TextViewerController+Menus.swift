@@ -5,9 +5,22 @@ import FTFoundation
 extension TextViewerController {
     /// A right-click on what the viewer shows: the window's items for the file (`fileMenu`), after `own`, the items of
     /// the view clicked: the text's editing items, a PDF's for its selection. `point`, in the window, says which
-    /// picture Compare's is for, the candidate on the right or the select. With no file, or one that went, `own` alone.
+    /// picture Compare's is for, the candidate on the right or the select; in Survey, the picture clicked, which becomes
+    /// the active one first, as a right-click in the list selects its item. With no file, or one that went, `own`
+    /// alone.
     func fileContextMenu(adding own: NSMenu? = nil, at point: NSPoint? = nil) -> NSMenu? {
         guard let path, gone == nil else { return own }
+        if isSurveying {
+            if let point,
+                let index = pictures.surveyShown.firstIndex(where: { slot in
+                    slot.panel.bounds.contains(slot.panel.convert(point, from: nil))
+                })
+            {
+                activateSurvey(index)
+            }
+            guard let active = surveyActivePath else { return own }
+            return fileMenu(active, own)
+        }
         let file = pictureFile(at: point) ?? path
         return fileMenu(file, compareItems(for: file, adding: own))
     }

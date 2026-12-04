@@ -13,6 +13,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         didSet {
             updateFilmstripShown()
             refreshChrome()
+            // In full screen, only a picture in place has the screen to itself and the dark bars.
+            updateFullScreenBars()
+            updateChromeLook()
         }
     }
     /// The pane was opened for the viewer, and closes with it.
@@ -156,6 +159,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onSurveyEnd: ([String]) -> Void = { _ in }
     /// The captions Survey takes: those of the pane's Previews view.
     var surveyCaptions: () -> (captions: PreviewCaption, place: PreviewCaptionPlace) = { (.name, .under) }
+    /// A file's size as the pane's list has it, for Survey's Details captions where a picture has no exposure.
+    var listedSize: (String) -> Int64? = { _ in nil }
     /// A file clicked in the filmstrip, by its place in it.
     var onFilmstripChoice: (Int) -> Void = { _ in }
     /// A file right-clicked in the filmstrip, by its place in it: the window's menu for it.
@@ -517,7 +522,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         } else if !pdfView.isHidden {
             pdfView.scroll(pages: pages)
         } else if !pictures.stage.isHidden {
-            return imageView.scroll(pages: pages)
+            // Survey's pictures move by a drag only.
+            return !pictures.isSurveying && imageView.scroll(pages: pages)
         } else if !quickLook.isHidden {
             return quickLook.scroll(pages: pages)
         } else {
@@ -529,8 +535,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     // MARK: Zoom
 
     /// Which zoom commands would change what shows: a PDF's, a picture's, the text's size, or Quick Look's preview of a
-    /// document it draws as a web page or as text. Nil for anything else, for which they are dimmed.
+    /// document it draws as a web page or as text. Nil for anything else, for which they are dimmed, and in Survey,
+    /// whose pictures zoom by Z.
     var zoomSteps: Set<ViewerZoom>? {
+        guard !pictures.isSurveying else { return nil }
         var steps = Set<ViewerZoom>()
         func add(_ zoom: ViewerZoom, _ allowed: Bool) { if allowed { steps.insert(zoom) } }
         switch shownBody {
@@ -609,7 +617,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// Whether Zoom to 50% or 200% would change what shows: a picture, a PDF or Quick Look's document not at `scale`.
     func canZoom(to scale: CGFloat) -> Bool {
-        switch shownBody {
+        guard !pictures.isSurveying else { return false }
+        return switch shownBody {
         case .pdf where pdfView.document != nil: abs(pdfView.scaleFactor - scale) > 0.005
         case .image where imageView.image != nil: abs(imageView.scale - scale) > 0.001
         case .quickLook: quickLook.zoom.map { abs($0 - scale) > 0.001 } ?? false
@@ -741,13 +750,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Esc. With the keyboard in the source's find bar it closes the bar only. In Edit it goes to Read, keeping the
-    /// keyboard. In Read it closes the viewer, in place and beside the list: the pane shows its folder again.
+    /// keyboard. In Read it closes the viewer, in place and beside the list: the pane shows its folder again. Compare
+    /// ends before Survey: Compare begun from Survey's picture alone (Return, then C) goes back to that picture.
     private func cancel() -> Bool {
         if closeTextFind() { return true }
-        if pictures.isSurveying || pictures.survey != nil {
-            endSurvey()
-        } else if pictures.isComparing {
+        if pictures.isComparing {
             endCompare()
+        } else if pictures.isSurveying || pictures.survey != nil {
+            endSurvey()
         } else if isEditing {
             setEditing(false)
         } else {
@@ -775,9 +785,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         stopWatching = nil
         conflictBar.isHidden = true
         gone = nil
+        // A Z or the mouse held on the picture before lets go first, so the zoom kept for this file is the one from
+        // before the hold, not its 100%.
+        letGoOfHolds()
         keepMiddleOfPicture()
-        // A Z held on the file before has nothing to give back to on this one.
-        zoomPress = nil
         compareWhenShown = nil
         self.path = path
         // Nothing is known of the new file until it is read: the old one's kind isn't kept meanwhile.
@@ -823,6 +834,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// The file read again after another app changed it, keeping the place in it.
+    /// The sidecars of the pictures at `paths` changed on disk: the picture shown among them is read again, its
+    /// stars and its turn with it, keeping its place; so is each of Survey's.
+    func sidecarsChanged(_ paths: [String]) {
+        let changed = Set(paths.map(DiskPath.init))
+        if let path, changed.contains(DiskPath(path)), shownBody == .image { reload() }
+        pictures.sidecarsChanged(changed)
+    }
+
     private func reload() {
         guard let path = filePath else { return }
         let number = loadNumber
@@ -890,8 +909,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 layoutViews()
                 if !begun {
                     let (fit, scale) = pictureZoom
+                    // Compare still on was kept by Make Select or Swap (`show` ends it otherwise): a link's original,
+                    // found now in place of the link begun, goes on as the select.
                     pictures.show(
-                        file.path, modified: file.modified, fit: fit, scale: scale, middle: keptMiddle, again: again)
+                        file.path, modified: file.modified, fit: fit, scale: scale, middle: keptMiddle, again: again,
+                        keepsCompare: isComparing)
                 } else {
                     // Begun from what was kept of it, which may be of the file before another app saved it.
                     pictures.confirm(modified: file.modified)
@@ -1390,7 +1412,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             switch way {
             case .forward, .back: return sideways(plain, forward: way == .forward)
             case .up where shownBody == .image, .down where shownBody == .image:
-                return imageView.arrowKeyDown(plain, horizontal: false)
+                return !pictures.isSurveying && imageView.arrowKeyDown(plain, horizontal: false)
             default: break
             }
         }
@@ -1438,7 +1460,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private func sideways(_ event: NSEvent, forward: Bool) -> Bool {
         switch shownBody {
         case .pdf: return pdfView.arrowKeyDown(event)
-        case .image: return imageView.arrowKeyDown(event)
+        // Survey's pictures move by a drag only.
+        case .image: return !pictures.isSurveying && imageView.arrowKeyDown(event)
         case .media:
             mediaView.seek(by: (forward ? 1 : -1) * ViewerMediaView.seekStep)
             return true
@@ -1497,7 +1520,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         guard let text = view.window?.firstResponder as? NSTextView, text.isEditable,
             let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event))
         else { return false }
-        return ShortcutCommands.isViewerOnlyKey(pressed) || Shortcuts.isTextEditingShortcut(pressed)
+        // A key without ⌘ types or moves in it (⌥Z types Ω, ⌃P moves up a line), whatever picture tool has it.
+        let withoutCommand = !event.modifierFlags.contains(.command)
+        return ShortcutCommands.isViewerOnlyKey(pressed) || Shortcuts.isTextEditingShortcut(pressed) || withoutCommand
     }
 
     /// The same arrow key without ⌥.
@@ -2029,6 +2054,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                         uniqueKeysWithValues: ViewerZoom.allCases.compactMap { zoom in
                             keyLabel(zoom.command).map { (zoom, $0) }
                         }), tools: pictureToolKeys), pictureBar: pictureBar, tools: pictureMenuTools,
+                pictureMenu: showsPicture,
                 filmstrip: mode == .inPlace
                     ? ViewerHeaderView.Tool(enabled: filmstripApplies, on: settings.pictureTools.filmstrip) : nil,
                 showsNextAfterTagKey: showsNextAfterTagKey, opensInEditor: opensInEditor,
@@ -2144,11 +2170,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         (pictures.surveyActiveSlot?.imageView ?? imageView).restore(fit: press.fit, place: press.place)
     }
 
-    /// The window lost the keyboard: a Z held, and the mouse held on a picture, let go, as if released now.
+    /// The window lost the keyboard, or another picture shows: a Z held, and the mouse held on a picture (Survey's
+    /// too), let go, as if released now.
     func letGoOfHolds() {
         if zoomPress != nil { releaseZoom(at: ProcessInfo.processInfo.systemUptime) }
         imageView.letGoOfHold()
         pictures.candidate.imageView.letGoOfHold()
+        for slot in pictures.surveySlots { slot.imageView.letGoOfHold() }
     }
 
     /// Whether the bars take the dark look (the owner, 2026-12-03): over a picture, or the card of a file without one,

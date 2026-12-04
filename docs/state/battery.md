@@ -57,3 +57,10 @@ Other repeating timers run only while something is going on, and stop when it en
 - **A copy** updates its progress while it runs;
   **an open menu** that changes with Option checks the key 20 times a second;
   **animations** (a tree row's arrow turning, the Info panel sliding) run at 60 frames a second while they last.
+- **Photos' sidecars and culling** (`docs/plans/photo-culling.md`, 2026-12-04): what is read out of sight, each once while unchanged.
+  - The Previews view reads each picture's sidecars with its facts (XMP and the other apps' files beside it), off the main thread, the files in view first; a sidecar changed, added or removed changes the picture's stamp, so that picture alone is read again. The facts are kept on disk, and a later launch reads only what changed.
+  - The Rating filter in another view reads the ratings of the pictures listed, looked up on disk first; nothing is read while it isn't chosen.
+  - A shared sidecar (a RAW's and its JPEG's `IMG_0138.xmp`) is read once to learn which picture it names; what it said is kept while its time and size are the same.
+  - A search's walk notes the names of sidecars and pictures as it lists each folder, and reads nothing more for them.
+  - The viewer reads the XMP of the picture it shows, and looks for the other apps' sidecars beside it by name; Survey makes its two to six pictures at their places' size, a RAW from its embedded JPEG, and nothing ahead of the file under it.
+  - Focus Peaking marks the picture drawn once, and the part at its own pixels once the place rests; Zoom to Next Face asks Vision once a file, on the first ⇧Z.

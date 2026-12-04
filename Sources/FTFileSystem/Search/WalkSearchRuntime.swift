@@ -32,8 +32,10 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         private let scratches: [SearchNameMatch.Scratch]
         /// What each thread noted of the folder it is listing, touched by that thread alone.
         private let notes: [FolderNotes]
-        /// The disk searched tells names apart by case, for pairing sidecars with their pictures.
-        let caseSensitive: Bool
+        /// Whether the disk searched tells names apart by case, for pairing sidecars with their pictures: asked of it on
+        /// the walk's thread as it begins (a disk that stopped answering holds that thread, not the window's); nil before.
+        var caseSensitive: Bool? { lock.withLock { knownCaseSensitive } }
+        private var knownCaseSensitive: Bool?
 
         /// The items of the folder a thread is listing that matter to sidecars: those with a sidecar's extension, the
         /// pictures and movies (a sidecar's partners), and those the search kept.
@@ -54,14 +56,12 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         }
 
         init(
-            rootPath: String, match: SearchNameMatch, conditions: SearchConditionCheck, limit: Int, threads: Int,
-            caseSensitive: Bool = false
+            rootPath: String, match: SearchNameMatch, conditions: SearchConditionCheck, limit: Int, threads: Int
         ) {
             self.rootPath = rootPath
             self.match = match
             self.conditions = conditions
             self.limit = limit
-            self.caseSensitive = caseSensitive
             scratches = (0..<max(1, threads)).map { _ in SearchNameMatch.Scratch() }
             notes = (0..<max(1, threads)).map { _ in FolderNotes() }
         }
@@ -77,6 +77,9 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         /// Walks to the end on the calling thread and the walk's workers.
         func run() -> ft_search_result {
             guard let handle else { return ft_search_result(errnum: ENOMEM, unreadable_folders: 0, stopped: 0) }
+            // One that can't say is taken to ignore case, as Macs' disks do.
+            let sensitive = pathconf(rootPath, _PC_CASE_SENSITIVE) == 1
+            lock.withLock { knownCaseSensitive = sensitive }
             return ft_search_run(handle)
         }
 
@@ -151,7 +154,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             let others = (noted.sidecars + noted.pictures).filter { !keptNames.contains($0) }
             let names = noted.kept.map(\.name) + others
             let folders = noted.kept.map(\.isFolder) + others.map { _ in false }
-            let index = SidecarIndex(names: names, isFolder: folders, caseSensitive: caseSensitive)
+            let index = SidecarIndex(names: names, isFolder: folders, caseSensitive: caseSensitive ?? false)
             let keptCount = noted.kept.count
             var found = Set<Int>()
             for (sidecar, pictures) in index.picturesOf where pictures.contains(where: { $0 < keptCount }) {
@@ -332,9 +335,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         }
         let walk = Walk(
             rootPath: rootPath, match: match, conditions: conditions, limit: limit,
-            threads: threads > 0 ? threads : Self.defaultThreads,
-            // Asked of the disk searched once; one that can't say is taken to ignore case, as Macs' disks do.
-            caseSensitive: pathconf(rootPath, _PC_CASE_SENSITIVE) == 1)
+            threads: threads > 0 ? threads : Self.defaultThreads)
         let options = ft_search_options(
             recursive: request.recursive ? 1 : 0, include_hidden: request.includeHidden ? 1 : 0,
             skip_git: request.skipGitFolders ? 1 : 0, skip_system_volumes: rootPath == "/" ? 1 : 0,
@@ -442,7 +443,8 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             let update = SearchUpdate(
                 jobId: jobId, status: job.status, items: items, nextCursor: next, done: job.done,
                 truncated: truncated, error: job.error, unreadableFolders: job.unreadableFolders,
-                itemsRead: job.walk.itemsRead, companions: companions, nextCompanionCursor: nextCompanion)
+                itemsRead: job.walk.itemsRead, companions: companions, nextCompanionCursor: nextCompanion,
+                caseSensitive: job.walk.caseSensitive)
             if job.done {
                 // The final response carries every remaining item, so the job is let go, its end remembered so later
                 // polls answer the same.

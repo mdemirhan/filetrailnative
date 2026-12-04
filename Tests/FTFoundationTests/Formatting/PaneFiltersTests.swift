@@ -335,4 +335,21 @@ extension PaneFiltersTests {
         #expect(saved?.chosenIDs(.rating) == ["rating:none"])
         #expect(PaneFilters(isShown: true, chosen: [.rating: ["rating:3"]]).summary == "shown, 1 rating")
     }
+
+    // The Rating menu lists its choices whatever the pictures' ratings, as the Tags menu lists its tags, in their
+    // order: before any rating is read, every one is there; and a choice brought from another folder keeps its title.
+    @Test func theRatingMenuListsItsChoicesBeforeAnyIsRead() {
+        var unread = Self.item("a.jpg")
+        unread.rating = []
+        let rows = PaneFilters().menu(.rating, items: [unread], listing: FilterValue.ratingChoices)
+        #expect(
+            rows.map(\.value.title) == [
+                "Unrated", "★ or More", "★★ or More", "★★★ or More", "★★★★ or More", "★★★★★", "Rejected",
+            ])
+        #expect(rows.allSatisfy { $0.count == 0 && !$0.isMissing && $0.countKnown })
+        #expect(PaneFilters.fallbackTitle("rating:3") == "★★★ or More")
+        #expect(PaneFilters.fallbackTitle("rating:none") == "Unrated")
+        #expect(PaneFilters.fallbackTitle("rating:rejected") == "Rejected")
+        #expect(PaneFilters.fallbackTitle("kind:pdf") == "Pdf")
+    }
 }

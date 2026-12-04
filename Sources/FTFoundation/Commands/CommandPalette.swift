@@ -271,7 +271,7 @@ public enum CommandPalette {
                 CommandPaletteEntry(
                     id: command.rawValue, title: TagKeys.paletteTitle(tag), place: nil, keys: keys(bindings, command),
                     enabled: tagsState?.enabled ?? true, group: .tags, icon: .tags, run: .windowKey(command),
-                    help: "Put this tag on the selected items, or take it off when they all have it"))
+                    help: "Put this tag on the selected items that don’t have it yet"))
         }
         for (index, view) in tabViews.enumerated() {
             let itemID = ApplicationMenu.tabViewItemID(view.id)

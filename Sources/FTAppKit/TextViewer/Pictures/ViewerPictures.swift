@@ -56,15 +56,20 @@ final class ViewerPictures {
         for slot in [main, candidate] {
             slot.onChange = { [weak self] in self?.onChange() }
         }
-        main.onViewChange = { [weak self] in self?.link(from: self?.main, to: self?.candidate) }
+        main.onViewChange = { [weak self] in
+            guard let self else { return }
+            // Fitted again (Z, a click, Zoom to Fit): the walk through the faces starts over, Compare or not.
+            if self.main.imageView.fit != .none { self.faceRank = nil }
+            self.link(from: self.main, to: self.candidate)
+        }
         candidate.onViewChange = { [weak self] in self?.link(from: self?.candidate, to: self?.main) }
         // The candidate opens at the select's zoom, place and turn, which the link gives it all at once: turned on its
         // own first, the candidate's move would be followed by the select, to the place the candidate opened at.
         candidate.onFirstDrawn = { [weak self] in
             guard let self, self.isComparing else { return }
             self.link(from: self.main, to: self.candidate)
-            // A step of the candidate keeps the face's rank.
-            if let rank = self.faceRank { self.centerCandidate(onFace: rank) }
+            // A step of the candidate keeps the face's rank, while the select is on its face.
+            if let rank = self.faceRank, self.main.imageView.fit == .none { self.centerCandidate(onFace: rank) }
         }
         main.onFirstDrawn = { [weak self] in self?.selectDrawn() }
     }
@@ -98,11 +103,15 @@ final class ViewerPictures {
             faceRank = nil
             facesWork?.cancel()
         }
-        // Taken before the slot shows the new select, which may come at once from what is kept of it.
+        // Taken before the slot shows the new select, which may come at once from what is kept of it; one not drawn yet
+        // (a link's original found as it is read) keeps what was taken as it was begun.
+        let taken = selectView
         selectView = nil
         if keepsCompare, isComparing {
             let view = main.imageView
-            selectView = SelectView(rotation: view.rotation, fit: view.fit, place: view.place)
+            selectView =
+                main.drawn == nil && taken != nil
+                ? taken : SelectView(rotation: view.rotation, fit: view.fit, place: view.place)
         }
         main.show(
             path, modified: modified, rawFiles: settings.rawFiles, fit: fit, scale: scale, middle: middle, again: again)
@@ -324,7 +333,7 @@ final class ViewerPictures {
             guard let self else { return }
             let faces = await self.candidate.findFaces()
             guard !Task.isCancelled, self.isComparing, self.candidate.path == path, self.faceRank == rank,
-                faces.indices.contains(rank)
+                self.main.imageView.fit == .none, faces.indices.contains(rank)
             else { return }
             let view = self.candidate.imageView
             self.linking = true
@@ -445,6 +454,11 @@ final class ViewerPictures {
     private(set) var surveyLinks = PictureLinks(count: 0)
     /// The pictures `surveyLinks` is of, in its order.
     private var surveyLinked: [String] = []
+    /// The zoom, place and turn Survey's pictures shared as they were last laid out again (one taken out, or put back):
+    /// what a picture drawn after opens at while none of the others is drawn yet, all moved to new places.
+    private var surveyView: SurveyView?
+    /// Survey's pictures are being given their new places: one drawn at once is placed once all have theirs.
+    private var placingSurvey = false
     /// A click on Survey's picture at a place: it becomes active.
     var onSurveyClick: (Int) -> Void = { _ in }
     private var clickTarget: SurveyClickTarget?
@@ -468,11 +482,15 @@ final class ViewerPictures {
     /// `slides`: the pictures slide to their new places, one having been taken out.
     func showSurvey(_ paths: [String], slides: Bool = false) {
         isSurveying = true
+        // The files on either side of the one under Survey aren't stepped to: those made ready ahead as the viewer
+        // opened on it are let go, those not begun never made.
+        ahead = []
         let panels = stage.surveyPanels(paths.count)
         while surveySlots.count < panels.count {
             let slot = PictureSlot(panel: panels[surveySlots.count], loader: loader)
             slot.tools = surveyTools
             slot.imageView.clickZooms = false
+            slot.imageView.keepsMiddleWhenResized = true
             slot.room = room
             slot.onChange = { [weak self] in
                 self?.stage.needsLayout = true
@@ -487,26 +505,45 @@ final class ViewerPictures {
             panels[surveySlots.count].addGestureRecognizer(click)
             surveySlots.append(slot)
         }
-        let fit = surveyShown.first?.imageView.fit ?? .opening
+        // The view the pictures share, taken before any is shown in another place, and the links in the new order,
+        // each picture still shown keeping how far it was moved on its own: a picture kept in memory is drawn at once,
+        // and placed by them.
+        surveyView =
+            surveyShown.lazy.compactMap { slot in
+                self.surveyIndex(of: slot).flatMap {
+                    slot.drawn == nil ? nil : SurveyView(slot.imageView, links: self.surveyLinks, index: $0)
+                }
+            }.first
+        let kept = surveyLinked
+        let keptLinks = surveyLinks
+        surveyLinks = PictureLinks(
+            offsets: paths.map { path in
+                kept.firstIndex(of: path).map { keptLinks.offsets[$0] } ?? .zero
+            })
+        surveyLinked = paths
+        let fit = surveyView?.fit ?? surveyShown.first?.imageView.fit ?? .opening
+        var moved: [PictureSlot] = []
+        placingSurvey = true
         for (slot, path) in zip(surveySlots, paths) where slot.path.map({ !samePath($0, path) }) ?? true {
             slot.show(path, modified: nil, rawFiles: .embeddedOnly, fit: fit == .none ? .opening : fit, scale: 1)
             slot.confirmWithDisk()
+            moved.append(slot)
         }
+        placingSurvey = false
         for slot in surveySlots.dropFirst(paths.count) where slot.path != nil { slot.clear() }
+        // Each picture's shape as it shows, turned by R or ⇧R.
         stage.surveyAspects = { [weak self] in
             self?.surveyShown.map { slot in
-                slot.header.map { Double($0.pixelSize.width / max(1, $0.pixelSize.height)) }
+                slot.header.map { header in
+                    let shown = slot.imageView.rotation.turned(header.pixelSize)
+                    return Double(shown.width / max(1, shown.height))
+                }
             } ?? []
         }
-        // Each picture still shown keeps how far it was moved on its own.
-        let kept = surveyLinked
-        surveyLinks = PictureLinks(
-            offsets: paths.map { path in
-                kept.firstIndex(of: path).map { surveyLinks.offsets[$0] } ?? .zero
-            })
-        surveyLinked = paths
         stage.slidesNextLayout = slides
         stage.surveyCount = paths.count
+        // Those drawn at once, from memory, take the view they share now.
+        for slot in moved where slot.drawn != nil { placeSurveyPicture(slot, from: surveyView) }
         stage.needsLayout = true
         loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
         onChange()
@@ -528,6 +565,7 @@ final class ViewerPictures {
         guard isSurveying else { return }
         isSurveying = false
         surveyZoomedAt = nil
+        surveyView = nil
         surveyLinks = PictureLinks(count: 0)
         surveyLinked = []
         for slot in surveySlots where slot.path != nil { slot.clear() }
@@ -539,16 +577,25 @@ final class ViewerPictures {
     /// A picture of Survey came: the layout takes its shape, and it opens zoomed as the others are.
     private func surveyPictureDrawn(_ slot: PictureSlot?) {
         stage.needsLayout = true
-        guard let slot, let shown = surveyShown.first(where: { $0 !== slot && $0.drawn != nil }) else { return }
+        guard let slot, !placingSurvey else { return }
+        // As another drawn shows, else as they all showed before they moved to new places.
+        let shown = surveyShown.lazy.compactMap { other -> SurveyView? in
+            guard other !== slot, other.drawn != nil, let index = self.surveyIndex(of: other) else { return nil }
+            return SurveyView(other.imageView, links: self.surveyLinks, index: index)
+        }.first
+        placeSurveyPicture(slot, from: shown ?? surveyView)
+    }
+
+    /// `slot`'s picture, drawn, turned and zoomed as `view` says, at its place by the links.
+    private func placeSurveyPicture(_ slot: PictureSlot, from view: SurveyView?) {
+        guard let view, let index = surveyIndex(of: slot) else { return }
         linkingSurvey = true
         defer { linkingSurvey = false }
-        if slot.imageView.rotation != shown.imageView.rotation { slot.imageView.rotation = shown.imageView.rotation }
-        if shown.imageView.fit == .none, let index = surveyIndex(of: slot), let other = surveyIndex(of: shown) {
-            slot.rendersRaw()
-            let place = shown.imageView.place
-            slot.imageView.show(
-                place: (place.scale, surveyLinks.middle(of: index, whenMoved: other, to: place.middle)))
-        }
+        if slot.imageView.rotation != view.rotation { slot.imageView.rotation = view.rotation }
+        guard view.fit == .none else { return }
+        slot.rendersRaw()
+        let offset = surveyLinks.offsets.indices.contains(index) ? surveyLinks.offsets[index] : .zero
+        slot.imageView.show(place: (view.scale, CGPoint(x: view.base.x + offset.x, y: view.base.y + offset.y)))
     }
 
     /// Every picture of Survey shows the part `from` shows, by the share of its width and height, at its scale and
@@ -591,12 +638,23 @@ final class ViewerPictures {
         stage.needsLayout = true
     }
 
+    /// The sidecars of the pictures `changed` changed on disk: Survey's pictures among them are read again, for their
+    /// stars, keeping their zoom.
+    func sidecarsChanged(_ changed: Set<DiskPath>) {
+        // Compare's candidate, whose caption has its stars, as Survey's pictures; the select is the file shown.
+        if isComparing, let path = candidate.path, changed.contains(DiskPath(path)) { candidate.readAgain() }
+        for slot in surveyShown {
+            guard let path = slot.path, changed.contains(DiskPath(path)) else { continue }
+            slot.readAgain()
+        }
+    }
+
     /// The place of `slot` among the pictures Survey shows.
     private func surveyIndex(of slot: PictureSlot) -> Int? {
         surveyShown.firstIndex { $0 === slot }
     }
 
-    /// Z in Survey: every picture between fit and 100% together, at `point` in the picture `at` (in its view), or
+    /// Z in Survey: every picture between fit and 100% together, at `point` of the picture `at` (in its canvas), or
     /// the place last zoomed to.
     func zoomSurvey(at slot: PictureSlot?, point: NSPoint?) {
         guard isSurveying, let slot = slot ?? surveyShown.first(where: { $0.drawn != nil }) else { return }
@@ -618,8 +676,10 @@ final class ViewerPictures {
         let inWindow = window.mouseLocationOutsideOfEventStream
         for slot in surveyShown where slot.drawn != nil {
             let view = slot.imageView
-            let point = view.convert(inWindow, from: nil)
-            if view.bounds.contains(point) { return zoomSurvey(at: slot, point: point) }
+            // Over the picture itself; zoomed at that point of it, in the picture's own place (its canvas's), as a
+            // click zooms.
+            guard view.pictureFrame.contains(view.convert(inWindow, from: nil)) else { continue }
+            return zoomSurvey(at: slot, point: view.keyboardView.convert(inWindow, from: nil))
         }
         zoomSurvey(at: surveyActiveSlot, point: nil)
     }
@@ -644,4 +704,23 @@ final class SurveyClickTarget: NSObject {
     }
 
     @objc func clicked(_ recognizer: NSGestureRecognizer) { action(recognizer.view) }
+}
+
+/// The zoom, place and turn Survey's pictures share: where the link alone puts each picture's middle, `base`, as a
+/// share of its width and height, before how far it was moved on its own.
+private struct SurveyView {
+    var rotation: PictureRotation
+    var fit: ViewerImageView.Fit
+    var scale: CGFloat
+    var base: CGPoint
+
+    /// As `view` shows, picture `index` of `links`.
+    @MainActor init(_ view: ViewerImageView, links: PictureLinks, index: Int) {
+        rotation = view.rotation
+        fit = view.fit
+        let place = view.place
+        scale = place.scale
+        let offset = links.offsets.indices.contains(index) ? links.offsets[index] : .zero
+        base = CGPoint(x: place.middle.x - offset.x, y: place.middle.y - offset.y)
+    }
 }

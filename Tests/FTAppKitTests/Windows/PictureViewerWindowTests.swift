@@ -43,12 +43,16 @@ extension ExplorerWindowlessTests {
         ) throws {
             let window = try #require(tab.window)
             let ignoring = flags.contains(.shift) ? characters.uppercased() : characters
-            window.sendEvent(
+            // A key pressed and let go at once: a tap, not a key held.
+            func event(_ type: NSEvent.EventType) throws -> NSEvent {
                 try #require(
                     NSEvent.keyEvent(
-                        with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                        with: type, location: .zero, modifierFlags: flags, timestamp: 0,
                         windowNumber: window.windowNumber, context: nil, characters: characters,
-                        charactersIgnoringModifiers: ignoring, isARepeat: false, keyCode: keyCode)))
+                        charactersIgnoringModifiers: ignoring, isARepeat: false, keyCode: keyCode))
+            }
+            window.sendEvent(try event(.keyDown))
+            tab.viewerKeyUp(try event(.keyUp))
         }
 
         private func arrow(right: Bool, _ flags: NSEvent.ModifierFlags = [], in tab: MainWindowController) throws {
@@ -476,6 +480,36 @@ extension ExplorerWindowlessTests {
             #expect(tab.activePane.content.selection.paths == [real(harness, "4.jpg")])
         }
 
+        // A link made the select by S: its original, found as the file is read, goes on as the select, Compare kept.
+        @Test func makeSelectOnALinkKeepsCompare() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "4.jpg") {
+                let originals = harness.folder.url.appendingPathComponent("Originals")
+                try FileManager.default.createDirectory(at: originals, withIntermediateDirectories: true)
+                for (index, name) in ["1.jpg", "2.jpg", "Originals/o.jpg", "4.jpg"].enumerated() {
+                    try TestPictures.writeJPEG(
+                        width: 800, height: 600, color: [TestPictures.Color.red, .green, .blue, .grey][index],
+                        to: harness.folder.appending(name))
+                }
+                try FileManager.default.createSymbolicLink(
+                    atPath: harness.folder.appending("3.jpg").path,
+                    withDestinationPath: originals.appendingPathComponent("o.jpg").path)
+            }
+            let name = { (path: String?) in path.map { ($0 as NSString).lastPathComponent } ?? "" }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let (main, candidate) = (viewer.pictures.main, viewer.pictures.candidate)
+            #expect(await waitUntil { main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { candidate.drawn != nil })
+            try press("s", 1, in: tab)
+            #expect(await waitUntil { name(viewer.comparePath) == "3.jpg" && candidate.drawn != nil })
+            try press("s", 1, in: tab)
+            #expect(await waitUntil { name(main.path) == "o.jpg" && main.drawn != nil })
+            #expect(viewer.isComparing && name(viewer.comparePath) == "4.jpg")
+        }
+
         // With two pictures, Make Select leaves no other: Compare ends on the new select. Swap keeps both.
         @Test func makeSelectWithTwoPicturesEndsCompareOnTheNewSelect() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -584,13 +618,16 @@ extension ExplorerWindowlessTests {
         }
 
         // Z held past the key's repeat delay shows 100% until let go, then the picture as it was; a tap toggles as it
-        // always has. Held from 100%, the picture fits while held and is back at its place after.
+        // always has. Held from 100%, the picture fits while held and is back at its place after. A step to the next
+        // picture while Z is held lets go: it opens as the picture was before the hold, fitted.
         @Test func zHeldSpringsBackAndATapToggles() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
-            let tab = try await tab(harness, last: "p.jpg") {
-                try TestPictures.writeJPEG(
-                    width: 3000, height: 2000, color: .blue, to: harness.folder.appending("p.jpg"))
+            let tab = try await tab(harness, last: "q.jpg") {
+                for name in ["p.jpg", "q.jpg"] {
+                    try TestPictures.writeJPEG(
+                        width: 3000, height: 2000, color: .blue, to: harness.folder.appending(name))
+                }
             }
             let viewer = try open(real(harness, "p.jpg"), in: tab)
             let image = viewer.imageView
@@ -631,6 +668,13 @@ extension ExplorerWindowlessTests {
             #expect(image.isActualSize)
             viewer.letGoOfHolds()
             #expect(!image.isActualSize)
+            // A step while Z is held: the next picture fitted, as the one before was before the hold.
+            window.sendEvent(try key(.keyDown, at: ProcessInfo.processInfo.systemUptime - 5))
+            #expect(image.isActualSize)
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            #expect(viewer.path == real(harness, "q.jpg"))
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            #expect(!image.isActualSize && image.fit != .none)
         }
 
         // The mouse held on a fitted picture shows 100% at the point pressed, following the pointer, and fits again
@@ -1324,6 +1368,9 @@ extension ExplorerWindowlessTests {
             #expect(
                 rect.contains(view.visiblePixelRect.integral.insetBy(dx: 1, dy: 1)), "\(rect) \(view.visiblePixelRect)")
             #expect(rect.width < 8000 && rect.height <= 5000)
+            // Fitted again, the picture drawn's marks show whole, the part's gone.
+            try press("z", 6, in: tab)
+            #expect(await waitUntil { view.detailPeaking == nil && view.peaking != nil })
             try press("p", 35, .control, in: tab)
             #expect(view.detailPeaking == nil && view.peaking == nil)
         }
@@ -1343,6 +1390,32 @@ extension ExplorerWindowlessTests {
             try press("Z", 6, .shift, in: tab)
             try await Task.sleep(for: .milliseconds(500))
             #expect(viewer.pictures.main.imageView.fit != .none && viewer.pictures.faceRank == nil)
+        }
+
+        // ⇧Z, then Z fitting the picture again: the walk starts over, and Compare begun after it opens both pictures
+        // fitted, the candidate not sent to a face of the rank left from before.
+        @Test func aPictureFittedAgainStartsTheFacesOver() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "2.jpg") {
+                for name in ["1.jpg", "2.jpg"] {
+                    try TestPictures.writeJPEG(
+                        width: 1600, height: 1200, color: .blue, to: harness.folder.appending(name))
+                }
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let pictures = viewer.pictures
+            #expect(await waitUntil { pictures.main.drawn != nil })
+            pictures.main.takeFaces([PictureFace(box: CGRect(x: 0.2, y: 0.2, width: 0.1, height: 0.1))])
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 0 })
+            #expect(pictures.main.imageView.fit == .none)
+            try press("z", 6, in: tab)
+            #expect(pictures.main.imageView.fit != .none && pictures.faceRank == nil)
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing && pictures.candidate.drawn != nil })
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(pictures.candidate.imageView.fit != .none && !pictures.isUnlinked)
         }
 
         // MARK: Survey
@@ -1376,6 +1449,8 @@ extension ExplorerWindowlessTests {
             #expect(viewer.isSurveying && viewer.pictures.survey?.paths == chosen)
             #expect(viewer.surveyActivePath == chosen[0] && viewer.targetPath == chosen[0])
             #expect(viewer.surveyTitle == "Survey \u{00B7} 3 pictures")
+            // The files beside the first, made ready ahead as the viewer opened on it, are let go.
+            #expect(viewer.pictures.ahead.isEmpty)
             #expect(await waitUntil { viewer.pictures.surveyShown.count == 3 })
             #expect(await waitUntil { viewer.pictures.surveyShown.allSatisfy { $0.drawn != nil } })
             try #require(tab.window).layoutIfNeeded()
@@ -1384,9 +1459,29 @@ extension ExplorerWindowlessTests {
             #expect(!tab.canPerform(.survey))
             let active = { viewer.pictures.surveyShown.map(\.panel.survey.look.isActive) }
             #expect(active() == [true, false, false])
+            // The bar has no tools in Survey, the ⋯ menu has them: those Survey has enabled, the others dimmed.
+            let menu = try #require((identified("textViewer.menu", in: viewer.view).first as? NSPopUpButton)?.menu)
+            func item(_ title: String) -> NSMenuItem? { menu.items.first { $0.title.hasPrefix(title) } }
+            for title in ["Navigator", "Zoom to 100% or to Fit", "Rotate Right", "Rotate Left"] {
+                #expect(item(title)?.isEnabled == true, "\(title)")
+            }
+            #expect(item("Histogram")?.isEnabled == false && item("Zoom to Next Face")?.isEnabled == false)
+            #expect(item("Link Pictures Again")?.isEnabled == false)
+            // View ▸ Zoom's commands, 50% and 200%, Page Up and Down are off: the pictures zoom by Z, move by a drag.
+            #expect(viewer.zoomSteps == nil && !viewer.canZoom(to: 2) && !viewer.page(1))
+            // Turned by R, they are laid out by the shape they show; ⇧R turns them back.
+            let aspects = { viewer.pictures.stage.surveyAspects().map { $0 ?? 0 } }
+            #expect(aspects().allSatisfy { abs($0 - 1.5) < 0.01 })
+            try press("r", 15, in: tab)
+            #expect(aspects().allSatisfy { abs($0 - 2.0 / 3) < 0.01 })
+            try press("R", 15, .shift, in: tab)
+            #expect(aspects().allSatisfy { abs($0 - 1.5) < 0.01 })
 
+            // The Info panel describes the active picture, not the three selected under Survey.
+            #expect(tab.infoController?.targetPath == chosen[0])
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
             #expect(viewer.surveyActivePath == chosen[1] && active() == [false, true, false])
+            #expect(tab.infoController?.targetPath == chosen[1])
             try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
             try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
             #expect(viewer.surveyActivePath == chosen[0])
@@ -1397,6 +1492,12 @@ extension ExplorerWindowlessTests {
             #expect(tab.window?.firstResponder === viewer.pictures.surveyShown[2].imageView.keyboardView)
             viewer.pictures.onSurveyClick(0)
             #expect(viewer.surveyActivePath == chosen[0])
+            // A right-click on a picture makes it the active one, which the menu acts on, not the file under Survey.
+            let third = viewer.pictures.surveyShown[2].panel
+            let inWindow = third.convert(NSPoint(x: third.bounds.midX, y: third.bounds.midY), to: nil)
+            #expect(viewer.fileContextMenu(at: inWindow) != nil)
+            #expect(viewer.surveyActivePath == chosen[2] && viewer.path == chosen[0])
+            viewer.pictures.onSurveyClick(0)
 
             // ⌫: out of Survey, the file left where it is.
             try press("\u{7f}", 51, in: tab)
@@ -1407,6 +1508,12 @@ extension ExplorerWindowlessTests {
             // Return: the active picture alone, then Survey again.
             try press("\r", 36, in: tab)
             #expect(!viewer.isSurveying && viewer.path == chosen[1] && viewer.pictures.survey != nil)
+            // C compares the picture alone; Esc ends Compare only, the viewer staying and Survey waiting for Return.
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing })
+            try press("\u{1b}", 53, in: tab)
+            #expect(!viewer.isComparing && tab.activePane.viewer === viewer && viewer.pictures.survey != nil)
             try press("\r", 36, in: tab)
             #expect(viewer.isSurveying && viewer.pictures.surveyShown.count == 2)
 
@@ -1489,7 +1596,55 @@ extension ExplorerWindowlessTests {
             if place + 1 < chosen.count { #expect(viewer.surveyActivePath == chosen[place + 1]) }
             #expect(viewer.path == under && viewer.isSurveying)
             #expect(!tab.canStepFile(by: 1))
+            // Staying on the picture tagged, its dots beside the ✕ show the tag once it is read.
+            tab.updatePreferences { $0.selectNextAfterTagKey = false }
+            let still = try #require(viewer.surveyActivePath)
+            let slot = try #require(viewer.pictures.surveyActiveSlot)
+            #expect(tab.pressTagKey(.tagKey1))
+            #expect(await waitUntil { tab.tagKeyWriting == nil && !tab.isWriteLocked })
+            #expect(viewer.surveyActivePath == still)
+            #expect(await waitUntil { slot.panel.survey.look.tags == [.green] })
             await harness.close()
+        }
+
+        // Zoomed in, one moved alone, the first taken out: the pictures left move to new places still zoomed, each
+        // showing the part it showed, the difference kept, as those kept in memory are drawn again at once.
+        @Test func surveyTakingOneOutKeepsTheZoomAndWhatEachWasMovedAlone() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let names = ["1.jpg", "2.jpg", "3.jpg"]
+            let tab = try await tab(harness, last: "3.jpg") {
+                for name in names {
+                    try TestPictures.writeJPEG(
+                        width: 3000, height: 2000, color: .blue, to: harness.folder.appending(name))
+                }
+            }
+            let chosen = names.map { real(harness, $0) }
+            tab.activePane.content.select(paths: chosen)
+            tab.perform(.survey)
+            let viewer = try #require(tab.activePane.viewer)
+            let pictures = viewer.pictures
+            #expect(
+                await waitUntil {
+                    pictures.surveyShown.count == 3 && pictures.surveyShown.allSatisfy { $0.drawn != nil }
+                })
+            try #require(tab.window).layoutIfNeeded()
+            try press("z", 6, in: tab)
+            let three = pictures.surveyShown.map(\.imageView)
+            #expect(three.allSatisfy { $0.isActualSize })
+            try drag(three[2], by: NSSize(width: -40, height: -30), option: true, in: tab)
+            #expect(pictures.isUnlinked)
+            let kept = [three[1].place.middle, three[2].place.middle]
+            try press("\u{7f}", 51, in: tab)
+            #expect(pictures.survey?.paths == Array(chosen.dropFirst()))
+            try #require(tab.window).layoutIfNeeded()
+            let two = pictures.surveyShown
+            #expect(await waitUntil { two.count == 2 && two.allSatisfy { $0.drawn != nil } })
+            #expect(two.allSatisfy { $0.imageView.isActualSize } && pictures.isUnlinked)
+            for (slot, middle) in zip(two, kept) {
+                let now = slot.imageView.place.middle
+                #expect(abs(now.x - middle.x) < 0.01 && abs(now.y - middle.y) < 0.01, "\(now) \(middle)")
+            }
         }
 
         // Move to Trash takes the active picture to the Trash and out of Survey at once; Undo brings it back into its

@@ -90,12 +90,16 @@ public struct SearchUpdate: Sendable, Equatable {
     /// themselves; each picture's come once its folder has been listed.
     public var companions: [SearchResultItem]
     public var nextCompanionCursor: Int
+    /// Whether the disk searched tells names apart by case, which its results' sidecars are paired by; nil while not
+    /// known (the walk not begun, or the search over).
+    public var caseSensitive: Bool?
 
     public init(
         jobId: String, status: SearchJobStatus, items: [SearchResultItem], nextCursor: Int, done: Bool,
         truncated: Bool, error: String?, unreadableFolders: Bool = false, itemsRead: Int = 0,
-        companions: [SearchResultItem] = [], nextCompanionCursor: Int = 0
+        companions: [SearchResultItem] = [], nextCompanionCursor: Int = 0, caseSensitive: Bool? = nil
     ) {
+        self.caseSensitive = caseSensitive
         self.companions = companions
         self.nextCompanionCursor = nextCompanionCursor
         self.jobId = jobId

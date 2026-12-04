@@ -16,6 +16,10 @@ struct ListingSidecars: Sendable {
     let picturesOf: [DiskPath: [DiskPath]]
     /// The disk the folder is on tells names apart by case.
     let caseSensitive: Bool
+    /// Each picture's sidecars by their names alone, before any is narrowed to the picture it says it is for: what the
+    /// facts of a picture are read with and stamped by (`sidecarFiles(for:)`), so a narrowing read after the folder
+    /// shows changes no stamp. The facts read leave a sidecar out that names another picture's extension.
+    let byName: [DiskPath: [DirectoryEntry]]
 
     static let none = ListingSidecars(folded: [], byPicture: [:], picturesOf: [:], caseSensitive: false)
 
@@ -26,12 +30,13 @@ struct ListingSidecars: Sendable {
 
     private init(
         folded: [DirectoryEntry], byPicture: [DiskPath: [DirectoryEntry]], picturesOf: [DiskPath: [DiskPath]],
-        caseSensitive: Bool
+        caseSensitive: Bool, byName: [DiskPath: [DirectoryEntry]]? = nil
     ) {
         self.folded = folded
         self.byPicture = byPicture
         self.picturesOf = picturesOf
         self.caseSensitive = caseSensitive
+        self.byName = byName ?? byPicture
     }
 
     /// The sidecars of `entries`, the listing of a folder on a disk that tells case apart or not.
@@ -44,6 +49,7 @@ struct ListingSidecars: Sendable {
             folded = []
             byPicture = [:]
             picturesOf = [:]
+            byName = [:]
             return
         }
         var byPicture: [DiskPath: [DirectoryEntry]] = [:]
@@ -62,6 +68,7 @@ struct ListingSidecars: Sendable {
         self.folded = folded
         self.byPicture = byPicture
         self.picturesOf = picturesOf
+        byName = byPicture
     }
 
     /// The sidecars of the listing of `folder`, worked out away from the main thread: whether its disk tells case
@@ -84,7 +91,8 @@ struct ListingSidecars: Sendable {
     /// have sidecars of their own (`byPicture`), while a shared sidecar knows every picture it belongs to, so a
     /// picture moved alone takes a copy and one trashed leaves it. Only the folders that hold a sidecar are paired.
     static func ofResults(
-        _ results: [DirectoryEntry], companions: [DirectoryEntry], caseSensitive: Bool
+        _ results: [DirectoryEntry], companions: [DirectoryEntry], caseSensitive: Bool,
+        cache: inout ResultsPairing
     ) -> ListingSidecars {
         var folders = Set<String>()
         for entry in results where SidecarIndex.extensions.contains(entry.fileExtension) {
@@ -94,33 +102,58 @@ struct ListingSidecars: Sendable {
             folders.insert(NodePath.dirname(entry.path))
         }
         guard !folders.isEmpty else { return .none }
+        if cache.caseSensitive != caseSensitive { cache = ResultsPairing(caseSensitive: caseSensitive) }
         // Only the results in those folders are looked at again, whatever the number of results.
-        var byFolder: [String: [DirectoryEntry]] = [:]
-        var shown = Set<DiskPath>()
+        var resultsByFolder: [String: [DirectoryEntry]] = [:]
         for entry in results {
             let folder = NodePath.dirname(entry.path)
-            guard folders.contains(folder) else { continue }
-            byFolder[folder, default: []].append(entry)
-            shown.insert(DiskPath(entry.path))
+            if folders.contains(folder) { resultsByFolder[folder, default: []].append(entry) }
         }
+        var companionsByFolder: [String: [DirectoryEntry]] = [:]
         for entry in companions {
             let folder = NodePath.dirname(entry.path)
-            if folders.contains(folder) { byFolder[folder, default: []].append(entry) }
+            if folders.contains(folder) { companionsByFolder[folder, default: []].append(entry) }
         }
         var byPicture: [DiskPath: [DirectoryEntry]] = [:]
         var picturesOf: [DiskPath: [DiskPath]] = [:]
-        for entries in byFolder.values {
-            let paired = ListingSidecars(entries, caseSensitive: caseSensitive)
-            for (picture, sidecars) in paired.byPicture where shown.contains(picture) { byPicture[picture] = sidecars }
+        var kept: [String: ResultsPairing.Folder] = [:]
+        for folder in folders {
+            let shownHere = resultsByFolder[folder] ?? []
+            let besideHere = companionsByFolder[folder] ?? []
+            // A folder whose results and companions are as they were (a poll that brought others) is paired as it was.
+            let stamp = ResultsPairing.stamp(shownHere, besideHere)
+            let paired: ResultsPairing.Folder
+            if let known = cache.folders[folder], known.stamp == stamp {
+                paired = known
+            } else {
+                paired = ResultsPairing.pair(shownHere, besideHere, caseSensitive: caseSensitive, stamp: stamp)
+            }
+            kept[folder] = paired
+            byPicture.merge(paired.byPicture) { first, _ in first }
             picturesOf.merge(paired.picturesOf) { first, _ in first }
         }
+        cache.folders = kept
         guard !byPicture.isEmpty else { return .none }
-        // Only a sidecar folds away.
-        let folded = results.filter { entry in
-            !SidecarIndex.extensions.contains(entry.fileExtension) || picturesOf[DiskPath(entry.path)] == nil
+        return ListingSidecars(folded: [], byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive)
+            .refolded(results)
+    }
+
+    /// The same, `whole` without the sidecars folded into a picture shown: a sidecar folds only into a picture that has
+    /// it among its own (`byPicture`), so one whose pictures are all out of sight (a search's companions), or given to
+    /// such a picture by what it says it is for, stays an item.
+    func refolded(_ whole: [DirectoryEntry]) -> ListingSidecars {
+        let folded = whole.filter { entry in
+            !SidecarIndex.extensions.contains(entry.fileExtension) || !foldsAway(DiskPath(entry.path))
         }
         return ListingSidecars(
-            folded: folded, byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive)
+            folded: folded, byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive, byName: byName)
+    }
+
+    /// Whether `sidecar` is folded into a picture shown, one that has it among its own (`byPicture`).
+    func foldsAway(_ sidecar: DiskPath) -> Bool {
+        picturesOf[sidecar]?.contains { picture in
+            byPicture[picture]?.contains { DiskPath($0.path) == sidecar } == true
+        } == true
     }
 
     /// The XMP sidecars several pictures share by name (a RAW's and its JPEG's `IMG_0138.xmp`): one may say which of
@@ -149,7 +182,7 @@ struct ListingSidecars: Sendable {
             }
         }
         return ListingSidecars(
-            folded: folded, byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive)
+            folded: folded, byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive, byName: byName)
     }
 
     /// What a write on `paths` takes with them: the sidecars of each picture among them that has some, each once and
@@ -186,5 +219,42 @@ struct ListingSidecars: Sendable {
             }
         }
         return found
+    }
+}
+
+/// Search results' pairing, kept by folder while the same results show: a folder whose results and companions didn't
+/// change since the last poll isn't paired again.
+struct ResultsPairing {
+    struct Folder {
+        /// The folder's results and companions, by their paths, hashed with which is which.
+        var stamp: Int
+        /// The folder's results' sidecars, and every sidecar's pictures there, results or not.
+        var byPicture: [DiskPath: [DirectoryEntry]]
+        var picturesOf: [DiskPath: [DiskPath]]
+    }
+
+    var folders: [String: Folder] = [:]
+    /// Whether they were paired telling case apart: paired the other way, every folder is paired again.
+    var caseSensitive = false
+
+    /// What a folder's pairing is of: its results and its companions, in any order.
+    static func stamp(_ shown: [DirectoryEntry], _ beside: [DirectoryEntry]) -> Int {
+        var sum = shown.count &* 31 &+ beside.count
+        for entry in shown { sum = sum &+ entry.path.hashValue }
+        for entry in beside { sum = sum &+ (entry.path.hashValue &* 3) }
+        return sum
+    }
+
+    /// A folder's results paired with each other and with its companions, as its listing would pair them; a companion
+    /// that is a result too (found again by a search that grew) is paired once, as the result.
+    static func pair(
+        _ shown: [DirectoryEntry], _ beside: [DirectoryEntry], caseSensitive: Bool, stamp: Int
+    ) -> Folder {
+        let shownPaths = Set(shown.lazy.map { DiskPath($0.path) })
+        let entries = shown + beside.filter { !shownPaths.contains(DiskPath($0.path)) }
+        let paired = ListingSidecars(entries, caseSensitive: caseSensitive)
+        return Folder(
+            stamp: stamp, byPicture: paired.byPicture.filter { shownPaths.contains($0.key) },
+            picturesOf: paired.picturesOf)
     }
 }

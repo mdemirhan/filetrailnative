@@ -182,6 +182,9 @@ extension XMPLabel.Color {
 /// What one XMP packet says, of what the app shows. Nil or empty where it says nothing.
 public struct XMPFields: Equatable, Sendable {
     public var rating: XMPRating?
+    /// It says the picture has no rating (`xmp:Rating` 0): an unrating, which wins over an older packet's stars as a
+    /// rating would.
+    public var saysUnrated = false
     /// The labels, in order: one from `xmp:Label` or digiKam, several from darktable.
     public var labels: [XMPLabel] = []
     /// The turn, an EXIF orientation 1 to 8.
@@ -217,6 +220,7 @@ public struct XMPFields: Equatable, Sendable {
             switch (property.namespace, property.name) {
             case (XMPNamespace.xmp, "Rating"):
                 rating = property.text.flatMap(Self.rating(xmp:))
+                saysUnrated = rating == nil && property.text.flatMap { Double($0)?.rounded() } == 0
             case (XMPNamespace.microsoftPhoto, "Rating"), (XMPNamespace.microsoftPhoto.dropSlash, "Rating"):
                 microsoftRating = property.text.flatMap(Self.rating(microsoft:))
             case (XMPNamespace.digiKam, "PickLabel"):
@@ -254,8 +258,11 @@ public struct XMPFields: Equatable, Sendable {
             }
         }
         // A rating of the XMP's own wins; Windows' is read where there is none, and digiKam's pick label rejects.
-        if rating == nil { rating = microsoftRating }
-        if rejectedByPick, rating == nil { rating = .rejected }
+        if rating == nil, !saysUnrated { rating = microsoftRating }
+        if rejectedByPick, rating == nil {
+            rating = .rejected
+            saysUnrated = false
+        }
         labels = label.map { [$0] } ?? (darktableLabels.isEmpty ? digiKamLabel.map { [$0] } ?? [] : darktableLabels)
     }
 
@@ -353,7 +360,9 @@ public enum XMPDate {
                         _ = take(":")
                         let minutes = number(2) ?? 0
                         let seconds = (hours * 3600 + minutes * 60) * (sign == UInt8(ascii: "-") ? -1 : 1)
-                        zone = TimeZone(secondsFromGMT: seconds)
+                        // An offset no place has (past 18 hours) is no date, not one in this Mac's zone.
+                        guard let offset = TimeZone(secondsFromGMT: seconds) else { return nil }
+                        zone = offset
                     }
                 }
             }

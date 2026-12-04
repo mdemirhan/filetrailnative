@@ -134,6 +134,10 @@ public struct FilterValue: Hashable, Sendable {
 
     /// A picture's values in the Rating menu: one with four stars is in "★ or More" to "★★★★ or More", so a value
     /// chosen keeps every picture of at least its stars; Rejected and Unrated their own.
+    /// The Rating menu's choices, listed whatever the pictures' ratings, as the Tags menu lists its tags: Unrated,
+    /// ★ or More to ★★★★★, Rejected.
+    public static let ratingChoices: [FilterValue] = [unrated] + (1...5).map(rating(atLeast:)) + [rejected]
+
     public static func ratings(_ rating: XMPRating?) -> [FilterValue] {
         switch rating {
         case nil: [unrated]
@@ -198,12 +202,16 @@ public struct FilterMenuRow: Equatable, Sendable {
     public var isChosen: Bool
     /// None of the items here has it: a value chosen in another folder, listed so it can be taken off.
     public var isMissing: Bool
+    /// The count is every item's: false while some items' values aren't read yet (the Rating menu's before a rating
+    /// is chosen), when no count is shown.
+    public var countKnown: Bool
 
-    public init(value: FilterValue, count: Int, isChosen: Bool, isMissing: Bool) {
+    public init(value: FilterValue, count: Int, isChosen: Bool, isMissing: Bool, countKnown: Bool = true) {
         self.value = value
         self.count = count
         self.isChosen = isChosen
         self.isMissing = isMissing
+        self.countKnown = countKnown
     }
 }
 
@@ -335,9 +343,10 @@ public struct PaneFilters: Codable, Equatable, Sendable {
     /// leave (the other menus and the names applied), then the values chosen that none of them has. The values come
     /// from every item, so the menu stays the same while a name is typed; `counted` leaves out of the counts the items
     /// the name typed hides (nil: every item is counted). Folders are counted as every item is.
+    /// `listing`: values listed though no item has them (the Rating menu's choices).
     public func menu(
         _ group: FilterGroup, items: [FilterFacts], counted: [Bool]? = nil, titles chosenTitles: [String: String] = [:],
-        cache: FoldedNameCache? = nil
+        cache: FoldedNameCache? = nil, listing always: [FilterValue] = []
     ) -> [FilterMenuRow] {
         let matchers = nameMatchers()
         var counts: [String: Int] = [:]
@@ -349,6 +358,7 @@ public struct PaneFilters: Codable, Equatable, Sendable {
             guard keeps(facts, except: group, matchers: matchers, cache: cache) else { continue }
             for value in itemValues { counts[value.id, default: 0] += 1 }
         }
+        for value in always where values[value.id] == nil { values[value.id] = value }
         let here = values.values.sorted { left, right in
             left.rank != right.rank
                 ? left.rank.lexicographicallyPrecedes(right.rank)
@@ -369,6 +379,7 @@ public struct PaneFilters: Codable, Equatable, Sendable {
 
     /// The words of an id chosen in another folder, when its title wasn't kept: the part after its group's prefix.
     public static func fallbackTitle(_ id: String) -> String {
+        if let choice = FilterValue.ratingChoices.first(where: { $0.id == id }) { return choice.title }
         guard let colon = id.firstIndex(of: ":") else { return id }
         let rest = String(id[id.index(after: colon)...])
         return rest.isEmpty ? id : rest.prefix(1).uppercased() + rest.dropFirst()
