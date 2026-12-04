@@ -98,6 +98,40 @@ extension ExplorerWindowlessTests {
             await close(opened)
         }
 
+        // The two Location radios are one group by the keyboard: the arrow keys take the keyboard from the one picked
+        // to the other and pick it, and back; at either end they stay.
+        @Test func theLocationRadiosAreOneGroupByTheKeyboard() async throws {
+            let opened = try await open()
+            let panel = FolderPanelStandIn()
+            panel.answer = opened.folder + "/Converted"
+            MainWindowController.pickDirectory = { start, _ in panel.ask(from: start) }
+            let gate = ConvertCheckGate()
+            MainWindowController.checkConvertDestination = { folder, _ in await gate.answer(for: folder) }
+            select(opened, ["a.jpg"])
+            opened.tab.perform(.convertImages)
+            let view = try await sheet(opened.tab)
+            func arrow(_ key: Int) -> NSEvent {
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                    windowNumber: view.window?.windowNumber ?? 0, context: nil,
+                    characters: String(Character(UnicodeScalar(key)!)),
+                    charactersIgnoringModifiers:
+                        String(Character(UnicodeScalar(key)!)), isARepeat: false, keyCode: 0)!
+            }
+            #expect(view.besideRadio.isPicked && view.focusOrder().contains(view.besideRadio))
+            view.besideRadio.keyDown(with: arrow(NSUpArrowFunctionKey))
+            #expect(view.besideRadio.isPicked && !view.sheet.savesElsewhere)
+            view.besideRadio.keyDown(with: arrow(NSDownArrowFunctionKey))
+            #expect(await waitUntil { view.sheet.savesElsewhere && view.elsewhereRadio.isPicked })
+            #expect(view.window?.firstResponder === view.elsewhereRadio)
+            #expect(view.focusOrder().contains(view.elsewhereRadio) && !view.focusOrder().contains(view.besideRadio))
+            // Back: the way to "Beside the originals" from the keyboard.
+            view.elsewhereRadio.keyDown(with: arrow(NSUpArrowFunctionKey))
+            #expect(await waitUntil { !view.sheet.savesElsewhere && view.besideRadio.isPicked })
+            #expect(view.window?.firstResponder === view.besideRadio)
+            await close(opened)
+        }
+
         // Location: beside the originals at first. In another folder with none chosen, the panel asks for one, at
         // the first picture's folder (one pane), Cancel staying beside them; a folder chosen is looked at, Convert
         // waiting, and the images are saved there. The folder is remembered and the sheet starts beside the originals

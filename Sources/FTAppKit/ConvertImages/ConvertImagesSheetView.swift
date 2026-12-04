@@ -147,6 +147,10 @@ final class ConvertImagesSheetView: DialogPanelView {
         removeLocationCheck.onToggle = { [weak self] on in self?.change { $0.set(removeLocation: on) } }
         besideRadio.onPick = { [weak self] in self?.saveElsewhere(false) }
         elsewhereRadio.onPick = { [weak self] in self?.saveElsewhere(true) }
+        // One group, as the system's radio buttons of one choice are: the arrow keys move between them.
+        for radio in [besideRadio, elsewhereRadio] {
+            radio.group = { [weak self] in self.map { [$0.besideRadio, $0.elsewhereRadio] } ?? [] }
+        }
     }
 
     // MARK: Where they go
@@ -612,10 +616,14 @@ final class ConvertImagesPopUp: NSPopUpButton {
     }
 }
 
-/// One of the sheet's radio buttons: the system's, its title beside it. A click or Space picks it.
+/// One of the sheet's radio buttons: the system's, its title beside it. A click or Space picks it; as in a group of the
+/// system's, Tab reaches the one picked, and the arrow keys take the keyboard to the one before or after in its group
+/// and pick it.
 @MainActor
 final class ConvertImagesRadio: NSButton {
     var onPick: () -> Void = {}
+    /// The radio buttons of its choice, in their order, itself among them.
+    var group: () -> [ConvertImagesRadio] = { [] }
 
     init(title: String, identifier: String) {
         super.init(frame: .zero)
@@ -640,6 +648,22 @@ final class ConvertImagesRadio: NSButton {
     @objc private func picked(_ sender: Any?) { onPick() }
 
     var preferredWidth: CGFloat { ceil(fittingSize.width) }
+
+    override func keyDown(with event: NSEvent) {
+        let step: Int? =
+            switch event.specialKey {
+            case .downArrow?, .rightArrow?: 1
+            case .upArrow?, .leftArrow?: -1
+            default: nil
+            }
+        let radios = group().filter(\.isEnabled)
+        guard let step, let place = radios.firstIndex(where: { $0 === self }) else { return super.keyDown(with: event) }
+        // At either end it stays, as the system's do.
+        let next = place + step
+        guard radios.indices.contains(next) else { return }
+        window?.makeFirstResponder(radios[next])
+        radios[next].pick()
+    }
 
     /// Tab comes here whatever the system's keyboard navigation setting says.
     override var acceptsFirstResponder: Bool { isEnabled }
