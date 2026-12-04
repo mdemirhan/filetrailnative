@@ -7,6 +7,12 @@ public enum OtherSidecars {
     /// The extensions read for a picture, besides `xmp`, in the order they are looked for.
     public static let pictureExtensions = ["pp3", "aae", "dop", "on1", "cos", "acr"]
 
+    /// Whether a sidecar with `fileExtension` is read for what it says (a `.pp3`): the editing apps' files are only
+    /// named.
+    public static func readsText(extension fileExtension: String) -> Bool {
+        fileExtension.lowercased() == "pp3"
+    }
+
     /// The app whose edits a sidecar with `fileExtension` holds, as the Info panel names it; nil for any other.
     public static func editingApp(extension fileExtension: String) -> String? {
         switch fileExtension.lowercased() {
@@ -23,7 +29,7 @@ public enum OtherSidecars {
     /// label, an editing app's file's edits; nil for a sidecar that says nothing read here.
     public static func fields(name: String, text: String?) -> XMPFields? {
         let fileExtension = (name as NSString).pathExtension.lowercased()
-        if fileExtension == "pp3" {
+        if readsText(extension: fileExtension) {
             guard let text else { return nil }
             let profile = RawTherapeeProfile(text)
             var fields = XMPFields()

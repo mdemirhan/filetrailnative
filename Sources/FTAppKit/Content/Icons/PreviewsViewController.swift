@@ -762,7 +762,7 @@ final class PreviewsViewController: IconViewController {
     private lazy var factsReading = PreviewFactsReading(read: Self.factsReader(), disk: PreviewThumbnails.factsDisk)
 
     /// What reads a file's facts: its header and its sidecars, or a test's stand-in.
-    private static func factsReader() -> @Sendable (String, [String]) -> PreviewFacts.Found {
+    static func factsReader() -> @Sendable (String, [String]) -> PreviewFacts.Found {
         if let read = readFactsForTests { return { path, _ in read(path) } }
         return { path, sidecars in
             SlowDiskForTrying.wait(before: path)
@@ -1509,10 +1509,10 @@ final class PreviewsViewController: IconViewController {
             let entry = entries[index]
             guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil else { continue }
             let read = factsWanted(entry, key: key)
+            // Changed in place (turned, cropped): its new shape is laid out with the rows after it, however it comes.
+            freshKeys.insert(key)
             switch cache.known(key, read.stamp) {
             case .unknown:
-                // Changed in place (turned, cropped): its new shape is laid out with the rows after it.
-                freshKeys.insert(key)
                 wanted.append(read)
             case .read:
                 // Read as it is now already, by another pane on the folder: taken as if read here.
@@ -1568,7 +1568,7 @@ final class PreviewsViewController: IconViewController {
         isCounted = true
         PreviewThumbnails.panes.appeared()
         applyBackground()
-        factsReading.onRead = { [weak self] read in self?.factsRead(read) }
+        factsReading.onRead = { [weak self] read in self?.factsRead(read.map(\.key)) }
         let center = NotificationCenter.default
         observers = [
             center.addObserver(

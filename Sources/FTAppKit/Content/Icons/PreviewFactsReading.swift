@@ -141,6 +141,14 @@ final class PreviewFactsReading {
         var stamp: PreviewFactsCache.Stamp
     }
 
+    /// What was found of a file, read or looked up on disk, for the version it was asked for: told as it was found, so
+    /// a reader of many files has it whatever the facts kept for the app let go of since.
+    struct Read: Sendable {
+        var key: DiskPath
+        var stamp: PreviewFactsCache.Stamp
+        var found: PreviewFacts.Found
+    }
+
     /// What is left to read, shared with the thread that reads it.
     private final class Queue: Sendable {
         struct State {
@@ -269,8 +277,8 @@ final class PreviewFactsReading {
     private let read: @Sendable (String, [String]) -> PreviewFacts.Found
     /// Where the facts read are kept between launches, looked up before any file is read; nil keeps none.
     private let disk: PreviewFactsDiskStore?
-    /// Told the paths whose facts were read.
-    var onRead: ([DiskPath]) -> Void = { _ in }
+    /// Told what was found of the files read, in a batch.
+    var onRead: ([Read]) -> Void = { _ in }
     private let queue = Queue()
     /// The readers, by number: one, and another for each that a file holds past `stuckAfter`.
     private var tasks: [Int: Task<Void, Never>] = [:]
@@ -521,7 +529,7 @@ final class PreviewFactsReading {
                     .init(stamp: PreviewFactsDiskStore.Stamp(item.stamp), found: found))
             }
         }
-        onRead(batch.map(\.0.key))
+        onRead(batch.map { Read(key: $0.0.key, stamp: $0.0.stamp, found: $0.1) })
     }
 
     isolated deinit {

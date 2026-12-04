@@ -167,6 +167,35 @@ import UniformTypeIdentifiers
         #expect(whole.rating == .stars(4) && whole.width == 400)
     }
 
+    // A sidecar only named, never read (an editing app's file, a camera's thumbnail or proxy), in iCloud only leaves the
+    // facts whole: it says the same there as on the Mac. A `.pp3`, which is read, holds them back as an XMP does.
+    @Test func aSidecarOnlyNamedInICloudLeavesTheFactsWhole() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let raw = root.appending("IMG_0142.ARW")
+        try jpeg(raw, width: 600, height: 400, properties: [kCGImagePropertyOrientation: 1])
+        let xmp = root.appending("IMG_0142.xmp")
+        try sidecar(xmp, #"xmp:Rating="4""#)
+        let named = ["IMG_0142.aae", "IMG_0142.acr", "IMG_0142.dop", "IMG_0142.on1", "IMG_0142.cos", "IMG_0142.THM"]
+            .map { root.appending($0) }
+        for file in named { try Data("x".utf8).write(to: file) }
+        let sidecars = [xmp.path] + named.map(\.path)
+        let found = PreviewFacts.find(raw.path, sidecars: sidecars, inCloudOnly: { !$0.hasSuffix(".xmp") })
+        guard case .facts(let whole) = found else {
+            Issue.record("\(found)")
+            return
+        }
+        #expect(whole.rating == .stars(4))
+        let profile = root.appending("IMG_0142.ARW.pp3")
+        try Data("[General]\nRank=2\n".utf8).write(to: profile)
+        let held = PreviewFacts.find(
+            raw.path, sidecars: sidecars + [profile.path], inCloudOnly: { $0.hasSuffix(".pp3") })
+        guard case .forNow = held else {
+            Issue.record("\(held)")
+            return
+        }
+    }
+
     // A JPEG's sidecar gives it its rating but never its turn: its own orientation is applied as ever.
     @Test func aJPEGsSidecarRatesItButDoesntTurnIt() throws {
         let root = try TemporaryDirectory()

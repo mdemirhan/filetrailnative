@@ -453,6 +453,47 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // The same in a folder of several rows, its facts known already, whole or for now: a picture changed in place
+        // is laid out with the rows after it, as one read here is, not in its own row alone. Narrower, its row is laid
+        // out again taller, and the rows below it move down.
+        @Test(arguments: [
+            PreviewFacts.Found.facts(PreviewFacts(width: 200, height: 600)),
+            .forNow(PreviewFacts(width: 200, height: 600)),
+        ])
+        func aPictureChangedWhoseFactsAreKnownMovesTheRowsAfterIt(_ known: PreviewFacts.Found) async throws {
+            let harness = try ExplorerHarness.windowless()
+            let names = (0..<12).map { String(format: "%02d.png", $0) }
+            let (tab, probe, previews) = try await openPictures(harness, names, width: 600, height: 200, shown: 2)
+            defer { PreviewsViewController.readFactsForTests = nil }
+            #expect(previews.places.rows.count > 2)
+            let secondTop = previews.places.rows[1].top
+            func aspect() -> Double {
+                let places = previews.places
+                guard let place = places.place(ofItem: 0), let row = places.row(ofItem: 0) else { return 0 }
+                return place.width / places.rows[row].pictureHeight
+            }
+            let file = URL(fileURLWithPath: try path(tab, "00.png"))
+            try writePicture(file, width: 200, height: 600, red: 0.8)
+            var entry = try #require(tab.content.entries.first { $0.name == "00.png" })
+            var info = stat()
+            #expect(lstat(file.path, &info) == 0)
+            entry.modifiedMs = Int64(info.st_mtimespec.tv_sec) * 1000 + Int64(info.st_mtimespec.tv_nsec) / 1_000_000
+            entry.sizeBytes = Int64(info.st_size)
+            PreviewFactsCache.shared.keep(known, of: DiskPath(file.path), stamp: PreviewFactsCache.Stamp(entry))
+            PreviewsViewController.readFactsForTests = { _ in known }
+            tab.services.directoryService.cache.clear()
+            harness.windows.folderChanged(
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [file.path]))
+            #expect(
+                await waitUntil {
+                    probe.layout()
+                    return abs(aspect() - 1.0 / 3) < 0.05
+                })
+            // Taken in its own row alone, the row would keep its height and the rows below their places.
+            #expect(previews.places.rows[1].top > secondTop + 1, "\(previews.places.rows.map(\.top)) \(secondTop)")
+            await harness.close()
+        }
+
         // A shape learned from a preview, of a file whose header says none, gives way to that of a new preview of
         // another shape, as a document edited has; one read from a picture's header stands whatever a preview shows.
         // Its row shows already, so it changes that row alone: wider, drawn whole in its square; narrower, its width.

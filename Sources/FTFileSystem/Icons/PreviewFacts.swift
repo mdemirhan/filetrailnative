@@ -83,7 +83,8 @@ public struct PreviewFacts: Sendable, Hashable {
     /// few hundred bytes of its header are read, for a large RAW too, and its sidecars, small files; nothing of a file
     /// in iCloud only. A picture's own XMP comes from the header already open, at no measurable cost. A sidecar in
     /// iCloud only (`inCloudOnly`, asked of the disk; a test's stands for one) isn't read either: the picture's facts
-    /// without it are facts for now (`Found.forNow`).
+    /// without it are facts for now (`Found.forNow`). Only a sidecar whose contents are read (an XMP, a `.pp3`) holds
+    /// them back so: one only named (an editing app's file, a camera's thumbnail) says the same in iCloud as here.
     public static func find(
         _ path: String, sidecars: [String] = [],
         inCloudOnly: (String) -> Bool = { QuickLookThumbnailRenderer.isInCloudOnly($0) }
@@ -95,7 +96,7 @@ public struct PreviewFacts: Sendable, Hashable {
         let url = DiskPath(path).url(isDirectory: false)
         switch kind {
         case .picture:
-            let here = sidecars.filter { !inCloudOnly($0) }
+            let here = sidecars.filter { !(readsContents(ofSidecar: $0) && inCloudOnly($0)) }
             guard let facts = picture(url, name: NodePath.basename(path), sidecars: here) else { return .none }
             return here.count == sidecars.count ? .facts(facts) : .forNow(facts)
         case .pdf:
@@ -125,6 +126,12 @@ public struct PreviewFacts: Sendable, Hashable {
             width: turned ? height : width, height: turned ? width : height, exposure: exposure,
             dateTakenMs: DatesTaken.taken(fromExif: exif).flatMap { DatesTaken.milliseconds(local: $0.local) },
             rating: xmp?.rating, sidecarTurn: xmp?.orientation)
+    }
+
+    /// Whether the sidecar at `path` is read for what it says: an XMP, or another app's that is (`OtherSidecars`).
+    static func readsContents(ofSidecar path: String) -> Bool {
+        let fileExtension = (NodePath.basename(path) as NSString).pathExtension
+        return fileExtension.lowercased() == "xmp" || OtherSidecars.readsText(extension: fileExtension)
     }
 
     /// What the picture's sidecars and its own XMP say, put together; nil where neither says anything.

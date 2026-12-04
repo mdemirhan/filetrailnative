@@ -68,7 +68,7 @@ public enum XMPLookup {
     public static func otherSidecar(at path: String) -> XMPFields? {
         let name = NodePath.basename(path)
         var text: String?
-        if (name as NSString).pathExtension.lowercased() == "pp3" {
+        if OtherSidecars.readsText(extension: (name as NSString).pathExtension) {
             var info = stat()
             guard stat(path, &info) == 0, info.st_size <= otherSidecarLimit,
                 info.st_flags & UInt32(SF_DATALESS) == 0,

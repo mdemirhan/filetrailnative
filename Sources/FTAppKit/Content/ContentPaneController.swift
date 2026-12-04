@@ -644,8 +644,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         } else {
             // The items that changed have their details read again, and those being read are read once more after.
             details.markChanged(changedPaths)
-            // A picture in iCloud only may have come down since: its date taken is asked for again, once.
+            // A picture or a sidecar in iCloud only may have come down since: its date taken and its rating are asked
+            // for again, once.
             datesTakenAskedThisListing.removeAll()
+            ratingsAskedThisListing.removeAll()
         }
         folderPath = path
         settle(.loaded)
@@ -1590,10 +1592,20 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The ratings the Rating filter read of the folder's pictures, by the stamp they were read for, kept while a
     /// rating is chosen: a folder of more pictures than the facts kept for the app hold (`PreviewFactsCache`), or those
     /// facts halved as macOS is short of memory, is filtered by what was read, and a picture is read again only once it
-    /// changed, never over and over.
-    private var ratingsKept: [DiskPath: (stamp: PreviewFactsCache.Stamp, rating: XMPRating?)] = [:]
+    /// changed, never over and over. A rating for now (a sidecar in iCloud only, not read) is asked for again once a
+    /// listing, as the stamp stays when the sidecar comes down (`ratingsAskedThisListing`).
+    private var ratingsKept: [DiskPath: KeptRating] = [:]
+    private struct KeptRating {
+        var stamp: PreviewFactsCache.Stamp
+        var rating: XMPRating?
+        var forNow: Bool
+    }
+    /// The pictures whose ratings for now were asked for again since the folder was last listed.
+    private var ratingsAskedThisListing = Set<DiskPath>()
+    /// How many pictures' ratings were asked for, for a test: each once, unless it changed or its rating is for now.
+    private(set) var ratingsAskedCount = 0
     private lazy var ratingsReading: PreviewFactsReading = {
-        let reading = PreviewFactsReading(disk: PreviewThumbnails.factsDisk)
+        let reading = PreviewFactsReading(read: PreviewsViewController.factsReader(), disk: PreviewThumbnails.factsDisk)
         reading.onRead = { [weak self] read in self?.ratingsRead(read) }
         return reading
     }()
@@ -1619,10 +1631,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let key = DiskPath(entry.path)
         let cache = PreviewFactsCache.shared
         let stamp = factsStamp(of: entry, key: key)
-        if let kept = ratingsKept[key], kept.stamp == stamp { return FilterValue.ratings(kept.rating) }
-        if let facts = cache.facts(of: key, stamp) {
-            return FilterValue.ratings(facts?.rating)
-        }
+        let kept = ratingsKept[key].flatMap { $0.stamp == stamp ? $0 : nil }
+        // What was read whole comes before a rating for now: the filter's, then the app's.
+        if let kept, !kept.forNow { return FilterValue.ratings(kept.rating) }
+        let known = cache.known(key, stamp)
+        if case .read(let facts) = known { return FilterValue.ratings(facts?.rating) }
+        if let kept { return FilterValue.ratings(kept.rating) }
+        if case .inCloudOnly(let facts) = known { return FilterValue.ratings(facts?.rating) }
         if let last = cache.lastFacts(of: key) { return FilterValue.ratings(last?.rating) }
         guard let kept = ratingsKept[key] else { return [] }
         return FilterValue.ratings(kept.rating)
@@ -1641,11 +1656,20 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let key = DiskPath(entry.path)
             let sidecars = sidecarFiles(for: key)
             let stamp = PreviewFactsCache.Stamp(entry, sidecars: sidecars)
-            if let kept = ratingsKept[key], kept.stamp == stamp { continue }
-            guard case .unknown = cache.known(key, stamp) else { continue }
-            if cache.lastFacts(of: key) == nil, ratingsKept[key] == nil { neverRead = true }
+            let kept = ratingsKept[key].flatMap { $0.stamp == stamp ? $0 : nil }
+            if let kept, !kept.forNow { continue }
+            // A rating for now (a sidecar in iCloud only) is asked for again once a listing, which may have brought
+            // the sidecar down: its stamp is the same either way.
+            switch cache.known(key, stamp) {
+            case .read: continue
+            case .inCloudOnly: guard ratingsAskedThisListing.insert(key).inserted else { continue }
+            case .unknown:
+                guard ratingsAskedThisListing.insert(key).inserted || kept == nil else { continue }
+                if cache.lastFacts(of: key) == nil, ratingsKept[key] == nil { neverRead = true }
+            }
             guard ratingsWaiting[key] != stamp else { continue }
             ratingsWaiting[key] = stamp
+            ratingsAskedCount += 1
             wanted.append(.init(key: key, path: entry.path, stamp: stamp, sidecars: sidecars.map(\.path)))
         }
         // Those kept on disk from a read before come from there at once, the rest are read.
@@ -1655,12 +1679,18 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// Ratings came: once none is left to read the list is filtered again, in one change; a rating that changed shows
     /// or hides its picture alone.
-    private func ratingsRead(_ read: [DiskPath]) {
-        let cache = PreviewFactsCache.shared
-        for key in read {
-            guard let stamp = ratingsWaiting.removeValue(forKey: key) else { continue }
-            // Kept here as read, whatever the facts kept for the app let go of since.
-            if let facts = cache.facts(of: key, stamp) { ratingsKept[key] = (stamp, facts?.rating) }
+    private func ratingsRead(_ read: [PreviewFactsReading.Read]) {
+        for item in read {
+            // Read for the version waited for; one read for an earlier one is passed over.
+            guard let stamp = ratingsWaiting[item.key], stamp == item.stamp else { continue }
+            ratingsWaiting[item.key] = nil
+            // Kept here as found, whatever the facts kept for the app let go of since; one for now as such.
+            let forNow: Bool
+            switch item.found {
+            case .facts, .none: forNow = false
+            case .forNow, .inCloudOnly: forNow = true
+            }
+            ratingsKept[item.key] = KeptRating(stamp: stamp, rating: item.found.facts?.rating, forNow: forNow)
         }
         guard ratingsWaiting.isEmpty, searchDisplay == nil, !paneFilters.chosenIDs(.rating).isEmpty else { return }
         filterChanged(.keptWhereShown(previousPaths: entryPaths))
@@ -1670,6 +1700,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private func forgetRatingsWaiting() {
         ratingsWaiting.removeAll()
         ratingsKept.removeAll()
+        ratingsAskedThisListing.removeAll()
         ratingsReading.stop()
     }
 
@@ -2594,9 +2625,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let reading = PreviewFactsReading()
         reading.onRead = { [weak self] read in
             guard let self else { return }
-            for key in read { self.datesTakenWanted[key] = nil }
+            for item in read { self.datesTakenWanted[item.key] = nil }
             self.datesTakenOrder.removeAll { self.datesTakenWanted[$0] == nil }
-            self.pane?.refresh(paths: Set(read))
+            self.pane?.refresh(paths: Set(read.map(\.key)))
         }
         return reading
     }()

@@ -59,7 +59,7 @@ import Testing
         // test says so.
         reading.stuckAfter = .seconds(60)
         let told = Told()
-        reading.onRead = { told.batches.append($0.map(\.name)) }
+        reading.onRead = { told.batches.append($0.map(\.key.name)) }
         return (reading, told)
     }
 
@@ -258,7 +258,7 @@ import Testing
         let cache = PreviewFactsCache()
         let later = PreviewFactsReading(cache: cache, read: { path, _ in laterReads(path) }, disk: diskStore(directory))
         let told = Told()
-        later.onRead = { told.batches.append($0.map(\.name)) }
+        later.onRead = { told.batches.append($0.map(\.key.name)) }
         var changed = stamped("c.jpg")
         changed.modifiedMs = (changed.modifiedMs ?? 0) + 1000
         let list =
@@ -311,7 +311,7 @@ import Testing
         let later = PreviewFactsReading(
             cache: PreviewFactsCache(), read: { path, _ in laterReads(path) }, disk: diskStore(directory))
         let told = Told()
-        later.onRead = { told.batches.append($0.map(\.name)) }
+        later.onRead = { told.batches.append($0.map(\.key.name)) }
         later.add(wanted(["a.jpg", "b.jpg"]), lookingUp: true)
         #expect(await waitUntil { Set(told.all) == ["a.jpg", "b.jpg"] })
         #expect(await waitUntil { !later.isReading })

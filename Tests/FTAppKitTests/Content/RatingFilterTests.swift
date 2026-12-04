@@ -4,6 +4,7 @@ import FTFoundation
 import FTTestSupport
 import Foundation
 import Testing
+import os
 
 @testable import FTAppKit
 
@@ -65,7 +66,7 @@ extension ExplorerWindowlessTests {
         }
 
         // A folder of more pictures than the facts kept for the app hold, and more than they grow to: the filter is
-        // settled once every rating is read, by what was read, and nothing is read again and again.
+        // settled once every rating is read, by what was read, and each picture is asked for once.
         @Test func aFolderPastTheFactsKeptIsFilteredOnce() async throws {
             let cache = PreviewFactsCache.shared
             let (capacity, largest) = (cache.capacity, PreviewFactsCache.largestCapacity)
@@ -82,9 +83,49 @@ extension ExplorerWindowlessTests {
             // Nothing more is read: the list stays as it is.
             await settle()
             #expect(pictures(tab) == ["a.jpg", "b.jpg"] && !tab.content.readingRatings)
+            #expect(tab.content.ratingsAskedCount == 4)
             let rows = Dictionary(
                 uniqueKeysWithValues: tab.content.filterMenuRows(.rating).map { ($0.value.title, $0.count) })
             #expect(rows["Unrated"] == 1 && rows["Rejected"] == 1)
+        }
+
+        // A rating read while its sidecar is in iCloud only is for now: the filter goes by it, asks for it again once the
+        // folder is listed again (the sidecar may have come down, though nothing of it changed), and not again within a
+        // listing.
+        @Test func aRatingForNowIsAskedForAgainOnceAListing() async throws {
+            let inCloud = OSAllocatedUnfairLock(initialState: true)
+            PreviewsViewController.readFactsForTests = { path in
+                let xmp = (path as NSString).deletingPathExtension + ".xmp"
+                let sidecars = FileManager.default.fileExists(atPath: xmp) ? [xmp] : []
+                return PreviewFacts.find(
+                    path, sidecars: sidecars,
+                    inCloudOnly: { sidecar in sidecar.hasSuffix("/b.xmp") && inCloud.withLock { $0 } })
+            }
+            defer { PreviewsViewController.readFactsForTests = nil }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let folder = try shoot(harness)
+            let tab = try await harness.open(folder)
+            tab.perform(.toggleFilterBar)
+            tab.content.toggleFilterValue(FilterValue.rating(atLeast: 2).id, in: .rating)
+            #expect(await waitUntil { pictures(tab) == ["a.jpg"] && !tab.content.readingRatings })
+            let asked = tab.content.ratingsAskedCount
+            // Within the listing, another choice asks for nothing again.
+            tab.content.toggleFilterValue(FilterValue.rejected.id, in: .rating)
+            #expect(await waitUntil { pictures(tab) == ["a.jpg", "d.jpg"] })
+            tab.content.toggleFilterValue(FilterValue.rejected.id, in: .rating)
+            #expect(await waitUntil { pictures(tab) == ["a.jpg"] })
+            #expect(tab.content.ratingsAskedCount == asked)
+            // The sidecar came down: the folder listed again, as its watch does, reads it, and its two stars show.
+            inCloud.withLock { $0 = false }
+            tab.services.directoryService.cache.clear()
+            harness.windows.folderChanged(
+                windowID: tab.windowID,
+                FolderChange(
+                    path: tab.folderPath,
+                    changedPaths: [URL(fileURLWithPath: folder).appendingPathComponent("b.xmp").path]))
+            #expect(await waitUntil { pictures(tab) == ["a.jpg", "b.jpg"] }, "\(pictures(tab))")
+            #expect(tab.content.ratingsAskedCount == asked + 1)
         }
 
         // A name typed narrows the pictures whose ratings are read: the menu's counts show once those are, though the
