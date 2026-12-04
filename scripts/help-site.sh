@@ -21,6 +21,11 @@ case "${1:-build}" in
         ;;
     preview)
         bun site/build.ts --allow-missing
+        # A preview still running serves the folder just built: a reload shows it.
+        if lsof -nP -iTCP:8765 -sTCP:LISTEN >/dev/null 2>&1; then
+            echo "Already served at http://localhost:8765: reload the page to see this build"
+            exit 0
+        fi
         echo "Serving build/site at http://localhost:8765 (Ctrl-C stops it)"
         cd build/site && exec python3 -m http.server 8765 --bind 127.0.0.1
         ;;
