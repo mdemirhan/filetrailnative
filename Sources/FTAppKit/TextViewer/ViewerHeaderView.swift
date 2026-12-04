@@ -86,7 +86,8 @@ final class ViewerHeaderView: NSView {
         .viewerHistogram,
         .viewerExposureWarnings,
         .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
-        .viewerLinkAgain, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
+        .viewerLinkAgain, .viewerExtendSurveyRight, .viewerExtendSurveyLeft, .viewerFilmstrip, .viewerRotateRight,
+        .viewerRotateLeft,
     ]
 
     struct Position: Equatable {

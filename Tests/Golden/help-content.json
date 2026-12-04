@@ -266,6 +266,16 @@
           },
           {
             "group": "files",
+            "shortcut": "Shift+Right",
+            "description": "Add the next picture to Survey, or take back one added to the left"
+          },
+          {
+            "group": "files",
+            "shortcut": "Shift+Left",
+            "description": "Add the picture before to Survey, or take back one added to the right"
+          },
+          {
+            "group": "files",
             "shortcut": "F",
             "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
           },
@@ -818,7 +828,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -1808,6 +1818,16 @@
           },
           {
             "group": "files",
+            "shortcut": "Shift+Right",
+            "description": "Add the next picture to Survey, or take back one added to the left"
+          },
+          {
+            "group": "files",
+            "shortcut": "Shift+Left",
+            "description": "Add the picture before to Survey, or take back one added to the right"
+          },
+          {
+            "group": "files",
             "shortcut": "F",
             "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
           },
@@ -2357,7 +2377,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -3481,7 +3501,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -4640,7 +4660,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -5773,7 +5793,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -7040,7 +7060,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -8046,7 +8066,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -9199,7 +9219,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -10378,7 +10398,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -11517,7 +11537,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -12705,7 +12725,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -13876,7 +13896,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -15030,7 +15050,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -16202,7 +16222,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
@@ -17685,7 +17705,7 @@
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (Cmd+. also works)"}],
               "topic": "files",
-              "rows": [["Opening", "Open in Viewer"], ["Copying and moving", "Drag"]]
+              "rows": [["Opening", "Open in Viewer"], ["Opening", "Pictures in the viewer"], ["Copying and moving", "Drag"]]
             },
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],

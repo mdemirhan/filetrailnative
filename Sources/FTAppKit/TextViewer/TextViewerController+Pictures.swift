@@ -29,12 +29,15 @@ extension TextViewerController {
     /// Whether `command`, a picture tool's, can run now. The filmstrip is every file's, in place of a folder.
     func pictureCommandApplies(_ command: ShortcutCommandID) -> Bool {
         if command == .viewerFilmstrip { return filmstripApplies }
+        // Survey's own pictures, the picture shown alone or Compare's (`canChangeSurvey`): Survey opened from the list
+        // shows before the file under it is read, which the stage waits for.
+        if Self.surveyChangeCommands.contains(command) { return mode == .inPlace && canChangeSurvey() }
         guard !pictures.stage.isHidden else { return false }
         return pictures.applies(command, canCompare: command == .viewerCompare && mode == .inPlace && canCompare())
     }
 
-    /// Runs a picture tool's command: Z, ⇧Z, J, H, E, ⌃P, I, C, ⌥Z, R and ⇧R, the navigator and the filmstrip. False when it
-    /// doesn't apply now, for the key to beep.
+    /// Runs a picture tool's command: Z, ⇧Z, J, H, E, ⌃P, I, C, ⌥Z, R and ⇧R, ⇧→ and ⇧←, the navigator and the
+    /// filmstrip. False when it doesn't apply now, for the key to beep.
     @discardableResult
     func runPictureCommand(_ command: ShortcutCommandID) -> Bool {
         guard pictureCommandApplies(command) else { return false }
@@ -56,6 +59,8 @@ extension TextViewerController {
             onCompareMove(.makeSelect)
         case .viewerSwapCompare:
             onCompareMove(.swap)
+        case .viewerExtendSurveyRight, .viewerExtendSurveyLeft:
+            onChangeSurvey(.extend(forward: command == .viewerExtendSurveyRight))
         default:
             pictures.run(command)
         }
@@ -137,23 +142,24 @@ extension TextViewerController {
         pictures.prepareAhead(paths, aheadCount: aheadCount, memory: memory)
     }
 
-    /// The folder's files in the filmstrip, `current` ringed; none beside the list, where the list shows them. A step
-    /// among the files it shows already moves its ring alone.
-    func showFilmstrip(_ folder: ViewerFolderFiles, current: Int?) {
+    /// The folder's files in the filmstrip, `current` ringed, and Survey's pictures at `members` more lightly; none
+    /// beside the list, where the list shows them. A step among the files it shows already moves its ring alone.
+    func showFilmstrip(_ folder: ViewerFolderFiles, current: Int?, members: IndexSet = []) {
         if filmstripFiles === folder {
-            filmstrip.ring(current)
+            filmstrip.ring(current, members: members)
         } else {
             filmstripFiles = folder
-            filmstrip.show(folder.filmstripItems, current: current)
+            filmstrip.show(folder.filmstripItems, current: current, members: members)
         }
         updateFilmstripShown()
     }
 
-    /// The filmstrip shows where it applies and is turned on, but while the bars are hidden in full screen and in
-    /// Survey, whose pictures take the room; on the background behind pictures while a picture shows.
+    /// The filmstrip shows where it applies and is turned on, Survey too, whose pictures it rings (the owner,
+    /// 2026-12-04: one Filmstrip setting for the pane, as for every kind of file), but while the bars are hidden in
+    /// full screen; on the background behind pictures while a picture shows.
     func updateFilmstripShown() {
         guard isViewLoaded else { return }
-        let hidden = !(filmstripApplies && settings.pictureTools.filmstrip) || barsHidden || pictures.isSurveying
+        let hidden = !(filmstripApplies && settings.pictureTools.filmstrip) || barsHidden
         filmstrip.background = shownBodyIsPicture ? pictureBackground.color : nil
         guard filmstrip.isHidden != hidden else { return }
         filmstrip.isHidden = hidden

@@ -243,6 +243,8 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerMakeSelect
     case viewerSwapCompare
     case viewerLinkAgain
+    case viewerExtendSurveyRight
+    case viewerExtendSurveyLeft
     case viewerFilmstrip
     case viewerRotateRight
     case viewerRotateLeft
@@ -873,6 +875,12 @@ extension ShortcutCommands {
         // given it in Settings, as an ⌥-drag unlinks the pictures.
         ShortcutCommandDefinition(
             id: .viewerLinkAgain, label: "Link Pictures Again", group: .viewer, defaults: ["L"], optionIsEnough: true),
+        // ⇧ and an arrow extend Survey as they extend a list's selection (the owner, 2026-12-04): from the picture
+        // shown, the next picture comes in, and back toward it the last goes.
+        ShortcutCommandDefinition(
+            id: .viewerExtendSurveyRight, label: "Extend Survey Right", group: .viewer, defaults: ["Shift+Right"]),
+        ShortcutCommandDefinition(
+            id: .viewerExtendSurveyLeft, label: "Extend Survey Left", group: .viewer, defaults: ["Shift+Left"]),
         ShortcutCommandDefinition(id: .viewerFilmstrip, label: "Filmstrip", group: .viewer, defaults: ["F"]),
         // ⌘R is Refresh, so Preview's rotate keys can't be used.
         ShortcutCommandDefinition(id: .viewerRotateRight, label: "Rotate Right", group: .viewer, defaults: ["R"]),

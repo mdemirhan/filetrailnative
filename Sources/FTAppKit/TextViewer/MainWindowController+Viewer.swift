@@ -119,7 +119,7 @@ extension MainWindowController {
 
     /// The file in place shows `next`, of its folder, which the list selects under it so Back lands on it, after
     /// asking about edits: at once without any, so a step begins its picture in the same turn as the key.
-    private func showInPlace(_ next: String, in viewer: TextViewerController, of pane: BrowserPane, forward: Bool) {
+    func showInPlace(_ next: String, in viewer: TextViewerController, of pane: BrowserPane, forward: Bool) {
         func step() {
             pane.navigationHistory.record(next, mode: .replace)
             // The file first, whose picture is begun now; then the list under it, the files ahead and the bars.
@@ -143,11 +143,15 @@ extension MainWindowController {
         updatePosition(of: viewer, in: pane, forward: forward)
     }
 
-    /// Survey shows `path`, its active picture, alone (Return, one left, C): the file shown in place, its place in
-    /// the folder and the files ahead as a step has them; the list keeps the pictures chosen for Survey selected.
-    private func surveyShows(_ path: String, in viewer: TextViewerController, of pane: BrowserPane) {
+    /// Survey shows `path`, its active picture, alone (Return, one left, C, Esc of a Survey grown in the viewer): the
+    /// file shown in place, its place in the folder and the files ahead as a step has them. The list keeps the
+    /// pictures chosen for Survey selected, or with `selects` selects `path`, as one file's viewer has it.
+    private func surveyShows(_ path: String, selects: Bool, in viewer: TextViewerController, of pane: BrowserPane) {
         pane.navigationHistory.record(path, mode: .replace)
         viewer.show(path, focus: true)
+        if selects, viewer.selectionSet == nil, pane.content.listedEntry(at: path) != nil {
+            pane.content.select(paths: [path])
+        }
         updatePosition(of: viewer, in: pane)
         paneChanged(.history, in: pane)
     }
@@ -159,7 +163,7 @@ extension MainWindowController {
     /// The files of the folder `pane` lists that a viewer steps through, and its pictures among them: kept by the
     /// pane's viewer, and worked out again only once the list is another, so a step costs the same in a folder of
     /// thousands as in one of ten.
-    private func folderFiles(of pane: BrowserPane) -> ViewerFolderFiles {
+    func folderFiles(of pane: BrowserPane) -> ViewerFolderFiles {
         let list = pane.content.entries
         let set = pane.viewer?.selectionSet
         if let kept = pane.viewer?.folderFiles, kept.isOf(list), kept.selectionSet === set { return kept }
@@ -169,16 +173,22 @@ extension MainWindowController {
     }
 
     /// The file's place among the folder's files, the files on either side made ahead, and the filmstrip: of
-    /// Compare's candidate while it compares. `forward`: the last step went to the next file, whose next is made
-    /// first.
-    private func updatePosition(of viewer: TextViewerController, in pane: BrowserPane, forward: Bool = true) {
+    /// Compare's candidate while it compares, and of Survey's pictures while it shows them. `forward`: the last step
+    /// went to the next file, whose next is made first.
+    func updatePosition(of viewer: TextViewerController, in pane: BrowserPane, forward: Bool = true) {
         let folder = folderFiles(of: pane)
         let files = folder.files
         let index = (viewer.comparePath ?? viewer.path).flatMap { folder.place(of: $0) }
         viewer.position = index.map { ($0, files.count) }
         viewer.positionIsOfSelection = viewer.selectionSet != nil
-        // In Survey the files ahead of the one under it aren't shown: nothing is made for them.
-        guard viewer.mode == .inPlace, !viewer.isSurveying else { return }
+        guard viewer.mode == .inPlace else { return }
+        // In Survey the strip rings its pictures, the active one in the accent; the files ahead of the one under it
+        // aren't shown, so nothing is made for them.
+        if viewer.isSurveying, let survey = viewer.pictures.survey {
+            let members = IndexSet(survey.paths.compactMap { folder.place(of: $0) })
+            viewer.showFilmstrip(folder, current: survey.activePath.flatMap { folder.place(of: $0) }, members: members)
+            return
+        }
         // Ahead in the direction the last step went, and behind, as far as Settings → General says.
         let memory = preferences.memoryForSpeed
         // Those ahead come first, each place once: as many as there are other files, up to the setting's number.
@@ -192,30 +202,49 @@ extension MainWindowController {
         viewer.labelPicture()
     }
 
-    /// A file clicked in the filmstrip: it shows in place, or as Compare's candidate.
-    private func filmstripChose(_ index: Int, in viewer: TextViewerController, of pane: BrowserPane) {
+    /// A file clicked in the filmstrip: it shows in place, or as Compare's candidate. In Survey a click on one of its
+    /// pictures makes it active, and on another file ends Survey and shows that file alone. A click with ⌘ or ⇧ changes
+    /// Survey's pictures, as in a list, and begins Survey from the picture shown alone or Compare's two.
+    private func filmstripChose(
+        _ index: Int, click: FilmstripClick, in viewer: TextViewerController, of pane: BrowserPane
+    ) {
         let files = viewableFiles(of: pane)
         guard files.indices.contains(index), let path = viewer.path else { return }
         let chosen = files[index]
-        if viewer.isComparing {
+        defer { window?.makeFirstResponder(viewer.keyboardView) }
+        if click != .plain {
+            return changeSurvey(click == .toggle ? .toggle(chosen) : .extendTo(chosen), in: viewer, of: pane)
+        }
+        if viewer.isSurveying, let survey = viewer.pictures.survey {
+            if let place = survey.paths.firstIndex(where: { samePath($0, chosen) }) {
+                viewer.activateSurvey(place)
+            } else {
+                endSurvey(showing: chosen, in: viewer, of: pane)
+            }
+        } else if viewer.isComparing {
             guard PictureReader.isPicture(path: chosen), !samePath(chosen, path) else { return NSSound.beep() }
             showCandidate(chosen, in: viewer, of: pane, forward: true)
         } else if !samePath(chosen, path) {
             showInPlace(chosen, in: viewer, of: pane, forward: true)
         }
-        window?.makeFirstResponder(viewer.keyboardView)
     }
 
     /// A file right-clicked in the filmstrip: as in the list, a file other than the one shown is chosen first, as a
     /// click chooses it (it shows in place, or as Compare's candidate), and the menu is the list's for it. A file
-    /// with edits not saved asks first, and the menu waits for another right-click.
+    /// with edits not saved asks first, and the menu waits for another right-click. In Survey one of its pictures is
+    /// made active first; another file has its menu with Survey kept, without Move to Trash, as ⌘⌫ wouldn't take it
+    /// (`ContextMenuCoordinator.filmstripMenu`).
     private func filmstripMenu(_ index: Int, in viewer: TextViewerController, of pane: BrowserPane) -> NSMenu? {
         let files = viewableFiles(of: pane)
         guard files.indices.contains(index) else { return nil }
         let chosen = files[index]
         let shown = [viewer.path, viewer.comparePath].compactMap { $0 }
-        if !shown.contains(where: { samePath($0, chosen) }) {
-            filmstripChose(index, in: viewer, of: pane)
+        if viewer.isSurveying, let survey = viewer.pictures.survey {
+            if let place = survey.paths.firstIndex(where: { samePath($0, chosen) }), place != survey.active {
+                viewer.activateSurvey(place)
+            }
+        } else if !shown.contains(where: { samePath($0, chosen) }) {
+            filmstripChose(index, click: .plain, in: viewer, of: pane)
             guard let now = viewer.targetPath, samePath(now, chosen) else { return nil }
         }
         guard let entry = pane.content.listedEntry(at: chosen) else { return nil }
@@ -851,9 +880,21 @@ extension MainWindowController {
             guard let self, let pane, let viewer, pane.viewer === viewer else { return }
             self.compare(begins, in: viewer, of: pane)
         }
-        viewer.onSurveyShows = { [weak self, weak pane, weak viewer] path in
+        viewer.onSurveyShows = { [weak self, weak pane, weak viewer] path, selects in
             guard let self, let pane, let viewer, pane.viewer === viewer else { return }
-            self.surveyShows(path, in: viewer, of: pane)
+            self.surveyShows(path, selects: selects, in: viewer, of: pane)
+        }
+        viewer.onChangeSurvey = { [weak self, weak pane, weak viewer] change in
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return }
+            self.changeSurvey(change, in: viewer, of: pane)
+        }
+        viewer.canChangeSurvey = { [weak self, weak pane, weak viewer] in
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return false }
+            return self.canChangeSurvey(in: viewer, of: pane)
+        }
+        viewer.onSurveyShown = { [weak self, weak pane, weak viewer] in
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return }
+            self.surveyShown(in: viewer, of: pane)
         }
         viewer.onSurveyCompare = { [weak self, weak pane, weak viewer] candidate in
             guard let self, let pane, let viewer, pane.viewer === viewer else { return }
@@ -884,9 +925,9 @@ extension MainWindowController {
             guard let self, let pane else { return false }
             return self.folderFiles(of: pane).pictures.count > 1
         }
-        viewer.onFilmstripChoice = { [weak self, weak pane, weak viewer] index in
+        viewer.onFilmstripChoice = { [weak self, weak pane, weak viewer] index, click in
             guard let self, let pane, let viewer, pane.viewer === viewer else { return }
-            self.filmstripChose(index, in: viewer, of: pane)
+            self.filmstripChose(index, click: click, in: viewer, of: pane)
         }
         viewer.onFilmstripMenu = { [weak self, weak pane, weak viewer] index in
             guard let self, let pane, let viewer, pane.viewer === viewer else { return nil }

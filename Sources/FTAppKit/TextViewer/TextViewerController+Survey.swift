@@ -30,11 +30,37 @@ extension TextViewerController {
     /// Survey begins with `chosen` (2 or more pictures, the first six shown), the first one active.
     func beginSurvey(_ chosen: [String]) {
         guard chosen.count >= 2 else { return }
+        beginSurvey(SurveyState(chosen: chosen))
+    }
+
+    /// Survey begins as `state` has it: two or more pictures, or Compare's two grown into Survey.
+    private func beginSurvey(_ state: SurveyState) {
         if pictures.isComparing { pictures.endCompare() }
-        pictures.survey = SurveyState(chosen: chosen)
+        pictures.survey = state
         pictures.surveyGone = []
         showSurvey()
         view.window?.makeFirstResponder(keyboardView)
+    }
+
+    /// Survey's pictures changed in the viewer (⇧→ and ⇧←, a click in the filmstrip with ⌘ or ⇧), as the window
+    /// worked them out from what Survey was: it goes on with them, the rest sliding to their new places, or shows
+    /// them again from its active picture shown alone (Return), or begins with them from the picture shown alone or
+    /// Compare's two. Down to one, that one shows alone (`showSurvey()`), and from Compare, Compare ends on it.
+    func showSurvey(_ state: SurveyState) {
+        if pictures.survey != nil {
+            let slides = pictures.isSurveying
+            pictures.survey = state
+            showSurvey(slides: slides)
+        } else if state.paths.count >= 2 {
+            beginSurvey(state)
+        } else if pictures.isComparing {
+            // One of the two went: Compare ends, the select left alone (a ⌘-click on the candidate, ⇧ toward the
+            // select), or the candidate shown alone in its place (a ⌘-click on the select).
+            endCompare()
+            if let left = state.paths.first, let select = path, !samePath(left, select) {
+                surveyShowsAlone(left, selects: true)
+            }
+        }
     }
 
     /// Survey's pictures together, as its state has them; one left shows alone, none ends it.
@@ -45,10 +71,11 @@ extension TextViewerController {
         case 0:
             endSurvey()
         case 1:
-            // One left: it shows alone, and Survey is done.
+            // One left: it shows alone, and Survey is done; the list selects it, after a Survey grown in the viewer,
+            // as one file's viewer has it.
             let last = survey.paths[0]
             leaveSurveyPictures(forget: true)
-            surveyShowsAlone(last)
+            surveyShowsAlone(last, selects: survey.grewInViewer)
             refreshChrome()
         default:
             pictures.showSurvey(survey.paths, slides: slides)
@@ -82,18 +109,24 @@ extension TextViewerController {
             slot.panel.survey.onTakeOut = { [weak self] in self?.takeOutOfSurvey(path) }
             slot.panel.placeSurveyPicture()
         }
+        onSurveyShown()
     }
 
-    /// Esc: Survey ends, the viewer closes, and the list selects the pictures it still showed.
+    /// Esc: Survey ends. One begun from the list closes the viewer, the list selecting the pictures it still showed;
+    /// one grown in the viewer shows its active picture alone, as Esc ends Compare, the list selecting it.
     func endSurvey() {
-        let remaining = pictures.survey?.paths ?? []
+        let survey = pictures.survey
+        let wasSurveying = pictures.isSurveying
         leaveSurveyPictures(forget: true)
-        onSurveyEnd(remaining)
+        guard let survey, survey.grewInViewer else { return onSurveyEnd(survey?.paths ?? []) }
+        // From its active picture shown alone (Return) that picture stays, as it is: Survey is only forgotten.
+        if wasSurveying, let active = survey.activePath { surveyShowsAlone(active, selects: true) }
+        refreshChrome()
     }
 
-    /// `path` shows alone, as a step through the folder shows a file.
-    private func surveyShowsAlone(_ path: String) {
-        if let onSurveyShows { onSurveyShows(path) } else { show(path, focus: true) }
+    /// `path` shows alone, as a step through the folder shows a file; with `selects`, the list selects it.
+    private func surveyShowsAlone(_ path: String, selects: Bool = false) {
+        if let onSurveyShows { onSurveyShows(path, selects) } else { show(path, focus: true) }
     }
 
     /// Survey's pictures go and the picture shown alone is back, with the keyboard where the viewer had it: in a
@@ -183,6 +216,9 @@ extension TextViewerController {
     /// Survey's keys, while it shows: the arrows move the active picture, ⌫ takes it out, Return shows it alone and
     /// back, C with two left compares them, Z zooms them all together; false for any other key.
     func surveyKey(_ event: NSEvent) -> Bool {
+        // ⇧→ and ⇧← (Extend Survey Right and Left, or the keys Settings gives them) change Survey's pictures, as the
+        // picture tools' keys run: not the active picture.
+        if let command = commandForKey(event), Self.surveyChangeCommands.contains(command) { return false }
         let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
         if !pictures.isSurveying {
             // Its active picture alone (Return): Return again shows Survey.

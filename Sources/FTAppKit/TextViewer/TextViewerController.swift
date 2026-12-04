@@ -146,9 +146,20 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onCompare: (_ begins: Bool) -> Void = { _ in }
     /// C in Survey with two pictures left: Compare begins on the one shown, the active one, with `candidate`, the other.
     var onSurveyCompare: (_ candidate: String) -> Void = { _ in }
-    /// Survey shows its active picture alone (Return, one left, C): the window shows it in place, as a step does; nil
+    /// Survey shows its active picture alone (Return, one left, C, Esc of a Survey grown in the viewer): the window
+    /// shows it in place, as a step does, and with `selects` the list selects it, as one file's viewer has it; nil
     /// shows it here alone.
-    var onSurveyShows: ((String) -> Void)?
+    var onSurveyShows: ((_ path: String, _ selects: Bool) -> Void)?
+    /// Survey's pictures to change, by ⇧→ and ⇧← or from the ⋯ menu and the palette, or by a click with ⌘ or ⇧ in the
+    /// filmstrip: the window, which knows the pictures stepped through, works out what Survey is next and shows it
+    /// (`showSurvey(_:)`).
+    var onChangeSurvey: (SurveyChange) -> Void = { _ in }
+    /// Whether Survey's pictures can change now: a picture shown in place, Compare's or Survey's, with another picture
+    /// to put in.
+    var canChangeSurvey: () -> Bool = { false }
+    /// What Survey shows changed (its pictures, the active one): the filmstrip rings them, and the list selects the
+    /// active picture of a Survey grown in the viewer, as it selects Compare's candidate.
+    var onSurveyShown: () -> Void = {}
     /// The candidate C in Survey chose, for Compare to begin with once the file shown is read as a picture: Survey
     /// may begin before the first file it opened on was read.
     var compareWhenShown: String?
@@ -163,8 +174,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var surveyCaptions: () -> (captions: PreviewCaption, place: PreviewCaptionPlace) = { (.name, .under) }
     /// A file's size as the pane's list has it, for Survey's Details captions where a picture has no exposure.
     var listedSize: (String) -> Int64? = { _ in nil }
-    /// A file clicked in the filmstrip, by its place in it.
-    var onFilmstripChoice: (Int) -> Void = { _ in }
+    /// A file clicked in the filmstrip, by its place in it, and how.
+    var onFilmstripChoice: (Int, FilmstripClick) -> Void = { _, _ in }
     /// A file right-clicked in the filmstrip, by its place in it: the window's menu for it.
     var onFilmstripMenu: (Int) -> NSMenu? = { _ in nil }
     /// The menu of a right-click on the file shown, for `path` (the select or Compare's candidate): the window's items
@@ -383,7 +394,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         pictures.onChange = { [weak self] in self?.picturesChanged() }
         pictures.onSurveyClick = { [weak self] index in self?.activateSurvey(index) }
         pictures.room = { [weak self] in self?.pictureRoom ?? (CGSize(width: 3840, height: 2160), false) }
-        filmstrip.onChoose = { [weak self] index in self?.onFilmstripChoice(index) }
+        filmstrip.onChoose = { [weak self] index, click in self?.onFilmstripChoice(index, click) }
         filmstrip.onMenu = { [weak self] index in self?.onFilmstripMenu(index) }
         filmstrip.isHidden = true
         pictures.settings = settings
@@ -1387,6 +1398,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             if !self.zoom(zoom) { NSSound.beep() }
             return true
         }
+        // ⇧→ and ⇧←: Survey's pictures grow or shrink by one at each press, held down too, as ← and → step; what can't
+        // change beeps (`changeSurvey`). Over what isn't a picture they go on to the view with the keyboard, where
+        // they extend a selection of text or a PDF's, or beep.
+        if let command, Self.surveyChangeCommands.contains(command) {
+            guard hasKeyboard, !keyStaysWithText(event), pictureCommandApplies(command) else { return false }
+            runPictureCommand(command)
+            return true
+        }
         // The picture's tools, for every file: a tool that doesn't apply beeps.
         if let command, Self.pictureCommands.contains(command), hasKeyboard, !keyStaysWithText(event) {
             guard !event.isARepeat else { return true }
@@ -1487,8 +1506,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerHistogram,
         .viewerExposureWarnings,
         .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
-        .viewerLinkAgain, .viewerFilmstrip, .viewerRotateRight, .viewerRotateLeft,
+        .viewerLinkAgain, .viewerExtendSurveyRight, .viewerExtendSurveyLeft, .viewerFilmstrip, .viewerRotateRight,
+        .viewerRotateLeft,
     ]
+
+    /// Extend Survey Right and Left (⇧→ and ⇧←), which change Survey's pictures; picture commands too, for the ⋯ menu and
+    /// the palette, but run at each press of a key held down, as a step is.
+    static let surveyChangeCommands: Set<ShortcutCommandID> = [.viewerExtendSurveyRight, .viewerExtendSurveyLeft]
 
     /// What the viewer's bar does with a click, and Esc, which keys can be given in Settings → Shortcuts (none has one
     /// to begin with).

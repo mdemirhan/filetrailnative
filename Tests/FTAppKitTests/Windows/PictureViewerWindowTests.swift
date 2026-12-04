@@ -1219,7 +1219,7 @@ extension ExplorerWindowlessTests {
             // Their previews come the first time, without a step.
             #expect(await waitUntil { strip.previewCount >= 3 }, "\(strip.previewCount) previews")
             let lists = strip.listsShown
-            strip.onChoose(2)
+            strip.onChoose(2, .plain)
             #expect(
                 await waitUntil {
                     viewer.path == real(harness, "c.jpg") && strip.current == 2 && viewer.pictures.main.drawn != nil

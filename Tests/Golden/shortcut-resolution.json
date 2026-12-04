@@ -221,6 +221,8 @@
           "viewerMakeSelect": ["S"],
           "viewerSwapCompare": ["Shift+S"],
           "viewerLinkAgain": ["L"],
+          "viewerExtendSurveyRight": ["Shift+Right"],
+          "viewerExtendSurveyLeft": ["Shift+Left"],
           "viewerFilmstrip": ["F"],
           "viewerRotateRight": ["R"],
           "viewerRotateLeft": ["Shift+R"],
@@ -348,6 +350,8 @@
           ["S", "viewerMakeSelect"],
           ["Shift+S", "viewerSwapCompare"],
           ["L", "viewerLinkAgain"],
+          ["Shift+Right", "viewerExtendSurveyRight"],
+          ["Shift+Left", "viewerExtendSurveyLeft"],
           ["F", "viewerFilmstrip"],
           ["R", "viewerRotateRight"],
           ["Shift+R", "viewerRotateLeft"]

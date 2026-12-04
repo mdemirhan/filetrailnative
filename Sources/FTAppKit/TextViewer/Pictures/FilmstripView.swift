@@ -4,6 +4,25 @@ import FTFileSystem
 import FTFoundation
 import UniformTypeIdentifiers
 
+/// How a file of the filmstrip was clicked, as a list takes its clicks: a plain click shows it, a ⌘-click puts it in
+/// Survey or takes it out, a ⇧-click extends Survey to it.
+enum FilmstripClick: Equatable {
+    case plain
+    case toggle
+    case extend
+
+    /// The click `flags` make: ⌘ before ⇧, as a list's ⌘⇧-click is a ⌘-click.
+    init(_ flags: NSEvent.ModifierFlags) {
+        if flags.contains(.command) {
+            self = .toggle
+        } else if flags.contains(.shift) {
+            self = .extend
+        } else {
+            self = .plain
+        }
+    }
+}
+
 /// A file in the filmstrip.
 struct FilmstripItem: Equatable {
     var path: String
@@ -16,8 +35,9 @@ struct FilmstripItem: Equatable {
 }
 
 /// The folder's files after the filter bar's choices, in a strip under the picture, as the list orders them: each a
-/// small preview with its tags, the file shown ringed in the accent. A click shows that file, and a right-click shows
-/// it and opens the list's menu for it. Only the places on
+/// small preview with its tags, the file shown ringed in the accent, and in Survey each of its pictures ringed more
+/// lightly. A click shows that file (with ⌘ or ⇧, Survey takes it), and a right-click opens the list's menu for it.
+/// It never takes the keyboard, which stays the viewer's. Only the places on
 /// screen and a screen's width either side are drawn and asked for their previews, which come from the Icons view's
 /// cache of Quick Look's previews, so a folder of thousands costs what a screen of it does.
 final class FilmstripView: NSView {
@@ -26,8 +46,8 @@ final class FilmstripView: NSView {
     static let gap: CGFloat = 6
     static let inset: CGFloat = 10
 
-    /// A file was clicked: its place in `items`.
-    var onChoose: (Int) -> Void = { _ in }
+    /// A file was clicked: its place in `items`, and how.
+    var onChoose: (Int, FilmstripClick) -> Void = { _, _ in }
     /// A file was right-clicked, by its place in `items`: its menu.
     var onMenu: (Int) -> NSMenu? = { _ in nil }
     private let scroll = NSScrollView()
@@ -46,7 +66,7 @@ final class FilmstripView: NSView {
         scroll.automaticallyAdjustsContentInsets = false
         scroll.contentView.postsBoundsChangedNotifications = true
         addSubview(scroll)
-        strip.onChoose = { [weak self] index in self?.onChoose(index) }
+        strip.onChoose = { [weak self] index, click in self?.onChoose(index, click) }
         strip.onMenu = { [weak self] index in self?.onMenu(index) }
         NotificationCenter.default.addObserver(
             self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
@@ -58,6 +78,8 @@ final class FilmstripView: NSView {
 
     var items: [FilmstripItem] { strip.items }
     var current: Int? { strip.current }
+    /// The places of Survey's pictures, ringed more lightly than the current one; none outside Survey.
+    var members: IndexSet { strip.members }
 
     /// What is drawn behind the strip; nil for the viewer's own background.
     var background: NSColor? {
@@ -73,8 +95,9 @@ final class FilmstripView: NSView {
     /// The list of files shown anew is to have the file shown in its middle once the strip has its width.
     private var centersOnLayout = false
 
-    /// Shows `items`, `current` ringed and brought on screen: a new list with the file shown in its middle.
-    func show(_ items: [FilmstripItem], current: Int?) {
+    /// Shows `items`, `current` ringed and brought on screen: a new list with the file shown in its middle. `members`:
+    /// the places of Survey's pictures.
+    func show(_ items: [FilmstripItem], current: Int?, members: IndexSet = []) {
         let changed = items != strip.items
         if changed {
             strip.items = items
@@ -82,6 +105,7 @@ final class FilmstripView: NSView {
         }
         let moved = current != strip.current
         strip.current = current
+        strip.members = members
         if changed {
             layoutStrip()
             centerCurrent()
@@ -91,9 +115,10 @@ final class FilmstripView: NSView {
         strip.askForShown()
     }
 
-    /// Rings `current` among the files shown already, the strip moving only as it nears an edge: a step costs the
-    /// same in a folder of thousands.
-    func ring(_ current: Int?) {
+    /// Rings `current` among the files shown already, and Survey's pictures at `members`, the strip moving only as
+    /// the current one nears an edge: a step costs the same in a folder of thousands.
+    func ring(_ current: Int?, members: IndexSet = []) {
+        strip.members = members
         guard current != strip.current else { return }
         strip.current = current
         followCurrent()
@@ -221,7 +246,10 @@ private final class FilmstripStrip: NSView {
     var current: Int? {
         didSet { if current != oldValue { needsDisplay = true } }
     }
-    var onChoose: (Int) -> Void = { _ in }
+    var members: IndexSet = [] {
+        didSet { if members != oldValue { needsDisplay = true } }
+    }
+    var onChoose: (Int, FilmstripClick) -> Void = { _, _ in }
     var onMenu: (Int) -> NSMenu? = { _ in nil }
     private(set) var previews: [String: NSImage] = [:]
     /// The icons of the kinds of file in the strip, by extension.
@@ -295,6 +323,12 @@ private final class FilmstripStrip: NSView {
                 ring.lineWidth = 2.5
                 accent.setStroke()
                 ring.stroke()
+            } else if members.contains(index) {
+                // One of Survey's pictures, not the active one: the accent's ring, thinner and lighter.
+                let ring = NSBezierPath(roundedRect: place.insetBy(dx: 1.5, dy: 1.5), xRadius: 5, yRadius: 5)
+                ring.lineWidth = 1.5
+                accent.withAlphaComponent(0.55).setStroke()
+                ring.stroke()
             }
             // The dots are round, so drawn in the flipped strip they look as they would upright.
             if !item.tagColors.isEmpty,
@@ -355,7 +389,7 @@ private final class FilmstripStrip: NSView {
 
     override func mouseDown(with event: NSEvent) {
         guard let index = index(at: convert(event.locationInWindow, from: nil)) else { return }
-        onChoose(index)
+        onChoose(index, FilmstripClick(event.modifierFlags))
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {

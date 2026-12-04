@@ -84,7 +84,8 @@ struct TagKeysTests {
             ("Z", .viewerZoom), ("J", .viewerRawPreview), ("H", .viewerHistogram), ("E", .viewerExposureWarnings),
             ("I", .viewerInfo), ("C", .viewerCompare), ("S", .viewerMakeSelect), ("Shift+S", .viewerSwapCompare),
             ("F", .viewerFilmstrip), ("R", .viewerRotateRight), ("Shift+R", .viewerRotateLeft),
-            ("Right", .nextViewerFile),
+            ("Right", .nextViewerFile), ("Shift+Right", .viewerExtendSurveyRight),
+            ("Shift+Left", .viewerExtendSurveyLeft),
         ]
         for (key, other) in taken {
             #expect(ShortcutCommands.checkAssignment(none, .viewerTagKey1, key) == .conflict(other), "\(key)")
