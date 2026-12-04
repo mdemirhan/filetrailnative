@@ -7,6 +7,46 @@ public enum FolderSizeEntry: Equatable, Sendable {
     case calculating(jobID: String, waiting: Bool = false)
     case ready(sizeBytes: Int64, diskBytes: Int64, fileCount: Int, folderCount: Int)
     case error(message: String)
+
+    /// What a folder's size says while it is measured again: the last measurement (`measuredBefore`, `.ready`) in
+    /// place of the measurement under way, until the new one comes; otherwise the entry as it is.
+    public static func shown(_ entry: FolderSizeEntry?, measuredBefore: FolderSizeEntry?) -> FolderSizeEntry? {
+        guard case .calculating? = entry, case .ready? = measuredBefore else { return entry }
+        return measuredBefore
+    }
+}
+
+/// The last measurement of the folder a view shows, kept from one showing to the next, for the size it says while the
+/// folder is measured again: the one source the Info panel's subtitle, Contains, Size and its Copy take it from.
+public struct FolderMeasurementKept: Sendable {
+    private var last: (path: DiskPath, entry: FolderSizeEntry)?
+
+    public init() {}
+
+    /// The folder `path`'s last measurement while `entry` measures it again; nil otherwise. A measurement that comes
+    /// is kept; another folder, nothing measured, a failure or a stop lets it go.
+    public mutating func measuredBefore(_ entry: FolderSizeEntry?, of path: String?) -> FolderSizeEntry? {
+        guard let path, let entry else {
+            last = nil
+            return nil
+        }
+        let key = DiskPath(path)
+        switch entry {
+        case .ready:
+            last = (key, entry)
+            return nil
+        case .calculating where last?.path == key:
+            return last?.entry
+        case .calculating, .idle, .error:
+            last = nil
+            return nil
+        }
+    }
+
+    /// The view shows nothing measurable now: the next folder starts afresh.
+    public mutating func forget() {
+        last = nil
+    }
 }
 
 /// A selected item, as far as its size is concerned.

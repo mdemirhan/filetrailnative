@@ -428,7 +428,9 @@ final class InfoPanelContentView: NSView {
     private func applySize(_ next: InfoPanelDisplay.Body) {
         switch next {
         case .item(let item):
-            if let entry = item.folderSize { return cell.update(entry, of: .item(item.item.path)) }
+            if let entry = item.folderSize {
+                return cell.update(entry, measuredBefore: item.folderSizeBefore, of: .item(item.item.path))
+            }
         case .selection(let selection):
             if let entry = selection.folderSize { return cell.update(entry, of: .selection(selection.paths)) }
         case .blank, .empty:

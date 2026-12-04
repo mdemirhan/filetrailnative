@@ -22,6 +22,8 @@ struct InfoPanelDisplay: Equatable {
         var item: InfoItem
         var content: InfoPanelModel.ItemContent
         var folderSize: FolderSizeEntry?
+        /// The folder's last measurement while it is measured again: its size stays shown until the new one comes.
+        var folderSizeBefore: FolderSizeEntry? = nil
         var openApp: InfoOpenApp?
     }
 

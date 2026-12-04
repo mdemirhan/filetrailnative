@@ -193,3 +193,32 @@ struct SelectionStatusTests {
         #expect(StatusSummary.selectionSlot(unread, offersCalculate: true) == nil)
     }
 }
+
+struct FolderMeasurementKeptTests {
+    private let ready = FolderSizeEntry.ready(sizeBytes: 140_000, diskBytes: 143_000, fileCount: 2, folderCount: 1)
+
+    // A folder measured, then measured again, keeps its last measurement until the new one comes; another folder,
+    // nothing measured, a failure or a stop lets it go; while measured again, the size shown is the one kept.
+    @Test func theLastMeasurementIsKeptWhileTheSameFolderIsMeasuredAgain() {
+        var kept = FolderMeasurementKept()
+        #expect(kept.measuredBefore(.calculating(jobID: "j"), of: "/a") == nil)
+        #expect(kept.measuredBefore(ready, of: "/a") == nil)
+        #expect(kept.measuredBefore(.calculating(jobID: "k"), of: "/a") == ready)
+        #expect(kept.measuredBefore(.calculating(jobID: "k", waiting: true), of: "/a") == ready)
+        #expect(FolderSizeEntry.shown(.calculating(jobID: "k"), measuredBefore: ready) == ready)
+        #expect(FolderSizeEntry.shown(.idle, measuredBefore: ready) == .idle)
+        // Another folder, then back: nothing kept.
+        #expect(kept.measuredBefore(.calculating(jobID: "x"), of: "/b") == nil)
+        #expect(kept.measuredBefore(.calculating(jobID: "k"), of: "/a") == nil)
+        // Stopped, or nothing measurable shown, between.
+        _ = kept.measuredBefore(ready, of: "/a")
+        _ = kept.measuredBefore(.idle, of: "/a")
+        #expect(kept.measuredBefore(.calculating(jobID: "k"), of: "/a") == nil)
+        _ = kept.measuredBefore(ready, of: "/a")
+        kept.forget()
+        #expect(kept.measuredBefore(.calculating(jobID: "k"), of: "/a") == nil)
+        // Two spellings of a name are two folders.
+        _ = kept.measuredBefore(ready, of: "/caf\u{E9}")
+        #expect(kept.measuredBefore(.calculating(jobID: "k"), of: "/cafe\u{301}") == nil)
+    }
+}

@@ -690,6 +690,9 @@ final class InfoController {
         return SelectionDetails(entries: entries, size: size, facts: selectionFacts(entries))
     }
 
+    /// The last measurement of the folder shown: what its size says while it is measured again.
+    private var lastMeasured = FolderMeasurementKept()
+
     private func panelDisplay(
         _ preferences: AppPreferences, _ shortcuts: ShortcutDisplay, _ selection: SelectionDetails?
     )
@@ -698,6 +701,7 @@ final class InfoController {
         permissionPaths = []
         metadataPath = nil
         if let selection {
+            lastMeasured.forget()
             permissionPaths = selection.entries.map(\.path)
             let files = selection.entries.filter { $0.kind != .directory }.count
             let summary = InfoSelection(
@@ -716,6 +720,7 @@ final class InfoController {
                         folderSize: selection.size.folderSizeEntry)), wantsSpinner: false)
         }
         guard let resolved else {
+            lastMeasured.forget()
             let wants = loading
             return InfoPanelDisplay(body: loading ? .blank : .empty, wantsSpinner: wants)
         }
@@ -728,6 +733,7 @@ final class InfoController {
         let opens = lookup.opensWith(for: item.path, isFile: isFile, canAlways: OpenWithMenu.canAlwaysOpenWith)
         let folderPath = item.kind.isFolderSizeEligible ? item.path : nil
         let folderSize = folderPath.map { host.folderSizes.entryNow($0) }
+        let measuredBefore = lastMeasured.measuredBefore(folderSize, of: folderPath)
         // A disk's root and what is in the Trash show their tags; they aren't changed from here.
         let tags = tagsState(
             [item.path],
@@ -735,14 +741,18 @@ final class InfoController {
                 && item.path != FavoriteLabel.trashPath(homePath: homePath))
         let content = InfoPanelModel.itemContent(
             item: item, pending: resolved.pending, volume: volume?.path == item.path ? volume?.value : nil,
-            isVolumeRoot: isVolume, hasFolderSize: folderSize != nil, folderSize: folderSize, opensWith: opens,
+            isVolumeRoot: isVolume, hasFolderSize: folderSize != nil, folderSize: folderSize,
+            measuredBefore: measuredBefore, opensWith: opens,
             dates: .shared, homePath: homePath, startupDiskName: startupDiskName, tags: tags,
             details: detailsState(item.path), signing: signingState(item))
         if content.section(.image)?.allMetadata == true { metadataPath = item.path }
         let app =
             isFile ? lookup.answer(for: item.path)?.defaultApp.map { InfoOpenApp(path: $0.path, name: $0.name) } : nil
         return InfoPanelDisplay(
-            body: .item(.init(item: item, content: content, folderSize: folderSize, openApp: app)),
+            body: .item(
+                .init(
+                    item: item, content: content, folderSize: folderSize, folderSizeBefore: measuredBefore,
+                    openApp: app)),
             wantsSpinner: resolved.pending || (loading && properties == nil))
     }
 

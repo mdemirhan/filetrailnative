@@ -418,18 +418,20 @@ struct InfoPanelViewTests {
         #expect(fieldText(try #require(findViews("infoPanel.open", in: view).first)) == "Open")
     }
 
-    func folderDisplay(_ entry: FolderSizeEntry) -> InfoPanelDisplay {
+    /// `measuredBefore`: the folder's last measurement while it is measured again, as the controller keeps it.
+    func folderDisplay(_ entry: FolderSizeEntry, measuredBefore: FolderSizeEntry? = nil) -> InfoPanelDisplay {
         var folder = Self.file
         folder.path = "/Users/demo/notes"
         folder.kind = .directory
         folder.kindLabel = "Folder"
         let content = InfoPanelModel.itemContent(
             item: folder, pending: false, volume: nil, isVolumeRoot: false, hasFolderSize: true, folderSize: entry,
-            opensWith: .hidden, dates: DateText(locale: Locale(identifier: "en_US"), timeZone: .gmt))
+            measuredBefore: measuredBefore, opensWith: .hidden,
+            dates: DateText(locale: Locale(identifier: "en_US"), timeZone: .gmt))
         return InfoPanelDisplay(
             body: .item(
                 .init(
-                    item: folder, content: content, folderSize: entry, openApp: nil, )),
+                    item: folder, content: content, folderSize: entry, folderSizeBefore: measuredBefore, openApp: nil)),
             wantsSpinner: false)
     }
 
@@ -480,13 +482,34 @@ struct InfoPanelViewTests {
         #expect(rowTops(live) == rowTops(file))
         #expect(findViews("infoPanel.folderSize.stop", in: live).isEmpty)
 
-        // Measured again, the same folder keeps its size; after a moment the stop ring takes the refresh button's
-        // place, and the size doesn't move.
+        // Measured again, the same folder keeps its size, as the model keeps its last measurement: its subtitle,
+        // Contains and Size's Copy stay, and the rows are the same rows, changed in place; after a moment the stop
+        // ring takes the refresh button's place, and the size doesn't move.
         let sizeField = try #require(findViews("infoPanel.folderSize.size", in: live).first)
         let sizeFrame = sizeField.convert(sizeField.bounds, to: nil)
-        live.show(folderDisplay(.calculating(jobID: "k")))
+        let ready = FolderSizeEntry.ready(sizeBytes: 140_000, diskBytes: 143_000, fileCount: 2, folderCount: 1)
+        let subtitle = { fieldText(try #require(findViews("infoPanel.subtitle", in: live).first)) }
+        let labels = findViews("infoPanel.row.label", in: live)
+        #expect(try subtitle() == "Folder · 140 KB")
+        let again = folderDisplay(.calculating(jobID: "k"), measuredBefore: ready)
+        live.show(again)
         live.layoutSubtreeIfNeeded()
         #expect(fieldText(sizeField) == "140 KB (143 KB on disk)" && !sizeField.isHidden)
+        #expect(try subtitle() == "Folder · 140 KB")
+        #expect(findViews("infoPanel.row.value", in: live).map(fieldText).contains("2 files, 1 folder"))
+        #expect(zip(findViews("infoPanel.row.label", in: live), labels).allSatisfy { $0 === $1 })
+        if case .item(let item) = again.body {
+            let size = item.content.sections.flatMap(\.rows).first { $0.label == "Size" }
+            #expect(size?.copyText == InfoText.sizeWithDisk(140_000, 143_000))
+        }
+        // The model with no measurement kept (another folder, or none before): a dash, as before any.
+        let fresh = folderDisplay(.calculating(jobID: "k"))
+        if case .item(let item) = fresh.body {
+            #expect(item.content.subtitle == "Folder")
+            #expect(
+                item.content.sections.flatMap(\.rows).first { $0.label == "Contains" }?.value
+                    == .text(InfoPanelModel.pending))
+        }
         #expect(findViews("infoPanel.folderSize.refresh", in: live).count == 1)
         #expect(
             await waitUntil {

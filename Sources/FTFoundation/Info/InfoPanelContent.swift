@@ -61,12 +61,16 @@ extension InfoPanelModel {
     /// - Every value is one line, shortened to the room it has: what was a second line goes first.
     /// - Downloaded, for a file that says where it came from; More (folded at first).
     /// Until the details are read their values are dashes, in their places.
+    /// `measuredBefore`: the folder's last measurement while it is measured again (`folderSize` calculating), which the
+    /// subtitle, Contains and Size's Copy keep until the new one comes, so nothing moves or empties meanwhile.
     public static func itemContent(
         item: InfoItem, pending isPending: Bool, volume: InfoVolume?, isVolumeRoot: Bool, hasFolderSize: Bool,
-        folderSize: FolderSizeEntry?, opensWith: OpensWithState, dates: DateText = .shared, homePath: String = "",
-        startupDiskName: String = VolumePaths.defaultStartupDiskName, tags: InfoTagsState = .hidden,
-        details detailsState: InfoDetailsState = .pending, signing: InfoSigningState = .none
+        folderSize measuring: FolderSizeEntry?, measuredBefore: FolderSizeEntry? = nil, opensWith: OpensWithState,
+        dates: DateText = .shared, homePath: String = "", startupDiskName: String = VolumePaths.defaultStartupDiskName,
+        tags: InfoTagsState = .hidden, details detailsState: InfoDetailsState = .pending,
+        signing: InfoSigningState = .none
     ) -> ItemContent {
+        let folderSize = FolderSizeEntry.shown(measuring, measuredBefore: measuredBefore)
         let details = detailsState.details
         let isFile = item.kind == .file || item.kind == .symlinkFile
         let folderEligible = item.kind.isFolderSizeEligible

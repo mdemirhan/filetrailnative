@@ -12,8 +12,8 @@ final class InfoPanelSizeView: NSView {
     private let refresh: InfoIconButton
     private let stop: SizeStopRing
     private var isMeasured = false
-    /// The item's last size, kept while it is measured again.
-    private var measuredBefore = false
+    /// The item's last measurement while it is measured again, as the panel's model keeps it.
+    private var measuredBefore: FolderSizeEntry?
     /// Measured again: the stop ring shows once the measurement has run a moment.
     private let measuringShown = DelayedFlag()
     private var isMeasuringAgain = false
@@ -71,37 +71,33 @@ final class InfoPanelSizeView: NSView {
     /// What the size shown is of; nil before any, and once the panel shows something without a size.
     private var subject: Subject?
 
-    /// The size of `subject`. Of the item shown before, a size it had stays while it is measured again; a selection
-    /// may be measured again over other items of the same kinds, so its size isn't kept. Of anything else, the value
-    /// starts from the new one's own state, with nothing of the last one's.
-    func update(_ entry: FolderSizeEntry, of subject: Subject) {
+    /// The size of `subject`; `measuredBefore`, the item's last measurement while it is measured again, which the
+    /// panel's model keeps for the same item (a selection's isn't kept), stays shown with the stop ring after it once
+    /// the measurement has run a moment. Of another subject, the value starts from the new one's own state, with
+    /// nothing of the last one's.
+    func update(_ entry: FolderSizeEntry, measuredBefore: FolderSizeEntry? = nil, of subject: Subject) {
         let isNew = subject != self.subject
         self.subject = subject
-        var sameItem = false
-        if case .item = subject { sameItem = !isNew }
-        if !sameItem { measuredBefore = false }
-        guard entry != cell.entry || !sameItem else { return }
+        guard entry != cell.entry || measuredBefore != self.measuredBefore || isNew else { return }
+        self.measuredBefore = measuredBefore
         var measuringAgain = false
-        if case .calculating(_, let waiting) = entry, measuredBefore {
+        if case .calculating(_, let waiting) = entry, case .ready? = measuredBefore {
             measuringAgain = true
             stop.isWaiting = waiting
         }
         isMeasuringAgain = measuringAgain
         measuringShown.update(active: measuringAgain, delay: InfoMetrics.calculatingDelay)
-        if measuringAgain {
-            // The size it had stays, as does its line.
-            showMeasured(true)
-        } else if case .ready(let size, let disk, let files, let folders) = entry {
+        if case .ready(let size, let disk, let files, let folders)? = FolderSizeEntry.shown(
+            entry, measuredBefore: measuredBefore)
+        {
             sizeLine.stringValue =
                 InfoPanelModel.folderSizeLines(sizeBytes: size, diskBytes: disk, fileCount: files, folderCount: folders)
                 .top
             // The exact bytes, which the line has no room for.
             sizeLine.toolTip = InfoText.sizeWithDisk(size, disk)
-            measuredBefore = true
             showMeasured(true)
         } else {
             sizeLine.toolTip = nil
-            measuredBefore = false
             showMeasured(false)
         }
         needsLayout = true

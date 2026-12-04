@@ -138,9 +138,10 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   **A measurement keeps the line still** (the owner, 2026-12-03: the size flashed out and in on a refresh, as the line, set against the bar's right end, moved with each change of width).
   While the same folder or selection is measured, its size stays as it was, updated in place when the new one comes, and only the 14-point control after it changes: once the measurement has run 0.3 s (`InfoMetrics.calculatingDelay`), the refresh button becomes the stop ring, a thin ring turning around a small ✕ that stands still, as large and as faint as the arrow, in the accent under the pointer, dimmed while it waits for another folder.
   So a quick measurement shows only its new size, and nothing else changes.
-  Where there was no size (Calculate size, or other items), Calculate size stays as it was for that moment, then as plain text with the ring after it; there is no "Calculating…" or "Waiting…" in the status bar (search results' line still says it).
+  Where there was no size (Calculate size, or other items), Calculate size stays as it was for that moment, then as plain text with the ring after it; there is no "Calculating…" or "Waiting…" in the status bar, search results' line included.
+  A click on the control still standing there in that first moment joins the measurement under way, and starts nothing again.
   The ring is the Stop of every measurement, whoever started it, and ends it as any Stop does ("Stop means stop", below).
-  The Info panel's size row does the same for the item it shows, and its Calculate stays through that first moment too.
+  The Info panel's size row does the same for the item it shows, and its Calculate stays through that first moment too; the item's last measurement is kept by the panel's model, so its subtitle, Contains and Size's Copy stay as they were until the new one comes, and another item starts from its own state, with nothing of the last one's.
   A folder's stored size is read for them at once (`WindowFolderSizes.entryNow`, in memory), not with the batch the lists ask in on their next turn: a subfolder of a folder just measured showed Calculate size for some 20 ms before its size on each click (the owner, 2026-12-03).
   Replaced: "Calculating…" or "Waiting…" with the search field's filled ⓧ as Stop, the line emptied for 0.3 s and then holding the size without its button (2026-12-03, the same day).
   A size that failed offers Calculate size again, why in its tooltip.
