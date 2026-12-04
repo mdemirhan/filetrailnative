@@ -169,6 +169,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onSurveyEnd: ([String]) -> Void = { _ in }
     /// The file hidden under Survey went, and left Survey: the window shows Survey's active picture under it.
     var onFileUnderSurveyGone: () -> Void = {}
+    /// Survey's pictures are going for its active picture shown alone (Return): the file hidden under Survey gives way
+    /// to it, and isn't taken meanwhile for Quick Look's if it can't be drawn, which would end the Survey waiting.
+    var surveyGivesWay = false
     /// The captions Survey takes: those of the pane's Previews view.
     var surveyCaptions: () -> (captions: PreviewCaption, place: PreviewCaptionPlace) = { (.name, .under) }
     /// A file's size as the pane's list has it, for Survey's Details captions where a picture has no exposure.
@@ -390,8 +393,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         quickLook.onPageChange = { [weak self] in self?.refreshFooter() }
         pictures.stage.isHidden = true
         imageView.onChange = { [weak self] in self?.zoomChanged() }
-        // Compare's candidate and Survey's pictures, whose zoom the bars say in Compare and Survey.
-        pictures.onZoomChange = { [weak self] in self?.refreshChrome() }
+        // Compare's candidate and Survey's active picture, whose zoom the bars say in Compare and Survey.
+        pictures.onZoomChange = { [weak self] in self?.toldPictureZoomed() }
         pictures.onChange = { [weak self] in self?.picturesChanged() }
         pictures.onSurveyClick = { [weak self] index in self?.activateSurvey(index) }
         pictures.room = { [weak self] in self?.pictureRoom ?? (CGSize(width: 3840, height: 2160), false) }
@@ -1095,10 +1098,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// A picture's version came, or its tools changed: a picture neither ImageIO nor AppKit reads is Quick Look's to
-    /// show, and the bar follows. The file hidden under Survey is left as it is while Survey shows: Survey's cell for
-    /// it says it can't be shown, and it is Quick Look's once it shows alone.
+    /// show, and the bar follows. The file hidden under Survey is left as it is while Survey shows, and while it gives
+    /// way to Survey's active picture shown alone: Survey's cell for it says it can't be shown, and it is Quick Look's
+    /// once it shows alone.
     private func picturesChanged() {
-        if shownBody == .image, !pictures.isSurveying, pictures.main.cannotDraw { showBody(.quickLook) }
+        if shownBody == .image, !pictures.isSurveying, !surveyGivesWay, pictures.main.cannotDraw {
+            showBody(.quickLook)
+        }
         updateFullScreenBars()
         // Survey's captions and stars come with each picture's header.
         if pictures.isSurveying { lookSurvey() }
@@ -2119,8 +2125,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     // MARK: Header and footer
 
+    /// Compare's candidate or Survey's active picture zoomed, or moved: the bars follow once the zoom they say changed,
+    /// not at every step of a drag or a pinch.
+    private func toldPictureZoomed() {
+        if zoomPercent != zoomPercentShown { refreshChrome() }
+    }
+
     func refreshChrome() {
         guard isViewLoaded else { return }
+        let percent = zoomPercent
+        zoomPercentShown = percent
         // In Compare, the candidate: the file the arrows step, whose place among the folder's files the bar says; each
         // panel says which is the select.
         let name =
@@ -2154,7 +2168,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 filmstrip: mode == .inPlace
                     ? ViewerHeaderView.Tool(enabled: filmstripApplies, on: settings.pictureTools.filmstrip) : nil,
                 showsNextAfterTagKey: showsNextAfterTagKey, opensInEditor: opensInEditor,
-                rawFiles: settings.rawFiles, zoomPercent: zoomPercent,
+                rawFiles: settings.rawFiles, zoomPercent: percent,
                 canFollow: shownCanFollow, tags: tags.colors, tagNames: tags.names, rating: namedRating))
         refreshFooter()
         onStateChange()
@@ -2210,6 +2224,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             onStatusChange(status)
         }
     }
+
+    /// The zoom the bars were last told, in whole percent.
+    private var zoomPercentShown: Int?
 
     /// The zoom of a PDF, a picture or a document, for the bottom bar.
     private var zoomPercent: Int? {

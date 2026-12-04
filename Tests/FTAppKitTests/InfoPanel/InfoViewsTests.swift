@@ -342,6 +342,45 @@ struct InfoPanelViewTests {
         #expect(findViews("infoPanel.row.value", in: view).map(fieldText).contains("644 · rw-r--r--"))
     }
 
+    // A RAW turned by its sidecar, the file itself unchanged: the hero's picture is asked for again by the new turn
+    // the content says, and drawn turned.
+    @Test func theHerosPictureIsDrawnAgainByANewTurn() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let url = folder.url.appending(path: "turned.dng")
+        try TestPictures.writeDNG(width: 900, height: 600, raw: .green, embedded: .green, embeddedWidth: 450, to: url)
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        let item = InfoItem(
+            path: url.path, name: "turned.dng", fileExtension: "dng", kind: .file, kindLabel: "DNG image",
+            createdAt: attributes[.creationDate] as? Date, modifiedAt: attributes[.modificationDate] as? Date,
+            sizeBytes: (attributes[.size] as? NSNumber)?.int64Value, sizeStatus: .ready, permissionMode: 0o644)
+        func shown(turn: UInt8?) -> InfoPanelDisplay {
+            var content = InfoPanelModel.itemContent(
+                item: item, pending: false, volume: nil, isVolumeRoot: false, hasFolderSize: false, folderSize: nil,
+                opensWith: .available)
+            content.pictureTurn = turn
+            return InfoPanelDisplay(
+                body: .item(.init(item: item, content: content, folderSize: nil, openApp: nil)), wantsSpinner: false)
+        }
+        let view = panel(shown(turn: nil))
+        let hero = try #require(findViews("infoPanel.heroIcon", in: view).first as? InfoIconView)
+        #expect(await waitUntil(timeout: .seconds(60)) { hero.picture != nil })
+        let upright = try #require(hero.picture?.image.size)
+        #expect(upright.width > upright.height, "\(upright)")
+        try Data(
+            """
+            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description rdf:about="" xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="6"/>
+            </rdf:RDF></x:xmpmeta>
+            """.utf8
+        ).write(to: folder.url.appending(path: "turned.xmp"))
+        view.show(shown(turn: 6))
+        #expect(
+            await waitUntil(timeout: .seconds(60)) {
+                hero.picture.map { $0.image.size.height > $0.image.size.width } == true
+            }, "\(String(describing: hero.picture?.image.size))")
+    }
+
     // Owner is who and what it may do on one line, shortened to the panel's width: in words where they fit, in
     // letters with the name cut short in a narrow panel. Its whole text is its tooltip.
     @Test func ownerIsOneLineThatShortensToThePanel() throws {

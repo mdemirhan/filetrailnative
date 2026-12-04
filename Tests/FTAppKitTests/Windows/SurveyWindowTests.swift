@@ -130,12 +130,24 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.survey?.paths == Array(pictures[1...2]) })
             #expect(content.paneFilters.isFiltering && content.position(of: pictures[0]) == nil)
             #expect(viewer.isSurveying && viewer.pictures.surveyGone == [pictures[0]])
+            // It was the file under Survey: Survey's active picture is from now on, as for a file gone.
+            #expect(viewer.path == viewer.surveyActivePath && viewer.path == pictures[1])
             try arrow(right: true, .shift, in: tab)
             #expect(viewer.pictures.survey?.paths == Array(pictures[1...3]))
 
             content.setPaneFilters(PaneFilters())
             #expect(await waitUntil { viewer.pictures.survey?.paths == pictures })
             #expect(viewer.pictures.surveyGone.isEmpty)
+
+            // The filters back, the picture still without its tag leaves again; Esc with them on leaves them on, the
+            // list selecting the pictures Survey still showed.
+            content.setPaneFilters(PaneFilters(isShown: true, chosen: [.tags: [FilterValue.tag("Green").id]]))
+            #expect(await waitUntil { viewer.pictures.survey?.paths == Array(pictures[1...3]) })
+            try press("\u{1b}", 53, in: tab)
+            #expect(await waitUntil { tab.activePane.viewer == nil })
+            #expect(await waitUntil { content.selection.paths == Array(pictures[1...3]) }, "\(content.selection.paths)")
+            #expect(content.paneFilters.isShown && content.paneFilters.isFiltering)
+            #expect(content.position(of: pictures[0]) == nil)
             await harness.close()
         }
 
@@ -220,9 +232,41 @@ extension ExplorerWindowlessTests {
             #expect(!overlay.blankText.isHidden && overlay.blankText.stringValue == "Can\u{2019}t Show This File")
             #expect(!overlay.picture.isEmpty && !overlay.takeOut.isHidden)
             #expect(overlay.look.name == "0.jpg")
-            // Alone (Return), it is Quick Look's, as any file the viewer can't draw.
+            // Alone (Return), it is Quick Look's, as any file the viewer can't draw, which ends Survey: Return can't
+            // bring it back.
             try press("\r", 36, in: tab)
             #expect(await waitUntil { viewer.shownKind == .other })
+            #expect(viewer.pictures.survey == nil && viewer.path == broken)
+        }
+
+        // Return on a picture of Survey while the file hidden under it can't be drawn: the picture shows alone and
+        // Survey waits behind it, Return bringing it back; the file under Survey, giving way, is never Quick Look's
+        // meanwhile, which would end the Survey waiting.
+        @Test func returnFromSurveyOverAFileThatCantBeDrawnComesBack() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try Data("not a picture".utf8).write(to: harness.folder.appending("0.jpg"))
+            let (tab, pictures) = try await pictures(harness, count: 2)
+            let broken = real(harness, "0.jpg")
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: broken) != nil })
+            tab.activePane.content.select(paths: [broken] + pictures)
+            tab.perform(.survey)
+            let viewer = try #require(tab.activePane.viewer)
+            let shown = viewer.pictures.surveyShown
+            #expect(await waitUntil { shown.count == 3 && shown[0].panel.survey.look.cannotShow })
+            #expect(await waitUntil { shown[1].drawn != nil && shown[2].drawn != nil })
+            #expect(viewer.pictures.main.cannotDraw)
+            try arrow(right: true, in: tab)
+            #expect(viewer.surveyActivePath == pictures[0])
+
+            try press("\r", 36, in: tab)
+            #expect(!viewer.isSurveying && viewer.pictures.survey?.paths == [broken] + pictures)
+            #expect(viewer.path == pictures[0])
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            #expect(viewer.shownKind == .picture && viewer.pictures.survey != nil)
+            try press("\r", 36, in: tab)
+            #expect(viewer.isSurveying && viewer.pictures.survey?.paths == [broken] + pictures)
+            #expect(viewer.surveyActivePath == pictures[0])
         }
 
         // MARK: VoiceOver and the ✕
@@ -362,6 +406,27 @@ extension ExplorerWindowlessTests {
             #expect(viewer.path == pictures[1] && viewer.comparePath == pictures[2])
         }
 
+        // Compare begun on Survey's picture shown alone (Return, then C) ends as Survey shows again, by Return or by ⇧→
+        // growing the Survey waiting: the two are never on together.
+        @Test func surveyShownAgainFromCompareEndsCompare() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await pictures(harness, count: 4)
+            let viewer = try await survey(Array(pictures[0...2]), in: tab)
+            for grows in [false, true] {
+                try press("\r", 36, in: tab)
+                #expect(!viewer.isSurveying && viewer.path == pictures[0])
+                #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+                try press("c", 8, in: tab)
+                #expect(await waitUntil { viewer.isComparing && viewer.pictures.candidate.drawn != nil })
+                #expect(viewer.pictures.survey != nil)
+                if grows { try arrow(right: true, .shift, in: tab) } else { try press("\r", 36, in: tab) }
+                #expect(viewer.isSurveying && !viewer.isComparing && viewer.comparePath == nil)
+                #expect(viewer.pictures.candidate.path == nil)
+            }
+            #expect(viewer.pictures.survey?.paths == pictures)
+        }
+
         // MARK: Turn and zoom
 
         // R turns Survey's pictures from the turn of one drawn: a picture put in first and still being read, upright
@@ -390,17 +455,31 @@ extension ExplorerWindowlessTests {
         // MARK: Zoom
 
         // A pinch on one picture of Compare or Survey zooms them all as it goes, the others following its scale, and
-        // the bars say the zoom of the picture they tell of: Survey's active one, Compare's candidate.
+        // the bars say the zoom of the picture they tell of: Survey's active one, Compare's candidate, here of another
+        // size than the select, so fitted the two have other zooms. A drag of Survey's pictures, the zoom the same,
+        // leaves the bars as they are.
         @Test func aPinchZoomsThePicturesTogetherAndTheBarsSayIt() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, pictures) = try await pictures(harness, count: 3, width: 3000, height: 2000)
+            try TestPictures.writeJPEG(width: 1800, height: 2400, color: .green, to: harness.folder.appending("2.jpg"))
             let viewer = try await survey(pictures, in: tab)
             let shown = viewer.pictures.surveyShown
             // The others follow as the pinch goes, not only once it ends.
             #expect(pinch(shown[0].imageView, to: 2) { shown.allSatisfy { abs($0.imageView.scale - 2) < 0.001 } })
             #expect(shown.allSatisfy { abs($0.imageView.scale - 2) < 0.001 && $0.imageView.fit == .none })
             #expect(viewer.lastStatus?.contains("200%") == true, "\(viewer.lastStatus ?? "")")
+            var told = 0
+            let stateChange = viewer.onStateChange
+            viewer.onStateChange = {
+                told += 1
+                stateChange()
+            }
+            shown[2].imageView.move(middle: CGPoint(x: 0.3, y: 0.4))
+            shown[2].imageView.move(middle: CGPoint(x: 0.6, y: 0.7))
+            #expect(abs(shown[0].imageView.place.middle.x - shown[2].imageView.place.middle.x) < 0.01)
+            #expect(told == 0)
+            viewer.onStateChange = stateChange
 
             try press("\u{1b}", 53, in: tab)
             #expect(await waitUntil { tab.activePane.viewer == nil })
@@ -445,6 +524,9 @@ extension ExplorerWindowlessTests {
             try await Task.sleep(for: .seconds(ViewerImageView.settleDelay * 3))
             canvas.mouseUp(with: try mouse(.leftMouseUp, point, in: window))
             #expect(shown.allSatisfy { $0.imageView.fit != .none })
+            // The bars say the active picture's zoom, fitted again by the one held.
+            let fitted = "\(Int((shown[0].imageView.scale * 100).rounded()))%"
+            #expect(viewer.lastStatus?.contains(fitted) == true, "\(viewer.lastStatus ?? "") \(fitted)")
             try await Task.sleep(for: .seconds(ViewerImageView.settleDelay * 3))
             #expect(tab.activePane.viewerLastPlace == nil, "\(String(describing: tab.activePane.viewerLastPlace))")
 

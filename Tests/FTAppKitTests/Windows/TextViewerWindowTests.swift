@@ -980,6 +980,28 @@ extension ExplorerWindowlessTests {
             #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
             #expect(text.selectedRange() == mine && window.firstResponder === text)
             #expect(selectionColor() == text.selectionColor)
+
+            // The match left by Esc, then the same text selected by hand: ⌘F and Esc leave it in the color of a
+            // selection, the bar having found nothing since.
+            try await findMatch()
+            #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
+            #expect(selectionColor() == text.foundMatchColor)
+            text.moveRight(nil)
+            text.setSelectedRange(needle)
+            viewer.showFind()
+            #expect(text.selectedRange() == needle)
+            #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
+            #expect(text.selectedRange() == needle && selectionColor() == text.selectionColor)
+
+            // A match found, the keyboard taken back to the text, and the same text selected there by hand: the same.
+            try await findMatch()
+            window.makeFirstResponder(text)
+            text.moveRight(nil)
+            text.setSelectedRange(needle)
+            viewer.showFind()
+            #expect(text.selectedRange() == needle)
+            #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
+            #expect(text.selectedRange() == needle && selectionColor() == text.selectionColor)
         }
 
         @Test func escClosesAFileInPlaceThatIsNotTextAndTabGoesOnBesideTheList() async throws {

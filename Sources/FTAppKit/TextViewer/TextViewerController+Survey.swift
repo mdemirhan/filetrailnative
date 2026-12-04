@@ -35,7 +35,6 @@ extension TextViewerController {
 
     /// Survey begins as `state` has it: two or more pictures, or Compare's two grown into Survey.
     private func beginSurvey(_ state: SurveyState) {
-        if pictures.isComparing { pictures.endCompare() }
         pictures.survey = state
         pictures.surveyGone = []
         showSurvey()
@@ -78,6 +77,9 @@ extension TextViewerController {
             surveyShowsAlone(last, selects: survey.grewInViewer)
             refreshChrome()
         default:
+            // Compare ends first: Survey grown from Compare's two, or shown again over Compare begun on its picture
+            // shown alone (Return, then C).
+            if pictures.isComparing { pictures.endCompare() }
             pictures.showSurvey(survey.paths, slides: slides)
             lookSurvey()
             updateFilmstripShown()
@@ -265,9 +267,12 @@ extension TextViewerController {
             takeOutOfSurvey()
             return true
         case 36, 76:
-            // The active picture alone; Survey waits for Return.
+            // The active picture alone; Survey waits for Return. The file under Survey gives way to it in one go, so
+            // one that can't be drawn isn't shown alone first.
             guard let active = survey.activePath else { return true }
+            surveyGivesWay = true
             leaveSurveyPictures(forget: false)
+            surveyGivesWay = false
             surveyShowsAlone(active)
             refreshChrome()
             return true

@@ -61,8 +61,8 @@ final class ViewerPictures {
     var lastPlace: () -> CGPoint? = { nil }
     /// The select, or Survey's active picture, came to rest zoomed in at this middle, for the pane to keep.
     var onPlaceRested: (CGPoint) -> Void = { _ in }
-    /// The zoom of a picture other than the select changed (Compare's candidate, one of Survey's): the bars say the
-    /// zoom of the picture they tell of.
+    /// The zoom of the picture the bars tell of, other than the select, changed (Compare's candidate, Survey's active
+    /// picture), or it moved: the bars say its zoom.
     var onZoomChange: () -> Void = {}
     /// The beep of ⇧Z finding no face, or no picture drawn yet to look in; a test listens for it.
     var faceBeep: () -> Void = { NSSound.beep() }
@@ -79,6 +79,13 @@ final class ViewerPictures {
             let leads = self.isSurveying ? slot === self.surveyActiveSlot : slot === self.main
             if leads { self.onPlaceRested(middle) }
         }
+    }
+
+    /// The zoom of `slot`'s picture changed, or it moved: the bars hear of it for the picture they tell of only, not
+    /// for each of Survey's pictures following it at every step of a drag.
+    private func zoomChanged(of slot: PictureSlot?) {
+        guard let slot, isSurveying ? slot === surveyActiveSlot : isComparing && slot === candidate else { return }
+        onZoomChange()
     }
 
     /// Whether the mouse is held on any picture shown, which shows it zoomed while held.
@@ -98,7 +105,7 @@ final class ViewerPictures {
             self.link(from: self.main, to: self.candidate)
         }
         candidate.onViewChange = { [weak self] in self?.link(from: self?.candidate, to: self?.main) }
-        candidate.imageView.onChange = { [weak self] in self?.onZoomChange() }
+        candidate.imageView.onChange = { [weak self] in self?.zoomChanged(of: self?.candidate) }
         // The candidate opens at the select's zoom, place and turn, which the link gives it all at once: turned on its
         // own first, the candidate's move would be followed by the select, to the place the candidate opened at.
         candidate.onFirstDrawn = { [weak self] in
@@ -686,7 +693,7 @@ final class ViewerPictures {
         slot.tools = surveyTools
         slot.imageView.clickZooms = false
         slot.imageView.keepsMiddleWhenResized = true
-        slot.imageView.onChange = { [weak self] in self?.onZoomChange() }
+        slot.imageView.onChange = { [weak self, weak slot] in self?.zoomChanged(of: slot) }
         keepsZoom(slot)
         slot.room = room
         slot.onChange = { [weak self] in
@@ -802,14 +809,15 @@ final class ViewerPictures {
     /// The sidecars of the pictures `changed` changed on disk: Survey's pictures among them are read again, for their
     /// stars, keeping their zoom.
     func sidecarsChanged(_ changed: Set<DiskPath>) {
+        // What is kept of each was made with what its sidecars said then, those made ready ahead and those viewed
+        // before alike: made again once stepped to. The file's own date, which a step checks, didn't change.
+        for path in changed { loader.forget(path.string) }
         // Compare's candidate, whose caption has its stars, as Survey's pictures; the select is the file shown.
         if isComparing, let path = candidate.path, changed.contains(DiskPath(path)) { candidate.readAgain() }
         for slot in surveyShown {
             guard let path = slot.path, changed.contains(DiskPath(path)) else { continue }
             slot.readAgain()
         }
-        // Those made ready ahead were made with what their sidecars said then: made again once stepped to.
-        for path in ahead where changed.contains(DiskPath(path)) { loader.forget(path) }
     }
 
     /// The place of `slot` among the pictures Survey shows.

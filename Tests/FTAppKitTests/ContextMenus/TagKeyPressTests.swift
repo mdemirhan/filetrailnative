@@ -347,7 +347,7 @@ extension ExplorerWindowlessTests {
         // The viewer's own key of a tag key, a letter on its own, tags the file the viewer shows while it has the
         // keyboard, as the slot's key does: one Undo, and the next file shown when the viewer's setting says so. In the
         // list the letter is no command's: it types the filter, and nothing is tagged. Remove All Tags in Viewer takes
-        // every tag off the file shown. Text being edited keeps the letter.
+        // every tag off the file shown. Text being edited keeps the letter, and not a function key, which types nothing.
         @Test func theViewersOwnKeyTagsTheFileShownAndTheListFiltersByIt() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
@@ -355,8 +355,8 @@ extension ExplorerWindowlessTests {
             defer { for path in paths { try? FinderTags.write([], to: path) } }
             setKeys(tab, selectNext: true)
             tab.updatePreferences {
-                $0.shortcutOverrides["viewerTagKey1"] = ["G"]
-                $0.shortcutOverrides["viewerRemoveAllTags"] = ["X"]
+                $0.shortcutOverrides["viewerTagKey1"] = ["G", "F7"]
+                $0.shortcutOverrides["viewerRemoveAllTags"] = ["X", "F8"]
             }
             let g = SettingsTestKit.letter("g", window: tab.window)
             let x = SettingsTestKit.letter("x", window: tab.window)
@@ -410,6 +410,20 @@ extension ExplorerWindowlessTests {
             #expect(!tab.viewerPagesKey(g))
             await written(tab)
             #expect(read(paths[1]).isEmpty)
+            // A function key types nothing there: it tags, and Remove All Tags' takes them off.
+            func functionKey(_ number: Int, _ code: UInt16) -> NSEvent {
+                SettingsTestKit.key(
+                    String(UnicodeScalar(UInt16(NSF1FunctionKey + number - 1))!), code: code, modifiers: [.function],
+                    window: tab.window)
+            }
+            let text = viewer.textView.string
+            #expect(tab.viewerPagesKey(functionKey(7, 98)))
+            await written(tab)
+            #expect(read(paths[1]) == [FinderTag(name: "Green", color: .green)])
+            #expect(tab.viewerPagesKey(functionKey(8, 100)))
+            await written(tab)
+            #expect(read(paths[1]).isEmpty)
+            #expect(viewer.textView.string == text && viewer.path == paths[1])
             viewer.setEditing(false)
             await harness.close()
         }

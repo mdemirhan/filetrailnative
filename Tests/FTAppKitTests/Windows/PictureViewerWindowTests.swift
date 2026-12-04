@@ -282,8 +282,8 @@ extension ExplorerWindowlessTests {
         }
 
         // A picture smaller than the pane opens at 100%, the zoom Z would go to: Z enlarges it to fit the pane instead,
-        // and Z again shows 100%, so Z always changes what shows; the next picture opens fitted, as the one before
-        // was left, not at a 100% kept from a Z that did nothing.
+        // and Z again shows it as it opened, at 100%, so Z always changes what shows; the next picture opens fitted, as
+        // pictures open, not at a 100% kept from a Z that only took the small one back to its own size.
         @Test func zOnAPictureSmallerThanThePaneEnlargesItToFit() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -300,8 +300,16 @@ extension ExplorerWindowlessTests {
             try press("z", 6, in: tab)
             #expect(picture.fits && picture.scale > 1)
             try press("z", 6, in: tab)
-            #expect(picture.isActualSize && picture.fit == .none)
-            try press("z", 6, in: tab)
+            #expect(picture.isActualSize && picture.fit == .opening)
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "b.jpg") && picture.image != nil })
+            #expect(picture.fit == .opening && picture.scale < 1)
+
+            // Z, Z, Z: fitted, enlarged, is how the next opens.
+            try arrow(right: false, in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "a.jpg") && picture.image != nil })
+            #expect(picture.isActualSize && picture.fit == .opening)
+            for _ in 0..<3 { try press("z", 6, in: tab) }
             #expect(picture.fits && picture.scale > 1)
             try arrow(right: true, in: tab)
             #expect(await waitUntil { viewer.path == real(harness, "b.jpg") && picture.image != nil })
@@ -938,6 +946,60 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == a && viewer.file?.path == a })
             #expect(
                 await waitUntil { self.isGreen(self.shownColor(slot)) }, "\(String(describing: shownColor(slot)))")
+        }
+
+        // A sidecar changed on disk for a picture viewed before, kept in memory though no longer beside the one shown,
+        // or for one made ready ahead: stepped to, each shows what its sidecar says now, its stars, not what was made
+        // of it before.
+        @Test func aSidecarChangedReachesAPictureViewedBeforeAndOneMadeAhead() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let names = ["a", "b", "c", "d", "e"]
+            let tab = try await tab(harness, last: "e.jpg") {
+                for name in names {
+                    try TestPictures.writeJPEG(
+                        width: 300, height: 200, color: .blue, to: harness.folder.appending("\(name).jpg"))
+                }
+            }
+            let paths = names.map { real(harness, "\($0).jpg") }
+            let viewer = try open(paths[0], in: tab)
+            let slot = viewer.pictures.main
+            func shows(_ index: Int) async -> Bool {
+                await waitUntil {
+                    viewer.path == paths[index] && viewer.file?.path == paths[index] && slot.drawn != nil
+                }
+            }
+            #expect(await shows(0))
+            #expect(slot.header?.rating == nil)
+            try arrow(right: true, in: tab)
+            #expect(await shows(1))
+            try arrow(right: true, in: tab)
+            #expect(await shows(2))
+            // The first is kept, two steps behind, and the last made ready ahead.
+            #expect(await waitUntil { PictureLoader.shared.versions(of: paths[4])?.headerTried == true })
+            #expect(PictureLoader.shared.versions(of: paths[0]) != nil)
+            #expect(!viewer.pictures.ahead.contains(paths[0]) && viewer.pictures.ahead.contains(paths[4]))
+            func sidecar(_ name: String, rating: Int) throws {
+                try Data(
+                    """
+                    <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                    <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="\(rating)"/>
+                    </rdf:RDF></x:xmpmeta>
+                    """.utf8
+                ).write(to: harness.folder.appending("\(name).xmp"))
+            }
+            try sidecar("a", rating: 4)
+            try sidecar("e", rating: 2)
+            viewer.sidecarsChanged([paths[0], paths[4]])
+
+            for _ in 0..<2 { try arrow(right: false, in: tab) }
+            #expect(await shows(0))
+            #expect(
+                await waitUntil { slot.header?.rating == .stars(4) }, "\(String(describing: slot.header?.rating))")
+            for _ in 0..<4 { try arrow(right: true, in: tab) }
+            #expect(await shows(4))
+            #expect(
+                await waitUntil { slot.header?.rating == .stars(2) }, "\(String(describing: slot.header?.rating))")
         }
 
         // A picture made at its own size has no part made at its own pixels, however far it is zoomed: it would be

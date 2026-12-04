@@ -259,12 +259,19 @@ final class ViewerImageView: NSScrollView {
     /// Z, and a click: fitted, the zoom last chosen (`zoomTarget`), at the point clicked (in the picture's points) or,
     /// with none, at the place last zoomed to; zoomed, the picture fits the pane again. A picture smaller than the
     /// pane, which opens at 100%, the zoom it would go to, is enlarged to fit it instead, as Z did before the zoom
-    /// last chosen: Z always changes what shows.
+    /// last chosen: Z always changes what shows. Z again takes it back as it opens, not to a zoom chosen, so the next
+    /// picture opens as pictures open rather than at 100%.
     func zoomToggle(at point: NSPoint? = nil) {
         guard image != nil else { return }
         let target = zoomTarget
         if fit == .none || abs(scale - target) < 0.001 {
             fitToPane()
+            return
+        }
+        if abs(target - min(1, fitScale)) < 0.001 {
+            fit = .opening
+            refit()
+            onChange()
             return
         }
         zoom(to: target, at: point)
@@ -481,10 +488,12 @@ final class ViewerImageView: NSScrollView {
         center(on: middle)
     }
 
-    /// Fits the picture as `other` is fitted, or not.
+    /// Fits the picture as `other` is fitted, or not; the bars hear of a scale changed, as for a fit by hand.
     func fit(like other: ViewerImageView) {
+        let before = (fit, magnification)
         fit = other.fit
         refit()
+        if fit != before.0 || abs(magnification - before.1) > 0.0001 { onChange() }
     }
 
     // MARK: Moving

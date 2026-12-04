@@ -1014,7 +1014,8 @@ extension MainWindowController {
         // Several items stepped through come back selected as they were, the last file shown leading.
         if let set = viewer.selectionSet {
             pane.content.restoreSelection(set.selection, lead: path)
-        } else if pane.content.listedEntry(at: path) != nil {
+        } else if pane.content.position(of: path) != nil {
+            // Only what the list shows: one its filters hide, selected, would take them off.
             pane.content.select(paths: [path])
         }
     }
@@ -1072,7 +1073,7 @@ extension MainWindowController {
     /// A tag key pressed while a viewer has the keyboard, or the viewer's own key of a tag key or of Remove All Tags
     /// (Settings → Shortcuts → Viewer), which may be a letter on its own: the file it shows is tagged (`pressTagKey`),
     /// or has its tags taken off, before the view with the keyboard takes the key. Text being edited keeps ⌥ and a
-    /// letter, and a letter on its own, which type a character there.
+    /// letter, and a letter on its own, which type a character there; a function key types nothing, and tags.
     private func viewerTagKey(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown, let viewer = panes.first(where: { $0.viewer?.hasKeyboard == true })?.viewer,
             let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
@@ -1083,7 +1084,7 @@ extension MainWindowController {
         let removesAll = command == .removeAllTags || command == .viewerRemoveAllTags
         guard slotCommand != nil || removesAll else { return false }
         if let text = viewer.view.window?.firstResponder as? NSTextView, text.isEditable,
-            event.modifierFlags.intersection([.command, .control]).isEmpty
+            event.modifierFlags.intersection([.command, .control]).isEmpty, !Shortcuts.isFunctionKeyShortcut(pressed)
         {
             return false
         }
@@ -1281,6 +1282,9 @@ extension MainWindowController {
         // Survey shows what the list shows: a picture whose file went, or that the filters came to hide, leaves it,
         // and one back, or shown again, comes back (Undo of a Move to Trash, a filter taken off).
         viewer.surveyFilesChanged { [weak pane] path in pane?.content.position(of: path) != nil }
+        // The file under Survey hidden by the filters gives way to Survey's active picture, as one gone does: Esc
+        // would select it, which takes the filters off.
+        if viewer.isSurveying, pane.content.position(of: viewer.path) == nil { showUnderSurvey(in: viewer, of: pane) }
     }
 
     /// A pane finished its first read: the file a following viewer showed is selected again in the list beside it,

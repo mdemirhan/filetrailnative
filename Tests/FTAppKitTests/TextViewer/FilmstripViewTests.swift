@@ -51,6 +51,39 @@ import Testing
         #expect(strip.previewPaths.isDisjoint(with: last))
     }
 
+    // A RAW's sidecar turning it, changed on disk while the file itself didn't: told of it, the strip asks for its
+    // preview again, drawn turned; until then the one it had stays, as the file's own date says nothing changed.
+    @Test func aRawTurnedByItsSidecarIsDrawnAgainTurned() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let url = folder.url.appending(path: "turned.dng")
+        try TestPictures.writeDNG(
+            width: 900, height: 600, raw: .green, embedded: .green, embeddedWidth: 450, to: url)
+        let path = url.path
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.height))
+        strip.layoutSubtreeIfNeeded()
+        strip.show([FilmstripItem(path: path, icon: IconEntry(path: path), tagColors: [])], current: 0)
+        #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.contains(path) })
+        let upright = strip.drawnPicture(at: 0).size
+        #expect(upright.width > upright.height, "\(upright)")
+        try Data(
+            """
+            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description rdf:about="" xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="6"/>
+            </rdf:RDF></x:xmpmeta>
+            """.utf8
+        ).write(to: folder.url.appending(path: "turned.xmp"))
+        strip.ring(0)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(strip.drawnPicture(at: 0).size == upright)
+        strip.picturesChanged([DiskPath(path)])
+        #expect(
+            await waitUntil(timeout: .seconds(60)) {
+                let size = strip.drawnPicture(at: 0).size
+                return size.height > size.width
+            }, "\(strip.drawnPicture(at: 0).size)")
+    }
+
     // A file with no preview of its own, as an app is, shows the icon the Icons view draws for it, from the window's
     // store: the app's own, not the icon every app shares.
     @Test func anAppShowsItsOwnIcon() async throws {

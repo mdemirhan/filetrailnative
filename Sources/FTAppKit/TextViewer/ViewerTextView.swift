@@ -262,7 +262,8 @@ final class ViewerTextView: NSTextView {
     }
     /// The match the find bar left selected, while it still is.
     private var foundMatch: NSRange?
-    /// The selection the find bar moved to last: a match it found.
+    /// The selection the find bar moved to last, a match it found, until the selection is moved another way, the
+    /// match is shown (`showFoundMatch`) or the text is another.
     private var selectedByFindBar: NSRange?
 
     /// The selection, if it is a match the find bar found, drawn in the theme's color of a match until it moves, so
@@ -270,7 +271,19 @@ final class ViewerTextView: NSTextView {
     func showFoundMatch() {
         let selection = selectedRange()
         foundMatch = selection.length > 0 && selection == selectedByFindBar ? selection : nil
+        selectedByFindBar = nil
         showSelectionColor()
+    }
+
+    /// Another text: no match of the bar's is in it yet.
+    override var string: String {
+        didSet {
+            selectedByFindBar = nil
+            if foundMatch != nil {
+                foundMatch = nil
+                showSelectionColor()
+            }
+        }
     }
 
     /// Whether what moves the selection now is the find bar: it shows over this text, and the keyboard is in it or
@@ -309,8 +322,9 @@ final class ViewerTextView: NSTextView {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: flag)
         if !movingByPage { pageColumn = nil }
         // Moved while the find bar shows and the keyboard isn't in the text: the bar went to a match (the text, clicked
-        // or typed in, has the keyboard; the bar opening again sets the selection there was, unmoved).
-        if selectedRange() != before, findBarMovesSelection { selectedByFindBar = selectedRange() }
+        // or typed in, has the keyboard; the bar opening again sets the selection there was, unmoved). Moved another
+        // way, the selection is no longer the bar's, even where it comes back to the same text.
+        if selectedRange() != before { selectedByFindBar = findBarMovesSelection ? selectedRange() : nil }
         if let foundMatch, selectedRange() != foundMatch {
             self.foundMatch = nil
             showSelectionColor()
