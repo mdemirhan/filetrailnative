@@ -104,7 +104,7 @@ final class SearchSession {
     /// are paired by; as Macs' disks are, not, until the search says.
     private(set) var resultsCaseSensitive = false
     /// The paths of `resultCompanions`, kept with them, so a poll's are checked against them without making a set.
-    private var companionPaths = Set<String>()
+    private var companionPaths = Set<DiskPath>()
     /// The folders whose results' sidecars are paired: those the walk listed to their end, less what writes put there
     /// since (`ResultsSidecarFolders`).
     private(set) var sidecarFolders = ResultsSidecarFolders()
@@ -418,7 +418,7 @@ final class SearchSession {
             resultCompanions, rootPath: rootPath, removed: write.removed, renamed: write.renamed)
         {
             resultCompanions = patched
-            companionPaths = Set(patched.map(\.path))
+            companionPaths = Set(patched.lazy.map { DiskPath($0.path) })
             change.insert(.results)
         }
         if let patched = SearchResults.afterWrite(
@@ -460,7 +460,7 @@ final class SearchSession {
     var resultPaths: Set<ExactPath> { Set(results.map { ExactPath($0.path) }) }
     /// The results' paths and their companions': a write that acted only on a companion (the RAW of a JPEG found,
     /// trashed from the other pane) changes what the results fold.
-    var resultAndCompanionPaths: Set<ExactPath> { resultPaths.union(companionPaths.lazy.map(ExactPath.init)) }
+    var resultAndCompanionPaths: Set<ExactPath> { resultPaths.union(companionPaths) }
 
     /// Lists `folder` again, off the main thread, for what lies beside its results now: once it is listed, what lay
     /// beside them there is replaced and its sidecars are paired again, unless another write put names there meanwhile
@@ -484,7 +484,7 @@ final class SearchSession {
                 self.sidecarFolders.folders[folder]?.writes == writes
             else { return }
             self.resultCompanions = self.resultCompanions.filter { DiskPath($0.parentPath) != folder } + companions
-            self.companionPaths = Set(self.resultCompanions.map(\.path))
+            self.companionPaths = Set(self.resultCompanions.lazy.map { DiskPath($0.path) })
             self.sidecarFolders.relisted(folder, afterWrites: writes)
             self.emit(.results)
         }
@@ -890,7 +890,7 @@ final class SearchSession {
             resultsCaseSensitive = sensitive
             change.insert(.results)
         }
-        let newCompanions = update.companions.filter { companionPaths.insert($0.path).inserted }
+        let newCompanions = update.companions.filter { companionPaths.insert(DiskPath($0.path)).inserted }
         if !newCompanions.isEmpty {
             resultCompanions += newCompanions
             change.insert(.results)

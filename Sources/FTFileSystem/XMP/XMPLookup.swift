@@ -134,7 +134,7 @@ public enum XMPLookup {
     }
 
     /// The sidecars read, by path: a thousand at most, the oldest let go first.
-    private static let kept = OSAllocatedUnfairLock(initialState: (byPath: [String: Kept](), order: [String]()))
+    private static let kept = OSAllocatedUnfairLock(initialState: (byPath: [DiskPath: Kept](), order: [DiskPath]()))
     static let keptLimit = 1000
 
     /// What the sidecar at `path` says, read again only when its time or size changed. One in iCloud only says nothing
@@ -143,15 +143,17 @@ public enum XMPLookup {
         var info = stat()
         guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         let (seconds, nanoseconds, size) = (info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec, Int64(info.st_size))
-        if let known = kept.withLock({ $0.byPath[path] }), known.modifiedSeconds == seconds,
+        // By the path's bytes: two spellings of one name are two sidecars on a disk that keeps both.
+        let key = DiskPath(path)
+        if let known = kept.withLock({ $0.byPath[key] }), known.modifiedSeconds == seconds,
             known.modifiedNanoseconds == nanoseconds, known.size == size
         {
             return known.fields
         }
         let fields = XMPReader.sidecar(at: path)
         kept.withLock { state in
-            if state.byPath[path] == nil { state.order.append(path) }
-            state.byPath[path] = Kept(
+            if state.byPath[key] == nil { state.order.append(key) }
+            state.byPath[key] = Kept(
                 modifiedSeconds: seconds, modifiedNanoseconds: nanoseconds, size: size, fields: fields)
             while state.order.count > keptLimit {
                 state.byPath[state.order.removeFirst()] = nil

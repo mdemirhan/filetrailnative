@@ -259,11 +259,12 @@ struct ResultsPairing {
     /// Whether they were paired telling case apart: paired the other way, every folder is paired again.
     var caseSensitive = false
 
-    /// What a folder's pairing is of: its results and its companions, in any order.
+    /// What a folder's pairing is of: its results and its companions, in any order, each path by its bytes, so two
+    /// spellings of one name are two.
     static func stamp(_ shown: [DirectoryEntry], _ beside: [DirectoryEntry]) -> Int {
         var sum = shown.count &* 31 &+ beside.count
-        for entry in shown { sum = sum &+ entry.path.hashValue }
-        for entry in beside { sum = sum &+ (entry.path.hashValue &* 3) }
+        for entry in shown { sum = sum &+ DiskPath(entry.path).hashValue }
+        for entry in beside { sum = sum &+ (DiskPath(entry.path).hashValue &* 3) }
         return sum
     }
 
