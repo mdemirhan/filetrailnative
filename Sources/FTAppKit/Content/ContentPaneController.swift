@@ -2756,10 +2756,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         onDetailsChanged?()
     }
 
-    /// The folder on screen, when its size is the status bar's with nothing selected: not a Trash that also lists what
-    /// is on other disks, which a folder's size says nothing of.
+    /// The folder on screen, when its size is the status bar's with nothing selected: not one that couldn't be read,
+    /// of which nothing is known, and not a Trash that also lists what is on other disks, which a folder's size says
+    /// nothing of.
     private var statusFolderPath: String? {
         guard !folderPath.isEmpty else { return nil }
+        if case .failed = settled { return nil }
         let folder = DiskPath(folderPath)
         let listsOtherFolders =
             Paths.isTrashFolder(folderPath, homePath: loaders.homePath)
@@ -2800,10 +2802,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// What the status bar's size place asks of the folders it sums: the folder on screen with nothing selected, else
     /// the selected folders. Calculate size measures those not measured; the refresh button measures them all again.
+    /// A disk's top folder, or a selection with a disk in it, is never measured from here (a walk of the whole disk),
+    /// as the bar offers no Calculate size or refresh for it; a measurement of it under way can be stopped.
     func askStatusSize(_ ask: WindowFolderSizes.Ask) {
         let paths =
             selection.isEmpty
             ? statusFolderPath.map { [$0] } ?? [] : selectedEntries.filter(\.isFolderSizeEligible).map(\.path)
+        if ask != .stop, paths.contains(where: VolumePaths.isVolumeRootPath) { return }
         folderSizes.ask(ask, of: paths)
     }
 }

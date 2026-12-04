@@ -1,4 +1,5 @@
 import FTTestSupport
+import Foundation
 import Testing
 
 @testable import FTFoundation
@@ -463,6 +464,21 @@ struct ShortcutsTests {
     }
 
     // MARK: Default keys of the table (the Settings list)
+
+    // A preferences file of v2.3.1, before Go ▸ Desktop had ⇧⌘D, that gave ⇧⌘D to another command: that command
+    // keeps it, and Desktop, whose default it is now, has none; Documents keeps its new ⇧⌘O, which the file left free.
+    @Test func aKeySavedBeforeItWasADefaultStaysWithTheCommandItWasGiven() throws {
+        let file = #"""
+            {"theme": "light", "shortcutOverrides": {"duplicatePane": ["Cmd+Shift+D"], "newFolder": ["Cmd+Shift+N"]}}
+            """#
+        let preferences = PreferencesSanitizer.sanitize(try JSONNode.parse(Data(file.utf8)), defaults: .defaults())
+        #expect(preferences.shortcutOverrides["duplicatePane"] == ["Cmd+Shift+D"])
+        let resolved = ShortcutCommands.resolve(preferences.shortcutOverrides)
+        #expect(resolved.bindings[.duplicatePane] == ["Cmd+Shift+D"])
+        #expect(resolved.bindings[.goDesktop] == [])
+        #expect(resolved.commandByShortcut["Cmd+Shift+D"] == .duplicatePane)
+        #expect(resolved.bindings[.goDocuments] == ["Cmd+Shift+O"])
+    }
 
     @Test func theTableHoldsTheDocumentedDefaultKeys() {
         let expected: [(ShortcutCommandID, [String])] = [
