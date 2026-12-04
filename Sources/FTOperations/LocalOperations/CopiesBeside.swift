@@ -35,21 +35,43 @@ extension LocalOperations {
             step: step)
     }
 
-    /// `copy`, made for `pictures`, kept where one of them went (`went`), or where it was made for none of them in
-    /// particular; otherwise the copy is removed again, which was made in this write and is its source's twin, and
-    /// said not made, with no step of Undo. One that can't be removed is kept, with its step. Blocks on the disk.
+    /// What the write does to the pictures a copy is made for, in the words that say a copy left out because none of
+    /// them did it.
+    enum CopiedFor: Sendable {
+        /// The pictures are renamed.
+        case rename
+        /// The pictures go into a new folder.
+        case move
+
+        /// Why a copy made for `pictures` was left out: none of them was renamed, or went.
+        func notMade(_ pictures: [String]) -> String {
+            let names = pictures.map { "\u{201C}\(NodePath.basename($0))\u{201D}" }.joined(separator: ", ")
+            switch self {
+            case .rename:
+                if pictures.isEmpty { return "Not made: nothing was renamed." }
+                return "Not made: \(names) \(pictures.count == 1 ? "wasn\u{2019}t" : "weren\u{2019}t") renamed."
+            case .move:
+                if pictures.isEmpty { return "Not made: nothing went in." }
+                return "Not made: \(names) didn\u{2019}t go."
+            }
+        }
+    }
+
+    /// `copy`, made for `pictures`, kept where one of them was done (`done`: renamed, or gone), or where it was made
+    /// for none of them in particular; otherwise the copy is removed again, which was made in this write and is its
+    /// source's twin, and said not made in the words of `write`, with no step of Undo. One that can't be removed is
+    /// kept, with its step. Blocks on the disk.
     static func keptCopy(
-        _ copy: MadeCopy, for pictures: [String], renamed went: Set<NameKeys.Exact>,
+        _ copy: MadeCopy, for pictures: [String], done: Set<NameKeys.Exact>, _ write: CopiedFor,
         _ fileSystem: any LocalWriteFileSystem
     ) -> MadeCopy {
-        guard copy.step != nil, !pictures.isEmpty, !pictures.contains(where: { went.contains(NameKeys.Exact($0)) }),
+        guard copy.step != nil, !pictures.isEmpty, !pictures.contains(where: { done.contains(NameKeys.Exact($0)) }),
             let destination = copy.item.destinationPath,
             (try? fileSystem.rm(destination, recursive: false, force: false)) != nil
         else { return copy }
         var item = copy.item
         item.status = .skipped
-        let names = pictures.map { "\u{201C}\(NodePath.basename($0))\u{201D}" }.joined(separator: ", ")
-        item.error = "Not made: \(names) didn\u{2019}t go."
+        item.error = write.notMade(pictures)
         return MadeCopy(item: item, step: nil)
     }
 

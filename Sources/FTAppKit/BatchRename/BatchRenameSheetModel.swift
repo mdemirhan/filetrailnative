@@ -292,15 +292,24 @@ final class BatchRenameSheetModel {
         // Each picture's sidecars, after the items, under the names the preview shows them taking, and the copies.
         var sidecars: [BatchRenameRequest.Item] = []
         var copies: [BatchRenameRequest.Copy] = []
+        let folders = folders
         for index in sheet.targets.indices {
+            let caseSensitive =
+                folders[DiskPath(NodePath.dirname(sheet.targets[index].path))]?.caseSensitive ?? false
             for (sidecar, outcome) in zip(sheet.targets[index].sidecars, sidecarNames(index)) {
                 switch outcome {
                 case .renamed(let name):
                     sidecars.append(.init(sourcePath: sidecar.path, destinationName: name, isFolder: false))
                 case .copied(let name, _):
+                    // Kept once any of the pictures giving it this name is renamed: each of them needs it.
+                    let pictures = owners(of: sidecar, index).filter {
+                        Self.nameGiven(to: sidecar, by: $0, sheet, plan, caseSensitive: caseSensitive)
+                            .map { $0.utf8.elementsEqual(name.utf8) } ?? false
+                    }
                     copies.append(
                         .init(
-                            sourcePath: sidecar.path, destinationName: name, picturePaths: [sheet.targets[index].path]))
+                            sourcePath: sidecar.path, destinationName: name,
+                            picturePaths: pictures.map { sheet.targets[$0].path }))
                 case .held, .keeps, .withAnother:
                     break
                 }
@@ -323,17 +332,11 @@ final class BatchRenameSheetModel {
         guard let sheet, let plan, sheet.targets.indices.contains(index) else { return [] }
         let target = sheet.targets[index]
         guard !target.sidecars.isEmpty else { return [] }
-        let targetIndex = targetIndex
         let caseSensitive = folders[DiskPath(NodePath.dirname(target.path))]?.caseSensitive ?? false
         return target.sidecars.map { sidecar in
-            let owners = ([index] + sidecar.sharedWith.compactMap { targetIndex[DiskPath($0)] }).sorted()
-            // The name the sidecar takes from the picture at `at` under the plan; nil while it isn't renamed.
+            let owners = owners(of: sidecar, index)
             func given(by at: Int) -> String? {
-                guard plan.items.indices.contains(at), case .rename(let new, _, _, _, _, _) = plan.items[at] else {
-                    return nil
-                }
-                return SidecarNames.renamed(
-                    sidecar.name, picture: sheet.targets[at].name, to: new, caseSensitive: caseSensitive)
+                Self.nameGiven(to: sidecar, by: at, sheet, plan, caseSensitive: caseSensitive)
             }
             let parted = cachedParted.contains(DiskPath(sidecar.path))
             // Taken along together, or left with them: shown once, under the last of its pictures.
@@ -364,6 +367,22 @@ final class BatchRenameSheetModel {
                 return .copied(mine, keptBy: keeper(of: sidecar, owners: owners, parting, plan, sheet))
             }
         }
+    }
+
+    /// The places in the sheet of the pictures `sidecar` of the target at `index` belongs to, in order.
+    private func owners(of sidecar: BatchRenameTarget.Sidecar, _ index: Int) -> [Int] {
+        let targetIndex = targetIndex
+        return ([index] + sidecar.sharedWith.compactMap { targetIndex[DiskPath($0)] }).sorted()
+    }
+
+    /// The name `sidecar` takes from the picture at `at` under `plan`; nil while that picture isn't renamed.
+    nonisolated private static func nameGiven(
+        to sidecar: BatchRenameTarget.Sidecar, by at: Int, _ sheet: Sheet, _ plan: BatchRenamePlan,
+        caseSensitive: Bool
+    ) -> String? {
+        guard plan.items.indices.contains(at), case .rename(let new, _, _, _, _, _) = plan.items[at] else { return nil }
+        return SidecarNames.renamed(
+            sidecar.name, picture: sheet.targets[at].name, to: new, caseSensitive: caseSensitive)
     }
 
     /// The name of the picture that keeps a sidecar its pictures part on: the one whose new name it takes, else one

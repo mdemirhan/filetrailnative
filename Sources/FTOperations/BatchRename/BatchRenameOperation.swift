@@ -145,7 +145,7 @@ extension WriteCoordinator {
         let pictures = request.copies.map(\.picturePaths)
         let made = await LocalOperations.onDisk {
             zip(copiesMade, pictures).map { copy, pictures in
-                LocalOperations.keptCopy(copy, for: pictures, renamed: renamed, disk)
+                LocalOperations.keptCopy(copy, for: pictures, done: renamed, .rename, disk)
             }
         }
         let copiedCount = made.filter { $0.item.status == .completed }.count

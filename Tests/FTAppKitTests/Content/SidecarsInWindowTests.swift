@@ -1514,6 +1514,27 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // Two pictures renamed in the sheet giving a sidecar a third keeps one new name: the copy is asked for once, for
+        // both of them, so it stays while either is renamed (should the last one's rename fail, the first still needs
+        // it).
+        @Test func aCopyTwoPicturesGiveOneNameIsForBoth() async throws {
+            let window = try await open(extra: ["IMG_0003.HEIC"])
+            let sheet = try await renameSheet(window, ["IMG_0003.ARW", "IMG_0003.JPG"])
+            sheet.modeControl.choose(.add)
+            batchRenameType(sheet.addTextField, "-old")
+            let expected = [
+                "IMG_0003.ARW > IMG_0003-old.ARW", "IMG_0003.JPG > IMG_0003-old.JPG",
+                "  IMG_0003.xmp > IMG_0003-old.xmp",
+            ]
+            #expect(await waitUntil { rows(sheet) == expected }, "\(rows(sheet))")
+            #expect(sheet.preview.rows[2].note?.text == "A copy: \u{201C}IMG_0003.HEIC\u{201D} keeps the sidecar")
+            let request = try #require(sheet.model.request)
+            #expect(request.copies.map(\.destinationName) == ["IMG_0003-old.xmp"])
+            #expect(
+                request.copies.map { $0.picturePaths.map(NodePath.basename) } == [["IMG_0003.ARW", "IMG_0003.JPG"]])
+            await window.close()
+        }
+
         // A copy's new name taken in the folder gives its picture a number, and the copy the same, as a sidecar's own
         // does.
         @Test func aCopysTakenNameNumbersItsPicture() async throws {

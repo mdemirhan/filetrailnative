@@ -274,11 +274,12 @@ struct UndoExecutionTests {
         }
     }
 
-    // Nothing moved in: no copy is made, and the empty folder goes.
+    // Nothing moved in: no copy is made, each said left out with why, and the empty folder goes.
     @Test func makesNoCopyWhenNothingWentIntoTheNewFolder() async throws {
         try await withUndoFolder { root, trashDir in
             try UndoDisk.write("\(root)/IMG_1.JPG", "jpeg")
             try UndoDisk.write("\(root)/IMG_1.xmp", "edits")
+            try UndoDisk.write("\(root)/notes.txt", "notes")
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { _, _ in
                     throw codedError(.errno(EACCES), "EACCES: permission denied")
@@ -288,9 +289,21 @@ struct UndoExecutionTests {
             let made = try await t.finish(
                 t.coordinator.newFolderWithSelection(
                     parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG"],
-                    copies: [.init(path: "\(root)/IMG_1.xmp")],
+                    copies: [
+                        .init(path: "\(root)/IMG_1.xmp", pictures: ["\(root)/IMG_1.JPG"]),
+                        .init(path: "\(root)/notes.txt"),
+                    ],
                     folderName: "untitled folder", window: t.window))
             #expect(made.status == .failed)
+            let said = try #require(made.result?.items)
+            #expect(said.count == made.totalItemCount)
+            #expect(said.map(\.sourcePath) == ["\(root)/IMG_1.JPG", "\(root)/IMG_1.xmp", "\(root)/notes.txt"])
+            #expect(said.map(\.status) == [.failed, .skipped, .skipped])
+            #expect(said.map(\.mode) == [nil, .copy, .copy])
+            #expect(
+                said.dropFirst().map(\.error) == [
+                    "Not made: \u{201C}IMG_1.JPG\u{201D} didn\u{2019}t go.", "Not made: nothing went in.",
+                ])
             #expect(t.snapshot() == before)
             await t.shutDown()
         }
@@ -812,6 +825,7 @@ struct UndoExecutionTests {
                             picturePaths: ["\(root)/IMG_2.ARW"]),
                     ]))
             #expect(items(renamed).map(\.status) == [.failed, .completed, .skipped, .completed])
+            #expect(items(renamed)[2].error == "Not made: \u{201C}IMG_1.ARW\u{201D} wasn\u{2019}t renamed.")
             #expect(!UndoDisk.exists("\(root)/Trip.xmp") && UndoDisk.exists("\(root)/IMG_1.ARW"))
             #expect(UndoDisk.exists("\(root)/Walk.xmp") && UndoDisk.exists("\(root)/Walk.ARW"))
             #expect(try await t.undo().status == .completed)
@@ -819,6 +833,41 @@ struct UndoExecutionTests {
                 UndoDisk.names(root).filter { !$0.hasPrefix(".") } == [
                     "IMG_1.ARW", "IMG_1.JPG", "IMG_1.xmp", "IMG_2.ARW", "IMG_2.JPG", "IMG_2.xmp",
                 ])
+            await t.shutDown()
+        }
+    }
+
+    // A copy two renamed pictures give one name is kept while either of them was renamed: the last one's rename
+    // failing leaves it for the first.
+    @Test func aCopyTwoPicturesShareStaysWhenOneOfThemIsRenamed() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.write("\(root)/IMG.ARW", "raw")
+            try UndoDisk.write("\(root)/IMG.JPG", "jpeg")
+            try UndoDisk.write("\(root)/IMG.HEIC", "heic")
+            try UndoDisk.write("\(root)/IMG.xmp", "edits")
+            let disk = NativeWriteFileSystem()
+            let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
+                fileSystem.renameExclusiveImpl = { from, to in
+                    if from.hasSuffix("/IMG.JPG") { throw codedError(.errno(EACCES), "EACCES: permission denied") }
+                    try disk.renameExclusive(from, to)
+                }
+            }
+            let renamed = try await t.batchRename(
+                BatchRenameRequest(
+                    items: [
+                        .init(sourcePath: "\(root)/IMG.ARW", destinationName: "Trip.ARW", isFolder: false),
+                        .init(sourcePath: "\(root)/IMG.JPG", destinationName: "Trip.JPG", isFolder: false),
+                    ],
+                    onConflict: .block,
+                    copies: [
+                        .init(
+                            sourcePath: "\(root)/IMG.xmp", destinationName: "Trip.xmp",
+                            picturePaths: ["\(root)/IMG.ARW", "\(root)/IMG.JPG"])
+                    ]))
+            #expect(items(renamed).map(\.status) == [.completed, .failed, .completed])
+            #expect(UndoDisk.exists("\(root)/Trip.ARW") && UndoDisk.exists("\(root)/IMG.JPG"))
+            #expect(try UndoDisk.read("\(root)/Trip.xmp") == "edits")
+            #expect(try UndoDisk.read("\(root)/IMG.xmp") == "edits")
             await t.shutDown()
         }
     }

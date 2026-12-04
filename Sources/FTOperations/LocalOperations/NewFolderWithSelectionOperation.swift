@@ -169,17 +169,20 @@ extension WriteCoordinator {
             }
         }
         // The copies, once what they belong with is in: only while something went in, and each only where one of
-        // its pictures did, so no copy is in the folder without its picture.
-        if completedItemCount > 0 && !prepared.copies.isEmpty {
+        // its pictures did, so no copy is in the folder without its picture. Stopped before anything went, they are
+        // said not reached; otherwise each left out says whose going it waited for.
+        if completedItemCount == 0 && cancelled {
+            items += notMade(prepared.copies.map(\.path))
+        } else if !prepared.copies.isEmpty {
             let wanted = prepared.copies.filter { copy in
-                copy.pictures.isEmpty || copy.pictures.contains { went.contains(NameKeys.Exact($0)) }
+                completedItemCount > 0
+                    && (copy.pictures.isEmpty || copy.pictures.contains { went.contains(NameKeys.Exact($0)) })
             }
             for copy in prepared.copies where !wanted.contains(copy) {
-                let names = copy.pictures.map { "\u{201C}\(NodePath.basename($0))\u{201D}" }.joined(separator: ", ")
                 items.append(
                     WriteOperationItem(
                         sourcePath: copy.path, destinationPath: nil, status: .skipped,
-                        error: "Not made: \(names) didn\u{2019}t go.", mode: .copy))
+                        error: LocalOperations.CopiedFor.move.notMade(copy.pictures), mode: .copy))
             }
             let copies = wanted.map {
                 (source: $0.path, destination: NodePath.join(folderPath, NodePath.basename($0.path)))
