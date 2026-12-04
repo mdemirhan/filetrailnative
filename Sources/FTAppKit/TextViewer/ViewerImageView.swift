@@ -61,7 +61,10 @@ final class ViewerImageView: NSScrollView {
         canvas.focusRingType = .none
         canvas.setAccessibilityIdentifier("textViewer.image")
         canvas.onKey = { [weak self] event in self?.key(event) ?? false }
-        canvas.onClick = { [weak self] point in self?.zoomToggle(at: point) }
+        canvas.onClick = { [weak self] point in
+            guard let self, self.clickZooms else { return }
+            self.zoomToggle(at: point)
+        }
         canvas.onDrag = { [weak self] delta in self?.drag(by: delta) }
         canvas.canDrag = { [weak self] in self?.isLargerThanPane ?? false }
         canvas.canHold = { [weak self] in self.map { $0.image != nil && $0.fit != .none && !$0.isActualSize } ?? false }
@@ -83,6 +86,13 @@ final class ViewerImageView: NSScrollView {
 
     /// The picture's pixels on screen, upright and turned as it is.
     var shownSize: NSSize { rotation.turned(pixelSize) }
+
+    /// Where the picture is drawn in this view now, at its zoom and place, the part outside the view left out; empty
+    /// with none drawn.
+    var pictureFrame: NSRect {
+        guard image != nil, !canvas.frame.isEmpty else { return .zero }
+        return convert(canvas.bounds, from: canvas).intersection(bounds)
+    }
 
     /// Shows `picture`, `pixelSize` pixels upright, as it opens, or at `kept`, the zoom the picture before it had; the
     /// rotation goes back upright.
@@ -174,6 +184,9 @@ final class ViewerImageView: NSScrollView {
         refit()
         onChange()
     }
+
+    /// Whether a click zooms, as it does on the picture shown; in Survey a click chooses the picture, and Z zooms.
+    var clickZooms = true
 
     /// Z, and a click: 100%, at the point clicked (in the picture's points) or at the middle of what shows; at 100%
     /// already, the picture fits the pane again.

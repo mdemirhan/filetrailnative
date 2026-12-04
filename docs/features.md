@@ -127,7 +127,7 @@ How to use each command is in File Trail's built-in Help, which also lists every
   **Fuzzy** keeps names containing your letters in order with matches highlighted;
   **Contains** matches substrings side by side.
   Backspace edits what you typed, Space still opens the viewer and `⇧Space` types a space (Space types directly if unassigned in Settings), `Esc` restores the full list, and `⌘F` turns your typed filter into a subfolder search.
-- **The Filter Bar (`⇧⌘F`, or the toolbar funnel)** narrows by tags, category, date, and extension — multiple selections per menu, each showing the live count of items it would leave — plus saved name filters (including exclusions).
+- **The Filter Bar (`⇧⌘F`, or the toolbar funnel)** narrows by tags, rating (where the folder has pictures: "★★★ or More", Unrated, Rejected), category, date, and extension — multiple selections per menu, each showing the live count of items it would leave — plus saved name filters (including exclusions).
   Active filter choices follow you across folders, persist across quits, and are captured by tab views;
   hiding the bar pauses filtering while remembering your selections for when you open it again.
 
@@ -238,6 +238,9 @@ How to use each command is in File Trail's built-in Help, which also lists every
 - **Sidecar Files** (View menu and status-bar options): in Preview Grid and Preview Rows, display editor sidecars (XMP, Lightroom's ACR, AAE, and related formats) as separate files or fold them into their paired photos.
   Folded photos display an XMP badge and automatically carry their sidecars when copied, moved, renamed, or moved to the Trash.
   A sidecar shared by a RAW and its JPEG stays with whichever is left: moving or renaming only one of them gives it a copy, and moving one to the Trash leaves the sidecar with the other.
+- **Ratings from Lightroom, Capture One, Bridge and others**: the stars and rejections written in a photo's XMP (its sidecar or its own) show at each picture's bottom left in Preview Grid and Rows, in the viewer's bar, Compare's captions and the info over a picture; labels, keywords, title, caption, creator and copyright are in the Info panel's Rating & Keywords. They are read, never written.
+- **Survey (`⇧⌘Y`, View ▸ Survey)**: two to six selected pictures side by side, laid out so the smallest is as large as it can be; the arrows choose the active one, `⌫` takes it out (the rest slide to fill the room), `Z` zooms them all together, Return shows the active one alone, and the tag keys and `⌘⌫` act on it.
+- **RAWs turned in Lightroom or Bridge show turned** everywhere: the turn their sidecar records takes the place of the camera's, in the previews, the viewer, the Icons view and the filmstrip.
 
 ### Grouping, sorting and tags
 

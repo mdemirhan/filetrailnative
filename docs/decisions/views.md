@@ -396,7 +396,19 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - Writes carry the sidecars of a folded picture: "Sidecars go with their pictures while folded" in [file-operations.md](file-operations.md).
   - Dropped: hiding sidecars with no mark (B), which gives no sign that a Move to Trash takes more than is seen, and stacks that open to their files (D), a second selection model and keys for files never looked at.
 
+- **A picture's XMP is read and shown, never written** (the owner, 2026-12-03, `docs/plans/photo-culling.md` item 7): stars and rejections where pictures are drawn, labels and keywords in the Info panel, a sidecar's turn of a RAW applied; nothing sorts, groups or searches by them, and the filter bar's Rating menu is the one way to narrow by them.
+  - Read from a picture's sidecars (as `SidecarIndex` pairs them, and by name beside the picture for the views that read no facts) and from its own XMP, by ImageIO, field by field from the packet that wins (`XMPSummary`); a sidecar that names another picture's extension is that picture's alone, for reading, and for folding and the writes that carry it once read after the folder shows.
+  - The rating and the turn travel with the facts (`PreviewFacts`), checked against the picture's and its sidecars' stamps, kept on disk with them; a picture's own XMP is read from the header already open (measured free: 2.08 ms an ARW header with it or without). A RAW with sidecars waits for its facts before its preview is asked for, so it is never drawn on its side and then turned; previews are kept by the turn, so a sidecar rewritten with the same turn makes nothing again.
+  - The stars at the picture's bottom left in the format badge's dark box, "★4" under 100 points wide, a white ✕ on red for Rejected (look A of the ratings mock); where a picture is too small for every badge the stars stay and the format's and the sidecars' badges give way (2026-12-04).
+  - The Info panel's Dimensions stay as the file stores them, as Finder's; the turn a sidecar gives a RAW is a row of Rating & Keywords (2026-12-04).
+  - Search results show the stars of a picture's own XMP; their sidecars come with search results' sidecars (item 10).
+
 ## The viewer
+
+- **Survey shows two to six pictures together** (the owner, 2026-12-03, `docs/plans/photo-culling.md` item 8, look A of the Survey mock): ⇧⌘Y or View ▸ Survey with two or more pictures selected, the first six shown; every way of putting them in rows is tried and the one whose smallest picture is largest taken (`SurveyLayout`).
+  - The captions are the pane's Previews captions, the stars as in Preview Grid; the active picture has the accent's ring, a ✕ at its top right and its tag dots beside it, nothing dimmed; the arrows and a click choose it, and it is the viewer's file for the tag keys, ⌘⌫ and the Info panel.
+  - ⌫ takes it out, the rest sliding to their new places in 0.2 s (none with Reduce Motion); Move to Trash takes it out too and Undo puts it back; one left shows alone; Return shows the active one alone and Return again comes back; C with two left compares them; Esc ends Survey with those left selected.
+  - Z zooms every picture together, by the share of each one's width and height, at the point under the pointer, a drag in one moving all, as Compare's two; holding Z is 100% while held; R and ⇧R turn them all (2026-12-04); a RAW shows its embedded JPEG until zoomed. The picture tools and the bar's zoom are off.
 
 - **A file can be shown in a pane: Open in Viewer in place, Open in Other Pane beside the list** (2026-11-20).
   The plan, with what is built and what waits for the owner's word (the size limits, the themes, tree-sitter), is [plans/text-viewer.md](../plans/text-viewer.md).

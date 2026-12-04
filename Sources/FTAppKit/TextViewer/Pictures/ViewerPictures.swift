@@ -34,6 +34,7 @@ final class ViewerPictures {
         didSet {
             main.tools = settings.pictureTools
             candidate.tools = settings.pictureTools
+            for slot in surveySlots { slot.tools = surveyTools }
         }
     }
     /// The bar and the menus follow what changed.
@@ -67,6 +68,7 @@ final class ViewerPictures {
         didSet {
             main.room = room
             candidate.room = room
+            for slot in surveySlots { slot.room = room }
         }
     }
 
@@ -132,7 +134,7 @@ final class ViewerPictures {
     }
 
     private var wantedPaths: Set<String> {
-        Set([main.path, candidate.path].compactMap { $0 } + ahead)
+        Set([main.path, candidate.path].compactMap { $0 } + ahead + surveySlots.compactMap(\.path))
     }
 
     /// The slots that show a picture now.
@@ -191,7 +193,8 @@ final class ViewerPictures {
     /// The new select drawn after Make Select or Swap: it takes the turn, zoom and place the select had, in that order
     /// (a turn fits a fitted picture again), and the candidate follows it.
     private func selectDrawn() {
-        guard let kept = selectView else { return }
+        // Begun with Compare on (from Survey): the candidate drawn first follows it.
+        guard let kept = selectView else { return link(from: main, to: candidate) }
         selectView = nil
         guard isComparing else { return }
         if main.imageView.rotation != kept.rotation { main.imageView.rotation = kept.rotation }
@@ -214,12 +217,17 @@ final class ViewerPictures {
 
     // MARK: The tools
 
-    /// Whether a picture is shown, to which the tools apply.
-    var showsPicture: Bool { main.drawn != nil }
+    /// Whether a picture is shown, to which the tools apply: in Survey, any of its pictures.
+    var showsPicture: Bool { isSurveying ? surveyShown.contains { $0.drawn != nil } : main.drawn != nil }
 
     /// Whether `tool` can be used now; Compare also needs another file to compare with (`canCompare`).
     func applies(_ command: ShortcutCommandID, canCompare: Bool) -> Bool {
-        switch command {
+        // Survey: its pictures zoom and turn together, the navigator on each; the other tools are off.
+        if isSurveying {
+            return [.viewerZoom, .viewerRotateRight, .viewerRotateLeft, .viewerNavigator].contains(command)
+                && showsPicture
+        }
+        return switch command {
         case .viewerZoom, .viewerHistogram, .viewerExposureWarnings, .viewerInfo, .viewerNavigator, .viewerRotateRight,
             .viewerRotateLeft:
             showsPicture
@@ -237,6 +245,15 @@ final class ViewerPictures {
 
     /// Runs a tool's command that `applies`; Compare's and the tools that are kept are the viewer's to run.
     func run(_ command: ShortcutCommandID) {
+        if isSurveying {
+            switch command {
+            case .viewerZoom: zoomSurveyAtPointer()
+            case .viewerRotateRight, .viewerRotateLeft: turnSurvey(right: command == .viewerRotateRight)
+            default: break
+            }
+            onChange()
+            return
+        }
         switch command {
         case .viewerZoom: main.imageView.zoomToggle()
         case .viewerRawPreview: for slot in slots where slot.switchesRaw { slot.switchRaw() }
@@ -254,4 +271,180 @@ final class ViewerPictures {
     var badge: PictureBadge? { main.badge }
     var isRendering: Bool { slots.contains { $0.isRendering } }
 
+    // MARK: Survey
+
+    /// Survey's pictures, one for each of the stage's Survey panels, made the first time it begins.
+    private(set) var surveySlots: [PictureSlot] = []
+    /// Survey is on: two to six pictures together in place of the one shown.
+    private(set) var isSurveying = false
+    /// What Survey shows and which picture is active, while it is on or its active picture shows alone (Return).
+    var survey: SurveyState?
+    /// The pictures taken out of Survey because their files went (Move to Trash), which come back if they do (Undo).
+    var surveyGone: [String] = []
+
+    /// The slot of Survey's active picture.
+    var surveyActiveSlot: PictureSlot? {
+        guard isSurveying, let survey, surveyShown.indices.contains(survey.active) else { return nil }
+        return surveyShown[survey.active]
+    }
+
+    /// The slot of Survey's picture `view` is in, and its place.
+    func surveySlot(containing view: NSView) -> Int? {
+        surveyShown.firstIndex { view === $0.panel || view.isDescendant(of: $0.panel) }
+    }
+    /// One of Survey's pictures moving the others, so their moves don't move it again.
+    private var linkingSurvey = false
+    /// A click on Survey's picture at a place: it becomes active.
+    var onSurveyClick: (Int) -> Void = { _ in }
+    private var clickTarget: SurveyClickTarget?
+
+    /// The tools Survey's pictures have: the navigator as the pane chose it, the histogram, the warnings and the info
+    /// off.
+    private var surveyTools: PictureToolsShown {
+        var tools = settings.pictureTools
+        tools.histogram = false
+        tools.exposureWarnings = false
+        tools.info = false
+        tools.filmstrip = false
+        return tools
+    }
+
+    /// The slots that show Survey's pictures now, in its order.
+    var surveyShown: [PictureSlot] { Array(surveySlots.prefix(stage.surveyCount)) }
+
+    /// Survey shows `paths` (two to six), each fitted in its place, a RAW from its embedded JPEG until it is zoomed;
+    /// `slides`: the pictures slide to their new places, one having been taken out.
+    func showSurvey(_ paths: [String], slides: Bool = false) {
+        isSurveying = true
+        let panels = stage.surveyPanels(paths.count)
+        while surveySlots.count < panels.count {
+            let slot = PictureSlot(panel: panels[surveySlots.count], loader: loader)
+            slot.tools = surveyTools
+            slot.imageView.clickZooms = false
+            slot.room = room
+            slot.onChange = { [weak self] in
+                self?.stage.needsLayout = true
+                self?.onChange()
+            }
+            slot.onViewChange = { [weak self, weak slot] in self?.linkSurvey(from: slot) }
+            slot.onFirstDrawn = { [weak self, weak slot] in self?.surveyPictureDrawn(slot) }
+            // A click chooses the picture; a drag still moves the pictures, zoomed.
+            let click = NSClickGestureRecognizer(
+                target: surveyClickTarget, action: #selector(SurveyClickTarget.clicked(_:)))
+            click.delaysPrimaryMouseButtonEvents = false
+            panels[surveySlots.count].addGestureRecognizer(click)
+            surveySlots.append(slot)
+        }
+        let fit = surveyShown.first?.imageView.fit ?? .opening
+        for (slot, path) in zip(surveySlots, paths) where slot.path.map({ !samePath($0, path) }) ?? true {
+            slot.show(path, modified: nil, rawFiles: .embeddedOnly, fit: fit == .none ? .opening : fit, scale: 1)
+            slot.confirmWithDisk()
+        }
+        for slot in surveySlots.dropFirst(paths.count) where slot.path != nil { slot.clear() }
+        stage.surveyAspects = { [weak self] in
+            self?.surveyShown.map { slot in
+                slot.header.map { Double($0.pixelSize.width / max(1, $0.pixelSize.height)) }
+            } ?? []
+        }
+        stage.slidesNextLayout = slides
+        stage.surveyCount = paths.count
+        stage.needsLayout = true
+        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
+        onChange()
+    }
+
+    /// What hears the clicks on Survey's pictures.
+    private var surveyClickTarget: SurveyClickTarget {
+        if let made = clickTarget { return made }
+        let made = SurveyClickTarget { [weak self] view in
+            guard let self, let view, let index = self.surveySlot(containing: view) else { return }
+            self.onSurveyClick(index)
+        }
+        clickTarget = made
+        return made
+    }
+
+    /// Survey ends: its pictures go, and the one shown is shown again.
+    func endSurvey() {
+        guard isSurveying else { return }
+        isSurveying = false
+        for slot in surveySlots where slot.path != nil { slot.clear() }
+        stage.surveyCount = 0
+        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
+        onChange()
+    }
+
+    /// A picture of Survey came: the layout takes its shape, and it opens zoomed as the others are.
+    private func surveyPictureDrawn(_ slot: PictureSlot?) {
+        stage.needsLayout = true
+        guard let slot, let shown = surveyShown.first(where: { $0 !== slot && $0.drawn != nil }) else { return }
+        linkingSurvey = true
+        defer { linkingSurvey = false }
+        if slot.imageView.rotation != shown.imageView.rotation { slot.imageView.rotation = shown.imageView.rotation }
+        if shown.imageView.fit == .none {
+            slot.rendersRaw()
+            slot.imageView.show(place: shown.imageView.place)
+        }
+    }
+
+    /// Every picture of Survey shows the part `from` shows, by the share of its width and height, at its scale and
+    /// turned as it is: one zoom, one place, one turn, as Compare's two.
+    private func linkSurvey(from: PictureSlot?) {
+        guard isSurveying, !linkingSurvey, let from, from.drawn != nil else { return }
+        linkingSurvey = true
+        defer { linkingSurvey = false }
+        for slot in surveyShown where slot !== from && slot.drawn != nil {
+            if slot.imageView.rotation != from.imageView.rotation { slot.imageView.rotation = from.imageView.rotation }
+            if from.imageView.fit != .none {
+                slot.imageView.fit(like: from.imageView)
+            } else {
+                slot.rendersRaw()
+                slot.imageView.show(place: from.imageView.place)
+            }
+        }
+        if from.imageView.fit == .none { from.rendersRaw() }
+        stage.needsLayout = true
+    }
+
+    /// Z in Survey: every picture between fit and 100% together, at `point` in the picture `at` (in its view), or
+    /// the place last zoomed to.
+    func zoomSurvey(at slot: PictureSlot?, point: NSPoint?) {
+        guard isSurveying, let slot = slot ?? surveyShown.first(where: { $0.drawn != nil }) else { return }
+        slot.imageView.zoomToggle(at: point)
+        linkSurvey(from: slot)
+    }
+
+    /// Z in Survey: at the point under the pointer, in the picture it is over; with the pointer over none, at the place
+    /// last zoomed to, else the middle (the owner, 2026-12-03).
+    func zoomSurveyAtPointer() {
+        guard let window = stage.window else { return zoomSurvey(at: nil, point: nil) }
+        let inWindow = window.mouseLocationOutsideOfEventStream
+        for slot in surveyShown where slot.drawn != nil {
+            let view = slot.imageView
+            let point = view.convert(inWindow, from: nil)
+            if view.bounds.contains(point) { return zoomSurvey(at: slot, point: point) }
+        }
+        zoomSurvey(at: surveyActiveSlot, point: nil)
+    }
+
+    /// R and ⇧R in Survey: every picture turns together.
+    func turnSurvey(right: Bool) {
+        guard let first = surveyShown.first else { return }
+        var turned = first.imageView.rotation
+        if right { turned.turnRight() } else { turned.turnLeft() }
+        for slot in surveyShown { slot.imageView.rotation = turned }
+        stage.needsLayout = true
+    }
+}
+
+/// The target of the clicks on Survey's pictures, which tells which picture was clicked.
+@MainActor
+final class SurveyClickTarget: NSObject {
+    private let action: (NSView?) -> Void
+
+    init(_ action: @escaping (NSView?) -> Void) {
+        self.action = action
+    }
+
+    @objc func clicked(_ recognizer: NSGestureRecognizer) { action(recognizer.view) }
 }

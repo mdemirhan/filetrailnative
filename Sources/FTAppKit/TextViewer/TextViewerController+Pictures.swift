@@ -7,6 +7,7 @@ extension TextViewerController {
     /// The rating of the picture the bar names, read with its header: the candidate's in Compare, whose captions each
     /// say their own; nil before its header is read, and for a file that isn't a picture.
     var namedRating: XMPRating? {
+        if pictures.isSurveying { return pictures.surveyActiveSlot?.header?.rating }
         let slot = comparePath != nil ? pictures.candidate : pictures.main
         guard let named = comparePath ?? path, slot.path == named else { return nil }
         return slot.header?.rating
@@ -70,11 +71,12 @@ extension TextViewerController {
     var comparePath: String? { pictures.isComparing ? pictures.candidate.path : nil }
 
     /// The file a key that acts on the file shown acts on: Compare's candidate, or the file shown.
-    var targetPath: String? { comparePath ?? path }
+    var targetPath: String? { surveyActivePath ?? comparePath ?? path }
 
-    /// Compare begins with `candidate` on the right; the picture shown stays on the left.
+    /// Compare begins with `candidate` on the right; the picture shown stays on the left, drawn or begun (from Survey,
+    /// whose active picture is begun as the one shown as Compare begins).
     func beginCompare(candidate: String) {
-        guard showsPicture else { return }
+        guard showsPicture || (shownBodyIsPicture && pictures.main.path != nil) else { return }
         pictures.beginCompare(candidate: candidate)
         labelPicture()
         refreshChrome()
@@ -135,11 +137,11 @@ extension TextViewerController {
         updateFilmstripShown()
     }
 
-    /// The filmstrip shows where it applies and is turned on, but while the bars are hidden in full screen; on the
-    /// background behind pictures while a picture shows.
+    /// The filmstrip shows where it applies and is turned on, but while the bars are hidden in full screen and in
+    /// Survey, whose pictures take the room; on the background behind pictures while a picture shows.
     func updateFilmstripShown() {
         guard isViewLoaded else { return }
-        let hidden = !(filmstripApplies && settings.pictureTools.filmstrip) || barsHidden
+        let hidden = !(filmstripApplies && settings.pictureTools.filmstrip) || barsHidden || pictures.isSurveying
         filmstrip.background = shownBodyIsPicture ? pictureBackground.color : nil
         guard filmstrip.isHidden != hidden else { return }
         filmstrip.isHidden = hidden
@@ -150,7 +152,8 @@ extension TextViewerController {
 
     /// The tools' symbols in the bar while a picture shows, and the RAW's badge.
     var pictureBar: ViewerHeaderView.PictureBar? {
-        guard showsPicture else { return nil }
+        // The picture tools are off in Survey.
+        guard showsPicture, !pictures.isSurveying else { return nil }
         var on = Set<PictureTool>()
         var enabled = Set<PictureTool>()
         for tool in PictureTool.allCases {

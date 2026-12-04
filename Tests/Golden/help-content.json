@@ -421,6 +421,11 @@
           },
           {
             "group": "views",
+            "shortcut": "Cmd+Shift+Y",
+            "description": "Show two to six pictures selected together, to choose among them"
+          },
+          {
+            "group": "views",
             "shortcut": "Cmd+Plus",
             "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
           },
@@ -732,7 +737,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -1043,6 +1049,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -1294,6 +1301,7 @@
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
                 ["The list", "Hidden files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Appearance", "Full screen"]
@@ -1339,6 +1347,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -1467,7 +1476,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -1925,6 +1935,11 @@
           },
           {
             "group": "views",
+            "shortcut": "Cmd+Shift+Y",
+            "description": "Show two to six pictures selected together, to choose among them"
+          },
+          {
+            "group": "views",
             "shortcut": "Cmd+Plus",
             "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
           },
@@ -2239,7 +2254,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -2545,6 +2561,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -2795,6 +2812,7 @@
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Appearance", "Full screen"]
@@ -2840,6 +2858,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -2962,7 +2981,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -3357,7 +3377,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -3668,6 +3689,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -3913,6 +3935,7 @@
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
                 ["The list", "Hidden files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Appearance", "Full screen"]
@@ -3958,6 +3981,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -4086,7 +4110,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -4522,7 +4547,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -4820,6 +4846,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -5070,6 +5097,7 @@
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
                 ["The list", "Hidden files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Appearance", "Full screen"]
@@ -5115,6 +5143,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -5243,7 +5272,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -5637,7 +5667,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -5948,6 +5979,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -6192,6 +6224,7 @@
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
                 ["The list", "Hidden files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Appearance", "Full screen"]
@@ -6237,6 +6270,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -6363,7 +6397,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -6923,7 +6958,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -7126,6 +7162,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -7335,6 +7372,7 @@
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Appearance", "Full screen"]
               ]
@@ -7373,6 +7411,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -7493,7 +7532,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -7634,8 +7674,8 @@
             [
               {
                 "group": "views",
-                "shortcut": "Cmd+5",
-                "description": "View as large previews in rows, each picture in its own shape"
+                "shortcut": "Cmd+Shift+Y",
+                "description": "Show two to six pictures selected together, to choose among them"
               },
               {
                 "group": "views",
@@ -7902,7 +7942,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -8204,6 +8245,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -8455,6 +8497,7 @@
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Appearance", "Full screen"]
@@ -8500,6 +8543,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -8622,7 +8666,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -9045,7 +9090,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -9356,6 +9402,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -9601,6 +9648,7 @@
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
                 ["The list", "Hidden files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Appearance", "Full screen"]
@@ -9646,6 +9694,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -9774,7 +9823,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -10218,7 +10268,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -10527,6 +10578,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -10770,6 +10822,7 @@
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Appearance", "Full screen"]
@@ -10815,6 +10868,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -10935,7 +10989,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -11049,6 +11104,11 @@
               "group": "files",
               "shortcut": "Return",
               "description": "Rename the selected item, or several at once in the Rename sheet (F2 also works)"
+            },
+            {
+              "group": "views",
+              "shortcut": "Cmd+Shift+Y",
+              "description": "Show two to six pictures selected together, to choose among them"
             }
           ],
           "$insert": [
@@ -11346,7 +11406,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -11657,6 +11718,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -11947,6 +12009,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -12075,7 +12138,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -12239,8 +12303,8 @@
             [
               {
                 "group": "views",
-                "shortcut": "Cmd+5",
-                "description": "View as large previews in rows, each picture in its own shape"
+                "shortcut": "Cmd+Shift+Y",
+                "description": "Show two to six pictures selected together, to choose among them"
               },
               {
                 "group": "views",
@@ -12529,7 +12593,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -12839,6 +12904,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -13078,6 +13144,7 @@
                 ["The list", "Icon size and column width"],
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Appearance", "Full screen"]
@@ -13123,6 +13190,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -13251,7 +13319,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -13422,8 +13491,8 @@
             [
               {
                 "group": "views",
-                "shortcut": "Cmd+5",
-                "description": "View as large previews in rows, each picture in its own shape"
+                "shortcut": "Cmd+Shift+Y",
+                "description": "Show two to six pictures selected together, to choose among them"
               },
               {
                 "group": "views",
@@ -13694,7 +13763,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -13996,6 +14066,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -14247,6 +14318,7 @@
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
                 ["The list", "Hidden files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Appearance", "Full screen"]
@@ -14292,6 +14364,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -14420,7 +14493,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -14842,7 +14916,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -15153,6 +15228,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -15398,6 +15474,7 @@
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
                 ["The list", "Hidden files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Appearance", "Full screen"]
@@ -15443,6 +15520,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -15571,7 +15649,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -16016,7 +16095,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -16309,6 +16389,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -16549,6 +16630,7 @@
                 ["The list", "Preview Grid and Preview Rows"],
                 ["The list", "Folder views"],
                 ["The list", "Hidden files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Appearance", "Full screen"]
@@ -16594,6 +16676,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -16728,7 +16811,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {
@@ -16898,6 +16982,7 @@
                   ["The list", "Preview Grid and Preview Rows"],
                   ["The list", "Folder views"],
                   ["The list", "Hidden files"],
+                  ["The list", "Culling a shoot"],
                   ["The list", "Filters"],
                   ["Information", "Info panel"],
                   ["Appearance", "Full screen"]
@@ -17006,6 +17091,7 @@
                     ["The list", "Preview Grid and Preview Rows"],
                     ["The list", "Folder views"],
                     ["The list", "Hidden files"],
+                    ["The list", "Culling a shoot"],
                     ["The list", "Filters"],
                     ["Information", "Info panel"],
                     ["Appearance", "Full screen"]
@@ -17118,6 +17204,11 @@
               "group": "views",
               "shortcut": "Cmd+Plus",
               "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
+            },
+            {
+              "group": "views",
+              "shortcut": "Cmd+Shift+Y",
+              "description": "Show two to six pictures selected together, to choose among them"
             }
           ],
           "$insert": [
@@ -17478,7 +17569,8 @@
               "rows": [
                 ["The list", "Icon size and column width"],
                 ["The list", "Hidden files"],
-                ["The list", "Sidecar files"]
+                ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"]
               ]
             }
           ],
@@ -17783,6 +17875,7 @@
                 ["The list", "Sort"],
                 ["The list", "Groups"],
                 ["The list", "Sidecar files"],
+                ["The list", "Culling a shoot"],
                 ["The list", "Filters"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
@@ -18077,6 +18170,7 @@
               "topic": "views",
               "rows": [
                 ["The list", "Columns in List view"],
+                ["The list", "Culling a shoot"],
                 ["Information", "Info panel"],
                 ["Information", "Folder sizes"],
                 ["Information", "What takes the space"]
@@ -18211,7 +18305,8 @@
               "shortcuts": [],
               "topic": "files",
               "rows": [["Undo and Redo: if something has changed since", "A disk was ejected"]]
-            }
+            },
+            {"shortcuts": [], "topic": "views", "rows": [["The list", "Culling a shoot"], ["The list", "Filters"]]}
           ],
           [
             {

@@ -1,0 +1,202 @@
+// Survey in the viewer: two to six pictures together, one of them active
+import AppKit
+import FTFileSystem
+import FTFoundation
+
+extension TextViewerController {
+    /// Survey shows its pictures together now (not its active picture alone, after Return).
+    var isSurveying: Bool { pictures.isSurveying }
+
+    /// Survey's active picture, while Survey shows; the file the tag keys, Move to Trash and the Info panel act on.
+    var surveyActivePath: String? { pictures.isSurveying ? pictures.survey?.activePath : nil }
+
+    /// What the bar says in Survey: "Survey · 4 pictures", or "Survey · 6 of 9 pictures" with more chosen.
+    var surveyTitle: String? {
+        guard pictures.isSurveying, let survey = pictures.survey else { return nil }
+        let shown = FormatLocale.count(survey.paths.count)
+        guard survey.leftOut > 0 else { return "Survey \u{00B7} \(shown) pictures" }
+        return "Survey \u{00B7} \(shown) of \(FormatLocale.count(survey.chosenCount)) pictures"
+    }
+
+    /// Survey begins with `chosen` (2 or more pictures, the first six shown), the first one active.
+    func beginSurvey(_ chosen: [String]) {
+        guard chosen.count >= 2 else { return }
+        if pictures.isComparing { pictures.endCompare() }
+        pictures.survey = SurveyState(chosen: chosen)
+        pictures.surveyGone = []
+        showSurvey()
+        view.window?.makeFirstResponder(keyboardView)
+    }
+
+    /// Survey's pictures together, as its state has them; one left shows alone, none ends it.
+    func showSurvey(slides: Bool = false) {
+        guard let survey = pictures.survey else { return }
+        let hadKeyboard = hasKeyboard
+        switch survey.paths.count {
+        case 0:
+            endSurvey()
+        case 1:
+            // One left: it shows alone, and Survey is done.
+            let last = survey.paths[0]
+            leaveSurveyPictures(forget: true)
+            surveyShowsAlone(last)
+            refreshChrome()
+        default:
+            pictures.showSurvey(survey.paths, slides: slides)
+            lookSurvey()
+            updateFilmstripShown()
+            refreshChrome()
+            if hadKeyboard { keyboardToSurvey() }
+        }
+    }
+
+    /// Each picture's caption, stars, tags and, on the active one, its ring and ✕.
+    func lookSurvey() {
+        guard pictures.isSurveying, let survey = pictures.survey else { return }
+        let (captions, place) = surveyCaptions()
+        let below = SurveyOverlay.captionHeight(captions, place: place)
+        pictures.stage.surveyCaptionBelow = below
+        for (index, slot) in pictures.surveyShown.enumerated() {
+            guard let path = slot.path else { continue }
+            let tags = tagsOf(path)
+            var look = SurveyOverlay.Look()
+            look.captions = captions
+            look.captionPlace = place
+            look.name = NodePath.basename(path)
+            look.details = slot.header.flatMap { header in
+                PreviewCaptionText.details(exposure: header.facts.exposure, sizeBytes: nil, pages: nil)
+            }
+            look.rating = slot.header?.rating
+            look.tags = tags.colors
+            look.isActive = index == survey.active
+            look.lightText = pictureBackground.wantsLightText
+            slot.panel.survey.look = look
+            slot.panel.survey.onTakeOut = { [weak self] in self?.takeOutOfSurvey() }
+            slot.panel.placeSurveyPicture()
+        }
+    }
+
+    /// Esc: Survey ends, the viewer closes, and the list selects the pictures it still showed.
+    func endSurvey() {
+        let remaining = pictures.survey?.paths ?? []
+        leaveSurveyPictures(forget: true)
+        onSurveyEnd(remaining)
+    }
+
+    /// `path` shows alone, as a step through the folder shows a file.
+    private func surveyShowsAlone(_ path: String) {
+        if let onSurveyShows { onSurveyShows(path) } else { show(path, focus: true) }
+    }
+
+    /// Survey's pictures go and the picture shown alone is back, with the keyboard where the viewer had it: in a
+    /// picture of Survey's, hidden now. `forget`: Survey is over, not waiting for Return to come back.
+    private func leaveSurveyPictures(forget: Bool) {
+        let hadKeyboard = hasKeyboard
+        pictures.endSurvey()
+        if forget {
+            pictures.survey = nil
+            pictures.surveyGone = []
+        }
+        updateFilmstripShown()
+        if hadKeyboard, let window = view.window { window.makeFirstResponder(keyboardView) }
+    }
+
+    /// ⌫ or the ✕: the active picture leaves Survey, nothing done to its file; the rest slide to their new places.
+    func takeOutOfSurvey() {
+        guard pictures.isSurveying, pictures.survey?.takeOutActive() != nil else { return NSSound.beep() }
+        showSurvey(slides: true)
+    }
+
+    /// The picture at `index` becomes active (a click on it).
+    func activateSurvey(_ index: Int) {
+        guard pictures.isSurveying else { return }
+        pictures.survey?.activate(index)
+        lookSurvey()
+        refreshChrome()
+        keyboardToSurvey()
+    }
+
+    /// The keyboard goes to the active picture, which Survey's keys reach through; the picture shown alone, hidden
+    /// behind Survey, would lose it to the window.
+    private func keyboardToSurvey() {
+        guard let window = view.window, window.firstResponder !== keyboardView else { return }
+        window.makeFirstResponder(keyboardView)
+    }
+
+    /// The file at `path` is going (Move to Trash): it leaves Survey now, and comes back if it comes back.
+    func surveyFileGone(_ path: String) {
+        guard var survey = pictures.survey, survey.paths.contains(path) else { return }
+        survey.takeOut(path)
+        pictures.surveyGone.append(path)
+        pictures.survey = survey
+        if pictures.isSurveying { showSurvey(slides: true) }
+    }
+
+    /// The files of the folder now: a picture of Survey whose file went leaves it, and one that went and is back (Undo
+    /// of a Move to Trash) comes back to its place.
+    func surveyFilesChanged(exists: (String) -> Bool) {
+        guard var survey = pictures.survey else { return }
+        var changed = false
+        for path in survey.paths where !exists(path) {
+            survey.takeOut(path)
+            pictures.surveyGone.append(path)
+            changed = true
+        }
+        for path in pictures.surveyGone where exists(path) {
+            survey.putBack(path)
+            changed = true
+        }
+        pictures.surveyGone.removeAll { exists($0) }
+        guard changed else { return }
+        pictures.survey = survey
+        if pictures.isSurveying { showSurvey(slides: true) }
+    }
+
+    /// Survey's keys, while it shows: the arrows move the active picture, ⌫ takes it out, Return shows it alone and
+    /// back, C with two left compares them, Z zooms them all together; false for any other key.
+    func surveyKey(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
+        if !pictures.isSurveying {
+            // Its active picture alone (Return): Return again shows Survey.
+            guard pictures.survey != nil, flags.isEmpty, event.keyCode == 36 || event.keyCode == 76 else {
+                return false
+            }
+            showSurvey()
+            return true
+        }
+        guard var survey = pictures.survey, flags.isEmpty || flags == [.shift] else { return false }
+        switch event.keyCode {
+        case 123: survey.step(-1)
+        case 124: survey.step(1)
+        case 125: survey.stepRow(true, rows: pictures.stage.surveyRows)
+        case 126: survey.stepRow(false, rows: pictures.stage.surveyRows)
+        case 51:
+            takeOutOfSurvey()
+            return true
+        case 36, 76:
+            // The active picture alone; Survey waits for Return.
+            guard let active = survey.activePath else { return true }
+            leaveSurveyPictures(forget: false)
+            surveyShowsAlone(active)
+            refreshChrome()
+            return true
+        default:
+            let key = event.charactersIgnoringModifiers?.lowercased()
+            if key == "c", flags.isEmpty, survey.paths.count == 2, let active = survey.activePath,
+                let other = survey.paths.first(where: { $0 != active })
+            {
+                leaveSurveyPictures(forget: true)
+                surveyShowsAlone(active)
+                // Begun at once after a picture; else once the file is read.
+                if shownBodyIsPicture { onSurveyCompare(other) } else { compareWhenShown = other }
+                return true
+            }
+            return false
+        }
+        pictures.survey = survey
+        lookSurvey()
+        refreshChrome()
+        keyboardToSurvey()
+        return true
+    }
+}

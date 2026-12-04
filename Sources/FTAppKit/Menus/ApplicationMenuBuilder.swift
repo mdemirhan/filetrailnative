@@ -214,6 +214,8 @@ enum ApplicationMenuBuilder {
             }
             background.submenu = backgroundMenu
             menu.addItem(background)
+            // The pictures selected together, after what the preview views show them on.
+            menu.addItem(context.command(.survey, "Survey"))
             menu.addItem(.separator())
             // Named for the view on screen once the menu is synced: "Make Icons Bigger", "Make Columns Wider"; "Zoom In"
             // while the pane shows a file.

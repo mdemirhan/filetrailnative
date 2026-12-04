@@ -112,7 +112,8 @@ final class LatestWork {
 
 /// What the viewer asks of a picture.
 struct PictureWants: Equatable, Sendable {
-    /// A RAW's embedded JPEG; nothing for another picture.
+    /// A RAW's embedded JPEG. Another picture has one picture, decoded whichever of the two is asked for: Embedded
+    /// JPEG Only asks for no RAW rendered, not for no JPEG.
     var embedded: Bool
     /// The picture made at the screen's size: a RAW rendered, any other decoded.
     var rendered: Bool
@@ -133,6 +134,9 @@ struct PictureWants: Equatable, Sendable {
 
     /// Whether this asks for a RAW rendered.
     var rendersARaw: Bool { rendered && rendersRaw }
+
+    /// Whether this asks for a picture that isn't a RAW decoded: any picture at all.
+    var decodesAPicture: Bool { embedded || rendered }
 }
 
 /// Reads and makes the viewer's pictures off the main thread, two at a time, the file shown before the files ahead
@@ -342,7 +346,10 @@ final class PictureLoader {
     private func schedule(_ path: String, wants: PictureWants, ahead: Bool) {
         let kept = cache.peek(path)
         let step: Step?
-        if kept?.headerTried != true || (wants.embedded && kept?.embeddedTried != true && kept?.header?.isRaw == true) {
+        let isRaw = kept?.header?.isRaw
+        if kept?.headerTried != true || (wants.embedded && kept?.embeddedTried != true && isRaw == true)
+            || (wants.decodesAPicture && kept?.renderTried != true && isRaw == false)
+        {
             step = .first
         } else if wants.rendersARaw, kept?.renderTried != true, kept?.isUnreadable == false {
             step = .render
@@ -507,7 +514,7 @@ final class PictureLoader {
                     made.embeddedTried = true
                 }
                 if !header.readsInImageIO { made.renderTried = true }
-            } else if wants.rendered, !made.renderTried {
+            } else if wants.decodesAPicture, !made.renderTried {
                 made.rendered = PictureReader.rendered(
                     url, header: header, longestSide: made.longestSide, hdr: wants.hdr)
                 made.renderTried = true

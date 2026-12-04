@@ -2236,7 +2236,7 @@ extension MainWindowController: ExplorerWindowHandle {
         }
     ).union([
         .increaseSize, .decreaseSize, .resetSize, .toggleHiddenFiles, .toggleFoldersFirst, .reverseGroupOrder,
-        .togglePreviewLayout,
+        .togglePreviewLayout, .survey,
     ])
 
     private func performCommand(_ command: AppCommand) {
@@ -2270,6 +2270,7 @@ extension MainWindowController: ExplorerWindowHandle {
         case .viewAsList: setMode(.list)
         case .viewAsPreviewGrid: setMode(.previewGrid)
         case .viewAsPreviewRows: setMode(.previewRows)
+        case .survey: survey()
         case .togglePreviewLayout:
             // From one preview view to the other.
             guard let layout = shownViewMode.previewsLayout else { return NSSound.beep() }

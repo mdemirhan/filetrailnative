@@ -1196,5 +1196,139 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !FileManager.default.fileExists(atPath: last) && !tab.isWriteLocked })
             await harness.close()
         }
+
+        // MARK: Survey
+
+        private func arrow(_ scalar: Int) -> String { String(UnicodeScalar(UInt16(scalar)).map(Character.init) ?? " ") }
+
+        /// A folder of four pictures, the first three of them selected.
+        private func surveyed(_ harness: ExplorerHarness) async throws -> (MainWindowController, [String]) {
+            let tab = try await tab(harness, last: "4.jpg") {
+                for (index, color) in [TestPictures.Color.red, .green, .blue, .grey].enumerated() {
+                    try TestPictures.writeJPEG(
+                        width: 600, height: 400, color: color, to: harness.folder.appending("\(index + 1).jpg"))
+                }
+            }
+            let chosen = ["1.jpg", "2.jpg", "3.jpg"].map { real(harness, $0) }
+            tab.activePane.content.select(paths: chosen)
+            return (tab, chosen)
+        }
+
+        // ⇧⌘Y shows the pictures selected together, the first active and the bar saying how many; → and ← move the
+        // active picture, which the tag keys and the Info panel act on; ⌫ takes it out, nothing done to the file, and the
+        // rest are laid out again; Return shows the active picture alone and Return again brings Survey back; Esc ends
+        // it, the viewer closes and the list selects the pictures it still showed.
+        @Test func surveyShowsTheSelectedPicturesTogether() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, chosen) = try await surveyed(harness)
+            #expect(tab.canPerform(.survey))
+            tab.perform(.survey)
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(viewer.isSurveying && viewer.pictures.survey?.paths == chosen)
+            #expect(viewer.surveyActivePath == chosen[0] && viewer.targetPath == chosen[0])
+            #expect(viewer.surveyTitle == "Survey \u{00B7} 3 pictures")
+            #expect(await waitUntil { viewer.pictures.surveyShown.count == 3 })
+            #expect(await waitUntil { viewer.pictures.surveyShown.allSatisfy { $0.drawn != nil } })
+            try #require(tab.window).layoutIfNeeded()
+            #expect(viewer.pictures.stage.surveyRows.reduce(0, +) == 3)
+            // Not again from a viewer.
+            #expect(!tab.canPerform(.survey))
+            let active = { viewer.pictures.surveyShown.map(\.panel.survey.look.isActive) }
+            #expect(active() == [true, false, false])
+
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            #expect(viewer.surveyActivePath == chosen[1] && active() == [false, true, false])
+            try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
+            try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
+            #expect(viewer.surveyActivePath == chosen[0])
+            // A click chooses a picture, zooming none, and the keyboard goes with it.
+            #expect(viewer.pictures.surveyShown.allSatisfy { !$0.imageView.clickZooms })
+            viewer.pictures.onSurveyClick(2)
+            #expect(viewer.surveyActivePath == chosen[2] && active() == [false, false, true])
+            #expect(tab.window?.firstResponder === viewer.pictures.surveyShown[2].imageView.keyboardView)
+            viewer.pictures.onSurveyClick(0)
+            #expect(viewer.surveyActivePath == chosen[0])
+
+            // ⌫: out of Survey, the file left where it is.
+            try press("\u{7f}", 51, in: tab)
+            #expect(viewer.pictures.survey?.paths == [chosen[1], chosen[2]] && viewer.surveyActivePath == chosen[1])
+            #expect(FileManager.default.fileExists(atPath: chosen[0]))
+            #expect(viewer.surveyTitle == "Survey \u{00B7} 2 pictures")
+
+            // Return: the active picture alone, then Survey again.
+            try press("\r", 36, in: tab)
+            #expect(!viewer.isSurveying && viewer.path == chosen[1] && viewer.pictures.survey != nil)
+            try press("\r", 36, in: tab)
+            #expect(viewer.isSurveying && viewer.pictures.surveyShown.count == 2)
+
+            // Esc: Survey ends, the list selecting what it showed.
+            try press("\u{1b}", 53, in: tab)
+            #expect(await waitUntil { tab.activePane.viewer == nil })
+            #expect(await waitUntil { Set(tab.activePane.content.selection.paths) == Set([chosen[1], chosen[2]]) })
+        }
+
+        // Taken out down to one, the last picture shows alone; C with two left compares them, the active one the select,
+        // pressed before the first file Survey opened on was read, and after its pictures were drawn.
+        @Test(arguments: [false, true])
+        func surveyDownToOneShowsItAloneAndTwoCompare(drawnFirst: Bool) async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, chosen) = try await surveyed(harness)
+            tab.perform(.survey)
+            let viewer = try #require(tab.activePane.viewer)
+            if drawnFirst {
+                #expect(await waitUntil { viewer.pictures.surveyShown.allSatisfy { $0.drawn != nil } })
+            }
+            try press("\u{7f}", 51, in: tab)
+            #expect(viewer.pictures.survey?.paths.count == 2)
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            try press("c", 8, in: tab)
+            #expect(!viewer.isSurveying && viewer.pictures.survey == nil)
+            #expect(await waitUntil { viewer.isComparing })
+            #expect(viewer.path == chosen[2] && viewer.comparePath == chosen[1])
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil && viewer.pictures.candidate.drawn != nil })
+
+            tab.activePane.content.select(paths: chosen)
+            try press("\u{1b}", 53, in: tab)
+            try press("\u{1b}", 53, in: tab)
+            #expect(await waitUntil { tab.activePane.viewer == nil })
+            tab.activePane.content.select(paths: Array(chosen.prefix(2)))
+            tab.perform(.survey)
+            let again = try #require(tab.activePane.viewer)
+            try press("\u{7f}", 51, in: tab)
+            #expect(!again.isSurveying && again.pictures.survey == nil && again.path == chosen[1])
+        }
+
+        // Move to Trash takes the active picture to the Trash and out of Survey at once; Undo brings it back into its
+        // place. Z zooms every picture together, and Z again fits them.
+        @Test func surveyMoveToTrashAndUndoAndZoomTogether() async throws {
+            PreparingSheet.isEnabled = false
+            let harness = try ExplorerHarness.windowless()
+            let writes = try harness.writeOperations()
+            defer { withExtendedLifetime(writes) {} }
+            let (tab, chosen) = try await surveyed(harness)
+            tab.perform(.survey)
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { viewer.pictures.surveyShown.allSatisfy { $0.drawn != nil } })
+            try #require(tab.window).layoutIfNeeded()
+
+            try press("z", 6, in: tab)
+            #expect(viewer.pictures.surveyShown.allSatisfy { $0.imageView.isActualSize })
+            try press("z", 6, in: tab)
+            #expect(viewer.pictures.surveyShown.allSatisfy { !$0.imageView.isActualSize })
+
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            #expect(tab.canPerform(.trashSelection))
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { viewer.pictures.survey?.paths == [chosen[0], chosen[2]] })
+            #expect(await waitUntil { !FileManager.default.fileExists(atPath: chosen[1]) && !tab.isWriteLocked })
+            tab.perform(.undo)
+            #expect(await waitUntil { FileManager.default.fileExists(atPath: chosen[1]) && !tab.isWriteLocked })
+            tab.activePane.reload(changedPaths: nil)
+            #expect(await waitUntil { viewer.pictures.survey?.paths == chosen })
+            #expect(viewer.surveyActivePath == chosen[1])
+            await harness.close()
+        }
     }
 }

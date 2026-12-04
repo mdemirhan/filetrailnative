@@ -124,6 +124,26 @@ private final class Order: @unchecked Sendable {
         #expect(raw.rendered != nil && raw.embedded == nil && !raw.embeddedTried)
     }
 
+    // A picture that isn't a RAW has one picture: Embedded JPEG Only decodes it, shown or far ahead, as the other
+    // settings do.
+    @Test func aJPEGIsDecodedWhateverTheRawSettingAsks() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let shown = folder.url.appending(path: "shown.jpg")
+        let ahead = folder.url.appending(path: "ahead.jpg")
+        try TestPictures.writeJPEG(width: 600, height: 400, color: .red, to: shown)
+        try TestPictures.writeJPEG(width: 600, height: 400, color: .blue, to: ahead)
+        let loader = PictureLoader(pressure: MemoryPressure())
+        loader.load(shown.path, wants: wants(rendered: false), ahead: false)
+        let made = try #require(await loaded(loader, shown.path) { $0.renderTried })
+        #expect(near(color(made.rendered), .red) && made.embedded == nil)
+        var far = wants(rendered: false)
+        far.rendersRaw = false
+        loader.load(ahead.path, wants: far, ahead: true)
+        let madeAhead = try #require(await loaded(loader, ahead.path) { $0.renderTried })
+        #expect(near(color(madeAhead.rendered), .blue))
+    }
+
     // The files ahead wait behind the file shown, and a step takes back the work for those left behind.
     @Test func workForFilesLeftBehindIsTakenBack() async throws {
         let folder = try TemporaryDirectory()

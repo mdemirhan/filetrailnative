@@ -405,7 +405,7 @@ public enum CommandAvailability {
         if ShortcutPolicy.treeFocusBucket(of: command) == .contentOnly { return true }
         switch command {
         case .viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviewGrid, .viewAsPreviewRows, .togglePreviewLayout,
-            .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
+            .survey, .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
             .previewCaptionsOver, .groupByNone, .groupByName, .groupByModified,
             .groupByCreated, .groupByLastOpened, .groupByAdded, .groupByDateTaken, .groupBySize, .groupByKind,
             .groupByCategory,
@@ -714,6 +714,12 @@ public enum CommandAvailability {
         // Preview Grid and Rows goes from one to the other.
         case .togglePreviewLayout, .previewCaptionNone, .previewCaptionName, .previewCaptionDetails:
             return context.previewsShown ?? true
+        // Two pictures or more selected: Survey shows them together.
+        case .survey:
+            return context.selectedPathsInViewOrder.lazy.filter { path in
+                FileCategory.of(fileExtension: String(NodePath.extname(path).dropFirst()), isFolder: false)
+                    == .pictures
+            }.prefix(2).count == 2
         case .previewCaptionsUnder, .previewCaptionsOver:
             return (context.previewsShown ?? true) && (context.previewCaptionsShown ?? true)
         // A preview view's background: of the view on screen, or of the one a file shown borrows it from.

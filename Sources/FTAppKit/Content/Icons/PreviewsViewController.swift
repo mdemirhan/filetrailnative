@@ -24,16 +24,18 @@ enum PreviewThumbnails {
     /// again (`SidecarTurns`).
     nonisolated static let sidecarTurns = SidecarTurns()
 
+    /// A picture's version: its file's and the turn it is made with. A sidecar rewritten with the same turn, as
+    /// Lightroom does every few seconds while a picture is edited, makes nothing again; a new turn does.
+    nonisolated static func previewVersion(ofPath path: String, turns: SidecarTurns) -> String? {
+        FileThumbnailService.fileVersion(ofPath: path).map { version in
+            turns.turn(ofPath: path).map { "\(version):turn\($0)" } ?? version
+        }
+    }
+
     static let store = ThumbnailStore(
         provider: FileThumbnailService(
             renderer: PicturePreviewRenderer(diskCache: diskCache, turn: { sidecarTurns.turn(ofPath: $0) }),
-            version: { path in
-                // A picture's version is its file's and the turn it is made with: a sidecar rewritten with the same
-                // turn, as Lightroom does every few seconds while a picture is edited, makes nothing again.
-                FileThumbnailService.fileVersion(ofPath: path).map { version in
-                    sidecarTurns.turn(ofPath: path).map { "\(version):turn\($0)" } ?? version
-                }
-            }),
+            version: { previewVersion(ofPath: $0, turns: sidecarTurns) }),
         memoryLimit: ThumbnailStore.previewMemoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory),
         previewsAliasesOriginals: true)
 

@@ -27,7 +27,7 @@
             "showInFinder",
             "showLastSearchResults", "advancedSearch", "clearSearchConditions",
             "viewAsIcons", "viewAsList", "viewAsDetails", "viewAsPreviewGrid", "viewAsPreviewRows",
-            "togglePreviewLayout",
+            "togglePreviewLayout", "survey",
             "previewCaptionNone", "previewCaptionName", "previewCaptionDetails", "previewCaptionsUnder",
             "previewCaptionsOver", "pictureBackgroundWindow", "pictureBackgroundNeutralGrey", "pictureBackgroundBlack",
             "increaseSize", "decreaseSize", "resetSize",

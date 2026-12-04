@@ -139,11 +139,23 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// Compare asked for: the window finds the candidate, the file after the one shown, and begins it
     /// (`beginCompare`). Compare ended: the window selects the select again.
     var onCompare: (_ begins: Bool) -> Void = { _ in }
+    /// C in Survey with two pictures left: Compare begins on the one shown, the active one, with `candidate`, the other.
+    var onSurveyCompare: (_ candidate: String) -> Void = { _ in }
+    /// Survey shows its active picture alone (Return, one left, C): the window shows it in place, as a step does; nil
+    /// shows it here alone.
+    var onSurveyShows: ((String) -> Void)?
+    /// The candidate C in Survey chose, for Compare to begin with once the file shown is read as a picture: Survey
+    /// may begin before the first file it opened on was read.
+    var compareWhenShown: String?
     /// Whether there is another picture to compare the one shown with.
     var canCompare: () -> Bool = { false }
     /// Make Select or Swap asked for in Compare: the window finds the pictures, and shows them
     /// (`showComparing(select:candidate:)`).
     var onCompareMove: (CompareMove) -> Void = { _ in }
+    /// Esc ended Survey: the pictures it still showed, which the list selects.
+    var onSurveyEnd: ([String]) -> Void = { _ in }
+    /// The captions Survey takes: those of the pane's Previews view.
+    var surveyCaptions: () -> (captions: PreviewCaption, place: PreviewCaptionPlace) = { (.name, .under) }
     /// A file clicked in the filmstrip, by its place in it.
     var onFilmstripChoice: (Int) -> Void = { _ in }
     /// A file right-clicked in the filmstrip, by its place in it: the window's menu for it.
@@ -361,6 +373,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         pictures.stage.isHidden = true
         imageView.onChange = { [weak self] in self?.zoomChanged() }
         pictures.onChange = { [weak self] in self?.picturesChanged() }
+        pictures.onSurveyClick = { [weak self] index in self?.activateSurvey(index) }
         pictures.room = { [weak self] in self?.pictureRoom ?? (CGSize(width: 3840, height: 2160), false) }
         filmstrip.onChoose = { [weak self] index in self?.onFilmstripChoice(index) }
         filmstrip.onMenu = { [weak self] index in self?.onFilmstripMenu(index) }
@@ -444,7 +457,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if !scrollView.isHidden { return textView }
         if !previewScroll.isHidden { return previewView }
         if !pdfView.isHidden { return pdfView }
-        if !pictures.stage.isHidden { return imageView.keyboardView }
+        if !pictures.stage.isHidden {
+            // In Survey, its active picture's: the picture shown alone is hidden behind it.
+            return (pictures.surveyActiveSlot?.imageView ?? imageView).keyboardView
+        }
         if !mediaView.isHidden { return mediaView }
         if !quickLook.isHidden, let preview = quickLook.keyboardView { return preview }
         return view
@@ -728,7 +744,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// keyboard. In Read it closes the viewer, in place and beside the list: the pane shows its folder again.
     private func cancel() -> Bool {
         if closeTextFind() { return true }
-        if pictures.isComparing {
+        if pictures.isSurveying || pictures.survey != nil {
+            endSurvey()
+        } else if pictures.isComparing {
             endCompare()
         } else if isEditing {
             setEditing(false)
@@ -760,6 +778,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         keepMiddleOfPicture()
         // A Z held on the file before has nothing to give back to on this one.
         zoomPress = nil
+        compareWhenShown = nil
         self.path = path
         // Nothing is known of the new file until it is read: the old one's kind isn't kept meanwhile.
         file = nil
@@ -831,6 +850,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private func apply(_ file: ViewerFile, keepingPlace: Bool) {
         self.file = file
         knownModified = file.modified
+        let compareWith = compareWhenShown
+        compareWhenShown = nil
         switch file.content {
         case .text(let text, let format, let language, let indentation):
             self.format = format
@@ -876,6 +897,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                     pictures.confirm(modified: file.modified)
                 }
                 labelPicture()
+                if let compareWith { onSurveyCompare(compareWith) }
             } else if let pdf = file.pdf {
                 // Shown before its pages are set, so it has the pane's width to fit them to.
                 let again = keepingPlace && shownBody == .pdf
@@ -995,6 +1017,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             showBody(.quickLook)
         }
         updateFullScreenBars()
+        // Survey's captions and stars come with each picture's header.
+        if pictures.isSurveying { lookSurvey() }
         refreshChrome()
     }
 
@@ -1314,6 +1338,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// any other key, and when the keyboard is elsewhere.
     func pagesKey(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown else { return false }
+        // Survey's keys first: its arrows move the active picture, not the file shown.
+        if pictures.survey != nil, hasKeyboard, !event.isARepeat || pictures.isSurveying, surveyKey(event) {
+            return true
+        }
         let command = commandForKey(event)
         let inFindBar = (view.window?.firstResponder as? NSView)?.isDescendant(of: findBar) == true
         // The zoom keys the menu doesn't listen for (⌘=, ⌘+'s other key) would reach the window only through the view
@@ -1327,7 +1355,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // The picture's tools, for every file: a tool that doesn't apply beeps.
         if let command, Self.pictureCommands.contains(command), hasKeyboard, !keyStaysWithText(event) {
             guard !event.isARepeat else { return true }
-            let before = (fit: imageView.fit, place: imageView.place)
+            let zoomed = pictures.surveyActiveSlot?.imageView ?? imageView
+            let before = (fit: zoomed.fit, place: zoomed.place)
             if runPictureCommand(command) {
                 if command == .viewerZoom, showsPicture {
                     zoomPress = ZoomPress(
@@ -1970,19 +1999,25 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         guard isViewLoaded else { return }
         // In Compare, the candidate: the file the arrows step, whose place among the folder's files the bar says; each
         // panel says which is the select.
-        let name = comparePath.map(NodePath.basename) ?? fileName ?? (mode == .following ? "Nothing selected" : "")
-        // The tags of the file named: the candidate's in Compare, whose panels each say their own.
-        let tags = (comparePath ?? path).map(tagsOf) ?? (colors: [], names: [])
+        let name =
+            surveyTitle ?? comparePath.map(NodePath.basename) ?? fileName
+            ?? (mode == .following ? "Nothing selected" : "")
+        // The tags of the file named: Survey's active picture, the candidate in Compare, whose panels each say their
+        // own.
+        let tags = targetPath.map(tagsOf) ?? (colors: [], names: [])
+        let surveying = pictures.isSurveying
         shownCanFollow = canFollow()
         header.update(
             ViewerHeaderView.State(
                 name: name, mode: mode, isText: isText,
                 isEditing: isEditing, isDirty: isDirty, hasPreview: isText && language.hasPreview,
                 showsPreview: showsPreview, languageID: language.id,
-                position: position.map {
-                    ViewerHeaderView.Position(index: $0.index, count: $0.count, ofSelection: positionIsOfSelection)
-                },
-                settings: settings, zoom: isText ? nil : zoomSteps, canFind: canFind,
+                position: surveying
+                    ? nil
+                    : position.map {
+                        ViewerHeaderView.Position(index: $0.index, count: $0.count, ofSelection: positionIsOfSelection)
+                    },
+                settings: settings, zoom: isText || surveying ? nil : zoomSteps, canFind: canFind,
                 keys: ViewerHeaderView.Keys(
                     save: keyLabel(.saveViewerFile), next: keyLabel(.nextViewerFile),
                     previous: keyLabel(.previousViewerFile),
@@ -2026,9 +2061,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 let noun = showsSlides ? "Slide" : "Page"
                 parts.append("\(noun) \(FormatLocale.count(index + 1)) of \(FormatLocale.count(pageCount))")
             }
-            // In Compare, of the candidate, whose name the bar says, as its tags are.
-            let candidate = comparePath
-            let picture = candidate == nil ? imageView : pictures.candidate.imageView
+            // In Compare, of the candidate, whose name the bar says, as its tags are; in Survey, of its active picture.
+            let candidate = surveyActivePath ?? comparePath
+            let picture =
+                pictures.surveyActiveSlot?.imageView ?? (comparePath == nil ? imageView : pictures.candidate.imageView)
             if shownBody == .image, picture.image != nil {
                 let size = picture.pixelSize
                 parts.append("\(FormatLocale.count(Int(size.width))) × \(FormatLocale.count(Int(size.height)))")
@@ -2053,7 +2089,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private var zoomPercent: Int? {
         // In Compare, the candidate's, whose name, pixels and size the bars say: the two are zoomed by the share of
         // each picture, so their scales differ.
-        let picture = comparePath == nil ? imageView : pictures.candidate.imageView
+        let picture =
+            pictures.surveyActiveSlot?.imageView ?? (comparePath == nil ? imageView : pictures.candidate.imageView)
         let scale: CGFloat? =
             switch shownBody {
             case .pdf: pdfView.document == nil ? nil : pdfView.scaleFactor
@@ -2099,7 +2136,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         guard let press = zoomPress else { return }
         zoomPress = nil
         guard time - press.time >= NSEvent.keyRepeatDelay, showsPicture else { return }
-        imageView.restore(fit: press.fit, place: press.place)
+        // In Survey, its pictures together, the active one leading.
+        (pictures.surveyActiveSlot?.imageView ?? imageView).restore(fit: press.fit, place: press.place)
     }
 
     /// The window lost the keyboard: a Z held, and the mouse held on a picture, let go, as if released now.

@@ -138,6 +138,15 @@ extension MainWindowController {
         updatePosition(of: viewer, in: pane, forward: forward)
     }
 
+    /// Survey shows `path`, its active picture, alone (Return, one left, C): the file shown in place, its place in
+    /// the folder and the files ahead as a step has them; the list keeps the pictures chosen for Survey selected.
+    private func surveyShows(_ path: String, in viewer: TextViewerController, of pane: BrowserPane) {
+        pane.navigationHistory.record(path, mode: .replace)
+        viewer.show(path, focus: true)
+        updatePosition(of: viewer, in: pane)
+        paneChanged(.history, in: pane)
+    }
+
     func viewableFiles(of pane: BrowserPane) -> [String] {
         folderFiles(of: pane).files
     }
@@ -232,7 +241,10 @@ extension MainWindowController {
     }
 
     /// C: Compare begins with the picture after the one shown as the candidate, or ends, the select selected again.
-    private func compare(_ begins: Bool, in viewer: TextViewerController, of pane: BrowserPane) {
+    /// `chosen`: the candidate, chosen already (C in Survey); else the picture after the select.
+    private func compare(
+        _ begins: Bool, in viewer: TextViewerController, of pane: BrowserPane, candidate chosen: String? = nil
+    ) {
         guard let path = viewer.path else { return }
         guard begins else {
             if viewer.selectionSet == nil, pane.content.listedEntry(at: path) != nil {
@@ -241,12 +253,17 @@ extension MainWindowController {
             updatePosition(of: viewer, in: pane)
             return
         }
-        let folder = folderFiles(of: pane)
-        let pictures = folder.pictures
-        guard pictures.count > 1 else { return NSSound.beep() }
-        // The picture after the select, or before it from the last.
-        let index = folder.place(of: path, amongPictures: true) ?? -1
-        let candidate = pictures[index + 1 < pictures.count ? index + 1 : index - 1]
+        let candidate: String
+        if let chosen {
+            candidate = chosen
+        } else {
+            let folder = folderFiles(of: pane)
+            let pictures = folder.pictures
+            guard pictures.count > 1 else { return NSSound.beep() }
+            // The picture after the select, or before it from the last.
+            let index = folder.place(of: path, amongPictures: true) ?? -1
+            candidate = pictures[index + 1 < pictures.count ? index + 1 : index - 1]
+        }
         viewer.beginCompare(candidate: candidate)
         if viewer.selectionSet == nil { pane.content.select(paths: [candidate]) }
         updatePosition(of: viewer, in: pane)
@@ -294,7 +311,11 @@ extension MainWindowController {
         guard !actions.refuseWhileBusy(.operation(.trash)) else { return }
         Task { [weak self] in
             guard await viewer.confirmLeave(), let self, pane.viewer === viewer else { return }
-            if viewer.isComparing {
+            if viewer.isSurveying {
+                // Survey's active picture goes, out of Survey at once; Undo brings it back into Survey when its file
+                // is back in the folder (`surveyFilesChanged`).
+                viewer.surveyFileGone(target)
+            } else if viewer.isComparing {
                 // The candidate goes; the next picture takes its place, or Compare ends with none left to compare.
                 // The next picture, or the one before from the last.
                 if self.folderFiles(of: pane).pictures.count <= 2
@@ -789,11 +810,13 @@ extension MainWindowController {
             // The viewer's own letters and arrows too, which are no other command's.
             return self.windowShortcuts.shortcuts.viewerCommand(pressed: pressed)
         }
-        // The background of the pane's preview view (Preview Grid's from the other views), which follows it.
+        // The background of the pane's preview view (Preview Grid's from the other views), which follows it, and the
+        // captions Survey takes from it.
         viewer.pictureBackground = pane.content.pictureBackground
-        pane.content.onPictureBackgroundChanged = { [weak pane] in
-            guard let pane else { return }
-            pane.viewer?.pictureBackground = pane.content.pictureBackground
+        pane.content.onViewerLookChanged = { [weak pane] in
+            guard let pane, let viewer = pane.viewer else { return }
+            viewer.pictureBackground = pane.content.pictureBackground
+            viewer.lookSurvey()
         }
         viewer.showsNextAfterTagKey = preferences.selectNextAfterTagKey
         viewer.onShowsNextAfterTagKeyChange = { [weak self] on in
@@ -803,9 +826,26 @@ extension MainWindowController {
             guard let self, let pane, let viewer, pane.viewer === viewer else { return }
             self.compare(begins, in: viewer, of: pane)
         }
+        viewer.onSurveyShows = { [weak self, weak pane, weak viewer] path in
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return }
+            self.surveyShows(path, in: viewer, of: pane)
+        }
+        viewer.onSurveyCompare = { [weak self, weak pane, weak viewer] candidate in
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return }
+            self.compare(true, in: viewer, of: pane, candidate: candidate)
+        }
         viewer.onCompareMove = { [weak self, weak pane, weak viewer] move in
             guard let self, let pane, let viewer, pane.viewer === viewer else { return }
             self.moveCompare(move, in: viewer, of: pane)
+        }
+        // Survey's captions are the pane's preview view's (Preview Grid's from the other views), as its background is.
+        viewer.surveyCaptions = { [weak pane] in
+            let look = pane?.content.previewLook ?? PreviewLook(caption: .name)
+            return (look.caption, look.captionPlace)
+        }
+        viewer.onSurveyEnd = { [weak self, weak pane, weak viewer] remaining in
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return }
+            self.surveyEnded(remaining, in: pane)
         }
         viewer.canCompare = { [weak self, weak pane] in
             guard let self, let pane else { return false }
@@ -1134,7 +1174,10 @@ extension MainWindowController {
 
     /// The list under a file in place was read: the file's place among the folder's files follows.
     func inPlaceViewerListChanged(in pane: BrowserPane) {
-        if let viewer = pane.viewer, viewer.mode == .inPlace { updatePosition(of: viewer, in: pane) }
+        guard let viewer = pane.viewer, viewer.mode == .inPlace else { return }
+        updatePosition(of: viewer, in: pane)
+        // A picture of Survey whose file went leaves it, and one back comes back (Undo of a Move to Trash).
+        viewer.surveyFilesChanged { [weak pane] path in pane?.content.listedEntry(at: path) != nil }
     }
 
     /// A pane finished its first read: the file a following viewer showed is selected again in the list beside it,

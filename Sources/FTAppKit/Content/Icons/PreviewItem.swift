@@ -277,6 +277,42 @@ final class PreviewRatingLabel: PictureLabel {
             width: ceil(text.width) + Self.padding.width * 2, height: ceil(text.height) + Self.padding.height * 2)
     }
 
+    /// The pictures of the stars drawn, by what they say and the screen's scale: a handful in all (one to five stars,
+    /// "★1" to "★5", ✕), drawn once and reused as items scroll in with other ratings, so a fast scroll draws no text.
+    private struct Drawn: Hashable {
+        var text: String
+        var scale: CGFloat
+        var size: NSSize
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(text)
+            hasher.combine(scale)
+            hasher.combine(size.width)
+            hasher.combine(size.height)
+        }
+    }
+    private static var drawn: [Drawn: CGImage] = [:]
+
+    override func updateLayer() {
+        guard let layer else { return }
+        let scale = Self.scale(of: self)
+        let key = Drawn(text: stringValue, scale: scale, size: bounds.size)
+        let picture: CGImage?
+        if let kept = Self.drawn[key] {
+            picture = kept
+        } else {
+            picture = self.picture(scale: scale)
+            // A few dozen at most: the texts are a handful, the scales one or two.
+            if let picture, Self.drawn.count < 64 { Self.drawn[key] = picture }
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.contentsScale = scale
+        layer.contentsGravity = .resize
+        layer.contents = picture
+        CATransaction.commit()
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let fill =
             rating == .rejected

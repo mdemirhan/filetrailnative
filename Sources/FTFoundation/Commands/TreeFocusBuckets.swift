@@ -25,7 +25,7 @@ extension ShortcutPolicy {
             .showFolderInOtherPane, .goToOtherPaneFolder, .equalizePanes, .calculateSize, .toggleFavorite,
             .showInFinder,
             .showLastSearchResults, .advancedSearch, .clearSearchConditions, .viewAsIcons,
-            .viewAsList, .viewAsDetails, .viewAsPreviewGrid, .viewAsPreviewRows, .togglePreviewLayout,
+            .viewAsList, .viewAsDetails, .viewAsPreviewGrid, .viewAsPreviewRows, .togglePreviewLayout, .survey,
             .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
             .previewCaptionsOver, .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack,
             .increaseSize, .decreaseSize, .resetSize, .zoomToFit, .goToPage, .groupByNone, .groupByName,

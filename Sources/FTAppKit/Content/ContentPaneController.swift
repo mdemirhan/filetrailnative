@@ -424,9 +424,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func setMode(_ newMode: ExplorerViewMode) {
         guard newMode != mode || pane == nil else { return }
         let foldedBefore = foldsSidecars
-        let backgroundBefore = pictureBackground
-        // The other preview view may have another background: the viewer takes it whichever way the pane goes.
-        defer { backgroundMayHaveChanged(from: backgroundBefore) }
+        let lookBefore = previewLook
+        // The other preview view may have another background and captions: the viewer takes them whichever way the
+        // pane goes.
+        defer { lookMayHaveChanged(from: lookBefore) }
         // Preview Grid and Preview Rows are one pane laid out two ways: the other lays it out again with its own size
         // and captions, keeping its place and its selection, as a size changed does.
         let staysPreviews = mode.isPreviews && newMode.isPreviews && pane is PreviewsViewController
@@ -2152,9 +2153,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func previewLookChanged(_ look: PreviewLook) {
         let layout = shownLayout
         guard look != columnState.previewLooks[layout] else { return }
-        let backgroundBefore = pictureBackground
+        let lookBefore = previewLook
         columnState.previewLooks[layout] = look
-        backgroundMayHaveChanged(from: backgroundBefore)
+        lookMayHaveChanged(from: lookBefore)
         pane?.columnsChanged()
         syncSizeSlider()
         onPreviewLookChanged?(layout, look)
@@ -2263,15 +2264,20 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// it with the view's captions, and the viewer shows its pictures on it too.
     var pictureBackground: PictureBackground { previewLook.background }
 
-    /// The background behind the pictures changed (another look, another view): the viewer takes it.
-    var onPictureBackgroundChanged: (() -> Void)?
+    /// What the viewer takes from the preview view changed (another look, another view): the background behind its
+    /// pictures, and the captions Survey shows.
+    var onViewerLookChanged: (() -> Void)?
 
-    private func backgroundMayHaveChanged(from before: PictureBackground) {
+    private func lookMayHaveChanged(from before: PreviewLook) {
         // Another view may draw over another background, the same as before or not: the messages are written on it.
         container.stateView.setBackground(pane?.itemsBackground ?? .window)
-        guard pictureBackground != before else { return }
-        pane?.pictureBackgroundChanged()
-        onPictureBackgroundChanged?()
+        let now = previewLook
+        if now.background != before.background { pane?.pictureBackgroundChanged() }
+        guard
+            now.background != before.background || now.caption != before.caption
+                || now.captionPlace != before.captionPlace
+        else { return }
+        onViewerLookChanged?()
     }
 
     /// Settings → General ▸ Show available space in every folder, from the preferences: off, the status bar says the
@@ -2290,9 +2296,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func setColumns(_ state: ListColumnState) {
         guard state != columnState else { return }
         let foldedBefore = foldsSidecars
-        let backgroundBefore = pictureBackground
+        let lookBefore = previewLook
         columnState = state
-        backgroundMayHaveChanged(from: backgroundBefore)
+        lookMayHaveChanged(from: lookBefore)
         pane?.columnsChanged()
         syncSizeSlider()
         if foldsSidecars != foldedBefore { refold() }

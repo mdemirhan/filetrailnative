@@ -112,9 +112,13 @@ final class PictureSlot {
         imageView.onSettled = { [weak self] in self?.settled() }
         imageView.onViewChange = { [weak self] in
             self?.updateNavigator()
+            self?.panel.placeSurveyPicture()
             self?.onViewChange()
         }
-        imageView.onLayout = { [weak self] in self?.updateNavigator() }
+        imageView.onLayout = { [weak self] in
+            self?.updateNavigator()
+            self?.panel.placeSurveyPicture()
+        }
         panel.navigator.onMove = { [weak self] middle in self?.imageView.move(middle: middle) }
         panel.navigator.onPress = { [weak self] in
             guard let self, let window = self.imageView.window else { return }
@@ -306,6 +310,7 @@ final class PictureSlot {
             }
             drawn = picture
             if header.frames > 1, let path { imageView.animate(DiskPath(path).url(isDirectory: false)) }
+            panel.placeSurveyPicture()
             onFirstDrawn()
         } else {
             drawn = picture
@@ -346,6 +351,18 @@ final class PictureSlot {
     var switchesRaw: Bool { versions.header?.isRaw == true && !isUnsupported }
 
     /// J: the embedded JPEG, or the RAW rendered, made now if it wasn't.
+    /// A RAW shown from its embedded JPEG alone (Survey's, before it is zoomed) has the RAW itself rendered, for the
+    /// part shown at 100%; any other picture is as it is.
+    func rendersRaw() {
+        guard prefersEmbedded, let header = versions.header, header.isRaw, header.readsInImageIO, let path else {
+            return
+        }
+        prefersEmbedded = false
+        loader.load(path, wants: currentWants, ahead: false)
+        redraw()
+        onChange()
+    }
+
     func switchRaw() {
         guard switchesRaw, let path else { return }
         prefersEmbedded = badge == .raw

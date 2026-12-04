@@ -166,6 +166,8 @@ Each line of features.md and the decisions in `decisions/views.md`, `decisions/n
 
 ## 7. XMP read: ratings on the pictures and in the filter bar, labels and keywords in Info, the turn applied
 
+**Built (2026-12-04)**, with these changes from what follows: the filter bar is never applied to search results, so Rating narrows folders only, and search results show the stars of a picture's own XMP until item 10 gives them sidecars; the Info panel's Dimensions stay as the file stores them, and the turn is a row of Rating & Keywords; Help has a section "Culling a shoot" in the Views topic rather than a topic of its own; where a picture is too small for every badge, the stars stay and the format's and the sidecars' badges give way.
+
 **Why**: photographers bring stars, labels, keywords and turns made in Lightroom, Capture One and Bridge, and the app shows none of it: a RAW turned upright in Lightroom still shows on its side. Read only, and shown only: nothing here writes, sorts, groups, filters or searches by them (the owner, 2026-12-03).
 
 ### Read
