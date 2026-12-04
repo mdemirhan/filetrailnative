@@ -77,6 +77,42 @@ struct OtherSidecarsTests {
         #expect(alone.rating == .stars(3))
     }
 
+    // Lightroom Classic writes an `.acr` beside its `.xmp`: two files of one edit, not two apps that disagree on who
+    // edited the picture. The XMP names the app, and the `.acr` says otherwise on nothing; alone, it names the app.
+    // Two XMPs naming two apps still disagree.
+    @Test func anEditingAppsFileBesideAnXMPDoesNotDisagreeOnWhoEdited() throws {
+        let lightroom = XMPFields([
+            XMPProperty(
+                namespace: XMPNamespace.xmp, name: "CreatorTool",
+                value: "Adobe Photoshop Lightroom Classic 14.0 (Macintosh)"),
+            XMPProperty(namespace: XMPNamespace.cameraRaw, name: "HasSettings", value: "True"),
+        ])
+        #expect(lightroom.hasDevelopSettings)
+        let acr = try #require(OtherSidecars.fields(name: "IMG.acr", text: nil))
+        let packets = [
+            XMPPacket(origin: .sidecar("IMG.xmp"), fields: lightroom),
+            XMPPacket(origin: .sidecar("IMG.acr"), fields: acr),
+        ]
+        let summary = XMPSummary(packets: packets, pictureName: "IMG.CR2", isRaw: true)
+        #expect(summary.editedWith == "Adobe Photoshop Lightroom Classic")
+        #expect(!summary.disagreements.contains(.edited) && summary.dissenters.isEmpty)
+        #expect(summary.sources == [.sidecar("IMG.xmp"), .sidecar("IMG.acr")])
+        let alone = XMPSummary(packets: [packets[1]], pictureName: "IMG.CR2", isRaw: true)
+        #expect(alone.editedWith == "Adobe Camera Raw" && alone.dissenters.isEmpty)
+        // With a `.dop` too: still no disagreement.
+        let dop = try #require(OtherSidecars.fields(name: "IMG.dop", text: nil))
+        let three = packets + [XMPPacket(origin: .sidecar("IMG.dop"), fields: dop)]
+        #expect(XMPSummary(packets: three, pictureName: "IMG.CR2", isRaw: true).dissenters.isEmpty)
+        // The picture's own XMP from Capture One, older, against the sidecar's Lightroom: a disagreement.
+        let captureOne = XMPFields([
+            XMPProperty(namespace: XMPNamespace.xmp, name: "CreatorTool", value: "Capture One 23"),
+            XMPProperty(namespace: XMPNamespace.cameraRaw, name: "HasSettings", value: "True"),
+        ])
+        let two = [packets[0], XMPPacket(origin: .file, fields: captureOne)]
+        let disagreeing = XMPSummary(packets: two, pictureName: "IMG.CR2", isRaw: true)
+        #expect(disagreeing.disagreements.contains(.edited) && disagreeing.dissenters == [.file])
+    }
+
     // A sidecar's turn takes the place of a RAW's own, unless the RAW's own XMP is the newer (a DNG turned since, in
     // itself): its own orientation is applied then, as ImageIO applies it.
     @Test func aRAWsNewerOwnXMPKeepsItsOwnTurn() {

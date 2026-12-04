@@ -176,7 +176,26 @@ public struct XMPSummary: Equatable, Sendable {
         caption = pick(.caption) { $0.caption }
         creators = pick(.creator) { nonEmpty($0.creators) } ?? []
         copyright = pick(.copyright) { $0.copyright }
-        editedWith = pick(.edited) { $0.hasDevelopSettings ? Self.appName($0.creatorTool) : nil }
+        // The editing apps' files (a `.acr`, a `.dop`…) name the app where no XMP does. Beside an XMP that names
+        // another, or beside each other, they are several apps' files, not a disagreement about who edited it.
+        let edits = packets.filter(\.fields.hasDevelopSettings)
+        if let first = edits.first {
+            let app = Self.appName(first.fields.creatorTool)
+            editedWith = app
+            origins[.edited] = first.origin
+            for packet in edits.dropFirst()
+            where !Self.isEditingAppsFile(packet.origin) && Self.appName(packet.fields.creatorTool) != app {
+                disagreements.insert(.edited)
+                if !dissenters.contains(packet.origin) { dissenters.append(packet.origin) }
+            }
+        }
+    }
+
+    /// Whether `origin` is an editing app's own file beside the picture (`OtherSidecars.editingApp`), which says only
+    /// that the app edited it.
+    private static func isEditingAppsFile(_ origin: XMPOrigin) -> Bool {
+        guard case .sidecar(let name) = origin else { return false }
+        return OtherSidecars.editingApp(extension: (name as NSString).pathExtension) != nil
     }
 
     /// The app that wrote develop settings, as the Info panel names it: its own name without its version or the
