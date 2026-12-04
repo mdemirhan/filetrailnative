@@ -169,7 +169,11 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 // Read as the results are, for the stamp what is read of a picture's sidecars is kept under; a link
                 // has none, as in a folder's listing: its own time and size aren't its target's.
                 var info = stat()
-                if lstat(item.path, &info) == 0, info.st_mode & S_IFMT != S_IFLNK {
+                guard lstat(item.path, &info) == 0 else { return item }
+                if info.st_mode & S_IFMT == S_IFLNK {
+                    item.isSymlink = true
+                    item.kind = .symlinkFile
+                } else {
                     SearchCompanions.stamp(&item, info)
                 }
                 return item

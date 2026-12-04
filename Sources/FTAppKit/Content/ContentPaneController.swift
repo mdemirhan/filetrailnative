@@ -2060,8 +2060,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         narrowSharedSidecars()
         // The pictures shown whose sidecars came or went since (a folder listed whole on a later poll, a write), or,
         // run again, any picture with sidecars, which may have changed: their rows are drawn again and their facts
-        // read with their sidecars, as a folder read again does.
-        // A poll compares only the pictures of the folders it paired anew.
+        // read with their sidecars, as a folder read again does. A poll compares only the pictures of the folders it
+        // paired anew.
         let picturesTouched =
             newList
             ? []

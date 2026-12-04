@@ -270,6 +270,7 @@ struct SearchSidecarsWalkTests {
             #expect(Set(companions.map(\.name)) == ["IMG_0010.xmp", "IMG_0010.JPG", "IMG_0011.xmp"])
             for link in companions where link.name != "IMG_0010.xmp" {
                 #expect(link.modifiedMs == nil && link.sizeBytes == nil, "\(link.name)")
+                #expect(link.isSymlink && link.kind == .symlinkFile, "\(link.name)")
             }
             #expect(companions.first { $0.name == "IMG_0010.xmp" }?.modifiedMs != nil)
         }
