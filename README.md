@@ -10,7 +10,7 @@
   <a href="https://github.com/mdemirhan/filetrailnative/releases/latest"><strong>Download for Mac</strong></a>
   &nbsp;·&nbsp; <a href="https://mdemirhan.github.io/filetrailnative/"><strong>User Guide</strong></a>
   &nbsp;·&nbsp; macOS 26 Tahoe or later &nbsp;·&nbsp; Apple Silicon
-  &nbsp;·&nbsp; <a href="docs/features.md">All features</a>
+  &nbsp;·&nbsp; <a href="https://mdemirhan.github.io/filetrailnative/features.html">All features</a>
   &nbsp;·&nbsp; <a href="#faq">FAQ</a>
 </p>
 
@@ -223,7 +223,7 @@ Focusing on macOS 26 and Apple Silicon keeps the app small, fast, and maintainab
 ## Learn more
 
 - [The guide](https://mdemirhan.github.io/filetrailnative/) — getting started, finding files, copying and moving, with screenshots (Help ▸ File Trail Help in the app)
-- [Everything File Trail does](docs/features.md) — complete feature reference by area
+- [Everything File Trail does](https://mdemirhan.github.io/filetrailnative/features.html) — complete feature reference by area
 - [Building and contributing](docs/development.md) — Swift package layout, tests, and local builds
 - [Privacy](docs/privacy.md) — what stays on your Mac and why nothing leaves it
 
