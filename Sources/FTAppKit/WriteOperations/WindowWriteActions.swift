@@ -655,8 +655,8 @@ final class WindowWriteActions {
     }
 
     /// Asked about first, Cancel the default: it can't be undone. While another
-    /// operation runs it can't start, so it isn't asked about either.
-    func deleteImmediately(_ paths: [String]) async -> CopyLikeOutcome {
+    /// operation runs it can't start, so it isn't asked about either. `confirmed` runs once it is confirmed.
+    func deleteImmediately(_ paths: [String], confirmed: () -> Void = {}) async -> CopyLikeOutcome {
         guard !paths.isEmpty else { return .cancelled }
         if refuseWhileBusy(.operation(.deleteImmediately)) { return .cancelled }
         // Asked about with the sidecars that go too.
@@ -664,6 +664,7 @@ final class WindowWriteActions {
         guard await dialogs.confirm(LocalWriteRules.deleteImmediatelyQuestion(paths), window) else {
             return .cancelled
         }
+        confirmed()
         return await remove(paths, .deleteImmediately)
     }
 

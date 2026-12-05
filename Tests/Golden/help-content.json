@@ -373,7 +373,7 @@
           {
             "group": "files",
             "shortcut": "Option+0",
-            "description": "Take every tag off the selected items, or off the file the viewer shows"
+            "description": "Take every tag off the selected items"
           },
           {"group": "files", "shortcut": "Option+1", "description": "Add the first tag key’s tag to the selected items"},
           {
@@ -1814,7 +1814,7 @@
           {
             "group": "files",
             "shortcut": "Option+0",
-            "description": "Take every tag off the selected items, or off the file the viewer shows"
+            "description": "Take every tag off the selected items"
           },
           {"group": "files", "shortcut": "Option+1", "description": "Add the first tag key’s tag to the selected items"},
           {

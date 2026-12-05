@@ -368,17 +368,6 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.isSurveying && viewer.pictures.survey == nil)
         }
 
-        // A file from the pane's history while Survey shows is selected alone, which ends Survey.
-        @Test func aFileFromTheHistoryLeavesSurvey() async throws {
-            let harness = try ExplorerHarness.windowless()
-            defer { Task { await harness.close() } }
-            let (tab, pictures) = try await pictures(harness, count: 4)
-            let viewer = try await survey(Array(pictures[0...2]), in: tab)
-            #expect(tab.openFileFromHistory(pictures[3], move: .back))
-            #expect(await waitUntil { viewer.path == pictures[3] })
-            #expect(!viewer.isSurveying && viewer.pictures.survey == nil && viewer.pictures.surveyShown.isEmpty)
-        }
-
         // MARK: Keys
 
         // Compare's key given ⌃⌥C in Settings compares Survey's two; ⇧ with Survey's own keys (⇧⌫, ⇧Return) isn't

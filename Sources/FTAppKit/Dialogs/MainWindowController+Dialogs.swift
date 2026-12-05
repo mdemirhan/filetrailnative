@@ -204,7 +204,9 @@ extension MainWindowController {
                 destination, box: box, actions: actions, verb: "Move",
                 refusal: { Self.alreadyThere(paths, in: $0) ?? Self.insideItself(paths, folder: $0) },
                 start: { [weak self] folder in
-                    await self?.startMove(paths, to: folder, actions) ?? .cancelled
+                    // A file's edits not saved in a Viewer view among them are asked about once the folder is chosen.
+                    guard let self, await self.editsMayGo(of: paths) else { return .cancelled }
+                    return await self.startMove(paths, to: folder, actions)
                 },
                 started: { actions.reviewIfAsked($0, action: .moveTo) })
         }

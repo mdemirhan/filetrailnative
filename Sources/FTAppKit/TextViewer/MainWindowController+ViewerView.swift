@@ -177,8 +177,9 @@ extension MainWindowController {
             stay()
             // The selection may have moved meanwhile (the folder read again): it names the file kept on screen again,
             // so nothing else is acted on.
+            // Shown in the strip, not hidden by a filter, which selecting it would take off.
             if let kept = viewer.path, viewer.isDirty, self.viewerLead(of: pane).map({ !samePath($0, kept) }) ?? true,
-                pane.content.listedEntry(at: kept) != nil
+                pane.content.position(of: kept) != nil
             {
                 pane.content.select(paths: [kept])
             }
@@ -262,7 +263,8 @@ extension MainWindowController {
     private func selectMovedFile(in pane: BrowserPane) -> Bool {
         guard let moved = pane.viewerFileMovedTo else { return false }
         let content = pane.content
-        guard content.listedEntry(at: moved.to) != nil else {
+        // Shown in the strip: a new name the filters hide is no item to select.
+        guard content.position(of: moved.to) != nil else {
             // Read again with neither name: gone to another folder, or to a name the list doesn't show (a hidden one).
             if content.listedEntry(at: moved.from) == nil { pane.viewerFileMovedTo = nil }
             return false
@@ -900,7 +902,7 @@ extension MainWindowController {
         let content = pane.content
         // Gone from the list, or being taken away by a write, which lets go of it before the list is read again.
         guard viewer.isComparing, let candidate = viewer.comparePath,
-            content.listedEntry(at: candidate) == nil || content.droppedByWrite.contains(DiskPath(candidate)),
+            content.position(of: candidate) == nil || content.droppedByWrite.contains(DiskPath(candidate)),
             let select = viewer.path, content.selection.paths.contains(where: { samePath($0, select) }),
             let place = (before ?? viewerStrip(of: pane)).place(of: candidate)
         else { return false }
@@ -1110,7 +1112,6 @@ extension MainWindowController {
             survey.paths.count == 2, let active = survey.activePath,
             let other = survey.paths.first(where: { !samePath($0, active) })
         else { return false }
-        viewer.leaveSurveyPictures(forget: true)
         // The active picture, drawn in Survey, is drawn here too: Compare begins, or waits for it to be read.
         guard beginCompare(select: active, candidate: other, in: viewer) else { return false }
         pane.content.selectionChanged(Self.leading(pane.content.selection, with: other))

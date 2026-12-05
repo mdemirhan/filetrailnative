@@ -516,7 +516,9 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         case .rotateRight:
             tab.activePane.viewer?.runPictureCommand(.viewerRotateRight)
         case .showOriginal:
-            if let first = subject.paths.first { tab.showOriginal(of: first) }
+            // From the Viewer view, as File ▸ Show Original and the card's button: the view before, then the original.
+            guard let first = subject.paths.first else { break }
+            if tab.viewerInView != nil { tab.runCardAction(.link, on: first) } else { tab.showOriginal(of: first) }
         case .copyPath:
             copyPath(subject.paths)
         case .copyContents:

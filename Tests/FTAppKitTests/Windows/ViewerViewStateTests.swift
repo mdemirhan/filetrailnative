@@ -107,6 +107,29 @@ extension ExplorerWindowlessTests {
             #expect(pane.folderView?.hasUnsavedChanges == true && pane.folderView?.shown.view == .viewer)
         }
 
+        // Of the items whose entries changed, the Viewer draws again only those whose files did, by their date or size:
+        // not one whose tags alone changed.
+        @Test func onlyFilesThatChangedAreDrawnAgain() {
+            // Made from JSON, as the listing's types have no public initializers.
+            func entry(_ name: String, _ modified: Int64, _ size: Int64, tags: [FinderTagColor]? = nil)
+                -> DirectoryEntry
+            {
+                var made = ContentModelTests.entry(name, size: size)
+                made.modifiedMs = modified
+                made.tagColors = tags
+                return made
+            }
+            let before = [entry("a.jpg", 1, 10), entry("b.jpg", 1, 10), entry("c.jpg", 1, 10), entry("d.jpg", 1, 10)]
+            let now = [
+                entry("a.jpg", 2, 10), entry("b.jpg", 1, 11), entry("c.jpg", 1, 10, tags: [.red]),
+                entry("d.jpg", 5, 50),
+            ]
+            let touched = ContentPaneController.filesTouched(
+                ["/f/a.jpg", "/f/b.jpg", "/f/c.jpg"], before: before, now: now)
+            #expect(touched == [DiskPath("/f/a.jpg"), DiskPath("/f/b.jpg")])
+            #expect(ContentPaneController.filesTouched([], before: before, now: now).isEmpty)
+        }
+
         // A tab come back in the Viewer view and not read yet (in the background) keeps it in what is saved of it.
         @Test func aTabNotReadYetKeepsItsViewerInWhatIsSaved() async throws {
             let harness = try ExplorerHarness.windowless()

@@ -429,7 +429,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         let typed = content.filter
         let carried = !session.isSearchMode && !typed.isEmpty
         // Results about to take the place of a file's edits in the Viewer view: asked about first.
-        if carried || session.hasCachedSearch, !showsResults, content.mode == .viewer,
+        if carried || session.cachedSearchComesBackFromField, !showsResults, content.mode == .viewer,
             !tab.viewerViewMayGo(in: pane, leave: { [weak self] in self?.focusField() }, stay: {})
         {
             return
@@ -710,6 +710,13 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         dropdown.hide()
         var text = field?.stringValue ?? session.draftQuery
         if !session.isSearchMode, text.allSatisfy(\.isWhitespace) {
+            // The cached search coming back over a file's edits in the Viewer view: asked about first, the box opening
+            // after the answer.
+            if session.cachedSearchComesBackFromField, !showsResults, pane.content.mode == .viewer,
+                !tab.viewerViewMayGo(in: pane, leave: { [weak self] in self?.openAdvancedSearch() }, stay: {})
+            {
+                return
+            }
             session.showCachedResults(fromField: true)
             text = session.draftQuery
             // In the field, the text brought back is selected, as ⌘F leaves it: Cancel comes back to it so.
@@ -768,6 +775,15 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
     func clearConditions() {
         let text = SearchQuery.removingConditions(
             from: drivesField ? field?.stringValue ?? session.draftQuery : session.draftQuery)
+        // Nothing left to search puts the results away: over a file's edits in the Viewer view, asked about before the
+        // field or the search changes.
+        if SearchTiming.trimmed(text).isEmpty, showsResults, pane.content.mode == .viewer {
+            return afterViewerEdits { [weak self] in self?.clearConditionsNow(text) }
+        }
+        clearConditionsNow(text)
+    }
+
+    private func clearConditionsNow(_ text: String) {
         // Through the field's editor, as typing would change it: ⌘Z in the field brings the words back. The field
         // takes the keyboard for it, from the results too.
         if drivesField, let field, let window = tab.window, field.stringValue != text {
@@ -789,10 +805,6 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         }
         session.setDraft(text)
         if drivesField, let field, field.stringValue != text { field.stringValue = text }
-        // Nothing left to search puts the results away: over a file's edits in the Viewer view, asked about first.
-        if SearchTiming.trimmed(text).isEmpty {
-            return afterViewerEdits { [weak self] in self?.session.submit(text) }
-        }
         session.submit(text)
     }
 

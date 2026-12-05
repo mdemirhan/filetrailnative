@@ -2331,7 +2331,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     // MARK: Full screen
 
-    /// In full screen, a picture shown in place has the screen to itself: its bar and the filmstrip hide until the
+    /// In full screen, a picture in a pane alone has the screen to itself: its bar and the filmstrip hide until the
     /// pointer nears the top or the foot of the viewer, and the window's toolbar hides with the menu bar, as the
     /// system hides them. The keys work as ever.
     func updateFullScreenBars(pointer: NSPoint? = nil) {

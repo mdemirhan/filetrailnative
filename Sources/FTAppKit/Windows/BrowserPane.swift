@@ -1182,15 +1182,18 @@ final class BrowserPane {
         // By the path asked for, or by the one the disk gave (a link's folder).
         let staysHere = viewerStaysIn.map { $0 == DiskPath(shownPath) || $0 == DiskPath(path) } ?? false
         let followedHere = staysHere && shownViewMode == .viewer
-        // Arrived by any other way, the next folder Follow takes the pane to is a step of Back of its own.
-        if !staysHere { followedTo = nil }
+        // Arrived in another folder by any other way, the next folder Follow takes the pane to is a step of Back of its
+        // own.
+        if !staysHere, opensAnotherFolder { followedTo = nil }
         viewerStaysIn = nil
         // Nothing to show where neither the folder left nor this one has a view: the common case does no more work.
         if opensAnotherFolder, folderView != nil || view != nil {
             folderView = view
             // A folder's own view wins over a passing look, as it wins over a view chosen; but not over a Viewer view
             // following the other pane there, which stays as a passing look over it.
-            if followedHere, let own = folderViewShown(.view)?.view, own != .viewer {
+            if followedHere, carriedMode != .viewer {
+                // Over the view the pane now carries: the folder's own, or the pane's where the folder left kept the
+                // Viewer as its own.
                 viewerIsPassing = true
             } else if viewerIsPassing, folderViewShown(.view) != nil {
                 viewerIsPassing = false

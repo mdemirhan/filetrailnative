@@ -557,7 +557,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Open in the other pane",
                             description:
-                                "{openSelectionInOtherPane} opens the selected folder there, as Option-click on a folder in the tree does."
+                                "{openSelectionInOtherPane} opens the selected folder there, as Option-click on a folder in the tree does, or shows the selected file in its Viewer."
                         ),
                     ]
                 ),
@@ -768,7 +768,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Compare",
                             description:
-                                "{viewerCompare} keeps this picture as the select on the left and steps through candidates on the right, zoomed and moved together. From the list, {compare}."
+                                "{viewerCompare} keeps this picture as the select on the left and steps through candidates on the right, zoomed and moved together. From any other view, {compare} shows the Viewer in Compare."
                         ),
                         HelpRow(
                             label: "Choose the better one",
@@ -865,7 +865,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Follow",
                             description:
-                                "{openSelectionInOtherPane} shows the file in the other pane, which then follows the list’s selection."
+                                "{openSelectionInOtherPane} shows the file in the other pane’s Viewer; with Follow on in its bar, it shows what this pane selects."
                         ),
                         HelpRow(
                             label: "Markdown",
@@ -880,7 +880,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Pages",
                             description:
-                                "← and → go to the next or previous page or slide; {goToPage} goes to one by its number."
+                                "The page keys and ↑ and ↓ go through the pages or slides; {goToPage} goes to one by its number."
                         ),
                         HelpRow(
                             label: "Zoom a document",
@@ -892,7 +892,8 @@ extension HelpContent {
                             description: "Text can be selected and copied from PDFs, Word files and spreadsheets."),
                         HelpRow(
                             label: "Movies and sounds",
-                            description: "Space plays and pauses; ← and → go five seconds back and forward."),
+                            description:
+                                "Space plays and pauses; Option-← and Option-→ go five seconds back and forward."),
                     ]
                 ),
                 HelpSection(
@@ -1257,21 +1258,21 @@ extension HelpContent {
             "Turn the picture in the viewer a quarter left, on screen only"),
         HelpShortcutItem(
             group: .photos, .command(.viewerTagKey1),
-            "Add the first tag key’s tag to the file the viewer shows"),
+            "Add the first tag key’s tag to what the Viewer’s keys act on"),
         HelpShortcutItem(
             group: .photos, .command(.viewerTagKey2),
-            "Add the second tag key’s tag to the file the viewer shows"),
+            "Add the second tag key’s tag to what the Viewer’s keys act on"),
         HelpShortcutItem(
             group: .photos, .command(.viewerTagKey3),
-            "Add the third tag key’s tag to the file the viewer shows"),
+            "Add the third tag key’s tag to what the Viewer’s keys act on"),
         HelpShortcutItem(
             group: .photos, .command(.viewerTagKey4),
-            "Add the fourth tag key’s tag to the file the viewer shows"),
+            "Add the fourth tag key’s tag to what the Viewer’s keys act on"),
         HelpShortcutItem(
             group: .photos, .command(.viewerTagKey5),
-            "Add the fifth tag key’s tag to the file the viewer shows"),
+            "Add the fifth tag key’s tag to what the Viewer’s keys act on"),
         HelpShortcutItem(
-            group: .photos, .command(.viewerRemoveAllTags), "Take every tag off the file the viewer shows"),
+            group: .photos, .command(.viewerRemoveAllTags), "Take every tag off what the Viewer’s keys act on"),
         HelpShortcutItem(
             group: .sizes, .command(.calculateSize),
             "Calculate the size of the selected folders, or of the folder on screen"),
@@ -1351,7 +1352,7 @@ extension HelpContent {
         ),
         HelpShortcutItem(
             group: .files, .command(.removeAllTags),
-            "Take every tag off the selected items, or off the file the viewer shows"),
+            "Take every tag off the selected items"),
         HelpShortcutItem(
             group: .files, .command(.tagKey1), "Add the first tag key’s tag to the selected items"),
         HelpShortcutItem(

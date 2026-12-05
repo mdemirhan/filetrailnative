@@ -15,7 +15,8 @@ final class ViewerFolderPane: NSViewController, FolderPane {
     var onChange: (_ itemsChanged: Bool) -> Void = { _ in }
     /// The details of items changed (their tags, or a drag over them): the strip draws them again; nil for any item.
     var onDetailsChange: (Set<DiskPath>?) -> Void = { _ in }
-    /// The files of the folder changed on disk, though their entries didn't (an edit): their pictures are made again.
+    /// The files of the folder changed on disk (another app saved or turned them), their date and size or not: their
+    /// pictures are made again. Not for a change of their tags alone (`onDetailsChange`).
     var onFilesChange: (Set<DiskPath>?) -> Void = { _ in }
     /// The folder files dragged over the Viewer view at a point (the window's coordinates) would go into: one in the
     /// strip, or the one whose card shows; nil for the folder shown.
@@ -51,12 +52,7 @@ final class ViewerFolderPane: NSViewController, FolderPane {
 
     func refresh(paths: Set<DiskPath>?) { onDetailsChange(paths) }
 
-    /// Items changed on disk (another app saved them): their details, and their pictures in the strip, the picture
-    /// shown, Compare's and Survey's, drawn again.
-    func reloadRows(paths: Set<DiskPath>) {
-        onDetailsChange(paths)
-        onFilesChange(paths)
-    }
+    func reloadRows(paths: Set<DiskPath>) { onDetailsChange(paths) }
 
     func syncSelection() { onChange(false) }
 

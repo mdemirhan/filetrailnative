@@ -292,6 +292,9 @@ final class SearchSession {
 
     /// Brings a cached search back, with its query in the field. From the field, only in
     /// the folder it was made from.
+    /// Whether the field taking the keyboard brings the cached search back: one made from the folder on screen.
+    var cachedSearchComesBackFromField: Bool { hasCachedSearch && originPath == host?.searchCurrentPath }
+
     func showCachedResults(focusPane: Bool = false, fromField: Bool = false) {
         guard hasCachedSearch, let host else { return }
         if fromField, originPath != host.searchCurrentPath { return }
@@ -510,9 +513,6 @@ final class SearchSession {
 
     // MARK: Typing
 
-    /// Text that only narrows what the search covers is applied once the keyboard has rested a moment
-    /// (`SearchTiming.refineDelay`), so a word typed at speed filters the results once; anything else is searched once
-    /// it has rested longer; text too short shows the folder again.
     /// Whether `text` typed in the field would put the search away, as `updateDraft` does with too short a name.
     func draftClearsSearch(_ text: String) -> Bool {
         let trimmed = SearchTiming.trimmed(text)
@@ -522,6 +522,9 @@ final class SearchSession {
             && !parsed.hasUnfinished && hasCachedSearch
     }
 
+    /// Text that only narrows what the search covers is applied once the keyboard has rested a moment
+    /// (`SearchTiming.refineDelay`), so a word typed at speed filters the results once; anything else is searched once
+    /// it has rested longer; text too short shows the folder again.
     func updateDraft(_ text: String) {
         draftQuery = text
         cancelLiveSearch()

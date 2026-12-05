@@ -263,9 +263,17 @@ extension MainWindowController {
             guard panes.indices.contains(pane), viewerOfView(in: panes[pane])?.isDirty == true else { return false }
             if applied.viewersClosed.contains(index) { return true }
             if let folder = paneKeeps.folder, DiskPath(folder) != DiskPath(panes[pane].folderPath) { return true }
-            if let view = paneKeeps.view.view, view != .viewer, applied.viewers[index] == nil { return true }
+            if let view = paneKeeps.view.view, view != .viewer, applied.viewers[index] == nil,
+                panes[pane].searchStore?.showsResults != true
+            {
+                return true
+            }
             // Follow turned on: the pane goes on to what the other selects.
-            if applied.viewers[index]?.follows == true, viewerOfView(in: panes[pane])?.follows == false { return true }
+            if applied.viewers[index]?.follows == true, !applied.viewersInPlace.contains(index),
+                viewerOfView(in: panes[pane])?.follows == false
+            {
+                return true
+            }
             // Search results shown in the Viewer view, given another view of their own.
             if panes[pane].searchStore?.showsResults == true, let results = paneKeeps.searchResults,
                 results.view != .viewer
@@ -309,7 +317,7 @@ extension MainWindowController {
         for (index, paneKeeps) in given where panes.indices.contains(index) {
             let pane = panes[index]
             pane.takeViewerDefaults(paneKeeps)
-            // The viewer opens over the pane's list, which takes the rest as any pane does.
+            // The Viewer view opens in the pane, which takes the rest as any pane does.
             if let viewer = applied.viewers[index] { viewers.append((index, viewer)) }
             let before = pane.shownOrder
             pane.takeTabViewSettings(

@@ -106,7 +106,7 @@ extension MainWindowController {
             // Move To says so as soon as pressed, not after a folder was chosen.
             let paths = selectedPaths
             guard !paths.isEmpty, !actions.refuseWhileBusy(.operation(.moveTo)) else { return true }
-            afterEdits(of: paths) { [weak self] in self?.chooseMoveDestination(for: paths, actions) }
+            chooseMoveDestination(for: paths, actions)
         case .renameSelection:
             // One item in its row; several in the Rename sheet.
             renameSelected()
@@ -165,7 +165,7 @@ extension MainWindowController {
                 NSSound.beep()
                 return true
             }
-            afterEdits(of: paths) { Task { _ = await actions.deleteImmediately(paths) } }
+            Task { _ = await actions.deleteImmediately(paths) { [weak self] in self?.dropEdits(of: paths) } }
         case .emptyTrash:
             Task { _ = await actions.emptyTrash() }
         case .undo, .redo:
@@ -332,13 +332,13 @@ extension MainWindowController {
         case .trash:
             trash(paths, actions, askFirst: subject.surface == .treeFolder)
         case .deleteImmediately:
-            afterEdits(of: paths) { Task { _ = await actions.deleteImmediately(paths) } }
+            Task { _ = await actions.deleteImmediately(paths) { [weak self] in self?.dropEdits(of: paths) } }
         case .emptyTrash:
             Task { _ = await actions.emptyTrash() }
         case .move:
             // Says so as soon as chosen, not after a folder was chosen.
             guard !paths.isEmpty, !actions.refuseWhileBusy(.operation(.moveTo)) else { return }
-            afterEdits(of: paths) { [weak self] in self?.openMoveDialog(paths, actions) }
+            openMoveDialog(paths, actions)
         case .duplicate:
             duplicateFromMenu(subject, actions)
         case .makeAlias:
@@ -579,29 +579,42 @@ extension SidebarModel {
 }
 
 extension MainWindowController {
-    /// Moves `paths` to the Trash. A file the Viewer view shows with edits not saved among them is asked about first,
-    /// and Cancel keeps it all; the Viewer then goes on to the file that takes their place, as the list's selection
-    /// does.
-    /// What moves `paths` elsewhere or deletes them for good (Move to…, Move to Other Pane, New Folder with Selection,
-    /// Delete Immediately) asks first about the edits not saved of a file a Viewer view shows among them, as Move to
-    /// Trash does: `action` runs after Save or Don't Save, nothing after Cancel.
+    /// What moves `paths` elsewhere (Move to Other Pane, New Folder with Selection) asks first about the edits not
+    /// saved of a file a Viewer view shows among them, as Move to Trash does: `action` runs after Save or Don't Save,
+    /// nothing after Cancel.
     func afterEdits(of paths: [String], _ action: @escaping () -> Void) {
-        let edited = panes.lazy.compactMap { self.viewerOfView(in: $0) }.first { viewer in
-            guard viewer.isDirty, let shown = viewer.path else { return false }
-            return paths.contains { samePath($0, shown) }
-        }
-        guard let edited else { return action() }
+        guard editedViewer(among: paths) != nil else { return action() }
         Task {
-            guard await edited.confirmLeave() else { return }
+            guard await editsMayGo(of: paths) else { return }
             action()
         }
     }
 
+    /// Whether the edits of a file a Viewer view shows among `paths` may go: at once without any, after Save or Don't
+    /// Save with some.
+    func editsMayGo(of paths: [String]) async -> Bool {
+        guard let edited = editedViewer(among: paths) else { return true }
+        return await edited.confirmLeave()
+    }
+
+    /// The edits of a file a Viewer view shows among `paths` are dropped: it is deleted for good, as was confirmed.
+    func dropEdits(of paths: [String]) {
+        editedViewer(among: paths)?.revertToSaved()
+    }
+
+    private func editedViewer(among paths: [String]) -> TextViewerController? {
+        panes.lazy.compactMap { self.viewerOfView(in: $0) }.first { viewer in
+            guard viewer.isDirty, let shown = viewer.path else { return false }
+            return paths.contains { samePath($0, shown) }
+        }
+    }
+
+    /// Moves `paths` to the Trash. A file the Viewer view shows with edits not saved among them is asked about first,
+    /// and Cancel keeps it all; the Viewer then goes on to the file that takes their place, as the list's selection
+    /// does.
     func trash(_ paths: [String], _ actions: WindowWriteActions, askFirst: Bool = false) {
-        let pane = activePane
-        guard let viewer = viewerOfView(in: pane), viewer.isDirty, let shown = viewer.path,
-            paths.contains(where: { samePath($0, shown) })
-        else {
+        // Shown in either pane's Viewer view.
+        guard let viewer = editedViewer(among: paths) else {
             Task { _ = await actions.trash(paths, askFirst: askFirst) }
             return
         }

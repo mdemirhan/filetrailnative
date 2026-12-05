@@ -2028,13 +2028,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     @objc func goBack(_ sender: Any?) {
         guard let target = navigationHistory.backTarget else { return }
-        if openFileFromHistory(target, move: .back) { return }
         go(to: target, history: .back)
     }
 
     @objc func goForward(_ sender: Any?) {
         guard let target = navigationHistory.forwardTarget else { return }
-        if openFileFromHistory(target, move: .forward) { return }
         go(to: target, history: .forward)
     }
 
@@ -2684,7 +2682,6 @@ extension MainWindowController: ExplorerWindowContext {
     func goToHistoryIndex(_ index: Int) {
         let paths = historyPaths
         guard paths.indices.contains(index), index != historyIndex else { return }
-        if openFileFromHistory(paths[index], move: .jump(index: index)) { return }
         go(to: paths[index], history: .jump(index: index))
     }
 

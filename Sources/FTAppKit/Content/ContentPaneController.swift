@@ -687,6 +687,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             sameFolder
             ? DirectoryListingDiff.keepUnchanged(shown: listed, next: newEntries, path: \.path) : nil
         let unchanged = kept?.isUnchanged == true
+        let touched = kept.map { Self.filesTouched($0.changedPaths, before: listed, now: newEntries) } ?? []
         // A folder's own icon can change with nothing else about it: it is drawn again, as the others' can't.
         let changedSet = changedPaths.map { Set($0.lazy.map(DiskPath.init)) }
         let customIconsChanged =
@@ -760,6 +761,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             pane?.reloadRows(paths: picturesTouched)
             onSidecarsChanged?(picturesTouched.map(\.string))
         }
+        // The Viewer view draws again the pictures whose files another app changed (saved, turned), not those whose
+        // tags or details alone did, which a re-read of a picture would cost for nothing.
+        if let viewerPane, !touched.subtracting(picturesTouched).isEmpty {
+            viewerPane.filesChanged(paths: touched.subtracting(picturesTouched))
+        }
         pane?.syncSelection()
         if let memory { pane?.scrollPosition = (memory.scrollTop, memory.scrollLeft) }
         refreshState()
@@ -769,6 +775,25 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// The items a change on disk named (nil: any) may have new content though their entries are as they were: their
     /// previews are checked again, but for the rows of `reloaded`, drawn again already.
+    /// Of `changed`, the items whose files changed, by their date or size: not those whose tags alone did.
+    static func filesTouched(
+        _ changed: [String], before: [DirectoryEntry], now: [DirectoryEntry]
+    ) -> Set<DiskPath> {
+        guard !changed.isEmpty else { return [] }
+        let asked = Set(changed.lazy.map(DiskPath.init))
+        var stamps: [DiskPath: (Int64?, Int64?)] = [:]
+        for entry in before where asked.contains(DiskPath(entry.path)) {
+            stamps[DiskPath(entry.path)] = (entry.modifiedMs, entry.sizeBytes)
+        }
+        var touched = Set<DiskPath>()
+        for entry in now {
+            let key = DiskPath(entry.path)
+            guard let stamp = stamps[key], stamp.0 != entry.modifiedMs || stamp.1 != entry.sizeBytes else { continue }
+            touched.insert(key)
+        }
+        return touched
+    }
+
     private func filesChanged(_ changedPaths: [String]?, besides reloaded: Set<DiskPath>) {
         guard let changedPaths else {
             pane?.filesChanged(paths: nil)

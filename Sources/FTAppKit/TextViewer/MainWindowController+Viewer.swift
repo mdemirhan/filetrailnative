@@ -55,42 +55,10 @@ extension MainWindowController {
         }
     }
 
-    /// Back, Forward or a jump in the history to a file, a step kept from before Back and Forward went between folders
-    /// only: its folder, the file selected there, as the folder a step goes to. A file with edits not saved is asked
-    /// about first. False for a folder, which the history opens as it always has.
-    func openFileFromHistory(_ target: String, move: HistoryMove) -> Bool {
-        guard Self.isFile(target), let parent = ExplorerTabs.parentDirectoryPath(target) else { return false }
-        let pane = activePane
-        afterLeavingViewer(of: pane) { tab in
-            if samePath(parent, pane.shownFolderPath) {
-                guard Self.step(move, in: &pane.navigationHistory) else { return }
-                if pane.content.listedEntry(at: target) != nil { pane.content.select(paths: [target]) }
-                tab.paneChanged(.history, in: pane)
-                return
-            }
-            Task { [weak tab] in
-                guard let tab, await tab.navigate(to: parent, history: move), tab.activePane === pane else { return }
-                pane.content.select(paths: [target])
-            }
-        }
-        return true
-    }
-
     /// Whether something is at `path` that isn't a folder.
     private static func isFile(_ path: String) -> Bool {
         var isFolder: ObjCBool = false
         return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && !isFolder.boolValue
-    }
-
-    /// Moves `history` as `move` says, Back, Forward or a jump; false for any other move.
-    private static func step(_ move: HistoryMove, in history: inout NavigationHistory) -> Bool {
-        switch move {
-        case .back: _ = history.goBack()
-        case .forward: _ = history.goForward()
-        case .jump(let index): _ = history.jump(to: index)
-        default: return false
-        }
-        return true
     }
 
     // MARK: Links in Markdown's Preview
@@ -132,11 +100,19 @@ extension MainWindowController {
     private func showLinkedFile(
         _ path: String, heading: String?, in viewer: TextViewerController, of pane: BrowserPane
     ) async {
-        // The file is selected, in its own folder, a step of Back and Forward, if it is another; shown first, at its
-        // heading, so the selection finds it shown. Following the other pane would take it away again.
         let parent = DiskPath(path).parent.string
-        if !samePath(parent, pane.shownFolderPath) {
-            guard await navigate(to: parent), activePane === pane, viewerOfView(in: pane) === viewer else { return }
+        // In its own folder, gone to first where the pane shows another, or search results: a step of Back, the Viewer
+        // view staying there over the folder's own view; selected, and shown at its heading. Following the other pane
+        // would take it away again.
+        guard samePath(parent, pane.shownFolderPath), pane.searchRootPath == nil else {
+            viewer.follows = false
+            let notShown: () -> Void = { [weak self] in self?.showLinkNotShown(path) }
+            let atHeading: () -> Void = { [weak self, weak pane] in
+                guard let heading, let self, let pane, let viewer = self.viewerOfView(in: pane) else { return }
+                viewer.show(path, focus: true, heading: heading)
+            }
+            selectInViewerView(path, of: pane, keepsViewer: true, missing: notShown, then: atHeading)
+            return
         }
         viewer.follows = false
         guard pane.content.listedEntry(at: path) != nil else { return showLinkNotShown(path) }

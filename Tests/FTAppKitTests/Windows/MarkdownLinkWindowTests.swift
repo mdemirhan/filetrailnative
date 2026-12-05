@@ -136,6 +136,31 @@ extension ExplorerWindowlessTests {
             #expect(clip.bounds.origin.y == 0)
         }
 
+        // A link to a file in another folder that keeps its own view: the pane goes there, the Viewer view staying over
+        // that view, the file selected and shown.
+        @Test func aLinkIntoAFolderWithItsOwnViewShowsTheFile() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "# Inside\n".write(to: harness.folder.appending("Alpha/in.md"), atomically: true, encoding: .utf8)
+            let (tab, viewer) = try await notesInPlace(harness, "# Notes\n\nSee [inside](Alpha/in.md).\n")
+            let pane = tab.activePane
+            // Alpha keeps List as its own view.
+            #expect(await tab.navigate(to: real(harness, "Alpha")))
+            tab.setMode(.details)
+            pane.rememberFolderView()
+            tab.goBack(nil)
+            #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "")) && !pane.isNavigating })
+            pane.content.select(paths: [real(harness, "notes.md")])
+            tab.perform(.viewFile)
+            let shown = try #require(tab.viewerInView)
+            #expect(await waitUntil { shown.isText && shown.previewText.length > 0 })
+            try click("inside", in: shown)
+            #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Alpha")) })
+            #expect(await waitUntil { tab.viewerInView?.path == real(harness, "Alpha/in.md") })
+            #expect(pane.shownViewMode == .viewer && pane.content.selection.paths == [real(harness, "Alpha/in.md")])
+            _ = viewer
+        }
+
         // A link to a file the folder doesn't show (a hidden one, with hidden files off) says so and leaves the file
         // shown.
         @Test func aLinkToAFileNotShownSaysSo() async throws {

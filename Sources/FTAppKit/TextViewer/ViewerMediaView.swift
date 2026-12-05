@@ -3,7 +3,7 @@ import AVKit
 import AppKit
 
 /// A movie or a sound the viewer plays itself, with the system's player and its controls: it opens paused, Space plays
-/// and pauses, and → and ← go forward and back five seconds. It stops when it shows another file or leaves the window,
+/// and pauses, and ⌥→ and ⌥← go forward and back five seconds. It stops when it shows another file or leaves the window,
 /// so nothing plays out of sight.
 final class ViewerMediaView: AVPlayerView {
     /// How far → and ← move.
