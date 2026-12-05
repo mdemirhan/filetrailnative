@@ -1110,7 +1110,7 @@ extension ExplorerWindowlessTests {
         }
 
         // Esc in the source's find bar closes the bar and nothing else: Edit stays, and in Read the viewer stays open.
-        // The window takes it before the bar, the text or the viewer could make more of it.
+        // The window takes it as it arrives, before the bar, the text or the viewer could make more of it.
         @Test func escInTheSourcesFindBarClosesOnlyTheBar() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1138,19 +1138,18 @@ extension ExplorerWindowlessTests {
             #expect(findHasKeyboard())
             (window.firstResponder as? NSTextView)?.insertText(
                 "a", replacementRange: NSRange(location: NSNotFound, length: 0))
-            #expect(window.performKeyEquivalent(with: escape))
+            window.sendEvent(escape)
             #expect(!viewer.scrollView.isFindBarVisible)
             #expect(viewer.isEditing)
             #expect(window.firstResponder === viewer.textView)
             // The next Esc is the viewer's again: Read.
-            #expect(!window.performKeyEquivalent(with: escape))
-            viewer.textView.cancelOperation(nil)
+            window.sendEvent(escape)
             #expect(!viewer.isEditing)
 
             // In Read the viewer stays open.
             viewer.showFind()
             #expect(findHasKeyboard())
-            #expect(window.performKeyEquivalent(with: escape))
+            window.sendEvent(escape)
             #expect(!viewer.scrollView.isFindBarVisible)
             #expect(pane.viewer === viewer)
             #expect(window.firstResponder === viewer.textView)
@@ -1159,8 +1158,7 @@ extension ExplorerWindowlessTests {
             viewer.setEditing(true)
             viewer.showFind()
             window.makeFirstResponder(viewer.textView)
-            #expect(!window.performKeyEquivalent(with: escape))
-            viewer.textView.cancelOperation(nil)
+            window.sendEvent(escape)
             #expect(!viewer.isEditing)
         }
 
@@ -1219,7 +1217,7 @@ extension ExplorerWindowlessTests {
 
             viewer.setEditing(true)
             try await findMatch()
-            #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
+            window.sendEvent(try key("\u{1B}", 53))
             #expect(viewer.isEditing)
             #expect(window.firstResponder === text)
             #expect(text.selectedRange() == needle)
@@ -1233,7 +1231,7 @@ extension ExplorerWindowlessTests {
             // In Read too the match stays selected.
             viewer.setEditing(false)
             try await findMatch()
-            #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
+            window.sendEvent(try key("\u{1B}", 53))
             #expect(text.selectedRange() == needle)
             #expect(selectionColor() == text.foundMatchColor)
 
@@ -1245,20 +1243,20 @@ extension ExplorerWindowlessTests {
             #expect(selectionColor() == text.selectionColor)
             viewer.showFind()
             #expect(text.selectedRange() == mine)
-            #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
+            window.sendEvent(try key("\u{1B}", 53))
             #expect(text.selectedRange() == mine && window.firstResponder === text)
             #expect(selectionColor() == text.selectionColor)
 
             // The match left by Esc, then the same text selected by hand: ⌘F and Esc leave it in the color of a
             // selection, the bar having found nothing since.
             try await findMatch()
-            #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
+            window.sendEvent(try key("\u{1B}", 53))
             #expect(selectionColor() == text.foundMatchColor)
             text.moveRight(nil)
             text.setSelectedRange(needle)
             viewer.showFind()
             #expect(text.selectedRange() == needle)
-            #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
+            window.sendEvent(try key("\u{1B}", 53))
             #expect(text.selectedRange() == needle && selectionColor() == text.selectionColor)
 
             // A match found, the keyboard taken back to the text, and the same text selected there by hand: the same.
@@ -1268,7 +1266,7 @@ extension ExplorerWindowlessTests {
             text.setSelectedRange(needle)
             viewer.showFind()
             #expect(text.selectedRange() == needle)
-            #expect(window.performKeyEquivalent(with: try key("\u{1B}", 53)))
+            window.sendEvent(try key("\u{1B}", 53))
             #expect(text.selectedRange() == needle && selectionColor() == text.selectionColor)
         }
 

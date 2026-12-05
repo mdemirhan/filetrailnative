@@ -837,9 +837,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Esc with the keyboard in the find bar over the source, in Read or Edit: the bar closes and the keyboard goes back
-    /// to the text, and that is all; the next Esc is the viewer's. The window takes it before the bar, the text or the
-    /// viewer can make more of it (`ExplorerTabWindow.performKeyEquivalent`). False for any other key, and with the
-    /// keyboard elsewhere.
+    /// to the text, and that is all; the next Esc is the viewer's. The window takes it as it arrives, before the bar, the
+    /// text or the viewer can make more of it (`ExplorerTabWindow.sendEvent`): a plain Esc is never offered as a key
+    /// equivalent. False for any other key, and with the keyboard elsewhere.
     func closeTextFindOnEscape(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
         guard event.type == .keyDown, flags.isEmpty, event.charactersIgnoringModifiers == "\u{1B}" else {
