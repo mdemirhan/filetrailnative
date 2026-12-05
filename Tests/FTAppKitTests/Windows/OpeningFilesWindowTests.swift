@@ -185,18 +185,16 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { box.opened == [b.path] })
         }
 
-        // Space (Open in Viewer) on several items: the Viewer view opens on the first selected file, steps through the
-        // selected files only (the folder among them passed over, the installer a card), says "of 4 selected", keeps
-        // the selection while it steps, the file shown leading, and leaves it so when the view goes.
-        @Test func theViewerStepsThroughTheSelection() async throws {
+        // Space (Open in Viewer) on several items shows them all together in the Viewer view (the owner, 2026-12-05): the
+        // folder among them as its icon, the lead the one the selection had; → and ← move the lead across them, "of 5
+        // selected", the selection kept; the steps stop at the last; the selection stays as it is when the view goes.
+        @Test func theViewerShowsTheSelectionTogether() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, _) = try await opened(harness)
             let pane = tab.activePane
             let names = ["Alpha", "a.jpg", "b.txt", "c.pkg", "d.jpg"]
             let selected = names.map { real(harness, $0) }
-            pane.content.select(paths: selected)
-            // The folder leading, as when it was clicked last: the first selected file shows.
             pane.content.selectionChanged(
                 ContentSelection(paths: selected, anchorPath: selected[0], leadPath: selected[0]))
             let before = pane.content.selection
@@ -204,21 +202,18 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewFile())
             let viewer = try #require(pane.viewer)
             #expect(tab.shownViewMode == .viewer)
-            #expect(viewer.path == real(harness, "a.jpg"))
-            let files = ["a.jpg", "b.txt", "c.pkg", "d.jpg"].map { real(harness, $0) }
-            #expect(tab.viewerStrip(of: pane).files(among: pane.content.selection.paths, in: pane.content) == files)
-            for (index, path) in files.enumerated() {
-                #expect(await waitUntil { viewer.path == path && viewer.file != nil })
-                #expect(viewer.position.map { $0.index == index && $0.count == 4 } == true)
+            #expect(await waitUntil { viewer.showsSeveral })
+            #expect(viewer.pictures.pathsShown == selected)
+            for (index, path) in selected.enumerated() {
+                #expect(viewer.path == path && viewer.severalLead == path)
+                #expect(viewer.position.map { $0.index == index && $0.count == 5 } == true)
                 #expect(viewer.positionIsOfSelection)
-                #expect(pane.content.selection.paths == before.paths, "the selection stays while stepping")
-                #expect(pane.content.selection.leadPath == path, "the file shown leads it")
-                if index < files.count - 1 { #expect(tab.stepFile(by: 1, beeps: false)) }
+                #expect(pane.content.selection.paths == before.paths, "the selection stays while the lead moves")
+                #expect(pane.content.selection.leadPath == path)
+                if index < selected.count - 1 { #expect(tab.stepFile(by: 1, beeps: false)) }
             }
-            #expect(viewer.shownCard == nil)
-            #expect(!tab.stepFile(by: 1, beeps: false), "the steps stop at the last selected file")
+            #expect(!tab.stepFile(by: 1, beeps: false), "the steps stop at the last selected")
             #expect(tab.stepFile(by: -1, beeps: false))
-            #expect(await waitUntil { viewer.shownCard == .installer })
             // Cut and Copy act on the selection, as in any view.
             #expect(tab.clipboardSourcePaths == selected)
             // The strip is the list: every item, the folder among them.
@@ -229,18 +224,28 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.selection.leadPath == real(harness, "c.pkg"))
         }
 
-        // With only folders selected there is nothing to show: Open in Viewer can't run, and nothing opens.
-        @Test func onlyFoldersSelectedShowNothing() async throws {
+        // Folders alone selected show too, as their icons, and nothing selected says so: Open in Viewer runs whatever
+        // the selection is (the owner, 2026-12-05).
+        @Test func foldersAloneAndNothingSelectedShowToo() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, _) = try await opened(harness)
-            tab.activePane.content.select(paths: ["Alpha", "Beta"].map { real(harness, $0) })
-            #expect(!tab.commandAvailability()(.viewFile))
-            #expect(!tab.viewFile())
-            #expect(tab.activePane.viewer == nil)
+            let folders = ["Alpha", "Beta"].map { real(harness, $0) }
+            tab.activePane.content.select(paths: folders)
+            #expect(tab.commandAvailability()(.viewFile))
+            #expect(tab.viewFile())
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { viewer.showsSeveral && viewer.pictures.tilesShown.map(\.path) == folders })
+            #expect(viewer.pictures.tilesShown.allSatisfy { $0.layoutItem == .icon(side: SeveralLayout.iconSide) })
+            #expect(await tab.closeViewer(in: tab.activePane))
+            tab.activePane.content.select(paths: [])
+            #expect(tab.commandAvailability()(.viewFile))
+            #expect(tab.viewFile())
+            let empty = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { empty.showsNothing })
         }
 
-        // In the Viewer view on several items, a tag key tags them all, as in any view, and stays on the file shown;
+        // In the Viewer view on several items, a tag key tags them all, as in any view, and stays on them;
         // on one file it goes on to the next with Show Next File After a Tag Key on.
         @Test func aTagKeyInTheViewerTagsTheSelection() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -257,7 +262,7 @@ extension ExplorerWindowlessTests {
             pane.content.selectionChanged(ContentSelection(paths: [a, d], anchorPath: a, leadPath: a))
             #expect(tab.viewFile())
             let viewer = try #require(pane.viewer)
-            #expect(await waitUntil { viewer.path == a && viewer.file != nil })
+            #expect(await waitUntil { viewer.path == a && viewer.showsSeveral })
             tab.focusPane(pane)
             #expect(await waitUntil { viewer.hasKeyboard })
             #expect(tab.pressTagKey(.tagKey1))

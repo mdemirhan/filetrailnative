@@ -466,7 +466,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let foldedBefore = foldsSidecars
         let lookBefore = previewLook
         let backgroundBefore = pictureBackground
-        // The other view may have another background and captions (the Viewer its own background, Survey Preview
+        // The other view may have another background and captions (the Viewer its own background, several shown Preview
         // Grid's captions): they are drawn again whichever way the pane goes. The bar shows a name typed as the view
         // has it (read only in the Viewer view).
         defer {
@@ -1929,13 +1929,19 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// Selects the paths that are listed; the view keeps their lead in view (`RevealKeeper`). A lead a filter hides is
     /// shown: the filter that hides it goes (`showHidden`).
-    func select(paths: [String]) {
+    func select(paths: [String], leadingWithFirstListed: Bool = false) {
         applyPendingFilter()
         let existing = paths.filter { rowsByPath[DiskPath($0)] != nil }
-        let selecting = ContentSelection.of(existing)
+        var selecting = ContentSelection.of(existing)
         // Every one a filter hides is shown, not only the lead: one left hidden would stay selected unseen, and be
         // deleted or moved with the others.
         for path in existing where position(of: path) == nil { showHidden(path) }
+        // Led by the first in the list's order, once every one shows: the Viewer view opens on its first page.
+        if leadingWithFirstListed,
+            let first = existing.compactMap({ path in position(of: path).map { (path, $0) } }).min(by: { $0.1 < $1.1 })
+        {
+            selecting.leadPath = first.0
+        }
         setSelection(selecting, notify: true)
         pane?.syncSelection()
     }
@@ -2370,7 +2376,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// The preview view on screen, or the one the pane would show: its options are the ones the size, the captions
     /// and the sidecars act on. Preview Grid's in the other views; in the Viewer, whose background and sidecars are its
-    /// own, the captions Survey shows.
+    /// own, the captions several shown take.
     var shownLayout: PreviewsLayout { mode.previewsLayout ?? .grid }
 
     /// The captions of the preview view on screen, as the pane keeps them.
@@ -2521,7 +2527,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onViewerBackgroundChanged: ((PictureBackground) -> Void)?
 
     /// What the viewer draws with changed: the background behind its pictures (the Viewer's own), or the captions
-    /// Survey shows (Preview Grid's).
+    /// several shown take (Preview Grid's).
     var onViewerLookChanged: (() -> Void)?
 
     private func lookMayHaveChanged(from before: PreviewLook, background backgroundBefore: PictureBackground) {

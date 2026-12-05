@@ -107,9 +107,9 @@ public enum ShortcutSettingsText {
         case .closeTab: "Closes the tab with both its panes."
         case .duplicatePane: "Opens a copy of this pane beside it, in place of the other pane if there is one."
         case .nextViewerFile, .previousViewerFile: "Text being edited keeps the arrows for its caret."
-        case .viewerExtendSurveyRight, .viewerExtendSurveyLeft:
-            "Over pictures, cards and Survey; Survey shows six at most. Text and PDFs keep the keys."
-        case .compare, .survey:
+        case .viewerExtendSelectionRight, .viewerExtendSelectionLeft:
+            "Over pictures, cards and several shown; the Viewer shows what is selected. Text and PDFs keep the keys."
+        case .compare:
             "From the list, the pictures selected. The viewer’s key is its only while it has the keyboard."
         case .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
             .viewerHistogram,

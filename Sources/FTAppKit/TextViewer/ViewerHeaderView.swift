@@ -30,7 +30,7 @@ final class ViewerHeaderView: NSView {
         /// a file that doesn't zoom, whose menu has none of them.
         var zoom: Set<ViewerZoom>?
         /// Zoom to 25%, 50% and 200% in the menu, each dimmed where it wouldn't change what shows: for a picture,
-        /// Survey's too, a PDF and a document that zooms; nil for anything else.
+        /// several shown too, a PDF and a document that zooms; nil for anything else.
         var zoomPresets: [ShortcutCommandID: Bool]?
         /// Find… is in the menu: for the text, and for a PDF.
         var canFind = false
@@ -42,7 +42,7 @@ final class ViewerHeaderView: NSView {
         /// The picture's tools in the ⋯ menu, while a picture shows: dimmed where they don't apply to it.
         var tools: [ShortcutCommandID: Tool] = [:]
         /// The Picture menu shows, with the picture's tools and what RAW files show, and ⋯ the picture's zooms: while a
-        /// picture shows, Survey's pictures too, whose bar has no tools.
+        /// picture shows, several shown too, whose bar has no tools.
         var pictureMenu = false
         /// The filmstrip, in the bar and the menu for every kind of file.
         var filmstrip: Tool?
@@ -93,15 +93,15 @@ final class ViewerHeaderView: NSView {
         .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace,
     ]
 
-    /// The Picture menu's tools, a group between separators each: how the picture is looked at, Compare's moves,
-    /// Survey's, the turn. What RAW files show follows them.
+    /// The Picture menu's tools, a group between separators each: how the picture is looked at, Compare's moves and
+    /// Sync Pictures, the selection's, the turn. What RAW files show follows them.
     static let pictureMenuGroups: [[ShortcutCommandID]] = [
         [
             .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerNavigator,
             .viewerRawPreview,
         ],
         [.viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerSyncPictures],
-        [.viewerSurvey, .viewerExtendSurveyRight, .viewerExtendSurveyLeft],
+        [.viewerExtendSelectionRight, .viewerExtendSelectionLeft],
         [.viewerRotateRight, .viewerRotateLeft],
     ]
 
@@ -161,7 +161,7 @@ final class ViewerHeaderView: NSView {
     private let menuButton = ViewerMenuButton(frame: .zero, pullsDown: true)
     /// The ⋯ menu's items' titles, for a test.
     var menuTitles: [String] { menuButton.menu?.items.map(\.title) ?? [] }
-    /// The Picture menu, left of ⋯ while a picture shows: the picture's tools, Compare's and Survey's moves, the turn
+    /// The Picture menu, left of ⋯ while a picture shows: the picture's tools, Compare's moves and Sync Pictures, the turn
     /// and what RAW files show.
     private let pictureMenuButton = ViewerMenuButton(frame: .zero, pullsDown: true)
     /// The Picture menu's items' titles, for a test; none while it isn't shown.
@@ -218,7 +218,7 @@ final class ViewerHeaderView: NSView {
         case .zoom: zoomGroup
         case .rotate: rotateGroup
         case .navigator, .rawPreview, .find, .wrapLines, .lineNumbers, .textSize, .openInEditor, .makeSelect,
-            .swapCompare, .extendSurvey, .nextAfterTagKey:
+            .swapCompare, .extendSelection, .nextAfterTagKey:
             itemButtons[item] ?? []
         }
     }
@@ -232,7 +232,7 @@ final class ViewerHeaderView: NSView {
         switch item {
         case .histogram, .exposureWarnings, .focusPeaking, .info, .navigator, .rawPreview: 0
         case .find, .wrapLines, .lineNumbers, .textSize, .openInEditor: 1
-        case .compare, .makeSelect, .swapCompare, .sync, .extendSurvey, .filmstrip, .nextAfterTagKey: 2
+        case .compare, .makeSelect, .swapCompare, .sync, .extendSelection, .filmstrip, .nextAfterTagKey: 2
         case .faces, .zoom: 3
         case .rotate: 4
         }
@@ -299,7 +299,7 @@ final class ViewerHeaderView: NSView {
             addSubview(button)
         }
         menuButton.toolTip = "Save, other files, find, zoom, the filmstrip, language and the viewer’s look"
-        pictureMenuButton.toolTip = "The picture’s tools, Compare and Survey, rotating, and what RAW files show"
+        pictureMenuButton.toolTip = "The picture’s tools, Compare and Sync Pictures, rotating, and what RAW files show"
         pictureMenuButton.isHidden = true
 
         for tool in PictureTool.allCases {
@@ -416,13 +416,13 @@ final class ViewerHeaderView: NSView {
                     .swapCompare, symbol: "arrow.left.arrow.right", tip: label(.viewerSwapCompare),
                     press: command(.viewerSwapCompare))
             ],
-            .extendSurvey: [
+            .extendSelection: [
                 button(
-                    .extendSurvey, "left", symbol: "rectangle.lefthalf.inset.filled.arrow.left",
-                    tip: label(.viewerExtendSurveyLeft), press: command(.viewerExtendSurveyLeft)),
+                    .extendSelection, "left", symbol: "rectangle.lefthalf.inset.filled.arrow.left",
+                    tip: label(.viewerExtendSelectionLeft), press: command(.viewerExtendSelectionLeft)),
                 button(
-                    .extendSurvey, "right", symbol: "rectangle.righthalf.inset.filled.arrow.right",
-                    tip: label(.viewerExtendSurveyRight), press: command(.viewerExtendSurveyRight)),
+                    .extendSelection, "right", symbol: "rectangle.righthalf.inset.filled.arrow.right",
+                    tip: label(.viewerExtendSelectionRight), press: command(.viewerExtendSelectionRight)),
             ],
             .nextAfterTagKey: [
                 button(.nextAfterTagKey, symbol: "forward", tip: "Show Next File After a Tag Key", toggles: true) {
@@ -455,15 +455,15 @@ final class ViewerHeaderView: NSView {
         }
     }
 
-    /// Whether `item`, ticked, shows on the bar for `state`: the picture's buttons over a picture outside Survey, and
-    /// those Survey has too (the navigator, the turn, linking again, extending it) over Survey's pictures as well; the
+    /// Whether `item`, ticked, shows on the bar for `state`: the picture's buttons over a picture shown alone, and
+    /// those several shown have too (the navigator, the turn, Sync Pictures, extending the selection) over them as well; the
     /// zoom over what zooms, text's over text, Find where it finds, the filmstrip in place of a folder.
     private static func applies(_ item: ViewerToolbarItem, to state: State) -> Bool {
         switch item {
         case .histogram, .exposureWarnings, .focusPeaking, .info, .rawPreview, .compare, .makeSelect, .swapCompare:
             state.pictureBar != nil
-        // Survey's pictures too, whose bar has no tools.
-        case .faces, .navigator, .rotate, .extendSurvey: state.pictureMenu
+        // Several shown too, whose bar has no tools.
+        case .faces, .navigator, .rotate, .extendSelection: state.pictureMenu
         // With two pictures or more shown together, Compare's or several selected.
         case .sync: state.tools[.viewerSyncPictures]?.enabled == true
         case .zoom: state.zoom != nil && !state.isText
@@ -504,11 +504,11 @@ final class ViewerHeaderView: NSView {
             show(item, enabled: tool(id).enabled, key: next.keys.tools[id])
         }
         show(
-            .extendSurvey, 0, enabled: tool(.viewerExtendSurveyLeft).enabled,
-            key: next.keys.tools[.viewerExtendSurveyLeft])
+            .extendSelection, 0, enabled: tool(.viewerExtendSelectionLeft).enabled,
+            key: next.keys.tools[.viewerExtendSelectionLeft])
         show(
-            .extendSurvey, 1, enabled: tool(.viewerExtendSurveyRight).enabled,
-            key: next.keys.tools[.viewerExtendSurveyRight])
+            .extendSelection, 1, enabled: tool(.viewerExtendSelectionRight).enabled,
+            key: next.keys.tools[.viewerExtendSelectionRight])
         show(.nextAfterTagKey, on: next.showsNextAfterTagKey, key: nil)
     }
 
@@ -730,7 +730,7 @@ final class ViewerHeaderView: NSView {
             menu.addItem(language)
         }
         // The zoom's steps for what zooms with the scales of their own among them, smallest first (the owner,
-        // 2026-12-04), then a picture's own zooms (Survey's too, whose zoom has no steps but the scales), the faces
+        // 2026-12-04), then a picture's own zooms (several shown too, whose zoom has no steps but the scales), the faces
         // among them.
         if state.zoom != nil || state.zoomPresets != nil || state.pictureMenu { bar.separate() }
         func step(_ each: ViewerZoom) {
@@ -972,7 +972,7 @@ final class ViewerHeaderView: NSView {
         // Compare, the file's tags with its stars, the place among the folder's files and its steps.
         let leftOut: [[NSView]] = [
             controls(.focusPeaking), controls(.navigator), controls(.rawPreview), controls(.makeSelect),
-            controls(.swapCompare), controls(.extendSurvey), controls(.nextAfterTagKey),
+            controls(.swapCompare), controls(.extendSelection), controls(.nextAfterTagKey),
             controls(.rotate), controls(.textSize), controls(.lineNumbers), controls(.wrapLines),
             controls(.openInEditor), [zoomOutButton, zoomInButton], controls(.faces), [zoomLevelButton],
             [previewSwitch], [spinner, badge], controls(.find), controls(.info), controls(.exposureWarnings),
@@ -1199,6 +1199,8 @@ final class ViewerMessageView: NSView {
     enum Kind {
         /// The Viewer view on a folder with no file in it, folders alone.
         case noFiles
+        /// The Viewer view with nothing selected, as every view shows nothing selected (the owner, 2026-12-05).
+        case noSelection
         case tooLarge(String, Int64)
         case unreadable(String)
         /// The file went while shown, and what the title says of it.
@@ -1244,6 +1246,10 @@ final class ViewerMessageView: NSView {
             icon.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
             title.stringValue = "No Files Here"
             detail.stringValue = "Open a folder in the strip below to see its files."
+        case .noSelection:
+            icon.image = NSImage(systemSymbolName: "square.dashed", accessibilityDescription: nil)
+            title.stringValue = "No Selection"
+            detail.stringValue = "Choose an item in the strip, or press → for the first file and ← for the last."
         case .tooLarge(let name, let size):
             icon.image = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
             title.stringValue = "“\(name)” is too large to view here"

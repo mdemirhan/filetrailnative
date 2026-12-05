@@ -153,8 +153,8 @@ extension ExplorerWindowlessTests {
             #expect(viewer.imageView.rotation == PictureRotation(quarters: 1))
         }
 
-        // In the Viewer view, with several selected, the large area's menu is for the selection, as the list's is; in
-        // Survey it is for the picture right-clicked alone.
+        // In the Viewer view, with several selected and shown together, the large area's menu is for the selection,
+        // as the list's is (the owner, 2026-12-05), wherever it is right-clicked.
         @Test func theLargeAreasMenuIsForTheSelection() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -167,21 +167,19 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewFile)
             let viewer = try #require(tab.viewerInView)
             content.selectionChanged(ContentSelection(paths: [a, b], anchorPath: a, leadPath: a))
-            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            #expect(
+                await waitUntil {
+                    viewer.showsSeveral && viewer.pictures.severalPictures.allSatisfy { $0.drawn != nil }
+                })
             let leftOut: Set = ["Open in Viewer"]
             let menu = try #require(viewer.fileContextMenu())
             #expect(Array(rows(menu).dropFirst(3)) == rows(listMenu).filter { !leftOut.contains($0) })
-            tab.perform(.survey)
-            #expect(await waitUntil { viewer.isSurveying })
-            let one = try #require(content.listedEntry(at: viewer.surveyActivePath ?? ""))
-            let oneMenu = try #require(tab.contextMenus.contentMenu(for: [one]))
-            #expect(
-                Array(rows(viewer.fileContextMenu()).dropFirst(3)) == rows(oneMenu).filter { !leftOut.contains($0) })
+            let other = try #require(viewer.fileMenu(b, nil))
+            #expect(rows(other) == rows(listMenu).filter { !leftOut.contains($0) })
         }
 
-        // The keys show beside an item only where they act on the same items: over Compare's select none, as they act
-        // on the candidate, whose menu shows them; over the selection in Survey's strip none, as they act on the active
-        // picture. After Return in Survey the large area's menu is for the picture shown alone, as the keys are.
+        // The keys show beside an item wherever they act on the same items, the selection: over Compare's select and
+        // candidate alike, and over the selection in the strip with several shown.
         @Test func theKeysShownActOnTheMenusItems() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -197,31 +195,17 @@ extension ExplorerWindowlessTests {
             let select = try #require(viewer.fileMenu(a, nil))
             let candidate = try #require(viewer.fileMenu(b, nil))
             for title in ["Move to Trash", "Copy", "Duplicate"] {
-                #expect(try item(title, in: select).keyEquivalent.isEmpty, "\(title) over the select")
+                #expect(try !item(title, in: select).keyEquivalent.isEmpty, "\(title) over the select")
                 #expect(try !item(title, in: candidate).keyEquivalent.isEmpty, "\(title) over the candidate")
             }
 
             tab.perform(.compare)
             #expect(await waitUntil { !viewer.isComparing })
             content.selectionChanged(ContentSelection(paths: [a, b, c], anchorPath: a, leadPath: a))
-            tab.perform(.survey)
-            #expect(await waitUntil { viewer.isSurveying })
+            #expect(await waitUntil { viewer.showsSeveral })
             let place = try #require(content.position(of: a))
             let strip = try #require(viewer.filmstrip.onMenu(place))
-            #expect(try item("Move to Trash", in: strip).keyEquivalent.isEmpty)
-
-            let active = try #require(viewer.surveyActivePath)
-            let returnKey = try #require(
-                NSEvent.keyEvent(
-                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
-                    characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
-            #expect(viewer.surveyKey(returnKey))
-            #expect(await waitUntil { !viewer.isSurveying && viewer.path == active })
-            let one = try #require(content.listedEntry(at: active))
-            let oneMenu = try #require(tab.contextMenus.contentMenu(for: [one]))
-            let alone = try #require(viewer.fileContextMenu())
-            #expect(Array(rows(alone).dropFirst(3)) == rows(oneMenu).filter { $0 != "Open in Viewer" })
-            #expect(try !item("Move to Trash", in: alone).keyEquivalent.isEmpty)
+            #expect(try !item("Move to Trash", in: strip).keyEquivalent.isEmpty)
         }
 
         // Reveal in Folder from the Viewer view's menu over search results does what its key does: the results put

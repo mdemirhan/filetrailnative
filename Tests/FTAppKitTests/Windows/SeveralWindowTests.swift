@@ -1,0 +1,545 @@
+import AppKit
+import FTFileSystem
+import FTFoundation
+import FTTestSupport
+import Foundation
+import Testing
+
+@testable import FTAppKit
+
+extension ExplorerWindowlessTests {
+    /// The Viewer view shows the selection (the owner, 2026-12-05, `docs/plans/viewer-shows-the-selection.md`): several
+    /// selected items together, every kind, up to twelve places and "and N more…" past them; the lead the keys and the
+    /// bar are about; the commands acting on the whole selection; Sync Pictures; nothing selected said as such.
+    @MainActor
+    @Suite struct SeveralWindowTests {
+        private func real(_ harness: ExplorerHarness, _ name: String) -> String {
+            let path = harness.folder.path + "/" + name
+            guard let resolved = realpath(path, nil) else { return path }
+            defer { free(resolved) }
+            return String(cString: resolved)
+        }
+
+        /// A tab on the harness's folder of `count` pictures, 01.jpg on, `width` by `height`, each `tagged` if given, and
+        /// `others` (names of texts, and of folders where they end in "/"), read, in Icons. The harness's own folders and
+        /// note.txt come first.
+        private func folder(
+            _ harness: ExplorerHarness, count: Int, width: Int = 300, height: Int = 200, tagged: FinderTag? = nil,
+            others: [String] = []
+        ) async throws -> (MainWindowController, [String]) {
+            let colors: [TestPictures.Color] = [.red, .green, .blue, .grey]
+            for index in 1...count {
+                let url = harness.folder.appending(String(format: "%02d.jpg", index))
+                try TestPictures.writeJPEG(width: width, height: height, color: colors[(index - 1) % 4], to: url)
+                if let tagged { try FinderTags.write([tagged], to: url.path) }
+            }
+            for name in others {
+                if name.hasSuffix("/") {
+                    try FileManager.default.createDirectory(
+                        at: harness.folder.appending(String(name.dropLast())), withIntermediateDirectories: true)
+                } else {
+                    try "words\n".write(to: harness.folder.appending(name), atomically: true, encoding: .utf8)
+                }
+            }
+            let tab = try await harness.open()
+            tab.perform(.refreshOrApplySearchSort)
+            let paths = (1...count).map { real(harness, String(format: "%02d.jpg", $0)) }
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: paths[count - 1]) != nil })
+            tab.perform(.viewAsIcons)
+            return (tab, paths)
+        }
+
+        /// `chosen` selected, `lead` leading (the first where none), and shown in the Viewer view, every picture drawn:
+        /// opened on `lead`, as a double-click on it opens them.
+        private func show(
+            _ chosen: [String], leading lead: String? = nil, in tab: MainWindowController
+        ) async throws -> TextViewerController {
+            tab.activePane.content.selectionChanged(
+                ContentSelection(paths: chosen, anchorPath: chosen.first, leadPath: lead ?? chosen.first))
+            #expect(tab.viewFile(leading: lead ?? chosen.first))
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(
+                await waitUntil {
+                    viewer.showsSeveral && viewer.pictures.severalPictures.allSatisfy { $0.drawn != nil }
+                })
+            try #require(tab.window).layoutIfNeeded()
+            return viewer
+        }
+
+        private func selected(_ tab: MainWindowController) -> [String] { tab.activePane.content.selection.paths }
+        private func lead(_ tab: MainWindowController) -> String? { tab.activePane.content.selection.leadPath }
+
+        /// Sends a key as it is pressed, to the window, as the system would.
+        private func press(
+            _ characters: String, _ keyCode: UInt16, _ flags: NSEvent.ModifierFlags = [], in tab: MainWindowController
+        ) throws {
+            let window = try #require(tab.window)
+            let ignoring = flags.contains(.shift) ? characters.uppercased() : characters
+            func event(_ type: NSEvent.EventType) throws -> NSEvent {
+                try #require(
+                    NSEvent.keyEvent(
+                        with: type, location: .zero, modifierFlags: flags, timestamp: 0,
+                        windowNumber: window.windowNumber, context: nil, characters: characters,
+                        charactersIgnoringModifiers: ignoring, isARepeat: false, keyCode: keyCode))
+            }
+            let down = try event(.keyDown)
+            if !window.performKeyEquivalent(with: down) { window.sendEvent(down) }
+            tab.viewerKeyUp(try event(.keyUp))
+        }
+
+        private func arrow(_ code: UInt16, in tab: MainWindowController) throws {
+            let scalar: Int =
+                switch code {
+                case 123: NSLeftArrowFunctionKey
+                case 124: NSRightArrowFunctionKey
+                case 125: NSDownArrowFunctionKey
+                default: NSUpArrowFunctionKey
+                }
+            try press(String(UnicodeScalar(UInt16(scalar))!), code, [.function, .numericPad], in: tab)
+        }
+
+        // MARK: Showing the selection
+
+        // Space on several selected shows them together, every kind: pictures drawn, a text as its preview, a folder
+        // as its icon at most 128 points on its row's line; the lead ringed, the bar naming it and its place among
+        // them; nothing of a file read under them.
+        @Test func spaceShowsEverythingSelectedTogether() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 3, others: ["Kept/", "words.txt"])
+            let chosen = [real(harness, "Kept")] + pictures + [real(harness, "words.txt")]
+            let viewer = try await show(chosen, leading: pictures[1], in: tab)
+            #expect(viewer.pictures.pathsShown == chosen)
+            #expect(viewer.pictures.severalPictures.map(\.path) == pictures)
+            let tiles = viewer.pictures.tilesShown
+            #expect(tiles.map(\.path) == [chosen[0], chosen[4]])
+            #expect(tiles[0].layoutItem == .icon(side: SeveralLayout.iconSide))
+            #expect(tiles[0].pictureRect.width <= SeveralLayout.iconSide + 0.5)
+            #expect(viewer.path == pictures[1] && viewer.file == nil && viewer.severalLead == pictures[1])
+            #expect(viewer.position.map { $0.index == 2 && $0.count == 5 } == true && viewer.positionIsOfSelection)
+            let rings = chosen.map { viewer.pictures.overlay(of: $0)?.look.isLead }
+            #expect(rings == [false, false, true, false, false])
+            #expect(viewer.pictures.moreShown == nil)
+            #expect(tab.selectedPaths == chosen, "the commands act on the whole selection")
+        }
+
+        // Twelve show in twelve places; thirteen show eleven and "and 2 more…", the page the lead's: → past the eleventh
+        // turns to the next page, ← back; a click on "and N more…" turns the page, round from the last to the first.
+        @Test func pastTwelveThePagesFollowTheLead() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 13, width: 60, height: 40)
+            let twelve = try await show(Array(pictures.prefix(12)), in: tab)
+            #expect(twelve.pictures.pathsShown.count == 12 && twelve.pictures.moreShown == nil)
+            _ = await tab.closeViewer(in: tab.activePane)
+
+            let viewer = try await show(pictures, leading: pictures[10], in: tab)
+            #expect(viewer.pictures.pathsShown == Array(pictures.prefix(11)))
+            #expect(viewer.pictures.moreShown?.count == 2)
+            try arrow(124, in: tab)
+            #expect(await waitUntil { viewer.pictures.pathsShown == Array(pictures[11...]) })
+            #expect(lead(tab) == pictures[11] && viewer.pictures.moreShown?.count == 11)
+            try arrow(123, in: tab)
+            #expect(await waitUntil { viewer.pictures.pathsShown == Array(pictures.prefix(11)) })
+            #expect(lead(tab) == pictures[10] && selected(tab) == pictures)
+            viewer.pictures.onMoreClick()
+            #expect(await waitUntil { lead(tab) == pictures[11] })
+            viewer.pictures.onMoreClick()
+            #expect(await waitUntil { lead(tab) == pictures[0] && viewer.pictures.pathsShown.first == pictures[0] })
+        }
+
+        // → and ← move the lead across the items shown, stopping at the ends with nothing changed; ↓ and ↑ go a row; a
+        // click on a place leads with it; Return does nothing; Esc goes back to the view before, the selection kept.
+        @Test func theKeysMoveTheLead() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 6)
+            let viewer = try await show(pictures, in: tab)
+            try arrow(123, in: tab)
+            #expect(lead(tab) == pictures[0], "the first: nothing before it")
+            try arrow(124, in: tab)
+            #expect(lead(tab) == pictures[1] && viewer.path == pictures[1])
+            let rows = viewer.pictures.stage.rows
+            #expect(rows.count >= 2, "\(rows)")
+            try arrow(125, in: tab)
+            let below = try #require(lead(tab))
+            #expect(pictures.firstIndex(of: below).map { $0 >= rows[0] } == true, "\(below)")
+            try arrow(126, in: tab)
+            #expect(pictures.firstIndex(of: try #require(lead(tab))).map { $0 < rows[0] } == true)
+            viewer.pictures.onPlaceClick(pictures[4])
+            #expect(lead(tab) == pictures[4] && selected(tab) == pictures)
+            try press("\r", 36, in: tab)
+            #expect(viewer.showsSeveral && selected(tab) == pictures)
+            try press("\u{1b}", 53, in: tab)
+            #expect(await waitUntil { tab.activePane.viewer == nil && tab.shownViewMode == .icons })
+            #expect(selected(tab) == pictures && lead(tab) == pictures[4])
+        }
+
+        // A place's ✕ takes its item out of the selection, the lead staying; ⌫ takes the lead out, nothing done to the
+        // files; one left shows alone.
+        @Test func takingOutLeavesTheRestTogether() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 3)
+            let viewer = try await show(pictures, leading: pictures[1], in: tab)
+            viewer.pictures.overlay(of: pictures[2])?.onTakeOut()
+            #expect(selected(tab) == Array(pictures.prefix(2)) && lead(tab) == pictures[1])
+            #expect(await waitUntil { viewer.pictures.pathsShown == Array(pictures.prefix(2)) })
+            try press("\u{7f}", 51, in: tab)
+            #expect(selected(tab) == [pictures[0]])
+            #expect(await waitUntil { !viewer.showsSeveral && viewer.path == pictures[0] })
+            #expect(pictures.allSatisfy { FileManager.default.fileExists(atPath: $0) })
+        }
+
+        // ⌫ on the lead takes it out and leads with the item after it, the page staying, so the next ⌫ takes out the
+        // item now where the ring is; from the last, the one before it.
+        @Test func takingOutTheLeadLeadsWithTheNext() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 5)
+            let viewer = try await show(pictures, leading: pictures[1], in: tab)
+            try press("\u{7f}", 51, in: tab)
+            #expect(selected(tab) == [pictures[0], pictures[2], pictures[3], pictures[4]])
+            #expect(lead(tab) == pictures[2])
+            #expect(await waitUntil { viewer.severalLead == pictures[2] })
+            try press("\u{7f}", 51, in: tab)
+            #expect(lead(tab) == pictures[3] && !selected(tab).contains(pictures[2]))
+            try arrow(124, in: tab)
+            #expect(await waitUntil { lead(tab) == pictures[4] })
+            try press("\u{7f}", 51, in: tab)
+            #expect(selected(tab) == [pictures[0], pictures[3]] && lead(tab) == pictures[3])
+        }
+
+        // Past twelve selected, the Viewer opens on the first page, led by the first item, whatever the list's lead
+        // was (⌘A leaves it on the last); a lead asked for (a double-click) keeps its page.
+        @Test func pastTwelveTheViewerOpensOnTheFirstPage() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 14, width: 60, height: 40)
+            let pane = tab.activePane
+            pane.content.selectionChanged(
+                ContentSelection(paths: pictures, anchorPath: pictures[0], leadPath: pictures[13]))
+            #expect(tab.viewFile())
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.showsSeveral && viewer.pictures.pathsShown == Array(pictures.prefix(11)) })
+            #expect(lead(tab) == pictures[0] && viewer.pictures.moreShown?.count == 3)
+            #expect(await tab.closeViewer(in: pane))
+            pane.content.selectionChanged(
+                ContentSelection(paths: pictures, anchorPath: pictures[0], leadPath: pictures[13]))
+            #expect(tab.viewFile(leading: pictures[12]))
+            let led = try #require(pane.viewer)
+            #expect(await waitUntil { led.showsSeveral && led.pictures.pathsShown == Array(pictures.suffix(3)) })
+        }
+
+        // MARK: Commands on the selection
+
+        // A tag key tags every item shown, as in a list, and doesn't step on; Move to Trash takes them all, the next
+        // file then shown alone; Undo brings them back, together again.
+        @Test func theCommandsActOnEveryItemShown() async throws {
+            PreparingSheet.isEnabled = false
+            let harness = try ExplorerHarness.windowless()
+            let writes = try harness.writeOperations()
+            defer { withExtendedLifetime(writes) {} }
+            let (tab, pictures) = try await folder(harness, count: 4)
+            let chosen = Array(pictures.prefix(3))
+            let viewer = try await show(chosen, in: tab)
+            #expect(tab.pressTagKey(.tagKey1))
+            #expect(await waitUntil { tab.tagKeyWriting == nil && !tab.isWriteLocked })
+            #expect(chosen.allSatisfy { FinderTags.colors($0).contains(.red) }, "every one tagged")
+            #expect(!FinderTags.colors(pictures[3]).contains(.red))
+            #expect(selected(tab) == chosen && viewer.showsSeveral, "no step on")
+
+            #expect(tab.canPerform(.trashSelection))
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { chosen.allSatisfy { !FileManager.default.fileExists(atPath: $0) } })
+            #expect(await waitUntil { !tab.isWriteLocked && selected(tab) == [pictures[3]] })
+            #expect(await waitUntil { !viewer.showsSeveral && viewer.path == pictures[3] })
+            tab.perform(.undo)
+            #expect(await waitUntil { chosen.allSatisfy { FileManager.default.fileExists(atPath: $0) } })
+            tab.activePane.reload(changedPaths: nil)
+            #expect(await waitUntil { Set(selected(tab)) == Set(chosen) && viewer.showsSeveral })
+            #expect(await waitUntil { viewer.pictures.pathsShown == chosen })
+            await harness.close()
+        }
+
+        // Every place shows its tags, not the lead's alone: a tag key tags every item shown.
+        @Test func everyPlaceShowsItsTags() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let red = FinderTag(name: "Red", color: .red)
+            let (tab, pictures) = try await folder(harness, count: 3, tagged: red)
+            defer { for path in pictures { try? FinderTags.write([], to: path) } }
+            let viewer = try await show(pictures, in: tab)
+            for path in pictures {
+                let overlay = try #require(viewer.pictures.overlay(of: path))
+                #expect(await waitUntil { overlay.tagColorsShown == [.red] }, "\(NodePath.basename(path))")
+            }
+        }
+
+        // With Sync Pictures off the keys act on the lead alone: over a lead that isn't a picture, Z, R and the zooms
+        // don't apply, rather than acting on nothing; with it on, they act on the pictures shown.
+        @Test func withSyncOffTheKeysWantAPictureLeading() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 2, others: ["words.txt"])
+            let words = real(harness, "words.txt")
+            let viewer = try await show(pictures + [words], leading: words, in: tab)
+            for command in [ShortcutCommandID.viewerZoom, .viewerRotateRight, .viewerZoomActual] {
+                #expect(viewer.pictureCommandApplies(command), "\(command) with Sync on")
+            }
+            try press("l", 37, in: tab)
+            #expect(!viewer.settings.pictureTools.sync)
+            for command in [ShortcutCommandID.viewerZoom, .viewerRotateRight, .viewerZoomActual] {
+                #expect(!viewer.pictureCommandApplies(command), "\(command) with Sync off, a text leading")
+            }
+            #expect(viewer.pictureCommandApplies(.viewerNavigator))
+            try arrow(123, in: tab)
+            #expect(await waitUntil { viewer.severalLead == pictures[1] })
+            #expect(viewer.pictureCommandApplies(.viewerZoom))
+            try press("l", 37, in: tab)
+        }
+
+        // In Compare among several, a ⌘-click in the strip that leaves several selected ends Compare, and the Viewer
+        // shows the selection as it is then: together, not the lead alone.
+        @Test func compareEndedByTheSelectionShowsItTogether() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 3, others: ["words.txt"])
+            let viewer = try await show(Array(pictures.prefix(2)), leading: pictures[1], in: tab)
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing && !viewer.showsSeveral })
+            let strip = viewer.filmstrip
+            let words = real(harness, "words.txt")
+            let place = try #require(strip.items.firstIndex { $0.path == words })
+            strip.onChoose(place, .toggle)
+            #expect(Set(selected(tab)) == Set(Array(pictures.prefix(2)) + [words]))
+            #expect(await waitUntil { !viewer.isComparing && viewer.showsSeveral })
+            #expect(Set(viewer.pictures.pathsShown) == Set(selected(tab)))
+        }
+
+        // A move of the lead on the same page moves only the ring: every place stays where it was, nothing read again.
+        @Test func aLeadMovedOnThePageMovesOnlyTheRing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 4)
+            let viewer = try await show(pictures, in: tab)
+            let frames = viewer.pictures.severalPictures.map(\.panel.frame)
+            let drawn = viewer.pictures.severalPictures.map { $0.drawn?.image }
+            let pages = viewer.pictures.pagesShown
+            try arrow(124, in: tab)
+            #expect(await waitUntil { viewer.severalLead == pictures[1] })
+            #expect(viewer.pictures.overlay(of: pictures[1])?.look.isLead == true)
+            #expect(viewer.pictures.overlay(of: pictures[0])?.look.isLead == false)
+            #expect(viewer.pictures.severalPictures.map(\.panel.frame) == frames)
+            #expect(zip(viewer.pictures.severalPictures.map { $0.drawn?.image }, drawn).allSatisfy { $0 === $1 })
+            #expect(viewer.pictures.pagesShown == pages, "no page put on screen again")
+        }
+
+        // Compare among several, then nothing selected: Compare ends with it, not left on behind "No Selection".
+        @Test func nothingSelectedEndsCompare() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 2)
+            let viewer = try await show(pictures, in: tab)
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing })
+            tab.deselectAllInViewer(of: tab.activePane)
+            #expect(await waitUntil { viewer.showsNothing && !viewer.isComparing })
+            #expect(viewer.comparePath == nil)
+        }
+
+        // Space and ⇧Space don't page the pictures shown together, zoomed or not, as the page keys don't: they move by
+        // a drag only.
+        @Test func spaceDoesntPageThePicturesShownTogether() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 2, width: 3000, height: 2000)
+            let viewer = try await show(pictures, in: tab)
+            try press("z", 6, in: tab)
+            let lead = try #require(viewer.pictures.leadSlot?.imageView)
+            #expect(lead.isActualSize)
+            let place = lead.place.middle
+            try press(" ", 49, in: tab)
+            try press(" ", 49, .shift, in: tab)
+            #expect(lead.place.middle == place)
+        }
+
+        // Several shown follow a rename of theirs where they are: kept together, each picture as drawn, a document's
+        // tile with its name, the lead still leading by its new name.
+        @Test func aRenameKeepsThemShown() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 3, others: ["words.txt"])
+            let words = real(harness, "words.txt")
+            let viewer = try await show(pictures + [words], leading: pictures[1], in: tab)
+            let slot = try #require(viewer.pictures.leadSlot)
+            let drawn = slot.drawn?.image
+            let tile = try #require(viewer.pictures.tilesShown.first)
+            let folder = (pictures[1] as NSString).deletingLastPathComponent
+            let renamed = folder + "/renamed.jpg"
+            let renamedWords = folder + "/renamed words.txt"
+            try FileManager.default.moveItem(atPath: pictures[1], toPath: renamed)
+            try FileManager.default.moveItem(atPath: words, toPath: renamedWords)
+            let pages = viewer.pictures.pagesShown
+            tab.viewersFollow([PathMove(from: pictures[1], to: renamed), PathMove(from: words, to: renamedWords)])
+            #expect(viewer.showsSeveral && viewer.severalLead == renamed && viewer.path == renamed)
+            #expect(slot.path == renamed && slot.drawn?.image === drawn)
+            #expect(
+                tile.path == renamedWords && viewer.pictures.overlay(of: renamedWords)?.look.name == "renamed words.txt"
+            )
+            #expect(viewer.pictures.overlay(of: renamed)?.look.isLead == true)
+            #expect(viewer.pictures.pagesShown == pages, "nothing put on screen again")
+        }
+
+        // The bar knows several shown with a picture among them as pictures' from the start, before any is drawn: its
+        // picture buttons don't come and go as a page is read.
+        @Test func theBarKnowsThePicturesBeforeTheyAreDrawn() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 3, width: 3000, height: 2000, others: ["words.txt"])
+            tab.activePane.content.selectionChanged(
+                ContentSelection(paths: pictures, anchorPath: pictures[0], leadPath: pictures[0]))
+            #expect(tab.viewFile(leading: pictures[0]))
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(viewer.showsSeveral && viewer.shownKind == .picture)
+            tab.activePane.content.selectionChanged(
+                ContentSelection(
+                    paths: [real(harness, "note.txt"), real(harness, "words.txt")], anchorPath: nil,
+                    leadPath: nil))
+            #expect(await waitUntil { viewer.showsSeveral && viewer.shownKind == .other })
+            #expect(viewer.zoomPresetsShown == nil)
+        }
+
+        // MARK: Selecting
+
+        // In the strip a plain click selects the item alone, selected already or not; ⌘-click puts an item in or takes
+        // it out, with no count; ⇧-click selects the run, the text between too.
+        @Test func stripClicksSelectAsAListsDo() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 8, width: 60, height: 40, others: ["05b.txt"])
+            let viewer = try await show(Array(pictures.prefix(3)), in: tab)
+            let strip = viewer.filmstrip
+            func place(_ path: String) throws -> Int { try #require(strip.items.firstIndex { $0.path == path }) }
+            strip.onChoose(try place(pictures[1]), .plain)
+            #expect(selected(tab) == [pictures[1]])
+            #expect(await waitUntil { !viewer.showsSeveral && viewer.path == pictures[1] })
+            for picture in pictures where picture != pictures[1] { strip.onChoose(try place(picture), .toggle) }
+            #expect(Set(selected(tab)) == Set(pictures), "eight: no count stops it")
+            #expect(await waitUntil { viewer.pictures.pathsShown.count == 8 })
+            strip.onChoose(try place(pictures[2]), .toggle)
+            #expect(!selected(tab).contains(pictures[2]))
+            strip.onChoose(try place(pictures[0]), .plain)
+            strip.onChoose(try place(pictures[6]), .extend)
+            let text = real(harness, "05b.txt")
+            #expect(selected(tab).contains(text) && selected(tab).count == 8, "the run, the text between too")
+        }
+
+        // MARK: Nothing selected
+
+        // Nothing selected, the Viewer says so (the owner, 2026-12-05): Deselect All, ⌘6 from a view with nothing
+        // selected, and Space with nothing selected; → then selects the first file and ← the last.
+        @Test func nothingSelectedSaysSo() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, _) = try await folder(harness, count: 3)
+            let pane = tab.activePane
+            pane.content.select(paths: [])
+            #expect(tab.viewFile())
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.showsNothing && viewer.path == nil })
+            #expect(viewer.messageTitle == "No Selection" && selected(tab).isEmpty)
+            #expect(tab.stepFile(by: 1, beeps: false))
+            let first = try #require(selected(tab).first)
+            #expect(await waitUntil { viewer.path == first })
+            tab.deselectAllInViewer(of: pane)
+            #expect(await waitUntil { viewer.showsNothing && selected(tab).isEmpty })
+            #expect(tab.stepFile(by: -1, beeps: false))
+            #expect(selected(tab) == [real(harness, "note.txt")], "the folder's last file")
+            _ = await tab.closeViewer(in: pane)
+
+            pane.content.select(paths: [])
+            tab.perform(.viewAsViewer)
+            let chosen = try #require(pane.viewer)
+            #expect(await waitUntil { chosen.showsNothing && chosen.messageTitle == "No Selection" })
+            #expect(selected(tab).isEmpty, "⌘6 selects nothing")
+        }
+
+        // MARK: Sync Pictures
+
+        // Z zooms every picture shown together with Sync Pictures on; L turns it off, moving nothing, and Z then zooms
+        // the lead alone.
+        @Test func syncZoomsThePicturesShownTogether() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 3, width: 3000, height: 2000)
+            let viewer = try await show(pictures, in: tab)
+            let shown = viewer.pictures.severalPictures.map(\.imageView)
+            #expect(viewer.pictureCommandApplies(.viewerSyncPictures) && viewer.settings.pictureTools.sync)
+            try press("z", 6, in: tab)
+            #expect(shown.allSatisfy { $0.isActualSize })
+            try press("z", 6, in: tab)
+            #expect(shown.allSatisfy { $0.fit != .none })
+            try press("l", 37, in: tab)
+            #expect(!viewer.settings.pictureTools.sync && shown.allSatisfy { $0.fit != .none })
+            try press("z", 6, in: tab)
+            let leadView = try #require(viewer.pictures.leadSlot?.imageView)
+            #expect(leadView.isActualSize)
+            #expect(shown.filter { $0 !== leadView }.allSatisfy { $0.fit != .none })
+        }
+
+        // MARK: What goes on around them
+
+        // Every file moved to the Trash, folders left: nothing is selected, and the Viewer says so, the items gone no
+        // longer on screen.
+        @Test func noFileLeftSaysNothingIsSelected() async throws {
+            PreparingSheet.isEnabled = false
+            let harness = try ExplorerHarness.windowless()
+            let writes = try harness.writeOperations()
+            defer { withExtendedLifetime(writes) {} }
+            let (tab, pictures) = try await folder(harness, count: 2)
+            let files = pictures + [real(harness, "note.txt")]
+            let viewer = try await show(files, in: tab)
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { files.allSatisfy { !FileManager.default.fileExists(atPath: $0) } })
+            #expect(await waitUntil { !tab.isWriteLocked && selected(tab).isEmpty })
+            #expect(await waitUntil { viewer.showsNothing && !viewer.showsSeveral })
+            #expect(viewer.pictures.pathsShown.isEmpty)
+            tab.perform(.undo)
+            #expect(await waitUntil { files.allSatisfy { FileManager.default.fileExists(atPath: $0) } })
+            await harness.close()
+        }
+
+        // An item gone from the list (another app moved it away) leaves the selection, and so the items shown, as in any
+        // view; the rest stay together.
+        @Test func anItemGoneLeaves() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 3)
+            let viewer = try await show(pictures, in: tab)
+            try FileManager.default.removeItem(atPath: pictures[2])
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await waitUntil { tab.activePane.content.position(of: pictures[2]) == nil })
+            #expect(await waitUntil { viewer.pictures.pathsShown == Array(pictures.prefix(2)) })
+            #expect(selected(tab) == Array(pictures.prefix(2)) && viewer.showsSeveral)
+        }
+
+        // A picture that can't be drawn says so in its place, its caption and ✕ as any other's.
+        @Test func aPictureThatCantBeDrawnSaysSoInItsPlace() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 2)
+            let broken = harness.folder.appending("03.jpg")
+            try Data("not a picture".utf8).write(to: broken)
+            tab.activePane.reload(changedPaths: nil)
+            let third = real(harness, "03.jpg")
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: third) != nil })
+            tab.activePane.content.selectionChanged(
+                ContentSelection(paths: pictures + [third], anchorPath: pictures[0], leadPath: pictures[0]))
+            #expect(tab.viewFile())
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { viewer.pictures.overlay(of: third)?.look.cannotShow == true })
+            #expect(viewer.pictures.overlay(of: third)?.look.name == "03.jpg" && viewer.showsSeveral)
+        }
+    }
+}

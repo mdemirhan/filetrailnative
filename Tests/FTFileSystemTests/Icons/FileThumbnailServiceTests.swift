@@ -482,6 +482,48 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
             !QuickLookThumbnailRenderer.isOpaque(
                 try image(width: 2048, height: 2048, clear: CGRect(x: 0, y: 0, width: 20, height: 2048))))
     }
+
+    // A slide Quick Look centers on a clear square is cut to the slide, to within a pixel or two of the preview's, its
+    // faint shadow left out; a picture drawn edge to edge, an opaque one and one with nothing drawn are kept whole.
+    @Test func theDrawnPartIsThePictureWithItsClearMarginCut() throws {
+        func picture(side: Int, drawn: CGRect?, shadow: CGRect? = nil) throws -> ThumbnailPicture {
+            let context = try #require(
+                CGContext(
+                    data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            if let shadow {
+                context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 0.05))
+                context.fill(shadow)
+            }
+            if let drawn {
+                context.setFillColor(CGColor(red: 0.9, green: 0.9, blue: 0.9, alpha: 1))
+                context.fill(drawn)
+            }
+            return ThumbnailPicture(cgImage: try #require(context.makeImage()), isOpaque: false)
+        }
+        // 16:9 in the middle of 1024 a side (in Core Graphics' coordinates, from the bottom), a faint shadow round it.
+        let slide = CGRect(x: 0, y: 224, width: 1024, height: 576)
+        let cut = try picture(side: 1024, drawn: slide, shadow: slide.insetBy(dx: 0, dy: -12)).drawnPart()
+        #expect(abs(cut.image.size.width - 1024) < 0.5)
+        #expect(abs(cut.image.size.height - 576) <= 2 * 1024 / 256, "\(cut.image.size)")
+        let aspect = cut.image.size.width / cut.image.size.height
+        #expect(abs(aspect - 16.0 / 9.0) < 0.03, "\(aspect)")
+        // A small card off center: its own box, found where it is, its top 112 pixels down (Core Graphics has it from
+        // the bottom, 300 up and 100 tall in 512), as the crop reads rows from the top.
+        let cardPicture = try picture(side: 512, drawn: CGRect(x: 100, y: 300, width: 200, height: 100))
+        let card = cardPicture.drawnPart()
+        #expect(abs(card.image.size.width - 200) <= 6 && abs(card.image.size.height - 100) <= 6, "\(card.image.size)")
+        let whole = try #require(cardPicture.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let box = try #require(ThumbnailPicture.drawnBox(of: whole))
+        #expect(abs(box.minX - 100) <= 4 && abs(box.minY - 112) <= 4, "\(box)")
+        // Whole.
+        let full = try picture(side: 300, drawn: CGRect(x: 0, y: 0, width: 300, height: 300))
+        #expect(full.drawnPart().image === full.image)
+        let empty = try picture(side: 300, drawn: nil)
+        #expect(empty.drawnPart().image === empty.image)
+        let opaque = ThumbnailPicture(image: full.image, isOpaque: true)
+        #expect(opaque.drawnPart().image === opaque.image)
+    }
 }
 
 @MainActor @Suite struct ThumbnailLoadQueueTests {

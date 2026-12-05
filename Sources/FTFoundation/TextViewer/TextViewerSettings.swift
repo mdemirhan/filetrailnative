@@ -88,7 +88,7 @@ public struct ViewerPreference: Codable, Equatable, Sendable {
     public var mode: Mode
     /// The Viewer view shows what the other pane selects (Follow).
     public var follows: Bool { mode == .following }
-    /// The file shown, which the pane selects again when the window comes back.
+    /// The file shown, which the pane selects again when the window comes back; nil for none, nothing selected.
     @NullEncoded public var path: String?
     /// Markdown shown as its preview rather than its source.
     public var preview: Bool
@@ -115,12 +115,18 @@ public struct ViewerPreference: Codable, Equatable, Sendable {
     }
 
     /// A saved record read back, or nil for none or one not understood. A file an earlier version showed beside the
-    /// other pane's list ("pinned") comes back as a Viewer view on its own.
+    /// other pane's list ("pinned") comes back as a Viewer view on its own. One with no file was saying nothing is
+    /// selected, and comes back saying so.
     public static func sanitize(_ value: JSONNode?) -> ViewerPreference? {
         guard let record = value?.object, let mode = record["mode"]?.string,
-            ["inPlace", "following", "pinned"].contains(mode),
-            let path = record["path"]?.string, path.hasPrefix("/")
+            ["inPlace", "following", "pinned"].contains(mode)
         else { return nil }
+        let path: String?
+        switch record["path"] {
+        case nil, .null?: path = nil
+        case .string(let text)? where text.hasPrefix("/"): path = text
+        default: return nil
+        }
         return ViewerPreference(
             follows: mode == "following", path: path, preview: record["preview"]?.bool ?? true,
             editing: record["editing"]?.bool ?? false,

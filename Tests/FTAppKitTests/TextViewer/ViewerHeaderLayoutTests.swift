@@ -354,7 +354,7 @@ struct ViewerHeaderLayoutTests {
 
     // The Picture menu and ⋯ are two pull-downs side by side at the right end, before ✕: each shows its symbol and a
     // small chevron as one centered face, with no arrow of the pop-up's own at its edge. The Picture menu is only over
-    // a picture, Survey's too, where the bar has no tools and no faces.
+    // a picture, several shown together too, where the bar has no tools and no faces.
     @Test func thePictureMenuSitsBesideTheMenuOverAPicture() throws {
         let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1100, height: ViewerHeaderView.height))
         header.update(picture())
@@ -377,24 +377,24 @@ struct ViewerHeaderLayoutTests {
         #expect(header.pictureMenuTitles.contains("Rotate Right") && !header.menuTitles.contains("Rotate Right"))
         #expect(header.menuTitles.contains("Zoom to Next Face") && !header.pictureMenuTitles.contains("Zoom In"))
 
-        // Survey: the menus and the faces, and no tools in the bar.
-        var survey = self.picture()
-        survey.pictureBar = nil
-        survey.zoom = nil
-        survey.position = nil
-        header.update(survey)
+        // Several shown together: the menus and the faces, and no tools in the bar.
+        var several = self.picture()
+        several.pictureBar = nil
+        several.zoom = nil
+        several.position = nil
+        header.update(several)
         header.layoutSubtreeIfNeeded()
         #expect(shown("pictureMenu", in: header) && shown("menu", in: header))
         #expect(!shown("tool.histogram", in: header) && shown("zoomToFace", in: header))
         #expect(!shown("zoomIn", in: header) && !shown("tool.compare", in: header))
-        // What acts in Survey shows there, ticked: the turn by default, and Survey's own buttons.
+        // What acts on several shows there, ticked: the turn by default, and Sync and Extend Selection.
         #expect(shown("rotateLeft", in: header) && shown("rotateRight", in: header))
-        #expect(!shown("item.extendSurvey.right", in: header))
-        survey.settings.toolbarItems = [.navigator, .sync, .extendSurvey, .histogram]
-        survey.tools[.viewerSyncPictures] = .init(enabled: true, on: true)
-        header.update(survey)
+        #expect(!shown("item.extendSelection.right", in: header))
+        several.settings.toolbarItems = [.navigator, .sync, .extendSelection, .histogram]
+        several.tools[.viewerSyncPictures] = .init(enabled: true, on: true)
+        header.update(several)
         header.layoutSubtreeIfNeeded()
-        for id in ["item.navigator", "tool.sync", "item.extendSurvey.left", "item.extendSurvey.right"] {
+        for id in ["item.navigator", "tool.sync", "item.extendSelection.left", "item.extendSelection.right"] {
             #expect(shown(id, in: header), "\(id)")
         }
         #expect(!shown("tool.histogram", in: header) && !shown("rotateLeft", in: header))
@@ -467,7 +467,7 @@ struct ViewerHeaderLayoutTests {
         let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1400, height: ViewerHeaderView.height))
         var custom = picture()
         custom.settings.toolbarItems = [
-            .makeSelect, .swapCompare, .sync, .extendSurvey, .rawPreview, .nextAfterTagKey,
+            .makeSelect, .swapCompare, .sync, .extendSelection, .rawPreview, .nextAfterTagKey,
         ]
         custom.tools[.viewerMakeSelect] = .init(enabled: false, on: false)
         custom.tools[.viewerSyncPictures] = .init(enabled: true, on: true)
@@ -483,14 +483,15 @@ struct ViewerHeaderLayoutTests {
         }
         #expect((view("item.makeSelect", in: header) as? NSButton)?.isEnabled == false)
         for id in [
-            "item.swapCompare", "tool.sync", "item.extendSurvey.left", "item.extendSurvey.right", "item.rawPreview",
+            "item.swapCompare", "tool.sync", "item.extendSelection.left", "item.extendSelection.right",
+            "item.rawPreview",
             "item.nextAfterTagKey",
         ] {
             (view(id, in: header) as? NSButton)?.performClick(nil)
         }
         #expect(
             asked == [
-                "viewerSwapCompare", "viewerSyncPictures", "viewerExtendSurveyLeft", "viewerExtendSurveyRight",
+                "viewerSwapCompare", "viewerSyncPictures", "viewerExtendSelectionLeft", "viewerExtendSelectionRight",
                 "viewerRawPreview", "next true",
             ])
         // The viewer hasn't said it changed: the toggles show what they showed.
@@ -533,7 +534,8 @@ struct ViewerHeaderLayoutTests {
         #expect(
             menu.items.map(\.title) == [
                 "Picture Tools", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
-                "Embedded Preview or RAW", "Compare and Survey", "Compare", "Make Select", "Swap Select and Candidate",
+                "Embedded Preview or RAW", "Compare, Sync and Selection", "Compare", "Make Select",
+                "Swap Select and Candidate",
                 "Sync Pictures", "Extend Selection", "Zoom and Turn", "Zoom to Faces", "Zoom", "Rotate",
                 "Every File", "Filmstrip", "Show Next File After a Tag Key", "", "Restore Default Toolbar",
             ])

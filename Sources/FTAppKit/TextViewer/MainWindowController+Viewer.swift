@@ -3,6 +3,7 @@
 import AppKit
 import FTFileSystem
 import FTFoundation
+import UniformTypeIdentifiers
 
 extension MainWindowController {
     /// The item the selection leads with in `pane`.
@@ -12,14 +13,7 @@ extension MainWindowController {
     }
 
     /// The one file selected in the active pane, when it is one a viewer shows: what Open in Other Pane shows there.
-    /// In Compare and Survey, the picture the commands act on (Compare's candidate, Survey's active picture).
-    var selectedViewableFile: String? {
-        guard let picture = viewerInView?.layoutPicture else { return selectedFile(of: activePane) }
-        guard let entry = activePane.content.listedEntry(at: picture),
-            AliasOriginals.shared.commandKind(entry).isViewerFile
-        else { return nil }
-        return picture
-    }
+    var selectedViewableFile: String? { selectedFile(of: activePane) }
 
     // MARK: Open in Viewer
 
@@ -49,9 +43,9 @@ extension MainWindowController {
         for pane in panes {
             guard let viewer = pane.viewer else { continue }
             viewer.refreshChrome()
-            // The tags on the pictures too: Info over the picture, Compare's panels, Survey's active picture's dots.
+            // The tags on the pictures too: Info over the picture, Compare's panels, the dots of several shown.
             viewer.labelPicture()
-            viewer.lookSurvey()
+            viewer.lookSeveral()
         }
     }
 
@@ -144,7 +138,7 @@ extension MainWindowController {
     }
 
     /// The sidecars of the pictures at `paths` changed on disk, as a pane's folder read again found: each viewer of
-    /// the window that shows one of them, its filmstrip or Survey shows it anew, whichever pane's list told.
+    /// the window that shows one of them, its filmstrip or the items it shows together show it anew, whichever pane's list told.
     func sidecarsChanged(_ paths: [String]) {
         for pane in panes { pane.viewer?.sidecarsChanged(paths) }
     }
@@ -162,6 +156,37 @@ extension MainWindowController {
     /// Whether `path` leads the selection of `pane`.
     private func leads(_ path: String, in pane: BrowserPane) -> Bool {
         leadPath(of: pane).map { samePath($0, path) } ?? false
+    }
+
+    /// Whether `follower` selects what `source` selects already, led by the same item: nothing to follow.
+    private func mirrors(_ source: BrowserPane, in follower: BrowserPane) -> Bool {
+        let (from, to) = (source.content.selection, follower.content.selection)
+        guard from.paths.count == to.paths.count else { return false }
+        guard let lead = leadPath(of: source) else { return to.paths.isEmpty }
+        return leads(lead, in: follower) && Set(from.paths.map(DiskPath.init)) == Set(to.paths.map(DiskPath.init))
+    }
+
+    /// `follower` shows what `source` selects, as the Viewer shows a selection: the same items, led by the same one, in
+    /// their folder (gone to first); nothing, saying so, where `source` selects nothing (the owner, 2026-12-05). Edits
+    /// not saved there are asked about first, as any change of its selection asks.
+    private func showFollowed(_ source: BrowserPane, in follower: BrowserPane) {
+        guard !mirrors(source, in: follower) else { return }
+        guard let lead = leadPath(of: source) else {
+            follower.followedSourceLead = nil
+            return changeViewerSelection(in: follower, to: .empty)
+        }
+        // Another set of more than twelve opens on its first page, as the Viewer view does on entering: ⌘A leaves the
+        // lead on the last item. Within the same set, the lead moved is followed to its page; told again unmoved, it
+        // moves nothing.
+        let paths = source.content.selection.paths
+        let sameSet =
+            paths.count == follower.content.selection.paths.count
+            && Set(paths.map(DiskPath.init)) == Set(follower.content.selection.paths.map(DiskPath.init))
+        if sameSet, let followed = follower.followedSourceLead, samePath(followed, lead) { return }
+        follower.followedSourceLead = lead
+        selectInViewerView(
+            lead, of: follower, following: true, along: paths,
+            leadsWithFirst: paths.count > SeveralState.places && !sameSet)
     }
 
     /// `pane` shows the Viewer view: entered as a passing look over the view it shows, where it shows another (a
@@ -209,14 +234,16 @@ extension MainWindowController {
         }
     }
 
-    /// `pane` selects the item at `path` alone: in its folder, gone to first where it shows another (a step of its
-    /// Back), after asking about edits not saved; once the folder is read, in a pane still reading it (a second pane
-    /// just opened on it). `then` runs once it is selected; `missing` when the pane, there, doesn't list it. Nothing
-    /// for a pane that didn't arrive (Cancel to the edits' question, a folder that couldn't be read). `following`: its
-    /// Viewer view stays over a folder's own view there (`BrowserPane.viewerStaysIn`).
+    /// `pane` selects the item at `path`, with those of `along` it lists there, `path` leading (the first of them in the
+    /// list's order with `leadsWithFirst`): in its folder, gone to
+    /// first where it shows another (a step of its Back), after asking about edits not saved; once the folder is read,
+    /// in a pane still reading it (a second pane just opened on it). `then` runs once it is selected; `missing` when
+    /// the pane, there, doesn't list it. Nothing for a pane that didn't arrive (Cancel to the edits' question, a folder
+    /// that couldn't be read). `following`: its Viewer view stays over a folder's own view there
+    /// (`BrowserPane.viewerStaysIn`).
     private func selectInViewerView(
         _ path: String, of pane: BrowserPane, following: Bool = false, keepsViewer: Bool = false,
-        missing: (() -> Void)? = nil, then: (() -> Void)? = nil
+        along: [String] = [], leadsWithFirst: Bool = false, missing: (() -> Void)? = nil, then: (() -> Void)? = nil
     ) {
         let folder = ExplorerTabs.parentDirectoryPath(path) ?? pane.shownFolderPath
         // Results shown in the Viewer view as their own view: it goes on over the folder as a passing look, as leaving
@@ -261,7 +288,16 @@ extension MainWindowController {
             }
             // Following, an item the pane's filters hide leaves the pane on its own selection, its filters kept.
             if following, pane.content.position(of: path) == nil { return }
-            pane.content.select(paths: [path])
+            let content = pane.content
+            let others = along.filter { !samePath($0, path) && content.position(of: $0) != nil }
+            if others.isEmpty {
+                content.select(paths: [path])
+            } else {
+                let paths = Self.inListOrder(others + [path], in: content)
+                content.selectionChanged(
+                    ContentSelection(
+                        paths: paths, anchorPath: paths.first, leadPath: leadsWithFirst ? paths.first : path))
+            }
             then?()
         }
     }
@@ -272,9 +308,7 @@ extension MainWindowController {
         showTabViewViewerInPlace(setting, in: pane)
         guard viewerOfView(in: pane) != nil else { return }
         link(pane, follows: setting.follows)
-        if setting.follows, let path = leadPath(of: list), !leads(path, in: pane) {
-            selectInViewerView(path, of: pane, following: true)
-        }
+        if setting.follows { showFollowed(list, in: pane) }
         focusPane(list)
         commandsChanged()
     }
@@ -307,14 +341,12 @@ extension MainWindowController {
         return path
     }
 
-    /// The selection of `pane` changed: the other pane, in the Viewer view with Follow on, selects its lead item a
+    /// The selection of `pane` changed: the other pane, in the Viewer view with Follow on, selects the same items a
     /// moment after the last change, as the Info panel waits (`InfoMetrics.fetchDelay`), so holding an arrow key
-    /// reads only where it stops; in its own folder, gone to first. A file there with edits not saved is asked about
-    /// first, as any change of its selection asks; Cancel keeps it.
+    /// reads only where it stops; in its own folder, gone to first (`showFollowed`). A file there with edits not saved
+    /// is asked about first, as any change of its selection asks; Cancel keeps it.
     func followSelection(of pane: BrowserPane) {
-        guard let follower = follower(of: pane), let path = leadPath(of: pane), !leads(path, in: follower) else {
-            return
-        }
+        guard let follower = follower(of: pane), !mirrors(pane, in: follower) else { return }
         viewerFollowNumber += 1
         follow(pane, number: viewerFollowNumber)
     }
@@ -326,10 +358,8 @@ extension MainWindowController {
             MainActor.assumeIsolated {
                 guard let self, let pane, number == self.viewerFollowNumber else { return }
                 if self.viewerAsking || self.isDialogOpen { return self.follow(pane, number: number) }
-                guard let follower = self.follower(of: pane), let path = self.leadPath(of: pane),
-                    !self.leads(path, in: follower)
-                else { return }
-                self.selectInViewerView(path, of: follower, following: true)
+                guard let follower = self.follower(of: pane) else { return }
+                self.showFollowed(pane, in: follower)
             }
         }
     }
@@ -338,10 +368,11 @@ extension MainWindowController {
     /// off leaves the pane on its own selection. The pane's from then on: Open in Other Pane starts the same way.
     private func setFollow(_ on: Bool, viewer: TextViewerController) {
         guard let pane = panes.first(where: { $0.viewer === viewer }) else { return }
-        // Turned on over a file's edits not saved, the file the other pane selects taking its place: asked first, and
-        // Cancel leaves Follow off.
-        if on, viewer.isDirty, let source = panes.first(where: { $0 !== pane }), let path = leadPath(of: source),
-            !leads(path, in: pane), !Self.isShown(path, in: viewer)
+        // Turned on over a file's edits not saved, what the other pane selects taking its place (another file,
+        // several, or nothing): asked first, and Cancel leaves Follow off.
+        if on, viewer.isDirty, let source = panes.first(where: { $0 !== pane }), !mirrors(source, in: pane),
+            source.content.selection.paths.count != 1
+                || !(leadPath(of: source).map { Self.isShown($0, in: viewer) } ?? false)
         {
             Task { [weak self, weak viewer] in
                 guard let viewer else { return }
@@ -353,11 +384,7 @@ extension MainWindowController {
         pane.setViewSize { $0.viewerFollows = on }
         group?.tabChanged(self)
         link(pane, follows: on)
-        if on, let source = panes.first(where: { $0 !== pane }), let path = leadPath(of: source),
-            !leads(path, in: pane)
-        {
-            selectInViewerView(path, of: pane, following: true)
-        }
+        if on, let source = panes.first(where: { $0 !== pane }) { showFollowed(source, in: pane) }
         commandsChanged()
         viewersChanged()
     }
@@ -497,13 +524,13 @@ extension MainWindowController {
             // The viewer's own letters and arrows too, which are no other command's.
             return self.windowShortcuts.shortcuts.viewerCommand(pressed: pressed)
         }
-        // The background behind pictures, the Viewer view's own, which follows it; and the captions Survey takes from
-        // it.
+        // The background behind pictures, the Viewer view's own, which follows it; and the captions several shown take
+        // from it.
         viewer.pictureBackground = pane.content.pictureBackground
         pane.content.onViewerLookChanged = { [weak pane] in
             guard let pane, let viewer = pane.viewer else { return }
             viewer.pictureBackground = pane.content.pictureBackground
-            viewer.lookSurvey()
+            viewer.lookSeveral()
         }
         viewer.showsNextAfterTagKey = preferences.selectNextAfterTagKey
         viewer.onShowsNextAfterTagKeyChange = { [weak self] on in
@@ -517,39 +544,49 @@ extension MainWindowController {
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return }
             self.showStrip(of: viewer, in: pane)
         }
-        viewer.onSurveyActivated = { [weak self, weak pane, weak viewer] in
+        viewer.onSeveralLead = { [weak self, weak pane, weak viewer] path in
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return }
-            self.surveyActivated(in: pane)
+            self.leadSeveral(with: path, in: pane)
         }
-        viewer.onSurveyTakeOut = { [weak self, weak pane, weak viewer] path in
+        viewer.onSeveralTakeOut = { [weak self, weak pane, weak viewer] path in
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return }
-            self.takeOutOfSurvey(path, in: pane)
+            self.takeOutOfSelection(path, in: pane)
         }
-        viewer.onSurveyCompare = { [weak self, weak pane, weak viewer] in
-            guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return false }
-            return self.compareSurveysTwo(in: pane)
+        // The icon of an item shown with others that isn't a picture, as the lists draw it: from the window's store at
+        // once where it is kept, else its kind's while it is read.
+        viewer.pictures.iconOf = { [weak self, weak pane] path, ready in
+            let fallback = NSWorkspace.shared.icon(
+                for: UTType(filenameExtension: String(NodePath.extname(path).dropFirst())) ?? .data)
+            guard let self, let store = self.services.iconStore, let entry = pane?.content.listedEntry(at: path) else {
+                return fallback
+            }
+            let request = IconRequest(entry: entry.iconEntry)
+            if case .image(let image) = store.lookup(request) { return image }
+            store.load(request) { image in if let image { ready(image) } }
+            return entry.isDirectoryLike ? NSWorkspace.shared.icon(for: .folder) : fallback
         }
         viewer.onExtendSelection = { [weak self, weak pane, weak viewer] forward in
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return false }
             return self.extendViewerSelection(forward: forward, in: pane)
         }
-        // Over a picture, Compare's or Survey's, and a card (a folder's, an app's): over text or a PDF ⇧→ and ⇧← are
-        // theirs, extending a selection of text, and a movie's and a document's are their own.
+        // Over a picture, Compare's or several shown, a card (a folder's, an app's) and nothing selected: over text or a
+        // PDF ⇧→ and ⇧← are theirs, extending a selection of text, and a movie's and a document's are their own.
         viewer.canExtendSelection = { [weak self, weak pane, weak viewer] in
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return false }
-            // A folder's card isn't one of the files: one file is enough to extend to.
-            if let card = viewer.shownCard {
-                return self.viewerStrip(of: pane).fileCount > (card == .folder ? 0 : 1)
-            }
-            guard viewer.shownBodyIsPicture || viewer.pictures.survey != nil || viewer.isComparing else { return false }
-            return self.viewerStrip(of: pane).pictures.count > 1
+            let files = self.viewerStrip(of: pane).fileCount
+            // A folder's card isn't one of the files, nor is nothing selected: one file is enough to extend to.
+            if viewer.shownCard == .folder || viewer.path == nil { return files > 0 }
+            guard viewer.shownCard != nil || viewer.shownBodyIsPicture || viewer.showsSeveral || viewer.isComparing
+            else { return false }
+            return files > 1
         }
         viewer.onCompareMove = { [weak self, weak pane, weak viewer] move in
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return }
             self.moveCompare(move, in: pane)
         }
-        // Survey's captions are Preview Grid's, as the pane keeps them (the results' own over search results).
-        viewer.surveyCaptions = { [weak pane] in
+        // The captions of several shown are Preview Grid's, as the pane keeps them (the results' own over search
+        // results).
+        viewer.placeCaptions = { [weak pane] in
             let look = pane?.content.previewLook ?? PreviewLook(caption: .name)
             return (look.caption, look.captionPlace)
         }
@@ -562,18 +599,9 @@ extension MainWindowController {
             guard let content = pane?.content, let entry = content.listedEntry(at: path) else { return nil }
             return content.sizeBytes(of: entry)
         }
-        viewer.onSurveyEnd = { [weak self, weak pane, weak viewer] in
-            guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return }
-            self.surveyEnded(in: pane)
-        }
-        // N, in the Viewer view: Survey of the pictures the pane selects.
-        viewer.onSurvey = { [weak self, weak pane, weak viewer] in
-            guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return }
-            self.survey(in: pane)
-        }
-        viewer.canSurvey = { [weak self, weak pane, weak viewer] in
+        viewer.selectsTwoPictures = { [weak self, weak pane, weak viewer] in
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return false }
-            return self.hasPicturesToSurvey(in: pane)
+            return self.selectsTwoPictures(in: pane)
         }
         viewer.canCompare = { [weak self, weak pane, weak viewer] in
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return false }
@@ -610,14 +638,12 @@ extension MainWindowController {
         }
         viewer.fileMenu = { [weak self, weak pane, weak viewer] path, own in
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return own }
-            // The list's menu, for the selection in the one-file layout, for the picture clicked in
-            // Compare and Survey, and for Survey's active picture shown alone after Return, as the keys act on it
-            // (the owner, 2026-12-04).
+            // The list's menu: for the selection, as a right-click on a selected item in a list, however many show,
+            // Compare too (the owner, 2026-12-05); else for the item clicked.
             let content = pane.content
             guard let clicked = content.listedEntry(at: path) else { return own }
-            let layout = viewer.layoutPicture != nil
             let selected = content.selection.paths.contains { samePath($0, path) }
-            let entries = !layout && selected ? content.selectedEntries : [clicked]
+            let entries = selected ? content.selectedEntries : [clicked]
             return self.contextMenus.viewerViewMenu(for: entries, target: path, adding: own, in: pane)
         }
         viewer.onCardAction = { [weak self] card, path in self?.runCardAction(card, on: path) }
@@ -862,11 +888,13 @@ extension MainWindowController {
         guard let viewer = pane.viewer else { return nil }
         // Search results aren't brought back: nor is the Viewer view over them, whose file the folder may not list.
         if viewerOfView(in: pane) === viewer, pane.searchStore?.showsResults == true { return nil }
-        // Come back and not read yet (a tab in the background): as it came back.
-        guard viewer.path != nil else { return pane.viewerComingBack }
+        // Come back and not read yet (a tab in the background): as it came back. Saying nothing is selected: with no
+        // file, so it comes back saying so, following as it did.
+        if viewer.path == nil, let back = pane.viewerComingBack { return back }
+        guard viewer.path != nil || viewer.showsNothing else { return nil }
         return ViewerPreference(
-            follows: viewer.follows, path: viewer.path, preview: viewer.showsPreview, editing: viewer.isEditing,
-            before: pane.viewBeforeViewer)
+            follows: viewer.follows, path: viewer.path, preview: viewer.showsPreview,
+            editing: viewer.path != nil && viewer.isEditing, before: pane.viewBeforeViewer)
     }
 
     /// A pane comes back with the file it showed, read or edited as it was (`restoreViewerView`); a Viewer view that
@@ -876,9 +904,7 @@ extension MainWindowController {
         restoreViewerView(saved, in: pane)
         if saved.follows, viewerOfView(in: pane) != nil {
             link(pane, follows: true)
-            if let list, let path = leadPath(of: list), !leads(path, in: pane) {
-                return selectInViewerView(path, of: pane, following: true)
-            }
+            if let list, !mirrors(list, in: pane) { return showFollowed(list, in: pane) }
         }
         // A file an earlier version showed beside the other pane, in another folder than the pane's own: the pane goes
         // to it once it has read its own folder, the Viewer view staying over the other folder's own view.
@@ -933,7 +959,7 @@ extension MainWindowController {
     }
 
     /// File Trail renamed or moved items: each pane's viewer follows its file (`TextViewerController.follow`), and the
-    /// Viewer view's selection its items, under their new names at once: Survey and Compare go on with them, rather
+    /// Viewer view's selection its items, under their new names at once: several shown and Compare go on with them, rather
     /// than losing them until the folder read again lists them anew.
     /// An item moved out of the folder a Viewer view shows (Move to…, to the other pane) isn't followed there: it
     /// left, as one moved to the Trash leaves, the next file taking its place (`dropFromSelection`, `candidateLeft`).

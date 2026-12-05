@@ -75,7 +75,7 @@ struct CommandAvailabilityGoldenTests {
         let context = CommandAvailabilityContext(
             shortcutContext: shortcut, currentPath: input.currentPath, selectedPathsInViewOrder: input.selectedPaths,
             activeContentEntries: input.entries.map(entry), listShowsItems: input.listShowsItems,
-            selectedEntry: input.selectedEntry.map(entry),
+            hasSelectedEntry: input.selectedEntry != nil,
             selectedTreeTargetPath: input.selectedTreeTargetPath, clipboardHasItems: input.clipboardHasItems,
             pasteDestinationPath: input.pasteDestinationPath, isSearchMode: input.isSearchMode,
             openItemLimit: input.openItemLimit, writeOperationLocked: input.writeOperationLocked,

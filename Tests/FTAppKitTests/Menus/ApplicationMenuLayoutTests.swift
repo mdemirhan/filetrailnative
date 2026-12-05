@@ -53,7 +53,7 @@ import Testing
             titles(submenu(main, "View")) == [
                 "as Icons", "as List", "as Compact List", "as Preview Grid", "as Preview Rows", "as Viewer",
                 "Switch Preview Grid and Rows", "Captions",
-                "Background Behind Pictures", "Compare", "Survey", "-", "Make Bigger",
+                "Background Behind Pictures", "Compare", "-", "Make Bigger",
                 "Make Smaller",
                 "Default Size", "Zoom to Fit", "-", "Group By", "Sort By", "Folders First", "Hidden Files",
                 "Sidecar Files", "Columns", "-",
@@ -445,11 +445,10 @@ import Testing
         let rows = viewTitles.firstIndex(of: "as Viewer") ?? 0
         #expect(
             Array(viewTitles[(rows + 1)...].prefix(5)) == [
-                "Switch Preview Grid and Rows", "Captions", "Background Behind Pictures", "Compare", "Survey",
+                "Switch Preview Grid and Rows", "Captions", "Background Behind Pictures", "Compare", "-",
             ])
         #expect(item(view, "Compare").identifier?.rawValue == AppCommand.compare.rawValue)
         #expect(accelerator(item(view, "Compare")) == "Control+Command+Y")
-        #expect(item(view, "Survey").identifier?.rawValue == AppCommand.survey.rawValue)
         #expect(item(view, "as Preview Grid").identifier?.rawValue == AppCommand.viewAsPreviewGrid.rawValue)
         #expect(
             item(view, "Switch Preview Grid and Rows").identifier?.rawValue == AppCommand.togglePreviewLayout.rawValue)

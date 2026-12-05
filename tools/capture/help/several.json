@@ -1,6 +1,6 @@
 {
-  "name": "survey",
-  "description": "Three photos side by side in Survey on black",
+  "name": "several",
+  "description": "Three photos selected, side by side in the Viewer on black",
   "setup": [
     "hideRaw"
   ],
@@ -62,7 +62,7 @@
     },
     {
       "step": "command",
-      "id": "survey"
+      "id": "viewFile"
     },
     {
       "step": "wait",
@@ -70,7 +70,7 @@
     },
     {
       "step": "windowShot",
-      "name": "survey"
+      "name": "several"
     }
   ]
 }

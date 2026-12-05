@@ -198,7 +198,7 @@
             "wrapLines": true,
             "lineNumbers": true,
             "opensForEditing": false,
-            "pictureTools": {"histogram": false, "exposureWarnings": false, "focusPeaking": false, "info": false, "filmstrip": true, "navigator": true},
+            "pictureTools": {"histogram": false, "exposureWarnings": false, "focusPeaking": false, "info": false, "filmstrip": true, "navigator": true, "sync": true},
             "rawFiles": "embeddedThenRaw"
           },
           "tabViews": [],
@@ -463,7 +463,7 @@
             "wrapLines": true,
             "lineNumbers": true,
             "opensForEditing": false,
-            "pictureTools": {"histogram": false, "exposureWarnings": false, "focusPeaking": false, "info": false, "filmstrip": true, "navigator": true},
+            "pictureTools": {"histogram": false, "exposureWarnings": false, "focusPeaking": false, "info": false, "filmstrip": true, "navigator": true, "sync": true},
             "rawFiles": "embeddedThenRaw"
           },
           "tabViews": [],

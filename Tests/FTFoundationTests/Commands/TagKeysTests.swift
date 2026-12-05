@@ -23,8 +23,8 @@ struct TagKeysTests {
         for name in ["tagKey6", "tagKey7", "tagKey8", "tagKey9"] {
             #expect(ShortcutCommandID(rawValue: name) == nil)
         }
-        // Remove All Tags, beside them, takes ⌥ and a letter too, and so do the viewer's rows of them all, and Link
-        // Pictures Again, as an ⌥-drag unlinks the pictures.
+        // Remove All Tags, beside them, takes ⌥ and a letter too, and so do the viewer's rows of them all, and Sync
+        // Pictures, as ⌥ turns it the other way for a gesture.
         #expect(
             ShortcutCommands.all.filter(\.optionIsEnough).map(\.id)
                 == [.removeAllTags] + TagKeys.slotCommands + [.viewerSyncPictures] + TagKeys.viewerCommands
@@ -85,8 +85,8 @@ struct TagKeysTests {
             ("Z", .viewerZoom), ("J", .viewerRawPreview), ("H", .viewerHistogram), ("E", .viewerExposureWarnings),
             ("I", .viewerInfo), ("C", .viewerCompare), ("S", .viewerMakeSelect), ("Shift+S", .viewerSwapCompare),
             ("F", .viewerFilmstrip), ("R", .viewerRotateRight), ("Shift+R", .viewerRotateLeft),
-            ("Right", .nextViewerFile), ("Shift+Right", .viewerExtendSurveyRight),
-            ("Shift+Left", .viewerExtendSurveyLeft),
+            ("Right", .nextViewerFile), ("Shift+Right", .viewerExtendSelectionRight),
+            ("Shift+Left", .viewerExtendSelectionLeft),
         ]
         for (key, other) in taken {
             #expect(ShortcutCommands.checkAssignment(none, .viewerTagKey1, key) == .conflict(other), "\(key)")

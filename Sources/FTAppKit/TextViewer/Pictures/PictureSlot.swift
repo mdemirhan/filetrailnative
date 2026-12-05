@@ -49,6 +49,8 @@ final class PictureSlot {
     /// The zoom the picture opens at once its first version comes, and where the middle of what shows is when it opens
     /// zoomed in (a share of the picture's width and height).
     private var opening: (fit: ViewerImageView.Fit, scale: CGFloat, middle: CGPoint?)?
+    /// How the picture shown will open, while it isn't drawn yet: what a step made before it is drawn carries on.
+    var openingWaited: (fit: ViewerImageView.Fit, scale: CGFloat, middle: CGPoint?)? { opening }
     /// The version drawn now.
     private(set) var drawn: DecodedPicture?
     /// The part at its own pixels, and the histogram and the warnings: one of each made at a time, the latest asked
@@ -102,7 +104,7 @@ final class PictureSlot {
             }
         }
     }
-    /// Whether the picture is made whole once zoomed in, as its rules allow (`PictureWholeRules`); Survey's small
+    /// Whether the picture is made whole once zoomed in, as its rules allow (`PictureWholeRules`); several shown's small
     /// pictures have the part shown made.
     var makesWholes = true {
         didSet {
@@ -110,11 +112,11 @@ final class PictureSlot {
             if let path { loader.takesWholes(takesWholes, path, token: token) }
             if makesWholes {
                 // Shown alone again: once the view rests, as after a move, zoomed in it asks for its whole again;
-                // another file shown first (Survey left for another picture) asks for none of this one's.
+                // another file shown first (several shown left for another picture) asks for none of this one's.
                 imageView.settleSoon()
                 return
             }
-            // Hidden behind Survey's pictures: its whole goes, as nothing shows it, and none is kept for it.
+            // Hidden behind several shown: its whole goes, as nothing shows it, and none is kept for it.
             forgetWhole()
             if partShown?.isWhole == true { partShown = nil }
             if partReturning?.isWhole == true { partReturning = nil }
@@ -195,13 +197,13 @@ final class PictureSlot {
             self?.viewChanged()
             self?.drawPart()
             self?.updateNavigator()
-            self?.panel.placeSurveyPicture()
+            self?.panel.placeOverlay()
             self?.onViewChange()
         }
         imageView.onUserMove = { [weak self] before, began, inverts in self?.onUserMove(before, began, inverts) }
         imageView.onLayout = { [weak self] in
             self?.updateNavigator()
-            self?.panel.placeSurveyPicture()
+            self?.panel.placeOverlay()
         }
         panel.navigator.onMove = { [weak self] middle in self?.imageView.move(middle: middle) }
         panel.navigator.onPress = { [weak self] in
@@ -235,7 +237,7 @@ final class PictureSlot {
     var header: PictureHeader? { versions.header }
 
     /// The picture shown read again, its zoom kept, and the version it showed (the RAW rendered for a part of
-    /// Survey's at 100%, the embedded JPEG J chose): what its sidecars say changed (its stars, its turn).
+    /// one of several shown at 100%, the embedded JPEG J chose): what its sidecars say changed (its stars, its turn).
     func readAgain() {
         guard let path else { return }
         show(path, modified: nil, rawFiles: rawFiles, fit: imageView.fit, scale: imageView.scale, again: true)
@@ -252,6 +254,7 @@ final class PictureSlot {
         token = nil
         shows += 1
         let number = shows
+        largestRoomAsked = 0
         readModified = nil
         detailWork.cancel()
         detailAsked = nil
@@ -467,7 +470,7 @@ final class PictureSlot {
             }
             drawn = picture
             if header.frames > 1, let path { imageView.animate(DiskPath(path).url(isDirectory: false)) }
-            panel.placeSurveyPicture()
+            panel.placeOverlay()
             onFirstDrawn()
         } else {
             drawn = picture
@@ -507,7 +510,7 @@ final class PictureSlot {
     /// Whether J does anything: a RAW macOS renders.
     var switchesRaw: Bool { versions.header?.isRaw == true && !isUnsupported }
 
-    /// A RAW shown from its embedded JPEG alone (Survey's, before it is zoomed) has the RAW itself rendered, for the
+    /// A RAW shown from its embedded JPEG alone (one of several shown, before it is zoomed) has the RAW itself rendered, for the
     /// part shown at 100%; any other picture is as it is.
     func rendersRaw() {
         guard prefersEmbedded, let header = versions.header, header.isRaw, header.readsInImageIO, let path else {
@@ -519,6 +522,21 @@ final class PictureSlot {
         redraw()
         onChange()
     }
+
+    /// The room the picture is made for may have grown (a place of several shown made larger, a window made larger):
+    /// made again at it where what was made is smaller, as for a larger screen, the picture made before shown meanwhile.
+    func roomMayHaveGrown() {
+        guard let path, let header = versions.header, versions.longestSide > 0 else { return }
+        let wanted = PictureLoader.longestSide(header, room: room().size)
+        // Asked once for each larger size: a picture that can't be made larger (a RAW's small embedded JPEG) isn't
+        // asked for again at every layout, a window's live resize among them.
+        guard wanted > versions.longestSide, wanted > largestRoomAsked else { return }
+        largestRoomAsked = wanted
+        loader.load(path, wants: currentWants, ahead: false)
+    }
+
+    /// The longest side `roomMayHaveGrown` asked for last, for the file shown; 0 for another file.
+    private var largestRoomAsked = 0
 
     /// J: the embedded JPEG, or the RAW rendered, made now if it wasn't.
     func switchRaw() {
@@ -596,7 +614,7 @@ final class PictureSlot {
         }
     }
 
-    /// Whether the picture drawn may be made whole: by this slot (not Survey's), its whole neither let go when memory
+    /// Whether the picture drawn may be made whole: by this slot (not one of several shown), its whole neither let go when memory
     /// was very short nor refused, as its rules allow, and adding to the picture drawn.
     private func mayBeWhole(_ header: PictureHeader, _ drawn: DecodedPicture) -> Bool {
         guard makesWholes, !wholeLetGo, wholeDenied !== drawn.image else { return false }

@@ -27,7 +27,6 @@ extension ShortcutPolicy {
             .showLastSearchResults, .advancedSearch, .clearSearchConditions, .viewAsIcons,
             .viewAsList, .viewAsDetails, .viewAsPreviewGrid, .viewAsPreviewRows, .viewAsViewer, .togglePreviewLayout,
             .compare,
-            .survey,
             .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
             .previewCaptionsOver, .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack,
             .increaseSize, .decreaseSize, .resetSize, .zoomToFit, .goToPage, .groupByNone, .groupByName,

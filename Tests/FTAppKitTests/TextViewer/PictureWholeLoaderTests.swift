@@ -295,7 +295,7 @@ private final class Steps: @unchecked Sendable {
         for path in paths { loader.load(path, wants: wants(), ahead: true) }
         #expect(
             await waitUntil { loader.workCount == 0 && paths.allSatisfy { loader.versions(of: $0)?.rendered != nil } })
-        // Each shown by a slot of its own (Survey's, or viewers side by side), and another file read ahead.
+        // Each shown by a slot of its own (several shown together, or viewers side by side), and another file read ahead.
         for path in paths { show(path, on: loader, wants(whole: true, now: true)) }
         loader.load("/3.dng", wants: wants(), ahead: true)
         for made in 1...paths.count {
@@ -479,13 +479,13 @@ private final class Steps: @unchecked Sendable {
         #expect(!refusing.wholeRefused(of: "/r.jpg"))
     }
 
-    // A whole is made and kept only for a file a slot that takes wholes shows: one listening that takes none (Survey's)
+    // A whole is made and kept only for a file a slot that takes wholes shows: one listening that takes none (a place of several)
     // neither asks for it nor keeps it; the last that takes them stopping lets go of what is kept and waits.
     @Test func aWholeIsKeptOnlyWhileASlotThatTakesWholesShowsTheFile() async throws {
         let steps = Steps()
         let loader = PictureLoader(
             memoryLimit: 64 << 20, pressure: MemoryPressure(), work: try work(side: 800, steps: steps))
-        let surveyed = loader.load("/a.jpg", wants: wants(whole: true, now: true), ahead: false, takesWholes: false) {
+        let together = loader.load("/a.jpg", wants: wants(whole: true, now: true), ahead: false, takesWholes: false) {
             _ in
         }
         #expect(await waitUntil { loader.versions(of: "/a.jpg")?.rendered != nil && loader.workCount == 0 })
@@ -495,9 +495,9 @@ private final class Steps: @unchecked Sendable {
         #expect(await waitUntil { loader.keptWhole(of: "/a.jpg") != nil })
         #expect(loader.partsShown == bytes(side: 800))
         // The one that takes none going changes nothing.
-        loader.stopListening("/a.jpg", surveyed)
+        loader.stopListening("/a.jpg", together)
         #expect(loader.keptWhole(of: "/a.jpg") != nil)
-        // The one that takes them taking none any more (hidden behind Survey): let go.
+        // The one that takes them taking none any more (several shown in its place): let go.
         loader.takesWholes(false, "/a.jpg", token: zoomed)
         #expect(loader.keptWhole(of: "/a.jpg") == nil && loader.partsShown == 0 && loader.partsHeld == 0)
         loader.load("/a.jpg", wants: wants(whole: true, now: true), ahead: false)

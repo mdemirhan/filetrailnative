@@ -105,8 +105,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         return viewerViewSession(for: entries, target: entry.path, in: pane)?.menu
     }
 
-    /// A right-click on the Viewer view's large area: the list's menu for `entries` (the selection in the one-file
-    /// layout, the picture clicked in Compare and Survey), as a list's for its items, below `own`, the viewer's items
+    /// A right-click on the Viewer view's large area: the list's menu for `entries` (the selection, as a right-click on
+    /// a selected item in a list, else the item clicked), as a list's for its items, below `own`, the viewer's items
     /// for what it shows (Compare's moves, the turns, a text's or a PDF's own) (the owner, 2026-12-04).
     func viewerViewMenu(for entries: [DirectoryEntry], target: String, adding own: NSMenu?, in pane: BrowserPane)
         -> NSMenu?
@@ -132,13 +132,12 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     }
 
     /// The keys a menu of the Viewer view shows: those the window would run now on the same items as the menu's,
-    /// `paths` (not over Compare's select, whose keys act on the candidate, nor over the selection in Compare and
-    /// Survey, whose keys act on one picture: `selectedPaths`); ⌘C beside Copy where it copies the files; and R and ⇧R,
+    /// `paths` (the selection, `selectedPaths`, as anywhere); ⌘C beside Copy where it copies the files; and R and ⇧R,
     /// the viewer's own.
     private func viewerKeys(for paths: [String]) -> (ShortcutCommandID) -> Bool {
         let canRun = tab.commandAvailability()
         let actsOnThem = Set(paths.map(DiskPath.init)) == Set(tab.selectedPaths.map(DiskPath.init))
-        // ⌘C copies the files, not text or a PDF's selection: over a picture, Survey, a card or text being read with
+        // ⌘C copies the files, not text or a PDF's selection: over a picture, several shown, a card or text being read with
         // nothing selected in it (a document, a movie, a PDF or text selected copy their own). Text being edited, or
         // a field with the keyboard, copies its text.
         let fieldHasKeyboard = tab.isTextFieldEditing

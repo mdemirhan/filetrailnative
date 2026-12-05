@@ -52,8 +52,8 @@ extension MainWindowController {
     /// Space opens the selected file in the viewer, or previews the selected item while it is Quick Look's key, while
     /// the file list has the keyboard (`quickLook` in the key table), unless a filter is being typed: then Space is
     /// part of its text ("my doc") until Esc ends it, and the list takes it. A pinned filter leaves Space to its
-    /// command. Several items show in the viewer as a set it steps through; a selection with no file among it (only
-    /// folders) beeps. Any other key chosen for either goes through the list's keys.
+    /// command. The Viewer shows whatever is selected, several together, or with nothing selected says so (the owner,
+    /// 2026-12-05); Quick Look needs something selected. Any other key chosen for either goes through the list's keys.
     private func handleSpaceKey(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown, event.keyCode == 49,
             event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
@@ -63,7 +63,7 @@ extension MainWindowController {
             focusedPane == .content,
             // A file a pane shows takes Space itself: a PDF or a document scrolls, a movie plays.
             !panes.contains(where: { $0.viewer?.hasKeyboard == true }),
-            !content.selection.isEmpty,
+            command == .viewFile || !content.selection.isEmpty,
             !content.listFilter.isActive
         else { return false }
         if command == .quickLookSelection {

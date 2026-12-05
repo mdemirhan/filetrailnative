@@ -90,7 +90,7 @@ final class BrowserPane {
     /// The view the pane was in before the Viewer view, which Esc's last step and the bar's ✕ go back to; nil before it
     /// was ever in one.
     var viewBeforeViewer: ExplorerViewMode?
-    /// The Viewer view shows as a passing look (Space, Return, a double-click, Compare or Survey from a list): the view
+    /// The Viewer view shows as a passing look (Space, Return, a double-click, Compare from a list): the view
     /// the pane carries, its folder's own or its results', stays as it was and is saved as it was; it is what shows
     /// again as the Viewer view is left. A view chosen (⌘6 too) ends it (the owner, 2026-12-05).
     var viewerIsPassing = false
@@ -107,6 +107,11 @@ final class BrowserPane {
     /// The Viewer view, left with nothing selected, selects a file once the change that left nothing is over: not nil
     /// while it waits to, the items a write let go of meanwhile, still listed until the folder is read again.
     var viewerFileSoonSkips: Set<DiskPath>?
+    /// The lead of the other pane's selection this pane's Viewer view last followed: the same set told again with that
+    /// lead (a folder read again, a write) moves nothing, the page it opened on kept.
+    var followedSourceLead: String?
+    /// The selection in the list's order, as the Viewer view shows several items: kept while neither changes.
+    let severalOrder = SeveralOrder()
     /// The Viewer view's selection names items File Trail just renamed or moved, not listed under those names until
     /// the folder is read again: what the selection shows waits for that read (`viewersFollow`).
     var viewerWaitsForRead = false
@@ -590,13 +595,11 @@ final class BrowserPane {
         reload(changedPaths: [])
     }
 
-    /// What a write made or brought back is selected. In the Viewer view's Survey, which shows the selection, the
-    /// pictures among it join the pictures selected and the first leads: a picture moved to the Trash and brought back
-    /// by Undo comes back into Survey, active, as before the selection was Survey's (the owner, 2026-12-04). Anything
-    /// else written (a folder made, a text pasted) is selected alone, as in any view; but not while the Viewer view's
-    /// file has edits not saved, which keeps the selection on it rather than asking about the edits for a write that
-    /// didn't leave the file (a folder made goes on to be named all the same). The file itself renamed is selected
-    /// with what was renamed with it, leading still.
+    /// What a write made or brought back is selected, alone, as in any view, the Viewer view's too: a group moved to the
+    /// Trash and brought back by Undo shows together again. Not while the Viewer view's file has edits not saved,
+    /// which keeps the selection on it rather than asking about the edits for a write that didn't leave the file (a
+    /// folder made goes on to be named all the same). The file itself renamed is selected with what was renamed with
+    /// it, leading still.
     private func selectWritten(_ paths: [String]) {
         if let viewer, viewer.isDirty, content.viewerPane?.viewer === viewer {
             guard let shown = paths.first(where: { MainWindowController.isShown($0, in: viewer) }) else { return }
@@ -604,20 +607,9 @@ final class BrowserPane {
             next.leadPath = shown
             return content.selectionChanged(next)
         }
-        guard let viewer, viewer.isSurveying, content.viewerPane?.viewer === viewer else {
-            return content.select(paths: paths)
-        }
-        let listed = paths.filter { path in
-            content.position(of: path) != nil
-                && content.listedEntry(at: path).map {
-                    !$0.isDirectoryLike && PictureReader.isPicture(extension: $0.fileExtension)
-                } == true
-        }
-        guard let first = listed.first else { return content.select(paths: paths) }
-        var next = content.selection
-        next.paths = ContentSelection.merged(entryPaths: content.entryPaths, current: next.paths, next: listed)
-        next.leadPath = first
-        content.selectionChanged(next)
+        // The Viewer view showing more than it has places opens on the first page, as on entering it, told once.
+        content.select(
+            paths: paths, leadingWithFirstListed: shownViewMode == .viewer && paths.count > SeveralState.places)
     }
 
     /// The pane won't show the write's end: it left the folder, or couldn't read it.
@@ -1455,8 +1447,10 @@ final class BrowserPane {
     /// `keepingTree`: the tree sees to itself, and the folder read again leaves it alone.
     /// `keepingSelection`: the items are the same but for the hidden ones, so what is selected stays selected, and
     /// the list stays where it was scrolled, with the lead item still in view if it was; another order starts at the
-    /// top with nothing selected.
+    /// top with nothing selected, but in the Viewer view, which shows the selection: what is on screen stays, in its
+    /// new place in the strip (the owner, 2026-12-05).
     func viewChanged(keepingTree: Bool = false, keepingSelection: Bool = false) {
+        let keepingSelection = keepingSelection || shownViewMode == .viewer
         content.setView(
             sortBy: shownSortBy, direction: shownSortDirection, foldersFirst: shownFoldersFirst,
             includeHidden: includeHidden, groupBy: shownGroupBy, groupReversed: shownGroupReversed)

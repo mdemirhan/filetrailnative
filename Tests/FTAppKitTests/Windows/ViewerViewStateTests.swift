@@ -170,15 +170,16 @@ extension ExplorerWindowlessTests {
             #expect(copied.viewerIsPassing && copied.carriedMode == .details)
         }
 
-        // A tab duplicated in a passing look comes back in it, over Icons, on the same file and selection, read or
-        // edited as it was, without changing what the app's next pane opens files in.
+        // A tab duplicated in a passing look comes back in it, over Icons, on the same file, read or edited as it was,
+        // without changing what the app's next pane opens files in; with several selected, on the same several, the
+        // same one leading.
         @Test func aDuplicatedTabComesBackInTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
             let pane = tab.activePane
-            let chosen = [real(harness, "p1.jpg"), real(harness, "t.txt")]
-            pane.content.selectionChanged(ContentSelection(paths: chosen, anchorPath: chosen[0], leadPath: chosen[1]))
+            let text = real(harness, "t.txt")
+            pane.content.select(paths: [text])
             #expect(tab.viewFile())
             let viewer = try #require(tab.viewerInView)
             #expect(await waitUntil { viewer.isText })
@@ -193,12 +194,29 @@ extension ExplorerWindowlessTests {
             copy.servicesOverride = tab.servicesOverride
             let copied = copy.activePane
             #expect(await waitUntil { copied.loaded && !copied.isNavigating })
-            #expect(await waitUntil { copy.viewerInView?.path == chosen[1] })
+            #expect(await waitUntil { copy.viewerInView?.path == text })
             #expect(copied.viewerIsPassing && copied.viewMode == .icons && copied.viewBeforeViewer == .icons)
-            #expect(copied.content.selection.paths == chosen, "the selection carried, not narrowed to the file")
             #expect(await waitUntil { copy.viewerInView?.isEditing == true }, "edited as it was")
             #expect(tab.preferences.textViewerSettings.opensForEditing == appEdits, "the app's own left as it was")
             #expect(copied.viewerDefaults.editing == pane.viewerDefaults.editing, "the pane's own choice as it was")
+
+            // Several selected: the copy shows the same several, the same one leading.
+            viewer.setEditing(false)
+            let chosen = [real(harness, "p1.jpg"), text]
+            pane.content.selectionChanged(ContentSelection(paths: chosen, anchorPath: chosen[0], leadPath: chosen[1]))
+            #expect(await waitUntil { viewer.showsSeveral && viewer.pictures.pathsShown == chosen })
+            group.duplicateTab(tab)
+            #expect(await waitUntil { group.tabs.count == 3 })
+            let second = group.tabs[1]
+            second.servicesOverride = tab.servicesOverride
+            let secondPane = second.activePane
+            #expect(await waitUntil { secondPane.loaded && !secondPane.isNavigating })
+            #expect(
+                await waitUntil {
+                    second.viewerInView?.showsSeveral == true && second.viewerInView?.pictures.pathsShown == chosen
+                })
+            #expect(secondPane.content.selection.paths == chosen, "the selection carried, not narrowed to the lead")
+            #expect(second.viewerInView?.severalLead == text)
         }
 
         // The Viewer view has its own Background Behind Pictures: chosen there, its pictures show on it, and Preview
@@ -318,10 +336,12 @@ extension ExplorerWindowlessTests {
             bar.layoutSubtreeIfNeeded()
             #expect(!bar.folderViewButton.isHidden)
             #expect(abs(bar.folderViewButton.frame.maxX - (bar.bounds.width - PathBarRowView.paddingInline)) < 0.5)
-            #expect(bar.pathBar.isHidden && bar.status.isHidden)
-            // The file's text has the rest of the bar, short of the symbol.
+            // The file's text in the path's place, the selection's status on the right as in every view, then the
+            // symbol.
+            #expect(bar.pathBar.isHidden && !bar.status.isHidden)
             let text = try #require(bar.subviews.first { $0.accessibilityIdentifier() == "pathBarRow.fileStatus" })
-            #expect(!text.isHidden && text.frame.width > 0 && text.frame.maxX <= bar.folderViewButton.frame.minX)
+            #expect(!text.isHidden && text.frame.width > 0 && text.frame.maxX <= bar.status.frame.minX)
+            #expect(bar.status.frame.maxX <= bar.folderViewButton.frame.minX)
             // Black in the look is the folder's view's, unsaved: the dot.
             tab.perform(.pictureBackgroundBlack)
             #expect(pane.folderView?.shown.viewer?.background == .black)
@@ -381,12 +401,14 @@ extension ExplorerWindowlessTests {
             let bar = pane.content.contentShell.pathBarRow
             pane.content.select(paths: [real(harness, "p1.jpg")])
             tab.perform(.viewAsViewer)
-            #expect(bar.fileStatus != nil && bar.pathBar.isHidden && bar.status.isHidden)
+            #expect(bar.fileStatus != nil && bar.pathBar.isHidden)
             #expect(await waitUntil { bar.fileStatus?.hasPrefix("60 × 40") == true }, "\(bar.fileStatus ?? "none")")
+            let selectionSays = bar.status.stringValue
+            #expect(!bar.status.isHidden && selectionSays.hasPrefix("1 of "), "\(selectionSays)")
             for name in ["p2.jpg", "p3.jpg", "t.txt"] {
                 #expect(tab.stepFile(by: 1))
                 #expect(pane.content.selection.paths == [real(harness, name)])
-                #expect(bar.fileStatus?.isEmpty == false && bar.pathBar.isHidden && bar.status.isHidden, "\(name)")
+                #expect(bar.fileStatus?.isEmpty == false && bar.pathBar.isHidden && !bar.status.isHidden, "\(name)")
                 #expect(await waitUntil { pane.viewer?.isReadingFile == false }, "\(name)")
                 #expect(bar.fileStatus?.isEmpty == false && bar.pathBar.isHidden, "\(name)")
             }

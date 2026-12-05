@@ -12,9 +12,14 @@ import Foundation
 ///
 /// It runs at every layout of the stage, a window's live resize too: each way is judged with sums worked out once for
 /// every run of items, and places are made only for the way taken.
-public enum SurveyLayout {
-    /// The most items shown together.
-    public static let most = 6
+public enum SeveralLayout {
+    /// The most places shown together (`SeveralState.places`).
+    public static let most = SeveralState.places
+    /// The largest an icon is drawn, for an item that has nothing to draw but its icon (the owner, 2026-12-05).
+    public static let iconSide: CGFloat = 128
+    /// The most room "and N more…" takes across: a few words, laid out as an icon is, so it takes no picture's share of
+    /// the room; they show in the middle of its place, on two lines where the place is narrow.
+    public static let moreSide: CGFloat = 160
 
     /// What an item needs of its place.
     public enum Item: Equatable, Sendable {
@@ -40,9 +45,10 @@ public enum SurveyLayout {
     }
 
     /// The places of `items` in `room`, `gap` points apart, each with `captionBelow` points under it for a caption;
-    /// how many items in each row is in `rows`, top to bottom.
+    /// how many items in each row is in `rows`, top to bottom. `lastJoinsARow`: the last item never has a row to itself
+    /// ("and N more…", which says what isn't shown and would leave a row of room for a few words).
     public static func places(
-        items: [Item], in room: CGSize, gap: CGFloat = 8, captionBelow: CGFloat = 0
+        items: [Item], in room: CGSize, gap: CGFloat = 8, captionBelow: CGFloat = 0, lastJoinsARow: Bool = false
     ) -> (places: [Place], rows: [Int]) {
         guard !items.isEmpty, room.width > 0, room.height > 0, room.width.isFinite, room.height.isFinite else {
             return ([], [])
@@ -54,6 +60,7 @@ public enum SurveyLayout {
         var held = [Bool](repeating: false, count: items.count)
         var best: (judged: Judged, rows: [Int], heights: [CGFloat])?
         for rows in compositions(of: items.count) {
+            if lastJoinsARow, items.count > 1, rows.last == 1 { continue }
             guard
                 let judged = judge(
                     rows, runs: runs, height: room.height, gap: gap, captionBelow: captionBelow, into: &heights,
@@ -140,7 +147,7 @@ public enum SurveyLayout {
                     table.append(
                         Run(
                             shapes: run.reduce(0) { $0 + ($1.aspect ?? 0) }, narrowest: run.compactMap(\.aspect).min(),
-                            icons: icons, tallest: SurveyLayout.tallest(run, width: width, gap: gap)))
+                            icons: icons, tallest: SeveralLayout.tallest(run, width: width, gap: gap)))
                 }
             }
             self.table = table

@@ -491,8 +491,7 @@ final class TagChecklistRowView: NSTableRowView {
 }
 
 extension MainWindowController {
-    /// File ▸ Tags… and its key: the items selected, or what the Viewer view's commands act on there (Compare's
-    /// candidate, Survey's active picture).
+    /// File ▸ Tags… and its key: the items selected, in every view, the Viewer view's too.
     func editTags() {
         editTags(selectedPaths)
     }

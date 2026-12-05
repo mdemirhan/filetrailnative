@@ -665,7 +665,7 @@ extension ExplorerWindowlessTests {
         }
 
         // A tab view of one pane that opens the viewer shows the pane in the Viewer view, on the file selected, read or
-        // edited as it says; with nothing selected, on the first file, as the Viewer shows a file while there is one.
+        // edited as it says; with nothing selected, saying so, as the Viewer shows the selection (the owner, 2026-12-05).
         @Test func aOnePaneTabViewOpensTheViewerInPlace() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -691,7 +691,7 @@ extension ExplorerWindowlessTests {
             pane.content.select(paths: [])
             tab.applyTabView(id: "one")
             #expect(await waitUntil { pane.viewer?.follows == false })
-            #expect(await waitUntil { pane.viewer?.path.map { samePath($0, note) } == true })
+            #expect(await waitUntil { pane.viewer?.showsNothing == true && pane.content.selection.paths.isEmpty })
         }
 
         // A second pane whose Viewer view followed the list, closed with ⌘W, comes back with the Viewer view the tab

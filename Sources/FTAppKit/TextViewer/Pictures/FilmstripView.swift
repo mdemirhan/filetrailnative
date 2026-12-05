@@ -35,7 +35,7 @@ struct FilmstripItem: Equatable {
 }
 
 /// The folder's files after the filter bar's choices, in a strip under the picture, as the list orders them: each a
-/// small preview with its tags, the file shown ringed in the accent, and in Survey each of its pictures ringed more
+/// small preview with its tags, the file shown ringed in the accent, and the rest of the selection ringed more
 /// lightly. A click selects that file (with ⌘ or ⇧, as a list's), and a right-click opens the list's menu for it.
 /// It never takes the keyboard, which stays the viewer's. Only the places on
 /// screen and a screen's width either side are drawn and asked for their previews, which come from the Icons view's
@@ -128,7 +128,7 @@ final class FilmstripView: NSView {
         guard !isHidden, bounds.contains(convert(point, from: nil)) else { return nil }
         return strip.index(at: strip.convert(point, from: nil))
     }
-    /// The places of Survey's pictures, ringed more lightly than the current one; none outside Survey.
+    /// The places of the rest of the selection, ringed more lightly than the current one.
     var members: IndexSet { strip.members }
 
     /// The tags of the items at these places are now these: their dots are drawn again, nothing else changing (the
@@ -159,7 +159,7 @@ final class FilmstripView: NSView {
     private var centersOnLayout = false
 
     /// Shows `items`, `current` ringed and brought on screen: a new list with the file shown in its middle. `members`:
-    /// the places of Survey's pictures.
+    /// the places of the rest of the selection.
     func show(_ items: [FilmstripItem], current: Int?, members: IndexSet = [], selectMark: Int? = nil) {
         // Other items: a new list, its previews asked for anew and the file shown in its middle. The same items with
         // other tags: their dots drawn again, the previews and the scroll kept.
@@ -183,7 +183,7 @@ final class FilmstripView: NSView {
         strip.askForShown()
     }
 
-    /// Rings `current` among the files shown already, and Survey's pictures at `members`, the strip moving only as
+    /// Rings `current` among the files shown already, and the rest of the selection at `members`, the strip moving only as
     /// the current one nears an edge: a step costs the same in a folder of thousands.
     func ring(_ current: Int?, members: IndexSet = [], selectMark: Int? = nil) {
         strip.members = members
@@ -471,7 +471,7 @@ private final class FilmstripStrip: NSView {
                 accent.setStroke()
                 ring.stroke()
             } else if members.contains(index) {
-                // One of Survey's pictures, not the active one: the accent's ring, thinner and lighter.
+                // Another of the selection, not the lead: the accent's ring, thinner and lighter.
                 let ring = NSBezierPath(roundedRect: place.insetBy(dx: 1.5, dy: 1.5), xRadius: 5, yRadius: 5)
                 ring.lineWidth = 1.5
                 accent.withAlphaComponent(0.55).setStroke()

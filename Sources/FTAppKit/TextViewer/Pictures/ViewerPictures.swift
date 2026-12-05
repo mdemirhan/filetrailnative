@@ -58,12 +58,12 @@ final class ViewerPictures {
         didSet {
             main.tools = settings.pictureTools
             candidate.tools = settings.pictureTools
-            for slot in surveySlots { slot.tools = surveyTools }
+            for slot in severalSlots { slot.tools = severalTools }
         }
     }
     /// The bar and the menus follow what changed.
     var onChange: () -> Void = {}
-    /// Where the pointer is, in the window: Survey's ✕ shows on the picture under it. A test gives its own.
+    /// Where the pointer is, in the window: the ✕ of an item shown with others shows on the one under it. A test gives its own.
     var pointer: () -> NSPoint? = { nil }
     /// The zoom last chosen in the pane, kept by the pane while the app runs (the owner, 2026-12-04): what Z, a click,
     /// the holds and the faces zoom to. Nil: none chosen yet, 100%.
@@ -73,37 +73,37 @@ final class ViewerPictures {
     /// The place last zoomed to in the pane, kept by the pane while the app runs (the owner, 2026-12-04): where Z
     /// zooms with the pointer off the picture, as a share of it. Nil: none yet, the middle.
     var lastPlace: () -> CGPoint? = { nil }
-    /// The select, or Survey's active picture, came to rest zoomed in at this middle, for the pane to keep.
+    /// The select, or the lead among several shown, came to rest zoomed in at this middle, for the pane to keep.
     var onPlaceRested: (CGPoint) -> Void = { _ in }
-    /// The zoom of the picture the bars tell of, other than the select, changed (Compare's candidate, Survey's active
-    /// picture), or it moved: the bars say its zoom.
+    /// The zoom of the picture the bars tell of, other than the select, changed (Compare's candidate, the lead among
+    /// several shown), or it moved: the bars say its zoom.
     var onZoomChange: () -> Void = {}
     /// The beep of ⇧Z finding no face, or no picture drawn yet to look in; a test listens for it.
     var faceBeep: () -> Void = { NSSound.beep() }
 
     /// The picture of `slot` zooms to the pane's last zoom and place, and tells it of a zoom chosen and of where the
     /// picture leading the others rests: not while the mouse is held on any of them, as a hold on another picture
-    /// moves the leading one by the link, and a hold chooses no place.
+    /// moves the leading one with Sync Pictures on, and a hold chooses no place.
     private func keepsZoom(_ slot: PictureSlot) {
         slot.imageView.lastZoom = { [weak self] in self?.lastZoom() }
         slot.imageView.onZoomChosen = { [weak self] zoom in self?.onZoomChosen(zoom) }
         slot.imageView.lastPlace = { [weak self] in self?.lastPlace() }
         slot.imageView.onPlaceRested = { [weak self, weak slot] middle in
             guard let self, let slot, !self.isHeld else { return }
-            let leads = self.isSurveying ? slot === self.surveyActiveSlot : slot === self.main
+            let leads = self.showsSeveral ? slot === self.leadSlot : slot === self.main
             if leads { self.onPlaceRested(middle) }
         }
     }
 
     /// The zoom of `slot`'s picture changed, or it moved: the bars hear of it for the picture they tell of only, not
-    /// for each of Survey's pictures following it at every step of a drag.
+    /// for each of the pictures shown together following it at every step of a drag.
     private func zoomChanged(of slot: PictureSlot?) {
-        guard let slot, isSurveying ? slot === surveyActiveSlot : isComparing && slot === candidate else { return }
+        guard let slot, showsSeveral ? slot === leadSlot : isComparing && slot === candidate else { return }
         onZoomChange()
     }
 
     /// Whether the mouse is held on any picture shown, which shows it zoomed while held.
-    var isHeld: Bool { (slots + surveyShown).contains { $0.imageView.isHeld } }
+    var isHeld: Bool { (slots + severalPictures).contains { $0.imageView.isHeld } }
 
     init(loader: PictureLoader = .shared) {
         self.loader = loader
@@ -144,7 +144,6 @@ final class ViewerPictures {
         didSet {
             main.room = room
             candidate.room = room
-            for slot in surveySlots { slot.room = room }
         }
     }
 
@@ -194,13 +193,20 @@ final class ViewerPictures {
     }
 
     /// File Trail renamed or moved files, or folders they are in, and `rename` gives where each path is now: the
-    /// pictures shown beside the one shown (Survey's, those waiting to come back to it, Compare's candidate) follow
+    /// pictures shown beside the one shown (those shown together, Compare's candidate) follow
     /// their files, each its zoom, place and turn kept. The picture shown follows its own (`moved`).
     func follow(_ rename: (String) -> String) {
-        survey?.follow(rename)
-        for slot in surveySlots {
+        for slot in severalSlots {
             if let path = slot.path { slot.moved(to: rename(path)) }
         }
+        if let lead = leadPath { leadPath = rename(lead) }
+        // The tiles of documents and folders follow theirs, their previews kept.
+        var followed: [DiskPath: ItemTileView] = [:]
+        for tile in tiles.values {
+            tile.moved(to: rename(tile.path))
+            followed[DiskPath(tile.path)] = tile
+        }
+        tiles = followed
         if isComparing, let path = candidate.path { candidate.moved(to: rename(path)) }
         loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
     }
@@ -236,7 +242,7 @@ final class ViewerPictures {
 
     /// The files the pictures shown and those ahead are of: each by its own spelling, which the loader tells apart.
     private var wantedPaths: [String] {
-        [main.path, candidate.path].compactMap { $0 } + ahead + surveySlots.compactMap(\.path)
+        [main.path, candidate.path].compactMap { $0 } + ahead + severalSlots.compactMap(\.path)
     }
 
     /// Whether `one` and `other` are the same path, by their bytes, as two names that differ only in how an accent is
@@ -264,7 +270,10 @@ final class ViewerPictures {
         isComparing = true
         stage.comparing = true
         stage.layoutSubtreeIfNeeded()
-        candidate.show(path, modified: modified, rawFiles: settings.rawFiles, fit: main.imageView.fit, scale: 1)
+        // With Sync Pictures off it opens as a file opens alone, fitted, whatever the select's zoom.
+        candidate.show(
+            path, modified: modified, rawFiles: settings.rawFiles, fit: syncs ? main.imageView.fit : .opening,
+            scale: 1)
         // Shown from what is kept of it: checked against the disk, as another app may have saved it since.
         if modified == nil { candidate.confirmWithDisk() }
         main.panel.caption.isHidden = false
@@ -282,8 +291,17 @@ final class ViewerPictures {
         // Swap: the select's whole goes to the candidate, which shows its file now, drawn as soon as it is.
         let handed = wholeHandedOver
         wholeHandedOver = nil
+        // With Sync Pictures off the next candidate keeps the zoom and place of the one before, as a step to the next
+        // file keeps them alone; on, it opens as the select shows (`openSynced`).
+        // One not drawn yet (a step before it was) carries on what it was to open at.
+        let own = candidate.imageView
+        let kept =
+            own.image != nil
+            ? (fit: own.fit, scale: own.scale, middle: own.fit == .none ? own.place.middle : nil)
+            : candidate.openingWaited ?? (fit: .opening, scale: 1, middle: nil)
         candidate.show(
-            path, modified: nil, rawFiles: settings.rawFiles, fit: main.imageView.fit, scale: 1, handed: handed)
+            path, modified: nil, rawFiles: settings.rawFiles, fit: syncs ? main.imageView.fit : kept.fit,
+            scale: syncs ? 1 : kept.scale, middle: syncs ? nil : kept.middle, handed: handed)
         candidate.confirmWithDisk()
         keepWanted()
         onChange()
@@ -333,7 +351,7 @@ final class ViewerPictures {
             if kept.fit == .none { main.imageView.show(place: kept.place) }
             syncing = false
         }
-        // Begun with Compare on (from Survey), or after Make Select or Swap: the candidate drawn first follows it.
+        // Begun with Compare on (from several shown), or after Make Select or Swap: the candidate drawn first follows it.
         guard isComparing, candidate.drawn != nil else { return }
         openSynced(candidate)
     }
@@ -343,9 +361,9 @@ final class ViewerPictures {
     /// Whether the pictures shown together move as one (Sync Pictures, kept per pane, on at first).
     var syncs: Bool { settings.pictureTools.sync }
 
-    /// The pictures shown together, which Sync Pictures moves as one: Compare's two, or Survey's.
+    /// The pictures shown together, which Sync Pictures moves as one: Compare's two, or the pictures among several items shown.
     private var shownTogether: [PictureSlot] {
-        if isSurveying { return surveyShown }
+        if showsSeveral { return severalPictures }
         return isComparing ? [main, candidate] : []
     }
 
@@ -369,14 +387,14 @@ final class ViewerPictures {
     private func userMoved(
         _ slot: PictureSlot?, before: ViewerImageView.View, began: ViewerImageView.View, inverts: Bool
     ) {
-        guard !syncing, let slot, slot.drawn != nil, syncs != inverts,
-            shownTogether.contains(where: { $0 === slot })
-        else { return }
-        let others = shownTogether.filter { $0 !== slot && $0.drawn != nil }
+        guard !syncing, let slot, slot.drawn != nil else { return }
         let view = slot.imageView
         let now = view.view
-        // Survey's pictures open from a RAW's embedded JPEG: zoomed in, each has its RAW rendered.
-        if isSurveying, now.fit == .none { slot.rendersRaw() }
+        // The pictures shown together open from a RAW's embedded JPEG: zoomed in, each has its RAW rendered, the one
+        // zoomed alone too (Sync off, or ⌥).
+        if showsSeveral, now.fit == .none, severalSlots.contains(where: { $0 === slot }) { slot.rendersRaw() }
+        guard syncs != inverts, shownTogether.contains(where: { $0 === slot }) else { return }
+        let others = shownTogether.filter { $0 !== slot && $0.drawn != nil }
         guard !others.isEmpty else { return }
         syncing = true
         defer { syncing = false }
@@ -387,7 +405,7 @@ final class ViewerPictures {
             if now.fit != .none {
                 other.imageView.fit(like: view)
             } else if zoomed {
-                if isSurveying { other.rendersRaw() }
+                if showsSeveral { other.rendersRaw() }
                 other.imageView.show(place: (now.scale, view.place.middle))
             } else if other.imageView.fit == .none {
                 other.imageView.move(byScreen: moved)
@@ -396,10 +414,10 @@ final class ViewerPictures {
         stage.needsLayout = true
     }
 
-    /// The picture leading those shown together, which a picture drawn after them opens as: the select, Survey's
-    /// active picture, else any drawn but `slot`.
+    /// The picture leading those shown together, which a picture drawn after them opens as: the select, the lead
+    /// among several shown, else any drawn but `slot`.
     private func syncSource(besides slot: PictureSlot) -> PictureSlot? {
-        if let lead = isSurveying ? surveyActiveSlot : main, lead !== slot, lead.drawn != nil { return lead }
+        if let lead = showsSeveral ? leadSlot : main, lead !== slot, lead.drawn != nil { return lead }
         return shownTogether.first { $0 !== slot && $0.drawn != nil }
     }
 
@@ -414,12 +432,12 @@ final class ViewerPictures {
         if from.imageView.fit != .none {
             view.fit(like: from.imageView)
         } else {
-            if isSurveying { slot.rendersRaw() }
+            if showsSeveral { slot.rendersRaw() }
             view.show(place: from.imageView.place)
         }
     }
 
-    // MARK: Faces and links
+    // MARK: Faces and Sync Pictures
 
     /// The face ⇧Z went to last in the picture guiding the walk, and its place among that picture's faces.
     struct FaceWalk: Equatable {
@@ -427,27 +445,28 @@ final class ViewerPictures {
         var rank: Int
     }
 
-    /// The picture whose faces ⇧Z walks through (the owner, 2026-12-04): the select, or Survey's active picture,
-    /// the others going to their own face nearest its face; with Sync Pictures off, the one the keys act on alone.
-    private var faceGuide: PictureSlot? { syncs ? (isSurveying ? surveyActiveSlot : main) : keyTarget }
+    /// The picture whose faces ⇧Z walks through (the owner, 2026-12-04), the picture Z zooms (`zoomTarget`): the
+    /// select, or the lead among several shown (the first drawn where the lead is no picture), the others going to
+    /// their own face nearest its face; with Sync Pictures off, the one the keys act on alone.
+    private var faceGuide: PictureSlot? { syncs ? zoomTarget : keyTarget }
 
     /// The pictures drawn that follow the guide to their own faces with Sync Pictures on: Compare's candidate,
-    /// Survey's other pictures.
+    /// the other pictures shown together.
     private func faceFollowers(of guide: PictureSlot) -> [PictureSlot] {
         guard syncs else { return [] }
         return shownTogether.filter { $0 !== guide && $0.drawn != nil }
     }
 
     /// The picture the keys act on alone, with Sync Pictures off: the selection's lead, which is Compare's candidate
-    /// and Survey's active picture; else the picture shown.
-    private var keyTarget: PictureSlot {
-        if isSurveying, let active = surveyActiveSlot { return active }
+    /// and the lead among several shown (none for a lead that isn't a picture); else the picture shown.
+    private var keyTarget: PictureSlot? {
+        if showsSeveral { return leadSlot }
         return isComparing ? candidate : main
     }
 
     /// ⇧Z and ⌥⇧Z: the guide's next face, or the one before, centered on its eyes, round from the last to the first
     /// and back (the owner, 2026-12-04). Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane,
-    /// else 100% (`ViewerImageView.zoomTarget`). In Compare and Survey with Sync Pictures on, each other picture goes
+    /// else 100% (`ViewerImageView.zoomTarget`). In Compare and with several shown, with Sync Pictures on, each other picture goes
     /// to its own face nearest the guide's, so a subject that moved lines up, and they then move together with the
     /// differences kept; one with no face near goes to the guide's place. The guide with no face: a beep.
     func zoomToFace(by step: Int) {
@@ -479,7 +498,7 @@ final class ViewerPictures {
     /// each other of `shown` to its own face nearest it, by `found`, each slot's faces in order.
     private func goToFace(by step: Int, in shown: [PictureSlot], found: [[PictureFace]]) {
         guard let guide = shown.first, let faces = found.first else { return }
-        // Another guide since (Make Select, another picture of Survey made active): on from its face nearest.
+        // Another guide since (Make Select, another picture made the lead): on from its face nearest.
         let from = faceWalk.flatMap { PictureFaces.nearest(to: $0.face.target, among: faces) }
         guard let next = PictureFaces.step(from: from, by: step, count: faces.count) else { return faceBeep() }
         let face = faces[next]
@@ -488,7 +507,7 @@ final class ViewerPictures {
         // Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane.
         let scale = view.fit == .none ? view.scale : view.zoomTarget
         syncing = true
-        if isSurveying { guide.rendersRaw() }
+        if showsSeveral { guide.rendersRaw() }
         view.show(place: (scale, PictureFaces.middle(of: face, turned: view.rotation)))
         for (slot, faces) in zip(shown.dropFirst(), found.dropFirst()) {
             let imageView = slot.imageView
@@ -496,7 +515,7 @@ final class ViewerPictures {
             // One with no face near goes to the guide's place.
             let own = PictureFaces.match(face, among: faces)
             let middle = own.map { PictureFaces.middle(of: $0, turned: imageView.rotation) } ?? view.place.middle
-            if isSurveying { slot.rendersRaw() }
+            if showsSeveral { slot.rendersRaw() }
             imageView.show(place: (scale, middle))
         }
         syncing = false
@@ -504,8 +523,8 @@ final class ViewerPictures {
         onChange()
     }
 
-    /// `slot`, drawn after the walk went to a face (Compare's candidate stepped to, a picture coming into Survey):
-    /// centered on its own face nearest the guide's, once found; none near, it stays linked.
+    /// `slot`, drawn after the walk went to a face (Compare's candidate stepped to, a picture coming in among several shown):
+    /// centered on its own face nearest the guide's, once found; none near, it stays where Sync Pictures put it.
     private func centerOnOwnFace(_ slot: PictureSlot) {
         guard syncs, let walk = faceWalk, let guide = faceGuide, guide !== slot, guide.imageView.fit == .none else {
             return
@@ -520,7 +539,7 @@ final class ViewerPictures {
             guard self.shownTogether.contains(where: { $0 === slot }) else { return }
             let view = slot.imageView
             self.syncing = true
-            if self.isSurveying { slot.rendersRaw() }
+            if self.showsSeveral { slot.rendersRaw() }
             view.show(place: (guide.imageView.scale, PictureFaces.middle(of: own, turned: view.rotation)))
             self.syncing = false
             self.onChange()
@@ -529,18 +548,20 @@ final class ViewerPictures {
 
     // MARK: The tools
 
-    /// Whether a picture is shown, to which the tools apply: in Survey, any of its pictures.
-    var showsPicture: Bool { isSurveying ? surveyShown.contains { $0.drawn != nil } : main.drawn != nil }
+    /// Whether a picture is shown, to which the tools apply: with several shown, any of their pictures.
+    var showsPicture: Bool { showsSeveral ? severalPictures.contains { $0.drawn != nil } : main.drawn != nil }
 
     /// Whether `tool` can be used now; Compare also needs another file to compare with (`canCompare`).
     func applies(_ command: ShortcutCommandID, canCompare: Bool) -> Bool {
-        // Survey: its pictures zoom and turn together, the navigator on each; the other tools are off.
+        // Several shown: their pictures zoom and turn together, the navigator on each; the other tools are off.
         if command == .viewerSyncPictures { return showsTogether }
-        if isSurveying {
+        if showsSeveral {
+            if command == .viewerNavigator { return showsPicture }
+            // With Sync Pictures off the keys act on the lead alone: on a lead that isn't a picture, none of them.
             return [
                 .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRotateRight,
-                .viewerRotateLeft, .viewerNavigator,
-            ].contains(command) && showsPicture
+                .viewerRotateLeft,
+            ].contains(command) && (syncs ? showsPicture : leadSlot?.drawn != nil)
         }
         return switch command {
         case .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerHistogram,
@@ -571,7 +592,7 @@ final class ViewerPictures {
         case .viewerZoomActual: actualSizeAtLastPlace()
         case .viewerZoomToFace: zoomToFace(by: 1)
         case .viewerZoomToPreviousFace: zoomToFace(by: -1)
-        case .viewerRawPreview where !isSurveying: for slot in slots where slot.switchesRaw { slot.switchRaw() }
+        case .viewerRawPreview where !showsSeveral: for slot in slots where slot.switchesRaw { slot.switchRaw() }
         case .viewerRotateRight, .viewerRotateLeft: turn(right: command == .viewerRotateRight)
         default: break
         }
@@ -582,13 +603,13 @@ final class ViewerPictures {
     var badge: PictureBadge? { main.badge }
     var isRendering: Bool { slots.contains { $0.isRendering } }
 
-    /// The picture Z and the zoom keys zoom, the others following it with Sync Pictures on: the select, or Survey's
-    /// active picture (one drawn while it is read); with Sync Pictures off, the one the keys act on alone.
+    /// The picture Z and the zoom keys zoom, the others following it with Sync Pictures on: the select, or the lead
+    /// among several shown (one drawn while it is read); with Sync Pictures off, the one the keys act on alone.
     var zoomTarget: PictureSlot? {
-        guard syncs else { return keyTarget.drawn != nil ? keyTarget : nil }
-        if isSurveying {
-            if let active = surveyActiveSlot, active.drawn != nil { return active }
-            return surveyShown.first { $0.drawn != nil }
+        guard syncs else { return keyTarget?.drawn != nil ? keyTarget : nil }
+        if showsSeveral {
+            if let active = leadSlot, active.drawn != nil { return active }
+            return severalPictures.first { $0.drawn != nil }
         }
         return main
     }
@@ -596,7 +617,7 @@ final class ViewerPictures {
     /// R and ⇧R: with Sync Pictures on every picture shown turns together, by the turn of the one leading them; off,
     /// the one the keys act on alone.
     private func turn(right: Bool) {
-        let turning = syncs && !shownTogether.isEmpty ? shownTogether : [keyTarget]
+        let turning = syncs && !shownTogether.isEmpty ? shownTogether : keyTarget.map { [$0] } ?? []
         // From the turn of a picture drawn: one still being read shows upright until it is placed as the others.
         guard let from = (syncs ? zoomTarget : keyTarget) ?? turning.first(where: { $0.drawn != nil }) ?? turning.first
         else { return }
@@ -606,34 +627,127 @@ final class ViewerPictures {
         stage.needsLayout = true
     }
 
-    // MARK: Survey
+    // MARK: Several items shown together
 
-    /// Survey's pictures, one for each of the stage's Survey panels, made the first time it begins.
-    private(set) var surveySlots: [PictureSlot] = []
-    /// Survey is on: two to six pictures together in place of the one shown.
-    private(set) var isSurveying = false
-    /// What Survey shows and which picture is active, while it is on or its active picture shows alone (Return).
-    var survey: SurveyState?
-
-    /// The slot of Survey's active picture.
-    var surveyActiveSlot: PictureSlot? {
-        guard isSurveying, let survey, surveyShown.indices.contains(survey.active) else { return nil }
-        return surveyShown[survey.active]
+    /// An item shown with others: a picture, read and drawn here, or another item, drawn as its preview or its icon.
+    struct SeveralEntry: Equatable {
+        var path: String
+        var isPicture: Bool
+        /// What kind of item it is, for its icon and its preview.
+        var kind: IconEntryKind
+        /// Whether a preview may be made of it (a document, a PDF, a movie), rather than its icon alone.
+        var wantsPreview: Bool
     }
 
-    /// The slot of Survey's picture `view` is in, and its place.
-    func surveySlot(containing view: NSView) -> Int? {
-        surveyShown.firstIndex { view === $0.panel || view.isDescendant(of: $0.panel) }
-    }
-    /// Survey's pictures are being given their new places: one drawn at once is placed once all have theirs.
-    private var placingSurvey = false
-    /// A click on Survey's picture at a place: it becomes active.
-    var onSurveyClick: (Int) -> Void = { _ in }
-    private var clickTarget: SurveyClickTarget?
+    /// How many times a page of items was put on screen together, placed and laid out: a move of the lead on the same
+    /// page puts none (`leadAmongShown`).
+    private(set) var pagesShown = 0
+    /// How many places the items shown together take, "and N more…" among them: counted as they begin to show.
+    private var placesComing = 0
+    /// The pictures' slots for items shown together, each with its own panel, made as more are needed and kept.
+    private(set) var severalSlots: [PictureSlot] = []
+    /// Several selected items show together in place of the file shown (the owner, 2026-12-05).
+    private(set) var showsSeveral = false
+    /// The tiles of the items shown that aren't pictures, by their paths.
+    private var tiles: [DiskPath: ItemTileView] = [:]
+    /// "And N more…", made the first time more are selected than the places hold.
+    private var moreTile: MoreTileView?
+    /// The lead among the items shown, the selection's: its ring, and where the keys act with Sync Pictures off.
+    private(set) var leadPath: String?
+    /// The places shown, in their order.
+    private(set) var placesShown: [SeveralPlace] = []
 
-    /// The tools Survey's pictures have: the navigator as the pane chose it, the histogram, the warnings, focus peaking
-    /// and the info off.
-    private var surveyTools: PictureToolsShown {
+    /// The slot of the lead, where the lead is a picture.
+    var leadSlot: PictureSlot? {
+        guard showsSeveral, let leadPath else { return nil }
+        return severalPictures.first { $0.path.map { samePath($0, leadPath) } ?? false }
+    }
+
+    /// Whether a picture is among the items shown together, drawn yet or not.
+    var picturesAmongSeveral: Bool { placesShown.contains { if case .picture = $0 { true } else { false } } }
+
+    /// The slots that show the pictures among the items shown, in their order.
+    var severalPictures: [PictureSlot] {
+        placesShown.compactMap { place in
+            guard case .picture(let panel) = place else { return nil }
+            return severalSlots.first { $0.panel === panel }
+        }
+    }
+
+    /// The tiles shown, in their order.
+    var tilesShown: [ItemTileView] {
+        placesShown.compactMap { place in
+            guard case .tile(let tile) = place else { return nil }
+            return tile
+        }
+    }
+
+    /// The items' paths as the places show them, "and N more…" left out.
+    var pathsShown: [String] {
+        placesShown.compactMap { place in
+            switch place {
+            case .picture(let panel): severalSlots.first { $0.panel === panel }?.path
+            case .tile(let tile): tile.path
+            case .more: nil
+            }
+        }
+    }
+
+    /// The overlay of the item at `path` among those shown: its caption, ring and ✕.
+    func overlay(of path: String) -> PlaceOverlay? {
+        for place in placesShown {
+            switch place {
+            case .picture(let panel):
+                if let slot = severalSlots.first(where: { $0.panel === panel }), let shown = slot.path,
+                    samePath(shown, path)
+                {
+                    return panel.overlay
+                }
+            case .tile(let tile): if samePath(tile.path, path) { return tile.overlay }
+            case .more: break
+            }
+        }
+        return nil
+    }
+
+    /// The item whose place is under `point`, in the window, among those shown together.
+    func path(atWindowPoint point: NSPoint) -> String? {
+        for place in placesShown {
+            let view = place.view
+            guard !view.isHidden, view.bounds.contains(view.convert(point, from: nil)) else { continue }
+            switch place {
+            case .picture(let panel): return severalSlots.first { $0.panel === panel }?.path
+            case .tile(let tile): return tile.path
+            case .more: return nil
+            }
+        }
+        return nil
+    }
+
+    /// "And N more…" while more are selected than the places hold.
+    var moreShown: MoreTileView? {
+        placesShown.lazy.compactMap { place -> MoreTileView? in
+            guard case .more(let more) = place else { return nil }
+            return more
+        }.first
+    }
+
+    /// Items are being given their places: a picture drawn at once is placed once all have theirs.
+    private var placingSeveral = false
+    /// A click on the place of the item at a path: it becomes the lead.
+    var onPlaceClick: (String) -> Void = { _ in }
+    /// A click on "and N more…": the next page.
+    var onMoreClick: () -> Void = {}
+    /// The icon of an item that isn't a picture, as the window's icons are drawn: what its tile shows until its
+    /// preview comes, or always.
+    var iconOf: (_ path: String, _ ready: @escaping (NSImage) -> Void) -> NSImage = { _, _ in
+        NSWorkspace.shared.icon(for: .data)
+    }
+    private var clickTarget: PlaceClickTarget?
+
+    /// The tools the pictures shown together have: the navigator as the pane chose it, the histogram, the warnings,
+    /// focus peaking and the info off.
+    private var severalTools: PictureToolsShown {
         var tools = settings.pictureTools
         tools.histogram = false
         tools.exposureWarnings = false
@@ -643,60 +757,83 @@ final class ViewerPictures {
         return tools
     }
 
-    /// The slots that show Survey's pictures now, in its order.
-    var surveyShown: [PictureSlot] { Array(surveySlots.prefix(stage.surveyCount)) }
-
-    /// The pointer moved over the viewer, or left it: the ✕ shows on the picture it is over.
-    func surveyPointerMoved() {
-        for slot in surveyShown { slot.panel.survey.pointerMoved() }
+    /// The pointer moved over the viewer, or left it: the ✕ shows on the item it is over.
+    func pointerMoved() {
+        for place in placesShown {
+            switch place {
+            case .picture(let panel): panel.overlay.pointerMoved()
+            case .tile(let tile): tile.overlay.pointerMoved()
+            case .more: break
+            }
+        }
     }
 
-    /// Survey shows `paths` (two to six), each fitted in its place, a RAW from its embedded JPEG until it is zoomed;
-    /// `slides`: the pictures slide to their new places, one having been taken out or put in.
+    /// Shows `entries` together, in their order, `lead` among them, and "and `more` more…" after them where more are
+    /// selected; `slides`: the items slide to their new places, one having been taken out or put in.
     ///
     /// A picture shown already stays in its own slot and panel, which moves to its new place: what was made of it (the
     /// part at its own pixels, the RAW rendered, its faces) stays, nothing is read again, and the slide starts from
-    /// where it was. Only a picture coming in takes a slot of its own, placed at once.
-    func showSurvey(_ paths: [String], slides: Bool = false) {
-        // The walk through the faces of the picture shown alone doesn't go on in Survey.
-        if !isSurveying { faceWalk = nil }
-        isSurveying = true
-        // The picture shown alone, hidden behind Survey's pictures, asks for no whole while they show.
+    /// where it was. Only a picture coming in takes a slot of its own, placed at once, each fitted in its place, a RAW
+    /// from its embedded JPEG until it is zoomed. A tile shown already is kept as well, with its preview.
+    func showSeveral(_ entries: [SeveralEntry], lead: String, more: Int, slides: Bool = false) {
+        pagesShown += 1
+        // The walk through the faces of the picture shown alone doesn't go on over several.
+        if !showsSeveral { faceWalk = nil }
+        showsSeveral = true
+        leadPath = lead
+        // The file shown alone before, hidden behind them, asks for no whole while they show.
         main.makesWholes = false
-        // The files on either side of the one under Survey aren't stepped to: those made ready ahead as the viewer
-        // opened on it are let go, those not begun never made.
+        // No file is stepped to from here: those made ready ahead are let go, those not begun never made.
         ahead = []
-        let panels = stage.surveyPanels(paths.count)
-        while surveySlots.count < panels.count { surveySlots.append(makeSurveySlot(panels[surveySlots.count])) }
+        let pictures = entries.filter(\.isPicture).map(\.path)
+        while severalSlots.count < pictures.count { severalSlots.append(makeSeveralSlot()) }
         // Each picture shown already keeps its slot, matched by its path; the others take the slots left.
-        var free = surveySlots[...]
-        let own: [PictureSlot?] = paths.map { path in
+        var free = severalSlots[...]
+        let own: [PictureSlot?] = pictures.map { path in
             free.firstIndex { $0.path.map { samePath($0, path) } ?? false }.map { free.remove(at: $0) }
         }
-        surveySlots = own.map { $0 ?? free.removeFirst() } + free
-        stage.orderSurveyPanels(surveySlots.map(\.panel))
+        let used = own.map { $0 ?? free.removeFirst() }
+        severalSlots = used + free
         var comingIn: [PictureSlot] = []
-        placingSurvey = true
-        for (slot, path) in zip(surveySlots, paths) where slot.path.map({ !samePath($0, path) }) ?? true {
-            // Placed at once where it goes, not slid from another picture's place.
+        // Counted before any is read, so a picture coming in is made for a place its size, not the stage's.
+        placesComing = entries.count + (more > 0 ? 1 : 0)
+        placingSeveral = true
+        for (slot, path) in zip(used, pictures) where slot.path.map({ !samePath($0, path) }) ?? true {
+            // Another picture in this slot: not placed yet, so it is made for a place as large as one of those
+            // coming, and is put in its place at once rather than sliding from the last picture's.
             slot.panel.frame = .zero
             slot.show(path, modified: nil, rawFiles: .embeddedOnly, fit: .opening, scale: 1)
             slot.confirmWithDisk()
             comingIn.append(slot)
         }
-        placingSurvey = false
-        for slot in surveySlots.dropFirst(paths.count) where slot.path != nil { slot.clear() }
-        // Each picture's shape as it shows, turned by R or ⇧R.
-        stage.surveyAspects = { [weak self] in
-            self?.surveyShown.map { slot in
-                slot.header.map { header in
-                    let shown = slot.imageView.rotation.turned(header.pixelSize)
-                    return Double(shown.width / max(1, shown.height))
-                }
-            } ?? []
+        placingSeveral = false
+        for slot in free where slot.path != nil { slot.clear() }
+        // The tiles: those shown already kept, with their previews; the others made.
+        var nextTiles: [DiskPath: ItemTileView] = [:]
+        var places: [SeveralPlace] = []
+        var pictureSlots = used.makeIterator()
+        for entry in entries {
+            if entry.isPicture, let slot = pictureSlots.next() {
+                places.append(.picture(slot.panel))
+                continue
+            }
+            let key = DiskPath(entry.path)
+            let tile = tiles[key] ?? makeTile(entry)
+            nextTiles[key] = tile
+            places.append(.tile(tile))
         }
+        tiles = nextTiles
+        if more > 0 {
+            let tile = moreTile ?? makeMoreTile()
+            moreTile = tile
+            tile.count = more
+            places.append(.more(tile))
+        }
+        placesShown = places
+        stage.placeItems = { [weak self] in self?.placeItems() ?? [] }
+        stage.onLaidOut = { [weak self] in self?.placesLaidOut() }
         stage.slidesNextLayout = slides
-        stage.surveyCount = paths.count
+        stage.showSeveral(places)
         // Those coming in drawn at once, from memory, open as the others show with Sync Pictures on.
         for slot in comingIn where slot.drawn != nil { openSynced(slot) }
         stage.needsLayout = true
@@ -704,17 +841,85 @@ final class ViewerPictures {
         onChange()
     }
 
-    /// A slot for Survey's pictures, shown in `panel`.
-    private func makeSurveySlot(_ panel: PicturePanel) -> PictureSlot {
+    /// The lead moves to `lead` among the items shown, the same items on the same page: nothing is placed, read or laid
+    /// out again; the ring follows (`TextViewerController.lookSeveral`).
+    func leadAmongShown(_ lead: String) {
+        guard showsSeveral, !samePath(lead, leadPath ?? "") else { return }
+        leadPath = lead
+        onChange()
+    }
+
+    /// What the layout needs of each place shown: a picture's shape as it shows, turned by R or ⇧R (nil while not
+    /// read), a tile's, and for "and N more…" the room of its few words, as an icon's: it takes no picture's share.
+    private func placeItems() -> [SeveralLayout.Item] {
+        var items: [SeveralLayout.Item] = []
+        for place in placesShown {
+            switch place {
+            case .picture(let panel):
+                let slot = severalSlots.first { $0.panel === panel }
+                let aspect = slot?.header.map { header -> Double in
+                    let shown = slot?.imageView.rotation.turned(header.pixelSize) ?? header.pixelSize
+                    return Double(shown.width / max(1, shown.height))
+                }
+                items.append(.picture(aspect: aspect))
+            case .tile(let tile):
+                items.append(tile.layoutItem)
+            case .more:
+                items.append(.icon(side: SeveralLayout.moreSide))
+            }
+        }
+        return items
+    }
+
+    /// The room a picture shown with others is made for: its place on screen, in pixels, with a quarter more to grow
+    /// into, rounded up to 256 so a place a little larger asks for nothing new, and never more than the screen; before
+    /// its place is laid out, a share of the stage as large as one of the places shown would have.
+    private func placeRoom(of panel: PicturePanel?) -> (size: CGSize, hdr: Bool) {
+        placeRoom(points: panel?.bounds.size)
+    }
+
+    /// The room for a place `points` on screen, or for one not laid out yet (nil).
+    private func placeRoom(points: CGSize?) -> (size: CGSize, hdr: Bool) {
+        let screen = room()
+        let scale = stage.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+        var points = points ?? .zero
+        if points.width < 1 || points.height < 1 {
+            let count = CGFloat(max(1, placesComing))
+            let stageSize = stage.bounds.size.width > 0 ? stage.bounds.size : CGSize(width: 1200, height: 800)
+            points = CGSize(width: stageSize.width / count.squareRoot(), height: stageSize.height / count.squareRoot())
+        }
+        func rounded(_ value: CGFloat) -> CGFloat { (value * scale * 1.25 / 256).rounded(.up) * 256 }
+        let size = CGSize(
+            width: min(screen.size.width, rounded(points.width)),
+            height: min(screen.size.height, rounded(points.height)))
+        return (size, screen.hdr)
+    }
+
+    /// The places were laid out again: a picture whose place grew past what it was made for is made again larger.
+    private func placesLaidOut() {
+        for slot in severalPictures { slot.roomMayHaveGrown() }
+        for tile in tilesShown where tile.pictureRect.width >= 1 {
+            tile.roomMayHaveGrown(to: previewPixels(placeRoom(points: tile.pictureRect.size).size))
+        }
+    }
+
+    /// A slot for a picture shown with others, in a panel of its own.
+    private func makeSeveralSlot() -> PictureSlot {
+        let panel = PicturePanel()
+        panel.overlay.isHidden = false
         let slot = PictureSlot(panel: panel, loader: loader)
-        // Survey's pictures are small: each has the part shown made, not its whole.
+        // Shown with others, a picture is small: each has the part shown made, not its whole.
         slot.makesWholes = false
-        slot.tools = surveyTools
-        slot.imageView.clickZooms = false
+        slot.tools = severalTools
         slot.imageView.keepsMiddleWhenResized = true
+        slot.imageView.fitMargin = 0
         slot.imageView.onChange = { [weak self, weak slot] in self?.zoomChanged(of: slot) }
         keepsZoom(slot)
-        slot.room = room
+        // Made for its place, not the screen (the owner, 2026-12-05): twelve cost about one screen's worth.
+        slot.room = { [weak self, weak panel] in
+            guard let self else { return (CGSize(width: 3840, height: 2160), false) }
+            return self.placeRoom(of: panel)
+        }
         slot.onChange = { [weak self] in
             self?.stage.needsLayout = true
             self?.onChange()
@@ -723,76 +928,116 @@ final class ViewerPictures {
         slot.onUserMove = { [weak self, weak slot] before, began, inverts in
             self?.userMoved(slot, before: before, began: began, inverts: inverts)
         }
-        slot.onFirstDrawn = { [weak self, weak slot] in self?.surveyPictureDrawn(slot) }
-        // A click chooses the picture; a drag still moves the pictures, zoomed. A click on the ✕ is the ✕'s alone, so
-        // taking a picture out never also chooses the one that slides into its place.
-        let click = NSClickGestureRecognizer(
-            target: surveyClickTarget, action: #selector(SurveyClickTarget.clicked(_:)))
-        click.delaysPrimaryMouseButtonEvents = false
-        click.delegate = surveyClickTarget
-        panel.addGestureRecognizer(click)
-        panel.survey.pointer = { [weak self] in self?.pointer() }
+        slot.onFirstDrawn = { [weak self, weak slot] in self?.severalPictureDrawn(slot) }
+        // A click makes the picture the lead, as it zooms it; a drag moves it, zoomed. A click on the ✕ is the ✕'s
+        // alone, so taking a picture out never also leads with the one that slides into its place.
+        listenForClicks(on: panel)
+        panel.overlay.pointer = { [weak self] in self?.pointer() }
         return slot
     }
 
-    /// What hears the clicks on Survey's pictures.
-    private var surveyClickTarget: SurveyClickTarget {
+    /// The tile of an item that isn't a picture: its icon at once, and its preview asked for where one may be made.
+    private func makeTile(_ entry: SeveralEntry) -> ItemTileView {
+        let tile = ItemTileView(path: entry.path)
+        tile.overlay.pointer = { [weak self] in self?.pointer() }
+        tile.onShownChange = { [weak self] in
+            guard let self else { return }
+            self.stage.slidesNextLayout = true
+            self.stage.needsLayout = true
+        }
+        listenForClicks(on: tile)
+        // Asked for at the size of a place before the places are laid out, and again once its place is larger
+        // (`placesLaidOut`), as a picture's is.
+        let icon = iconOf(entry.path) { [weak tile] image in tile?.showIcon(image) }
+        tile.start(
+            icon: icon, wantsPreview: entry.wantsPreview, kind: entry.kind, store: PreviewThumbnails.store,
+            pixelSize: previewPixels(placeRoom(points: nil).size))
+        return tile
+    }
+
+    /// The side a preview is made at for a place `room` pixels (`placeRoom`): its longer side.
+    private func previewPixels(_ room: CGSize) -> Int { max(256, Int(max(room.width, room.height))) }
+
+    /// "And N more…", which a click turns to the next page.
+    private func makeMoreTile() -> MoreTileView {
+        let tile = MoreTileView()
+        tile.onClick = { [weak self] in self?.onMoreClick() }
+        return tile
+    }
+
+    /// Clicks on `view`, a picture's panel or a tile, make its item the lead.
+    private func listenForClicks(on view: NSView) {
+        let target = placeClickTarget
+        let click = NSClickGestureRecognizer(target: target, action: #selector(PlaceClickTarget.clicked(_:)))
+        click.delaysPrimaryMouseButtonEvents = false
+        click.delegate = target
+        view.addGestureRecognizer(click)
+    }
+
+    /// What hears the clicks on the places.
+    private var placeClickTarget: PlaceClickTarget {
         if let made = clickTarget { return made }
-        let made = SurveyClickTarget { [weak self] view in
-            guard let self, let view, let index = self.surveySlot(containing: view) else { return }
-            self.onSurveyClick(index)
+        let made = PlaceClickTarget { [weak self] view in
+            guard let self, let view else { return }
+            if let tile = view as? ItemTileView { return self.onPlaceClick(tile.path) }
+            guard let slot = self.severalSlots.first(where: { $0.panel === view }), let path = slot.path else { return }
+            self.onPlaceClick(path)
         }
         clickTarget = made
         return made
     }
 
-    /// Survey ends: its pictures go, and the one shown is shown again.
-    func endSurvey() {
-        guard isSurveying else { return }
-        isSurveying = false
+    /// The items shown together go: the file shown is shown alone again.
+    func endSeveral() {
+        guard showsSeveral else { return }
+        showsSeveral = false
         faceWalk = nil
-        for slot in surveySlots where slot.path != nil { slot.clear() }
-        stage.surveyCount = 0
+        leadPath = nil
+        placesShown = []
+        tiles = [:]
+        for slot in severalSlots where slot.path != nil { slot.clear() }
+        stage.showSeveral([])
         // Shown alone again: zoomed in, it asks for its whole again.
         main.makesWholes = true
         keepWanted()
         onChange()
     }
 
-    /// A picture of Survey came: the layout takes its shape, and it opens zoomed as the others are.
-    private func surveyPictureDrawn(_ slot: PictureSlot?) {
+    /// A picture shown with others came: the layout takes its shape, and it opens zoomed as the others are.
+    private func severalPictureDrawn(_ slot: PictureSlot?) {
         stage.needsLayout = true
-        guard let slot, !placingSurvey else { return }
+        guard let slot, !placingSeveral else { return }
         // As the others show, with Sync Pictures on.
         openSynced(slot)
-        // Zoomed to a face: on its own face nearest the active picture's.
+        // Zoomed to a face: on its own face nearest the lead's.
         centerOnOwnFace(slot)
     }
 
-    /// The sidecars of the pictures `changed` changed on disk: Survey's pictures among them are read again, for their
-    /// stars, keeping their zoom.
+    /// The sidecars of the pictures `changed` changed on disk: the pictures shown with others among them are read
+    /// again, for their stars, keeping their zoom.
     func sidecarsChanged(_ changed: Set<DiskPath>) {
         // What is kept of each was made with what its sidecars said then, those made ready ahead and those viewed
         // before alike: made again once stepped to. The file's own date, which a step checks, didn't change.
         for path in changed { loader.forget(path.string) }
-        // Compare's candidate, whose caption has its stars, as Survey's pictures; the select is the file shown.
+        // Compare's candidate, whose caption has its stars, as the pictures shown together; the select is the file
+        // shown.
         if isComparing, let path = candidate.path, changed.contains(DiskPath(path)) { candidate.readAgain() }
-        for slot in surveyShown {
+        for slot in severalPictures {
             guard let path = slot.path, changed.contains(DiskPath(path)) else { continue }
             slot.readAgain()
         }
     }
 
-    /// Whether Zoom to 25%, 50% or 200% would change Survey's active picture.
-    func canZoomSurvey(to scale: CGFloat) -> Bool {
-        guard isSurveying, let slot = zoomTarget, slot.drawn != nil else { return false }
+    /// Whether Zoom to 25%, 50% or 200% would change the picture Z zooms among those shown together.
+    func canZoomSeveral(to scale: CGFloat) -> Bool {
+        guard showsSeveral, let slot = zoomTarget, slot.drawn != nil else { return false }
         return abs(slot.imageView.scale - scale) > 0.001
     }
 
-    /// Zoom to 25%, 50% or 200% in Survey (the owner, 2026-12-04): the active picture at `scale`, from the middle of
-    /// what shows, the others following it with Sync Pictures on; a zoom chosen, as in the picture shown alone.
-    func zoomSurvey(to scale: CGFloat) {
-        guard canZoomSurvey(to: scale), let slot = zoomTarget else { return }
+    /// Zoom to 25%, 50% or 200% with several shown (the owner, 2026-12-04): the lead at `scale`, from the middle of what
+    /// shows, the others following it with Sync Pictures on; a zoom chosen, as in the picture shown alone.
+    func zoomSeveral(to scale: CGFloat) {
+        guard canZoomSeveral(to: scale), let slot = zoomTarget else { return }
         slot.imageView.zoom(to: scale)
     }
 
@@ -803,10 +1048,10 @@ final class ViewerPictures {
     }
 }
 
-/// The target of the clicks on Survey's pictures, which tells which picture was clicked, and refuses a click on a
-/// picture's ✕, the ✕'s alone, whatever order AppKit gives the two.
+/// The target of the clicks on the places of the items shown together, which tells which was clicked, and refuses a
+/// click on a place's ✕, the ✕'s alone, whatever order AppKit gives the two.
 @MainActor
-final class SurveyClickTarget: NSObject, NSGestureRecognizerDelegate {
+final class PlaceClickTarget: NSObject, NSGestureRecognizerDelegate {
     private let action: (NSView?) -> Void
 
     init(_ action: @escaping (NSView?) -> Void) {
@@ -818,7 +1063,12 @@ final class SurveyClickTarget: NSObject, NSGestureRecognizerDelegate {
     func gestureRecognizer(
         _ gestureRecognizer: NSGestureRecognizer, shouldAttemptToRecognizeWith event: NSEvent
     ) -> Bool {
-        guard let panel = gestureRecognizer.view as? PicturePanel else { return true }
-        return !panel.survey.takesClick(at: event.locationInWindow)
+        if let panel = gestureRecognizer.view as? PicturePanel {
+            return !panel.overlay.takesClick(at: event.locationInWindow)
+        }
+        if let tile = gestureRecognizer.view as? ItemTileView {
+            return !tile.overlay.takesClick(at: event.locationInWindow)
+        }
+        return true
     }
 }

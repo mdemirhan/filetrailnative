@@ -531,7 +531,7 @@ struct ShortcutsTests {
             (.advancedSearch, ["Cmd+Option+F"]), (.clearSearchConditions, []), (.revealInFolder, []),
             (.viewAsIcons, ["Cmd+1"]), (.viewAsDetails, ["Cmd+2"]), (.viewAsList, ["Cmd+3"]),
             (.viewAsPreviewGrid, ["Cmd+4"]), (.viewAsPreviewRows, ["Cmd+5"]), (.viewAsViewer, ["Cmd+6"]),
-            (.togglePreviewLayout, []), (.compare, ["Ctrl+Cmd+Y"]), (.survey, ["Cmd+Shift+Y"]),
+            (.togglePreviewLayout, []), (.compare, ["Ctrl+Cmd+Y"]),
             (.previewCaptionNone, []), (.previewCaptionName, []), (.previewCaptionDetails, []),
             (.previewCaptionsUnder, []), (.previewCaptionsOver, []), (.pictureBackgroundWindow, []),
             (.pictureBackgroundNeutralGrey, []), (.pictureBackgroundBlack, []),
@@ -573,8 +573,7 @@ struct ShortcutsTests {
             (.viewerInfo, ["I"]), (.viewerNavigator, []),
             (.viewerCompare, ["C"]),
             (.viewerMakeSelect, ["S"]), (.viewerSwapCompare, ["Shift+S"]), (.viewerSyncPictures, ["L"]),
-            (.viewerSurvey, ["N"]),
-            (.viewerExtendSurveyRight, ["Shift+Right"]), (.viewerExtendSurveyLeft, ["Shift+Left"]),
+            (.viewerExtendSelectionRight, ["Shift+Right"]), (.viewerExtendSelectionLeft, ["Shift+Left"]),
             (.viewerFilmstrip, ["F"]), (.viewerRotateRight, ["R"]), (.viewerRotateLeft, ["Shift+R"]),
             // The viewer's rows of the tag keys and of Remove All Tags start with no key too.
             (.viewerTagKey1, []), (.viewerTagKey2, []), (.viewerTagKey3, []), (.viewerTagKey4, []),

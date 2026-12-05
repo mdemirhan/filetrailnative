@@ -268,11 +268,6 @@
           },
           {
             "group": "photos",
-            "shortcut": "N",
-            "description": "Show the selected pictures together in the Viewer, or the lead alone again"
-          },
-          {
-            "group": "photos",
             "shortcut": "F",
             "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
           },
@@ -444,11 +439,6 @@
             "group": "photos",
             "shortcut": "Ctrl+Cmd+Y",
             "description": "Compare the two pictures selected side by side, or one with the next"
-          },
-          {
-            "group": "photos",
-            "shortcut": "Cmd+Shift+Y",
-            "description": "Show two to six pictures selected together, to choose among them"
           },
           {
             "group": "views",
@@ -1259,7 +1249,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Comparing", "Survey"], ["Culling", "Rejects"]]
+              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -1710,11 +1700,6 @@
           },
           {
             "group": "photos",
-            "shortcut": "N",
-            "description": "Show the selected pictures together in the Viewer, or the lead alone again"
-          },
-          {
-            "group": "photos",
             "shortcut": "F",
             "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
           },
@@ -1880,11 +1865,6 @@
             "group": "photos",
             "shortcut": "Ctrl+Cmd+Y",
             "description": "Compare the two pictures selected side by side, or one with the next"
-          },
-          {
-            "group": "photos",
-            "shortcut": "Cmd+Shift+Y",
-            "description": "Show two to six pictures selected together, to choose among them"
           },
           {
             "group": "views",
@@ -2681,7 +2661,7 @@
                 ["Look", "Full screen"]
               ]
             },
-            {"shortcuts": [], "topic": "photos", "rows": [["Comparing", "Compare"], ["Comparing", "Survey"]]},
+            {"shortcuts": [], "topic": "photos", "rows": [["Comparing", "Compare"]]},
             {
               "shortcuts": [],
               "topic": "reading",
@@ -3679,7 +3659,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Comparing", "Survey"], ["Culling", "Rejects"]]
+              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -4725,7 +4705,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Comparing", "Survey"], ["Culling", "Rejects"]]
+              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -5733,7 +5713,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Comparing", "Survey"], ["Culling", "Rejects"]]
+              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -6758,7 +6738,7 @@
                 ["Look", "Full screen"]
               ]
             },
-            {"shortcuts": [], "topic": "photos", "rows": [["Comparing", "Compare"], ["Comparing", "Survey"]]},
+            {"shortcuts": [], "topic": "photos", "rows": [["Comparing", "Compare"]]},
             {
               "shortcuts": [],
               "topic": "reading",
@@ -7010,8 +6990,8 @@
             [
               {
                 "group": "photos",
-                "shortcut": "Cmd+Shift+Y",
-                "description": "Show two to six pictures selected together, to choose among them"
+                "shortcut": "Ctrl+Cmd+Y",
+                "description": "Compare the two pictures selected side by side, or one with the next"
               },
               {
                 "group": "views",
@@ -7750,7 +7730,7 @@
                 ["Look", "Full screen"]
               ]
             },
-            {"shortcuts": [], "topic": "photos", "rows": [["Comparing", "Compare"], ["Comparing", "Survey"]]},
+            {"shortcuts": [], "topic": "photos", "rows": [["Comparing", "Compare"]]},
             {
               "shortcuts": [],
               "topic": "reading",
@@ -8776,7 +8756,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Comparing", "Survey"], ["Culling", "Rejects"]]
+              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -9824,7 +9804,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Comparing", "Survey"], ["Culling", "Rejects"]]
+              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -10061,11 +10041,6 @@
               "group": "renaming",
               "shortcut": "Return",
               "description": "Rename the selected item, or several at once in the Rename sheet (F2 also works)"
-            },
-            {
-              "group": "photos",
-              "shortcut": "Cmd+Shift+Y",
-              "description": "Show two to six pictures selected together, to choose among them"
             }
           ],
           "$insert": [
@@ -11137,8 +11112,8 @@
             [
               {
                 "group": "photos",
-                "shortcut": "Cmd+Shift+Y",
-                "description": "Show two to six pictures selected together, to choose among them"
+                "shortcut": "Ctrl+Cmd+Y",
+                "description": "Compare the two pictures selected side by side, or one with the next"
               },
               {
                 "group": "views",
@@ -11898,7 +11873,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Comparing", "Survey"], ["Culling", "Rejects"]]
+              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -12205,8 +12180,8 @@
             [
               {
                 "group": "photos",
-                "shortcut": "Cmd+Shift+Y",
-                "description": "Show two to six pictures selected together, to choose among them"
+                "shortcut": "Ctrl+Cmd+Y",
+                "description": "Compare the two pictures selected side by side, or one with the next"
               },
               {
                 "group": "views",
@@ -12960,7 +12935,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Comparing", "Survey"], ["Culling", "Rejects"]]
+              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -14000,7 +13975,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Comparing", "Survey"], ["Culling", "Rejects"]]
+              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -15040,7 +15015,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Comparing", "Survey"], ["Culling", "Rejects"]]
+              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -16049,7 +16024,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Comparing", "Survey"], ["Culling", "Rejects"]]
+              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -16318,11 +16293,6 @@
               "group": "views",
               "shortcut": "Cmd+Plus",
               "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (Cmd+= also works)"
-            },
-            {
-              "group": "photos",
-              "shortcut": "Cmd+Shift+Y",
-              "description": "Show two to six pictures selected together, to choose among them"
             }
           ],
           "$insert": [

@@ -1,5 +1,5 @@
 // A picture zoomed past the size it was made at, made whole where its rules allow: at once, or after the area shown
-// for a large RAW, never in Survey; with More, fitted too, and the file just left kept, but never a file ahead
+// for a large RAW, never among several shown; with More, fitted too, and the file just left kept, but never a file ahead
 import AppKit
 import FTFoundation
 import FTTestSupport
@@ -109,6 +109,11 @@ extension ExplorerWindowlessTests {
 
         // A RAW zoomed in is made whole at once by the loader, with no area made first: a pan needs nothing more, and
         // fitted again and zoomed in again, the whole is drawn again without being made again.
+        /// Pictures at `paths`, as several shown together have them.
+        private func pictureEntries(_ paths: [String]) -> [ViewerPictures.SeveralEntry] {
+            paths.map { ViewerPictures.SeveralEntry(path: $0, isPicture: true, kind: .file, wantsPreview: false) }
+        }
+
         @Test func aRawZoomedInIsMadeWholeAtOnce() async throws {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
@@ -335,8 +340,8 @@ extension ExplorerWindowlessTests {
             #expect(steps.count(a.path) == made)
         }
 
-        // Survey's small pictures have the part shown made, never their wholes.
-        @Test func surveyMakesNoWholes() async throws {
+        // Several shown are small: each has the part shown made, never its whole.
+        @Test func severalMakeNoWholes() async throws {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let (a, b) = (folder.url.appending(path: "a.jpg"), folder.url.appending(path: "b.jpg"))
@@ -344,9 +349,9 @@ extension ExplorerWindowlessTests {
             let (pictures, window, steps, _) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             pictures.prepareAhead([], aheadCount: 0, memory: .more)
-            pictures.showSurvey([a.path, b.path])
+            pictures.showSeveral(pictureEntries([a.path, b.path]), lead: a.path, more: 0)
             pictures.stage.layoutSubtreeIfNeeded()
-            let slot = try #require(pictures.surveySlots.first)
+            let slot = try #require(pictures.severalSlots.first)
             #expect(
                 await waitUntil(timeout: .seconds(60)) {
                     slot.drawn != nil && slot.drawn?.image === slot.versions.rendered?.image
@@ -683,9 +688,9 @@ extension ExplorerWindowlessTests {
             #expect(steps.count(url.path, .whole) + steps.count(url.path, .render) >= 3)
         }
 
-        // The picture shown alone, hidden behind Survey's, lets go of its whole, as nothing shows it; shown alone again,
+        // The picture shown alone, hidden behind several shown, lets go of its whole, as nothing shows it; shown alone again,
         // zoomed in, it is made whole again.
-        @Test func surveyLetsGoOfTheHiddenPicturesWhole() async throws {
+        @Test func severalLetGoOfTheHiddenPicturesWhole() async throws {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let (a, b) = (try dng(folder, "a.dng"), try dng(folder, "b.dng"))
@@ -694,20 +699,20 @@ extension ExplorerWindowlessTests {
             let slot = try await show(a, in: pictures)
             try await zoomedIn(slot)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
-            pictures.showSurvey([a.path, b.path])
+            pictures.showSeveral(pictureEntries([a.path, b.path]), lead: a.path, more: 0)
             pictures.stage.layoutSubtreeIfNeeded()
             #expect(slot.partDrawn == nil && slot.imageView.detailRect == nil)
             #expect(await waitUntil { loader.partsShown < 1600 * 1200 * 4 && loader.partsHeld == 0 })
-            pictures.endSurvey()
+            pictures.endSeveral()
             pictures.stage.layoutSubtreeIfNeeded()
             try await zoomedIn(slot)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
         }
 
-        // Two viewers on one file, one in Survey (its picture shown alone hidden behind, on the same file), the other
+        // Two viewers on one file, one showing several (its picture shown alone hidden behind, on the same file), the other
         // zoomed in: the whole is made once and shown in the second; the first, taking none, never takes it away (it
         // once did, and the file was made whole again and again).
-        @Test func aViewerInSurveyLeavesTheOtherViewersWhole() async throws {
+        @Test func aViewerShowingSeveralLeavesTheOtherViewersWhole() async throws {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let (x, y) = (folder.url.appending(path: "x.jpg"), folder.url.appending(path: "y.jpg"))
@@ -717,12 +722,12 @@ extension ExplorerWindowlessTests {
             let (second, secondWindow) = viewer(on: loader)
             defer { withExtendedLifetime(secondWindow) {} }
             _ = try await show(x, in: first)
-            first.showSurvey([x.path, y.path])
+            first.showSeveral(pictureEntries([x.path, y.path]), lead: x.path, more: 0)
             first.stage.layoutSubtreeIfNeeded()
-            let surveyed = try #require(first.surveySlots.first)
+            let severalSlot = try #require(first.severalSlots.first)
             #expect(
                 await waitUntil(timeout: .seconds(60)) {
-                    surveyed.drawn != nil && surveyed.drawn?.image === surveyed.versions.rendered?.image
+                    severalSlot.drawn != nil && severalSlot.drawn?.image === severalSlot.versions.rendered?.image
                 })
             let two = try await show(x, in: second)
             try await zoomedIn(two)
@@ -731,12 +736,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { loader.workCount == 0 })
             #expect(steps.count(x.path, .whole) == 1 && isWhole(two, 1600, 1200))
             // Neither picture of the first viewer holds a whole.
-            #expect(first.main.partDrawn == nil && surveyed.partDrawn == nil)
+            #expect(first.main.partDrawn == nil && severalSlot.partDrawn == nil)
         }
 
-        // Survey left for another picture (Return on another, a click in the filmstrip): the picture shown before
-        // Survey asks for no whole on its way out.
-        @Test func leavingSurveyForAnotherPictureAsksNoWholeOfTheOne() async throws {
+        // Several shown left for another picture (a click in the filmstrip): the picture shown before them asks for no
+        // whole on its way out.
+        @Test func leavingSeveralForAnotherPictureAsksNoWholeOfTheOne() async throws {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let (a, b) = (try dng(folder, "a.dng"), try dng(folder, "b.dng"))
@@ -746,9 +751,9 @@ extension ExplorerWindowlessTests {
             try await zoomedIn(slot)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             let made = steps.count(a.path, .whole) + steps.count(a.path, .render)
-            pictures.showSurvey([a.path, b.path])
+            pictures.showSeveral(pictureEntries([a.path, b.path]), lead: a.path, more: 0)
             pictures.stage.layoutSubtreeIfNeeded()
-            pictures.endSurvey()
+            pictures.endSeveral()
             pictures.show(b.path, modified: nil, fit: .none, scale: slot.imageView.scale)
             try await Task.sleep(for: .milliseconds(500))
             #expect(await waitUntil(timeout: .seconds(60)) { loader.workCount == 0 })

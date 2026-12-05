@@ -1,17 +1,18 @@
-// What Survey draws with each of its pictures: the caption, the stars, the active picture's ring and tags, the ✕
+// What each place of several items shown together draws with its item: the caption, the stars, the lead's ring and
+// tags, the ✕
 import AppKit
 import FTFileSystem
 import FTFoundation
 
-/// What a picture of Survey shows besides itself, as the pane's Previews view shows its pictures: the caption it takes
-/// from the pane's Previews captions (None, Name or Details, below the picture or on its foot), the stars at its bottom
-/// left, or "★4" before the name on the line of a caption on its foot, as Preview Grid has them; on the active picture
-/// alone the accent's ring and its tag dots to the ✕'s left; and on the active picture and the one under the pointer a
-/// ✕ at its top right that takes it out of Survey. Nothing else is dimmed. A picture that can't be drawn has its room
-/// say so, in the viewer's words, with its caption and ✕ as any other.
+/// What an item shown with others besides itself, as the pane's Previews view shows its pictures: the caption it takes
+/// from the pane's Previews captions (None, Name or Details, below the item or on its foot), the stars at its bottom
+/// left, or "★4" before the name on the line of a caption on its foot, as Preview Grid has them; on the lead alone the
+/// accent's ring and its tag dots to the ✕'s left; and on the lead and the item under the pointer a ✕ at its top right
+/// that takes it out of the selection. Nothing else is dimmed. A picture that can't be drawn has its room say so, in
+/// the viewer's words, with its caption and ✕ as any other.
 ///
-/// For VoiceOver each is an image named by its file, the active one selected.
-final class SurveyOverlay: NSView {
+/// For VoiceOver each is an image named by its file, the lead selected.
+final class PlaceOverlay: NSView {
     struct Look: Equatable {
         var captions: PreviewCaption = .name
         var captionPlace: PreviewCaptionPlace = .under
@@ -19,7 +20,8 @@ final class SurveyOverlay: NSView {
         var details: String?
         var rating: XMPRating?
         var tags: [FinderTagColor] = []
-        var isActive = false
+        /// The selection's lead: ringed, its ✕ showing.
+        var isLead = false
         /// Nothing of the file can be drawn (`PictureSlot.cannotDraw`).
         var cannotShow = false
         var accent = NSColor.controlAccentColor
@@ -43,7 +45,7 @@ final class SurveyOverlay: NSView {
     var onTakeOut: () -> Void = {}
     /// Where the pointer is, in the window; nil with none over it (a window not on screen).
     var pointer: () -> NSPoint? = { nil }
-    /// The pointer is over the picture: its ✕ shows, active or not (the owner, 2026-12-04, as Lightroom's Survey).
+    /// The pointer is over the item: its ✕ shows, lead or not (the owner, 2026-12-04, as Lightroom's Survey view has it).
     private(set) var isPointedAt = false {
         didSet { if isPointedAt != oldValue { lookChanged() } }
     }
@@ -55,6 +57,8 @@ final class SurveyOverlay: NSView {
     private let foot = NSView()
     private let stars = PreviewRatingLabel()
     private let tags = TagDotsView()
+    /// The tags' colors its dots show.
+    var tagColorsShown: [FinderTagColor] { tags.colors }
     let takeOut = NSButton()
     /// In the room of a picture that can't be drawn: why nothing shows there.
     private let blank = NSView()
@@ -73,11 +77,12 @@ final class SurveyOverlay: NSView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        setAccessibilityIdentifier("survey.picture")
+        setAccessibilityIdentifier("several.place")
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
         ring.wantsLayer = true
-        ring.layer?.borderWidth = 3
+        // Thin: it says where the keyboard is, not what commands act on, which is every item selected.
+        ring.layer?.borderWidth = 2
         ring.layer?.cornerRadius = 4
         foot.wantsLayer = true
         foot.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.45).cgColor
@@ -89,14 +94,15 @@ final class SurveyOverlay: NSView {
         }
         name.font = ThemeFonts.sans(DesignTokens.typeScale.callout, .medium)
         details.font = ThemeFonts.sans(DesignTokens.typeScale.small)
-        name.setAccessibilityIdentifier("survey.caption")
-        stars.setAccessibilityIdentifier("survey.rating")
-        takeOut.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Take Out of Survey")
+        name.setAccessibilityIdentifier("several.caption")
+        stars.setAccessibilityIdentifier("several.rating")
+        takeOut.image = NSImage(
+            systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Take Out of Selection")
         takeOut.symbolConfiguration = .init(pointSize: 16, weight: .regular).applying(
             .init(paletteColors: [.white, NSColor.black.withAlphaComponent(0.55)]))
         takeOut.isBordered = false
         takeOut.imagePosition = .imageOnly
-        takeOut.setAccessibilityIdentifier("survey.takeOut")
+        takeOut.setAccessibilityIdentifier("several.takeOut")
         takeOut.target = self
         takeOut.action = #selector(tookOut(_:))
         blank.wantsLayer = true
@@ -106,7 +112,7 @@ final class SurveyOverlay: NSView {
         blankText.font = ThemeFonts.sans(DesignTokens.typeScale.callout, .medium)
         blankText.alignment = .center
         blankText.lineBreakMode = .byTruncatingTail
-        blankText.setAccessibilityIdentifier("survey.cannotShow")
+        blankText.setAccessibilityIdentifier("several.cannotShow")
         for view in [blank, blankIcon, blankText, ring, foot, name, details, stars, tags, takeOut] as [NSView] {
             addSubview(view)
         }
@@ -143,12 +149,13 @@ final class SurveyOverlay: NSView {
 
     private func lookChanged() {
         let look = self.look
-        ring.isHidden = !look.isActive
+        ring.isHidden = !look.isLead
         ring.layer?.borderColor = look.accent.cgColor
-        takeOut.isHidden = !look.isActive && !isPointedAt
-        // ⌫ takes out the active picture only.
-        takeOut.toolTip = look.isActive ? "Take Out of Survey (⌫)" : "Take Out of Survey"
-        tags.colors = look.isActive ? look.tags : []
+        takeOut.isHidden = !look.isLead && !isPointedAt
+        // ⌫ takes out the lead only.
+        takeOut.toolTip = look.isLead ? "Take Out of Selection (⌫)" : "Take Out of Selection"
+        // Every place shows its tags: a tag key tags every item selected.
+        tags.colors = look.tags
         stars.rating = look.rating
         stars.isHidden = look.rating == nil
         name.stringValue = look.name
@@ -171,7 +178,7 @@ final class SurveyOverlay: NSView {
         blankText.textColor = quiet
         blankIcon.contentTintColor = quiet
         setAccessibilityLabel(look.name)
-        setAccessibilitySelected(look.isActive)
+        setAccessibilitySelected(look.isLead)
         needsLayout = true
     }
 
@@ -184,7 +191,7 @@ final class SurveyOverlay: NSView {
             }
             return
         }
-        ring.frame = shown.insetBy(dx: -4, dy: -4)
+        ring.frame = shown.insetBy(dx: -3, dy: -3)
         if look.cannotShow {
             blank.frame = shown
             let text = NSSize(width: max(0, shown.width - 16), height: 17)

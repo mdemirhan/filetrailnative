@@ -113,9 +113,8 @@ public enum CommandPalette {
         // The viewer's rows of the tag keys and of Remove All Tags: only their keys differ. Run over a viewer, the
         // palette's Add Tag entries and Remove All Tags act on the file it shows already.
         .viewerTagKey1, .viewerTagKey2, .viewerTagKey3, .viewerTagKey4, .viewerTagKey5, .viewerRemoveAllTags,
-        // The viewer's Compare and Survey: only their keys differ. Run over a viewer, the palette's Compare and Survey act
-        // as its C and N do.
-        .viewerCompare, .viewerSurvey,
+        // The viewer's Compare: only its keys differ. Run over a viewer, the palette's Compare acts as its C does.
+        .viewerCompare,
     ]
 
     /// Menu items with no row in the table that the palette leaves out: Services is the system's own submenu of other
@@ -188,8 +187,8 @@ public enum CommandPalette {
             .viewerRawPreview,
             .viewerHistogram,
             .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare,
-            .viewerMakeSelect, .viewerSwapCompare, .viewerSyncPictures, .viewerSurvey, .viewerExtendSurveyRight,
-            .viewerExtendSurveyLeft, .viewerFilmstrip, .viewerRotateRight,
+            .viewerMakeSelect, .viewerSwapCompare, .viewerSyncPictures, .viewerExtendSelectionRight,
+            .viewerExtendSelectionLeft, .viewerFilmstrip, .viewerRotateRight,
             .viewerRotateLeft, .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing, .viewerFollow,
             .viewerZoom25, .viewerZoom50, .viewerZoom200:
             return .windowKey(id)

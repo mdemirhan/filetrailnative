@@ -5,21 +5,22 @@ import FTFoundation
 extension TextViewerController {
     /// A right-click on what the viewer shows: the window's items for the file (`fileMenu`), after `own`, the items of
     /// the view clicked: the text's editing items, a PDF's for its selection. `point`, in the window, says which
-    /// picture Compare's is for, the candidate on the right or the select; in Survey, the picture clicked, which becomes
-    /// the active one first, as a right-click in the list selects its item. With no file, or one that went, `own`
-    /// alone.
+    /// picture Compare's is for, the candidate on the right or the select; with several shown, the item clicked, which
+    /// leads first. The window's items act on the selection, as a list's right-click on a selected item. With no file,
+    /// or one that went, `own` alone.
     func fileContextMenu(adding own: NSMenu? = nil, at point: NSPoint? = nil) -> NSMenu? {
         guard let path, gone == nil else { return own }
-        if isSurveying {
-            if let point,
-                let index = pictures.surveyShown.firstIndex(where: { slot in
-                    slot.panel.bounds.contains(slot.panel.convert(point, from: nil))
-                })
-            {
-                activateSurvey(index)
+        if showsSeveral {
+            // The turns over a picture's place only: a document's or a folder's has none to turn.
+            func turns(_ item: String) -> NSMenu? {
+                let isPicture = pictures.severalPictures.contains { $0.path.map { samePath($0, item) } ?? false }
+                return isPicture ? turnItems(adding: own) : own
             }
-            guard let active = surveyActivePath else { return own }
-            return fileMenu(active, turnItems(adding: own))
+            if let point, let clicked = pictures.path(atWindowPoint: point), !samePath(clicked, path) {
+                onSeveralLead(clicked)
+                return fileMenu(clicked, turns(clicked))
+            }
+            return fileMenu(path, turns(path))
         }
         let file = pictureFile(at: point) ?? path
         return fileMenu(file, turnItems(adding: compareItems(for: file, adding: own)))

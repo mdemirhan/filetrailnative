@@ -159,8 +159,8 @@ extension ExplorerWindowlessTests {
             window.sendEvent(event)
         }
 
-        // Space opens the selected file in the Viewer view, and never Quick Look; on a folder it
-        // opens nothing.
+        // Space opens the selection in the Viewer view, and never Quick Look: a folder too, which the Viewer shows as
+        // it shows any item (the owner, 2026-12-05).
         @Test func spaceOpensTheSelectedFileInTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
@@ -174,8 +174,10 @@ extension ExplorerWindowlessTests {
             tab.content.select(paths: [folder.path])
             #expect(await waitUntil { tab.focusedPane == .content && tab.content.selection.paths == [folder.path] })
             space(tab)
-            #expect(tab.activePane.viewer == nil)
+            let folderShown = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { folderShown.path.map { samePath($0, folder.path) } == true })
             #expect(fake.presented == 0)
+            #expect(await tab.closeViewer(in: tab.activePane))
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
             tab.content.select(paths: [note.path])
             space(tab)

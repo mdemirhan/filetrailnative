@@ -1,5 +1,5 @@
 // The faces Zoom to Next Face and Zoom to Previous Face go to, in their order, and the face of each other picture of
-// Compare and Survey that is the same person
+// Compare and among several pictures shown that is the same person
 import Foundation
 
 /// A face found in a picture, as a share of the upright picture's width and height from its top left.
@@ -52,8 +52,8 @@ public enum PictureFaces {
     }
 
     /// The place among `faces` of the one whose eyes are nearest `point`, a share of the picture's width and height,
-    /// however far: where the walk goes on from when another picture guides it (Make Select, another picture of
-    /// Survey made active). None without a face.
+    /// however far: where the walk goes on from when another picture guides it (Make Select, another picture made the
+    /// lead among several shown). None without a face.
     public static func nearest(to point: CGPoint, among faces: [PictureFace]) -> Int? {
         faces.indices.min { one, other in
             distance(faces[one].target, point) < distance(faces[other].target, point)
@@ -64,7 +64,7 @@ public enum PictureFaces {
     /// replacing the face of the same rank, which a face missed in one picture moved on by one for every face after
     /// it): of `faces`, the one whose eyes are nearest `face`'s, by the share of each picture's width and height, and
     /// no further from them across than the wider of the two faces and up or down than the taller. None nearer: the
-    /// picture follows the guide, linked.
+    /// picture follows the guide where Sync Pictures puts it.
     public static func match(_ face: PictureFace, among faces: [PictureFace]) -> PictureFace? {
         var best: (face: PictureFace, distance: CGFloat)?
         for other in faces {

@@ -30,7 +30,7 @@ import Testing
         }
         #expect(
             ViewerToolbarSection.sections(for: .picture).map(\.title) == [
-                "Picture Tools", "Compare and Survey", "Zoom and Turn", "Every File",
+                "Picture Tools", "Compare, Sync and Selection", "Zoom and Turn", "Every File",
             ])
         #expect(listed(.picture)["Zoom and Turn"] == [.faces, .zoom, .rotate])
         #expect(listed(.picture)["Picture Tools"]?.count == 6 && listed(.picture)["Text"] == nil)

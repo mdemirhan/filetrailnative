@@ -783,9 +783,9 @@ extension HelpContent {
                                 "With {viewerSyncPictures} on, zooming or moving one picture shown together moves the others too; Option does the other way for one click or drag."
                         ),
                         HelpRow(
-                            label: "Survey",
+                            label: "Several at once",
                             description:
-                                "Select two to six photos and press {survey}: the arrows choose one, and Delete takes it out of Survey. In the Viewer, {viewerExtendSurveyRight} extends the selection to the next picture, and {viewerSurvey} shows the selected pictures together."
+                                "The Viewer shows everything selected side by side, up to twelve. A click or the arrows choose one, and Delete takes it out of the selection; {viewerExtendSelectionRight} adds the next file."
                         ),
                     ]
                 ),
@@ -836,7 +836,8 @@ extension HelpContent {
                             description: "{quickLookSelection} previews the selected item without opening it."),
                         HelpRow(
                             label: "Several selected",
-                            description: "The viewer steps through just those, “3 of 12 selected”."),
+                            description:
+                                "The viewer shows them together, the arrows moving through them, “3 of 12 selected”."),
                         HelpRow(
                             label: "The bar",
                             description:
@@ -849,7 +850,7 @@ extension HelpContent {
                         HelpRow(
                             label: "The file’s commands",
                             description:
-                                "In the Viewer, Rename, Duplicate, tags, Copy Path, Share and Move to Trash act on what is selected, as in a list; in Compare and Survey, on the picture the keys are on."
+                                "In the Viewer, Rename, Duplicate, tags, Copy Path, Share and Move to Trash act on what is selected, as in a list, however many show."
                         ),
                     ]
                 ),
@@ -1242,14 +1243,11 @@ extension HelpContent {
             group: .photos, .command(.viewerSyncPictures),
             "Zoom and move the pictures shown together as one, or each on its own"),
         HelpShortcutItem(
-            group: .photos, .command(.viewerExtendSurveyRight),
+            group: .photos, .command(.viewerExtendSelectionRight),
             "Extend the selection to the next file, or take back one added to the left"),
         HelpShortcutItem(
-            group: .photos, .command(.viewerExtendSurveyLeft),
+            group: .photos, .command(.viewerExtendSelectionLeft),
             "Extend the selection to the file before, or take back one added to the right"),
-        HelpShortcutItem(
-            group: .photos, .command(.viewerSurvey),
-            "Show the selected pictures together in the Viewer, or the lead alone again"),
         HelpShortcutItem(
             group: .photos, .command(.viewerFilmstrip),
             "Show or hide the folder’s files in a strip under the file shown in the viewer"),
@@ -1429,8 +1427,6 @@ extension HelpContent {
             group: .views, .command(.togglePreviewLayout), "Switch between Preview Grid and Preview Rows"),
         HelpShortcutItem(
             group: .photos, .command(.compare), "Compare the two pictures selected side by side, or one with the next"),
-        HelpShortcutItem(
-            group: .photos, .command(.survey), "Show two to six pictures selected together, to choose among them"),
         HelpShortcutItem(group: .views, .command(.previewCaptionNone), "Show the previews without captions"),
         HelpShortcutItem(group: .views, .command(.previewCaptionName), "Show each preview’s name as its caption"),
         HelpShortcutItem(

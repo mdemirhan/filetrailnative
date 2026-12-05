@@ -83,8 +83,13 @@ final class ViewerImageView: NSScrollView {
         change()
     }
 
-    /// The room left around a fitted picture.
-    private static let margin: CGFloat = 16
+    /// The room left around a fitted picture alone, or in Compare's half.
+    static let margin: CGFloat = 16
+    /// The room left around this one fitted: none for a picture among several, whose places have their gaps already
+    /// and whose previews and icons fill theirs, so every item of a row stands on the same line.
+    var fitMargin = ViewerImageView.margin {
+        didSet { if fitMargin != oldValue, fit != .none { refit() } }
+    }
     static let scales: ClosedRange<CGFloat> = 0.02...16
     static let step: CGFloat = 1.25
     /// How long the scale and the place rest before the part shown is made at its own pixels.
@@ -172,6 +177,9 @@ final class ViewerImageView: NSScrollView {
         } else {
             refit()
         }
+        // How it shows now is what the person's first change starts from, whether or not the fit moved the view (one
+        // as large as the last picture's moves nothing, and tells nothing).
+        lastView = view
         onChange()
     }
 
@@ -238,7 +246,7 @@ final class ViewerImageView: NSScrollView {
     private var fitScale: CGFloat {
         let size = shownSize
         guard size.width > 0, size.height > 0 else { return 1 }
-        let room = NSSize(width: bounds.width - 2 * Self.margin, height: bounds.height - 2 * Self.margin)
+        let room = NSSize(width: bounds.width - 2 * fitMargin, height: bounds.height - 2 * fitMargin)
         guard room.width > 0, room.height > 0 else { return 1 }
         return min(
             max(min(room.width / size.width, room.height / size.height), Self.scales.lowerBound),
@@ -299,7 +307,7 @@ final class ViewerImageView: NSScrollView {
         }
     }
 
-    /// Whether a click zooms, as it does on the picture shown; in Survey a click chooses the picture, and Z zooms.
+    /// Whether a click zooms, as it does on every picture shown, one alone or several (each also made the lead).
     var clickZooms = true
 
     /// Z, and a click: fitted, the zoom last chosen (`zoomTarget`), at the point clicked (in the picture's points) or,
@@ -442,8 +450,8 @@ final class ViewerImageView: NSScrollView {
         onLayout()
     }
 
-    /// A pinch begins: the picture is zoomed by hand from its first step, so the pictures linked to it (Compare's,
-    /// Survey's) follow its scale as it changes, not its fit.
+    /// A pinch begins: the picture is zoomed by hand from its first step, so the pictures Sync Pictures moves with it
+    /// (Compare's, several shown) follow its scale as it changes, not its fit.
     @objc private func pinchBegan() {
         pinching = true
         userChangeInverts = NSEvent.modifierFlags.contains(.option)
@@ -451,7 +459,7 @@ final class ViewerImageView: NSScrollView {
         fit = .none
     }
 
-    /// A pinch ended: its zoom is the one chosen, and the pictures linked to it are told where it rests.
+    /// A pinch ended: its zoom is the one chosen, and the pictures moving with it are told where it rests.
     @objc private func pinched() {
         fit = .none
         zoomChosen()
@@ -485,7 +493,7 @@ final class ViewerImageView: NSScrollView {
         } else {
             return
         }
-        guard let before = lastView, before != now else { return }
+        guard let before = lastView ?? began, before != now else { return }
         // A scroll or a key's glide moves, at the scale it began at: each change is of it alone.
         onUserMove(before, began ?? before, inverts)
     }
@@ -504,7 +512,7 @@ final class ViewerImageView: NSScrollView {
     }
 
     /// Tells of the view at rest (`onSettled`) once it has been still for `settleDelay`, as after a change: a picture
-    /// shown again where it was (behind Survey's pictures) does what a view coming to rest does.
+    /// shown again where it was (behind several shown) does what a view coming to rest does.
     func settleSoon() {
         settleWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -579,7 +587,7 @@ final class ViewerImageView: NSScrollView {
         reflectScrolledClipView(contentView)
     }
 
-    /// A zoomed picture keeps the part it shows at its middle as its view changes size (Survey's places as one is taken
+    /// A zoomed picture keeps the part it shows at its middle as its view changes size (the places of several shown as one is taken
     /// out), rather than its top left; off, as a scroll view keeps it, elsewhere.
     var keepsMiddleWhenResized = false
 

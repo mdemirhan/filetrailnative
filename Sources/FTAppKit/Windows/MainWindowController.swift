@@ -1961,9 +1961,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             fileShowsText: activePane.viewer?.isText == true,
             sidecarMode: content.sidecarModeShown,
             folderTree: preferences.folderTree, treeSingleClickExpand: preferences.singleClickExpandTreeItems,
-            treeFavoritesApart: preferences.favoritesPlacement == .separate
-        ) { CommandAvailability.canRun($0, context) }
+            treeFavoritesApart: preferences.favoritesPlacement == .separate,
+            canRun: availabilityMemo.answering(context))
     }
+
+    /// Whether each command can run, kept while what the rules read stays the same (`CommandAvailabilityMemo`).
+    private let availabilityMemo = CommandAvailabilityMemo()
 
     private var menuReportQueued = false
 
@@ -2334,7 +2337,7 @@ extension MainWindowController: ExplorerWindowHandle {
         }
     ).union([
         .increaseSize, .decreaseSize, .resetSize, .toggleHiddenFiles, .toggleFoldersFirst, .reverseGroupOrder,
-        .togglePreviewLayout, .survey,
+        .togglePreviewLayout,
     ])
 
     private func performCommand(_ command: AppCommand) {
@@ -2373,13 +2376,6 @@ extension MainWindowController: ExplorerWindowHandle {
         case .viewAsPreviewRows: setMode(.previewRows)
         case .viewAsViewer: setMode(.viewer)
         case .compare: compareSelection()
-        case .survey:
-            // In the Viewer view, as N does there: Survey begins, or ends, or comes back after Return.
-            if let viewer = viewerInView {
-                if !viewer.runPictureCommand(.viewerSurvey) { NSSound.beep() }
-            } else {
-                survey()
-            }
         case .togglePreviewLayout:
             // From one preview view to the other.
             guard let layout = shownViewMode.previewsLayout else { return NSSound.beep() }
@@ -2489,7 +2485,7 @@ extension MainWindowController: ExplorerWindowHandle {
         case .revealInFolder:
             // In the Viewer view, what its commands act on, in the view before (a search result in its folder); else
             // the lead result's folder, or the first selected's when there is no lead.
-            if viewerInView != nil, let path = viewerInView?.layoutPicture ?? viewerLead(of: activePane) {
+            if viewerInView != nil, let path = viewerLead(of: activePane) {
                 revealFileShown(path)
             } else if searchRootPath != nil, let path = content.selection.leadPath ?? selectedPaths.first {
                 revealSearchResult(path)
@@ -2706,7 +2702,7 @@ extension MainWindowController: ExplorerWindowContext {
     }
 
     func canPerform(_ command: AppCommand) -> Bool {
-        CommandAvailability.canRun(command, commandContext)
+        availabilityMemo.answering(commandContext)(command)
     }
 
     /// Whether `command` could run were no file operation running. A write command reached by the key of its
@@ -2718,8 +2714,7 @@ extension MainWindowController: ExplorerWindowContext {
     }
 
     func commandAvailability() -> (AppCommand) -> Bool {
-        let context = commandContext
-        return { CommandAvailability.canRun($0, context) }
+        availabilityMemo.answering(commandContext)
     }
 
     /// What decides whether a command or a key can act now.
@@ -2740,12 +2735,11 @@ extension MainWindowController: ExplorerWindowContext {
     private var commandContext: CommandAvailabilityContext {
         let home = DiskPath.home.string
         let entries = commandEntries
-        let lead = content.selection.leadPath.map(DiskPath.init)
         var context = CommandAvailabilityContext(
             shortcutContext: shortcutContext,
             currentPath: shownFolderPath, selectedPathsInViewOrder: selectedPaths, activeContentEntries: entries,
             listShowsItems: !content.entryPaths.isEmpty,
-            selectedEntry: entries.first { DiskPath($0.path) == lead } ?? entries.first,
+            hasSelectedEntry: !entries.isEmpty,
             selectedTreeTargetPath: sidebar.selectedTreeTargetPath,
             clipboardHasItems: services.clipboard.contents.hasItems,
             selectionOnClipboard: services.clipboard.contents.holdsAny(of: clipboardSourcePaths),
@@ -2772,8 +2766,6 @@ extension MainWindowController: ExplorerWindowContext {
         context.previewsShown = shownViewMode.isPreviews
         context.previewCaptionsShown = content.previewLook.caption != .none
         context.listColumnsShown = shownViewMode == .details
-        // As Survey counts them: the pictures the viewer shows.
-        context.picturesToSurvey = hasPicturesToSurvey
         context.canCompare = canCompareNow
         context.viewerViewShown = viewerInView != nil
         context.fileZoom = Set(
@@ -2794,21 +2786,12 @@ extension MainWindowController: ExplorerWindowContext {
             trashPath: trashPath, trashIsFavorite: sidebar.isFavorite(trashPath), focusedPane: commandPane)
     }
 
-    /// What the commands act on in the active pane: its selection, as in any view; in the Viewer view's Compare and
-    /// Survey, where the selection is the group being looked at, the picture the keys are on alone (Compare's
-    /// candidate, Survey's active picture), so ⌘⌫ throws away one picture, not the group (the owner, 2026-12-04).
-    var selectedPaths: [String] {
-        guard let target = viewerInView?.layoutPicture else { return content.selection.paths }
-        return content.listedEntry(at: target) != nil ? [target] : []
-    }
+    /// What the commands act on in the active pane: its selection, as in any view, the Viewer view's too however many
+    /// items it shows, Compare's two included (the owner, 2026-12-05).
+    var selectedPaths: [String] { content.selection.paths }
 
     /// The entries `selectedPaths` names.
-    var actedOnEntries: [DirectoryEntry] {
-        if let target = viewerInView?.layoutPicture {
-            return content.listedEntry(at: target).map { [$0] } ?? []
-        }
-        return content.selectedEntries
-    }
+    var actedOnEntries: [DirectoryEntry] { content.selectedEntries }
 
     var focusedPane: ExplorerPane? {
         // Starting a rename leaves no pane focused: the window's own shortcuts wait. So does any other text

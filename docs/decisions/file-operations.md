@@ -343,9 +343,9 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
       The tag is the slot's, chosen once by the row's picker, so the two keys never disagree.
       Replaced: rows of their own under Viewer, "Tag Key 1 (Green) in Viewer", dimmed while the slot had no tag (2026-11-30 to 2026-12-03).
     - Its keys are the Viewer group's: a letter or a digit on its own, with ⇧ or not, which is the viewer's only while it has the keyboard, so the list still filters by it, or a key with ⌘, ⌥ or ⌃.
-      A letter the viewer uses already (Z, J, H, E, I, C, N, S, ⇧S, L, F, R, ⇧R) is another command's, named, and moved only on Reassign; what the Tags rows refuse beyond a letter (Space, the arrows ↑ and ↓, Return, macOS's and the fixed keys) the viewer's rows refuse too.
+      A letter the viewer uses already (Z, J, H, E, I, C, S, ⇧S, L, F, R, ⇧R) is another command's, named, and moved only on Reassign; what the Tags rows refuse beyond a letter (Space, the arrows ↑ and ↓, Return, macOS's and the fixed keys) the viewer's rows refuse too.
       Text being edited in the viewer and the find bar type the letter.
-    - It acts as the slot's own key does, on what the Viewer view's commands act on (the selection; in Compare the candidate, in Survey the active picture; 2026-12-04, the file shown before): adding its tag, one Undo, Show Next File After a Tag Key, and the filters' rule for what they come to hide.
+    - It acts as the slot's own key does, on what the Viewer view's commands act on (the selection, however many items show, 2026-12-05; in Compare the candidate and in Survey the active picture, 2026-12-04; the file shown before): adding its tag, one Undo, Show Next File After a Tag Key, and the filters' rule for what they come to hide.
       Outside the viewer it does nothing: a letter types the filter, and a key with ⌥ is kept by the window, as every command's key is.
     - No key to begin with, as the tag keys have none.
     - The command palette doesn't list them: its Add Tag entries and Remove All Tags act in the Viewer already, and only the key differs.
@@ -355,7 +355,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     Each press is one Undo, named as the colors' are, and waits its turn behind a running operation, which is said;
     a press while this window's last tag key is still being written waits behind it rather than being refused.
     A key held down tags once a press.
-    It acts on the selection in every view, the Viewer too, where in Compare it acts on the candidate, which the next picture replaces where the next item is to be selected, and in Survey on the active picture (2026-12-04; before, on the file a viewer showed, never the selection under it); text being edited in the viewer keeps ⌥ and a letter, which type there.
+    It acts on the selection in every view, the Viewer too, however many items show, Compare's two too (the owner, 2026-12-05; before, in Compare on the candidate, which the next picture replaced, and in Survey on the active picture, 2026-12-04; before that, on the file a viewer showed, never the selection under it); text being edited in the viewer keeps ⌥ and a letter, which type there.
     With nothing to act on, or no tag, it beeps.
   - **"Show Next File After a Tag Key"** is the viewer's, in its ⋯ menu, off at first (the owner, 2026-11-29: it belongs to the viewer, not Settings, and a list keeps its selection): on, the Viewer view selects and shows the next file at once, as the list shows them after the filter bar's choices, after a key that tagged one file.
     An item the key makes the filter bar hide is left, and the next one selected (the one before it at the end of the list), whatever the setting: the item would otherwise stay selected unseen.

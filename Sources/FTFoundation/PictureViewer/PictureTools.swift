@@ -65,6 +65,25 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
 
     public init() {}
 
+    private enum CodingKeys: String, CodingKey {
+        case histogram, exposureWarnings, focusPeaking, info, filmstrip, navigator, sync
+    }
+
+    /// Read back with each tool as saved, and one saved before it existed (Sync Pictures, 2026-12-05) as it is at first:
+    /// settings saved by an earlier version load whole.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = PictureToolsShown()
+        histogram = try container.decodeIfPresent(Bool.self, forKey: .histogram) ?? defaults.histogram
+        exposureWarnings =
+            try container.decodeIfPresent(Bool.self, forKey: .exposureWarnings) ?? defaults.exposureWarnings
+        focusPeaking = try container.decodeIfPresent(Bool.self, forKey: .focusPeaking) ?? defaults.focusPeaking
+        info = try container.decodeIfPresent(Bool.self, forKey: .info) ?? defaults.info
+        filmstrip = try container.decodeIfPresent(Bool.self, forKey: .filmstrip) ?? defaults.filmstrip
+        navigator = try container.decodeIfPresent(Bool.self, forKey: .navigator) ?? defaults.navigator
+        sync = try container.decodeIfPresent(Bool.self, forKey: .sync) ?? defaults.sync
+    }
+
     /// Each tool a pane shows or not, with its name, in the order of the bar, Navigator last: as Tab View Options and
     /// Folder View Options list them.
     public static var rows: [(title: String, tool: WritableKeyPath<PictureToolsShown, Bool>)] {

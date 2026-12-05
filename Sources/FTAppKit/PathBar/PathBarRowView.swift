@@ -14,19 +14,17 @@ final class PathBarRowView: NSView {
     /// Opaque: the path bar lies over the bottom of the content and the Info panel.
     private let backdrop = ContentBackdrop()
     let status = TextBoxField(labelWithString: "")
-    /// While the Viewer view shows a file: the file's line, language and format in place of the folder's path,
-    /// its count and its size, the bar's room going to what is said of the file, but for the Viewer's options and the
-    /// folder view's symbol at the right end, as in every view (the owner, 2026-12-05: a change made in the Viewer is
-    /// the folder view's; the options as a preview view has them). Empty while the Viewer's next file is read past a
-    /// moment: the folder's line doesn't show between two files.
+    /// While the Viewer view shows an item: what it is (a picture's pixels and zoom, a PDF's page, a text's line,
+    /// language and format) in place of the folder's path, on the left, giving way first where the pane is narrow;
+    /// the selection's count and size stay on the right as in every view, with the Viewer's options and the folder
+    /// view's symbol (the owner, 2026-12-05). Empty while the Viewer's next file is read past a moment: the folder's
+    /// path doesn't show between two files.
     var fileStatus: String? {
         didSet {
             guard fileStatus != oldValue else { return }
             if fileStatus != nil, isEditing { endEditing(restoreFocus: false) }
             let showsFile = fileStatus != nil
             pathBar.isHidden = showsFile || isEditing
-            status.isHidden = showsFile || isEditing
-            if showsFile { for view in afterStatus { view.isHidden = true } }
             sizeSlider.isHidden = showsFile || !showsSizeSlider || isEditing
             previewOptions.isHidden = previewLook == nil || isEditing
             sizeLabel.isHidden = showsFile || sizeLabel.isHidden
@@ -564,40 +562,10 @@ final class PathBarRowView: NSView {
     override func layout() {
         super.layout()
         let left = Self.paddingInline
-        if fileStatus != nil {
-            // Whatever showed them again meanwhile, the folder's path and its controls stay hidden under a file; the
-            // folder view's symbol keeps the right end, the Viewer's options before it.
-            for view in [
-                pathBar, status, sizeSlider, sizeLabel, editor,
-            ] + afterStatus
-                as [NSView]
-            {
-                view.isHidden = true
-            }
-            var right = bounds.width - left
-            folderViewButton.isHidden = folderViewMark == nil
-            if folderViewMark != nil {
-                right -= Self.folderViewWidth
-                folderViewButton.frame = NSRect(
-                    x: right, y: 1 + ((bounds.height - 1 - Self.folderViewWidth) / 2), width: Self.folderViewWidth,
-                    height: Self.folderViewWidth)
-                right -= InfoMetrics.pathRowGap
-            }
-            previewOptions.isHidden = previewLook == nil
-            if previewLook != nil {
-                let width = Double(previewOptions.fittingWidth)
-                right -= width
-                previewOptions.frame = NSRect(x: right, y: 1, width: width, height: max(0, bounds.height - 1))
-                right -= InfoMetrics.pathRowGap
-            }
-            fileStatusLabel.isHidden = false
-            let height = lineBox(fileStatusLabel.font)
-            fileStatusLabel.frame = NSRect(
-                x: left, y: 1 + ((bounds.height - 1 - height) / 2), width: max(0, right - left), height: height)
-            fileStatusLabel.textColor = ChromeColors.color(infoTheme.palette.textSecondary)
-            backdrop.frame = NSRect(x: 0, y: 1, width: bounds.width, height: max(0, bounds.height - 1))
-            needsDisplay = true
-            return
+        let showsFile = fileStatus != nil
+        if showsFile {
+            // Whatever showed them again meanwhile, the folder's path and the slider stay hidden under an item.
+            for view in [pathBar, sizeSlider, sizeLabel, editor] as [NSView] { view.isHidden = true }
         }
         let contentTop = 1.0
         let contentHeight = bounds.height - contentTop
@@ -616,7 +584,8 @@ final class PathBarRowView: NSView {
         // toolbar's view menu and the View menu too. The path keeps at least `pathKeeps`, or its share of the room.
         let gap = InfoMetrics.pathRowGap
         let room = max(0, right - left)
-        let pathKeeps = min(room, max(Self.pathKeeps, room * Self.pathKeepsShare))
+        // What the Viewer says of the item on screen keeps nothing: it gives way before the selection's status.
+        let pathKeeps = showsFile ? 0 : min(room, max(Self.pathKeeps, room * Self.pathKeepsShare))
         // The size's place and its control go with the status text's details.
         let shown = shownSize
         let sizeControl = shown?.control
@@ -631,7 +600,7 @@ final class PathBarRowView: NSView {
         }
         var giveWay = GiveWay(
             options: previewLook != nil && !isEditing ? Double(previewOptions.fittingWidth) : nil,
-            slider: showsSizeSlider && !isEditing ? Self.sizeSliderWidth : nil, gap: gap)
+            slider: showsSizeSlider && !isEditing && !showsFile ? Self.sizeSliderWidth : nil, gap: gap)
         var shownStatus = statusForms.full
         var showsAvailable = !available.isEmpty
         let order: [WritableKeyPath<GiveWay, Double?>] = [\.options, \.slider]
@@ -654,7 +623,7 @@ final class PathBarRowView: NSView {
         if status.stringValue != shownStatus { status.stringValue = shownStatus }
         sliderGaveWay = showsSizeSlider && !isEditing && giveWay.slider == nil
         if sliderGaveWay { hideSizeValue(animated: false) }
-        sizeSlider.isHidden = isEditing || !showsSizeSlider || sliderGaveWay
+        sizeSlider.isHidden = isEditing || !showsSizeSlider || sliderGaveWay || showsFile
         if let width = giveWay.slider {
             let height = sizeSlider.intrinsicContentSize.height
             right -= width
@@ -702,7 +671,15 @@ final class PathBarRowView: NSView {
             let split = PathBarModel.rowLayout(
                 contentWidth: width, statusWidth: text.map { $0 + controlWidth + availableWidth },
                 pathKeeps: pathKeeps)
-            pathBar.frame = NSRect(x: left, y: contentTop, width: split.path, height: contentHeight)
+            if showsFile {
+                let height = lineBox(fileStatusLabel.font)
+                fileStatusLabel.isHidden = split.path < 1
+                fileStatusLabel.frame = NSRect(
+                    x: left, y: contentTop + ((contentHeight - height) / 2), width: split.path, height: height)
+                fileStatusLabel.textColor = ChromeColors.color(infoTheme.palette.textSecondary)
+            } else {
+                pathBar.frame = NSRect(x: left, y: contentTop, width: split.path, height: contentHeight)
+            }
             status.isHidden = text == nil
             status.frame = NSRect(
                 x: left + split.path + statusSpacing, y: contentTop + ((contentHeight - size.height) / 2),

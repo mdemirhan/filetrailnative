@@ -261,7 +261,7 @@ final class PictureLoader {
     private var makingRoom = false
     /// Those waiting for each file's pictures, told of each one made.
     private var listeners: [DiskPath: [Int: (PictureVersions) -> Void]] = [:]
-    /// Those among them that take the file's whole: a slot showing it that makes wholes (not Survey's, not one hidden
+    /// Those among them that take the file's whole: a slot showing it that makes wholes (not one of several shown, not one hidden
     /// behind them, not one whose whole was let go when memory was very short). A whole is made, kept and on screen
     /// only for a file one of them shows.
     private var wholeTakers: [DiskPath: Set<Int>] = [:]
@@ -545,7 +545,7 @@ final class PictureLoader {
         takesWholes(false, path, token: token)
     }
 
-    /// Whether the slot listening with `token` takes the whole of `path`: one hidden behind Survey's pictures, or whose
+    /// Whether the slot listening with `token` takes the whole of `path`: one hidden behind several shown, or whose
     /// whole was let go when memory was very short, doesn't. With none left that does, what is kept or waits to be
     /// made of its whole goes: no one would take it.
     func takesWholes(_ takes: Bool, _ path: String, token: Int?) {

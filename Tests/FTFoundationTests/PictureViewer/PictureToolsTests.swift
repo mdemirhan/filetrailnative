@@ -123,4 +123,18 @@ import Testing
             ShortcutSettingsText.refusal(.needsModifier, "Up", for: .viewerFilmstrip)
                 == "The viewer moves within a file with ↑. Add ⌘, ⌃ or ⌥ to use it as a shortcut.")
     }
+
+    // Tools saved before Sync Pictures existed load whole, Sync Pictures on as at first; one saved off stays off.
+    @Test func toolsSavedBeforeSyncLoadWithItOn() throws {
+        let old = Data(
+            #"{"histogram": true, "exposureWarnings": false, "focusPeaking": false, "info": false, "filmstrip": true, "navigator": true}"#
+                .utf8)
+        let read = try JSONDecoder().decode(PictureToolsShown.self, from: old)
+        #expect(read.histogram && read.sync && read.navigator)
+        var off = PictureToolsShown()
+        off.sync = false
+        let again = try JSONDecoder().decode(PictureToolsShown.self, from: JSONEncoder().encode(off))
+        #expect(again == off)
+        #expect(PictureToolsShown.sanitize(JSONNode.object(["sync": .bool(false)])).sync == false)
+    }
 }

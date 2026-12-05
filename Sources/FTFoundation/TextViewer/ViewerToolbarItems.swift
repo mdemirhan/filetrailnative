@@ -19,8 +19,8 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
     case histogram, exposureWarnings, focusPeaking, info, navigator, rawPreview
     // Text's.
     case find, wrapLines, lineNumbers, textSize, openInEditor
-    // Compare's and Survey's, then what every file in the Viewer has.
-    case compare, makeSelect, swapCompare, sync, extendSurvey, filmstrip, nextAfterTagKey
+    // Compare's, Sync Pictures and the selection's, then what every file in the Viewer has.
+    case compare, makeSelect, swapCompare, sync, extendSelection, filmstrip, nextAfterTagKey
     // The zoom and the turn.
     case faces, zoom, rotate
 
@@ -42,7 +42,7 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
         case .makeSelect: "Make Select"
         case .swapCompare: "Swap Select and Candidate"
         case .sync: "Sync Pictures"
-        case .extendSurvey: "Extend Selection"
+        case .extendSelection: "Extend Selection"
         case .filmstrip: "Filmstrip"
         case .nextAfterTagKey: "Show Next File After a Tag Key"
         case .faces: "Zoom to Faces"
@@ -55,7 +55,7 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
     public var kinds: Set<ViewerFileKind> {
         switch self {
         case .histogram, .exposureWarnings, .focusPeaking, .info, .navigator, .rawPreview, .compare, .makeSelect,
-            .swapCompare, .sync, .extendSurvey, .faces, .rotate:
+            .swapCompare, .sync, .extendSelection, .faces, .rotate:
             [.picture]
         case .wrapLines, .lineNumbers, .textSize: [.text]
         // And a document Quick Look shows with text to find in it.
@@ -86,7 +86,7 @@ public struct ViewerToolbarSection: Sendable, Equatable {
             title: "Picture Tools",
             items: [.histogram, .exposureWarnings, .focusPeaking, .info, .navigator, .rawPreview]),
         ViewerToolbarSection(
-            title: "Compare and Survey", items: [.compare, .makeSelect, .swapCompare, .sync, .extendSurvey]),
+            title: "Compare, Sync and Selection", items: [.compare, .makeSelect, .swapCompare, .sync, .extendSelection]),
         ViewerToolbarSection(title: "Text", items: [.find, .wrapLines, .lineNumbers, .textSize, .openInEditor]),
         ViewerToolbarSection(title: "Zoom and Turn", items: [.faces, .zoom, .rotate]),
         ViewerToolbarSection(title: "Every File", items: [.filmstrip, .nextAfterTagKey]),

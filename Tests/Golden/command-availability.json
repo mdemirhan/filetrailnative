@@ -79,9 +79,7 @@
           "showFolderColumn",
           "showOriginal",
           "sortByFolder",
-          "survey",
           "trashSelection",
-          "viewFile",
           "zoomToFit"
         ],
         "newTab": null,
@@ -270,7 +268,6 @@
           "sortByName",
           "sortBySize",
           "sortByTags",
-          "survey",
           "swapPanes",
           "switchToOtherPane",
           "toggleFavorite",
@@ -402,7 +399,6 @@
           "showFolderInOtherPane",
           "showLastSearchResults",
           "showOriginal",
-          "survey",
           "toggleFavorite",
           "toggleFilterBar",
           "toggleFoldersFirst",
@@ -592,7 +588,6 @@
           "sortByName",
           "sortBySize",
           "sortByTags",
-          "survey",
           "swapPanes",
           "switchToOtherPane",
           "toggleFavorite",
@@ -712,7 +707,6 @@
           "showFolderColumn",
           "showOriginal",
           "sortByFolder",
-          "survey",
           "toggleFavorite",
           "trashSelection",
           "viewFile",
@@ -800,9 +794,7 @@
           "showLastSearchResults",
           "showOriginal",
           "sortByFolder",
-          "survey",
           "toggleFavorite",
-          "viewFile",
           "zoomToFit"
         ],
         "newTab": null,
@@ -1041,7 +1033,7 @@
             "openSelectionInNewWindow",
             "openSelectionInOtherPane"
           ],
-          "$insert": [["moveToOtherPane", "newFolder"]]
+          "$insert": [["moveToOtherPane", "newFolder"], ["trashSelection", "viewFile"]]
         },
         "newTab": "/Users/me/Documents"
       }
@@ -1208,7 +1200,8 @@
             "viewAsList",
             "viewAsPreviewGrid",
             "viewAsPreviewRows",
-            "viewAsViewer"
+            "viewAsViewer",
+            "viewFile"
           ]
         },
         "newTab": "/Users/me/.Trash/old",

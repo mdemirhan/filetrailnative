@@ -7,7 +7,7 @@ extension TextViewerController {
     /// The rating of the picture the bar names, read with its header: the candidate's in Compare, whose captions each
     /// say their own; nil before its header is read, and for a file that isn't a picture.
     var namedRating: XMPRating? {
-        if pictures.isSurveying { return pictures.surveyActiveSlot?.header?.rating }
+        if pictures.showsSeveral { return pictures.leadSlot?.header?.rating }
         let slot = comparePath != nil ? pictures.candidate : pictures.main
         guard let named = comparePath ?? path, slot.path.map({ samePath($0, named) }) == true else { return nil }
         return slot.header?.rating
@@ -30,17 +30,10 @@ extension TextViewerController {
     func pictureCommandApplies(_ command: ShortcutCommandID) -> Bool {
         if command == .viewerFilmstrip { return filmstripApplies }
         // The selection, which runs to the next or previous file whatever shows.
-        if Self.surveyChangeCommands.contains(command) { return canExtendSelection() }
-        // Survey of the selected pictures, which shows whatever the file shown is, or Survey itself to end.
-        if command == .viewerSurvey { return (pictures.survey != nil || canSurvey()) }
-        // Two pictures selected compare whatever shows, as from a list: the first the select, the second the candidate.
-        if command == .viewerCompare, !pictures.isComparing, !pictures.isSurveying, canSurvey() {
-            return true
-        }
-        // A Survey of two compares them, as C does there.
-        if command == .viewerCompare, pictures.isSurveying {
-            return pictures.survey?.paths.count == 2
-        }
+        if Self.extendSelectionCommands.contains(command) { return canExtendSelection() }
+        // Two pictures selected compare whatever shows, as from a list: the lead the select where it is one, else the
+        // first, and the picture after it the candidate.
+        if command == .viewerCompare, !pictures.isComparing, selectsTwoPictures() { return true }
         guard !pictures.stage.isHidden else { return false }
         return pictures.applies(command, canCompare: command == .viewerCompare && canCompare())
     }
@@ -64,9 +57,7 @@ extension TextViewerController {
             settings = next
             onSettingsChange(next)
         case .viewerCompare:
-            if pictures.isSurveying {
-                _ = onSurveyCompare()
-            } else if pictures.isComparing {
+            if pictures.isComparing {
                 endCompare()
             } else {
                 onCompare(true)
@@ -75,20 +66,8 @@ extension TextViewerController {
             onCompareMove(.makeSelect)
         case .viewerSwapCompare:
             onCompareMove(.swap)
-        case .viewerExtendSurveyRight, .viewerExtendSurveyLeft:
-            return onExtendSelection(command == .viewerExtendSurveyRight)
-        case .viewerSurvey:
-            // N goes into Survey and out of it again, as ⇧⌘Y and Esc do; waiting behind its active picture shown
-            // alone (Return), Survey shows again.
-            if pictures.isSurveying {
-                endSurvey()
-            } else if pictures.survey != nil {
-                // As Return brings it back: its active picture leads the selection again.
-                showSurvey()
-                onSurveyActivated()
-            } else {
-                onSurvey()
-            }
+        case .viewerExtendSelectionRight, .viewerExtendSelectionLeft:
+            return onExtendSelection(command == .viewerExtendSelectionRight)
         default:
             pictures.run(command)
         }
@@ -103,21 +82,10 @@ extension TextViewerController {
     /// The candidate Compare shows on the right; nil without Compare.
     var comparePath: String? { pictures.isComparing ? pictures.candidate.path : nil }
 
-    /// The file a key that acts on the file shown acts on: Compare's candidate, or the file shown.
-    var targetPath: String? { surveyActivePath ?? comparePath ?? path }
+    /// The file the bar names: Compare's candidate, or the file shown, the lead among several shown.
+    var targetPath: String? { comparePath ?? path }
 
-    /// The picture a command acts on in place of the selection, the group looked at, while a layout of pictures shows:
-    /// Compare's candidate, also while Compare waits for its select to be read; Survey's active picture, also shown
-    /// alone after Return, and while it is read. Nil in the one-file layout.
-    var layoutPicture: String? {
-        if isComparing { return comparePath }
-        if let candidate = compareWhenShown { return candidate }
-        guard pictures.survey != nil else { return nil }
-        return surveyActivePath ?? path
-    }
-
-    /// Compare begins with `candidate` on the right; the picture shown stays on the left, drawn or begun (from Survey,
-    /// whose active picture is begun as the one shown as Compare begins).
+    /// Compare begins with `candidate` on the right; the picture shown stays on the left, drawn or begun.
     func beginCompare(candidate: String) {
         guard showsPicture || (shownBodyIsPicture && pictures.main.path != nil) else { return }
         pictures.beginCompare(candidate: candidate)
@@ -142,7 +110,7 @@ extension TextViewerController {
         stepCompare(to: candidate)
     }
 
-    /// Esc or C: Compare ends, and the window shows the candidate, the selection's lead, alone.
+    /// Esc or C: Compare ends, and the window shows the selection as it is, the two together.
     func endCompare() {
         guard pictures.isComparing else { return }
         pictures.endCompare()
@@ -190,7 +158,7 @@ extension TextViewerController {
         updateFilmstripShown()
     }
 
-    /// The filmstrip shows where it applies and is turned on, Survey too, whose pictures it rings (the owner,
+    /// The filmstrip shows where it applies and is turned on, with several shown too, whose items it rings (the owner,
     /// 2026-12-04: one Filmstrip setting for the pane, as for every kind of file), but while the bars are hidden in
     /// full screen; on the background behind pictures while a picture shows.
     func updateFilmstripShown() {
@@ -206,8 +174,8 @@ extension TextViewerController {
 
     /// The tools' symbols in the bar while a picture shows, and the RAW's badge.
     var pictureBar: ViewerHeaderView.PictureBar? {
-        // The picture tools are off in Survey.
-        guard showsPicture, !pictures.isSurveying else { return nil }
+        // The picture tools are off with several shown, each picture small.
+        guard showsPicture, !pictures.showsSeveral else { return nil }
         var on = Set<PictureTool>()
         var enabled = Set<PictureTool>()
         for tool in PictureTool.allCases {
@@ -226,10 +194,8 @@ extension TextViewerController {
             let on =
                 command == .viewerNavigator
                 ? settings.pictureTools.navigator
-                : command == .viewerSurvey
-                    ? pictures.isSurveying
-                    : tool.map(pictures.isOn)
-                        ?? (command == .viewerRawPreview && pictures.badge == .embedded && showsPicture)
+                : tool.map(pictures.isOn)
+                    ?? (command == .viewerRawPreview && pictures.badge == .embedded && showsPicture)
             tools[command] = ViewerHeaderView.Tool(enabled: pictureCommandApplies(command), on: on)
         }
         return tools

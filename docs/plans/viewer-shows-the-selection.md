@@ -124,3 +124,13 @@ Each step ends with its own tests and a scoped `scripts/ci.sh`, and the last wit
   - **Follow shows the empty state when the pane it follows has nothing selected**, rather than the last item it showed.
   - **→ and ← with nothing selected select the first and the last file**, as a list's arrows do.
 
+- **The status bar is every view's** (the owner, 2026-12-05): its right side is the selection's summary as in every view, "X of Y selected · 2 MB" with Calculate for folders, the same control reused; its left side, in place of the path bar, says only what the item on screen is: a picture's pixels and zoom, a PDF's or a document's page and zoom, a text's line, length, language, encoding and line ending, with several shown the lead's. No size or count there: the right side has them. With nothing said of what shows (a folder's card, nothing selected) the path bar is back, as in every view. Narrow, the left side gives way first.
+
+## Memory, RAWs and reading ahead (the owner, 2026-12-05)
+
+- **What is on screen is outside the cache's budget where it is made for the screen**, as for one picture: the part of a zoomed picture made at its own pixels, in Compare and with several shown alike. Pictures shown together never make a whole, More too: zoomed to 100%, each makes only the part its place shows, so twelve 50 MP pictures cost about twelve places' worth, not twelve wholes.
+- **Each picture shown with others is decoded at its place's size**, with some room to grow, not at the screen's (Survey's were made at the screen's so Return could show one alone at once, and Return is gone): made again larger if its place grows (fewer items, a window made larger), and at the screen's size once it shows alone. Twelve then cost about one screen's worth. These pictures are counted in the budget, as the file shown's are, and never let go while shown.
+- **RAWs show their embedded JPEG among several**, the RAW rendered for a picture once it is zoomed in, only the part shown made at its own pixels.
+- **Nothing is read ahead while several show**, More too: no next page, no files around them. Shown alone again, the usual reading ahead and, with More, the whole made in the background come back.
+- **Items that leave the group stay in the cache** as any file stepped away from, the least recently used going first within the budget.
+- **A new order keeps the selection in the Viewer view** (decided while building it, 2026-12-05): another order starts a list at the top with nothing selected, but the Viewer shows the selection, and nothing selected would leave "No Selection" on screen after a sort; what is on screen stays, in its new place in the strip.

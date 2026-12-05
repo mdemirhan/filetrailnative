@@ -142,12 +142,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// Compare asked for (C): the window finds the select and the candidate among the selection, and begins it
     /// (`beginCompare`). Compare ended (C, Esc): the window shows the selection's lead, the candidate, alone.
     var onCompare: (_ begins: Bool) -> Void = { _ in }
-    /// C in Survey with two pictures: Compare of the two, the active one the select; false where it can't.
-    var onSurveyCompare: () -> Bool = { false }
-    /// Survey's active picture changed (its arrows, a click on a picture): the window has it lead the selection.
-    var onSurveyActivated: () -> Void = {}
-    /// ⌫ or a picture's ✕ in Survey: the window takes the picture out of the selection, and so out of Survey.
-    var onSurveyTakeOut: (String) -> Void = { _ in }
+    /// Several items shown together, its page and lead, while they show (`showSeveral`).
+    var several: SeveralState?
+    /// Nothing selected shows, or a folder with no file (`showNothingSelected`), and which of the two.
+    var showsNothing = false
+    var nothingSaysNoSelection = false
+    /// The lead among several shown moved to this item (the arrows, a click on its place, "and N more…"): the window
+    /// has it lead the selection.
+    var onSeveralLead: (String) -> Void = { _ in }
+    /// ⌫ or a place's ✕ with several shown: the window takes the item out of the selection.
+    var onSeveralTakeOut: (String) -> Void = { _ in }
     /// ⇧→ (`forward`) and ⇧←: the window's selection runs to the next or previous file; false at an end.
     var onExtendSelection: (_ forward: Bool) -> Bool = { _ in false }
     /// Whether the selection can run to another file (⇧→ and ⇧←): the Viewer view shows a file with another beside it.
@@ -159,10 +163,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// An item of the filmstrip dragged, by its place, from the event: the window drags it, or the selection it was in
     /// before the press.
     var onFilmstripDrag: (Int, NSEvent, Bool) -> Bool = { _, _, _ in false }
-    /// N: Survey of the pictures selected begins (`MainWindowController.survey`).
-    var onSurvey: () -> Void = {}
-    /// Whether two pictures or more are selected, for Survey to show.
-    var canSurvey: () -> Bool = { false }
     /// The candidate Compare begins with once the select, the file shown, is read as a picture: Compare may begin
     /// before the file it opened on was read.
     var compareWhenShown: String?
@@ -170,17 +170,15 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onCompareBegun: () -> Void = {}
     /// Whether there is another picture to compare the one shown with.
     var canCompare: () -> Bool = { false }
+    /// Whether two pictures or more are selected, which Compare begins with from whatever shows.
+    var selectsTwoPictures: () -> Bool = { false }
     /// Make Select or Swap asked for in Compare: the window finds the pictures, and shows them
     /// (`showComparing(select:candidate:)`).
     var onCompareMove: (CompareMove) -> Void = { _ in }
-    /// Esc ended Survey: the window shows the selection's lead alone, the selection kept.
-    var onSurveyEnd: () -> Void = {}
-    /// Survey's pictures are going for its active picture shown alone (Return): the file hidden under Survey gives way
-    /// to it, and isn't taken meanwhile for Quick Look's if it can't be drawn, which would end the Survey waiting.
-    var surveyGivesWay = false
-    /// The captions Survey takes: those of the pane's Previews view.
-    var surveyCaptions: () -> (captions: PreviewCaption, place: PreviewCaptionPlace) = { (.name, .under) }
-    /// A file's size as the pane's list has it, for Survey's Details captions where a picture has no exposure.
+    /// The captions of several items shown together: those of the pane's Previews view.
+    var placeCaptions: () -> (captions: PreviewCaption, place: PreviewCaptionPlace) = { (.name, .under) }
+    /// A file's size as the pane's list has it, for the Details captions of several shown where an item has no
+    /// exposure.
     var listedSize: (String) -> Int64? = { _ in nil }
     /// A file clicked in the filmstrip, by its place in it, and how.
     var onFilmstripChoice: (Int, FilmstripClick) -> Void = { _, _ in }
@@ -400,10 +398,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         quickLook.onPageChange = { [weak self] in self?.refreshFooter() }
         pictures.stage.isHidden = true
         imageView.onChange = { [weak self] in self?.zoomChanged() }
-        // Compare's candidate and Survey's active picture, whose zoom the bars say in Compare and Survey.
+        // Compare's candidate and the lead among several shown, whose zoom the bars say then.
         pictures.onZoomChange = { [weak self] in self?.toldPictureZoomed() }
         pictures.onChange = { [weak self] in self?.picturesChanged() }
-        pictures.onSurveyClick = { [weak self] index in self?.activateSurvey(index) }
+        pictures.onPlaceClick = { [weak self] path in self?.onSeveralLead(path) }
+        pictures.onMoreClick = { [weak self] in
+            guard let self, let several = self.several else { return }
+            self.onSeveralLead(several.nextPage)
+        }
         pictures.room = { [weak self] in self?.pictureRoom ?? (CGSize(width: 3840, height: 2160), false) }
         filmstrip.onChoose = { [weak self] index, click in self?.onFilmstripChoice(index, click) }
         filmstrip.onMenu = { [weak self] index in self?.onFilmstripMenu(index) }
@@ -439,9 +441,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         root.onMouseMoved = { [weak self] point in
             guard let self else { return }
             self.updateFullScreenBars(pointer: point)
-            self.pictures.surveyPointerMoved()
+            self.pictures.pointerMoved()
         }
-        root.onMouseExited = { [weak self] in self?.pictures.surveyPointerMoved() }
+        root.onMouseExited = { [weak self] in self?.pictures.pointerMoved() }
         for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(fullScreenChanged(_:)), name: name, object: nil)
@@ -529,8 +531,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if !previewScroll.isHidden { return previewView }
         if !pdfView.isHidden { return pdfView }
         if !pictures.stage.isHidden {
-            // In Survey, its active picture's: the picture shown alone is hidden behind it.
-            return (pictures.surveyActiveSlot?.imageView ?? imageView).keyboardView
+            // With several shown, the lead's where it is a picture, else the viewer's own: the picture shown alone
+            // before is hidden behind them.
+            if pictures.showsSeveral { return pictures.leadSlot?.imageView.keyboardView ?? view }
+            return imageView.keyboardView
         }
         if !mediaView.isHidden { return mediaView }
         if !quickLook.isHidden, let preview = quickLook.keyboardView { return preview }
@@ -588,8 +592,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         } else if !pdfView.isHidden {
             pdfView.scroll(pages: pages)
         } else if !pictures.stage.isHidden {
-            // Survey's pictures move by a drag only.
-            return !pictures.isSurveying && imageView.scroll(pages: pages)
+            // Pictures shown together move by a drag only.
+            return !pictures.showsSeveral && zoomedPicture.scroll(pages: pages)
         } else if !quickLook.isHidden {
             return quickLook.scroll(pages: pages)
         } else {
@@ -600,11 +604,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     // MARK: Zoom
 
+    /// The picture the zoom commands, the bar's zoom and the arrows' glide act on, as Z does
+    /// (`ViewerPictures.zoomTarget`): the select, Compare's candidate following with Sync Pictures on; with it off, the
+    /// lead, which is the candidate.
+    private var zoomedPicture: ViewerImageView { pictures.zoomTarget?.imageView ?? imageView }
+
     /// Which zoom commands would change what shows: a PDF's, a picture's, the text's size, or Quick Look's preview of a
-    /// document it draws as a web page or as text. Nil for anything else, for which they are dimmed, and in Survey,
+    /// document it draws as a web page or as text. Nil for anything else, for which they are dimmed, and with several shown,
     /// whose pictures zoom by Z.
     var zoomSteps: Set<ViewerZoom>? {
-        guard !pictures.isSurveying else { return nil }
+        guard !pictures.showsSeveral else { return nil }
         var steps = Set<ViewerZoom>()
         func add(_ zoom: ViewerZoom, _ allowed: Bool) { if allowed { steps.insert(zoom) } }
         switch shownBody {
@@ -613,11 +622,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             add(.zoomOut, pdfView.canZoomOutNow)
             add(.actualSize, !pdfView.isActualSize)
             add(.fit, !pdfView.fitsWidth)
-        case .image where imageView.image != nil:
-            add(.zoomIn, imageView.canZoomIn)
-            add(.zoomOut, imageView.canZoomOut)
-            add(.actualSize, !imageView.isActualSize)
-            add(.fit, !imageView.fits)
+        case .image where zoomedPicture.image != nil:
+            let picture = zoomedPicture
+            add(.zoomIn, picture.canZoomIn)
+            add(.zoomOut, picture.canZoomOut)
+            add(.actualSize, !picture.isActualSize)
+            add(.fit, !picture.fits)
         case .text, .preview:
             // The text's size, the viewer's for every file, which Settings keeps.
             add(.zoomIn, settings.fontSize < TextViewerSettings.fontSizes.upperBound)
@@ -649,11 +659,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             case .fit: pdfView.fitWidth()
             }
         case .image:
+            let picture = zoomedPicture
             switch zoom {
-            case .zoomIn: imageView.zoomInStep()
-            case .zoomOut: imageView.zoomOutStep()
-            case .actualSize: imageView.actualSize()
-            case .fit: imageView.fitToPane()
+            case .zoomIn: picture.zoomInStep()
+            case .zoomOut: picture.zoomOutStep()
+            case .actualSize: picture.actualSize()
+            case .fit: picture.fitToPane()
             }
         case .text, .preview:
             let size = settings.fontSize
@@ -689,7 +700,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// Zoom to 25%, 50% and 200% for the ⋯ menu, each dimmed where it wouldn't change what shows; nil for a file that
     /// doesn't zoom so (text, a movie).
     var zoomPresetsShown: [ShortcutCommandID: Bool]? {
-        switch shownBody {
+        // Several shown with no picture among them zoom nothing.
+        if pictures.showsSeveral, !pictures.picturesAmongSeveral { return nil }
+        return switch shownBody {
         case .pdf, .image, .quickLook:
             Dictionary(uniqueKeysWithValues: Self.zoomPresets.map { ($0.command, canZoom(to: $0.scale)) })
         default: nil
@@ -697,12 +710,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Whether Zoom to 25%, 50% or 200% would change what shows: a picture, a PDF or Quick Look's document not at
-    /// `scale`; in Survey, its active picture. Quick Look's document zooms from 50%.
+    /// `scale`; with several shown, the picture Z zooms. Quick Look's document zooms from 50%.
     func canZoom(to scale: CGFloat) -> Bool {
-        if pictures.isSurveying { return pictures.canZoomSurvey(to: scale) }
+        if pictures.showsSeveral { return pictures.canZoomSeveral(to: scale) }
         return switch shownBody {
         case .pdf where pdfView.document != nil: abs(pdfView.scaleFactor - scale) > 0.005
-        case .image where imageView.image != nil: abs(imageView.scale - scale) > 0.001
+        case .image where zoomedPicture.image != nil: abs(zoomedPicture.scale - scale) > 0.001
         case .quickLook:
             QuickLookHost.zooms.contains(scale) && (quickLook.zoom.map { abs($0 - scale) > 0.001 } ?? false)
         default: false
@@ -710,18 +723,18 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Zoom to 25%, 50% or 200%: what shows at `scale` of 100%; false where it doesn't zoom so, or is at it already.
-    /// In Survey the active picture, the others following it, linked.
+    /// With several shown, the picture Z zooms, the others following it with Sync Pictures on.
     @discardableResult
     func zoom(to scale: CGFloat) -> Bool {
         guard canZoom(to: scale) else { return false }
-        if pictures.isSurveying {
-            pictures.zoomSurvey(to: scale)
+        if pictures.showsSeveral {
+            pictures.zoomSeveral(to: scale)
             refreshChrome()
             return true
         }
         switch shownBody {
         case .pdf: pdfView.zoom(to: scale)
-        case .image: imageView.zoom(to: scale)
+        case .image: zoomedPicture.zoom(to: scale)
         default:
             documentFitsWidth = false
             _ = quickLook.setZoom(scale)
@@ -838,14 +851,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Esc. With the keyboard in the source's find bar it closes the bar only. In Edit it goes to Read, keeping the
-    /// keyboard. In Read it leaves the Viewer view for the view before it. Compare
-    /// ends before Survey: Compare begun from Survey's picture alone (Return, then C) goes back to that picture.
+    /// keyboard; in Compare it ends Compare. Otherwise, one item shown or several, it leaves the Viewer view for the
+    /// view before it, the selection kept: several shown are no level of their own (the owner, 2026-12-05).
     private func cancel() -> Bool {
         if closeTextFind() { return true }
         if pictures.isComparing {
             endCompare()
-        } else if pictures.isSurveying || pictures.survey != nil {
-            endSurvey()
         } else if isEditing {
             setEditing(false)
         } else {
@@ -859,11 +870,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// `editing`: Read or Edit; nil for the pane's. `heading`: the heading of a Markdown file its Preview opens at, by
     /// its name (`MarkdownLink.headingLine`).
     /// `keepsCompare`: Compare goes on with `path` as its select (Make Select, Swap), the candidate given after.
-    /// `keepsSurvey`: Survey goes on over `path` (a file under it gone, its active picture shown alone by Return);
-    /// any other file shown ends it, a step after Return forgetting the Survey waiting behind (the owner, 2026-12-04).
+    /// Several items shown together go first.
     func show(
-        _ path: String?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil, keepsCompare: Bool = false,
-        keepsSurvey: Bool = false
+        _ path: String?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil, keepsCompare: Bool = false
     ) {
         // A saved file's own Read or Edit, once, where this is that file.
         let once = editingWhenShown
@@ -871,31 +880,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let savedEditing = once.flatMap { saved in path.flatMap { samePath($0, saved.path) ? saved.editing : nil } }
         // Otherwise the pane's Read or Edit as it is once the file is read: a folder's view arriving meanwhile has its say.
         let chosen = editing ?? savedEditing
-        if !keepsSurvey, pictures.survey != nil { leaveSurveyPictures(forget: true) }
-        textView.stopGliding()
-        previewView.stopGliding()
-        loadNumber += 1
+        leaveSeveral()
+        forgetFileShown()
         pendingHeading = heading
         headingShown = nil
         let number = loadNumber
-        stopWatching?()
-        stopWatching = nil
-        conflictBar.isHidden = true
-        gone = nil
-        // The mouse held on the picture before lets go first, so the zoom kept for this file is the one from
-        // before the hold, not its 100%.
-        letGoOfHolds()
-        keepMiddleOfPicture()
-        compareWhenShown = nil
         self.path = path
-        // Nothing is known of the new file until it is read: the old one's kind isn't kept meanwhile.
-        file = nil
-        previewImages = MarkdownImages()
-        previewImagesAreStale = false
-        switchPlace = nil
-        isDirty = false
-        isEditing = false
-        textView.isEditable = false
         guard let path else {
             showMessage(.noFiles)
             refreshChrome()
@@ -932,11 +922,69 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
+    /// Nothing is selected in the Viewer view: it says so, or that the folder has no file where it has none (the owner,
+    /// 2026-12-05). Said once, not again at each change while nothing is selected. Edits not saved are the caller's to
+    /// ask about first.
+    func showNothingSelected(folderHasFiles: Bool) {
+        guard !showsNothing || nothingSaysNoSelection != folderHasFiles || path != nil else { return }
+        // Compare has nothing left to compare: it ends, not left on behind the message.
+        if isComparing { endCompareQuietly() }
+        leaveSeveral()
+        forgetFileShown()
+        path = nil
+        showMessage(folderHasFiles ? .noSelection : .noFiles)
+        showsNothing = true
+        nothingSaysNoSelection = folderHasFiles
+        refreshChrome()
+    }
+
+    /// What was known of the file shown is let go, before another is read, or several items show in its place: its
+    /// read and its watch, its edits (asked about before), Compare waiting for it, a hold on its picture.
+    func forgetFileShown() {
+        showsNothing = false
+        textView.stopGliding()
+        previewView.stopGliding()
+        loadNumber += 1
+        stopWatching?()
+        stopWatching = nil
+        conflictBar.isHidden = true
+        gone = nil
+        // The mouse held on the picture before lets go first, so the zoom kept for this file is the one from
+        // before the hold, not its 100%.
+        letGoOfHolds()
+        keepMiddleOfPicture()
+        compareWhenShown = nil
+        // Nothing is known of the new file until it is read: the old one's kind isn't kept meanwhile.
+        file = nil
+        previewImages = MarkdownImages()
+        previewImagesAreStale = false
+        switchPlace = nil
+        isDirty = false
+        isEditing = false
+        textView.isEditable = false
+    }
+
+    /// Several items take the place of the file shown: the file is let go, unread from now on, the picture stage shows,
+    /// and `lead` is what the bar names.
+    func beginSeveral(lead: String) {
+        forgetFileShown()
+        pictures.clear()
+        showBody(.image)
+        layoutViews()
+        path = lead
+    }
+
+    /// The lead among several shown is `lead` now: what the bar names, and the window's commands act from.
+    func leadSeveral(_ lead: String) {
+        path = lead
+    }
+
     /// The sidecars of the pictures at `paths` changed on disk: the picture shown among them is read again, its
-    /// stars and its turn with it, keeping its place; so is each of Survey's, and Compare's candidate.
+    /// stars and its turn with it, keeping its place; so is each of several shown, and Compare's candidate.
     func sidecarsChanged(_ paths: [String]) {
         let changed = Set(paths.map(DiskPath.init))
-        if let path, changed.contains(DiskPath(path)), shownBody == .image { reload() }
+        // Several shown read their pictures again themselves; the file behind them isn't read alone.
+        if let path, changed.contains(DiskPath(path)), shownBody == .image, !pictures.showsSeveral { reload() }
         pictures.sidecarsChanged(changed)
         filmstrip.picturesChanged(changed)
     }
@@ -964,19 +1012,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             // Read without its identity: it takes one at a look now, as a file shown does once its watch starts.
             if file.identity == nil { self.changedOnDisk() }
         }
-    }
-
-    /// Survey begun over another kind of file (a text or a PDF leading the selection): `path`, its active picture, is
-    /// the file under it, begun at once as a picture after a picture is, so Survey's pictures show on the stage without
-    /// waiting for the read. Edits not saved are the caller's to ask about first.
-    func showUnderSurvey(_ path: String) {
-        show(path, keepsSurvey: true)
-        guard shownBody != .image else { return }
-        showBody(.image)
-        layoutViews()
-        let (fit, scale) = pictureZoom
-        pictures.show(path, modified: nil, fit: fit, scale: scale, middle: keptMiddle)
-        labelPicture()
     }
 
     private func apply(_ file: ViewerFile, keepingPlace: Bool) {
@@ -1101,10 +1136,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// A picture shows, the viewer's own: what is around it takes the background behind pictures.
     var shownBodyIsPicture: Bool { shownBody == .image }
 
-    /// What shows, for which buttons the bar can show: text as its source or its Preview, a picture (Survey's too), a
+    /// What shows, for which buttons the bar can show: text as its source or its Preview, a picture (several shown too), a
     /// PDF, a movie or a sound, and the rest (Quick Look's documents, a card, a message in place of a file).
     var shownKind: ViewerFileKind {
-        switch shownBody {
+        // Several shown are pictures' where a picture is among them, drawn yet or not; otherwise of no kind of their own.
+        if pictures.showsSeveral, !pictures.picturesAmongSeveral { return .other }
+        return switch shownBody {
         case .text, .preview: .text
         case .image: .picture
         case .pdf: .pdf
@@ -1115,9 +1152,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     private func showBody(_ shown: Body) {
         let before = shownBody
-        // Anything but a picture in the viewer (the file under Survey gone, or another kind of file) ends Survey: its
-        // pictures are on the stage that is hidden now.
-        if shown != .image, pictures.survey != nil { leaveSurveyPictures(forget: true) }
         // Hiding the text, the Preview, a PDF or Quick Look's preview takes the keyboard from it: the viewer keeps it.
         let keyboard =
             view.window.map {
@@ -1165,16 +1199,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// A picture's version came, or its tools changed: a picture neither ImageIO nor AppKit reads is Quick Look's to
-    /// show, and the bar follows. The file hidden under Survey is left as it is while Survey shows, and while it gives
-    /// way to Survey's active picture shown alone: Survey's cell for it says it can't be shown, and it is Quick Look's
-    /// once it shows alone.
+    /// show, and the bar follows. With several shown, a picture's place says it can't be shown instead.
     private func picturesChanged() {
-        if shownBody == .image, !pictures.isSurveying, !surveyGivesWay, pictures.main.cannotDraw {
+        if shownBody == .image, !pictures.showsSeveral, pictures.main.cannotDraw {
             showBody(.quickLook)
         }
         updateFullScreenBars()
-        // Survey's captions and stars come with each picture's header.
-        if pictures.isSurveying { lookSurvey() }
+        // The captions and stars of several shown come with each picture's header.
+        if pictures.showsSeveral { lookSeveral() }
         refreshChrome()
     }
 
@@ -1523,8 +1555,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// any other key, and when the keyboard is elsewhere.
     func pagesKey(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown else { return false }
-        // Survey's keys first: its arrows move the active picture, not the file shown.
-        if pictures.survey != nil, hasKeyboard, !event.isARepeat || pictures.isSurveying, surveyKey(event) {
+        // The keys of several shown first: their arrows move the lead, not a file shown.
+        if pictures.showsSeveral, hasKeyboard, severalKey(event) {
             return true
         }
         let command = commandForKey(event)
@@ -1537,9 +1569,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             if !self.zoom(zoom) { NSSound.beep() }
             return true
         }
-        // ⇧→ and ⇧←: the selection grows or shrinks by one file at each press, held down too, as ← and → step, and
-        // Survey with it while it shows; at an end the key beeps. Over text being edited they go on to the text.
-        if let command, Self.surveyChangeCommands.contains(command) {
+        // ⇧→ and ⇧←: the selection grows or shrinks by one file at each press, held down too, as ← and → step, the
+        // items shown with it; at an end the key beeps. Over text being edited they go on to the text.
+        if let command, Self.extendSelectionCommands.contains(command) {
             guard hasKeyboard, !keyStaysWithText(event), pictureCommandApplies(command) else { return false }
             runPictureCommand(command)
             return true
@@ -1570,7 +1602,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             switch way {
             case .forward, .back: return sideways(plain, forward: way == .forward)
             case .up where shownBody == .image, .down where shownBody == .image:
-                return !pictures.isSurveying && imageView.arrowKeyDown(plain, horizontal: false)
+                return !pictures.showsSeveral && zoomedPicture.arrowKeyDown(plain, horizontal: false)
             default: break
             }
         }
@@ -1598,7 +1630,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             // web view's do.
             switch shownBody {
             case .pdf: return pdfView.arrowKeyDown(event)
-            case .image: return imageView.arrowKeyDown(event, horizontal: false)
+            case .image: return zoomedPicture.arrowKeyDown(event, horizontal: false)
             case .quickLook where showsSlides || showsPictures:
                 return quickLook.step(by: Self.pageStep(event) == .down ? 1 : -1)
             default: return false
@@ -1618,8 +1650,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private func sideways(_ event: NSEvent, forward: Bool) -> Bool {
         switch shownBody {
         case .pdf: return pdfView.arrowKeyDown(event)
-        // Survey's pictures move by a drag only.
-        case .image: return !pictures.isSurveying && imageView.arrowKeyDown(event)
+        // Pictures shown together move by a drag only.
+        case .image: return !pictures.showsSeveral && zoomedPicture.arrowKeyDown(event)
         case .media:
             mediaView.seek(by: (forward ? 1 : -1) * ViewerMediaView.seekStep)
             return true
@@ -1633,15 +1665,17 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerHistogram,
         .viewerExposureWarnings,
         .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
-        .viewerSyncPictures, .viewerSurvey, .viewerExtendSurveyRight, .viewerExtendSurveyLeft, .viewerFilmstrip,
+        .viewerSyncPictures, .viewerExtendSelectionRight, .viewerExtendSelectionLeft, .viewerFilmstrip,
         .viewerRotateRight,
         .viewerRotateLeft,
     ]
 
-    /// Extend Selection Right and Left (⇧→ and ⇧←), which run the selection to the next or previous file, and Survey's
-    /// pictures with it; picture commands too, for the Picture menu and the palette, but run at each press of a key
+    /// Extend Selection Right and Left (⇧→ and ⇧←), which run the selection to the next or previous file, the items
+    /// shown with it; picture commands too, for the Picture menu and the palette, but run at each press of a key
     /// held down, as a step is.
-    static let surveyChangeCommands: Set<ShortcutCommandID> = [.viewerExtendSurveyRight, .viewerExtendSurveyLeft]
+    static let extendSelectionCommands: Set<ShortcutCommandID> = [
+        .viewerExtendSelectionRight, .viewerExtendSelectionLeft,
+    ]
 
     /// What the viewer's bar does with a click, and Esc, which keys can be given in Settings → Shortcuts (none has one
     /// to begin with).
@@ -1744,9 +1778,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// Next File or Previous File, if `command` is one of them and the key is the viewer's now: a
     /// key text uses for itself (← and → move the caret) stays with text being edited, the file's in Edit or the find
-    /// bar's. Not while Survey shows, whose arrows move its active picture (`surveyKey`): the key goes on to it.
+    /// bar's. Not while several show, whose arrows move the lead (`severalKey`): the key goes on to it.
     private func fileStep(_ command: ShortcutCommandID?, _ event: NSEvent) -> (() -> Void)? {
-        guard !pictures.isSurveying else { return nil }
+        guard !pictures.showsSeveral else { return nil }
         let step: () -> Void
         switch command {
         case .nextViewerFile: step = onNext
@@ -1936,7 +1970,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// where it is, was moved or renamed, or went. The disk is asked off the main thread, as a step through a
     /// folder on a slow disk or a server would otherwise wait for it; only the last answer asked for is taken.
     private func changedOnDisk() {
-        guard let path = filePath else { return }
+        // Several shown have no file of their own to check: their pictures are each read as theirs change.
+        guard let path = filePath, !pictures.showsSeveral else { return }
         diskChecks += 1
         let number = diskChecks
         let identity = file?.identity
@@ -1946,7 +1981,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             let check = await BlockingWork.run {
                 DiskCheck(path, identity: identity, wasGone: wasGone, trash: trash)
             }
-            guard let self, number == self.diskChecks, self.filePath.map({ samePath($0, path) }) == true else {
+            guard let self, number == self.diskChecks, !self.pictures.showsSeveral,
+                self.filePath.map({ samePath($0, path) }) == true
+            else {
                 return
             }
             // Gone or back meanwhile, by a write of this app's (`follow`): asked again as it stands now.
@@ -2035,9 +2072,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             fileMoved(from: path, to: found)
             return
         }
-        // The file hidden under Survey went (Finder, Delete Immediately, Move To…): Survey shows the selection, which
-        // the list's next read takes it out of, and has nothing gone to tell of.
-        if pictures.isSurveying { return }
+        // Several shown read no file of their own: the list's next read takes one that went out of the selection.
+        if pictures.showsSeveral { return }
         let how: GoneFile = inTrash ? .trashed : .missing
         guard gone != how else { return }
         gone = how
@@ -2057,6 +2093,18 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// gone, on a disk that can't tell where it went, is shown again.
     func follow(_ moves: [PathMove]) {
         followPicturesBeside(moves)
+        if pictures.showsSeveral {
+            // Several shown read no file of their own: they follow theirs where they are now, kept as they show, and the
+            // selection, read again there, shows them on.
+            if let shown = path { path = ExplorerTabs.followMovedPath(shown, moves) }
+            if let state = several {
+                several = SeveralState(
+                    selected: state.selected.map { ExplorerTabs.followMovedPath($0, moves) }, lead: path)
+            }
+            lookSeveral()
+            refreshChrome()
+            return
+        }
         guard let old = filePath else { return }
         let new = ExplorerTabs.followMovedPath(old, moves)
         guard !samePath(new, old) else {
@@ -2071,8 +2119,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             return
         }
         guard file != nil else {
-            // Still being read where it was: read where it is, the same file, under Survey too.
-            if path.map({ samePath($0, old) }) == true { show(new, keepsSurvey: true) }
+            // Still being read where it was: read where it is, the same file.
+            if path.map({ samePath($0, old) }) == true { show(new) }
             return
         }
         let wasGone = gone != nil
@@ -2089,14 +2137,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
-    /// The pictures shown beside the file (Survey's, those waiting to come back to it, Compare's candidate) renamed or
-    /// moved by File Trail, or a folder they are in: each goes on where it is now, its zoom and place kept, its caption
-    /// saying its new name.
+    /// The pictures shown beside the file (several shown together, Compare's candidate) renamed or moved by File
+    /// Trail, or a folder they are in: each goes on where it is now, its zoom and place kept, its caption saying its
+    /// new name. The window shows the selection under the new names next.
     private func followPicturesBeside(_ moves: [PathMove]) {
-        guard pictures.survey != nil || pictures.isComparing else { return }
+        guard pictures.showsSeveral || pictures.isComparing else { return }
         pictures.follow { ExplorerTabs.followMovedPath($0, moves) }
         labelPicture()
-        lookSurvey()
+        lookSeveral()
         refreshChrome()
     }
 
@@ -2213,7 +2261,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     // MARK: Header and footer
 
-    /// Compare's candidate or Survey's active picture zoomed, or moved: the bars follow once the zoom they say changed,
+    /// Compare's candidate or the lead among several shown zoomed, or moved: the bars follow once the zoom they say changed,
     /// not at every step of a drag or a pinch.
     private func toldPictureZoomed() {
         if zoomPercent != zoomPercentShown { refreshChrome() }
@@ -2224,25 +2272,22 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let percent = zoomPercent
         zoomPercentShown = percent
         // In Compare, the candidate: the file the arrows step, whose place among the folder's files the bar says; each
-        // panel says which is the select.
-        let name =
-            surveyTitle ?? comparePath.map(NodePath.basename) ?? fileName ?? ""
-        // The tags of the file named: Survey's active picture, the candidate in Compare, whose panels each say their
-        // own.
+        // panel says which is the select. With several shown, the lead, as for one file.
+        let name = comparePath.map(NodePath.basename) ?? fileName ?? ""
+        // The tags of the item named: the lead among several shown, the candidate in Compare, whose panels each say
+        // their own.
         let tags = targetPath.map(tagsOf) ?? (colors: [], names: [])
-        let surveying = pictures.isSurveying
+        let several = pictures.showsSeveral
         shownCanFollow = canFollow()
         header.update(
             ViewerHeaderView.State(
                 name: name, follows: follows, isText: isText, canEdit: canEdit,
                 isEditing: isEditing, isDirty: isDirty, hasPreview: isText && language.hasPreview,
                 showsPreview: showsPreview, languageID: language.id,
-                position: surveying
-                    ? nil
-                    : position.map {
-                        ViewerHeaderView.Position(index: $0.index, count: $0.count, ofSelection: positionIsOfSelection)
-                    },
-                kind: shownKind, settings: settings, zoom: isText || surveying ? nil : zoomSteps,
+                position: position.map {
+                    ViewerHeaderView.Position(index: $0.index, count: $0.count, ofSelection: positionIsOfSelection)
+                },
+                kind: shownKind, settings: settings, zoom: isText || several ? nil : zoomSteps,
                 zoomPresets: zoomPresetsShown, canFind: canFind,
                 keys: ViewerHeaderView.Keys(
                     save: keyLabel(.saveViewerFile), next: keyLabel(.nextViewerFile),
@@ -2262,7 +2307,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// A file is to show and isn't read yet.
-    var isReadingFile: Bool { file == nil && path != nil }
+    var isReadingFile: Bool { file == nil && path != nil && !pictures.showsSeveral }
 
     /// How long what was said of the file before stays while the next is read: past it, a slow read leaves the line
     /// empty rather than saying what the file before was.
@@ -2314,23 +2359,24 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 let noun = showsSlides ? "Slide" : "Page"
                 parts.append("\(noun) \(FormatLocale.count(index + 1)) of \(FormatLocale.count(pageCount))")
             }
-            // In Compare, of the candidate, whose name the bar says, as its tags are; in Survey, of its active picture.
-            let candidate = surveyActivePath ?? comparePath
+            // In Compare, of the candidate, whose name the bar says, as its tags are.
             let picture =
-                pictures.surveyActiveSlot?.imageView ?? (comparePath == nil ? imageView : pictures.candidate.imageView)
+                pictures.leadSlot?.imageView ?? (comparePath == nil ? imageView : pictures.candidate.imageView)
             if shownBody == .image, picture.image != nil {
                 let size = picture.pixelSize
                 parts.append("\(FormatLocale.count(Int(size.width))) × \(FormatLocale.count(Int(size.height)))")
             }
             if let percent = zoomPercent { parts.append("\(percent)%") }
-            if let candidate {
-                if let size = sizeOf(candidate) { parts.append(SizeText.size(size)) }
-            } else {
-                parts.append(SizeText.size(file.size))
+        } else if severalLead != nil {
+            // With several shown, of the lead, whose name the bar says: a picture's pixels and zoom.
+            if let picture = pictures.leadSlot?.imageView, picture.image != nil {
+                let size = picture.pixelSize
+                parts.append("\(FormatLocale.count(Int(size.width))) × \(FormatLocale.count(Int(size.height)))")
+                if let percent = zoomPercent { parts.append("\(percent)%") }
             }
-        } else if let file, case .card = file.content, let size = file.cardFacts?.size {
-            parts.append(SizeText.size(size))
         }
+        // No size and no count: the status bar's right side, the selection's, has them, as in every view (the owner,
+        // 2026-12-05).
         let status = parts.joined(separator: " · ")
         if status != lastStatus {
             lastStatus = status
@@ -2346,7 +2392,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // In Compare, the candidate's, whose name, pixels and size the bars say: the two are zoomed by the share of
         // each picture, so their scales differ.
         let picture =
-            pictures.surveyActiveSlot?.imageView ?? (comparePath == nil ? imageView : pictures.candidate.imageView)
+            pictures.leadSlot?.imageView ?? (comparePath == nil ? imageView : pictures.candidate.imageView)
         let scale: CGFloat? =
             switch shownBody {
             case .pdf: pdfView.document == nil ? nil : pdfView.scaleFactor
@@ -2386,12 +2432,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         updateChromeLook()
     }
 
-    /// The window lost the keyboard, or another picture shows: the mouse held on a picture (Survey's too) lets go, as
+    /// The window lost the keyboard, or another picture shows: the mouse held on a picture (one of several too) lets go, as
     /// if released now.
     func letGoOfHolds() {
         imageView.letGoOfHold()
         pictures.candidate.imageView.letGoOfHold()
-        for slot in pictures.surveySlots { slot.imageView.letGoOfHold() }
+        for slot in pictures.severalSlots { slot.imageView.letGoOfHold() }
     }
 
     /// Whether the bars take the dark look (the owner, 2026-12-03): over a picture, or the card of a file without one,

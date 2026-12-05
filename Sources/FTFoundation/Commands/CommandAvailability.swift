@@ -68,7 +68,9 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     public var activeContentEntries: [CommandEntry]
     /// The list shows at least one item, selected or not: of a folder, what its filter leaves; or search results.
     public var listShowsItems: Bool
-    public var selectedEntry: CommandEntry?
+    /// An item of the list leads the selection. Which one is no rule's business: the window's answers are kept while
+    /// only the lead moves (`CommandAvailabilityMemo`).
+    public var hasSelectedEntry: Bool
     public var selectedTreeTargetPath: String?
     /// The clipboard holds items to paste.
     public var clipboardHasItems: Bool
@@ -121,8 +123,6 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     public var previewCaptionsShown: Bool?
     /// The active pane shows the List, whose columns View ▸ Columns chooses (nil: they can be chosen).
     public var listColumnsShown: Bool?
-    /// Two pictures or more the viewer shows are selected, for Survey (nil: as their extensions say).
-    public var picturesToSurvey: Bool?
     /// Compare can begin or end: over a file shown, as the viewer's C would; from the list, a picture selected with
     /// another to compare it with (nil: as the selection's extensions say).
     public var canCompare: Bool?
@@ -141,7 +141,7 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
         shortcutContext: ShortcutContext = ShortcutContext(), currentPath: String = "",
         selectedPathsInViewOrder: [String] = [], activeContentEntries: [CommandEntry] = [],
         listShowsItems: Bool = false,
-        selectedEntry: CommandEntry? = nil, selectedTreeTargetPath: String? = nil, clipboardHasItems: Bool = false,
+        hasSelectedEntry: Bool = false, selectedTreeTargetPath: String? = nil, clipboardHasItems: Bool = false,
         selectionOnClipboard: Bool = false,
         pasteDestinationPath: String? = nil, isSearchMode: Bool = false, openItemLimit: Int = 5,
         writeOperationLocked: Bool = false, canGoBack: Bool? = nil, canGoForward: Bool? = nil,
@@ -158,7 +158,7 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
         self.selectedPathsInViewOrder = selectedPathsInViewOrder
         self.activeContentEntries = activeContentEntries
         self.listShowsItems = listShowsItems
-        self.selectedEntry = selectedEntry
+        self.hasSelectedEntry = hasSelectedEntry
         self.selectedTreeTargetPath = selectedTreeTargetPath
         self.clipboardHasItems = clipboardHasItems
         self.selectionOnClipboard = selectionOnClipboard
@@ -563,18 +563,11 @@ public enum CommandAvailability {
         case .openSelectionInNewTab, .openSelectionInNewWindow:
             return newTabTargetPath(target) != nil
         case .quickLookSelection:
-            return context.selectedEntry != nil
+            return context.hasSelectedEntry
         case .viewFile:
-            // A file of the list, or several items with a file among them, which the viewer steps through.
-            guard focusedPane != .tree, selectedCount > 0 else { return false }
-            if selectedCount == 1 {
-                return entry(at: context.selectedPathsInViewOrder.first, in: context.activeContentEntries)?.kind
-                    .isViewerFile ?? false
-            }
-            let selected = Set(context.selectedPathsInViewOrder.map(DiskPath.init))
-            return context.activeContentEntries.contains {
-                $0.kind.isViewerFile && selected.contains(DiskPath($0.path))
-            }
+            // The Viewer shows the selection, whatever it is, a folder's card, several together, or that nothing is
+            // selected (the owner, 2026-12-05): from the list, not the folder tree.
+            return focusedPane != .tree
         case .deselectAll:
             return selectedCount > 0
         case .invertSelection:
@@ -682,13 +675,6 @@ public enum CommandAvailability {
                     == .pictures
             }.prefix(2).count
             return context.selectedPathsInViewOrder.count == 1 ? pictures == 1 : pictures == 2
-        // Two pictures or more selected: Survey shows them together.
-        case .survey:
-            if let surveyable = context.picturesToSurvey { return surveyable }
-            return context.selectedPathsInViewOrder.lazy.filter { path in
-                FileCategory.of(fileExtension: String(NodePath.extname(path).dropFirst()), isFolder: false)
-                    == .pictures
-            }.prefix(2).count == 2
         case .previewCaptionsUnder, .previewCaptionsOver:
             return (context.previewsShown ?? true) && (context.previewCaptionsShown ?? true)
         // A preview view's background, or the Viewer view's own.

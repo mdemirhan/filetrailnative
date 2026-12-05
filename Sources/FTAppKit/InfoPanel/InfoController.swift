@@ -202,25 +202,28 @@ final class InfoController {
 
     // MARK: The target
 
-    /// Where the views point: the Get Info target, else Compare's candidate or Survey's active picture, else the
-    /// selection's lead, else the folder on screen.
+    /// Where the views point: the Get Info target, else the lead the Viewer view shows (Compare's candidate, the lead
+    /// among several shown), else the selection's lead, else the folder on screen.
     var targetPath: String? {
         if let targetOverride { return targetOverride }
-        if let surveyed { return surveyed }
+        if let viewerLeadShown { return viewerLeadShown }
         if let lead = content.selection.leadPath { return lead }
         return folderPath.isEmpty ? nil : folderPath
     }
 
-    /// Compare's candidate or Survey's active picture in the active pane's Viewer view: the panel describes it, not the
-    /// pictures selected for Compare or Survey.
-    private var surveyed: String? { host.activePane.viewer?.layoutPicture }
-    /// `surveyed` as the panel was last brought up to date.
-    private var describedSurveyed: String?
+    /// Compare's candidate or the lead among several shown in the active pane's Viewer view: the panel describes it, as
+    /// for one item shown, not the items selected (the owner, 2026-12-05).
+    private var viewerLeadShown: String? {
+        guard let viewer = host.activePane.viewer else { return nil }
+        return viewer.severalLead ?? viewer.comparePath ?? viewer.compareWhenShown
+    }
+    /// `viewerLeadShown` as the panel was last brought up to date.
+    private var describedViewerLead: String?
 
-    /// A viewer's state changed: the panel follows Compare's candidate and Survey's active picture when another is
-    /// active, or Compare or Survey began or ended; the rest of a viewer's changes leave it as it is.
+    /// A viewer's state changed: the panel follows Compare's candidate and the lead among several shown when another
+    /// leads, or Compare or several shown began or ended; the rest of a viewer's changes leave it as it is.
     func viewerMayHaveChanged() {
-        guard surveyed != describedSurveyed else { return }
+        guard viewerLeadShown != describedViewerLead else { return }
         update()
     }
 
@@ -517,7 +520,7 @@ final class InfoController {
     /// Describes the target again (cheap: nothing is read from disk here).
     func update() {
         guard liveHost != nil else { return }
-        describedSurveyed = surveyed
+        describedViewerLead = viewerLeadShown
         let popOut = InfoPopOut.shared
         popOut.sync(host.preferences, host: host)
         // The panel is in a window of its own: a window's own column shows none; asked open (a window view, the
@@ -673,7 +676,7 @@ final class InfoController {
     }
 
     private func selectionDetails() -> SelectionDetails? {
-        guard surveyed == nil, content.selection.paths.count > 1 else { return nil }
+        guard viewerLeadShown == nil, content.selection.paths.count > 1 else { return nil }
         let entries = shownSelectedEntries
         guard entries.count > 1 else { return nil }
         requestFileDetails(entries)
@@ -842,7 +845,7 @@ final class InfoController {
         let shown = targetOverride == nil ? nil : resolved?.item
         // Several selected: the folders among those shown, from the top of the list down.
         var several: [(path: String, kind: FTFoundation.EntryKind)] = []
-        if measures, panelOpen, surveyed == nil, content.selection.paths.count > 1 {
+        if measures, panelOpen, viewerLeadShown == nil, content.selection.paths.count > 1 {
             let placed = content.selectedEntries.filter(\.isFolderSizeEligible).compactMap { entry in
                 content.position(of: entry.path).map { (entry, $0) }
             }

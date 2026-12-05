@@ -27,7 +27,7 @@ struct CommandAvailabilityTests {
         var context = Context(
             shortcutContext: shortcutContext(), currentPath: "/Users/demo",
             selectedPathsInViewOrder: ["/Users/demo/file.txt"], activeContentEntries: entries,
-            selectedEntry: entries[0], selectedTreeTargetPath: nil, clipboardHasItems: false,
+            hasSelectedEntry: true, selectedTreeTargetPath: nil, clipboardHasItems: false,
             pasteDestinationPath: "/Users/demo", isSearchMode: false, openItemLimit: 5, writeOperationLocked: false)
         configure(&context)
         return context
@@ -40,7 +40,7 @@ struct CommandAvailabilityTests {
     @Test func disablesSelectionCommandsWithoutAContentSelection() {
         let context = Self.context {
             $0.selectedPathsInViewOrder = []
-            $0.selectedEntry = nil
+            $0.hasSelectedEntry = false
         }
         for command in [
             AppCommand.openSelection, .editSelection, .copySelection, .cutSelection, .moveSelection,
@@ -132,7 +132,7 @@ struct CommandAvailabilityTests {
                     focusedPane: .tree, selectedTreeTargetKind: path == nil ? nil : .filesystemFolder)
                 $0.selectedTreeTargetPath = path
                 $0.selectedPathsInViewOrder = []
-                $0.selectedEntry = nil
+                $0.hasSelectedEntry = false
             }
         }
         for command in [AppCommand.copySelection, .cutSelection] {
@@ -158,7 +158,7 @@ struct CommandAvailabilityTests {
                 Self.context {
                     $0.selectedPathsInViewOrder = [textFile.path]
                     $0.activeContentEntries = [textFile]
-                    $0.selectedEntry = textFile
+                    $0.hasSelectedEntry = true
                 }))
         #expect(
             !Self.run(
@@ -166,7 +166,7 @@ struct CommandAvailabilityTests {
                 Self.context {
                     $0.selectedPathsInViewOrder = [folder.path]
                     $0.activeContentEntries = [folder]
-                    $0.selectedEntry = folder
+                    $0.hasSelectedEntry = true
                 }))
         #expect(
             !Self.run(
@@ -174,7 +174,7 @@ struct CommandAvailabilityTests {
                 Self.context {
                     $0.selectedPathsInViewOrder = ["/Users/demo/file.txt", "/Users/demo/notes.md"]
                     $0.activeContentEntries = [textFile, Self.file("/Users/demo/notes.md")]
-                    $0.selectedEntry = textFile
+                    $0.hasSelectedEntry = true
                     $0.openItemLimit = 1
                 }))
     }
@@ -185,7 +185,7 @@ struct CommandAvailabilityTests {
                 .openSelection,
                 Self.context {
                     $0.selectedPathsInViewOrder = []
-                    $0.selectedEntry = nil
+                    $0.hasSelectedEntry = false
                 }))
         #expect(
             !Self.run(
@@ -200,7 +200,7 @@ struct CommandAvailabilityTests {
         let withTarget = Self.context {
             $0.shortcutContext = Self.shortcutContext(focusedPane: .tree, selectedTreeTargetKind: .filesystemFolder)
             $0.selectedPathsInViewOrder = []
-            $0.selectedEntry = nil
+            $0.hasSelectedEntry = false
             $0.selectedTreeTargetPath = "/Users/demo/Folder"
         }
         #expect(Self.run(.openSelection, withTarget))
@@ -210,7 +210,7 @@ struct CommandAvailabilityTests {
         let withoutTarget = Self.context {
             $0.shortcutContext = Self.shortcutContext(focusedPane: .tree, selectedTreeTargetKind: .filesystemFolder)
             $0.selectedPathsInViewOrder = []
-            $0.selectedEntry = nil
+            $0.hasSelectedEntry = false
             $0.selectedTreeTargetPath = nil
         }
         #expect(!Self.run(.openSelection, withoutTarget))
@@ -224,7 +224,7 @@ struct CommandAvailabilityTests {
                 .openInTerminal,
                 Self.context {
                     $0.selectedPathsInViewOrder = []
-                    $0.selectedEntry = nil
+                    $0.hasSelectedEntry = false
                     $0.currentPath = "/Users/demo"
                 }))
     }
@@ -266,7 +266,7 @@ struct CommandAvailabilityTests {
                 .newFolder,
                 Self.context {
                     $0.selectedPathsInViewOrder = []
-                    $0.selectedEntry = nil
+                    $0.hasSelectedEntry = false
                 }))
         #expect(
             Self.run(
@@ -274,7 +274,7 @@ struct CommandAvailabilityTests {
                 Self.context {
                     $0.selectedPathsInViewOrder = ["/Users/demo/Folder"]
                     $0.activeContentEntries = [Self.directory("/Users/demo/Folder")]
-                    $0.selectedEntry = Self.directory("/Users/demo/Folder")
+                    $0.hasSelectedEntry = true
                 }))
         // With files selected, or several items, the folder goes into the folder on screen.
         #expect(
@@ -337,7 +337,7 @@ struct CommandAvailabilityTests {
                 .renameSelection,
                 Self.context {
                     $0.selectedPathsInViewOrder = []
-                    $0.selectedEntry = nil
+                    $0.hasSelectedEntry = false
                 }))
     }
 
@@ -376,7 +376,7 @@ struct CommandAvailabilityTests {
         context {
             $0.activeContentEntries = entries
             $0.selectedPathsInViewOrder = selected.map(\.path)
-            $0.selectedEntry = selected.first
+            $0.hasSelectedEntry = !selected.isEmpty
             configure(&$0)
         }
     }
@@ -387,7 +387,7 @@ struct CommandAvailabilityTests {
                 focusedPane: .tree, selectedTreeTargetKind: path == nil ? nil : .filesystemFolder)
             $0.activeContentEntries = entries
             $0.selectedPathsInViewOrder = []
-            $0.selectedEntry = nil
+            $0.hasSelectedEntry = false
             $0.selectedTreeTargetPath = path
             configure(&$0)
         }
@@ -464,7 +464,7 @@ struct CommandAvailabilityTests {
             paths(
                 Self.treeFocused(nil) {
                     $0.selectedPathsInViewOrder = [folder.path]
-                    $0.selectedEntry = folder
+                    $0.hasSelectedEntry = true
                 }) == ["/Users/demo"])
         #expect(Self.run(.calculateSize, Self.treeFocused(nil)))
         // Files alone have their size already; search results are no folder on screen.
@@ -543,7 +543,7 @@ struct CommandAvailabilityTests {
             $0.currentPath = "/Users/demo/big"
             $0.activeContentEntries = entries
             $0.selectedPathsInViewOrder = entries.map(\.path)
-            $0.selectedEntry = entries.last
+            $0.hasSelectedEntry = !entries.isEmpty
             $0.homePath = "/Users/demo"
         }
         // CPU time of this thread, not wall time, so a busy machine does not fail it.

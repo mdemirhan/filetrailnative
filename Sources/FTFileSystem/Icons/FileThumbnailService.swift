@@ -32,6 +32,68 @@ public struct ThumbnailPicture: @unchecked Sendable {
         self.bytes = cgImage.bytesPerRow * cgImage.height
         self.averageColor = averageColor
     }
+
+    /// The part of the picture that is drawn, with the clear margin around it cut off: a document's preview Quick Look
+    /// draws on a square of its own (a slide, centered, with nothing above and below it) as the slide alone, so it
+    /// takes the slide's shape wherever it is laid out at its own. The picture itself where it has no margin to cut, or
+    /// nothing is drawn. Reads the pixels: run it off the main thread.
+    public func drawnPart() -> ThumbnailPicture {
+        guard !isOpaque, let whole = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+            let box = Self.drawnBox(of: whole), let part = whole.cropping(to: box)
+        else { return self }
+        return ThumbnailPicture(cgImage: part, isOpaque: false)
+    }
+
+    /// The side of the copy `drawnBox` reads: a few hundred pixels across, so the box is found to within a pixel or
+    /// two of a preview's, for a few milliseconds at most.
+    static let drawnBoxSampleSide = 256
+    /// A pixel at least this opaque is drawn; a fainter one is the edge of a shadow, left out.
+    static let drawnAlpha: UInt8 = 32
+
+    /// The box the drawn pixels of `image` cover, in its pixels from its top left: found on a copy at most
+    /// `drawnBoxSampleSide` across, and grown by one of that copy's pixels on each side so nothing drawn is cut. Nil
+    /// when nothing is drawn, or the box is the whole image.
+    static func drawnBox(of image: CGImage) -> CGRect? {
+        guard image.width > 0, image.height > 0 else { return nil }
+        let longest = max(image.width, image.height)
+        let shrink = min(1, Double(drawnBoxSampleSide) / Double(longest))
+        let width = max(1, Int((Double(image.width) * shrink).rounded()))
+        let height = max(1, Int((Double(image.height) * shrink).rounded()))
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard
+                let context = CGContext(
+                    data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                    bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+            else { return false }
+            context.setBlendMode(.copy)
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return nil }
+        // Rows from the top: the context's memory starts with the image's top row.
+        var (minX, minY, maxX, maxY) = (width, height, -1, -1)
+        for y in 0..<height {
+            let row = y * width
+            for x in 0..<width where pixels[(row + x) * 4 + 3] >= drawnAlpha {
+                minX = min(minX, x)
+                maxX = max(maxX, x)
+                minY = min(minY, y)
+                maxY = max(maxY, y)
+            }
+        }
+        guard maxX >= minX, maxY >= minY else { return nil }
+        let scaleX = Double(image.width) / Double(width)
+        let scaleY = Double(image.height) / Double(height)
+        let left = (Double(max(0, minX - 1)) * scaleX).rounded(.down)
+        let top = (Double(max(0, minY - 1)) * scaleY).rounded(.down)
+        let right = min(Double(image.width), (Double(min(width, maxX + 2)) * scaleX).rounded(.up))
+        let bottom = min(Double(image.height), (Double(min(height, maxY + 2)) * scaleY).rounded(.up))
+        let found = CGRect(x: left, y: top, width: right - left, height: bottom - top)
+        return found.size == CGSize(width: image.width, height: image.height) ? nil : found
+    }
 }
 
 /// A color in sRGB at 8 bits a channel: three bytes.

@@ -3,17 +3,17 @@ import Testing
 
 @testable import FTFoundation
 
-struct SurveyLayoutTests {
+struct SeveralLayoutTests {
     private let wide = 3.0 / 2
     private let tall = 2.0 / 3
     /// The room the plan measured in: a pane's stage of 995 × 670 points, gaps of 8, captions of 22 below.
     private let room = CGSize(width: 995, height: 670)
 
-    private func laid(_ aspects: [Double?], in room: CGSize? = nil) -> (places: [SurveyLayout.Place], rows: [Int]) {
-        SurveyLayout.places(aspects: aspects, in: room ?? self.room, gap: 8, captionBelow: 22)
+    private func laid(_ aspects: [Double?], in room: CGSize? = nil) -> (places: [SeveralLayout.Place], rows: [Int]) {
+        SeveralLayout.places(aspects: aspects, in: room ?? self.room, gap: 8, captionBelow: 22)
     }
 
-    private func covered(_ places: [SurveyLayout.Place]) -> CGFloat {
+    private func covered(_ places: [SeveralLayout.Place]) -> CGFloat {
         places.reduce(0) { $0 + $1.picture.width * $1.picture.height } / (room.width * room.height)
     }
 
@@ -21,18 +21,33 @@ struct SurveyLayoutTests {
     // shape come out as an even grid.
     @Test func sixWidePicturesAreThreeByTwoWideAndTwoByThreeTall() {
         let six = [Double?](repeating: wide, count: 6)
-        #expect(SurveyLayout.places(aspects: six, in: CGSize(width: 1600, height: 900)).rows == [3, 3])
-        #expect(SurveyLayout.places(aspects: six, in: CGSize(width: 800, height: 1000)).rows == [2, 2, 2])
+        #expect(SeveralLayout.places(aspects: six, in: CGSize(width: 1600, height: 900)).rows == [3, 3])
+        #expect(SeveralLayout.places(aspects: six, in: CGSize(width: 800, height: 1000)).rows == [2, 2, 2])
         let places = laid(six).places
         #expect(Set(places.map { Int($0.picture.width.rounded()) }).count == 1, "every picture alike")
+    }
+
+    // "And N more…" last never has a row to itself, where it would take a row's room for a few words: eleven
+    // portraits and it, in a wide pane, end with it beside the last of them.
+    @Test func moreLastJoinsARow() {
+        let items = [SeveralLayout.Item](repeating: .picture(aspect: 0.75), count: 11) + [.picture(aspect: 0.75)]
+        let room = CGSize(width: 1640, height: 1000)
+        let free = SeveralLayout.places(items: items, in: room, gap: 8, captionBelow: 22)
+        let joined = SeveralLayout.places(items: items, in: room, gap: 8, captionBelow: 22, lastJoinsARow: true)
+        #expect(joined.rows.last.map { $0 > 1 } == true, "\(joined.rows)")
+        #expect(joined.rows.reduce(0, +) == 12 && joined.places.count == 12)
+        // Unasked, the layout is free to put it anywhere.
+        #expect(free.rows.reduce(0, +) == 12)
+        // One item alone is laid out all the same.
+        #expect(SeveralLayout.places(items: [.picture(aspect: 1)], in: room, lastJoinsARow: true).rows == [1])
     }
 
     // Two pictures side by side in a wide pane, one above the other in a tall one; two portraits side by side in a
     // square pane.
     @Test func twoPicturesFollowThePanesShape() {
-        #expect(SurveyLayout.places(aspects: [wide, wide], in: CGSize(width: 1600, height: 600)).rows == [2])
-        #expect(SurveyLayout.places(aspects: [wide, wide], in: CGSize(width: 600, height: 1200)).rows == [1, 1])
-        #expect(SurveyLayout.places(aspects: [tall, tall], in: CGSize(width: 900, height: 900)).rows == [2])
+        #expect(SeveralLayout.places(aspects: [wide, wide], in: CGSize(width: 1600, height: 600)).rows == [2])
+        #expect(SeveralLayout.places(aspects: [wide, wide], in: CGSize(width: 600, height: 1200)).rows == [1, 1])
+        #expect(SeveralLayout.places(aspects: [tall, tall], in: CGSize(width: 900, height: 900)).rows == [2])
     }
 
     // The owner's four (a portrait, a landscape and two portraits): rows of two and two, the landscape at the top right,
@@ -88,7 +103,7 @@ struct SurveyLayoutTests {
     // Every item is whole in the room, items don't meet, they read in their order, a picture keeps its shape, and a
     // caption below has its height under each.
     @Test func itemsFitTheRoomInTheirOrder() {
-        for count in 1...SurveyLayout.most {
+        for count in 1...SeveralLayout.most {
             for shapes in [
                 [Double?](repeating: wide, count: count), (0..<count).map { $0 % 2 == 0 ? 0.7 : 1.6 },
                 (0..<count).map { $0 % 3 == 0 ? 4.0 : 0.5 },
@@ -121,11 +136,11 @@ struct SurveyLayoutTests {
     // An icon is drawn no larger than its side, on its row's line beside the pictures, and takes no more room: the
     // pictures have the rest.
     @Test func iconsStayAtTheirSideOnTheRowsLine() {
-        let items: [SurveyLayout.Item] = [
+        let items: [SeveralLayout.Item] = [
             .picture(aspect: wide), .picture(aspect: tall), .picture(aspect: wide), .icon(side: 128),
             .icon(side: 128),
         ]
-        let (places, rows) = SurveyLayout.places(items: items, in: room, gap: 8, captionBelow: 22)
+        let (places, rows) = SeveralLayout.places(items: items, in: room, gap: 8, captionBelow: 22)
         #expect(rows.reduce(0, +) == 5)
         for (item, place) in zip(items, places) where item == .icon(side: 128) {
             #expect(place.picture.width <= 128.5 && abs(place.picture.width - place.picture.height) < 0.5)
@@ -136,11 +151,11 @@ struct SurveyLayoutTests {
             }
         }
         // The pictures take more room than they would beside icons as large as a picture's place.
-        let asPictures = SurveyLayout.places(
+        let asPictures = SeveralLayout.places(
             items: items.map { $0 == .icon(side: 128) ? .picture(aspect: 1) : $0 }, in: room, gap: 8,
             captionBelow: 22
         ).places
-        let pictures = { (places: [SurveyLayout.Place]) in
+        let pictures = { (places: [SeveralLayout.Place]) in
             places.prefix(3).reduce(CGFloat(0)) { $0 + $1.picture.width * $1.picture.height }
         }
         #expect(pictures(places) > pictures(asPictures))
@@ -149,15 +164,15 @@ struct SurveyLayoutTests {
     // Icons alone are at their side in a row; more than a row's width holds go to more rows; a room too small for them
     // makes them smaller together, never past its edges.
     @Test func iconsAloneAreAtTheirSide() {
-        let five = [SurveyLayout.Item](repeating: .icon(side: 128), count: 5)
-        let (places, rows) = SurveyLayout.places(items: five, in: room, gap: 8, captionBelow: 22)
+        let five = [SeveralLayout.Item](repeating: .icon(side: 128), count: 5)
+        let (places, rows) = SeveralLayout.places(items: five, in: room, gap: 8, captionBelow: 22)
         #expect(rows == [5])
         #expect(places.allSatisfy { abs($0.picture.width - 128) < 0.5 })
-        let twelve = [SurveyLayout.Item](repeating: .icon(side: 128), count: 12)
-        let many = SurveyLayout.places(items: twelve, in: room, gap: 8, captionBelow: 22)
+        let twelve = [SeveralLayout.Item](repeating: .icon(side: 128), count: 12)
+        let many = SeveralLayout.places(items: twelve, in: room, gap: 8, captionBelow: 22)
         #expect(many.rows.count == 2 && many.places.allSatisfy { abs($0.picture.width - 128) < 0.5 })
         let small = CGSize(width: 300, height: 200)
-        let squeezed = SurveyLayout.places(items: twelve, in: small, gap: 8, captionBelow: 22).places
+        let squeezed = SeveralLayout.places(items: twelve, in: small, gap: 8, captionBelow: 22).places
         #expect(squeezed.count == 12)
         let whole = CGRect(origin: .zero, size: small).insetBy(dx: -0.5, dy: -0.5)
         #expect(squeezed.allSatisfy { whole.contains($0.cell) && $0.picture.width < 128 })
@@ -165,18 +180,18 @@ struct SurveyLayoutTests {
 
     // Nothing to lay out, or no room, lays out nothing; a shape that is none is taken as square.
     @Test func nothingOrNoRoomLaysOutNothing() {
-        #expect(SurveyLayout.places(aspects: [], in: CGSize(width: 100, height: 100)).places.isEmpty)
-        #expect(SurveyLayout.places(aspects: [1], in: .zero).places.isEmpty)
-        let odd = SurveyLayout.places(aspects: [nil, 0, .infinity], in: CGSize(width: 900, height: 300)).places
+        #expect(SeveralLayout.places(aspects: [], in: CGSize(width: 100, height: 100)).places.isEmpty)
+        #expect(SeveralLayout.places(aspects: [1], in: .zero).places.isEmpty)
+        let odd = SeveralLayout.places(aspects: [nil, 0, .infinity], in: CGSize(width: 900, height: 300)).places
         #expect(odd.count == 3 && odd.allSatisfy { abs($0.picture.width - $0.picture.height) < 0.5 })
         // A room shorter than the captions has no room for pictures.
         #expect(
-            SurveyLayout.places(aspects: [wide], in: CGSize(width: 400, height: 10), captionBelow: 22).places.isEmpty)
+            SeveralLayout.places(aspects: [wide], in: CGSize(width: 400, height: 10), captionBelow: 22).places.isEmpty)
     }
 
     @Test func theWaysOfPuttingItemsInRowsAreAllTried() {
-        #expect(SurveyLayout.compositions(of: 3) == [[3], [1, 2], [2, 1], [1, 1, 1]])
-        #expect(SurveyLayout.compositions(of: 6).count == 32)
-        #expect(SurveyLayout.compositions(of: 12).count == 2048)
+        #expect(SeveralLayout.compositions(of: 3) == [[3], [1, 2], [2, 1], [1, 1, 1]])
+        #expect(SeveralLayout.compositions(of: 6).count == 32)
+        #expect(SeveralLayout.compositions(of: 12).count == 2048)
     }
 }

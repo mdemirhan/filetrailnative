@@ -9,7 +9,7 @@ navTitle: Photos
 <ul>
   <li><strong>RAW files show at once.</strong> A camera RAW first shows the JPEG the camera put inside it, then the full RAW as soon as it's ready. <kbd>J</kbd> switches between the two.</li>
   <li><strong>The filmstrip</strong> along the bottom jumps to any shot. <kbd>F</kbd> shows or hides it.</li>
-  <li><strong>Select a few, step through those.</strong> Select some photos and press <kbd>Space</kbd>: the arrows step through just that selection, ringed in the filmstrip.</li>
+  <li><strong>Select a few, see them together.</strong> Select some photos and press <kbd>Space</kbd>: they show side by side, and the arrows move through just that selection, ringed in the filmstrip.</li>
   <li><strong>Keep a shoot in the Viewer.</strong> <kbd>⌘6</kbd> makes the Viewer the pane's view, and <kbd>⌘J</kbd> can give a folder the Viewer as its own view, so the shoot opens in it.</li>
 </ul>
 
@@ -39,7 +39,7 @@ navTitle: Photos
 <aside class="tip"><p><strong>Every one of these keys can be changed</strong> in Settings → Shortcuts → Viewer. The viewer's Picture menu lists them all, and a right-click on its bar chooses which buttons it shows.</p></aside>
 
 <h2>Compare two shots</h2>
-<p>Press <kbd>C</kbd> in the viewer. The photo you were on stays on the left as the <em>select</em>, and the next one comes in on the right as the <em>candidate</em>. Zoom, pan and turn move both together, so the same detail is side by side.</p>
+<p>Press <kbd>C</kbd> in the viewer. The photo you were on stays on the left as the <em>select</em>, and the next one comes in on the right as the <em>candidate</em>. With Sync Pictures on, zoom, pan and turn move both together, so the same detail is side by side.</p>
 <shot name="picture-compare" alt="Two consecutive shots of a lighthouse side by side, the select on the left and the candidate on the right, with the filmstrip under them" caption="Two frames of a burst. → and ← change the candidate; the select stays put."></shot>
 <table class="wrap">
   <thead><tr><th>Key</th><th>In Compare</th></tr></thead>
@@ -47,18 +47,19 @@ navTitle: Photos
     <tr><td><kbd>→</kbd> <kbd>←</kbd></td><td>The next or previous candidate</td></tr>
     <tr><td><kbd>S</kbd></td><td>The candidate is better: it becomes the select, and the next shot comes in</td></tr>
     <tr><td><kbd>⇧S</kbd></td><td>Swap the two</td></tr>
-    <tr><td><kbd>⌥</kbd>-drag</td><td>Move one picture on its own; <kbd>L</kbd> links them again</td></tr>
+    <tr><td><kbd>L</kbd></td><td>Sync Pictures on or off: zoom and move the two together, or each on its own</td></tr>
+    <tr><td><kbd>⌥</kbd>-click or drag</td><td>The other way from Sync Pictures, for that click or drag</td></tr>
   </tbody>
 </table>
 <p>So a whole burst is narrowed to its best frame in one pass: keep pressing <kbd>S</kbd> on the better one. The filmstrip marks the select with an “S”. With three or more photos selected, <kbd>→</kbd> and <kbd>←</kbd> step the candidate through just those. From any other view, <kbd>⌃⌘Y</kbd> switches to the Viewer in Compare, the selected photos first.</p>
 
-<h2>Survey several at once</h2>
-<p>Select two to six photos and press <kbd>⇧⌘Y</kbd>, or <kbd>N</kbd> in the Viewer. They're laid out side by side, as large as they can be.</p>
-<shot name="survey" alt="Three photos side by side in Survey on black" caption="Three shots in Survey. The arrows choose the active one."></shot>
+<h2>See several at once</h2>
+<p>Select several photos and press <kbd>Space</kbd>: the Viewer shows everything selected side by side, up to twelve, as large as they can be. Past twelve, the last place says how many more, and a click on it shows the next ones.</p>
+<shot name="several" alt="Three photos selected, side by side in the Viewer on black" caption="Three shots selected. The arrows choose the one the keyboard is on."></shot>
 <ul>
-  <li><kbd>⌫</kbd> takes the active photo out of the selection, and so out of Survey, and the rest grow to fill the room.</li>
-  <li><kbd>Z</kbd> zooms them all together, <kbd>Return</kbd> shows the active one alone, and <kbd>Esc</kbd> ends Survey, the photos still selected.</li>
-  <li>In the Viewer, <kbd>⇧→</kbd> adds the next photo to the selection and <kbd>⇧←</kbd> takes the last one back, and Survey shows the photos selected; other files between them aren’t selected. <kbd>⌘</kbd>-click in the filmstrip adds or removes one.</li>
+  <li><kbd>⌫</kbd> or a photo's ✕ takes it out of the selection, and the rest grow to fill the room. The tag keys and <kbd>⌘⌫</kbd> act on everything selected, as in a list.</li>
+  <li>With Sync Pictures on (<kbd>L</kbd>), <kbd>Z</kbd> or a click zooms them all together, and a drag moves them all; hold <kbd>⌥</kbd> to zoom or move just one.</li>
+  <li><kbd>⇧→</kbd> adds the next file to the selection and <kbd>⇧←</kbd> takes the last one back; <kbd>⌘</kbd>-click in the filmstrip adds or removes one, and a click there shows one alone.</li>
 </ul>
 
 <h2 id="culling">Sort a shoot with tag keys</h2>

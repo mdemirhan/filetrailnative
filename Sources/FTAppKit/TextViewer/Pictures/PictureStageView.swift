@@ -11,11 +11,11 @@ final class PicturePanel: NSView {
     let info = PictureInfoView()
     let navigator = PictureNavigatorView()
     let caption = PictureCaption()
-    /// Survey's caption, stars, ring and ✕, shown only in Survey.
-    let survey = SurveyOverlay()
-    /// In Survey, the room a caption below takes under the picture.
-    var surveyCaptionBelow: CGFloat = 0 {
-        didSet { if surveyCaptionBelow != oldValue { needsLayout = true } }
+    /// The caption, stars, ring and ✕ of a picture shown with other items, shown only then.
+    let overlay = PlaceOverlay()
+    /// Shown with other items, the room a caption below takes under the picture.
+    var captionBelow: CGFloat = 0 {
+        didSet { if captionBelow != oldValue { needsLayout = true } }
     }
     /// The room between the overlays and the panel's edges.
     static let margin: CGFloat = 12
@@ -25,8 +25,8 @@ final class PicturePanel: NSView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        for view in [imageView, info, histogram, navigator, caption, survey] as [NSView] { addSubview(view) }
-        survey.isHidden = true
+        for view in [imageView, info, histogram, navigator, caption, overlay] as [NSView] { addSubview(view) }
+        overlay.isHidden = true
         histogram.isHidden = true
         info.isHidden = true
         navigator.isHidden = true
@@ -41,12 +41,12 @@ final class PicturePanel: NSView {
     override func layout() {
         super.layout()
         imageView.frame =
-            survey.isHidden
+            overlay.isHidden
             ? bounds
-            : NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - surveyCaptionBelow))
+            : NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - captionBelow))
         info.frame = bounds
-        survey.frame = bounds
-        placeSurveyPicture()
+        overlay.frame = bounds
+        placeOverlay()
         let margin = Self.margin
         caption.frame = NSRect(
             x: margin, y: margin, width: min(caption.fittingWidth, bounds.width - 2 * margin),
@@ -56,17 +56,17 @@ final class PicturePanel: NSView {
         placeHistogram()
     }
 
-    /// In Survey, where the picture is drawn, for its ring, stars, ✕ and caption: as the image view draws it, fitted
+    /// Shown with other items, where the picture is drawn, for its ring, stars, ✕ and caption: as the image view draws it, fitted
     /// or zoomed; nothing before it is drawn. One that can't be drawn has the room it would have, which says so.
-    func placeSurveyPicture() {
-        guard !survey.isHidden else { return }
-        if survey.look.cannotShow {
+    func placeOverlay() {
+        guard !overlay.isHidden else { return }
+        if overlay.look.cannotShow {
             let room = imageView.frame.insetBy(dx: Self.margin, dy: Self.margin)
-            survey.picture = room.isEmpty ? .zero : survey.convert(room, from: self).integral
+            overlay.picture = room.isEmpty ? .zero : overlay.convert(room, from: self).integral
             return
         }
         let drawn = imageView.pictureFrame
-        survey.picture = drawn.isEmpty ? .zero : survey.convert(drawn, from: imageView).integral
+        overlay.picture = drawn.isEmpty ? .zero : overlay.convert(drawn, from: imageView).integral
     }
 
     /// The histogram at the top right; where the panel is too narrow for it beside what has the top left, Compare's
@@ -110,46 +110,71 @@ final class PicturePanel: NSView {
     }
 }
 
-/// What the body of the viewer shows for a picture: the picture, or in Compare two side by side, or in Survey two to
-/// six together (`SurveyLayout`), on the background behind pictures chosen for the app.
+/// A place of several items shown together: a picture's panel, another item's tile, or "and N more…".
+enum SeveralPlace {
+    case picture(PicturePanel)
+    case tile(ItemTileView)
+    case more(MoreTileView)
+
+    var view: NSView {
+        switch self {
+        case .picture(let panel): panel
+        case .tile(let tile): tile
+        case .more(let more): more
+        }
+    }
+}
+
+/// What the body of the viewer shows for a picture: the picture, or in Compare two side by side, or several selected
+/// items together (`SeveralLayout`), on the background behind pictures chosen for the app.
 final class PictureStageView: NSView {
     let main = PicturePanel()
     let candidate = PicturePanel()
     private let divider = NSBox()
-    /// Survey's pictures, made the first time it begins; as many show as it has.
-    private(set) var surveyPanels: [PicturePanel] = []
-    /// How many of `surveyPanels` show; 0 outside Survey.
-    var surveyCount = 0 {
-        didSet { if surveyCount != oldValue { shownChanged() } }
+    /// The places of the items shown together, in their order, while several are selected; empty otherwise. Each item
+    /// keeps its own view as others come and go, so it slides from where it was.
+    private(set) var places: [SeveralPlace] = []
+    /// Several items show together.
+    var showsSeveral: Bool { !places.isEmpty }
+    /// What the layout needs of each place, in their order: a picture's shape (nil while not read), a preview's, or an
+    /// icon's side.
+    var placeItems: () -> [SeveralLayout.Item] = { [] }
+    /// The room a caption below takes under each item.
+    var captionBelow: CGFloat = 0 {
+        didSet { if captionBelow != oldValue { needsLayout = true } }
     }
-    /// The shapes of Survey's pictures, as their headers say (nil while not read).
-    var surveyAspects: () -> [Double?] = { [] }
-    /// The room a caption below takes under each picture in Survey.
-    var surveyCaptionBelow: CGFloat = 0 {
-        didSet { if surveyCaptionBelow != oldValue { needsLayout = true } }
-    }
-    /// How many of Survey's pictures each row has, as laid out last: where ↑ and ↓ go.
-    private(set) var surveyRows: [Int] = []
-    /// The next layout slides each picture to its new place (one taken out), unless motion is reduced.
+    /// How many places each row has, as laid out last: where ↑ and ↓ go.
+    private(set) var rows: [Int] = []
+    /// The places were laid out: a picture's may have grown past what it was made for.
+    var onLaidOut: () -> Void = {}
+    /// The next layout slides each place to its new place (one taken out or put in), unless motion is reduced.
     var slidesNextLayout = false
-    static let surveyGap: CGFloat = 8
+    static let gap: CGFloat = 8
 
-    /// The panels for Survey, `count` of them, made once.
-    func surveyPanels(_ count: Int) -> [PicturePanel] {
-        while surveyPanels.count < count {
-            let panel = PicturePanel()
-            panel.isHidden = true
-            panel.survey.isHidden = false
-            surveyPanels.append(panel)
-            addSubview(panel)
+    /// Shows `next` together, in their order: views not shown before are added, placed at once where they go; those
+    /// left out are taken away, but for pictures' panels, which the pictures keep for the next time (hidden).
+    func showSeveral(_ next: [SeveralPlace]) {
+        let kept = Set(next.map { ObjectIdentifier($0.view) })
+        for place in places where !kept.contains(ObjectIdentifier(place.view)) {
+            if case .picture(let panel) = place {
+                panel.isHidden = true
+            } else {
+                place.view.removeFromSuperview()
+            }
         }
-        return Array(surveyPanels.prefix(count))
-    }
-
-    /// Survey's panels in `order` (the same panels), the first `surveyCount` shown in their places: each picture
-    /// keeps its own panel as others come and go.
-    func orderSurveyPanels(_ order: [PicturePanel]) {
-        surveyPanels = order
+        for place in next {
+            let view = place.view
+            if view.superview !== self {
+                view.frame = .zero
+                addSubview(view)
+            } else if view.isHidden {
+                // A panel kept hidden comes in placed at once, as a new view does, not sliding from where it last was.
+                view.frame = .zero
+            }
+            view.isHidden = false
+            if case .picture(let panel) = place { panel.overlay.isHidden = false }
+        }
+        places = next
         shownChanged()
     }
 
@@ -159,11 +184,10 @@ final class PictureStageView: NSView {
     }
 
     private func shownChanged() {
-        let surveying = surveyCount > 0
-        main.isHidden = surveying
-        candidate.isHidden = !comparing || surveying
-        divider.isHidden = !comparing || surveying
-        for (index, panel) in surveyPanels.enumerated() { panel.isHidden = index >= surveyCount }
+        let several = showsSeveral
+        main.isHidden = several
+        candidate.isHidden = !comparing || several
+        divider.isHidden = !comparing || several
         needsLayout = true
     }
     /// What is drawn behind the pictures; nil for the viewer's own background.
@@ -197,8 +221,8 @@ final class PictureStageView: NSView {
     override func layout() {
         super.layout()
         let room = bounds
-        if surveyCount > 0 {
-            layOutSurvey(in: room)
+        if showsSeveral {
+            layOutSeveral(in: room)
         } else if comparing {
             let half = ((room.width - 1) / 2).rounded(.down)
             main.frame = NSRect(x: 0, y: 0, width: half, height: room.height)
@@ -209,31 +233,41 @@ final class PictureStageView: NSView {
         }
     }
 
-    /// Survey's pictures in their places, a little in from the stage's edges; each sliding there in 0.2 s when one was
-    /// taken out (none with Reduce Motion), so the eye follows it.
-    private func layOutSurvey(in room: NSRect) {
-        let margin = Self.surveyGap
-        let inside = room.insetBy(dx: margin, dy: margin)
-        var aspects = surveyAspects()
-        if aspects.count < surveyCount { aspects += Array(repeating: nil, count: surveyCount - aspects.count) }
-        let laid = SurveyLayout.places(
-            aspects: Array(aspects.prefix(surveyCount)), in: inside.size, gap: Self.surveyGap,
-            captionBelow: surveyCaptionBelow)
-        surveyRows = laid.rows
+    /// The places in balanced rows, a little in from the stage's edges; each sliding there in 0.2 s when one was taken
+    /// out or put in (none with Reduce Motion), so the eye follows it.
+    private func layOutSeveral(in room: NSRect) {
+        let gap = Self.gap
+        let inside = room.insetBy(dx: gap, dy: gap)
+        var items = placeItems()
+        if items.count < places.count {
+            items += Array(repeating: .picture(aspect: nil), count: places.count - items.count)
+        }
+        let endsWithMore = if case .more = places.last { true } else { false }
+        let laid = SeveralLayout.places(
+            items: Array(items.prefix(places.count)), in: inside.size, gap: gap, captionBelow: captionBelow,
+            lastJoinsARow: endsWithMore)
+        rows = laid.rows
         let slides = slidesNextLayout && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         slidesNextLayout = false
-        for (panel, place) in zip(surveyPanels, laid.places) {
-            panel.surveyCaptionBelow = surveyCaptionBelow
-            let frame = place.cell.offsetBy(dx: inside.minX, dy: inside.minY).integral
-            if slides, panel.frame != frame, !panel.frame.isEmpty {
+        for (place, laidOut) in zip(places, laid.places) {
+            let frame = laidOut.cell.offsetBy(dx: inside.minX, dy: inside.minY).integral
+            switch place {
+            case .picture(let panel): panel.captionBelow = captionBelow
+            case .tile(let tile):
+                tile.pictureRect = laidOut.picture.offsetBy(dx: -laidOut.cell.minX, dy: -laidOut.cell.minY).integral
+            case .more: break
+            }
+            let view = place.view
+            if slides, view.frame != frame, !view.frame.isEmpty {
                 NSAnimationContext.runAnimationGroup { context in
                     context.duration = 0.2
                     context.allowsImplicitAnimation = true
-                    panel.animator().frame = frame
+                    view.animator().frame = frame
                 }
-            } else if panel.frame != frame {
-                panel.frame = frame
+            } else if view.frame != frame {
+                view.frame = frame
             }
         }
+        onLaidOut()
     }
 }

@@ -80,7 +80,7 @@ extension MainWindowController {
     var tagKeyCanRun: Bool { tagKeyTarget() != nil }
 
     private func tagKeyTarget() -> TagKeyTarget? {
-        // The Viewer view: what its commands act on, the selection, or Compare's candidate or Survey's active picture.
+        // The Viewer view: what its commands act on, the selection, however many items it shows.
         // One file tagged moves on to the next when the viewer's setting says so. The folder tree with the keyboard
         // tags nothing there, as in the other views.
         if let viewer = viewerInView {
@@ -117,11 +117,8 @@ extension MainWindowController {
     @discardableResult
     private func showNext(after target: TagKeyTarget, orBefore: Bool) -> Bool {
         guard let pane = target.pane else { return false }
-        // In Survey the next of its pictures becomes active, whatever the list shows after it; the file under it
-        // doesn't step.
-        if let viewer = target.viewer, viewer.isSurveying {
-            return pane.viewer === viewer && viewer.activateNextInSurvey()
-        }
+        // With several shown the tag went on every item shown: there is no next one to step to.
+        if let viewer = target.viewer, viewer.showsSeveral { return false }
         guard let next = target.after ?? (orBefore ? target.before : nil) else { return false }
         if let viewer = target.viewer {
             // The Viewer view steps on, as → does; Compare's candidate through the pictures, past the select.

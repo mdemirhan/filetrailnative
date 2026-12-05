@@ -278,7 +278,7 @@ extension ExplorerTabGroup: WriteSessionHost {
     var isClosed: Bool { isDestroyed }
     var activeTabID: Int? { selected?.windowID }
     var currentPath: String { selected?.shownFolderPath ?? "" }
-    /// The active pane's selection, whatever its commands act on (a Survey's active picture): a write's end tells by it
+    /// The active pane's selection, what its commands act on: a write's end tells by it
     /// whether the person picked something else meanwhile.
     var selectedPaths: [String] { selected?.activePane.content.selection.paths ?? [] }
     var isSearching: Bool { selected?.searchRootPath != nil }

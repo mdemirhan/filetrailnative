@@ -38,6 +38,11 @@ Open faults are in [known-issues.md](known-issues.md).
   Grouped, in the Previews view, with a rename under way or for a new order, every row is still drawn again (the scroll and the selection kept, each preview checked again): drawing every row held the main thread 26 to 60 ms in a folder of 3,000 items (median, by view; 76 ms at worst, 2026-11-22), about 200 ms in the packed views of 10,000.
   Groups need their headers moved with the items, and the List's rows aren't its entries there.
 
+- **The window's commands worked out over the whole selection at every change of it.**
+  The menu bar, the toolbar's buttons and the status line each build what the command rules read (`commandContext`, a few passes over the selection and the list) at each change, and the lead moving counts as one.
+  Measured on 2026-12-05 in an optimized build, a folder of 5,000 pictures in the Viewer view: a step of the lead costs about 33 ms of the main thread with all 5,000 selected and about 20 ms with 500, against about 19 ms for a step of one file alone, as before Several; the rules' answers are kept while what they read stays the same (`CommandAvailabilityMemo`), which took the 5,000 from about 105 ms.
+  Building the context once per change for all who read it, and the status line's sums only where the selection's items change, is the rest.
+
 ## Small things left as they are
 
 - **The response cache's 3-second lifetime, the hand-written app-state writer, the visited-folders ranking constants, the path bar's 250 ms single-click delay, matching AppKit's private views by class name.**

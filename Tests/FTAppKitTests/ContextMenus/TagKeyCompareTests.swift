@@ -1,4 +1,4 @@
-// A tag key while Compare shows two pictures: it tags the candidate, never the select, and steps the candidate on
+// A tag key while Compare shows two pictures tags the two selected, as in a list; the bottom bar tells of the candidate
 import AppKit
 import FTFileSystem
 import FTFoundation
@@ -9,7 +9,7 @@ import Testing
 @testable import FTAppKit
 
 extension ExplorerWindowlessTests.TagKeyPressTests {
-    @Test func aTagKeyInCompareTagsTheCandidateAndStepsItOn() async throws {
+    @Test func aTagKeyInCompareTagsTheTwoAndStaysOnThem() async throws {
         let harness = try ExplorerHarness.windowless()
         for (index, color) in [TestPictures.Color.red, .green, .blue].enumerated() {
             try TestPictures.writeJPEG(
@@ -27,21 +27,23 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         #expect(await waitUntil { viewer.path == pictures[0] && viewer.pictures.main.drawn != nil })
         tab.focusPane(pane)
         #expect(await waitUntil { viewer.hasKeyboard })
-        viewer.beginCompare(candidate: pictures[1])
-        #expect(viewer.comparePath == pictures[1])
+        tab.perform(.compare)
+        #expect(await waitUntil { viewer.comparePath == pictures[1] })
+        #expect(pane.content.selection.paths == [pictures[0], pictures[1]])
 
+        // Both selected, both tagged, as in a list; with two tagged there is no next one to show, so Compare stays on
+        // them (the owner, 2026-12-05).
         #expect(tab.viewerPagesKey(try option(1, tab)))
         await written(tab)
         #expect(read(pictures[1]) == [FinderTag(name: "Green", color: .green)])
-        #expect(read(pictures[0]).isEmpty)
-        // Moving on steps the candidate, the select staying on the left.
-        #expect(await waitUntil { viewer.comparePath == pictures[2] })
-        #expect(viewer.path == pictures[0])
+        #expect(read(pictures[0]) == [FinderTag(name: "Green", color: .green)])
+        #expect(read(pictures[2]).isEmpty)
+        #expect(viewer.comparePath == pictures[1] && viewer.path == pictures[0])
         await harness.close()
     }
 
     // The bottom bar tells of the candidate in Compare, whose name the bar says and whose tags it shows: its pixels and
-    // its size, not the select's.
+    // its zoom, not the select's; sizes are the selection's, on the right, as in every view.
     @Test func theBottomBarTellsOfTheCandidateInCompare() async throws {
         let harness = try ExplorerHarness.windowless()
         try TestPictures.writeJPEG(width: 400, height: 300, color: .red, to: harness.folder.appending("1.jpg"))
@@ -59,17 +61,16 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         // The palette's Next File and Previous File are on where a step would go: the first file has none before it.
         #expect(tab.paletteKeyCommandCanRun(.nextViewerFile) == true)
         #expect(tab.paletteKeyCommandCanRun(.previousViewerFile) == false)
-        viewer.beginCompare(candidate: pictures[1])
-        let size = try #require(tab.content.listedEntry(at: pictures[1])?.sizeBytes)
+        tab.perform(.compare)
         let candidate = viewer.pictures.candidate.imageView
         #expect(
             await waitUntil {
-                bar.fileStatus?.hasPrefix("640 × 480") == true
-                    && bar.fileStatus?.hasSuffix(SizeText.size(size)) == true
-            }, "\(bar.fileStatus ?? "none")")
+                viewer.pictures.candidate.drawn != nil && bar.fileStatus?.hasPrefix("640 × 480") == true
+            },
+            "\(bar.fileStatus ?? "none")")
         // Its zoom, too: the two are zoomed by the share of each picture.
         let percent = Int((candidate.scale * 100).rounded())
-        #expect(bar.fileStatus?.contains(" · \(percent)% · ") == true, "\(bar.fileStatus ?? "none")")
+        #expect(bar.fileStatus == "640 × 480 · \(percent)%", "\(bar.fileStatus ?? "none")")
         // With two pictures the candidate has nowhere to step, past the select.
         #expect(tab.paletteKeyCommandCanRun(.nextViewerFile) == false)
         #expect(tab.paletteKeyCommandCanRun(.previousViewerFile) == false)

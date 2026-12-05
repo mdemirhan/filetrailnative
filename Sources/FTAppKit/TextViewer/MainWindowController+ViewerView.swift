@@ -1,8 +1,9 @@
-// The Viewer view: the pane's selection shown large, one file, Compare's two or Survey's pictures, over a filmstrip
-// of the folder's items that is the pane's list
+// The Viewer view: the pane's selection shown large, one file, Compare's two or several items together, over a
+// filmstrip of the folder's items that is the pane's list
 import AppKit
 import FTFileSystem
 import FTFoundation
+import UniformTypeIdentifiers
 
 extension MainWindowController {
     /// The viewer of `pane`'s Viewer view, while it shows.
@@ -80,8 +81,10 @@ extension MainWindowController {
     func viewerPaneGone(_ folderPane: ViewerFolderPane, of pane: BrowserPane) {
         guard pane.viewer === folderPane.viewer else { return }
         pane.viewer = nil
-        // A file it followed to a new name is the Viewer view's no longer.
+        // A file it followed to a new name is the Viewer view's no longer, nor the order of what it showed together.
         pane.viewerFileMovedTo = nil
+        pane.viewerWaitsForRead = false
+        pane.severalOrder.forget()
         // The status bar says the folder's again, in the theme's look.
         pane.content.contentShell.pathBarRow.fileStatus = nil
         pane.content.viewerChromeIsDark(false)
@@ -93,24 +96,33 @@ extension MainWindowController {
     // MARK: Going in and out
 
     /// Space, Open in Viewer, and Return or a double-click set to Show in Viewer: the active pane shows its selection
-    /// in the Viewer view, the lead file large. A selection with no file in it (folders alone) has nothing to show,
-    /// and nothing changes. False where nothing changed.
+    /// in the Viewer view, `lead` leading where it is selected; nothing selected, the Viewer view says so (the owner,
+    /// 2026-12-05). False where it shows already.
     @discardableResult
     func viewFile(leading lead: String? = nil) -> Bool {
         let pane = activePane
         guard pane.shownViewMode != .viewer, pane.viewer == nil else { return false }
         let content = pane.content
-        let files = content.selectedEntries.filter(ViewerStrip.isStop)
-        let wanted = lead.flatMap { lead in files.first { samePath($0.path, lead) } }
-        guard let first = wanted ?? leadFile(among: files, of: content) else { return false }
-        // The file shown leads the selection, which stays as it is.
-        if content.selection.leadPath.map({ !samePath($0, first.path) }) ?? true {
-            var selection = content.selection
-            selection.leadPath = first.path
-            content.selectionChanged(selection)
+        // The file asked for leads the selection, which stays as it is.
+        if let lead, content.selection.paths.contains(where: { samePath($0, lead) }),
+            content.selection.leadPath.map({ !samePath($0, lead) }) ?? true
+        {
+            content.selectionChanged(Self.leading(content.selection, with: lead))
+        } else if lead == nil {
+            startAtTheFirstPage(of: pane)
         }
         enterViewerPassing(pane)
         return true
+    }
+
+    /// Entering the Viewer view with more items selected than it has places: the first page shows, led by the first
+    /// item selected in the list's order. ⌘A and a run selected leave the lead at their end, which would open on the
+    /// last page.
+    private func startAtTheFirstPage(of pane: BrowserPane) {
+        let content = pane.content
+        guard content.selection.paths.count > SeveralState.places, let state = severalState(of: pane), state.lead != 0
+        else { return }
+        content.selectionChanged(Self.leading(content.selection, with: state.selected[0]))
     }
 
     /// `pane` shows the Viewer view as a passing look (`BrowserPane.viewerIsPassing`), its view before the one Esc goes
@@ -119,15 +131,6 @@ extension MainWindowController {
         pane.viewBeforeViewer = pane.shownViewMode
         pane.showViewerPassing()
         focusViewerView(of: pane)
-    }
-
-    /// The selection's lead among `files`, the selected files, where it is one; else the first of them in the list's
-    /// order.
-    private func leadFile(among files: [DirectoryEntry], of content: ContentPaneController) -> DirectoryEntry? {
-        if let lead = content.selection.leadPath, let file = files.first(where: { samePath($0.path, lead) }) {
-            return file
-        }
-        return files.min { (content.position(of: $0.path) ?? .max) < (content.position(of: $1.path) ?? .max) }
     }
 
     /// Open in Viewer from a file's right-click menu: that file, selected first.
@@ -143,6 +146,7 @@ extension MainWindowController {
         if mode == .viewer, pane.viewerIsPassing { return pane.setMode(.viewer) }
         guard mode != pane.shownViewMode else { return }
         if mode == .viewer {
+            startAtTheFirstPage(of: pane)
             pane.viewBeforeViewer = pane.shownViewMode
             pane.setMode(mode)
             focusViewerView(of: pane)
@@ -216,35 +220,40 @@ extension MainWindowController {
     }
 
     /// The selection or the list of `pane` changed, by whatever changed them: the Viewer view shows the selection as
-    /// it is now. Nothing selected, a file of the list is selected, the one that took the place of those that went or
-    /// the first, as the Viewer shows a file while there is one. A file with edits not saved is asked about before
-    /// another shows; Cancel selects it again.
+    /// it is now, one item alone, several together (the owner, 2026-12-05), or nothing selected, which it says. Items
+    /// that left the list leaving nothing selected (Move to Trash, another app took them) have the file that took their
+    /// place selected, as a step would go on. A file with edits not saved is asked about before something else shows,
+    /// several items too; Cancel selects it again.
     func viewerSelectionChanged(in pane: BrowserPane) {
         guard let viewer = viewerOfView(in: pane) else { return }
         if selectMovedFile(in: pane) { return }
         // The list as it was before this change, where an item that left stood.
         let before = viewer.strip
         let strip = viewerStrip(of: pane)
+        let content = pane.content
         guard let lead = viewerLead(of: pane) else {
             // Selected after the list has settled, not in the middle of the change that left nothing selected.
-            if strip.hasFiles {
+            if content.selection.gapIndex != nil || !content.droppedByWrite.isEmpty {
                 selectFileSoon(in: pane)
-            } else if viewer.path != nil, !viewer.isDirty {
-                viewer.show(nil)
+            } else if !viewer.isDirty {
+                // Edits not saved of a file gone from the strip stay on screen, nothing selected (`selectFileSoon`).
+                viewer.showNothingSelected(folderHasFiles: strip.hasFiles)
             }
             showStrip(of: viewer, in: pane)
             return
         }
-        // Another item chosen over a file with edits not saved, listed or gone from the list (another app moved it
-        // away, or deleted it, and nothing is selected in its place meanwhile: `selectFileSoon`).
-        if viewer.isDirty, !Self.isShown(lead, in: viewer) { return askBeforeLeaving(viewer, in: pane) }
-        // Compare first: begun on Survey's active picture shown alone (Return, then C), a Survey waits behind it.
+        let several = severalState(of: pane)
+        // Another item chosen over a file with edits not saved, or several in its place, listed or gone from the list
+        // (another app moved it away, or deleted it, and nothing is selected in its place meanwhile: `selectFileSoon`).
+        if viewer.isDirty, several != nil || !Self.isShown(lead, in: viewer) {
+            return askBeforeLeaving(viewer, in: pane)
+        }
         if viewer.isComparing || viewer.compareWhenShown != nil {
             if candidateLeft(viewer, in: pane, before: before) { return }
             compareSelectionChanged(viewer, in: pane, lead: lead)
-        } else if viewer.pictures.survey != nil {
-            surveySelectionChanged(viewer, in: pane, lead: lead)
-        } else if !Self.isShown(lead, in: viewer) {
+        } else if let several {
+            showSeveral(several, in: viewer, of: pane)
+        } else if viewer.showsSeveral || viewer.showsNothing || !Self.isShown(lead, in: viewer) {
             viewer.show(lead, focus: viewer.hasKeyboard || pane === activePane && focusedPane == .content)
         }
         showStrip(of: viewer, in: pane)
@@ -300,7 +309,7 @@ extension MainWindowController {
             drop.flatMap { target in viewer.path.map { samePath($0, target.path) } == true ? target.state : nil })
         viewer.refreshChrome()
         viewer.labelPicture()
-        viewer.lookSurvey()
+        viewer.lookSeveral()
     }
 
     /// Nothing selected in the Viewer view: once the change that left nothing selected is over, the file that took
@@ -333,7 +342,12 @@ extension MainWindowController {
                     return pane.content.select(paths: [shown])
                 }
                 let strip = self.viewerStrip(of: pane)
-                guard let file = strip.file(near: pane.content.selection.gapIndex, skipping: gone) else { return }
+                guard let file = strip.file(near: pane.content.selection.gapIndex, skipping: gone) else {
+                    // No file left (the last moved to the Trash, or the filters hiding every one, folders left): the
+                    // Viewer says nothing is selected, the item gone no longer on screen.
+                    viewer.showNothingSelected(folderHasFiles: strip.hasFiles)
+                    return self.showStrip(of: viewer, in: pane)
+                }
                 pane.content.select(paths: [file])
             }
         }
@@ -364,10 +378,14 @@ extension MainWindowController {
     /// first, and Cancel leaves the selection as it was.
     func changeViewerSelection(in pane: BrowserPane, to next: ContentSelection) {
         let content = pane.content
-        // What is chosen now takes over from a file followed to a new name not listed yet.
+        // What is chosen now takes over from a file followed to a new name not listed yet, and from names given by a
+        // write that the folder read again would list: what is chosen here is listed already.
         pane.viewerFileMovedTo = nil
+        pane.viewerWaitsForRead = false
+        // Edits not saved are asked about before another item shows, or several, or nothing.
+        let lead = next.leadPath ?? next.paths.first
         guard let viewer = viewerOfView(in: pane), viewer.isDirty,
-            let lead = next.leadPath ?? next.paths.first, !Self.isShown(lead, in: viewer)
+            next.paths.count > 1 || lead.map({ !Self.isShown($0, in: viewer) }) ?? true
         else { return content.selectionChanged(next) }
         Task { [weak self, weak pane] in
             guard await viewer.confirmLeave(), let self, let pane, self.viewerOfView(in: pane) === viewer else {
@@ -385,7 +403,7 @@ extension MainWindowController {
         let strip = viewerStrip(of: pane)
         // Compare waiting for its select to be read is Compare already: its candidate leads, its select marked.
         let comparing = viewer.isComparing || viewer.compareWhenShown != nil
-        let lead = viewer.surveyActivePath ?? viewer.comparePath ?? viewer.compareWhenShown ?? viewer.path
+        let lead = viewer.comparePath ?? viewer.compareWhenShown ?? viewer.path
         let current = lead.flatMap { content.position(of: $0) }
         let selected = content.selection.paths
         var members = IndexSet()
@@ -402,16 +420,22 @@ extension MainWindowController {
         // candidate stepping through the folder's pictures, its select and it the selection, says its place in the
         // folder.
         let stepsAmongSelection = viewer.isComparing ? compareStepsAmongSelection(in: pane) : selected.count > 1
-        let selectedFiles = stepsAmongSelection ? strip.placedFiles(among: selected, in: content) : nil
+        // Several shown say their lead's place themselves: the selected files aren't sorted for nothing.
+        let selectedFiles =
+            stepsAmongSelection && !viewer.showsSeveral ? strip.placedFiles(among: selected, in: content) : nil
         let leadIndex = selectedFiles.flatMap { ViewerStrip.index(ofPlace: current, in: $0) }
-        if lead != nil, let files = selectedFiles {
+        if let several = viewer.several, viewer.showsSeveral {
+            // Several shown: the lead's place among every item selected, as ← and → go through them.
+            viewer.position = (several.lead, several.selected.count)
+            viewer.positionIsOfSelection = true
+        } else if lead != nil, let files = selectedFiles {
             viewer.position = leadIndex.map { ($0, files.count) }
             viewer.positionIsOfSelection = true
         } else {
             viewer.position = current.flatMap { strip.fileRank(at: $0) }.map { ($0, strip.fileCount) }
             viewer.positionIsOfSelection = false
         }
-        guard !viewer.isSurveying, let current else {
+        guard !viewer.showsSeveral, let current else {
             viewer.labelPicture()
             return
         }
@@ -429,20 +453,18 @@ extension MainWindowController {
         viewer.labelPicture()
     }
 
-    /// The status bar under the Viewer view: what it says of its file, and with several selected, how many are, as a
-    /// list's says ("480 × 320 · 100% · 109 KB · 3 of 12 selected").
+    /// The status bar under the Viewer view: on its left what it says of the item on screen ("480 × 320 · 100%"), and
+    /// on its right the selection's count and size, as every view's (the owner, 2026-12-05).
     func showViewerStatus(of pane: BrowserPane) {
         guard let viewer = pane.viewer else { return }
-        var parts = [viewer.lastStatus ?? ""].filter { !$0.isEmpty }
+        let parts = [viewer.lastStatus ?? ""].filter { !$0.isEmpty }
         let content = pane.content
-        if content.selection.paths.count > 1 {
-            parts.append(
-                StatusSummary.content(itemCount: content.entries.count, selectedCount: content.selection.paths.count))
-        }
         // With nothing to say of what shows (no file, a folder's card): the folder's own status and path bar, as in
         // any view. Not while a file is read: the bar stays the file's, empty, rather than showing the folder's line
-        // for that moment (the owner, 2026-12-05).
-        guard !parts.isEmpty || viewer.isReadingFile else {
+        // for that moment (the owner, 2026-12-05). Nor while several show, whose lead may be a picture, which has its
+        // pixels to say, or another item, which has nothing: the bar stays theirs as the lead moves, not the path
+        // coming and going at each step.
+        guard !parts.isEmpty || viewer.isReadingFile || viewer.showsSeveral else {
             content.contentShell.pathBarRow.fileStatus = nil
             return
         }
@@ -453,20 +475,19 @@ extension MainWindowController {
 
     /// Next File and Previous File (→ and ←, the bar's arrows), First File and Last File: the selection moves to the
     /// next or previous file of the list, folders passed over, the file selected alone; with several selected, the
-    /// lead moves among the selected files, the selection kept. In Compare the candidate steps, past the select; in
-    /// Survey the arrows are its own. At an end the key beeps, as a list's arrows stop at its ends. False when it
-    /// didn't step; `beeps` false for a step tried quietly.
+    /// lead moves among the selected files, the selection kept, or with several shown among every item shown, across
+    /// their pages. In Compare the candidate steps, past the select. Nothing selected, → selects the first file and ←
+    /// the last. At an end the key beeps, as a list's arrows stop at its ends. False when it didn't step; `beeps` false
+    /// for a step tried quietly.
     @discardableResult
     func stepFile(by step: Int, toEnd: Bool = false, beeps: Bool = true) -> Bool {
         guard let pane = panes.first(where: { viewerOfView(in: $0) != nil && $0.viewer === commandViewer }),
             let viewer = viewerOfView(in: pane)
         else { return false }
-        guard !viewer.isSurveying, let next = stepTarget(by: step, toEnd: toEnd, in: pane) else {
+        guard let next = stepTarget(by: step, toEnd: toEnd, in: pane) else {
             if beeps { NSSound.beep() }
             return false
         }
-        // A step from Survey's active picture shown alone (Return) forgets the Survey waiting behind it.
-        if viewer.pictures.survey != nil { viewer.leaveSurveyPictures(forget: true) }
         viewer.lastStepForward = step > 0
         changeViewerSelection(in: pane, to: next)
         return true
@@ -475,9 +496,9 @@ extension MainWindowController {
     /// Whether Next File (`step` 1) or Previous File (-1) would step now, as `stepFile` would: for the command palette,
     /// which dims it where it wouldn't.
     func canStepFile(by step: Int, toEnd: Bool = false) -> Bool {
-        guard let pane = panes.first(where: { viewerOfView(in: $0) != nil && $0.viewer === commandViewer }),
-            viewerOfView(in: pane)?.isSurveying == false
-        else { return false }
+        guard let pane = panes.first(where: { viewerOfView(in: $0) != nil && $0.viewer === commandViewer }) else {
+            return false
+        }
         return stepTarget(by: step, toEnd: toEnd, in: pane) != nil
     }
 
@@ -508,7 +529,16 @@ extension MainWindowController {
             guard pictures.indices.contains(target), target != index else { return nil }
             return Self.leading(selection, with: pictures[target].path)
         }
-        guard let lead = viewerLead(of: pane) else { return nil }
+        // Several shown: the lead among every item selected, across their pages.
+        if let several = viewer.several, viewer.showsSeveral {
+            let target = toEnd ? (step > 0 ? several.selected.last : several.selected.first) : several.lead(by: step)
+            guard let target, !samePath(target, several.leadPath) else { return nil }
+            return Self.leading(selection, with: target)
+        }
+        // Nothing selected: the first file, or the last, as a list's arrows begin.
+        guard let lead = viewerLead(of: pane) else {
+            return strip.endFile(last: step < 0).map { .single($0) }
+        }
         if selection.paths.count > 1 {
             let files = strip.placedFiles(among: selection.paths, in: content)
             // From a lead that isn't a file (a folder selected with them), the first or the last file.
@@ -559,14 +589,16 @@ extension MainWindowController {
 
     /// `paths` in the order the list shows them.
     static func inListOrder(_ paths: [String], in content: ContentPaneController) -> [String] {
-        paths.sorted { (content.position(of: $0) ?? .max) < (content.position(of: $1) ?? .max) }
+        // Each place looked up once, not at every comparison: a selection of thousands is sorted at each follow.
+        paths.map { (path: $0, place: content.position(of: $0) ?? .max) }.sorted { $0.place < $1.place }.map(\.path)
     }
 
     // MARK: The filmstrip
 
-    /// A click in the filmstrip on the item at `index`, as a list takes its clicks: a plain click selects it alone
-    /// and shows it, ⌘ adds it to the selection or takes it out, ⇧ selects the run from the anchor. In Compare a plain
-    /// click on another picture makes it the candidate; in Survey on one of its pictures, the active one.
+    /// A click in the filmstrip on the item at `index`, as a list takes its clicks (the owner, 2026-12-05): a plain
+    /// click selects it alone, selected already or not, and shows it; ⌘ adds it to the selection or takes it out; ⇧
+    /// selects the run from the anchor. The strip chooses what is selected; a click on an item's place among several
+    /// shown moves the lead.
     func filmstripChose(_ index: Int, click: FilmstripClick, in pane: BrowserPane) {
         guard let viewer = viewerOfView(in: pane) else { return }
         let content = pane.content
@@ -577,46 +609,10 @@ extension MainWindowController {
         let paths = content.entryPaths
         let selection = content.selection
         switch click {
-        case .toggle:
-            growViewerSelection(in: pane, to: selection.toggled(entryPaths: paths, path: chosen))
-            return
-        case .extend:
-            // Over pictures, to a picture: the pictures of the run, as ⇧→ and ⇧← make it.
-            let anchor = selection.anchorPath ?? selection.leadPath ?? chosen
-            let overPictures =
-                viewer.pictures.survey != nil || viewer.isComparing
-                || (viewerLead(of: pane).map { Self.isListedPicture($0, in: content) } == true
-                    && Self.isListedPicture(anchor, in: content))
-            guard overPictures, Self.isListedPicture(chosen, in: content) else {
-                growViewerSelection(in: pane, to: selection.extended(entryPaths: paths, to: chosen))
-                return
-            }
-            let run = Self.pictureRun(
-                from: anchor, to: chosen, keeping: Set(selection.paths.lazy.map(DiskPath.init)), in: content)
-            growViewerSelection(in: pane, to: ContentSelection(paths: run, anchorPath: anchor, leadPath: chosen))
-            return
-        case .plain:
-            break
+        case .toggle: changeViewerSelection(in: pane, to: selection.toggled(entryPaths: paths, path: chosen))
+        case .extend: changeViewerSelection(in: pane, to: selection.extended(entryPaths: paths, to: chosen))
+        case .plain: changeViewerSelection(in: pane, to: .single(chosen))
         }
-        let selected = selection.paths.contains { samePath($0, chosen) }
-        if viewer.isSurveying, selected, viewer.pictures.survey?.shows(chosen) == true {
-            return changeViewerSelection(in: pane, to: Self.leading(selection, with: chosen))
-        }
-        if viewer.isComparing, let select = viewer.path {
-            // What can't be the candidate (a folder, another kind of file, the select) is selected alone, which ends
-            // Compare, as a click does in Survey.
-            guard Self.isListedPicture(chosen, in: pane.content), !samePath(chosen, select) else {
-                return changeViewerSelection(in: pane, to: .single(chosen))
-            }
-            if selected, compareStepsAmongSelection(in: pane) {
-                return changeViewerSelection(in: pane, to: Self.leading(selection, with: chosen))
-            }
-            return changeViewerSelection(
-                in: pane,
-                to: ContentSelection(
-                    paths: Self.inListOrder([select, chosen], in: content), anchorPath: select, leadPath: chosen))
-        }
-        changeViewerSelection(in: pane, to: .single(chosen))
     }
 
     /// A double-click in the filmstrip (`index`, the place of its second click): the item its first click selected, a
@@ -662,14 +658,15 @@ extension MainWindowController {
         changeViewerSelection(in: pane, to: ContentSelection(paths: files, anchorPath: files[0], leadPath: lead))
     }
 
-    /// Deselect All in the Viewer view: the file shown alone, as the Viewer shows a file while there is one.
+    /// Deselect All in the Viewer view: nothing selected, as in every view, which the Viewer says (the owner,
+    /// 2026-12-05).
     func deselectAllInViewer(of pane: BrowserPane) {
-        guard let lead = viewerLead(of: pane) else { return }
-        changeViewerSelection(in: pane, to: .single(lead))
+        guard !pane.content.selection.isEmpty else { return }
+        changeViewerSelection(in: pane, to: .empty)
     }
 
     /// Invert Selection in the Viewer view: the items not selected, the first file among them leading; with every
-    /// item selected, the file shown stays alone.
+    /// item selected, nothing, as Deselect All leaves it.
     func invertSelectionInViewer(of pane: BrowserPane) {
         let content = pane.content
         content.applyPendingFilter()
@@ -679,129 +676,32 @@ extension MainWindowController {
         changeViewerSelection(in: pane, to: next)
     }
 
-    /// ⇧→ and ⇧←: the selection runs from its anchor to the next or previous file, as a list's ⇧ and an arrow do.
-    /// Over a picture, Compare's or Survey's, the run's far end moves by a picture, the other files between passed over
-    /// and not put in (`pictureRun`): away from the anchor the next picture comes in, toward it the end's goes, as
-    /// Survey grew and shrank before the selection was its; what was selected apart from the run stays. False at an
-    /// end, and in Survey at six pictures.
+    /// ⇧→ and ⇧←: the selection runs from its anchor to the next or previous file from its lead, as a list's ⇧ and an
+    /// arrow do (the owner, 2026-12-05): of any kind, folders passed over as the arrows pass them, and with no count
+    /// but the folder's; the Viewer shows what is selected. Nothing selected, the first file or the last. False at an
+    /// end.
     @discardableResult
     func extendViewerSelection(forward: Bool, in pane: BrowserPane) -> Bool {
-        guard let viewer = viewerOfView(in: pane) else { return false }
+        guard viewerOfView(in: pane) != nil else { return false }
         let content = pane.content
         let strip = viewerStrip(of: pane)
         let selection = content.selection
-        guard let lead = viewerLead(of: pane), let place = content.position(of: lead) else { return false }
-        let way = forward ? 1 : -1
-        // Pictures' run where it began on a picture (or Compare or Survey shows); else the list's, as from a card.
-        let anchorsOnPicture = selection.anchorPath.map { Self.isListedPicture($0, in: content) } ?? true
-        guard
-            viewer.pictures.survey != nil || viewer.isComparing
-                || (Self.isListedPicture(lead, in: content) && anchorsOnPicture)
-        else {
-            guard let target = strip.file(from: place, by: way) else { return false }
-            return growViewerSelection(in: pane, to: selection.extended(entryPaths: content.entryPaths, to: target))
-        }
-        // The run is the anchor's: the stretch around it whose pictures are all selected, the other files in it passed
-        // over whether selected or not, out to its last picture after it, or else before it, from an anchor that isn't
-        // a picture too (a folder ⇧→ began on). A picture ⌘-clicked in apart from it isn't of it, and stays as it is.
-        let selected = Set(selection.paths.lazy.map(DiskPath.init))
-        let anchor = selection.anchorPath.flatMap { selected.contains(DiskPath($0)) ? $0 : nil } ?? lead
-        guard let anchorPlace = content.position(of: anchor) else { return false }
-        let listed = content.entryPaths
-        func runEnd(by step: Int) -> Int? {
-            var at = anchorPlace + step
-            var end: Int?
-            while listed.indices.contains(at) {
-                if Self.isPictureEntry(content.entries[at]) {
-                    guard selected.contains(DiskPath(listed[at])) else { break }
-                    end = at
-                }
-                at += step
-            }
-            return end
-        }
-        let endPlace = runEnd(by: 1) ?? runEnd(by: -1) ?? anchorPlace
-        let end = listed[endPlace]
-        let target: String?
-        if endPlace == anchorPlace || (endPlace > anchorPlace) == forward {
-            // Away from the anchor: the next picture comes in, those selected on the way passed over.
-            var at = endPlace
-            var next: String?
-            repeat {
-                next = strip.picture(from: at, by: way)
-                at = next.flatMap { content.position(of: $0) } ?? at
-            } while next.map { selected.contains(DiskPath($0)) } == true
-            target = next
-        } else {
-            // Toward it: the end's picture goes, the end coming to the next picture of the run on the way.
-            var at = endPlace
-            var next: String?
-            repeat {
-                next = strip.picture(from: at, by: way)
-                at = next.flatMap { content.position(of: $0) } ?? at
-            } while next.map { !samePath($0, anchor) && !selected.contains(DiskPath($0)) } == true
-            target = next
-        }
-        guard let target else { return false }
-        // Outside the run, what was put in apart from it stays.
-        let run = Set(
-            ContentSelection.rangePaths(entryPaths: listed, anchor: anchor, target: end).lazy.map(DiskPath.init))
-        let apart = selection.paths.filter { !run.contains(DiskPath($0)) }
-        let grown = Self.pictureRun(from: anchor, to: target, keeping: selected, in: content)
-        return growViewerSelection(
-            in: pane,
-            to: ContentSelection(
-                paths: ContentSelection.merged(entryPaths: listed, current: grown, next: apart), anchorPath: anchor,
-                leadPath: target))
-    }
-
-    /// The run from `anchor` to `target` as the Viewer's gestures make it over pictures: its pictures, the anchor, and
-    /// what of it was selected already. The other files it passes over aren't put in, so the strip rings what Survey
-    /// shows (the owner, 2026-12-05: a run over pictures selected the files between, ringed with Survey's pictures).
-    static func pictureRun(
-        from anchor: String, to target: String, keeping selected: Set<DiskPath>, in content: ContentPaneController
-    ) -> [String] {
-        ContentSelection.rangePaths(entryPaths: content.entryPaths, anchor: anchor, target: target).filter {
-            samePath($0, anchor) || selected.contains(DiskPath($0)) || isListedPicture($0, in: content)
-        }
-    }
-
-    /// The selection grown or shrunk by the Viewer's own gestures, ⇧→ and ⇧← and a ⌘- or ⇧-click in the strip:
-    /// over a picture, Compare's or Survey's, Survey shows the pictures selected once there are two, the lead active,
-    /// as it grew from the picture shown before the selection was its (the owner, 2026-12-04: "they grow the
-    /// selection, and Survey shows it"); one left shows alone. Survey shows six at most: a seventh is refused, with a
-    /// beep, while it shows. False when nothing changed.
-    @discardableResult
-    func growViewerSelection(in pane: BrowserPane, to next: ContentSelection) -> Bool {
-        guard let viewer = viewerOfView(in: pane) else { return false }
-        let content = pane.content
-        let strip = viewerStrip(of: pane)
-        let pictures = strip.pictures(among: next.paths, in: content)
-        let surveying = viewer.pictures.survey != nil
-        if surveying, pictures.count > SurveyLayout.most,
-            pictures.count > strip.pictures(among: content.selection.paths, in: content).count
-        {
-            NSSound.beep()
-            return false
-        }
-        let overPicture = surveying || viewer.isComparing || viewer.shownBodyIsPicture
-        // Survey waiting behind its active picture shown alone (Return) shows again, grown or shrunk.
-        if surveying, !viewer.isSurveying { viewer.leaveSurveyPictures(forget: true) }
-        guard overPicture, viewer.pictures.survey == nil, pictures.count >= 2, !viewer.isDirty else {
-            changeViewerSelection(in: pane, to: next)
+        guard let lead = viewerLead(of: pane), let place = content.position(of: lead) else {
+            guard let first = strip.endFile(last: !forward) else { return false }
+            changeViewerSelection(in: pane, to: .single(first))
             return true
         }
-        // Into Survey, shown before the selection changes so the selection finds it showing: Compare's two and the
-        // picture shown alone grow into it, the lead active, or the first picture where the lead isn't one.
-        if viewer.isComparing { viewer.endCompareQuietly() }
-        viewer.compareWhenShown = nil
-        var state = SurveyState(chosen: pictures)
-        let lead = next.leadPath.flatMap { lead in state.place(of: lead) }
-        if let lead { state.activate(lead) }
-        viewer.showSurvey(state)
-        let active = state.activePath ?? pictures[0]
-        content.selectionChanged(lead == nil ? Self.leading(next, with: active) : next)
-        showStrip(of: viewer, in: pane)
+        let way = forward ? 1 : -1
+        var target = strip.file(from: place, by: way)
+        // Back toward the anchor the run ends at it, whatever kind of item it is (a folder ⇧→ began on), not past it.
+        if let anchor = selection.anchorPath, let anchorPlace = content.position(of: anchor),
+            anchorPlace != place, (anchorPlace - place).signum() == way,
+            target.flatMap({ content.position(of: $0) }).map({ ($0 - anchorPlace).signum() == way }) ?? true
+        {
+            target = anchor
+        }
+        guard let target else { return false }
+        changeViewerSelection(in: pane, to: selection.extended(entryPaths: content.entryPaths, to: target))
         return true
     }
 
@@ -837,18 +737,11 @@ extension MainWindowController {
         guard let viewer = viewerOfView(in: pane) else { return }
         let content = pane.content
         guard begins else {
-            // The candidate shows alone, the selection kept; over a Survey waiting for Return, its active picture, the
-            // select, which Return brings Survey back from.
+            // The selection shows as it is: the candidate, its lead, alone, or several together.
             viewer.compareWhenShown = nil
-            if viewer.pictures.survey != nil, let select = viewer.path,
-                content.selection.paths.contains(where: { samePath($0, select) })
-            {
-                content.selectionChanged(Self.leading(content.selection, with: select))
-            }
             return viewerSelectionChanged(in: pane)
         }
-        // Begun over a file with edits not saved (a text leading two pictures selected), they are asked about first,
-        // as Survey asks.
+        // Begun over a file with edits not saved (a text leading two pictures selected), they are asked about first.
         if viewer.isDirty {
             Task { [weak self, weak pane] in
                 guard await viewer.confirmLeave(), let self, let pane, self.viewerOfView(in: pane) === viewer else {
@@ -865,7 +758,8 @@ extension MainWindowController {
         let next: ContentSelection
         if selected.count >= 2 {
             // The picture shown stays on the left as the select, as C has it, and the selected picture after it is
-            // the candidate (the one before it from the last); a lead not among them, the first two.
+            // the candidate (the one before it from the last); a lead not among them, the first two. With several
+            // shown, the lead is the picture shown.
             if let shown = viewer.path, let index = selected.firstIndex(where: { samePath($0, shown) }) {
                 select = shown
                 candidate = selected[index + 1 < selected.count ? index + 1 : index - 1]
@@ -891,17 +785,14 @@ extension MainWindowController {
     /// its picture is read.
     /// False where the select, read already, can't be drawn (a picture that fails, one Quick Look shows): no Compare.
     private func beginCompare(select: String, candidate: String, in viewer: TextViewerController) -> Bool {
-        if !Self.isShown(select, in: viewer) {
-            if viewer.isSurveying { viewer.leaveSurveyPictures(forget: true) }
+        // Several shown read no file of their own: the select is shown, and Compare begins once it is read.
+        if !Self.isShown(select, in: viewer) || viewer.showsSeveral {
             viewer.show(select, focus: viewer.hasKeyboard)
             viewer.compareWhenShown = candidate
         } else if viewer.shownBodyIsPicture, viewer.showsPicture || viewer.pictures.main.path != nil {
-            // Survey shown ends; one waiting behind its active picture shown alone (Return) waits behind Compare too.
-            if viewer.isSurveying { viewer.leaveSurveyPictures(forget: true) }
             viewer.beginCompare(candidate: candidate)
         } else if viewer.file == nil {
             // Still being read: Compare begins once it is drawn.
-            if viewer.isSurveying { viewer.leaveSurveyPictures(forget: true) }
             viewer.compareWhenShown = candidate
         } else {
             return false
@@ -910,7 +801,8 @@ extension MainWindowController {
     }
 
     /// The selection changed in Compare: the candidate is the lead, which steps there; a lead that isn't a picture,
-    /// the select itself, or a select no longer selected ends Compare, the lead shown alone.
+    /// the select itself, or a select no longer selected ends Compare, and the Viewer shows the selection as it is
+    /// then: the lead alone, or several together.
     private func compareSelectionChanged(_ viewer: TextViewerController, in pane: BrowserPane, lead: String) {
         let content = pane.content
         guard let select = viewer.path, content.selection.paths.contains(where: { samePath($0, select) }),
@@ -918,7 +810,11 @@ extension MainWindowController {
         else {
             viewer.compareWhenShown = nil
             if viewer.isComparing { viewer.endCompareQuietly() }
-            if !Self.isShown(lead, in: viewer) { viewer.show(lead, focus: viewer.hasKeyboard) }
+            if let several = severalState(of: pane) {
+                showSeveral(several, in: viewer, of: pane)
+            } else if !Self.isShown(lead, in: viewer) {
+                viewer.show(lead, focus: viewer.hasKeyboard)
+            }
             return
         }
         if !viewer.isComparing {
@@ -1003,154 +899,87 @@ extension MainWindowController {
         showStrip(of: viewer, in: pane)
     }
 
-    // MARK: Survey
+    // MARK: Several shown together
 
-    /// ⇧⌘Y, View ▸ Survey: the pictures selected show together in the Viewer view, the first six, the lead active
-    /// where it is one of them.
-    func survey() { survey(in: activePane) }
-
-    func survey(in pane: BrowserPane) {
+    /// The items `pane` selects shown together, its page and lead, while two or more are selected and listed (the
+    /// owner, 2026-12-05): in the list's order, those its filters hide left out. Nil for fewer.
+    func severalState(of pane: BrowserPane) -> SeveralState? {
         let content = pane.content
-        let pictures = surveyPictures(of: pane)
-        guard pictures.count >= 2 else { return NSSound.beep() }
-        if viewerOfView(in: pane) == nil {
-            guard pane.viewer == nil else { return NSSound.beep() }
-            if let lead = content.selection.leadPath, !pictures.contains(where: { samePath($0, lead) }) {
-                content.selectionChanged(Self.leading(content.selection, with: pictures[0]))
-            }
-            enterViewerPassing(pane)
-        }
-        guard let viewer = viewerOfView(in: pane) else { return }
-        // Begun over a file with edits not saved (a text leading the selection), they are asked about first.
-        if viewer.isDirty {
-            Task { [weak self, weak pane] in
-                guard await viewer.confirmLeave(), let self, let pane, self.viewerOfView(in: pane) === viewer else {
-                    return
-                }
-                self.survey(in: pane)
-            }
-            return
-        }
-        if viewer.isComparing { viewer.endCompareQuietly() }
-        viewer.compareWhenShown = nil
-        viewer.showSurvey(surveyState(of: pane, lead: viewerLead(of: pane)))
-        if let active = viewer.surveyActivePath {
-            content.selectionChanged(Self.leading(content.selection, with: active))
-        }
-        showStrip(of: viewer, in: pane)
+        let selected = content.selection.paths
+        guard selected.count >= 2 else { return nil }
+        let ordered = pane.severalOrder.ordered(selected, in: content.entryPaths) { content.position(of: $0) }
+        return SeveralState(selected: ordered, lead: viewerLead(of: pane))
     }
 
-    /// Survey of the pictures `pane` selects, the first six, `lead` active where it is one of them.
-    private func surveyState(of pane: BrowserPane, lead: String?) -> SurveyState {
+    /// Shows `state` in `viewer`: each item of its page as a picture, a preview or an icon.
+    private func showSeveral(_ state: SeveralState, in viewer: TextViewerController, of pane: BrowserPane) {
         let content = pane.content
-        let pictures = viewerStrip(of: pane).pictures(among: content.selection.paths, in: content)
-        var state = SurveyState(chosen: pictures)
-        if let lead, let place = state.place(of: lead) { state.activate(place) }
-        return state
-    }
-
-    /// The selection changed in Survey: Survey shows the selected pictures, the lead active. Fewer than two left, the
-    /// one shows alone and Survey is over. Waiting behind its active picture shown alone (Return), a lead moved
-    /// elsewhere forgets it.
-    private func surveySelectionChanged(_ viewer: TextViewerController, in pane: BrowserPane, lead: String) {
-        guard let shown = viewer.pictures.survey else { return }
-        if !viewer.isSurveying {
-            // Its active picture alone: the same picture keeps the Survey waiting for Return, with the selection's
-            // pictures as they are now (one taken out or gone meanwhile), which Return shows.
-            let waiting = surveyState(of: pane, lead: lead)
-            if Self.isShown(lead, in: viewer), waiting.paths.count >= 2 {
-                viewer.pictures.survey = waiting
-                return
-            }
-            viewer.leaveSurveyPictures(forget: true)
-            if !Self.isShown(lead, in: viewer) { viewer.show(lead, focus: viewer.hasKeyboard) }
-            return
+        let entries = state.shown.compactMap { path -> ViewerPictures.SeveralEntry? in
+            guard let entry = content.listedEntry(at: path) else { return nil }
+            let picture = Self.isPictureEntry(entry)
+            return ViewerPictures.SeveralEntry(
+                path: path, isPicture: picture, kind: entry.iconEntry.kind,
+                wantsPreview: !picture && Self.hasPreview(entry))
         }
-        var state = surveyState(of: pane, lead: lead)
-        // The active picture left (⌫, its ✕, a ⌘-click, Move to Trash): the one sliding into its place is active, or
-        // the one before it at the end, and leads, as Survey took a picture out before the selection was its.
-        var leadsNow: String?
-        var anchorsNow: String?
-        if let active = shown.activePath, state.place(of: active) == nil, !state.paths.isEmpty {
-            state.activate(min(shown.active, state.paths.count - 1))
-            leadsNow = state.activePath.flatMap { samePath($0, lead) ? nil : $0 }
-            // An anchor gone with it (the list then takes the lead for it) gives way to the run's first picture, where
-            // ⇧→ and ⇧← go on from.
-            let selection = pane.content.selection
-            if let anchor = selection.anchorPath,
-                !state.shows(anchor) || selection.leadPath.map({ samePath($0, anchor) }) == true
-            {
-                anchorsNow = state.paths.first
-            }
-        } else if state.place(of: lead) == nil, let active = shown.activePath, let place = state.place(of: active) {
-            // A lead that isn't one of Survey's pictures (a text ⌘-clicked in): the active picture stays, and leads, as
-            // Survey's active picture always does.
-            state.activate(place)
-            leadsNow = active
-        }
-        defer {
-            if leadsNow != nil || anchorsNow != nil, viewer.isSurveying {
-                var next = pane.content.selection
-                if let leadsNow { next.leadPath = leadsNow }
-                if let anchorsNow { next.anchorPath = anchorsNow }
-                pane.content.selectionChanged(next)
-            }
-        }
-        guard state.paths.count >= 2 else {
-            viewer.leaveSurveyPictures(forget: true)
-            let alone = state.paths.first ?? lead
-            if !Self.isShown(alone, in: viewer) { viewer.show(alone, focus: viewer.hasKeyboard) }
-            if !samePath(alone, lead), pane.content.listedEntry(at: alone) != nil {
-                pane.content.selectionChanged(Self.leading(pane.content.selection, with: alone))
-            }
-            return
-        }
-        // The file shown under Survey gone from the list, or hidden by its filters (moved to the Trash, another app
-        // took it): Survey's active picture is the file under it from then on, so the viewer has no file gone to tell
-        // of over Survey, and Esc no hidden file to show.
-        if let under = viewer.path, let active = state.activePath, !samePath(under, active),
-            pane.content.position(of: under) == nil || pane.content.droppedByWrite.contains(DiskPath(under))
+        // The same page and lead, the same items: only their looks may have changed.
+        if viewer.showsSeveral, viewer.several == state,
+            viewer.pictures.pathsShown.elementsEqual(entries.map(\.path), by: samePath)
         {
-            viewer.show(active, focus: false, keepsSurvey: true)
+            viewer.lookSeveral()
+            return viewer.refreshChrome()
         }
-        guard state != shown else { return }
-        viewer.showSurvey(state)
+        viewer.showSeveral(state, entries: entries)
     }
 
-    /// Survey's active picture changed in the viewer (its arrows, a click on a picture): it leads the selection.
-    func surveyActivated(in pane: BrowserPane) {
-        guard let viewer = viewerOfView(in: pane), let active = viewer.surveyActivePath else { return }
+    /// Whether a preview may be made of `entry` that is no picture, drawn at its shape among several shown: a PDF, a
+    /// document, a presentation, a spreadsheet, text, a movie (the owner, 2026-12-05). A folder, an app, an archive, a
+    /// disk image or a file of no kind known shows its icon.
+    static func hasPreview(_ entry: DirectoryEntry) -> Bool {
+        guard !entry.isDirectoryLike, entry.kind != .alias else { return false }
+        guard let type = UTType(filenameExtension: entry.fileExtension) else { return false }
+        if type.conforms(to: .archive) || type.conforms(to: .diskImage) || type.conforms(to: .executable)
+            || type.conforms(to: .application) || type.conforms(to: .package)
+        {
+            return false
+        }
+        return [UTType.pdf, .presentation, .spreadsheet, .text, .rtf, .audiovisualContent, .image, .compositeContent]
+            .contains { type.conforms(to: $0) }
+    }
+
+    /// The lead among several shown moves to `path` (a click on its place, the arrows, "and N more…"), the selection
+    /// kept.
+    func leadSeveral(with path: String, in pane: BrowserPane) {
         let content = pane.content
-        if let lead = viewerLead(of: pane), samePath(lead, active) { return showStrip(of: viewer, in: pane) }
-        content.selectionChanged(Self.leading(content.selection, with: active))
+        guard content.selection.paths.contains(where: { samePath($0, path) }) else { return }
+        if let lead = viewerLead(of: pane), samePath(lead, path) { return }
+        changeViewerSelection(in: pane, to: Self.leading(content.selection, with: path))
     }
 
-    /// ⌫ or a picture's ✕ in Survey: the picture leaves the selection, and so Survey, nothing done to its file.
-    func takeOutOfSurvey(_ path: String, in pane: BrowserPane) {
+    /// ⌫ or a place's ✕ with several shown: the item leaves the selection, nothing done to its file. The lead taken out
+    /// leaves its place to the item after it in the list, or before it from the last, as a picture culled gives way to
+    /// the next: the page stays, and the next ⌫ takes out the item now where the ring is.
+    func takeOutOfSelection(_ path: String, in pane: BrowserPane) {
         let content = pane.content
         guard content.selection.paths.contains(where: { samePath($0, path) }) else { return NSSound.beep() }
-        content.selectionChanged(content.selection.toggled(entryPaths: content.entryPaths, path: path))
+        var next = content.selection.toggled(entryPaths: content.entryPaths, path: path)
+        if let state = severalState(of: pane), samePath(state.leadPath, path) {
+            let place = state.lead
+            let after = place + 1 < state.selected.count ? place + 1 : place - 1
+            if state.selected.indices.contains(after) { next = Self.leading(next, with: state.selected[after]) }
+        }
+        changeViewerSelection(in: pane, to: next)
     }
 
-    /// Esc in Survey, or C in a Survey of two: Survey is over, and the lead shows alone, the selection kept.
-    func surveyEnded(in pane: BrowserPane) {
-        guard let viewer = viewerOfView(in: pane) else { return }
-        viewer.leaveSurveyPictures(forget: true)
-        viewerSelectionChanged(in: pane)
-    }
-
-    /// C in a Survey of two: Compare of the two, the active picture the select and the other the candidate, which
-    /// leads.
-    func compareSurveysTwo(in pane: BrowserPane) -> Bool {
-        guard let viewer = viewerOfView(in: pane), viewer.isSurveying, let survey = viewer.pictures.survey,
-            survey.paths.count == 2, let active = survey.activePath,
-            let other = survey.paths.first(where: { !samePath($0, active) })
-        else { return false }
-        // The active picture, drawn in Survey, is drawn here too: Compare begins, or waits for it to be read.
-        guard beginCompare(select: active, candidate: other, in: viewer) else { return false }
-        pane.content.selectionChanged(Self.leading(pane.content.selection, with: other))
-        showStrip(of: viewer, in: pane)
-        return true
+    /// Whether `pane` selects two pictures or more, counted from the selection up to two: what Compare begins with.
+    func selectsTwoPictures(in pane: BrowserPane) -> Bool {
+        let content = pane.content
+        guard content.selection.paths.count >= 2 else { return false }
+        var found = 0
+        for path in content.selection.paths where content.listedEntry(at: path).map(Self.isPictureEntry) == true {
+            found += 1
+            if found == 2 { return true }
+        }
+        return false
     }
 }
 
