@@ -182,18 +182,18 @@
           {
             "group": "reading",
             "shortcut": "Space",
-            "description": "Show the selected file in this pane, or step through the selected files"
+            "description": "Show the selected file in the Viewer, or step through the selected files"
           },
           {"group": "reading", "shortcut": "Cmd+S", "description": "Save the file the viewer shows, in its pane"},
           {
             "group": "reading",
             "shortcut": "Right",
-            "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+            "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
           },
           {
             "group": "reading",
             "shortcut": "Left",
-            "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+            "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
           },
           {
             "group": "photos",
@@ -259,12 +259,17 @@
           {
             "group": "photos",
             "shortcut": "Shift+Right",
-            "description": "Add the next picture to Survey, or take back one added to the left"
+            "description": "Extend the selection to the next file, or take back one added to the left"
+          },
+          {
+            "group": "photos",
+            "shortcut": "N",
+            "description": "Show the selected pictures together in the Viewer, or the lead alone again"
           },
           {
             "group": "photos",
             "shortcut": "Shift+Left",
-            "description": "Add the picture before to Survey, or take back one added to the right"
+            "description": "Extend the selection to the file before, or take back one added to the right"
           },
           {
             "group": "photos",
@@ -429,6 +434,11 @@
             "group": "views",
             "shortcut": "Cmd+5",
             "description": "View as large previews in rows, each picture in its own shape"
+          },
+          {
+            "group": "views",
+            "shortcut": "Cmd+6",
+            "description": "View the selected file large, over a filmstrip of the folder"
           },
           {
             "group": "photos",
@@ -710,7 +720,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -951,13 +961,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -988,12 +1003,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -1229,9 +1244,9 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
-                ["The five views", "Hidden files"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
+                ["The six views", "Hidden files"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -1307,12 +1322,12 @@
                 }
               ],
               "topic": "views",
-              "rows": [["The five views", "Hidden files"]]
+              "rows": [["The six views", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Sort"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
           [
@@ -1388,6 +1403,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -1599,18 +1619,18 @@
           {
             "group": "reading",
             "shortcut": "Space",
-            "description": "Show the selected file in this pane, or step through the selected files"
+            "description": "Show the selected file in the Viewer, or step through the selected files"
           },
           {"group": "reading", "shortcut": "Cmd+S", "description": "Save the file the viewer shows, in its pane"},
           {
             "group": "reading",
             "shortcut": "Right",
-            "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+            "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
           },
           {
             "group": "reading",
             "shortcut": "Left",
-            "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+            "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
           },
           {
             "group": "photos",
@@ -1676,12 +1696,17 @@
           {
             "group": "photos",
             "shortcut": "Shift+Right",
-            "description": "Add the next picture to Survey, or take back one added to the left"
+            "description": "Extend the selection to the next file, or take back one added to the left"
+          },
+          {
+            "group": "photos",
+            "shortcut": "N",
+            "description": "Show the selected pictures together in the Viewer, or the lead alone again"
           },
           {
             "group": "photos",
             "shortcut": "Shift+Left",
-            "description": "Add the picture before to Survey, or take back one added to the right"
+            "description": "Extend the selection to the file before, or take back one added to the right"
           },
           {
             "group": "photos",
@@ -1840,6 +1865,11 @@
             "group": "views",
             "shortcut": "Cmd+5",
             "description": "View as large previews in rows, each picture in its own shape"
+          },
+          {
+            "group": "views",
+            "shortcut": "Cmd+6",
+            "description": "View the selected file large, over a filmstrip of the folder"
           },
           {
             "group": "photos",
@@ -2120,7 +2150,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -2356,13 +2386,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -2393,12 +2428,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -2630,8 +2665,8 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -2694,11 +2729,11 @@
               "topic": "search",
               "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Sort"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
           [
@@ -2774,6 +2809,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -3100,7 +3140,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -3341,13 +3381,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -3378,12 +3423,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -3609,9 +3654,9 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
-                ["The five views", "Hidden files"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
+                ["The six views", "Hidden files"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -3687,12 +3732,12 @@
                 }
               ],
               "topic": "views",
-              "rows": [["The five views", "Hidden files"]]
+              "rows": [["The six views", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Sort"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
           [
@@ -3768,6 +3813,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -4135,7 +4185,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -4363,13 +4413,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -4400,12 +4455,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -4640,9 +4695,9 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
-                ["The five views", "Hidden files"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
+                ["The six views", "Hidden files"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -4718,12 +4773,12 @@
                 }
               ],
               "topic": "views",
-              "rows": [["The five views", "Hidden files"]]
+              "rows": [["The six views", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Sort"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
           [
@@ -4799,6 +4854,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -5124,7 +5184,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -5365,13 +5425,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -5402,12 +5467,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -5633,9 +5698,9 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
-                ["The five views", "Hidden files"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
+                ["The six views", "Hidden files"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -5710,12 +5775,12 @@
                 }
               ],
               "topic": "views",
-              "rows": [["The five views", "Hidden files"]]
+              "rows": [["The six views", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Sort"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
           [
@@ -5789,6 +5854,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -6280,7 +6350,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [],
           [],
@@ -6427,13 +6497,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -6459,12 +6534,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 }
               ],
               "topic": "reading",
@@ -6647,8 +6722,8 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -6699,11 +6774,11 @@
               "topic": "search",
               "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Sort"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
           [
@@ -6770,6 +6845,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -7117,7 +7197,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -7349,13 +7429,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -7386,12 +7471,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -7624,8 +7709,8 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -7688,11 +7773,11 @@
               "topic": "search",
               "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Sort"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
           [
@@ -7768,6 +7853,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -8122,7 +8212,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -8363,13 +8453,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -8400,12 +8495,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -8631,9 +8726,9 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
-                ["The five views", "Hidden files"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
+                ["The six views", "Hidden files"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -8709,7 +8804,7 @@
                 }
               ],
               "topic": "views",
-              "rows": [["The five views", "Hidden files"]]
+              "rows": [["The six views", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
@@ -8717,7 +8812,7 @@
             {
               "shortcuts": [{"group": "views", "shortcut": "Cmd+;", "description": "Order the list by size"}],
               "topic": "views",
-              "rows": [["The five views", "Sort"]]
+              "rows": [["The six views", "Sort"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
@@ -8794,6 +8889,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -9165,7 +9265,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -9404,13 +9504,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -9441,12 +9546,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -9665,8 +9770,8 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -9732,11 +9837,11 @@
               "topic": "search",
               "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Sort"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
           [
@@ -9810,6 +9915,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -10157,7 +10267,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -10398,13 +10508,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -10435,12 +10550,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -10666,9 +10781,9 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
-                ["The five views", "Hidden files"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
+                ["The six views", "Hidden files"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -10740,12 +10855,12 @@
                 }
               ],
               "topic": "views",
-              "rows": [["The five views", "Hidden files"]]
+              "rows": [["The six views", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Sort"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
           [
@@ -10821,6 +10936,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -11206,7 +11326,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -11446,13 +11566,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -11483,12 +11608,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -11709,8 +11834,8 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -11777,7 +11902,7 @@
               "topic": "search",
               "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
@@ -11790,7 +11915,7 @@
                 }
               ],
               "topic": "views",
-              "rows": [["The five views", "Sort"]]
+              "rows": [["The six views", "Sort"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
@@ -11867,6 +11992,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -12241,7 +12371,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -12477,13 +12607,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -12514,12 +12649,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -12755,9 +12890,9 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
-                ["The five views", "Hidden files"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
+                ["The six views", "Hidden files"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -12833,12 +12968,12 @@
                 }
               ],
               "topic": "views",
-              "rows": [["The five views", "Hidden files"]]
+              "rows": [["The six views", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Sort"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
           [
@@ -12918,6 +13053,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -13271,7 +13411,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -13512,13 +13652,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -13549,12 +13694,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -13780,9 +13925,9 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
-                ["The five views", "Hidden files"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
+                ["The six views", "Hidden files"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -13858,12 +14003,12 @@
                 }
               ],
               "topic": "views",
-              "rows": [["The five views", "Hidden files"]]
+              "rows": [["The six views", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Sort"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
           [
@@ -13939,6 +14084,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -14315,7 +14465,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -14538,13 +14688,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -14575,12 +14730,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -14805,9 +14960,9 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
-                ["The five views", "Hidden files"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
+                ["The six views", "Hidden files"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -14883,7 +15038,7 @@
                 }
               ],
               "topic": "views",
-              "rows": [["The five views", "Hidden files"]]
+              "rows": [["The six views", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
@@ -14897,7 +15052,7 @@
                 }
               ],
               "topic": "views",
-              "rows": [["The five views", "Sort"]]
+              "rows": [["The six views", "Sort"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
@@ -14974,6 +15129,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -15280,7 +15440,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -15521,13 +15681,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -15558,12 +15723,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -15799,9 +15964,9 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
-                ["The five views", "Hidden files"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
+                ["The six views", "Hidden files"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -15876,12 +16041,12 @@
                 }
               ],
               "topic": "views",
-              "rows": [["The five views", "Hidden files"]]
+              "rows": [["The six views", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Sort"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
           [
@@ -15957,6 +16122,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",
@@ -16387,7 +16557,7 @@
                 ["Saved views", "The Views window"]
               ]
             },
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Hidden files"]]}
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]}
           ],
           [
             {
@@ -16622,13 +16792,18 @@
               "shortcuts": [
                 {
                   "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
+                },
+                {
+                  "group": "views",
                   "shortcut": "Cmd+J",
                   "description": "Choose what the folder’s view keeps, and its folders inside"
                 }
               ],
               "topic": "views",
               "rows": [
-                ["Folder views", "A view of its own"],
+                ["The six views", "The views"], ["Folder views", "A view of its own"],
                 ["Folder views", "Save and Revert"],
                 ["Folder views", "Manage"]
               ]
@@ -16659,12 +16834,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Show the next file of the folder, in a file shown in place (Cmd+Option+] also works)"
+                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Show the previous file of the folder, in a file shown in place (Cmd+Option+[ also works)"
+                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -16894,9 +17069,9 @@
               "shortcuts": [],
               "topic": "views",
               "rows": [
-                ["The five views", "The views"],
-                ["The five views", "Size"],
-                ["The five views", "Hidden files"],
+                ["The six views", "The views"],
+                ["The six views", "Size"],
+                ["The six views", "Hidden files"],
                 ["Folder views", "A view of its own"],
                 ["Look", "Full screen"]
               ]
@@ -16968,12 +17143,12 @@
                 }
               ],
               "topic": "views",
-              "rows": [["The five views", "Hidden files"]]
+              "rows": [["The six views", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "views", "rows": [["The five views", "Sort"]]},
+            {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
           [
@@ -17059,6 +17234,11 @@
                   "group": "views",
                   "shortcut": "Cmd+5",
                   "description": "View as large previews in rows, each picture in its own shape"
+                },
+                {
+                  "group": "views",
+                  "shortcut": "Cmd+6",
+                  "description": "View the selected file large, over a filmstrip of the folder"
                 }
               ],
               "topic": "views",

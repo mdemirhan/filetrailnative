@@ -609,12 +609,12 @@ extension HelpContent {
             intro: "Choose how a folder looks, and give a folder a view of its own.",
             sections: [
                 HelpSection(
-                    title: "The five views", guide: "views.html#five-views",
+                    title: "The six views", guide: "views.html#five-views",
                     rows: [
                         HelpRow(
                             label: "The views",
                             description:
-                                "{viewAsIcons} Icons, {viewAsDetails} List, {viewAsList} Compact List, {viewAsPreviewGrid} Preview Grid and {viewAsPreviewRows} Preview Rows. Each keeps its own size and captions."
+                                "{viewAsIcons} Icons, {viewAsDetails} List, {viewAsList} Compact List, {viewAsPreviewGrid} Preview Grid, {viewAsPreviewRows} Preview Rows and {viewAsViewer} Viewer, the selected file large over a strip of the folder. Each keeps its own size and captions."
                         ),
                         HelpRow(
                             label: "Size",
@@ -718,7 +718,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Open",
                             description:
-                                "{viewFile} shows the selected photo in its pane; ← and → step through the folder, and Esc goes back."
+                                "{viewFile} shows the selected photo in the Viewer, a view of the folder; ← and → select the next or the previous one, and Esc goes back to the view before."
                         ),
                         HelpRow(
                             label: "RAW files",
@@ -782,7 +782,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Survey",
                             description:
-                                "Select two to six photos and press {survey}: the arrows choose one, and Delete takes it out of Survey. From the viewer, {viewerExtendSurveyRight} brings the next picture in."
+                                "Select two to six photos and press {survey}: the arrows choose one, and Delete takes it out of Survey. In the Viewer, {viewerExtendSurveyRight} extends the selection to the next picture, and {viewerSurvey} shows the selected pictures together."
                         ),
                     ]
                 ),
@@ -826,7 +826,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Open in Viewer",
                             description:
-                                "{viewFile} shows the selected file in its pane; ← and → step through the folder, and Esc goes back. Settings → Shortcuts can give Space to Quick Look."
+                                "{viewFile} shows the selected file in the Viewer, a view of the folder; ← and → select the next or the previous one, and Esc goes back to the view before. Settings → Shortcuts can give Space to Quick Look."
                         ),
                         HelpRow(
                             label: "Quick Look",
@@ -1175,24 +1175,24 @@ extension HelpContent {
             group: .reading, .command(.quickLookSelection), "Preview the selected item without opening it"),
         HelpShortcutItem(
             group: .reading, .command(.viewFile),
-            "Show the selected file in this pane, or step through the selected files"),
+            "Show the selected file in the Viewer, or step through the selected files"),
         HelpShortcutItem(group: .reading, .command(.saveViewerFile), "Save the file the viewer shows, in its pane"),
         HelpShortcutItem(
-            group: .reading, .command(.nextViewerFile), "Show the next file of the folder, in a file shown in place"),
+            group: .reading, .command(.nextViewerFile), "Select the next file of the folder, in the Viewer"),
         HelpShortcutItem(
             group: .reading, .command(.previousViewerFile),
-            "Show the previous file of the folder, in a file shown in place"),
+            "Select the previous file of the folder, in the Viewer"),
         HelpShortcutItem(
-            group: .reading, .command(.firstViewerFile), "Show the first file of the folder, in a file shown in place"),
+            group: .reading, .command(.firstViewerFile), "Select the first file of the folder, in the Viewer"),
         HelpShortcutItem(
-            group: .reading, .command(.lastViewerFile), "Show the last file of the folder, in a file shown in place"),
+            group: .reading, .command(.lastViewerFile), "Select the last file of the folder, in the Viewer"),
         HelpShortcutItem(
-            group: .reading, .command(.closeViewer), "Close the viewer and show the pane’s folder again"),
+            group: .reading, .command(.closeViewer), "Leave the Viewer for the view the pane was in before"),
         HelpShortcutItem(
             group: .reading, .command(.viewerEditing), "Switch the text the viewer shows between Read and Edit"),
         HelpShortcutItem(
             group: .reading, .command(.viewerFollow),
-            "Turn Follow on or off, for a viewer beside the other pane’s list"),
+            "Turn Follow on or off: the Viewer view shows what the other pane selects"),
         HelpShortcutItem(
             group: .photos, .command(.viewerZoom),
             "Show the picture in a file shown at the zoom last chosen, or fit it again"),
@@ -1239,10 +1239,13 @@ extension HelpContent {
             "Move the pictures of Compare or Survey together again, after one was moved alone"),
         HelpShortcutItem(
             group: .photos, .command(.viewerExtendSurveyRight),
-            "Add the next picture to Survey, or take back one added to the left"),
+            "Extend the selection to the next file, or take back one added to the left"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerSurvey),
+            "Show the selected pictures together in the Viewer, or the lead alone again"),
         HelpShortcutItem(
             group: .photos, .command(.viewerExtendSurveyLeft),
-            "Add the picture before to Survey, or take back one added to the right"),
+            "Extend the selection to the file before, or take back one added to the right"),
         HelpShortcutItem(
             group: .photos, .command(.viewerFilmstrip),
             "Show or hide the folder’s files in a strip under the file shown in the viewer"),
@@ -1416,6 +1419,8 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.viewAsPreviewRows), "View as large previews in rows, each picture in its own shape"
         ),
+        HelpShortcutItem(
+            group: .views, .command(.viewAsViewer), "View the selected file large, over a filmstrip of the folder"),
         HelpShortcutItem(
             group: .views, .command(.togglePreviewLayout), "Switch between Preview Grid and Preview Rows"),
         HelpShortcutItem(
