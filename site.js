@@ -69,6 +69,18 @@
     });
   }
 
+  // A link to an earlier release on What's New, from another page or the contents, opens it where it's folded.
+  const openFolded = () => {
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    const folded = target && target.closest("details");
+    if (folded && !folded.open) {
+      folded.open = true;
+      target.scrollIntoView();
+    }
+  };
+  openFolded();
+  window.addEventListener("hashchange", openFolded);
+
   // The contents mark the section being read.
   const links = [...document.querySelectorAll(".toc a")];
   if (links.length && "IntersectionObserver" in window) {

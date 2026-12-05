@@ -13,8 +13,8 @@
   <meta property="og:url" content="https://mdemirhan.github.io/filetrailnative/getting-started.html">
   <meta property="og:image" content="https://mdemirhan.github.io/filetrailnative/img/two-panes.webp">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=0f90ae38a2">
-  <script src="site.js?v=0f90ae38a2" defer></script>
+  <link rel="stylesheet" href="style.css?v=fddcce971e">
+  <script src="site.js?v=fddcce971e" defer></script>
 </head>
 <body class="layout-guide">
   <a class="skip" href="#content">Skip to content</a>
@@ -25,7 +25,7 @@
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
       <nav class="site-nav" id="site-nav" aria-label="Site">
-        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a>
+        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a><a href="whats-new.html">What's New</a>
         <form class="search" role="search" hidden>
           <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
           <div class="search-results" id="search-results" role="listbox" hidden></div>
@@ -41,7 +41,7 @@
       <p class="lead">Install File Trail, learn your way around its window, and pick up the few keys that make it fast.</p>
     </div>
     <div class="page-body">
-      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li class="current"><a href="getting-started.html" aria-current="page">Getting Started</a><ul class="toc"><li><a href="#install-file-trail">Install File Trail</a></li><li><a href="#the-window-at-a-glance">The window at a glance</a></li><li><a href="#your-first-five-minutes">Your first five minutes</a></li><li><a href="#the-keys-worth-learning-first">The keys worth learning first</a></li><li><a href="#coming-from-finder">Coming from Finder</a></li><li><a href="#make-it-yours">Make it yours</a></li></ul></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li></ul></nav>
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li class="current"><a href="getting-started.html" aria-current="page">Getting Started</a><ul class="toc"><li><a href="#install-file-trail">Install File Trail</a></li><li><a href="#the-window-at-a-glance">The window at a glance</a></li><li><a href="#your-first-five-minutes">Your first five minutes</a></li><li><a href="#the-keys-worth-learning-first">The keys worth learning first</a></li><li><a href="#coming-from-finder">Coming from Finder</a></li><li><a href="#make-it-yours">Make it yours</a></li></ul></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li><a href="whats-new.html">What's New</a></li></ul></nav>
       <article class="prose">
         <h2 id="install-file-trail">Install File Trail</h2>
 <ol class="steps">
@@ -61,7 +61,7 @@
 <ol class="steps">
   <li><strong>Jump to a folder</strong> Press <kbd>⌘K</kbd> and type a few letters of a folder you've visited. File Trail lists the folders you use most, and your Favorites. Return goes there.</li>
   <li><strong>Type to filter</strong> In any folder, just start typing. The list narrows to the names with those letters, in order. <kbd>Esc</kbd> shows everything again.</li>
-  <li><strong>Look inside a file</strong> Select a file and press <kbd>Space</kbd>. It opens in the pane: photos, code, Markdown, PDFs, documents. <kbd>→</kbd> and <kbd>←</kbd> step through the folder, and <kbd>Esc</kbd> goes back to the list.</li>
+  <li><strong>Look inside a file</strong> Select a file and press <kbd>Space</kbd>. It opens in the pane, in the Viewer: photos, code, Markdown, PDFs, documents. <kbd>→</kbd> and <kbd>←</kbd> step through the folder, and <kbd>Esc</kbd> goes back to the view you were in.</li>
   <li id="two-panes"><strong>Work in two folders at once</strong> Press <kbd>⌘\</kbd> to split the tab into two panes. <kbd>Tab</kbd> moves between the folder tree and the panes.</li>
   <li><strong>Copy across</strong> Select files and press <kbd>F5</kbd> to copy them to the other pane, or <kbd>F6</kbd> to move them.</li>
   <li><strong>Undo anything</strong> <kbd>⌘Z</kbd> undoes renames, moves, copies, tags and Move to Trash, one step at a time.</li>
@@ -77,11 +77,11 @@
     <tr><td><kbd>⌘K</kbd></td><td>Go to a folder you've visited, or type a path</td></tr>
     <tr><td><kbd>⌘F</kbd></td><td>Search the folder on screen and everything inside it</td></tr>
     <tr><td><kbd>⇧⌘F</kbd></td><td>Show the Filter Bar: tags, dates, kinds and extensions</td></tr>
-    <tr><td><kbd>Space</kbd></td><td>Open the selected file in the viewer</td></tr>
+    <tr><td><kbd>Space</kbd></td><td>Show the selected file in the Viewer</td></tr>
     <tr><td><kbd>⌘\</kbd></td><td>Two panes in this tab, or one again</td></tr>
     <tr><td><kbd>F5</kbd> <kbd>F6</kbd></td><td>Copy or move the selection to the other pane</td></tr>
     <tr><td><kbd>⌘T</kbd> <kbd>⇧⌘T</kbd></td><td>New tab, and reopen the tab you closed</td></tr>
-    <tr><td><kbd>⌘1</kbd> to <kbd>⌘5</kbd></td><td>Icons, List, Compact List, Preview Grid, Preview Rows</td></tr>
+    <tr><td><kbd>⌘1</kbd> to <kbd>⌘6</kbd></td><td>Icons, List, Compact List, Preview Grid, Preview Rows, Viewer</td></tr>
     <tr><td><kbd>⌘I</kbd></td><td>Show the Info panel</td></tr>
     <tr><td><kbd>F2</kbd></td><td>Rename the selected item</td></tr>
     <tr><td><kbd>⇧⌘P</kbd></td><td>Command palette: every command, by name</td></tr>
