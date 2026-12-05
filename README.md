@@ -47,7 +47,7 @@
       <a href="https://mdemirhan.github.io/filetrailnative/finding-files.html"><img src="docs/screenshots/filter.png" alt="Finding files"></a><br>
       <sub>GUIDE 2</sub><br>
       <a href="https://mdemirhan.github.io/filetrailnative/finding-files.html"><strong>Finding files</strong></a><br>
-      Jump to a folder with Go To, type to filter, narrow with the Filter Bar, and search the disk as you type.
+      Jump to a folder with Go To, type to filter, narrow with the Filter Bar, and find any file in moments, with results as you type.
     </td>
     <td width="33%" valign="top">
       <a href="https://mdemirhan.github.io/filetrailnative/copy-and-move.html"><img src="docs/screenshots/cut-paste.png" alt="Copying and moving"></a><br>
@@ -86,7 +86,7 @@
     </td>
     <td width="50%" valign="top">
       🔍 &nbsp;<strong>Search as you type</strong><br>
-      Searches the disk directly, with no index to build. Add conditions like <code>size:&gt;10mb</code> or <code>modified:7d</code>.<br>
+      Results appear as you type, with nothing to wait for, and always include what's there. Add conditions like <code>size:&gt;10mb</code> or <code>modified:7d</code>.<br>
       <a href="https://mdemirhan.github.io/filetrailnative/finding-files.html#search">Finding files →</a>
     </td>
   </tr>
