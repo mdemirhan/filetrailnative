@@ -94,10 +94,11 @@ final class BrowserPane {
     /// the pane carries, its folder's own or its results', stays as it was and is saved as it was; it is what shows
     /// again as the Viewer view is left. A view chosen (⌘6 too) ends it (the owner, 2026-12-05).
     var viewerIsPassing = false
-    /// The view showing while the folder's own Viewer is closed for now (Esc, the ✕ or Close Viewer in a folder whose
-    /// view is the Viewer): the folder's view stays the Viewer, so closing it is no change to save, until a view is
-    /// chosen, ⌘6 opens the Viewer again, the folder's view changes its view, or the pane leaves the folder.
-    private(set) var viewerClosedTo: ExplorerViewMode?
+    /// The folder's own Viewer is closed for now (Esc, the ✕ or Close Viewer in a folder whose view saved is the
+    /// Viewer): the view it closes to shows, the folder's view staying the Viewer, so closing it is no change to save,
+    /// until a view is chosen for the folder, ⌘6 opens the Viewer again, the folder's view changes its view, or the
+    /// pane leaves the folder. The view showing is always the folder's Closes To, never one of its own.
+    private(set) var viewerClosed = false
     /// The folder where the Viewer view stays as the pane arrives, as a passing look over the folder's own view where it
     /// keeps one: the folder a Viewer view following the other pane is going to, Follow being a link between the panes,
     /// or the one a Viewer view saved there comes back in. Whoever sets it lets go of it once the pane has settled.
@@ -161,7 +162,7 @@ final class BrowserPane {
         didSet {
             // The folder's view changing its view (chosen in Folder View Options, Revert, Reset, its Keep box) ends
             // a Viewer closed for now.
-            if viewerClosedTo != nil, oldValue?.shown.view != folderView?.shown.view { viewerClosedTo = nil }
+            if viewerClosed, oldValue?.shown.view != folderView?.shown.view { viewerClosed = false }
         }
     }
     /// What the pane carried as it came into the folder on screen: what a setting goes back to in the pane once the
@@ -327,7 +328,9 @@ final class BrowserPane {
     /// The view the pane carries, its folder's own where it keeps one, the view the folder's Viewer closed to while it
     /// is closed for now: what a passing Viewer view leaves as it is.
     var carriedMode: ExplorerViewMode {
-        if let closed = viewerClosedTo, keptMode == .viewer { return closed }
+        if viewerClosed, keptMode == .viewer {
+            return folderViewShown(.view)?.viewerClosesTo ?? FolderViewKeeps.viewerClosesToFirst
+        }
         return keptMode
     }
     /// The view the folder's view keeps, where it keeps one, else the pane's: the Viewer while it is closed for now.
@@ -1366,20 +1369,22 @@ final class BrowserPane {
     }
 
     func setMode(_ mode: ExplorerViewMode) {
-        // A view chosen, the Viewer view too, is the pane's own from now on; a Viewer closed for now is open again, or
-        // gives way to the view chosen.
+        // A view chosen, the Viewer view too, is the pane's own from now on.
         viewerIsPassing = false
-        viewerClosedTo = nil
-        // Search results have a view of their own in each pane (`searchViewMode`).
+        // Search results have a view of their own in each pane (`searchViewMode`): one chosen for them leaves the
+        // folder's Viewer closed for now as it is, for when they end.
         if let search = searchStore, search.showsResults {
             searchViewMode = mode
             tab.updatePreferences { $0.searchViewMode = mode }
         } else if folderView?.shown.keeps(.view) == true {
+            // A Viewer closed for now is open again, or gives way to the view chosen.
+            viewerClosed = false
             // A folder's view that keeps the view: changed on screen only, until Save. Into the Viewer it closes to the
             // view left, Esc going back where it came from; the folder's Viewer opened again keeps what it closes to.
             let closesTo = folderView?.shown.view == .viewer ? nil : viewBeforeViewer
             folderView?.shown.setView(mode, closingTo: closesTo)
         } else {
+            viewerClosed = false
             viewMode = mode
         }
         content.setMode(mode)
@@ -1388,14 +1393,15 @@ final class BrowserPane {
         folderViewChanged()
     }
 
-    /// Esc's last step, the ✕ or Close Viewer in a folder whose own view is the Viewer: the view it closes to shows, the
-    /// folder's view staying the Viewer, nothing to save (`viewerClosedTo`). False where the folder's view isn't the
-    /// Viewer, or search results show.
+    /// Esc's last step, the ✕ or Close Viewer in a folder whose own view is the Viewer, saved so: the view it closes to
+    /// shows, the folder's view staying the Viewer, nothing to save (`viewerClosed`). False where the folder's view
+    /// isn't the Viewer, or is only on screen (⌘6 in a folder kept in another view: closing it goes back to that view,
+    /// as a change undone), or search results show.
     func closeFolderViewer() -> Bool {
-        guard searchStore?.showsResults != true, !viewerIsPassing, folderViewShown(.view)?.view == .viewer else {
-            return false
-        }
-        viewerClosedTo = viewAfterViewer
+        guard searchStore?.showsResults != true, !viewerIsPassing, folderViewShown(.view)?.view == .viewer,
+            folderView?.saved.view == .viewer
+        else { return false }
+        viewerClosed = true
         content.setMode(shownViewMode)
         tab.paneChanged(.view, in: self)
         tab.group?.tabChanged(tab)
@@ -1404,7 +1410,7 @@ final class BrowserPane {
     }
 
     /// The pane arrived in another folder: a Viewer closed for now was the folder's left.
-    func forgetViewerClosed() { viewerClosedTo = nil }
+    func forgetViewerClosed() { viewerClosed = false }
 
     /// The passing look ends, the view the pane carries showing again, nothing written (Esc, the ✕).
     func leaveViewerPassing() {

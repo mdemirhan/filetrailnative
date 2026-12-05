@@ -633,8 +633,9 @@ extension ExplorerWindowlessTests {
         enum WayOut: String, CaseIterable, Sendable { case closeViewer, closeCommand, closeButton }
         /// What is done once it is closed.
         enum Then: String, CaseIterable, Sendable {
-            case commandSix, chooseView, viewChosenInOptions, save, revert, leaveAndReturn, saveTabView, saveSession,
-                look
+            case commandSix, chooseView, viewChosenInOptions, closesToChanged, save, revert, leaveAndReturn,
+                saveTabView,
+                saveSession, look, searchResultsView
         }
         struct Closed: CustomStringConvertible, Sendable {
             let out: WayOut
@@ -711,6 +712,23 @@ extension ExplorerWindowlessTests {
                 tab.perform(.revertFolderView)
                 #expect(await waitUntil { pane.shownViewMode == .viewer })
                 clean("reverted")
+            case .closesToChanged:
+                // The view showing is the folder's Closes To, whatever it is changed to; Revert brings it back.
+                pane.setFolderViewValue(.view) { $0.setViewerClosesTo(.icons) }
+                #expect(pane.shownViewMode == .icons && pane.content.mode == .icons)
+                #expect(pane.shownFolderView?.unsaved == [.view])
+                tab.perform(.revertFolderView)
+                #expect(pane.shownViewMode == .previewRows && pane.content.mode == .previewRows)
+                clean("reverted")
+            case .searchResultsView:
+                // A view chosen for search results is theirs: the folder's Viewer stays closed for when they end.
+                try await search(tab, for: "p")
+                tab.setMode(.details)
+                #expect(pane.searchViewMode == .details)
+                tab.search.session.hideResults()
+                #expect(await waitUntil { !tab.search.showsResults })
+                #expect(pane.shownViewMode == .previewRows && pane.content.mode == .previewRows)
+                clean("after the search")
             case .save:
                 // Remember View keeps every setting as on screen: the folder's view, the Viewer closing to Preview Rows.
                 tab.perform(.rememberFolderView)
@@ -744,6 +762,36 @@ extension ExplorerWindowlessTests {
                 #expect(pane.shownViewMode == .previewRows && !pane.viewerIsPassing)
                 clean("after the look")
             }
+        }
+
+        /// Search results over the pane's folder, as typing in the search field and Return bring them.
+        private func search(_ tab: MainWindowController, for text: String) async throws {
+            tab.search.session.engine = FakeSearchEngine()
+            tab.search.session.timers = ManualTimers()
+            let field = try #require(tab.searchField)
+            field.stringValue = text
+            tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+            _ = tab.search.session.submit(text)
+            #expect(await waitUntil { tab.search.showsResults })
+        }
+
+        // In a folder kept in another view, ⌘6 makes the Viewer its view on screen, unsaved; closing it goes back to
+        // the view it came from, the change undone, nothing left to save, the folder's view as it was.
+        @Test func commandSixThenCloseInAFolderKeptInAnotherViewUndoesIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.setFolderViewKeeps(.view, true)
+            tab.perform(.updateFolderView)
+            #expect(pane.shownFolderView?.saved.view == .icons)
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            #expect(pane.shownViewMode == .viewer && pane.shownFolderView?.unsaved == [.view])
+            #expect(await tab.closeViewer(in: pane))
+            #expect(pane.shownViewMode == .icons && pane.content.mode == .icons)
+            #expect(pane.shownFolderView?.hasUnsavedChanges == false)
+            #expect(pane.shownFolderView?.shown.view == .icons && !pane.viewerClosed)
         }
 
         // ⌘6 over a passing look, in a folder whose view keeps the view, makes the Viewer the folder's view closing to
