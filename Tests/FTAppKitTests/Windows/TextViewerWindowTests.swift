@@ -241,11 +241,13 @@ extension ExplorerWindowlessTests {
             #expect(tab.otherPane?.viewer?.follows == true)
         }
 
-        // A file the list selects in another folder takes the following pane there, a step of its Back.
+        // A file the list selects in another folder takes the following pane there, a step of its Back; the next folder
+        // followed takes that step's place.
         @Test func aFollowingPaneGoesToTheFolderOfWhatTheListSelects() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             try "inside\n".write(to: harness.folder.appending("Alpha/a.txt"), atomically: true, encoding: .utf8)
+            try "beta\n".write(to: harness.folder.appending("Beta/b.txt"), atomically: true, encoding: .utf8)
             let tab = try await tabWithFiles(harness)
             let list = tab.activePane
             select(real(harness, "a.swift"), in: tab)
@@ -257,6 +259,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { samePath(viewerPane.shownFolderPath, real(harness, "Alpha")) })
             #expect(await waitUntil { viewer.path == real(harness, "Alpha/a.txt") && viewer.isText })
             #expect(viewerPane.shownViewMode == .viewer && tab.viewerOfView(in: viewerPane) === viewer)
+            #expect(viewerPane.navigationHistory.backTarget.map { samePath($0, real(harness, "")) } == true)
+            // On to another folder: it takes the followed one's place in Back, which goes to where the pane was before
+            // it followed.
+            #expect(await tab.navigate(to: real(harness, "Beta")))
+            select(real(harness, "Beta/b.txt"), in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "Beta/b.txt") })
             #expect(viewerPane.navigationHistory.backTarget.map { samePath($0, real(harness, "")) } == true)
         }
 
@@ -1936,6 +1944,26 @@ extension ExplorerWindowlessTests {
                 context.endPDFPage()
             }
             context.closePDF()
+        }
+
+        // ⌘C over a PDF copies the file while nothing of its text is selected, and the text once some is.
+        @Test func copyOverAPDFCopiesTheFileUnlessTextIsSelected() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try writePDF(pages: 1, to: harness.folder.appending("d.pdf"))
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            let d = real(harness, "d.pdf")
+            #expect(await waitUntil { pane.content.listedEntry(at: d) != nil })
+            select(d, in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.pdfView.document != nil })
+            let window = try #require(tab.window)
+            window.makeFirstResponder(viewer.pdfView)
+            #expect(!viewer.copiesWhatIsSelected)
+            viewer.pdfView.selectAll(nil)
+            #expect(viewer.copiesWhatIsSelected)
         }
 
         /// A PDF is drawn by the viewer itself: it takes the keyboard as it opens at the pane's width, the size commands

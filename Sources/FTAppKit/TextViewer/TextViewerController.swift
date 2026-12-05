@@ -491,13 +491,15 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return [pdfView, quickLook, pictures.stage, mediaView].contains { responder.isDescendant(of: $0) }
     }
 
-    /// Whether Copy copies what is selected in the file shown rather than the file: the keyboard in a PDF, a movie or
-    /// Quick Look's preview, or in text being read with some of it selected. Over a picture Copy copies the file, as
-    /// Cut does; Copy Image copies its pixels.
+    /// Whether Copy copies what is selected in the file shown rather than the file: the keyboard in text being read or
+    /// a PDF with some of it selected, or in Quick Look's preview, which copies what its document has selected. Over a
+    /// picture, a movie or a sound, and text or a PDF with nothing selected, Copy copies the file, as Cut does; Copy
+    /// Image copies a picture's pixels.
     var copiesWhatIsSelected: Bool {
         guard let responder = view.window?.firstResponder as? NSView else { return false }
         if keyboardInReadText, let text = responder as? NSTextView { return text.selectedRange().length > 0 }
-        return [pdfView, quickLook, mediaView].contains { responder.isDescendant(of: $0) }
+        if responder.isDescendant(of: pdfView) { return pdfView.currentSelection?.string?.isEmpty == false }
+        return responder.isDescendant(of: quickLook)
     }
 
     /// Whether Select All selects in the file shown rather than the folder's items: the keyboard in text, a PDF or Quick
@@ -1436,9 +1438,19 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     private enum LeaveAnswer: Equatable, Sendable { case save, discard, cancel }
 
-    /// Whether the file may be left: true at once without edits; with edits, after Save or Don't Save.
+    /// The question about the edits asked last, while it is open: what it asked counts until it is answered.
+    private var leaveQuestion: (number: Int, open: Bool) = (0, false)
+
+    /// Whether the file may be left: true at once without edits; with edits, after Save or Don't Save. Asked once at a
+    /// time: what asks while the question is on screen (a second click, a key held) is answered as Cancel, the first
+    /// question's answer standing for what it was asked for. Once it is gone from the screen another may be asked,
+    /// though the first's answer hasn't reached its asker yet.
     func confirmLeave() async -> Bool {
         guard isDirty, let window = view.window else { return true }
+        if leaveQuestion.open, DialogScrim.front(in: window) != nil { return false }
+        let number = leaveQuestion.number + 1
+        leaveQuestion = (number, true)
+        defer { if leaveQuestion.number == number { leaveQuestion.open = false } }
         // A file that went says so: Save puts it back where it was.
         let title = gone.map { Self.goneTitle($0, fileName ?? "") + " Save your changes where it was?" }
         let answer = await InWindowAlerts.ask(

@@ -309,6 +309,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var keptViewers: [ViewerPreference?] = []
     /// A Viewer view is asking whether to save its edits before its selection changes.
     var viewerAsking = false
+    /// The commands are to be told of a change once the turn is over (`commandsChangedSoon`).
+    var commandsChangePending = false
     /// The keys resolved from the overrides Settings → Shortcuts saved, with those overrides: resolved again only
     /// once they change (`windowShortcuts`).
     var keptShortcuts: (overrides: ShortcutOverrides, shortcuts: ResolvedShortcuts, display: ShortcutDisplay)?
@@ -2007,6 +2009,21 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         notify(.commands)
     }
 
+    /// The commands may have changed with what a viewer shows: told once the turn is over, so a step that changes the
+    /// selection, then the viewer's place and bar, tells the menus once, as each telling works out every command anew
+    /// for what is selected (thousands, after Select All).
+    func commandsChangedSoon() {
+        guard !commandsChangePending else { return }
+        commandsChangePending = true
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.commandsChangePending = false
+                self.commandsChanged()
+            }
+        }
+    }
+
     // MARK: Actions
 
     @objc func goBack(_ sender: Any?) {
@@ -2761,7 +2778,10 @@ extension MainWindowController: ExplorerWindowContext {
     /// What the commands act on in the active pane: its selection, as in any view; in the Viewer view's Compare and
     /// Survey, where the selection is the group being looked at, the picture the keys are on alone (Compare's
     /// candidate, Survey's active picture), so ⌘⌫ throws away one picture, not the group (the owner, 2026-12-04).
-    var selectedPaths: [String] { actedOnEntries.map(\.path) }
+    var selectedPaths: [String] {
+        guard let target = viewerInView?.layoutPicture else { return content.selection.paths }
+        return content.listedEntry(at: target) != nil ? [target] : []
+    }
 
     /// The entries `selectedPaths` names.
     var actedOnEntries: [DirectoryEntry] {

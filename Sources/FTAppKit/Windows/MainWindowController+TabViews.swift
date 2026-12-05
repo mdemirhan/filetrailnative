@@ -253,14 +253,26 @@ extension MainWindowController {
         // A pane whose Viewer view shows a file with edits not saved, given another view or folder: they are asked
         // about before either changes; Cancel applies nothing. A tab view that keeps the Viewer view there (the same
         // one again) keeps them.
+        // The places are the panes' after the tab view: with the second pane closing, the one left is the one kept.
+        func live(_ index: Int) -> Int {
+            if case .closed(let closing)? = applied.secondPane { return 1 - closing }
+            return index
+        }
         if let index = keeps.paneKeeps(active: activePaneIndex).first(where: { index, paneKeeps in
-            guard panes.indices.contains(index), viewerOfView(in: panes[index])?.isDirty == true else { return false }
+            let pane = live(index)
+            guard panes.indices.contains(pane), viewerOfView(in: panes[pane])?.isDirty == true else { return false }
             if applied.viewersClosed.contains(index) { return true }
-            if let folder = paneKeeps.folder, DiskPath(folder) != DiskPath(panes[index].folderPath) { return true }
+            if let folder = paneKeeps.folder, DiskPath(folder) != DiskPath(panes[pane].folderPath) { return true }
             if let view = paneKeeps.view.view, view != .viewer, applied.viewers[index] == nil { return true }
+            // Search results shown in the Viewer view, given another view of their own.
+            if panes[pane].searchStore?.showsResults == true, let results = paneKeeps.searchResults,
+                results.view != .viewer
+            {
+                return true
+            }
             return false
         })?.0 {
-            afterLeavingViewer(of: panes[index]) { $0.apply(keeps) }
+            afterLeavingViewer(of: panes[live(index)]) { $0.apply(keeps) }
             return
         }
         if case .closed(let index)? = applied.secondPane, panes.indices.contains(index),
@@ -298,7 +310,9 @@ extension MainWindowController {
             // The viewer opens over the pane's list, which takes the rest as any pane does.
             if let viewer = applied.viewers[index] { viewers.append((index, viewer)) }
             let before = pane.shownOrder
-            pane.takeTabViewSettings(paneKeeps.view, sizes: paneKeeps.sizes)
+            pane.takeTabViewSettings(
+                paneKeeps.view, sizes: paneKeeps.sizes,
+                keepsViewer: applied.viewers[index] != nil && viewerOfView(in: pane) != nil)
             if let results = paneKeeps.searchResults { pane.takeSearchResultsView(results) }
             if let filters = paneKeeps.filters { pane.content.setPaneFilters(filters) }
             if let folder = paneKeeps.folder, DiskPath(folder) != DiskPath(pane.folderPath) || pane.folderLetGo {

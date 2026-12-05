@@ -15,7 +15,7 @@ final class PathBarRowView: NSView {
     private let backdrop = ContentBackdrop()
     let status = TextBoxField(labelWithString: "")
     /// While the Viewer view shows a file: the file's line, language and format in place of the folder's path,
-    /// its count and its size. The folder isn't on screen, so neither is a way to go elsewhere in it.
+    /// its count and its size, the bar's room going to what is said of the file.
     var fileStatus: String? {
         didSet {
             guard fileStatus != oldValue else { return }

@@ -182,7 +182,7 @@
           {
             "group": "reading",
             "shortcut": "Space",
-            "description": "Show the selected file in the Viewer, or step through the selected files"
+            "description": "Show the selected file in the Viewer, over a strip of the folder"
           },
           {"group": "reading", "shortcut": "Cmd+S", "description": "Save the file the viewer shows, in its pane"},
           {
@@ -1002,6 +1002,11 @@
                 },
                 {
                   "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
+                },
+                {
+                  "group": "reading",
                   "shortcut": "Right",
                   "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
@@ -1619,7 +1624,7 @@
           {
             "group": "reading",
             "shortcut": "Space",
-            "description": "Show the selected file in the Viewer, or step through the selected files"
+            "description": "Show the selected file in the Viewer, over a strip of the folder"
           },
           {"group": "reading", "shortcut": "Cmd+S", "description": "Save the file the viewer shows, in its pane"},
           {
@@ -2424,6 +2429,11 @@
                   "group": "reading",
                   "shortcut": "Cmd+O",
                   "description": "Open the selected items: a folder here, a file in its app"
+                },
+                {
+                  "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
                 },
                 {
                   "group": "reading",
@@ -3419,6 +3429,11 @@
                   "group": "reading",
                   "shortcut": "Cmd+O",
                   "description": "Open the selected items: a folder here, a file in its app"
+                },
+                {
+                  "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
                 },
                 {
                   "group": "reading",
@@ -4454,6 +4469,11 @@
                 },
                 {
                   "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
+                },
+                {
+                  "group": "reading",
                   "shortcut": "Right",
                   "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
@@ -5463,6 +5483,11 @@
                   "group": "reading",
                   "shortcut": "Cmd+O",
                   "description": "Open the selected items: a folder here, a file in its app"
+                },
+                {
+                  "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
                 },
                 {
                   "group": "reading",
@@ -6533,6 +6558,11 @@
               "shortcuts": [
                 {
                   "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
+                },
+                {
+                  "group": "reading",
                   "shortcut": "Right",
                   "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
@@ -7467,6 +7497,11 @@
                   "group": "reading",
                   "shortcut": "Cmd+O",
                   "description": "Open the selected items: a folder here, a file in its app"
+                },
+                {
+                  "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
                 },
                 {
                   "group": "reading",
@@ -8491,6 +8526,11 @@
                   "group": "reading",
                   "shortcut": "Cmd+O",
                   "description": "Open the selected items: a folder here, a file in its app"
+                },
+                {
+                  "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
                 },
                 {
                   "group": "reading",
@@ -9545,6 +9585,11 @@
                 },
                 {
                   "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
+                },
+                {
+                  "group": "reading",
                   "shortcut": "Right",
                   "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
@@ -10546,6 +10591,11 @@
                   "group": "reading",
                   "shortcut": "Cmd+O",
                   "description": "Open the selected items: a folder here, a file in its app"
+                },
+                {
+                  "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
                 },
                 {
                   "group": "reading",
@@ -11607,6 +11657,11 @@
                 },
                 {
                   "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
+                },
+                {
+                  "group": "reading",
                   "shortcut": "Right",
                   "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
@@ -12645,6 +12700,11 @@
                   "group": "reading",
                   "shortcut": "Cmd+Up",
                   "description": "Open the selected items: a folder here, a file in its app"
+                },
+                {
+                  "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
                 },
                 {
                   "group": "reading",
@@ -13693,6 +13753,11 @@
                 },
                 {
                   "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
+                },
+                {
+                  "group": "reading",
                   "shortcut": "Right",
                   "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
@@ -14729,6 +14794,11 @@
                 },
                 {
                   "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
+                },
+                {
+                  "group": "reading",
                   "shortcut": "Right",
                   "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
@@ -15719,6 +15789,11 @@
                   "group": "reading",
                   "shortcut": "Cmd+O",
                   "description": "Open the selected items: a folder here, a file in its app"
+                },
+                {
+                  "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
                 },
                 {
                   "group": "reading",
@@ -16830,6 +16905,11 @@
                   "group": "reading",
                   "shortcut": "Cmd+Plus",
                   "description": "Open the selected items: a folder here, a file in its app"
+                },
+                {
+                  "group": "reading",
+                  "shortcut": "Space",
+                  "description": "Show the selected file in the Viewer, over a strip of the folder"
                 },
                 {
                   "group": "reading",

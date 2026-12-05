@@ -571,6 +571,14 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     func moveTabToNewWindow(_ tab: MainWindowController) {
         let key = ObjectIdentifier(tab)
         guard !moving.contains(key), !isBlocked, tabs.count - moving.count >= 2, let host else { return }
+        // The new window reads its files anew: a file with edits is asked about first, as closing the tab asks.
+        if tab.hasUnsavedViewer {
+            Task { [weak self, weak tab] in
+                guard let tab, await tab.confirmLeavingViewers() else { return }
+                self?.moveTabToNewWindow(tab)
+            }
+            return
+        }
         moving.insert(key)
         let opened = host.controller.openWindowFrom(windowID, tabs: [tab.openTab], activeTabIndex: 0)
         moving.remove(key)

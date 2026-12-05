@@ -493,6 +493,38 @@ extension ExplorerWindowlessTests {
             #expect(tab.panes[0].viewer?.follows == true)
         }
 
+        // A tab view giving search results another view, over results shown in the Viewer view with edits not saved,
+        // asks about them first: Cancel applies nothing.
+        @Test func aResultsViewAsksAboutTheViewersEditsFirst() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let engine = FakeSearchEngine()
+            tab.search.session.engine = engine
+            tab.search.session.timers = ManualTimers()
+            engine.finds = { _ in (["note.txt"], false, false) }
+            tab.search.session.submit("note")
+            let pane = tab.activePane
+            #expect(await waitUntil { pane.searchStore?.showsResults == true })
+            let note = try #require(pane.content.entries.first { $0.name == "note.txt" })
+            pane.content.select(paths: [note.path])
+            #expect(tab.viewFile())
+            let viewer = try #require(tab.viewerInView)
+            #expect(await waitUntil { viewer.isText })
+            viewer.setEditing(true)
+            viewer.textView.insertText("y", replacementRange: NSRange(location: 0, length: 0))
+            #expect(viewer.isDirty)
+            let results = SearchResultsKeeps(tab.preferences, view: .details, groupBy: .none, groupReversed: false)
+            tab.updatePreferences {
+                $0.tabViews = [viewerView("r", TabViewKeeps(pane: PaneKeeps(searchResults: results)))]
+            }
+            tab.applyTabView(id: "r")
+            #expect(await waitUntil { tab.frontAlert != nil })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await waitUntil { tab.frontAlert == nil })
+            #expect(tab.viewerInView === viewer && viewer.isDirty && pane.content.mode == .viewer)
+        }
+
         // A one-pane tab view applied with a following Viewer view active keeps that pane, as Two Panes would, on its
         // own selection now; forgetting the second pane, Two Panes then opens a copy beside it.
         @Test func onePaneOverAnActiveViewerKeepsThatPane() async throws {

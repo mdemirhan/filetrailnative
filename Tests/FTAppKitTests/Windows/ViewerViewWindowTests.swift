@@ -235,7 +235,8 @@ extension ExplorerWindowlessTests {
             let items = try FileManager.default.contentsOfDirectory(atPath: real(harness, "Beta"))
                 .filter { !$0.hasPrefix(".") }.count
             #expect(viewer.card.shownText.extra == (items == 1 ? "1 item" : "\(items) items"))
-            tab.filmstripOpened(try place("Beta", harness, tab), in: pane)
+            // The second click lands on the strip as it has glided since: the folder the first click chose opens.
+            tab.filmstripOpened(try place("Gamma", harness, tab), in: pane)
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Beta")) })
             #expect(tab.shownViewMode == .viewer)
             let inside = try #require(tab.viewerInView)
@@ -705,6 +706,35 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.frontAlert != nil })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
             #expect(await waitUntil { pane.searchStore?.showsResults == true })
+        }
+
+        // The search field's ✕ over results shown in the Viewer view with edits not saved asks first: Cancel keeps the
+        // results, the search and the edits.
+        @Test func clearingTheSearchAsksAboutEditsFirst() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let engine = FakeSearchEngine()
+            tab.search.session.engine = engine
+            tab.search.session.timers = ManualTimers()
+            engine.finds = { _ in (["t.txt"], false, false) }
+            let pane = tab.activePane
+            tab.search.session.submit("t.txt")
+            #expect(await waitUntil { pane.searchStore?.showsResults == true })
+            let text = try #require(pane.content.entries.first { $0.name == "t.txt" })
+            pane.content.select(paths: [text.path])
+            #expect(tab.viewFile())
+            let viewer = try viewer(tab)
+            #expect(await waitUntil { viewer.isText })
+            viewer.setEditing(true)
+            viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+            let field = try #require(tab.searchField)
+            field.onClear()
+            #expect(await waitUntil { tab.frontAlert != nil })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await waitUntil { tab.frontAlert == nil })
+            #expect(tab.search.session.isSearchMode && pane.searchStore?.showsResults == true)
+            #expect(tab.viewerInView === viewer && viewer.isDirty)
         }
 
         // A folder's view taking the Viewer view away (Revert, to the Icons it keeps) over a text with edits not saved

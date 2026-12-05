@@ -513,6 +513,15 @@ final class SearchSession {
     /// Text that only narrows what the search covers is applied once the keyboard has rested a moment
     /// (`SearchTiming.refineDelay`), so a word typed at speed filters the results once; anything else is searched once
     /// it has rested longer; text too short shows the folder again.
+    /// Whether `text` typed in the field would put the search away, as `updateDraft` does with too short a name.
+    func draftClearsSearch(_ text: String) -> Bool {
+        let trimmed = SearchTiming.trimmed(text)
+        let parsed = SearchQuery(trimmed)
+        if SearchQuery.problems(trimmed).contains(where: { !$0.word.canStillBeRead }) { return false }
+        return parsed.conditions.isEmpty && name(of: parsed).utf16.count < SearchTiming.liveSearchMinLength
+            && !parsed.hasUnfinished && hasCachedSearch
+    }
+
     func updateDraft(_ text: String) {
         draftQuery = text
         cancelLiveSearch()

@@ -280,7 +280,28 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
 
     func controlTextDidChange(_ notification: Notification) {
         guard let field, !replacingText else { return }
-        session.updateDraft(field.stringValue)
+        let text = field.stringValue
+        guard session.draftClearsSearch(text) else { return session.updateDraft(text) }
+        // Put away over a file's edits not saved in the Viewer view: Cancel keeps the results, and the text they are
+        // for.
+        let before = session.draftQuery
+        afterViewerEdits(
+            { [weak self] in self?.session.updateDraft(text) }, stay: { [weak self] in self?.putBack(before) })
+    }
+
+    /// Results shown in the Viewer view over a file with edits not saved: what puts them away asks about the edits
+    /// first, before anything of the search changes, and `stay` runs on Cancel; otherwise `action` runs at once.
+    private func afterViewerEdits(_ action: @escaping () -> Void, stay: @escaping () -> Void = {}) {
+        guard showsResults, pane.content.mode == .viewer else { return action() }
+        if tab.viewerViewMayGo(in: pane, leave: action, stay: stay) { action() }
+    }
+
+    /// The field's text as it was, after Cancel kept the results it is for.
+    private func putBack(_ text: String) {
+        guard let field, let editor = field.currentEditor() as? NSTextView, editor.string != text else { return }
+        replacingText = true
+        editor.insertText(text, replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
+        replacingText = false
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -370,9 +391,12 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
 
     /// The ✕: the draft and the cached search go, and the field keeps the keyboard.
     private func clearPressed() {
-        session.abandonDraft()
-        session.clearCommittedSearch()
-        if let field { tab.window?.makeFirstResponder(field) }
+        afterViewerEdits { [weak self] in
+            guard let self else { return }
+            session.abandonDraft()
+            session.clearCommittedSearch()
+            if let field { tab.window?.makeFirstResponder(field) }
+        }
     }
 
     /// Done: the results close and the list has the keyboard.

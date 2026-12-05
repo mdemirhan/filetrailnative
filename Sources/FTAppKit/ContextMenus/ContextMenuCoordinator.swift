@@ -295,10 +295,11 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         case .treeFolder, .favorite, .viewer:
             return []
         case .content, .search, .trash:
-            // One folder shows there; one file shows there in the viewer.
+            // One folder shows there; one item the viewer shows (a file, an app, an alias) shows there in the Viewer
+            // view.
             let oneFolder =
                 subject.entries.count == 1
-                && (subject.entries[0].kind.opensAsFolder || subject.entries[0].kind.isEditableFile)
+                && (subject.entries[0].kind.opensAsFolder || subject.entries[0].kind.isViewerFile)
             // Into the folder the other pane shows: not when it shows none, search results, the Trash, or this list's
             // folder.
             let destination = other.flatMap(tab.otherPaneDestination) ?? ""
@@ -368,7 +369,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         switch command {
         case .openSelectionInOtherPane:
             guard let target = subject.targetPath ?? subject.paths.first else { return }
-            if subject.entries.first?.kind.isEditableFile == true {
+            if subject.entries.first?.kind.isViewerFile == true {
                 tab.openFileInOtherPane(target)
             } else {
                 tab.openSecondPane(at: target)

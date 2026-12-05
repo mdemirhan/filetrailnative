@@ -22,7 +22,9 @@ extension ExplorerWindows {
         let source = tab ?? (front as? MainWindowController)
         let preferences = store.preferences()
         var session = source?.preferences.windowSession ?? preferences.windowSession
-        let base = source?.activePaneTab ?? Self.homeTab(home, preferences)
+        var base = source?.activePaneTab ?? Self.homeTab(home, preferences)
+        // Each tab opens on the folder, as a new window does: not on the file a Viewer view shows.
+        base.viewer = nil
         session.openTabs = Array(repeating: base, count: view.tabs.count)
         session.activeTabIndex = view.frontTab
         session.lastVisitedPath = base.path

@@ -649,11 +649,11 @@ public enum CommandAvailability {
         case .switchToOtherPane, .swapPanes, .closeOtherPane, .equalizePanes:
             return context.paneCount.map { $0 > 1 } ?? true
         case .openSelectionInOtherPane:
-            // A folder shows there; one file of the list shows there in the viewer.
+            // A folder shows there; one item the viewer shows (a file, an app, an alias) shows there in the Viewer view.
             if newTabTargetPath(target) != nil { return true }
             guard focusedPane != .tree, selectedCount == 1 else { return false }
             return entry(at: context.selectedPathsInViewOrder.first, in: context.activeContentEntries)?.kind
-                .isEditableFile ?? false
+                .isViewerFile ?? false
         case .showFolderInOtherPane:
             return !context.currentPath.isEmpty && !context.isSearchMode
         case .goToOtherPaneFolder:

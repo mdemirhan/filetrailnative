@@ -614,7 +614,7 @@ extension HelpContent {
                         HelpRow(
                             label: "The views",
                             description:
-                                "{viewAsIcons} Icons, {viewAsDetails} List, {viewAsList} Compact List, {viewAsPreviewGrid} Preview Grid, {viewAsPreviewRows} Preview Rows and {viewAsViewer} Viewer, the selected file large over a strip of the folder. Each keeps its own size and captions."
+                                "{viewAsIcons} Icons, {viewAsDetails} List, {viewAsList} Compact List, {viewAsPreviewGrid} Preview Grid, {viewAsPreviewRows} Preview Rows and {viewAsViewer} Viewer, the selected file large over a strip of the folder. The first five each keep their own size and captions."
                         ),
                         HelpRow(
                             label: "Size",
@@ -652,7 +652,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Background",
                             description:
-                                "View ▸ Background Behind Pictures: the window’s, a neutral grey, or black. The viewer uses it too."
+                                "View ▸ Background Behind Pictures: the window’s, a neutral grey, or black. The Viewer has its own."
                         ),
                         HelpRow(
                             label: "Marks",
@@ -846,7 +846,7 @@ extension HelpContent {
                         HelpRow(
                             label: "The file’s commands",
                             description:
-                                "While a file shows, Rename, Duplicate, tags, Copy Path, Share and Move to Trash act on that file."
+                                "In the Viewer, Rename, Duplicate, tags, Copy Path, Share and Move to Trash act on what is selected, as in a list; in Compare and Survey, on the picture the keys are on."
                         ),
                     ]
                 ),
@@ -1175,7 +1175,7 @@ extension HelpContent {
             group: .reading, .command(.quickLookSelection), "Preview the selected item without opening it"),
         HelpShortcutItem(
             group: .reading, .command(.viewFile),
-            "Show the selected file in the Viewer, or step through the selected files"),
+            "Show the selected file in the Viewer, over a strip of the folder"),
         HelpShortcutItem(group: .reading, .command(.saveViewerFile), "Save the file the viewer shows, in its pane"),
         HelpShortcutItem(
             group: .reading, .command(.nextViewerFile), "Select the next file of the folder, in the Viewer"),

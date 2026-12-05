@@ -72,6 +72,7 @@ The brief says what to look at and asks for the report this page lays out; give 
 It takes 10 to 30 minutes, so an agent runs it in the background.
 `--model` picks another of `agy models` (Gemini 4 Neon High by default); `--base` another commit to review from.
 Don't call `agy` by hand: the script's header says why each of its flags is what it is (a headless run outside plan mode writes files and runs commands on its own; plan mode runs no command, so git's view is given as files).
+It reads the repository and the files the script gives it, nothing else: a file the brief names outside them (a list of findings in a scratch folder) is refused, and the run ends with no report, so put its text in the brief.
 What Gemini reports is checked against the code and this page's bar before anything is fixed: it is a reader, not a judge.
 
 A review by another Claude model (Fable, Opus) runs as an agent of the session, read only, with the same brief.

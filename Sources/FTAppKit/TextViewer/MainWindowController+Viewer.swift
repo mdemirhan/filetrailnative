@@ -219,18 +219,26 @@ extension MainWindowController {
     /// Back), after asking about edits not saved; once the folder is read, in a pane still reading it (a second pane
     /// just opened on it). `then` runs once it is selected; `missing` when the pane, there, doesn't list it. Nothing
     /// for a pane that didn't arrive (Cancel to the edits' question, a folder that couldn't be read). `following`: its
-    /// Viewer view stays over a folder's own view there (`BrowserPane.followsInto`).
+    /// Viewer view stays over a folder's own view there (`BrowserPane.viewerStaysIn`).
     private func selectInViewerView(
         _ path: String, of pane: BrowserPane, following: Bool = false, missing: (() -> Void)? = nil,
         then: (() -> Void)? = nil
     ) {
         let folder = ExplorerTabs.parentDirectoryPath(path) ?? pane.shownFolderPath
         if !samePath(folder, pane.shownFolderPath) || pane.searchRootPath != nil {
-            if following { pane.followsInto = DiskPath(folder) }
-            pane.go(to: folder, cause: .command)
+            var history = HistoryMove.push
+            if following {
+                pane.viewerStaysIn = DiskPath(folder)
+                if pane.followedTo == DiskPath(pane.folderPath), pane.searchRootPath == nil { history = .replace }
+                pane.followedTo = DiskPath(folder)
+            }
+            pane.go(to: folder, history: history, cause: .command)
         }
         // Nothing for a pane closed meanwhile (Two Panes), which may still finish its read.
         pane.whenNavigationSettles { [weak self, weak pane] in
+            // Arrived or not (Cancel to the edits' question, a folder that couldn't be read): a later navigation there
+            // is another's.
+            if following { pane?.viewerStaysIn = nil }
             guard let self, let pane, self.panes.contains(where: { $0 === pane }), pane.searchRootPath == nil,
                 samePath(folder, pane.shownFolderPath)
             else { return }
@@ -397,7 +405,7 @@ extension MainWindowController {
         // A picture in full screen has the screen to itself, the window's toolbar hidden, only in a pane alone.
         viewer.hasScreenToItself = { [weak self] in self?.showsTwoPanes == false }
         viewer.onStateChange = { [weak self] in
-            self?.commandsChanged()
+            self?.commandsChangedSoon()
             self?.viewersChanged()
             self?.infoController?.viewerMayHaveChanged()
         }
@@ -758,7 +766,7 @@ extension MainWindowController {
 
     /// ⌘W while the active pane is in the Viewer view: it gives way to the view before it, as Close Viewer does. False
     /// in any other view.
-    func leaveFileInPlace() -> Bool {
+    func leaveViewerView() -> Bool {
         guard activePane.viewer != nil else { return false }
         let pane = activePane
         Task { await closeViewer(in: pane) }
@@ -777,7 +785,7 @@ extension MainWindowController {
 
     /// ⌘W closes the innermost thing first: a file a pane shows, then the pane, then the tab.
     func closePaneLeavingViewer() {
-        if leaveFileInPlace() { return }
+        if leaveViewerView() { return }
         closePane()
     }
 
@@ -848,6 +856,11 @@ extension MainWindowController {
         if pane.shownViewMode != .viewer {
             pane.viewBeforeViewer = saved.before ?? pane.shownViewMode
             pane.showViewerPassing()
+            // A folder's own view, met as the pane first reads it, leaves the look as it was saved.
+            if !pane.firstReadFinished {
+                pane.viewerStaysIn = DiskPath(pane.folderPath)
+                pane.whenFirstReadFinished { [weak pane] _ in pane?.viewerStaysIn = nil }
+            }
         } else if let before = saved.before {
             pane.viewBeforeViewer = before
         }

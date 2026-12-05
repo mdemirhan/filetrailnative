@@ -1593,7 +1593,14 @@
       },
       "changes": {
         "disabled": {
-          "$remove": ["moveItemsHere", "moveTabToNewWindow", "pasteSelection", "selectNextTab", "selectPreviousTab"]
+          "$remove": [
+            "moveItemsHere",
+            "moveTabToNewWindow",
+            "openSelectionInOtherPane",
+            "pasteSelection",
+            "selectNextTab",
+            "selectPreviousTab"
+          ]
         },
         "showInFinder": ["/a//b/é.txt0"],
         "calculateSize": ["/a//b/é.txt0"],

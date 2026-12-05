@@ -94,9 +94,13 @@ final class BrowserPane {
     /// the pane carries, its folder's own or its results', stays as it was and is saved as it was; it is what shows
     /// again as the Viewer view is left. A view chosen (⌘6 too) ends it (the owner, 2026-12-05).
     var viewerIsPassing = false
-    /// The folder a Viewer view following the other pane is going to: arriving there, the Viewer view stays, as a
-    /// passing look over the folder's own view where it keeps one, Follow being a link between the panes.
-    var followsInto: DiskPath?
+    /// The folder where the Viewer view stays as the pane arrives, as a passing look over the folder's own view where it
+    /// keeps one: the folder a Viewer view following the other pane is going to, Follow being a link between the panes,
+    /// or the one a Viewer view saved there comes back in. Whoever sets it lets go of it once the pane has settled.
+    var viewerStaysIn: DiskPath?
+    /// The folder Follow last took the pane to: while the pane is still there, the next folder Follow takes it to
+    /// takes its place in Back and Forward, so Back goes to where the pane was before it followed.
+    var followedTo: DiskPath?
     /// The Viewer view, left with nothing selected, selects a file once the change that left nothing is over: not nil
     /// while it waits to, the items a write let go of meanwhile, still listed until the folder is read again.
     var viewerFileSoonSkips: Set<DiskPath>?
@@ -192,6 +196,11 @@ final class BrowserPane {
     var loaded: Bool {
         if case .notStarted = firstRead { return false }
         return true
+    }
+    /// Whether the pane's first read is over.
+    var firstReadFinished: Bool {
+        if case .finished = firstRead { return true }
+        return false
     }
     /// The pane was sent to another folder while its tab was in the background (its folder moved, or its disk went):
     /// the folder is read when the tab is next shown.
@@ -1167,8 +1176,8 @@ final class BrowserPane {
         folderLetGo = false
         placeTaken = false
         if opensAnotherFolder { settingsOnArrival = PaneSettingsOnArrival(self) }
-        let followedHere = followsInto == DiskPath(shownPath) && shownViewMode == .viewer
-        followsInto = nil
+        let followedHere = viewerStaysIn == DiskPath(shownPath) && shownViewMode == .viewer
+        viewerStaysIn = nil
         // Nothing to show where neither the folder left nor this one has a view: the common case does no more work.
         if opensAnotherFolder, folderView != nil || view != nil {
             folderView = view

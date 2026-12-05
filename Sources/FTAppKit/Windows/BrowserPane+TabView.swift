@@ -84,11 +84,17 @@ extension BrowserPane {
     /// The settings a tab view keeps of this pane, taken as a change by hand would take them, but into what the pane
     /// carries whatever the folder's view keeps: the view, order, grouping and Folders First are the pane's; columns
     /// and each view's size kept the pane's own and the app's from now on, as ones set by hand are.
-    func takeTabViewSettings(_ keeps: FolderViewKeeps, sizes: ViewSizesKeeps?) {
+    /// `keepsViewer`: the tab view opens the Viewer view in this pane, which shows it already: the view given is the one
+    /// under it, the Viewer view staying a passing look over it, with its file and its edits.
+    func takeTabViewSettings(_ keeps: FolderViewKeeps, sizes: ViewSizesKeeps?, keepsViewer: Bool = false) {
         if let view = keeps.view {
             // A view a tab view gives the folder is chosen: a passing look at the folder gives way to it; one at search
             // results, which the folder's view doesn't show, stays.
-            if searchStore?.showsResults != true { viewerIsPassing = false }
+            if keepsViewer, view != .viewer, shownViewMode == .viewer {
+                viewerIsPassing = true
+            } else if searchStore?.showsResults != true {
+                viewerIsPassing = false
+            }
             viewMode = view
         }
         if let field = keeps.groupBy {

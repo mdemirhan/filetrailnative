@@ -22,7 +22,7 @@ final class ViewerPictures {
     private var wholeHandedOver: PictureSlot.HandedWhole?
     /// Settings → General ▸ Use more memory, disk and processor for speed: what the pictures shown make and keep
     /// (`PictureSlot.memory`, `keepsPartBehind`) and the loader's budget. Given as the viewer is made and whenever the
-    /// setting changes, so the first picture shown has it too, and a viewer beside the list, which reads nothing ahead.
+    /// setting changes, so the first picture shown has it too.
     var memory = MemoryForSpeed.standard {
         didSet {
             guard memory != oldValue else { return }

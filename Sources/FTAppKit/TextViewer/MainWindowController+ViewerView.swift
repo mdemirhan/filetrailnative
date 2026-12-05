@@ -171,7 +171,15 @@ extension MainWindowController {
             guard let self else { return }
             self.viewerAsking = false
             guard let pane, self.viewerOfView(in: pane) === viewer else { return }
-            if leaves { leave() } else { stay() }
+            if leaves { return leave() }
+            stay()
+            // The selection may have moved meanwhile (the folder read again): it names the file kept on screen again,
+            // so nothing else is acted on.
+            if let kept = viewer.path, viewer.isDirty, self.viewerLead(of: pane).map({ !samePath($0, kept) }) ?? true,
+                pane.content.listedEntry(at: kept) != nil
+            {
+                pane.content.select(paths: [kept])
+            }
         }
         return false
     }
@@ -391,9 +399,10 @@ extension MainWindowController {
         // candidate stepping through the folder's pictures, its select and it the selection, says its place in the
         // folder.
         let stepsAmongSelection = viewer.isComparing ? compareStepsAmongSelection(in: pane) : selected.count > 1
-        let selectedFiles = stepsAmongSelection ? strip.files(among: selected, in: content) : nil
-        if let lead, let files = selectedFiles {
-            viewer.position = files.firstIndex { samePath($0, lead) }.map { ($0, files.count) }
+        let selectedFiles = stepsAmongSelection ? strip.placedFiles(among: selected, in: content) : nil
+        let leadIndex = selectedFiles.flatMap { ViewerStrip.index(ofPlace: current, in: $0) }
+        if lead != nil, let files = selectedFiles {
+            viewer.position = leadIndex.map { ($0, files.count) }
             viewer.positionIsOfSelection = true
         } else {
             viewer.position = current.flatMap { strip.fileRank(at: $0) }.map { ($0, strip.fileCount) }
@@ -405,10 +414,8 @@ extension MainWindowController {
         }
         // Ahead in the direction the last step went, and behind, as far as Settings → General says.
         let memory = preferences.memoryForSpeed
-        let around = selectedFiles ?? strip.files
-        let index =
-            selectedFiles == nil
-            ? strip.fileRank(at: current) : lead.flatMap { lead in around.firstIndex { samePath($0, lead) } }
+        let around = selectedFiles?.map(\.path) ?? strip.files
+        let index = selectedFiles == nil ? strip.fileRank(at: current) : leadIndex
         viewer.prepareAhead(
             index.map {
                 PictureNeighbours.around(
@@ -481,24 +488,27 @@ extension MainWindowController {
                 return ContentSelection(
                     paths: Self.inListOrder([select, target], in: content), anchorPath: select, leadPath: target)
             }
-            let pictures = strip.pictures(among: selection.paths, in: content)
-            guard let index = pictures.firstIndex(where: { samePath($0, candidate) }) else { return nil }
+            let pictures = strip.placedPictures(among: selection.paths, in: content)
+            guard let index = ViewerStrip.index(ofPlace: content.position(of: candidate), in: pictures) else {
+                return nil
+            }
             var target = toEnd ? (step > 0 ? pictures.count - 1 : 0) : index + step
             // The select stays, so the step goes past it: inward from an end.
-            if pictures.indices.contains(target), samePath(pictures[target], select) {
+            if pictures.indices.contains(target), samePath(pictures[target].path, select) {
                 target += toEnd ? -step.signum() : step.signum()
             }
-            guard pictures.indices.contains(target), !samePath(pictures[target], candidate) else { return nil }
-            return Self.leading(selection, with: pictures[target])
+            guard pictures.indices.contains(target), target != index else { return nil }
+            return Self.leading(selection, with: pictures[target].path)
         }
         guard let lead = viewerLead(of: pane) else { return nil }
         if selection.paths.count > 1 {
-            let files = strip.files(among: selection.paths, in: content)
+            let files = strip.placedFiles(among: selection.paths, in: content)
             // From a lead that isn't a file (a folder selected with them), the first or the last file.
-            let index = files.firstIndex { samePath($0, lead) } ?? (step > 0 ? -1 : files.count)
+            let index =
+                ViewerStrip.index(ofPlace: content.position(of: lead), in: files) ?? (step > 0 ? -1 : files.count)
             let target = toEnd ? (step > 0 ? files.count - 1 : 0) : index + step
             guard files.indices.contains(target), target != index else { return nil }
-            return Self.leading(selection, with: files[target])
+            return Self.leading(selection, with: files[target].path)
         }
         guard let place = content.position(of: lead),
             let target = toEnd ? strip.endFile(last: step > 0) : strip.file(from: place, by: step),
@@ -587,14 +597,16 @@ extension MainWindowController {
         changeViewerSelection(in: pane, to: .single(chosen))
     }
 
-    /// A double-click in the filmstrip on the item at `index`, which its first click selected: a folder opens, the
-    /// pane staying in the Viewer view; a file is shown already.
+    /// A double-click in the filmstrip (`index`, the place of its second click): the item its first click selected, a
+    /// folder, opens, the pane staying in the Viewer view; a file is shown already.
     func filmstripOpened(_ index: Int, in pane: BrowserPane) {
-        let entries = pane.content.entries
-        guard entries.indices.contains(index), entries[index].isDirectoryLike else { return }
+        // The item the first click chose, which leads the selection: the strip may have glided under the pointer
+        // between the clicks, to bring that item into view.
+        guard let lead = viewerLead(of: pane), let entry = pane.content.listedEntry(at: lead), entry.isDirectoryLike
+        else { return }
         activate(pane)
         // Going there asks about edits not saved first, as any way to another folder does.
-        go(to: entries[index].path)
+        go(to: entry.path)
     }
 
     /// A right-click in the filmstrip on the item at `index`: as in a list, an item not selected is selected first,
@@ -1225,13 +1237,37 @@ final class ViewerStrip {
 
     /// The files among `paths`, in the list's order.
     func files(among paths: [String], in content: ContentPaneController) -> [String] {
-        paths.compactMap { path in content.position(of: path).map { (path, $0) } }
-            .filter { fileRank(at: $0.1) != nil }
-            .sorted { $0.1 < $1.1 }.map(\.0)
+        placedFiles(among: paths, in: content).map(\.path)
+    }
+
+    /// The files among `paths` with their places in the list, in the list's order: what a step finds its place in by
+    /// the place of the file it is on (`index(ofPlace:in:)`), never comparing paths one by one, as a selection may hold
+    /// thousands.
+    func placedFiles(among paths: [String], in content: ContentPaneController) -> [(path: String, place: Int)] {
+        paths.compactMap { path in content.position(of: path).map { (path: path, place: $0) } }
+            .filter { fileRank(at: $0.place) != nil }
+            .sorted { $0.place < $1.place }
     }
 
     /// The pictures among `paths`, in the list's order.
     func pictures(among paths: [String], in content: ContentPaneController) -> [String] {
-        files(among: paths, in: content).filter(PictureReader.isPicture(path:))
+        placedPictures(among: paths, in: content).map(\.path)
+    }
+
+    /// The pictures among `paths` with their places, in the list's order.
+    func placedPictures(among paths: [String], in content: ContentPaneController) -> [(path: String, place: Int)] {
+        placedFiles(among: paths, in: content).filter { PictureReader.isPicture(path: $0.path) }
+    }
+
+    /// Where the item at `place` is among `placed`, in the list's order: found by halving, nil for none.
+    static func index(ofPlace place: Int?, in placed: [(path: String, place: Int)]) -> Int? {
+        guard let place else { return nil }
+        var low = 0
+        var high = placed.count
+        while low < high {
+            let middle = (low + high) / 2
+            if placed[middle].place < place { low = middle + 1 } else { high = middle }
+        }
+        return low < placed.count && placed[low].place == place ? low : nil
     }
 }

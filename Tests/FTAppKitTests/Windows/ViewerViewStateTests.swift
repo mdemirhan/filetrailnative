@@ -107,6 +107,29 @@ extension ExplorerWindowlessTests {
             #expect(pane.folderView?.hasUnsavedChanges == true && pane.folderView?.shown.view == .viewer)
         }
 
+        // A passing look in a folder that keeps its own view comes back as a look over that view, not the view alone.
+        @Test func aLookInAFolderWithItsOwnViewComesBackAsALook() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            tab.setMode(.details)
+            pane.rememberFolderView()
+            #expect(pane.folderView?.isOwnSaved == true)
+            pane.content.select(paths: [real(harness, "t.txt")])
+            #expect(tab.viewFile())
+            #expect(await waitUntil { tab.viewerInView?.isText == true })
+            let group = try #require(tab.group)
+            group.duplicateTab(tab)
+            #expect(await waitUntil { group.tabs.count == 2 })
+            let copy = group.tabs[1]
+            copy.servicesOverride = tab.servicesOverride
+            let copied = copy.activePane
+            #expect(await waitUntil { copied.loaded && !copied.isNavigating })
+            #expect(await waitUntil { copy.viewerInView?.path == real(harness, "t.txt") })
+            #expect(copied.viewerIsPassing && copied.carriedMode == .details)
+        }
+
         // A tab duplicated in a passing look comes back in it, over Icons, on the same file and selection, read or
         // edited as it was, without changing what the app's next pane opens files in.
         @Test func aDuplicatedTabComesBackInTheViewer() async throws {
