@@ -216,9 +216,9 @@ extension ExplorerWindowlessTests {
             return String(cString: resolved)
         }
 
-        /// The row of `setting` in Folder View Options, where it is one of each view's.
-        private func row(_ setting: FolderViewSetting, _ popover: FolderViewPopover) -> ViewOptionsRow? {
-            SheetInput.all(ViewOptionsRow.self, in: popover.contentView).first { $0.setting == setting }
+        /// Folder View Options' panel of each view's options.
+        private func panel(_ popover: FolderViewPopover) -> ViewOptionsPanel? {
+            SheetInput.all(ViewOptionsPanel.self, in: popover.contentView).first
         }
 
         @Test(arguments: Self.options.map(\.name))
@@ -250,11 +250,10 @@ extension ExplorerWindowlessTests {
             #expect(own(tab, pane) == ownBefore, "\(option): the pane's own settings stay")
             popover.refresh()
             if FolderViewSetting.eachView.contains(option.setting) {
-                for setting in FolderViewSetting.eachView {
-                    #expect(
-                        row(setting, popover)?.showsChangedMark == (setting == option.setting),
-                        "\(option): \(setting)'s dot")
-                }
+                #expect(panel(popover)?.changedMarksForTesting == [option.setting], "\(option): the dot on its icon")
+                #expect(panel(popover)?.keptMarksForTesting == Set(FolderViewSetting.eachView), "\(option)")
+                panel(popover)?.choose(option.setting)
+                #expect(panel(popover)?.showsChangedMark == true, "\(option): the dot by its checkbox")
             }
             // Changed back by hand: no change.
             option.changeBack(tab, pane)
@@ -276,8 +275,11 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.contentShell.pathBarRow.folderViewMark?.changed == false, "\(option)")
             #expect(own(tab, pane) != ownUnkept, "\(option): the pane's own changed")
             popover.refresh()
-            if let row = row(option.setting, popover) {
-                #expect(!row.showsChangedMark && row.summaryForTesting == "Follows the pane", "\(option)")
+            if FolderViewSetting.eachView.contains(option.setting), let shown = panel(popover) {
+                if shown.shown != option.setting { shown.choose(option.setting) }
+                let chosen = try #require(panel(popover))
+                #expect(!chosen.showsChangedMark && chosen.keepNoteForTesting == "Follows the pane", "\(option)")
+                #expect(!chosen.keptMarksForTesting.contains(option.setting) && chosen.changedMarksForTesting.isEmpty)
             }
             // Kept again: the value on screen, unsaved, saved as not kept.
             pane.setFolderViewKeeps(option.setting, true)

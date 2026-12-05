@@ -992,7 +992,7 @@ extension ExplorerWindowlessTests {
             // with nothing to apply, Apply to Subfolders is dimmed and says what it waits for.
             #expect(control("folderViewPopover.view", as: NSPopUpButton.self)?.isEnabled == false)
             #expect(control("folderViewPopover.subfolders", as: NSSwitch.self)?.isEnabled == false)
-            #expect(says("Check a setting above"))
+            #expect(says("Check a setting to have"))
             #expect(control("folderViewPopover.update", as: NSButton.self)?.isEnabled == false)
             let keepView = try #require(control("folderViewPopover.keep.view", as: NSButton.self))
             keepView.performClick(nil)
@@ -1059,41 +1059,49 @@ extension ExplorerWindowlessTests {
             #expect(pane.folderView?.hasUnsavedChanges == true)
         }
 
-        /// The view-options row open in Folder View Options, if one is.
-        private func openRow(_ popover: FolderViewPopover) -> FolderViewSetting? {
-            SheetInput.all(ViewOptionsRow.self, in: popover.contentView).first(where: \.isOpen)?.setting
+        /// Folder View Options' panel of each view's options.
+        private func panel(_ popover: FolderViewPopover) throws -> ViewOptionsPanel {
+            try #require(SheetInput.all(ViewOptionsPanel.self, in: popover.contentView).first)
         }
 
-        // Each view's options are listed in the toolbar's order, the Viewer last, and the view on screen's is open
-        // until one is opened or closed by hand: then that one, or none, whatever view is chosen after.
-        @Test func theViewOnScreensOptionsAreOpenUntilOneIsOpenedByHand() async throws {
+        // Each view's options show one view at a time, its icon among the six in the toolbar's order: the view on
+        // screen's until one is chosen by its icon, then that one, whatever view is chosen after.
+        @Test func theViewOnScreensOptionsShowUntilAViewIsChosen() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let pane = tab.activePane
             await go(tab, harness, "Alpha")
             tab.perform(.rememberFolderView)
             let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
-            #expect(
-                SheetInput.all(ViewOptionsRow.self, in: popover.contentView).map(\.setting)
-                    == FolderViewSetting.eachView)
             #expect(FolderViewPopover.everyView == [.groupBy, .sort, .foldersFirst])
+            for setting in FolderViewSetting.eachView {
+                #expect(
+                    SheetInput.control("folderViewPopover.show.\(setting.rawValue)", in: popover.contentView) != nil)
+            }
             for mode in ExplorerViewMode.menuOrder {
                 pane.setFolderViewValue(.view) { $0.setView(mode) }
                 popover.refresh()
-                #expect(openRow(popover) == FolderViewSetting.options(of: mode), "\(mode)")
+                #expect(try panel(popover).shown == FolderViewSetting.options(of: mode), "\(mode)")
             }
-            // Opened by hand: it stays open as the view changes; closed, none is.
-            let grid = try #require(
-                SheetInput.all(ViewOptionsRow.self, in: popover.contentView).first { $0.setting == .previewGrid })
-            grid.onOpen(true)
-            #expect(openRow(popover) == .previewGrid)
+            // Its height is the same whichever view's options show.
+            var heights: Set<Double> = []
+            for setting in FolderViewSetting.eachView {
+                try panel(popover).choose(setting)
+                #expect(try panel(popover).shown == setting)
+                heights.insert(popover.contentView.frame.height)
+            }
+            #expect(heights.count == 1)
+            // Each view's lines lie inside the panel.
+            for setting in FolderViewSetting.eachView {
+                try panel(popover).choose(setting)
+                let shown = try panel(popover)
+                #expect(SheetInput.controlsOutside(shown).isEmpty, "\(setting): \(SheetInput.controlsOutside(shown))")
+            }
+            // Chosen by its icon: it stays as the view changes.
+            try panel(popover).choose(.previewGrid)
             pane.setFolderViewValue(.view) { $0.setView(.icons) }
             popover.refresh()
-            #expect(openRow(popover) == .previewGrid)
-            let open = try #require(
-                SheetInput.all(ViewOptionsRow.self, in: popover.contentView).first { $0.setting == .previewGrid })
-            open.onOpen(false)
-            #expect(openRow(popover) == nil)
+            #expect(try panel(popover).shown == .previewGrid)
             await harness.close()
         }
 
@@ -1133,15 +1141,17 @@ extension ExplorerWindowlessTests {
             let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
             let whole = popover.contentView.frame.height
             #expect(popover.scrollForTesting?.hasVerticalScroller == false)
-            popover.setRoomForTesting(whole - 200)
-            #expect(popover.contentView.frame.height == whole - 200)
+            let room = FolderViewPopover.leastRoom + 120
+            #expect(whole > room + 60)
+            popover.setRoomForTesting(room)
+            #expect(popover.contentView.frame.height < whole && popover.contentView.frame.height >= room)
             let scroll = try #require(popover.scrollForTesting)
             #expect(scroll.hasVerticalScroller)
             #expect(SheetInput.control("folderViewPopover.update", in: popover.contentView) != nil)
-            scroll.contentView.scroll(to: NSPoint(x: 0, y: 120))
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: 40))
             pane.setFolderViewKeeps(.groupBy, true)
             popover.refresh()
-            #expect(popover.scrollForTesting?.contentView.bounds.origin.y == 120)
+            #expect(popover.scrollForTesting?.contentView.bounds.origin.y == 40)
             // Never less than a few rows' room, however little there is.
             popover.setRoomForTesting(10)
             #expect(popover.contentView.frame.height > FolderViewPopover.leastRoom)
@@ -1236,6 +1246,7 @@ extension ExplorerWindowlessTests {
             // Preview Rows' size is its own.
             tab.perform(.viewAsPreviewRows)
             popover.refresh()
+            try panel(popover).choose(.previewRows)
             #expect(try box().stringValue == "192 pt")
             await harness.close()
         }
@@ -1276,6 +1287,36 @@ extension ExplorerWindowlessTests {
             let look = ViewerKeeps(background: .black, sidecars: .files, editing: true, pictureTools: tools)
             #expect(FolderViewText.viewer(look).hasPrefix("on Black \u{00B7} Edit \u{00B7} "))
             #expect(FolderViewText.viewer(look, follows: false).contains("own selection"))
+        }
+
+        // A size typed and not taken yet is taken as another view's options are chosen, as a button takes it: the
+        // popover is made again then, and the field it was typed in goes.
+        @Test func aTypedSizeIsTakenAsAnotherViewIsChosen() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            await go(tab, harness, "Alpha")
+            tab.perform(.viewAsPreviewGrid)
+            tab.perform(.rememberFolderView)
+            let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
+            // In a window of its own, never shown, so its field can be typed in.
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.titled], backing: .buffered,
+                defer: true)
+            window.isReleasedWhenClosed = false
+            window.contentView = popover.contentView
+            defer { window.close() }
+            let box = try #require(
+                SheetInput.control("folderViewPopover.size.previewGrid", in: popover.contentView, as: SizeComboBox.self)
+            )
+            SheetInput.focus(box, in: window)
+            try SheetInput.type("250", in: window)
+            #expect(box.isEditing && pane.shownKeeps.sizes.previewGrid?.size == 160)
+            try #require(SheetInput.all(ViewOptionsPanel.self, in: popover.contentView).first).choose(.previewRows)
+            #expect(pane.shownKeeps.sizes.previewGrid?.size == 248)
+            #expect(SheetInput.all(ViewOptionsPanel.self, in: popover.contentView).first?.shown == .previewRows)
+            #expect(pane.shownFolderView?.unsaved == [.previewGrid])
+            await harness.close()
         }
 
         // A size typed is read with or without "pt"; what is no number is no size.

@@ -1,0 +1,350 @@
+// Each view's own options as Folder View Options and Tab View Options show them: one view at a time, chosen by its icon
+import AppKit
+import FTFoundation
+
+/// Each view's own options in one panel (Folder View Options, Tab View Options): a bar of the six views' icons, the
+/// toolbar's, each marked with a check while its options are kept and a dot while they are changed and not saved; under
+/// it, the chosen view's checkbox, which keeps its options or not, and a line for each of them. One view shows at a
+/// time, the panel as tall whichever it is, so it doesn't grow with the views.
+@MainActor
+final class ViewOptionsPanel: NSView {
+    /// The view whose options show.
+    private(set) var shown: FolderViewSetting
+    /// A view's icon clicked: the window shows that view's options.
+    var onChoose: (FolderViewSetting) -> Void = { _ in }
+    /// Keeps the shown view's options, or not.
+    let keepBox: ClosureButton
+    private let keepNote = NSTextField(labelWithString: "")
+    private let keepTitle: NSStackView
+    private var mark: NSView?
+    private var tabs: [FolderViewSetting: ViewOptionsTab] = [:]
+    private let lines = NSStackView()
+
+    /// `id` names its parts for tests and the accessibility tree (`<id>.show.<view>`, `<id>.keepView`); `linesHeight`
+    /// is the room for the tallest view's lines, as they measure, which the panel keeps whichever view shows (lines
+    /// taller than it still fit: the panel grows rather than cut them); `keep` is given the shown view and whether to
+    /// keep it.
+    init(
+        id: String, shown: FolderViewSetting, rowHeight: Double, linesHeight: Double,
+        keep: @escaping (FolderViewSetting, Bool) -> Void
+    ) {
+        self.shown = shown
+        var showing: () -> FolderViewSetting = { shown }
+        keepBox = ClosureButton(checkboxWithTitle: "") { box in keep(showing(), box.state == .on) }
+        keepBox.setAccessibilityIdentifier("\(id).keepView")
+        keepTitle = NSStackView(views: [keepBox])
+        super.init(frame: .zero)
+        showing = { [unowned self] in self.shown }
+        translatesAutoresizingMaskIntoConstraints = false
+
+        let bar = NSStackView()
+        bar.orientation = .horizontal
+        bar.distribution = .fillEqually
+        bar.spacing = 0
+        for setting in FolderViewSetting.eachView {
+            let tab = ViewOptionsTab(setting, id: "\(id).show.\(setting.rawValue)") { [weak self] in
+                self?.onChoose(setting)
+            }
+            tabs[setting] = tab
+            bar.addArrangedSubview(tab)
+        }
+        let line = NSBox()
+        line.boxType = .separator
+
+        keepTitle.orientation = .horizontal
+        keepTitle.alignment = .centerY
+        keepTitle.spacing = 5
+        keepNote.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        keepNote.textColor = .tertiaryLabelColor
+        keepNote.lineBreakMode = .byTruncatingTail
+        keepNote.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        keepNote.setAccessibilityIdentifier("\(id).keepNote")
+        let keepRow = NSView()
+        for view in [keepTitle, keepNote] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            keepRow.addSubview(view)
+            view.centerYAnchor.constraint(equalTo: keepRow.centerYAnchor).isActive = true
+        }
+
+        lines.orientation = .vertical
+        lines.alignment = .leading
+        lines.spacing = 0
+        let linesRoom = NSView()
+        lines.translatesAutoresizingMaskIntoConstraints = false
+        linesRoom.addSubview(lines)
+
+        let column = NSStackView(views: [bar, line, keepRow, linesRoom])
+        column.orientation = .vertical
+        column.alignment = .leading
+        column.spacing = 0
+        column.setCustomSpacing(4, after: line)
+        column.edgeInsets = NSEdgeInsets(top: 4, left: 0, bottom: 6, right: 0)
+        column.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(column)
+        for view in [bar, line, keepRow, linesRoom] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            view.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
+        }
+        NSLayoutConstraint.activate([
+            column.leadingAnchor.constraint(equalTo: leadingAnchor),
+            column.trailingAnchor.constraint(equalTo: trailingAnchor),
+            column.topAnchor.constraint(equalTo: topAnchor),
+            column.bottomAnchor.constraint(equalTo: bottomAnchor),
+            bar.heightAnchor.constraint(equalToConstant: 30),
+            keepRow.heightAnchor.constraint(equalToConstant: rowHeight),
+            keepTitle.leadingAnchor.constraint(equalTo: keepRow.leadingAnchor),
+            keepNote.leadingAnchor.constraint(greaterThanOrEqualTo: keepTitle.trailingAnchor, constant: 12),
+            keepNote.trailingAnchor.constraint(equalTo: keepRow.trailingAnchor),
+            linesRoom.heightAnchor.constraint(greaterThanOrEqualToConstant: linesHeight),
+            lines.leadingAnchor.constraint(equalTo: linesRoom.leadingAnchor),
+            lines.trailingAnchor.constraint(equalTo: linesRoom.trailingAnchor),
+            lines.topAnchor.constraint(equalTo: linesRoom.topAnchor),
+            lines.bottomAnchor.constraint(lessThanOrEqualTo: linesRoom.bottomAnchor),
+        ])
+        let room = linesRoom.heightAnchor.constraint(equalToConstant: linesHeight)
+        room.priority = .defaultHigh
+        room.isActive = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// Shows `setting`'s options (`lines`, a row each, made by the window), which views are kept and which are changed
+    /// (`changed`, each dot's tooltip), and while the shown view isn't kept, `notKept` beside its checkbox. Nothing is
+    /// changed that is as it was.
+    func show(
+        _ setting: FolderViewSetting, lines shownLines: [NSView], kept: Set<FolderViewSetting>,
+        changed: [FolderViewSetting: String] = [:], notKept: String
+    ) {
+        shown = setting
+        for (view, tab) in tabs {
+            tab.show(selected: view == setting, kept: kept.contains(view), changed: changed[view])
+        }
+        let name = setting.ownView?.menuName ?? setting.label
+        if keepBox.title != name { keepBox.title = name }
+        keepBox.setAccessibilityLabel("Keep \(name)\u{2019}s options")
+        let isKept = kept.contains(setting)
+        let state: NSControl.StateValue = isKept ? .on : .off
+        if keepBox.state != state { keepBox.state = state }
+        let note = isKept ? "" : notKept
+        if keepNote.stringValue != note { keepNote.stringValue = note }
+        if let text = changed[setting] {
+            if let mark {
+                mark.toolTip = text
+            } else {
+                let dot = ViewOptionsControls.changedMark(text)
+                keepTitle.addArrangedSubview(dot)
+                mark = dot
+            }
+        } else if let mark {
+            mark.removeFromSuperview()
+            self.mark = nil
+        }
+        guard lines.arrangedSubviews != shownLines else { return }
+        for view in lines.arrangedSubviews { view.removeFromSuperview() }
+        for view in shownLines {
+            lines.addArrangedSubview(view)
+            view.translatesAutoresizingMaskIntoConstraints = false
+            view.widthAnchor.constraint(equalTo: lines.widthAnchor).isActive = true
+        }
+    }
+
+    /// The height `lines` take, one under another, as they lay out.
+    static func height(of lines: [NSView]) -> Double {
+        lines.reduce(0) { $0 + ceil($1.fittingSize.height) }
+    }
+
+    #if DEBUG
+        /// What the panel marks, as a test reads it.
+        var keptMarksForTesting: Set<FolderViewSetting> { Set(tabs.filter(\.value.showsKept).keys) }
+        var changedMarksForTesting: Set<FolderViewSetting> { Set(tabs.filter(\.value.showsChanged).keys) }
+        var showsChangedMark: Bool { mark != nil }
+        var keepNoteForTesting: String { keepNote.stringValue }
+        /// A view's icon clicked, as a person clicks it.
+        func choose(_ setting: FolderViewSetting) { tabs[setting]?.button.performClick(nil) }
+    #endif
+}
+
+/// A view's icon in a view-options panel's bar: accent while its options show, with a check while they are kept and an
+/// orange dot while they are changed and not saved.
+@MainActor
+private final class ViewOptionsTab: NSView {
+    let button: ClosureButton
+    private let setting: FolderViewSetting
+    private let check = NSImageView()
+    private let dot = NSImageView()
+    private(set) var showsKept = false
+    private(set) var showsChanged = false
+
+    init(_ setting: FolderViewSetting, id: String, chosen: @escaping () -> Void) {
+        self.setting = setting
+        let mode = setting.ownView ?? .details
+        button = ClosureButton(title: "", action: chosen)
+        super.init(frame: .zero)
+        button.image = NSImage(
+            systemSymbolName: ViewOptionsControls.symbol(of: mode), accessibilityDescription: mode.menuName)
+        button.imagePosition = .imageOnly
+        button.isBordered = false
+        button.bezelStyle = .regularSquare
+        button.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
+        button.setAccessibilityIdentifier(id)
+        button.setAccessibilityLabel(mode.menuName)
+        check.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)
+        check.symbolConfiguration =
+            NSImage.SymbolConfiguration(pointSize: 9, weight: .bold)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [.white, .controlAccentColor]))
+        dot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)
+        dot.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 6, weight: .regular)
+        dot.contentTintColor = .systemOrange
+        for view in [button, check, dot] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            button.centerXAnchor.constraint(equalTo: centerXAnchor),
+            button.centerYAnchor.constraint(equalTo: centerYAnchor),
+            button.widthAnchor.constraint(equalToConstant: 32),
+            button.heightAnchor.constraint(equalToConstant: 26),
+            check.centerXAnchor.constraint(equalTo: button.centerXAnchor, constant: 12),
+            check.centerYAnchor.constraint(equalTo: button.centerYAnchor, constant: 7),
+            dot.centerXAnchor.constraint(equalTo: button.centerXAnchor, constant: 12),
+            dot.centerYAnchor.constraint(equalTo: button.centerYAnchor, constant: -8),
+        ])
+        show(selected: false, kept: false, changed: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func show(selected: Bool, kept: Bool, changed: String?) {
+        let tint: NSColor = selected ? .controlAccentColor : .secondaryLabelColor
+        if button.contentTintColor != tint { button.contentTintColor = tint }
+        showsKept = kept
+        showsChanged = changed != nil
+        check.isHidden = !kept
+        dot.isHidden = changed == nil
+        let name = setting.ownView?.menuName ?? setting.label
+        let says = [kept ? "kept" : "not kept", changed.map { _ in "changed" }].compactMap { $0 }.joined(
+            separator: ", ")
+        button.toolTip = "\(name): \(says)" + (changed.map { " (\($0))" } ?? "")
+        button.setAccessibilityValue(says)
+        button.setAccessibilitySelected(selected)
+    }
+}
+
+/// What Folder View Options and Tab View Options make alike.
+@MainActor
+enum ViewOptionsControls {
+    /// The views the Viewer can close to, in the menus' order: every view but the Viewer.
+    static let viewsAfterViewer = ExplorerViewMode.menuOrder.filter { $0 != .viewer }
+
+    /// A small dot by a setting's name while it is changed and not saved; its tooltip says what is saved.
+    static func changedMark(_ tooltip: String) -> NSView {
+        let dot = NSImageView(
+            image: NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Not saved") ?? NSImage())
+        dot.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 6, weight: .regular)
+        dot.contentTintColor = .systemOrange
+        dot.toolTip = tooltip
+        return dot
+    }
+
+    /// The toolbar's symbol for each view, on `popup`'s items, which are `modes` in order.
+    static func dress(_ popup: NSPopUpButton, _ modes: [ExplorerViewMode]) {
+        for (index, mode) in modes.enumerated() {
+            popup.item(at: index)?.image = NSImage(
+                systemSymbolName: symbol(of: mode), accessibilityDescription: nil)
+        }
+    }
+
+    /// The toolbar's symbol for a view.
+    static func symbol(of mode: ExplorerViewMode) -> String {
+        switch mode {
+        case .icons: CommandIcon.icons.symbolName
+        case .details: CommandIcon.details.symbolName
+        case .list: CommandIcon.list.symbolName
+        case .previewGrid: CommandIcon.previewGrid.symbolName
+        case .previewRows: CommandIcon.previewRows.symbolName
+        case .viewer: CommandIcon.viewer.symbolName
+        }
+    }
+
+    /// The picture tools in one pull-down, as the Picture menu ticks them: its title names those shown (`show`), and
+    /// a tool chosen is given to `toggle`, to turn on or off.
+    static func pictureToolsPullDown(
+        width: Double, id: String, _ toggle: @escaping (WritableKeyPath<PictureToolsShown, Bool>) -> Void
+    ) -> ClosurePopUp {
+        let tools = PictureToolsShown.rows
+        let pullDown = ClosurePopUp(pullDownTitle: "", items: tools.map(\.title)) { index in
+            guard tools.indices.contains(index) else { return }
+            toggle(tools[index].tool)
+        }
+        pullDown.setAccessibilityIdentifier(id)
+        pullDown.setAccessibilityLabel("Picture Tools")
+        pullDown.translatesAutoresizingMaskIntoConstraints = false
+        pullDown.widthAnchor.constraint(equalToConstant: width).isActive = true
+        return pullDown
+    }
+
+    /// `pullDown`, made by `pictureToolsPullDown`, shows `shown`: its title, its tooltip and its items' ticks.
+    static func show(_ shown: PictureToolsShown, in pullDown: NSPopUpButton) {
+        let tools = PictureToolsShown.rows
+        let on = tools.filter { shown[keyPath: $0.tool] }.map(\.title)
+        let title = on.isEmpty ? "None" : on.count == tools.count ? "All" : on.joined(separator: ", ")
+        if pullDown.item(at: 0)?.title != title { pullDown.item(at: 0)?.title = title }
+        for (index, tool) in tools.enumerated() {
+            let state: NSControl.StateValue = shown[keyPath: tool.tool] ? .on : .off
+            if pullDown.item(at: index + 1)?.state != state { pullDown.item(at: index + 1)?.state = state }
+        }
+        pullDown.toolTip = on.isEmpty ? "No picture tools shown" : on.joined(separator: ", ")
+    }
+
+    /// The "Each View's Options" checkbox over the views' rows: on with every view's kept, off with none, mixed with
+    /// some.
+    static func allViewsBox(id: String, _ toggled: @escaping () -> Void) -> ClosureButton {
+        let box = ClosureButton(checkboxWithTitle: "Each View\u{2019}s Options") { _ in toggled() }
+        box.allowsMixedState = true
+        // Titled as the sheets and popovers title their groups.
+        box.attributedTitle = NSAttributedString(
+            string: box.title,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold),
+                .foregroundColor: NSColor.secondaryLabelColor,
+            ])
+        box.setAccessibilityIdentifier(id)
+        return box
+    }
+
+    /// The "Each View's Options" checkbox's state for `kept` of the six.
+    static func allViewsState(kept: Int) -> NSControl.StateValue {
+        kept == 0 ? .off : kept == FolderViewSetting.eachView.count ? .on : .mixed
+    }
+}
+
+/// The View row of Folder View Options and Starts In of Tab View Options: the checkbox, titled with the setting, over
+/// the view's pop-up; and beside it, where the view is the Viewer, "Closes To" over the view it closes to. Two short
+/// columns, so the row is no wider than the others.
+@MainActor
+final class ViewChoiceRow: NSView {
+    /// `indent` puts the pop-ups under the checkbox's title; `gap` is between the two columns.
+    init(title: NSView, view: NSView, closesTitle: NSView, closesTo: NSView, indent: Double, gap: Double) {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        for part in [title, view, closesTitle, closesTo] {
+            part.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(part)
+        }
+        NSLayoutConstraint.activate([
+            title.leadingAnchor.constraint(equalTo: leadingAnchor),
+            title.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            view.leadingAnchor.constraint(equalTo: leadingAnchor, constant: indent),
+            view.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 5),
+            view.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
+            closesTo.leadingAnchor.constraint(equalTo: view.trailingAnchor, constant: gap),
+            closesTo.topAnchor.constraint(equalTo: view.topAnchor),
+            closesTo.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+            // Its title starts where the pop-up's face does, as the View's checkbox title is over its pop-up.
+            closesTitle.leadingAnchor.constraint(equalTo: closesTo.leadingAnchor, constant: 3),
+            closesTitle.firstBaselineAnchor.constraint(equalTo: title.firstBaselineAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+}

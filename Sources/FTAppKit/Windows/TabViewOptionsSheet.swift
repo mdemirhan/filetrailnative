@@ -251,27 +251,30 @@ final class TabViewOptionsSheet: SavedViewSheet {
     private lazy var viewLines: [FolderViewSetting: [NSView]] = Dictionary(
         uniqueKeysWithValues: FolderViewSetting.eachView.map { ($0, optionLines($0)) })
 
-    /// Each view's row, with its lines: a view in the toolbar's order, the Viewer last.
-    private lazy var viewRows: [FolderViewSetting: ViewOptionsRow] = Dictionary(
-        uniqueKeysWithValues: FolderViewSetting.eachView.map { ($0, viewOptionsRow($0)) })
+    /// A line of a view's options.
+    private static let lineHeight = 30.0
 
-    private func viewOptionsRow(_ setting: FolderViewSetting) -> ViewOptionsRow {
-        let row = ViewOptionsRow(
-            setting, title: setting.ownView?.menuName ?? setting.label, lines: viewLines[setting] ?? [],
-            id: "\(identifierPrefix).\(setting.rawValue)", height: FolderViewPopover.viewRowHeight
-        ) { [weak self] on in
+    /// Each view's options, one view at a time, chosen by its icon; its lines are those made once.
+    private lazy var viewPanel: ViewOptionsPanel = {
+        // Room for the tallest view's lines, as they measure, whichever view shows.
+        let tallest = viewLines.values.map { ViewOptionsPanel.height(of: $0) }.max() ?? 0
+        let panel = ViewOptionsPanel(
+            id: identifierPrefix, shown: .icons, rowHeight: FolderViewPopover.rowHeight, linesHeight: tallest
+        ) { [weak self] setting, on in
             self?.changePane { $0.keep(setting, on) }
         }
-        row.onOpen = { [weak self] open in self?.setOpen(setting, open) }
-        return row
-    }
+        panel.onChoose = { [weak self] setting in self?.choose(setting) }
+        return panel
+    }()
 
     /// A view's lines: a control for each of its options. Made once, by `viewLines`.
     private func optionLines(_ setting: FolderViewSetting) -> [NSView] {
         switch setting {
         case .icons, .compactList:
             guard let size = setting.size, let popup = sizePopUps[size] else { return [] }
-            return [plainRow(size == .icons ? "Icon Size" : "Column Width", popup, indented: true)]
+            return [
+                plainRow(size == .icons ? "Icon Size" : "Column Width", popup, indented: true, height: Self.lineHeight)
+            ]
         case .columns:
             let lines = NSStackView(views: [columnsNames, columnsSource])
             lines.orientation = .vertical
@@ -288,17 +291,20 @@ final class TabViewOptionsSheet: SavedViewSheet {
         }
     }
 
-    /// The views whose options are open, the pane's: the one it starts in at first, then as opened and closed.
-    private var openRows: [TabViewDraft.PaneGroup: Set<FolderViewSetting>] = [:]
+    /// Whose options show, the pane's: the view it starts in at first, then the one chosen by its icon.
+    private var chosenViews: [TabViewDraft.PaneGroup: FolderViewSetting] = [:]
 
-    private func openRows(of group: TabViewDraft.PaneGroup) -> Set<FolderViewSetting> {
-        openRows[group] ?? [FolderViewSetting.options(of: draft[group].values.view ?? .details)]
+    private func chosenView(of group: TabViewDraft.PaneGroup) -> FolderViewSetting {
+        chosenViews[group] ?? FolderViewSetting.options(of: draft[group].values.view ?? .details)
     }
 
-    private func setOpen(_ setting: FolderViewSetting, _ open: Bool) {
-        var rows = openRows(of: shownGroup)
-        if open { rows.insert(setting) } else { rows.remove(setting) }
-        openRows[shownGroup] = rows
+    /// A view's icon clicked: its options show. A size being typed in the view's options left is taken first, as its
+    /// field goes out of sight.
+    private func choose(_ setting: FolderViewSetting) {
+        if let editor = window?.firstResponder as? NSView, editor.isDescendant(of: viewPanel) {
+            window?.makeFirstResponder(nil)
+        }
+        chosenViews[shownGroup] = setting
         refresh()
     }
 
@@ -375,10 +381,10 @@ final class TabViewOptionsSheet: SavedViewSheet {
         return PreviewGroup(
             size: size, caption: caption, place: place, background: background, sidecars: sidecars,
             lines: [
-                plainRow("Size", size, indented: true),
-                plainRow("Captions", pair(caption, place), indented: true),
-                plainRow("Background", background, indented: true),
-                plainRow("Sidecar Files", sidecars, indented: true),
+                plainRow("Size", size, indented: true, height: Self.lineHeight),
+                plainRow("Captions", pair(caption, place), indented: true, height: Self.lineHeight),
+                plainRow("Background", background, indented: true, height: Self.lineHeight),
+                plainRow("Sidecar Files", sidecars, indented: true, height: Self.lineHeight),
             ])
     }
 
@@ -412,11 +418,11 @@ final class TabViewOptionsSheet: SavedViewSheet {
         }
     }
     private lazy var viewerLines: [NSView] = [
-        plainRow("Background", viewerBackgroundPopUp, indented: true),
-        plainRow("Sidecar Files", viewerSidecarsPopUp, indented: true),
-        plainRow("Read or Edit", editPopUp, indented: true),
-        plainRow("Follow", followPopUp, indented: true),
-        plainRow("Picture Tools", pictureToolsPullDown, indented: true),
+        plainRow("Background", viewerBackgroundPopUp, indented: true, height: Self.lineHeight),
+        plainRow("Sidecar Files", viewerSidecarsPopUp, indented: true, height: Self.lineHeight),
+        plainRow("Read or Edit", editPopUp, indented: true, height: Self.lineHeight),
+        plainRow("Follow", followPopUp, indented: true, height: Self.lineHeight),
+        plainRow("Picture Tools", pictureToolsPullDown, indented: true, height: Self.lineHeight),
     ]
 
     private lazy var viewPage = page(
@@ -426,7 +432,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
             (sectionTitle("In Every View"), 2),
             (card([groupRow.view, sortRow.view, firstRow.view]), 12),
             (allViewsBox, 2),
-            (card(FolderViewSetting.eachView.compactMap { viewRows[$0] }), 0),
+            (card([viewPanel]), 0),
         ])
 
     /// A line under a checkbox, its control and its name dimmed while the checkbox's setting isn't kept.
@@ -760,18 +766,11 @@ final class TabViewOptionsSheet: SavedViewSheet {
         let keepsColumns = pane.kept.contains(.columns)
         Self.set(columnsSource, editing && keepsColumns ? "As saved" : "As this pane has them now")
         columnsNames.textColor = keepsColumns ? .labelColor : .secondaryLabelColor
-        let open = openRows(of: shownGroup)
-        for setting in FolderViewSetting.eachView {
-            guard let row = viewRows[setting] else { continue }
-            let kept = pane.kept.contains(setting)
-            let summary =
-                setting == .viewer
-                ? FolderViewText.viewer(values.viewer ?? ViewerKeeps(), follows: pane.follows)
-                : FolderViewText.value(setting, of: values)
-            row.show(kept: kept, open: open.contains(setting), summary: summary, notKept: "Stays as the pane has it")
-            if setting != .columns {
-                for line in viewLines[setting] ?? [] { Self.enable(line: line, kept) }
-            }
+        let shown = chosenView(of: shownGroup)
+        let kept = Set(FolderViewSetting.eachView.filter(pane.kept.contains))
+        viewPanel.show(shown, lines: viewLines[shown] ?? [], kept: kept, notKept: "Stays as the pane has it")
+        for setting in FolderViewSetting.eachView where setting != .columns {
+            for line in viewLines[setting] ?? [] { Self.enable(line: line, kept.contains(setting)) }
         }
         // Where nothing shows, there is no place to choose.
         for layout in PreviewsLayout.allCases {

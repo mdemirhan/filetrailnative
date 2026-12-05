@@ -557,17 +557,16 @@ extension ExplorerWindowlessTests {
             let tools = try #require(control("folderViewPopover.pictureTools", as: NSPopUpButton.self))
             #expect(tools.pullsDown && tools.numberOfItems == PictureToolsShown.rows.count + 1)
             // Preview Grid's opened: its size, captions, background and sidecars.
-            func row(_ setting: FolderViewSetting) throws -> ViewOptionsRow {
-                try #require(
-                    SheetInput.all(ViewOptionsRow.self, in: popover.contentView).first { $0.setting == setting })
+            func choose(_ setting: FolderViewSetting) throws {
+                try #require(SheetInput.all(ViewOptionsPanel.self, in: popover.contentView).first).choose(setting)
             }
-            try row(.previewGrid).onOpen(true)
+            try choose(.previewGrid)
             #expect(control("folderViewPopover.size.previewGrid", as: NSView.self) != nil)
             #expect(control("folderViewPopover.previewBackground", as: NSPopUpButton.self) != nil)
             #expect(control("folderViewPopover.previewSidecars", as: NSPopUpButton.self) != nil)
-            try row(.viewer).onOpen(true)
+            try choose(.viewer)
             // Kept, a tool chosen there turns on and shows in the viewer; Read or Edit is the folder's too.
-            try #require(control("folderViewPopover.viewer.keep", as: NSButton.self)).performClick(nil)
+            try #require(control("folderViewPopover.keepView", as: NSButton.self)).performClick(nil)
             let pullDown = try #require(control("folderViewPopover.pictureTools", as: NSPopUpButton.self))
             #expect(pullDown.isEnabled)
             let histogram = try #require(PictureToolsShown.rows.firstIndex { $0.title == "Histogram" })

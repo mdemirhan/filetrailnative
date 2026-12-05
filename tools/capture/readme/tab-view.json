@@ -80,7 +80,11 @@
     },
     {
       "step": "click",
-      "element": "tab view keep columns"
+      "element": "tab view show list"
+    },
+    {
+      "step": "click",
+      "element": "tab view keep shown view"
     },
     {
       "step": "wait",

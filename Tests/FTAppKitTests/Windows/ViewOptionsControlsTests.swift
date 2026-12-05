@@ -84,8 +84,8 @@ extension ExplorerWindowlessTests {
 
         private func openRow(_ setting: FolderViewSetting?, in root: NSView) throws {
             guard let setting else { return }
-            let row = try #require(SheetInput.all(ViewOptionsRow.self, in: root).first { $0.setting == setting })
-            if !row.isOpen { row.onOpen(true) }
+            let panel = try #require(SheetInput.all(ViewOptionsPanel.self, in: root).first)
+            if panel.shown != setting { panel.choose(setting) }
         }
 
         @Test(arguments: Self.popoverControls)
@@ -134,13 +134,13 @@ extension ExplorerWindowlessTests {
                 Control(
                     id: "foldersFirst", row: nil, value: "Mixed with Files", setting: .foldersFirst,
                     keep: "keep.Folders First"),
-                Control(id: "size.icons", row: .icons, value: "96 pt", setting: .icons, keep: "icons.keep"),
+                Control(id: "size.icons", row: .icons, value: "96 pt", setting: .icons, keep: "keepView"),
                 Control(
                     id: "size.compactList", row: .compactList, value: "400 pt", setting: .compactList,
-                    keep: "compactList.keep"),
+                    keep: "keepView"),
             ]
             for (row, key) in [(FolderViewSetting.previewGrid, "grid"), (.previewRows, "rows")] {
-                let keep = "\(row.rawValue).keep"
+                let keep = "keepView"
                 controls += [
                     Control(id: "previewSize.\(key)", row: row, value: "320 pt", setting: row, keep: keep),
                     Control(id: "previewCaptions.\(key)", row: row, value: "Details", setting: row, keep: keep),
@@ -150,12 +150,12 @@ extension ExplorerWindowlessTests {
                 ]
             }
             controls += [
-                Control(id: "viewerBackground", row: .viewer, value: "Black", setting: .viewer, keep: "viewer.keep"),
+                Control(id: "viewerBackground", row: .viewer, value: "Black", setting: .viewer, keep: "keepView"),
                 Control(
-                    id: "viewerSidecars", row: .viewer, value: "Show as Files", setting: .viewer, keep: "viewer.keep"),
-                Control(id: "readEdit", row: .viewer, value: "Edit", setting: .viewer, keep: "viewer.keep"),
-                Control(id: "follow", row: .viewer, value: "Off", setting: .viewer, keep: "viewer.keep"),
-                Control(id: "pictureTools", row: .viewer, value: "Histogram", setting: .viewer, keep: "viewer.keep"),
+                    id: "viewerSidecars", row: .viewer, value: "Show as Files", setting: .viewer, keep: "keepView"),
+                Control(id: "readEdit", row: .viewer, value: "Edit", setting: .viewer, keep: "keepView"),
+                Control(id: "follow", row: .viewer, value: "Off", setting: .viewer, keep: "keepView"),
+                Control(id: "pictureTools", row: .viewer, value: "Histogram", setting: .viewer, keep: "keepView"),
             ]
             return controls
         }()

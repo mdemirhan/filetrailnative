@@ -149,25 +149,21 @@ extension ExplorerWindowlessTests {
                 SheetInput.tabOrder(sheet) == [
                     "tabViewOptions.name", "tabViewOptions.parts", "tabViewOptions.keep.Starts In",
                     "tabViewOptions.view", "tabViewOptions.keep.Group By", "tabViewOptions.keep.Sort By",
-                    "tabViewOptions.keep.Folders First", "tabViewOptions.keep.eachView", "tabViewOptions.icons.keep",
-                    "tabViewOptions.icons.open", "tabViewOptions.columns.keep", "tabViewOptions.columns.open",
-                    "tabViewOptions.compactList.keep", "tabViewOptions.compactList.open",
-                    "tabViewOptions.previewGrid.keep", "tabViewOptions.previewGrid.open",
-                    "tabViewOptions.previewRows.keep", "tabViewOptions.previewRows.open", "tabViewOptions.viewer.keep",
-                    "tabViewOptions.viewer.open",
+                    "tabViewOptions.keep.Folders First", "tabViewOptions.keep.eachView", "tabViewOptions.show.icons",
+                    "tabViewOptions.show.columns", "tabViewOptions.show.compactList", "tabViewOptions.show.previewGrid",
+                    "tabViewOptions.show.previewRows", "tabViewOptions.show.viewer", "tabViewOptions.keepView",
                     "tabViewOptions.reset", "tabViewOptions.manage", "tabViewOptions.cancel", "tabViewOptions.save",
                 ])
-            // Every view's options show, whatever view the pane starts in; a row kept has its lines' controls after it.
+            // Each view's options show one view at a time, chosen by its icon, whatever view the pane starts in; one
+            // kept has its lines' controls after its checkbox.
             try SheetInput.choose("List", in: "tabViewOptions.view", of: sheet)
-            #expect(SheetInput.tabOrder(sheet).contains("tabViewOptions.icons.keep"))
-            try SheetInput.click("tabViewOptions.icons.keep", in: sheet)
-            // Starting in the List, the List's row is the one open: Icons' opened too, its size follows its row.
+            try SheetInput.click("tabViewOptions.show.icons", in: sheet)
             #expect(!SheetInput.tabOrder(sheet).contains("tabViewOptions.size.icons"))
-            try SheetInput.click("tabViewOptions.icons.open", in: sheet)
+            try SheetInput.click("tabViewOptions.keepView", in: sheet)
             let icons = SheetInput.tabOrder(sheet)
             #expect(
                 icons.firstIndex(of: "tabViewOptions.size.icons")
-                    == icons.firstIndex(of: "tabViewOptions.icons.open").map { $0 + 1 }, "\(icons)")
+                    == icons.firstIndex(of: "tabViewOptions.keepView").map { $0 + 1 }, "\(icons)")
             sheet.showGroupForTesting(.left, part: .tab)
             #expect(
                 SheetInput.tabOrder(sheet) == [
@@ -178,7 +174,7 @@ extension ExplorerWindowlessTests {
             // Starting in the Viewer, Closes To follows its pop-up; the Viewer's row opened, its lines follow its row.
             sheet.showGroupForTesting(.right)
             try SheetInput.choose("Viewer", in: "tabViewOptions.view", of: sheet)
-            try SheetInput.click("tabViewOptions.viewer.keep", in: sheet)
+            try SheetInput.click("tabViewOptions.keepView", in: sheet)
             let order = SheetInput.tabOrder(sheet)
             #expect(
                 order.firstIndex(of: "tabViewOptions.viewerClosesTo")
@@ -186,7 +182,7 @@ extension ExplorerWindowlessTests {
             #expect(order.contains("tabViewOptions.readEdit") && order.contains("tabViewOptions.follow"))
             #expect(
                 order.firstIndex(of: "tabViewOptions.viewerBackground")
-                    == order.firstIndex(of: "tabViewOptions.viewer.open").map { $0 + 1 })
+                    == order.firstIndex(of: "tabViewOptions.keepView").map { $0 + 1 })
             // With one pane too, the pane can start in the Viewer.
             try SheetInput.choose("One", in: "tabViewOptions.panes", of: sheet)
             sheet.showGroupForTesting(.onePane)
@@ -366,9 +362,10 @@ extension ExplorerWindowlessTests {
             try SheetInput.choose("Icons", in: "tabViewOptions.view", of: sheet)
             try SheetInput.choose("Viewer", in: "tabViewOptions.view", of: sheet)
             try SheetInput.choose("Compact List", in: "tabViewOptions.viewerClosesTo", of: sheet)
-            try SheetInput.click("tabViewOptions.previewGrid.open", in: sheet)
+            try SheetInput.click("tabViewOptions.show.previewGrid", in: sheet)
             try SheetInput.click("tabViewOptions.keep.eachView", in: sheet)
-            try SheetInput.click("tabViewOptions.viewer.keep", in: sheet)
+            try SheetInput.click("tabViewOptions.show.viewer", in: sheet)
+            try SheetInput.click("tabViewOptions.keepView", in: sheet)
             sheet.showGroupForTesting(.right, part: .tab)
             try SheetInput.choose("One", in: "tabViewOptions.panes", of: sheet)
             try SheetInput.click("tabViewOptions.keep.Panes", in: sheet)
@@ -458,7 +455,7 @@ extension ExplorerWindowlessTests {
                 #expect(sheet.bounds.contains(button.convert(button.bounds, to: sheet)))
             }
             // The View part's last row, at the sheet's foot.
-            let last = try #require(SheetInput.control("tabViewOptions.viewer.keep", in: sheet))
+            let last = try #require(SheetInput.control("tabViewOptions.keepView", in: sheet))
             let scroll = try #require(last.enclosingScrollView)
             let document = try #require(scroll.documentView)
             #expect(document.frame.height > scroll.contentView.bounds.height)
@@ -477,11 +474,13 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.perform(.saveTabView)
             let sheet = try SheetInput.tabSheet(tab)
+            // Its lines show once its icon is chosen.
+            #expect(SheetInput.control("tabViewOptions.previewBackground.rows", in: sheet) == nil)
+            try SheetInput.click("tabViewOptions.show.previewRows", in: sheet)
             let rows = try #require(
                 SheetInput.control("tabViewOptions.previewBackground.rows", in: sheet, as: NSPopUpButton.self))
             #expect(rows.itemTitles == ["Window", "Neutral Grey", "Black"] && !rows.isEnabled)
-            try SheetInput.click("tabViewOptions.previewRows.open", in: sheet)
-            try SheetInput.click("tabViewOptions.previewRows.keep", in: sheet)
+            try SheetInput.click("tabViewOptions.keepView", in: sheet)
             try SheetInput.choose("Black", in: "tabViewOptions.previewBackground.rows", of: sheet)
             SheetInput.focus(sheet.nameBox, in: tab.window)
             try SheetInput.type("Dark rows", in: tab.window)
@@ -501,13 +500,14 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.perform(.saveTabView)
             let sheet = try SheetInput.tabSheet(tab)
-            let grid = try #require(
-                SheetInput.control("tabViewOptions.previewSize.grid", in: sheet, as: SizeComboBox.self))
+            try SheetInput.click("tabViewOptions.show.previewRows", in: sheet)
             let rows = try #require(
                 SheetInput.control("tabViewOptions.previewSize.rows", in: sheet, as: SizeComboBox.self))
+            try SheetInput.click("tabViewOptions.show.previewGrid", in: sheet)
+            let grid = try #require(
+                SheetInput.control("tabViewOptions.previewSize.grid", in: sheet, as: SizeComboBox.self))
             #expect(grid.stringValue == "160 pt" && rows.stringValue == "192 pt" && !grid.isEnabled)
-            try SheetInput.click("tabViewOptions.previewGrid.open", in: sheet)
-            try SheetInput.click("tabViewOptions.previewGrid.keep", in: sheet)
+            try SheetInput.click("tabViewOptions.keepView", in: sheet)
             SheetInput.focus(grid, in: tab.window)
             try SheetInput.type("9999", in: tab.window)
             #expect(grid.stringValue == "9999")
@@ -526,6 +526,44 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !tab.preferences.tabViews.isEmpty })
             let sizes = tab.preferences.tabViews.first?.keeps.pane?.sizes
             #expect(sizes?.previewGrid?.size == 176 && sizes?.previewRows == nil)
+        }
+
+        // Each view's lines lie inside the panel, whichever view shows, and the panel is as tall for every view.
+        @Test func eachViewsLinesFitThePanel() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            tab.perform(.saveTabView)
+            let sheet = try SheetInput.tabSheet(tab)
+            let panel = try #require(SheetInput.all(ViewOptionsPanel.self, in: sheet).first)
+            var heights: Set<Double> = []
+            for setting in FolderViewSetting.eachView {
+                panel.choose(setting)
+                #expect(SheetInput.controlsOutside(panel).isEmpty, "\(setting): \(SheetInput.controlsOutside(panel))")
+                heights.insert(panel.fittingSize.height)
+            }
+            #expect(heights.count == 1)
+        }
+
+        // Another view's options chosen while a size is typed: the size typed is kept, and its field, out of sight, no
+        // longer takes what is typed.
+        @Test func choosingAnotherViewEndsTheSizeBeingTyped() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            tab.perform(.saveTabView)
+            let sheet = try SheetInput.tabSheet(tab)
+            try SheetInput.click("tabViewOptions.show.previewGrid", in: sheet)
+            try SheetInput.click("tabViewOptions.keepView", in: sheet)
+            let grid = try #require(
+                SheetInput.control("tabViewOptions.previewSize.grid", in: sheet, as: SizeComboBox.self))
+            SheetInput.focus(grid, in: tab.window)
+            try SheetInput.type("296", in: tab.window)
+            #expect(sheet.draft.keeps.pane?.sizes?.previewGrid?.size == 296)
+            try SheetInput.click("tabViewOptions.show.previewRows", in: sheet)
+            #expect(!grid.isEditing)
+            try SheetInput.type("9", in: tab.window)
+            #expect(sheet.draft.keeps.pane?.sizes?.previewGrid?.size == 296)
         }
 
         // Maximized and Full Screen are size choices; one chosen hides the fields and is what Save keeps.
@@ -585,6 +623,20 @@ enum SheetInput {
             if let found = control(identifier, in: child, as: T.self) { return found }
         }
         return nil
+    }
+
+    /// The controls of `panel` that lie outside it, laid out: none should, whichever view shows.
+    static func controlsOutside(_ panel: ViewOptionsPanel) -> [String] {
+        panel.superview?.layoutSubtreeIfNeeded()
+        panel.layoutSubtreeIfNeeded()
+        return all(NSControl.self, in: panel).filter { !$0.isHiddenOrHasHiddenAncestor }.compactMap { control in
+            // As laid out: a label's frame reaches past its text, which is what lines up.
+            let insets = control.alignmentRectInsets
+            let frame = control.convert(control.bounds, to: panel).insetBy(
+                dx: max(insets.left, insets.right), dy: max(insets.top, insets.bottom))
+            return panel.bounds.insetBy(dx: -0.5, dy: -0.5).contains(frame)
+                ? nil : "\(control.accessibilityIdentifier()) \(frame) in \(panel.bounds)"
+        }
     }
 
     /// Every view of type `T` under `root`, top down.
