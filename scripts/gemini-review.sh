@@ -13,6 +13,8 @@
 #   files freely. So git's view is written to files first: the diff and the status, in a folder given with
 #   `--add-dir`; the files themselves Gemini reads in the checkout.
 # - No build or test runs: one test run at a time on this Mac (CLAUDE.md), and a review needs neither.
+# - The prompt asks it to read the files itself: a headless run ends with Gemini's own answer, so one that handed its
+#   reading to subagents wrote only "I have dispatched two searches" as its report (2026-12-05).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -56,6 +58,8 @@ You can read files but can't run any command, git included. Git's view is in fil
 - $given/commits.txt: the commits since $base.
 Read any other file of the checkout as you need. Change nothing: no file written, nothing planned for approval. Your
 answer is the review itself, as the brief below asks.
+Read the files yourself, without handing searches to subagents: this run ends with your own answer, and what a
+subagent finds after it never reaches the report.
 
 $(cat "$brief")"
 
