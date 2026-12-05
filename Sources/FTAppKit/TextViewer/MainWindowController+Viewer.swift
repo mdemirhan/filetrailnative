@@ -84,6 +84,12 @@ extension MainWindowController {
                 }
                 guard let self, pane.viewer === viewer else { return }
                 guard let found else { return self.showLinkMissing(path) }
+                // A file in the folder shown that it doesn't list says so before the edits are asked about.
+                if !found.isFolder, samePath(DiskPath(found.path).parent.string, pane.shownFolderPath),
+                    pane.searchRootPath == nil, pane.content.listedEntry(at: found.path) == nil
+                {
+                    return self.showLinkNotShown(found.path)
+                }
                 guard await viewer.confirmLeave(), pane.viewer === viewer else { return }
                 if self.activePane !== pane { self.activate(pane) }
                 if found.isFolder && NSWorkspace.shared.isFilePackage(atPath: found.path) {
@@ -213,13 +219,24 @@ extension MainWindowController {
         missing: (() -> Void)? = nil, then: (() -> Void)? = nil
     ) {
         let folder = ExplorerTabs.parentDirectoryPath(path) ?? pane.shownFolderPath
+        // Results shown in the Viewer view as their own view: it goes on over the folder as a passing look, as leaving
+        // results keeps a look, and stops being one where the pane doesn't arrive.
+        var madeLook = false
+        var followsThere = false
         if !samePath(folder, pane.shownFolderPath) || pane.searchRootPath != nil {
             var history = HistoryMove.push
+            if following || keepsViewer, pane.searchStore?.showsResults == true, !pane.viewerIsPassing,
+                pane.shownViewMode == .viewer, pane.carriedMode != .viewer
+            {
+                pane.viewBeforeViewer = pane.carriedMode
+                pane.viewerIsPassing = true
+                madeLook = true
+            }
             if keepsViewer { pane.viewerStaysIn = DiskPath(folder) }
             if following {
                 pane.viewerStaysIn = DiskPath(folder)
                 if pane.followedTo == DiskPath(pane.folderPath), pane.searchRootPath == nil { history = .replace }
-                pane.followedTo = DiskPath(folder)
+                followsThere = true
             }
             pane.go(to: folder, history: history, cause: .command)
         }
@@ -228,9 +245,12 @@ extension MainWindowController {
             // Arrived or not (Cancel to the edits' question, a folder that couldn't be read): a later navigation there
             // is another's.
             if following || keepsViewer { pane?.viewerStaysIn = nil }
+            if madeLook, let pane, pane.searchStore?.showsResults == true { pane.viewerIsPassing = false }
             guard let self, let pane, self.panes.contains(where: { $0 === pane }), pane.searchRootPath == nil,
                 samePath(folder, pane.shownFolderPath)
             else { return }
+            // Arrived where Follow took it: the next folder it follows to takes this one's place in Back.
+            if followsThere { pane.followedTo = DiskPath(folder) }
             guard pane.content.listedEntry(at: path) != nil else {
                 missing?()
                 return
@@ -312,6 +332,18 @@ extension MainWindowController {
     /// off leaves the pane on its own selection. The pane's from then on: Open in Other Pane starts the same way.
     private func setFollow(_ on: Bool, viewer: TextViewerController) {
         guard let pane = panes.first(where: { $0.viewer === viewer }) else { return }
+        // Turned on over a file's edits not saved, the file the other pane selects taking its place: asked first, and
+        // Cancel leaves Follow off.
+        if on, viewer.isDirty, let source = panes.first(where: { $0 !== pane }), let path = leadPath(of: source),
+            !leads(path, in: pane), !Self.isShown(path, in: viewer)
+        {
+            Task { [weak self, weak viewer] in
+                guard let viewer else { return }
+                guard await viewer.confirmLeave() else { return viewer.refreshChrome() }
+                self?.setFollow(true, viewer: viewer)
+            }
+            return
+        }
         pane.setViewSize { $0.viewerFollows = on }
         group?.tabChanged(self)
         link(pane, follows: on)
@@ -636,6 +668,8 @@ extension MainWindowController {
     /// are saved or dropped, false on Cancel.
     static func confirmUnsavedFiles(in window: NSWindow?) async -> Bool {
         for tab in tabsWithUnsavedFiles(in: window) {
+            // A window in the Dock comes out, so its question is seen.
+            if tab.window?.isMiniaturized == true { tab.window?.deminiaturize(nil) }
             tab.window?.makeKeyAndOrderFront(nil)
             guard await tab.confirmLeavingViewers() else { return false }
         }

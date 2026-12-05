@@ -10,12 +10,19 @@ extension ExplorerWindows {
     /// Opens the window view `id` in a new window, or in place of `tab`'s window (the menu's item with ⌥). Its tabs
     /// start as new tabs from the pane `tab` (or the window in front) shows, and each takes its tab view as it is
     /// first shown. A window held by a sheet, a dialog or a name being edited isn't replaced: nothing opens, with a
-    /// beep.
+    /// beep. One with a file edited and not saved asks about it first, and opens nothing on Cancel.
     func openWindowView(id: String, inPlaceOf tab: MainWindowController? = nil) {
         let kept = windowViews
         guard let index = SavedViewNames.index(id: id, in: kept) else { return }
         if let tab, tab.group?.isBlocked ?? true {
             beep()
+            return
+        }
+        if let tab, let window = tab.window, !MainWindowController.tabsWithUnsavedFiles(in: window).isEmpty {
+            Task { [weak self, weak tab] in
+                guard let tab, await MainWindowController.confirmUnsavedFiles(in: tab.window) else { return }
+                self?.openWindowView(id: id, inPlaceOf: tab)
+            }
             return
         }
         let view = kept[index]

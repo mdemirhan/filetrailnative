@@ -148,7 +148,9 @@ extension MainWindowController {
                     currentPath: shownFolderPath, selectedPaths: paths, isSearchMode: searchRootPath != nil,
                     homePath: actions.session.coordinator.homePath)
             else { return true }
-            afterEdits(of: paths) { Task { _ = await actions.newFolderWithSelection(paths, in: target) } }
+            afterEdits(of: paths, refusing: .newFolderWithSelection) {
+                Task { _ = await actions.newFolderWithSelection(paths, in: target) }
+            }
         case .pasteAsFile:
             // Into the folder on screen, whatever is selected and whichever pane has the keyboard, as New Folder.
             guard let target = pasteAsFileTargetPath(actions) else { return true }
@@ -317,7 +319,9 @@ extension MainWindowController {
                     currentPath: shownFolderPath, selectedPaths: paths, isSearchMode: searchRootPath != nil,
                     homePath: actions.session.coordinator.homePath)
             else { return }
-            afterEdits(of: paths) { Task { _ = await actions.newFolderWithSelection(paths, in: target) } }
+            afterEdits(of: paths, refusing: .newFolderWithSelection) {
+                Task { _ = await actions.newFolderWithSelection(paths, in: target) }
+            }
         case .pasteAsFile:
             // The background's menu: the folder on screen.
             guard let target = pasteAsFileTargetPath(actions) else { return }
@@ -582,8 +586,10 @@ extension MainWindowController {
     /// What moves `paths` elsewhere (Move to Other Pane, New Folder with Selection) asks first about the edits not
     /// saved of a file a Viewer view shows among them, as Move to Trash does: `action` runs after Save or Don't Save,
     /// nothing after Cancel.
-    func afterEdits(of paths: [String], _ action: @escaping () -> Void) {
+    func afterEdits(of paths: [String], refusing busy: WriteOperationAction? = nil, _ action: @escaping () -> Void) {
         guard editedViewer(among: paths) != nil else { return action() }
+        // A write that would be refused while another runs is refused before the edits are asked about.
+        if let busy, writeActions?.refuseWhileBusy(.operation(busy)) == true { return }
         Task {
             guard await editsMayGo(of: paths) else { return }
             action()
@@ -605,7 +611,8 @@ extension MainWindowController {
     private func editedViewer(among paths: [String]) -> TextViewerController? {
         panes.lazy.compactMap { self.viewerOfView(in: $0) }.first { viewer in
             guard viewer.isDirty, let shown = viewer.path else { return false }
-            return paths.contains { samePath($0, shown) }
+            // The file, or a folder it is in.
+            return paths.contains { samePath($0, shown) || DiskPath(shown).isInside(DiskPath($0)) }
         }
     }
 

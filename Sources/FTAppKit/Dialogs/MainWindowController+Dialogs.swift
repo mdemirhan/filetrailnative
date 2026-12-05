@@ -203,9 +203,11 @@ extension MainWindowController {
             self.submitChosenFolder(
                 destination, box: box, actions: actions, verb: "Move",
                 refusal: { Self.alreadyThere(paths, in: $0) ?? Self.insideItself(paths, folder: $0) },
+                // A file's edits not saved in a Viewer view among them are asked about once the folder is chosen,
+                // before a folder typed there is made.
+                mayStart: { [weak self] in await self?.editsMayGo(of: paths) ?? false },
                 start: { [weak self] folder in
-                    // A file's edits not saved in a Viewer view among them are asked about once the folder is chosen.
-                    guard let self, await self.editsMayGo(of: paths) else { return .cancelled }
+                    guard let self else { return .cancelled }
                     return await self.startMove(paths, to: folder, actions)
                 },
                 started: { actions.reviewIfAsked($0, action: .moveTo) })
@@ -245,6 +247,7 @@ extension MainWindowController {
     func submitChosenFolder(
         _ typed: String, box: GoToFolderBox, actions: WindowWriteActions, verb: String,
         refusal: @escaping @MainActor (String) -> String? = { _ in nil },
+        mayStart: @escaping @MainActor () async -> Bool = { true },
         start: @escaping @MainActor (String) async -> CopyLikeOutcome,
         started: @escaping @MainActor (CopyLikeOutcome) -> Void = { _ in }
     ) {
@@ -258,7 +261,8 @@ extension MainWindowController {
             guard let self else { return }
             let folder = await Self.typedDestinationAsOnDisk(asTyped)
             let outcome = await self.sendToChosenFolder(
-                folder, creates: creates, actions: actions, verb: verb, refusal: refusal, start: start,
+                folder, creates: creates, actions: actions, verb: verb, refusal: refusal, mayStart: mayStart,
+                start: start,
                 offer: { [weak box] notice in box?.offerToCreate(notice: notice, for: submitted) })
             guard let box else { return }
             switch outcome {
@@ -278,8 +282,8 @@ extension MainWindowController {
     /// The folder checked, made when that was offered, and the items started into it.
     private func sendToChosenFolder(
         _ folder: String, creates: Bool, actions: WindowWriteActions, verb: String,
-        refusal: @MainActor (String) -> String?, start: @MainActor (String) async -> CopyLikeOutcome,
-        offer: @MainActor (String) -> Void
+        refusal: @MainActor (String) -> String?, mayStart: @MainActor () async -> Bool,
+        start: @MainActor (String) async -> CopyLikeOutcome, offer: @MainActor (String) -> Void
     ) async -> CopyLikeOutcome {
         if !folder.hasPrefix("/") { return .blocked(message: "Choose a destination folder.") }
         if actions.session.isWriteLocked { return .blocked(message: WriteDialogs.busyMessage) }
@@ -289,7 +293,7 @@ extension MainWindowController {
             return .blocked(message: "Items can\u{2019}t be \(verb == "Move" ? "moved" : "extracted") into the Trash.")
         }
         guard let refused = await TabDragDrop.destinationRefusal(folder, services.directoryService) else {
-            return await start(folder)
+            return await mayStart() ? await start(folder) : .cancelled
         }
         // A folder that isn't there, in one that is, can be made first.
         let parent = NodePath.dirname(folder)
@@ -303,6 +307,7 @@ extension MainWindowController {
                     + "makes it first.")
             return .cancelled
         }
+        guard await mayStart() else { return .cancelled }
         switch await actions.makeFolder(at: folder) {
         case .made(let made):
             return await start(made)

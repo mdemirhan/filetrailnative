@@ -258,21 +258,28 @@ extension MainWindowController {
 
     /// `paths` of the active pane go into the other pane's folder (the right-click menu's Copy and Move).
     func sendToOtherPane(_ sources: [String], copying: Bool) {
-        // Moved, a file's edits not saved in a Viewer view are asked about first.
+        // Moved, a file's edits not saved in a Viewer view are asked about first, once nothing would refuse the move.
         if !copying, panes.contains(where: { viewerOfView(in: $0)?.isDirty == true }) {
-            return afterEdits(of: sources) { [weak self] in self?.sendToOtherPaneNow(sources, copying: copying) }
+            guard otherPaneDestination(for: sources) != nil else { return }
+            return afterEdits(of: sources, refusing: .moveTo) { [weak self] in
+                self?.sendToOtherPaneNow(sources, copying: copying)
+            }
         }
         sendToOtherPaneNow(sources, copying: copying)
     }
 
+    /// The other pane's folder `sources` would go into: none with no other pane, none where it shows no folder to put
+    /// them in, and none where both panes are on one folder. The menu items are dimmed then, and the key of a dimmed
+    /// item still comes here (`keyOfDimmedItem`), where a copy would make a second "name copy" of each item.
+    private func otherPaneDestination(for sources: [String]) -> String? {
+        guard let other = otherPane, let destination = otherPaneDestination(other), writeActions != nil,
+            !sources.isEmpty, searchRootPath != nil || !samePath(destination, activePane.shownFolderPath)
+        else { return nil }
+        return destination
+    }
+
     private func sendToOtherPaneNow(_ sources: [String], copying: Bool) {
-        guard let other = otherPane, let destination = otherPaneDestination(other), let actions = writeActions else {
-            return
-        }
-        let searching = searchRootPath != nil
-        // Both panes on one folder: nothing to copy or move. The menu items are dimmed then, and the key of a dimmed
-        // item still comes here (`keyOfDimmedItem`), where a copy would make a second "name copy" of each item.
-        guard !sources.isEmpty, searching || !samePath(destination, activePane.shownFolderPath) else { return }
+        guard let destination = otherPaneDestination(for: sources), let actions = writeActions else { return }
         let action: WriteOperationAction = copying ? .copyTo : .moveTo
         if actions.refuseWhileBusy(.operation(action)) { return }
         Task {

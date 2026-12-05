@@ -19,13 +19,16 @@ extension MainWindowController {
         apply(tabViews[index])
     }
 
-    /// Applies `view` to this tab: its folders that are gone open the nearest folder above, with a notice.
+    /// Applies `view` to this tab: its folders that are gone open the nearest folder above, with a notice once it is
+    /// applied (after the question about a file's edits, nothing on Cancel).
     func apply(_ view: TabView) {
         let replaced = withGoneFoldersReplaced(view.keeps)
-        apply(replaced.keeps)
-        lastTabViewID = view.id
-        if replaced.count > 0, preferences.notificationsEnabled {
-            showNotice(title: WindowNotice.tabViewFoldersGone(panes: replaced.count).title, message: "")
+        apply(replaced.keeps) { [weak self] in
+            guard let self else { return }
+            lastTabViewID = view.id
+            if replaced.count > 0, preferences.notificationsEnabled {
+                showNotice(title: WindowNotice.tabViewFoldersGone(panes: replaced.count).title, message: "")
+            }
         }
     }
 
@@ -247,8 +250,8 @@ extension MainWindowController {
 
     /// `keeps` applied: the second pane opened or closed as ⌘\ does, the divider, hidden files, then each pane given
     /// settings takes them and goes to its folder where the tab view keeps one, and its viewer opens where it keeps
-    /// one.
-    func apply(_ keeps: TabViewKeeps) {
+    /// one. `then` runs once it is applied: not on Cancel to a question about a file's edits.
+    func apply(_ keeps: TabViewKeeps, then: (() -> Void)? = nil) {
         let applied = TabViews.applying(keeps, to: tabViewState, columnWidth: workspace.paneColumnWidth)
         // A pane whose Viewer view shows a file with edits not saved, given another view or folder: they are asked
         // about before either changes; Cancel applies nothing. A tab view that keeps the Viewer view there (the same
@@ -282,7 +285,7 @@ extension MainWindowController {
             }
             return false
         })?.0 {
-            afterLeavingViewer(of: panes[live(index)]) { $0.apply(keeps) }
+            afterLeavingViewer(of: panes[live(index)]) { $0.apply(keeps, then: then) }
             return
         }
         if case .closed(let index)? = applied.secondPane, panes.indices.contains(index),
@@ -290,7 +293,7 @@ extension MainWindowController {
         {
             // A pane with a file's edits not saved closes only once they are saved or dropped; Cancel applies
             // nothing.
-            afterLeavingViewer(of: panes[index]) { $0.apply(keeps) }
+            afterLeavingViewer(of: panes[index]) { $0.apply(keeps, then: then) }
             return
         }
         switch applied.secondPane {
@@ -351,6 +354,7 @@ extension MainWindowController {
             }
         }
         group?.tabChanged(self)
+        then?()
     }
 
     /// `setting` shown in `pane` once `list` has settled in its folder and its own viewer, if it had one, has closed

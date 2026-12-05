@@ -506,7 +506,8 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     /// Disks were unmounted: the tabs showing one close, as Finder's do, and Reopen
     /// Closed Tab doesn't offer them; when they are all the window's tabs, the window closes. A tab with two panes
     /// closes when both are on such a disk; with one of them elsewhere it stays, and the pane on the disk goes Home. A
-    /// tab whose tree alone is rooted on such a disk stays too, and its tree goes Home.
+    /// tab whose tree alone is rooted on such a disk stays too, and its tree goes Home; so does a tab with a file edited
+    /// in a viewer and not saved, its panes going Home.
     /// While the tabs can't change (a sheet or an alert is open), the tabs in the background go Home instead, and the
     /// tab on screen opens Home. `volumeRoot` says which disk a path is on.
     func disksUnmounted(_ unmounted: Set<String>, homePath: String, volumeRoot: (String) -> String) {
@@ -517,8 +518,9 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         guard !touched.isEmpty else { return }
         let front = selected
         // Nothing of these is left: every pane is on a disk that went. One whose tree alone was rooted there stays,
-        // its pane showing a folder elsewhere, and the tree starts again at Home.
-        let gone = isBlocked ? [] : touched.filter { panesGone($0) == $0.panes.count }
+        // its pane showing a folder elsewhere, and the tree starts again at Home; so does one with a file edited in a
+        // viewer and not saved, its panes going Home and the edits kept on screen.
+        let gone = isBlocked ? [] : touched.filter { panesGone($0) == $0.panes.count && !$0.hasUnsavedViewer }
         if !gone.isEmpty, gone.count == tabs.count {
             closeAsCloseButton()
             return
@@ -592,12 +594,17 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     func mergeAllWindows(into tab: MainWindowController) {
         guard !isBlocked, tab.loaded, let host else { return }
         addTabs(host.controller.mergeInto(windowID, tabCount: min(tabs.count, AppPreferenceLimits.openTabsLimit)))
+        // A window left where it is for a file edited and not saved: a beep says something wasn't merged.
+        if MainWindowController.tabsWithUnsavedFiles(in: nil).contains(where: { $0.group !== self }) { NSSound.beep() }
     }
 
-    /// What it says when Merge All Windows asks for its tabs: busy while something is open in it, or with more tabs
-    /// than can be handed over.
+    /// What it says when Merge All Windows asks for its tabs: busy while something is open in it, a file is edited in
+    /// a viewer and not saved (the tabs are made anew and read their files from disk), or with more tabs than can be
+    /// handed over.
     var mergeAnswer: WindowTabsAnswer {
-        WindowTabsAnswer(tabs: tabs.map(\.openTab), busy: isBlocked || tabs.count > AppPreferenceLimits.openTabsLimit)
+        let busy =
+            isBlocked || tabs.contains(where: \.hasUnsavedViewer) || tabs.count > AppPreferenceLimits.openTabsLimit
+        return WindowTabsAnswer(tabs: tabs.map(\.openTab), busy: busy)
     }
 
     // MARK: What the tabs tell it

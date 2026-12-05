@@ -1894,8 +1894,21 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         ejectCoordinator.didFinish = { SidebarVolumes.shared.refresh() }
     }
 
-    /// The folder on screen is let go of: the file list shows nothing.
+    /// The folder on screen is let go of: the file list shows nothing. A file's edits not saved in the Viewer view are
+    /// asked about first; Cancel keeps the folder, and the tree shows it selected again.
     private func releaseFolder() {
+        if let viewer = viewerOfView(in: activePane), viewer.isDirty {
+            Task { [weak self] in
+                guard let self else { return }
+                guard await viewer.confirmLeave() else {
+                    sidebar.openDeclined()
+                    sidebar.activePaneChanged(to: activePane.shownFolderPath)
+                    return
+                }
+                releaseFolder()
+            }
+            return
+        }
         // Letting go of the folder puts the search results away too.
         searchStore?.session.putResultsAway()
         showNoFolder()

@@ -290,6 +290,33 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == real(harness, "b.json") })
         }
 
+        // Follow turned on over edits not saved, the list on another file: asked first; Cancel leaves Follow off and
+        // the file with its edits, Don't Save turns it on and shows the list's file.
+        @Test func followTurnedOnOverEditsAsksFirst() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let list = tab.activePane
+            select(real(harness, "a.swift"), in: tab)
+            let (_, viewer) = try await openInOtherPane(tab)
+            #expect(await waitUntil { viewer.path == real(harness, "a.swift") && viewer.isText })
+            #expect(viewer.runBarCommand(.viewerFollow))
+            #expect(!viewer.follows)
+            viewer.setEditing(true)
+            viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+            list.content.select(paths: [real(harness, "b.json")])
+            #expect(viewer.runBarCommand(.viewerFollow))
+            #expect(await waitUntil { tab.frontAlert != nil })
+            #expect(!viewer.follows, "not on while it asks")
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await waitUntil { tab.frontAlert == nil })
+            #expect(!viewer.follows && viewer.isDirty && viewer.path == real(harness, "a.swift"))
+            #expect(viewer.runBarCommand(.viewerFollow))
+            #expect(await waitUntil { tab.frontAlert != nil })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
+            #expect(await waitUntil { viewer.follows && viewer.path == real(harness, "b.json") })
+        }
+
         // One pane follows the other at most: Follow turned on in one turns it off in the other, so neither sends back
         // what it was sent. With two panes a picture in full screen doesn't have the screen to itself.
         @Test func followIsOneWay() async throws {

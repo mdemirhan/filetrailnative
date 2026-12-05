@@ -125,6 +125,40 @@ extension ExplorerWindowlessTests {
             await close(window)
         }
 
+        // A text edited in the Viewer view is asked about before Create and Move makes its folder: Cancel leaves no
+        // folder, the box and the edits; Don't Save makes it and moves the file.
+        @Test func asksAboutEditsBeforeMakingTheFolder() async throws {
+            let window = try await open()
+            window.select(["note.txt"])
+            window.tab.perform(.viewAsViewer)
+            #expect(await waitUntil { window.tab.viewerInView?.isText == true })
+            let viewer = try #require(window.tab.viewerInView)
+            viewer.setEditing(true)
+            viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+            // As the strip's right-click Move to… does: the keyboard in the text keeps the list's keys from it.
+            window.tab.openMoveDialog([try #require(viewer.path)], try #require(window.tab.writeActions))
+            let box = try #require(window.tab.goToBox)
+            let nowhere = window.folder.appendingPathComponent("Nowhere").path
+            submit(box, nowhere, in: window)
+            #expect(await waitUntil { box.submitButton.title == "Create and Move" })
+            DialogKeys.press(36, "\r", in: window.tab.window)
+            #expect(await waitUntil { window.tab.frontAlert != nil })
+            #expect(!window.exists("Nowhere"), "nothing made while it asks")
+            try #require(window.tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await waitUntil { window.tab.frontAlert == nil })
+            #expect(!window.exists("Nowhere"))
+            #expect(await waitUntil { window.tab.goToBox === box && !box.state.submitting })
+            #expect(viewer.isDirty)
+            #expect(box.submitButton.title == "Create and Move")
+            #expect(box.field.currentEditor() != nil, "the field has the keyboard again")
+            box.submitButton.performClick(nil)
+            #expect(await waitUntil { window.tab.frontAlert != nil })
+            try #require(window.tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
+            #expect(await waitUntil { window.exists("Nowhere/note.txt") })
+            #expect(await waitUntil { window.tab.goToBox == nil })
+            await close(window)
+        }
+
         // A destination that is a file, or in a folder that isn't there, keeps the box open with the reason.
         @Test func refusesADestinationThatIsNotAFolder() async throws {
             let window = try await open()

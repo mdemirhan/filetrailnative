@@ -273,8 +273,17 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
 
     // MARK: The field
 
-    /// The field took the keyboard: in the folder it was made from, the cached search comes back.
+    /// The field took the keyboard: in the folder it was made from, the cached search comes back. Over a file's edits
+    /// not saved in the Viewer view the viewer has the keyboard back while they are asked about (Cancel leaves it
+    /// there, the search put away as it was); Save or Don't Save goes on as ⌘F does.
     private func fieldFocused() {
+        if session.cachedSearchComesBackFromField, !showsResults, pane.content.mode == .viewer,
+            let viewer = tab.viewerOfView(in: pane), viewer.isDirty
+        {
+            tab.window?.makeFirstResponder(viewer.keyboardView)
+            if tab.viewerViewMayGo(in: pane, leave: { [weak self] in self?.focusField() }, stay: {}) { focusField() }
+            return
+        }
         session.showCachedResults(fromField: true)
     }
 

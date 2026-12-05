@@ -387,9 +387,10 @@ final class TabDragDrop {
     }
 
     /// Whether a drag resting on the folder `entry` opens it: one that takes the drop and isn't the folder on screen,
-    /// and never while the tab shows search results, whatever the drag came from.
+    /// and never while the tab shows search results, whatever the drag came from, nor while the pane's Viewer has edits
+    /// not saved, which going there would ask about in the middle of the drag.
     func canSpring(_ session: DragSession, into entry: DirectoryEntry, target: Target, refusal: DropRefusal?) -> Bool {
-        guard let pane = listPane, pane.searchRootPath == nil else { return false }
+        guard let pane = listPane, pane.searchRootPath == nil, pane.viewer?.isDirty != true else { return false }
         return refusal == nil && target.supportsMove && !isBlocked && !samePath(entry.path, pane.folderPath)
             && session.sourceSurface != .search
     }

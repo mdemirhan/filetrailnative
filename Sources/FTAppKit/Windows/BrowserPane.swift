@@ -593,8 +593,15 @@ final class BrowserPane {
     /// What a write made or brought back is selected. In the Viewer view's Survey, which shows the selection, the
     /// pictures among it join the pictures selected and the first leads: a picture moved to the Trash and brought back
     /// by Undo comes back into Survey, active, as before the selection was Survey's (the owner, 2026-12-04). Anything
-    /// else written (a folder made, a text pasted) is selected alone, as in any view.
+    /// else written (a folder made, a text pasted) is selected alone, as in any view; but not while the Viewer view's
+    /// file has edits not saved, which keeps the selection on it rather than asking about the edits for a write that
+    /// didn't leave the file (a folder made goes on to be named all the same). The file itself renamed is selected.
     private func selectWritten(_ paths: [String]) {
+        if let viewer, viewer.isDirty, content.viewerPane?.viewer === viewer,
+            !paths.contains(where: { MainWindowController.isShown($0, in: viewer) })
+        {
+            return
+        }
         guard let viewer, viewer.isSurveying, content.viewerPane?.viewer === viewer else {
             return content.select(paths: paths)
         }

@@ -296,6 +296,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
+            try harness.keepWriteOperations()
             let pane = tab.activePane
             let text = real(harness, "t.txt")
             pane.content.select(paths: [text])
@@ -410,6 +411,34 @@ extension ExplorerWindowlessTests {
             #expect(FileManager.default.fileExists(atPath: real(harness, "untitled folder")))
             try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
             #expect(await waitUntil { tab.frontAlert == nil })
+        }
+
+        // New Folder over a text being edited makes the folder and names it, the selection staying on the text: no
+        // question about the edits, which nothing took away, stacked with the Rename dialog.
+        @Test func newFolderOverEditsKeepsTheFileSelected() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            try harness.keepWriteOperations()
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "t.txt")])
+            tab.perform(.viewAsViewer)
+            #expect(await waitUntil { tab.viewerInView?.isText == true })
+            let viewer = try #require(tab.viewerInView)
+            viewer.setEditing(true)
+            viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+            #expect(viewer.isDirty)
+            // As the strip's right-click New Folder does: the keyboard in the text keeps the list's keys from it.
+            let actions = try #require(tab.writeActions)
+            let folder = tab.shownFolderPath
+            Task { _ = await actions.newFolder(in: folder, selectInTree: false) }
+            #expect(await waitUntil { tab.frontAlert != nil })
+            #expect(tab.frontAlert?.titleLabel.stringValue.hasPrefix("Rename") == true)
+            #expect(FileManager.default.fileExists(atPath: real(harness, "untitled folder")))
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await waitUntil { tab.frontAlert == nil })
+            #expect(pane.content.selection.paths == [real(harness, "t.txt")])
+            #expect(viewer.isDirty && tab.viewerInView === viewer)
         }
 
         // Select All selects every file the strip shows, the file shown leading; Deselect All keeps it alone; Invert
