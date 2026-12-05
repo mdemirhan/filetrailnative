@@ -370,8 +370,6 @@ extension MainWindowController {
     /// saved with its new active pane; off when what comes next saves it anyway.
     func activePaneChanged(saving: Bool = true) {
         let pane = activePane
-        // Its viewer is made at a quiet moment, if it has none yet, for its first Viewer view to come up at once.
-        prebuildViewerSoon()
         workspace.activePane = activePaneIndex
         // The other pane's list of what its search's word can be goes with the field, which is this pane's now.
         for other in panes where other !== pane { other.searchStore?.paneBecameInactive() }

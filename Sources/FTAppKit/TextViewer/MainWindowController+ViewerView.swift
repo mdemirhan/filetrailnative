@@ -18,25 +18,13 @@ extension MainWindowController {
     // MARK: Making it
 
     /// The Viewer view's pane for `pane`: a viewer wired as every viewer is, whose file is the selection's lead. Made
-    /// once for the pane (`buildViewerPane`, at a quiet moment after the pane shows, or now) and kept for its next
-    /// Viewer views, put away meanwhile (`viewerPaneGone`): coming up costs no viewer made and laid out anew.
+    /// once for the pane and kept for its next Viewer view, put away meanwhile (`viewerPaneGone`): coming up again
+    /// costs no viewer made and laid out anew.
     func makeViewerPane(for pane: BrowserPane) -> ViewerFolderPane {
-        let folderPane = keptViewerPane(of: pane) ?? buildViewerPane(for: pane)
-        pane.keptViewer?.takenUp = true
-        takeUp(folderPane.viewer, in: pane)
-        return folderPane
-    }
-
-    /// The Viewer view's pane `pane` keeps, made by this window.
-    func keptViewerPane(of pane: BrowserPane) -> ViewerFolderPane? {
-        guard let kept = pane.keptViewer, kept.owner === self else { return nil }
-        return kept.pane
-    }
-
-    /// Makes `pane`'s Viewer view's pane and its viewer, wired, and keeps them for the pane's Viewer views; nothing of
-    /// them is the pane's until one comes up (`takeUp`).
-    @discardableResult
-    func buildViewerPane(for pane: BrowserPane) -> ViewerFolderPane {
+        if let kept = pane.keptViewer, kept.owner === self {
+            takeUp(kept.pane.viewer, in: pane)
+            return kept.pane
+        }
         let viewer = makeViewer(in: pane)
         let folderPane = ViewerFolderPane(viewer: viewer)
         folderPane.onChange = { [weak self, weak pane] itemsChanged in

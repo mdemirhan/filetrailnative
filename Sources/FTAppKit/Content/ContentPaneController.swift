@@ -263,8 +263,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private var settled = ContentLoadState.idle
     /// A read under way that isn't quiet. With nothing on screen the loading card shows after a moment.
     private var loading: Loading?
-    /// A folder is being read for the pane, its items not all on screen yet.
-    var isReadingFolder: Bool { loading != nil }
 
     private struct Loading {
         var cardShown = false

@@ -42,7 +42,6 @@ The status bar's room left on the disk has no timer: it is read again, for every
 Other repeating timers run only while something is going on, and stop when it ends:
 
 - **A search** asks for new results every 0.12 s while it runs, and once a second while its tab is in the background.
-- **The active pane's viewer made ahead**: after the key window comes to the front or another pane becomes the active one, and only while its pane has no viewer, the window looks once a second, for at most 30 s, for a quiet moment, then makes the viewer once (about 70 ms on the main thread); a window left or closed stops looking.
 - **A folder size** being calculated is asked about every 0.2 s.
   While a walk stores sizes, every window looks up again, at most every 0.5 s, the sizes of the folders it shows (no walk: lookups in what is stored).
 - **A marquee** (dragging to select in the List, Icons or Compact List) looks at the pointer 60 times a second while the button is held, to scroll when it is past the edge.

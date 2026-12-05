@@ -318,20 +318,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// How the window's viewers and the Viewer view coming up read a file: one read for both, so a Viewer view that
     /// comes up before its file is read waits for that read (`ViewerReadAhead`); a test's own to time it.
     var readViewerFile: @Sendable (String) async -> ViewerFile = { await ViewerFile.read($0) }
-    /// Whether the active pane's viewer is made at a quiet moment before its first Viewer view (`prebuildViewerSoon`):
-    /// nil for while the window is the key window; a test's window says (the test harness says no unless the test
-    /// asks).
-    var prebuildsViewers: Bool?
-    /// What `prebuildsViewers` is for a window that doesn't say: nil for the key window's rule; a test process says no
-    /// for every window it opens, whichever way it opens them.
-    static var prebuildsViewersByDefault: Bool?
-    /// The wait for a quiet moment to make the active pane's viewer, while there is one.
-    var viewerPrebuild: Task<Void, Never>?
-    /// How long that wait waits between looks (a test's shorter).
-    var prebuildDelay = MainWindowController.viewerPrebuildDelay
-    /// Whether the person at the Mac is still: no input for a while and no mouse button held, which a quiet moment needs
-    /// (a test's own, as the Mac's is whoever is at it).
-    var userIsIdle: () -> Bool = { MainWindowController.userIsIdle() }
     /// The commands are to be told of a change once the turn is over (`commandsChangedSoon`).
     var commandsChangePending = false
     /// The keys resolved from the overrides Settings → Shortcuts saved, with those overrides: resolved again only
@@ -2149,9 +2135,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        // Closing a tab stops its searches, and its wait to make a viewer ahead.
+        // Closing a tab stops its searches.
         for pane in panes { pane.searchStore?.session.close() }
-        cancelViewerPrebuild()
         group?.tabWillClose(self)
         for pane in panes { pane.visitTracker.dispose() }
         // An open clipboard or Undo History list goes with the tab, and so does what it listens to; Folder
@@ -2168,8 +2153,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func windowDidResignKey(_ notification: Notification) {
         // Its key-ups and mouse-ups go to another window now: a Z or a mouse held in a viewer lets go.
         for pane in panes { pane.viewer?.letGoOfHolds() }
-        // No viewer made ahead for a window left: asked again as it comes back.
-        cancelViewerPrebuild()
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -2179,8 +2162,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // The tab on screen is the one live search; the others of its window go on in the background.
         for other in group?.tabs ?? [] where other !== self {
             for pane in other.panes { pane.searchStore?.session.enterBackground() }
-            // Behind this one now: a viewer it made ahead and never used goes.
-            other.letGoOfUnusedViewers()
             // Behind this one now: its automatic folder size goes, and a text typed in its folder tree ends, as the
             // keyboard has left it.
             other.infoController?.update()
@@ -2192,8 +2173,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         group?.tabBecameKey(self)
         // Its folder sizes go first, and its automatic one no longer gives way.
         FolderSizeService.shared.jobs.frontOwner = windowID
-        // The active pane's viewer is made once it is quiet, for its first Viewer view to come up at once.
-        prebuildViewerSoon()
     }
 
     func windowDidMove(_ notification: Notification) {

@@ -46,8 +46,6 @@
             link.add(to: .main, forMode: .common)
             // A few frames of the view before.
             try? await Task.sleep(for: .milliseconds(100))
-            // Made ahead or not, the opening is another one: the report says which.
-            let madeAhead = controller.keptViewerPane(of: pane) != nil
             let pressedAt = probe.elapsedMs
             controller.viewFile()
             let pressTook = probe.elapsedMs - pressedAt
@@ -72,7 +70,6 @@
             }
             let settledMs = (looks.last?.first.ms ?? pressedAt) - pressedAt
             var lines = [
-                "viewer made before the press: \(madeAhead ? "yes" : "no")",
                 String(
                     format:
                         "press took %.1f ms of the main thread; %d frames after it; longest gap between frames %.1f ms",

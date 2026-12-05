@@ -44,9 +44,6 @@ final class ExplorerHarness {
     init(onScreen: Bool = true, startingAgainOn kept: TemporaryDirectory? = nil) throws {
         _ = NSApplication.shared
         TestServices.install()
-        // No window of a test makes a viewer ahead at a moment of its own, however it was opened: a test that wants one
-        // asks for its window.
-        MainWindowController.prebuildsViewersByDefault = false
         self.onScreen = onScreen
         folder = try kept ?? TemporaryDirectory.shallow(prefix: onScreen ? "filetrail-gui" : "filetrail-windowless")
         for name in ["Alpha", "Beta", "Gamma"] {
