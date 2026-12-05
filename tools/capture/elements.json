@@ -72,6 +72,7 @@
     "folder view keep sort": {"swift": "folderViewPopover.keep.sort"},
     "folder view subfolders": {"swift": "folderViewPopover.subfolders"},
     "folder view save": {"swift": "folderViewPopover.update"},
+    "folder view preview background": {"swift": "folderViewPopover.previewBackground"},
     "folder view revert": {"swift": "folderViewPopover.revert"},
     "folder view reset": {"swift": "folderViewPopover.reset"},
     "folder view view": {"swift": "folderViewPopover.view"},

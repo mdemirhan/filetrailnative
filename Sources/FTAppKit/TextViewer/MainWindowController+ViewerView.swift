@@ -157,8 +157,12 @@ extension MainWindowController {
     func switchView(of pane: BrowserPane, to mode: ExplorerViewMode) {
         // A view chosen while Space's Viewer view is being made ready wins over it.
         cancelViewerOpening(in: pane)
-        // ⌘6 over a passing look makes it the pane's view, saved as any view chosen is.
-        if mode == .viewer, pane.viewerIsPassing { return pane.setMode(.viewer) }
+        // ⌘6 over a passing look makes it the pane's view, saved as any view chosen is; the view under the look, as it
+        // is now (a folder's own, met since), is the one it closes to.
+        if mode == .viewer, pane.viewerIsPassing {
+            if pane.viewUnderLook != .viewer { pane.viewBeforeViewer = pane.viewUnderLook }
+            return pane.setMode(.viewer)
+        }
         guard mode != pane.shownViewMode else { return }
         if mode == .viewer {
             startAtTheFirstPage(of: pane)

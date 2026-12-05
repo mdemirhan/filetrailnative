@@ -1097,6 +1097,32 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // "Each View's Options" checked keeps the views not kept yet, with their values on screen, and leaves one kept
+        // already as it is on screen, an unsaved change of it included; unchecked, none is kept.
+        @Test func eachViewsOptionsBoxKeepsOnlyTheViewsNotKeptYet() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            await go(tab, harness, "Alpha")
+            tab.perform(.viewAsPreviewGrid)
+            pane.setFolderViewKeeps(.previewGrid, true)
+            tab.perform(.updateFolderView)
+            pane.content.onPreviewLookChanged?(.grid, PreviewLook(caption: .name, background: .black))
+            #expect(pane.shownFolderView?.unsaved == [.previewGrid])
+            let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
+            let box = try #require(
+                SheetInput.control("folderViewPopover.keep.eachView", in: popover.contentView, as: NSButton.self))
+            #expect(box.state == .mixed)
+            try SheetInput.click("folderViewPopover.keep.eachView", in: popover.contentView)
+            #expect(FolderViewSetting.eachView.allSatisfy { pane.shownFolderView?.shown.keeps($0) == true })
+            #expect(pane.shownFolderView?.shown.sizes.previewGrid?.look.background == .black)
+            #expect(pane.shownFolderView?.shown.sizes.iconSize == tab.preferences.iconSize)
+            popover.refresh()
+            try SheetInput.click("folderViewPopover.keep.eachView", in: popover.contentView)
+            #expect(FolderViewSetting.eachView.allSatisfy { pane.shownFolderView?.shown.keeps($0) == false })
+            await harness.close()
+        }
+
         // With little room over the status bar, the settings scroll and the buttons stay at the foot; with room, all
         // of it shows. Scrolled, a row opened or a value chosen leaves the settings where they were.
         @Test func folderViewOptionsScrollsWhereItHasNoRoom() async throws {

@@ -330,7 +330,8 @@ final class BrowserPane {
     /// screen, where the view on screen is the Viewer already; the one saved with it, where the folder's view saved is
     /// the Viewer, so choosing the Viewer again is no change; else the view left.
     func viewerClosesTo(leaving: ExplorerViewMode?) -> ExplorerViewMode? {
-        guard let view = folderView, view.shown.view != .viewer else { return nil }
+        guard let view = folderView else { return leaving }
+        guard view.shown.view != .viewer else { return nil }
         guard view.saved.view == .viewer else { return leaving }
         return view.saved.viewerClosesTo
     }
@@ -1428,6 +1429,8 @@ final class BrowserPane {
         guard field.isForFolders, field != shownGroupBy else { return }
         if folderView?.shown.keeps(.groupBy) == true {
             folderView?.shown.groupBy = field
+            // No groups have no order: a folder's view keeps none with them, as it is saved.
+            if field == .none { folderView?.shown.groupReversed = nil }
         } else {
             groupBy = field
         }

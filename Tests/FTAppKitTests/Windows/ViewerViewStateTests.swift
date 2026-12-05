@@ -630,6 +630,26 @@ extension ExplorerWindowlessTests {
             #expect(pane.folderView?.shown.viewerClosesTo == .list)
         }
 
+        // ⌘6 over a passing look, in a folder whose view keeps the view, makes the Viewer the folder's view closing to
+        // the view under the look, whatever view the pane was in before it came to the folder.
+        @Test func commandSixOverALookClosesToTheViewUnderIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            tab.perform(.viewAsPreviewGrid)
+            pane.setFolderViewKeeps(.view, true)
+            tab.perform(.updateFolderView)
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            #expect(pane.viewerIsPassing)
+            // As a look the pane followed into this folder keeps the view before from the folder it came from.
+            pane.viewBeforeViewer = .icons
+            tab.perform(.viewAsViewer)
+            #expect(!pane.viewerIsPassing && pane.shownViewMode == .viewer)
+            #expect(pane.folderView?.shown.viewerClosesTo == .previewGrid && pane.viewAfterViewer == .previewGrid)
+        }
+
         // A name typed in the list shows in the Viewer view's filter bar as an item, nothing typed into it: no Fuzzy and
         // Contains, an ✕ that takes it off; Add Name to Filters keeps it as one of the bar's filters.
         @Test func aNameTypedShowsInTheViewersBar() async throws {

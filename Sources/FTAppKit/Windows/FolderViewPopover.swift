@@ -37,6 +37,9 @@ final class FolderViewPopover {
     /// goes), to be made once more after.
     private var building = false
     private var buildAgain = false
+    /// The content just taken off, kept until the run loop's next turn: the control or gesture whose action made it
+    /// again may still be delivering it.
+    private var retired: [NSView] = []
 
     /// The popover's width, the margin round its content, and a setting's row (Tab View Options' rows are this tall,
     /// the popover's a little less, as it hangs over the window).
@@ -170,7 +173,14 @@ final class FolderViewPopover {
     /// The settings, made again as they are now, over the buttons; scrolled as they were where they scroll.
     private func makeContent() {
         let scrolled = scroll?.contentView.bounds.origin.y ?? 0
-        for view in root.subviews { view.removeFromSuperview() }
+        let takenOff = root.subviews
+        for view in takenOff { view.removeFromSuperview() }
+        if !takenOff.isEmpty {
+            if retired.isEmpty {
+                DispatchQueue.main.async { [weak self] in self?.retired = [] }
+            }
+            retired += takenOff
+        }
         scroll = nil
         defaultAction = nil
         sizeBox = nil

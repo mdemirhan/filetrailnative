@@ -104,6 +104,15 @@ extension ExplorerWindowlessTests {
                     changeBack: { tab, _ in tab.perform(.reverseGroupOrder) },
                     shown: { _, pane in "\(pane.shownGroupReversed)" }),
                 Option(
+                    name: "Group order, back by None and Kind", setting: .groupBy,
+                    setUp: { tab, _ in tab.perform(.groupByKind) },
+                    change: { tab, _ in tab.perform(.reverseGroupOrder) },
+                    changeBack: { tab, _ in
+                        tab.perform(.groupByNone)
+                        tab.perform(.groupByKind)
+                    },
+                    shown: { _, pane in "\(pane.shownGroupBy) \(pane.shownGroupReversed)" }),
+                Option(
                     name: "Sort By", setting: .sort,
                     change: { tab, _ in tab.perform(.sortBySize) }, changeBack: { tab, _ in tab.perform(.sortByName) },
                     shown: { _, pane in "\(pane.shownSortBy)" }),
