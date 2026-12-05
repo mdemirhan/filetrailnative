@@ -320,7 +320,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 
 - **Zero-lag stepping and preloading**: `→` and `←` move through a folder's pictures (respecting active filters) while adjacent files prepare in advance on either side.
 - **Instant RAW pipeline**: camera RAW files show their embedded JPEG immediately, then swap in the Core Image RAW render once ready;
-  press `J` to switch between them, or choose *Embedded, then RAW*, *Embedded only*, or *RAW only* in Settings.
+  `J` (*Embedded JPEG* in the Picture menu, ticked while it shows) switches the picture shown between them, and RAW Files Show in the Picture menu chooses what every RAW shows: *Embedded JPEG, Then RAW*, *Embedded JPEG Only*, or *RAW Only*.
   RAWs from cameras macOS does not yet decode still display their embedded JPEG.
 - **Single-key photography tools** (all customizable in Settings → Shortcuts → Viewer):
   - `Z`: toggle between fit and the zoom last chosen in the pane (100% until another is chosen), at the place last zoomed to (the middle at first); click a point to zoom there and drag to pan; hold the mouse on the photo for a loupe at that zoom that follows the pointer and springs back when let go; `⌃Z` toggles 100% and fit.

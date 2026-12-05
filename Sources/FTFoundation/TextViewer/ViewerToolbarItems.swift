@@ -32,7 +32,7 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
         case .focusPeaking: "Focus Peaking"
         case .info: "Info over Picture"
         case .navigator: "Navigator"
-        case .rawPreview: "Embedded Preview or RAW"
+        case .rawPreview: "Embedded JPEG"
         case .find: "Find"
         case .wrapLines: "Wrap Lines"
         case .lineNumbers: "Line Numbers"

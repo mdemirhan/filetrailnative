@@ -863,7 +863,7 @@ extension ShortcutCommands {
             id: .viewerZoomToPreviousFace, label: "Zoom to Previous Face", group: .viewer,
             defaults: ["Option+Shift+Z"]),
         ShortcutCommandDefinition(
-            id: .viewerRawPreview, label: "Embedded Preview or RAW", group: .viewer, defaults: ["J"]),
+            id: .viewerRawPreview, label: "Embedded JPEG", group: .viewer, defaults: ["J"]),
         ShortcutCommandDefinition(id: .viewerHistogram, label: "Histogram", group: .viewer, defaults: ["H"]),
         ShortcutCommandDefinition(
             id: .viewerExposureWarnings, label: "Exposure Warnings", group: .viewer, defaults: ["E"]),

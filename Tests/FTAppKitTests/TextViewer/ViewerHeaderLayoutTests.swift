@@ -538,7 +538,7 @@ struct ViewerHeaderLayoutTests {
         #expect(
             menu.items.map(\.title) == [
                 "Picture Tools", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
-                "Embedded Preview or RAW", "Compare, Sync and Selection", "Compare", "Make Select",
+                "Embedded JPEG", "Compare, Sync and Selection", "Compare", "Make Select",
                 "Swap Select and Candidate",
                 "Sync Pictures", "Extend Selection", "Zoom and Turn", "Zoom to Faces", "Zoom", "Rotate",
                 "Every File", "Filmstrip", "Show Next File After a Tag Key", "", "Restore Default Toolbar",

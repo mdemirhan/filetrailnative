@@ -129,7 +129,7 @@ extension ExplorerWindowlessTests {
             try press("j", 38, in: tab)
             #expect(slot.badge == .embedded)
             #expect(isRed(shownColor(slot)), "\(String(describing: shownColor(slot)))")
-            #expect(menuItem("Embedded Preview or RAW", in: viewer)?.state == .on)
+            #expect(menuItem("Embedded JPEG", in: viewer)?.state == .on)
             try press("j", 38, in: tab)
             #expect(await waitUntil { slot.badge == .raw })
 
@@ -137,7 +137,7 @@ extension ExplorerWindowlessTests {
             try arrow(right: true, in: tab)
             #expect(await waitUntil { viewer.path == c && slot.drawn != nil })
             #expect(slot.badge == nil)
-            #expect(menuItem("Embedded Preview or RAW", in: viewer)?.isEnabled == false)
+            #expect(menuItem("Embedded JPEG", in: viewer)?.isEnabled == false)
             #expect(!viewer.runPictureCommand(.viewerRawPreview))
         }
 
@@ -1328,7 +1328,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 picture == [
                     "", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
-                    "Embedded Preview or RAW", "Compare", "Make Select", "Swap Select and Candidate",
+                    "Embedded JPEG", "Compare", "Make Select", "Swap Select and Candidate",
                     "Sync Pictures", "Extend Selection Right", "Extend Selection Left", "Rotate Right",
                     "Rotate Left", "RAW Files Show", "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only",
                 ])
