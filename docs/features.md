@@ -333,7 +333,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
     the filmstrip marks the select with an "S".
     With several pictures selected, the candidate steps through them; from one, through the folder.
     From any other view, `⌃⌘Y` (View ▸ Compare) switches to the Viewer in Compare.
-    `S` makes the candidate the new select and moves on to the next shot, ending Compare on the select at the last, and `⇧S` swaps the two, so a burst is culled to its best in one pass.
+    `S` makes the candidate the new select and moves on to the next shot, stopping with the last shot the candidate, and `⇧S` swaps the two, so a burst is culled to its best in one pass.
   - `L`: **Sync Pictures** (above).
 - **Filmstrip, culling and HDR**: a filmstrip runs along the bottom for jumping directly to any shot, `⌘⌫` moves what is selected to the Trash and advances to the next, HDR images render with display headroom, and backdrops follow Window, neutral grey, or black, the viewer's bars and status bar turning dark over grey and black so the photo isn't framed in glare.
   Each pane remembers its active viewer tools with its tab, and new panes inherit the last used set.

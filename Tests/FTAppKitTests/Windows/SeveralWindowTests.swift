@@ -432,9 +432,9 @@ extension ExplorerWindowlessTests {
             #expect(Set(viewer.pictures.pathsShown) == Set(selected(tab)))
         }
 
-        // Compare stepping among three selected: S to the last of them ends Compare on it, selected alone, the strip
-        // without Compare's mark; not one picture shown while the three stay selected.
-        @Test func makeSelectAtTheLastSelectedEndsCompareOnIt() async throws {
+        // Compare stepping among three selected: S with the last of them the candidate stops there, as → does,
+        // Compare and the selection kept.
+        @Test func makeSelectAtTheLastSelectedStops() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, pictures) = try await folder(harness, count: 4)
@@ -445,12 +445,9 @@ extension ExplorerWindowlessTests {
             try press("s", 1, in: tab)
             #expect(
                 await waitUntil { viewer.isComparing && viewer.path == chosen[1] && viewer.comparePath == chosen[2] })
-            #expect(Set(selected(tab)) == Set(chosen))
             try press("s", 1, in: tab)
-            #expect(await waitUntil { !viewer.isComparing && viewer.path == chosen[2] })
-            #expect(selected(tab) == [chosen[2]] && lead(tab) == chosen[2])
-            #expect(!viewer.showsSeveral)
-            #expect(await waitUntil { viewer.filmstrip.selectMark == nil })
+            #expect(viewer.isComparing && viewer.path == chosen[1] && viewer.comparePath == chosen[2])
+            #expect(Set(selected(tab)) == Set(chosen) && lead(tab) == chosen[2])
         }
 
         // A move of the lead on the same page moves only the ring: every place stays where it was, nothing read again.

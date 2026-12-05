@@ -47,6 +47,10 @@ extension TextViewerController {
             item.keyEquivalent = equivalent.key
             item.keyEquivalentModifierMask = equivalent.modifiers
         }
+        // Dimmed where it wouldn't act (Make Select with no picture after the candidate), whether or not the menu
+        // enables its items itself.
+        item.available = { [weak self] in self?.pictureCommandApplies(command) ?? false }
+        item.isEnabled = pictureCommandApplies(command)
         return item
     }
 

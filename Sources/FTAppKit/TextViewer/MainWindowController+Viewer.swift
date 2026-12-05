@@ -607,6 +607,10 @@ extension MainWindowController {
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return false }
             return self.viewerStrip(of: pane).pictures.count > 1
         }
+        viewer.canMakeSelect = { [weak self, weak pane, weak viewer] in
+            guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return false }
+            return self.canMakeSelect(in: pane)
+        }
         viewer.onFilmstripChoice = { [weak self, weak pane] index, click in
             guard let self, let pane else { return }
             self.filmstripChose(index, click: click, in: pane)

@@ -7,7 +7,7 @@ struct CompareMoveTests {
     private func same(_ left: String, _ right: String) -> Bool { left.lowercased() == right.lowercased() }
 
     private func makeSelect(_ select: String, _ candidate: String, in pictures: [String]? = nil)
-        -> (select: String, candidate: String?)?
+        -> (select: String, candidate: String)?
     {
         CompareMove.makeSelect.apply(
             select: select, candidate: candidate, pictures: pictures ?? self.pictures, same: same)
@@ -28,33 +28,29 @@ struct CompareMoveTests {
         #expect(moved.select == "/s/2.jpg" && moved.candidate == "/s/4.jpg")
     }
 
-    // With no picture after the new select, Compare ends on it: those before it were passed over on the way.
-    @Test func fromTheLastCompareEnds() throws {
-        let moved = try #require(makeSelect("/s/4.jpg", "/s/5.jpg"))
-        #expect(moved.select == "/s/5.jpg" && moved.candidate == nil)
-        // After it only the old select: Compare ends too.
-        let tail = try #require(makeSelect("/s/5.jpg", "/s/4.jpg"))
-        #expect(tail.select == "/s/4.jpg" && tail.candidate == nil)
+    // With no picture after the candidate, S stops, as → does: nothing moves.
+    @Test func fromTheLastSStops() {
+        #expect(makeSelect("/s/4.jpg", "/s/5.jpg") == nil)
+        // After it only the old select: S stops too.
+        #expect(makeSelect("/s/5.jpg", "/s/4.jpg") == nil)
     }
 
-    // S again and again walks the pictures once, to the last, and ends there: none comes back.
-    @Test func makeSelectAgainAndAgainEndsAtTheLast() throws {
-        var select = "/s/1.jpg"
-        var candidate: String? = "/s/2.jpg"
+    // S again and again walks the pictures once and stops with the last the candidate: none comes back.
+    @Test func makeSelectAgainAndAgainStopsAtTheLast() throws {
+        var (select, candidate) = ("/s/1.jpg", "/s/2.jpg")
         var selects: [String] = []
-        while let shown = candidate {
-            let moved = try #require(makeSelect(select, shown))
+        while let moved = makeSelect(select, candidate) {
             (select, candidate) = moved
             selects.append(select)
             try #require(selects.count <= pictures.count)
         }
-        #expect(selects == ["/s/2.jpg", "/s/3.jpg", "/s/4.jpg", "/s/5.jpg"])
+        #expect(selects == ["/s/2.jpg", "/s/3.jpg", "/s/4.jpg"])
+        #expect(select == "/s/4.jpg" && candidate == "/s/5.jpg")
     }
 
-    // With no other picture left, the candidate is nil: Compare ends on the new select.
-    @Test func withTwoPicturesNoCandidateIsLeft() throws {
-        let moved = try #require(makeSelect("/s/1.jpg", "/s/2.jpg", in: ["/s/1.jpg", "/s/2.jpg"]))
-        #expect(moved.select == "/s/2.jpg" && moved.candidate == nil)
+    // With two pictures, no other is left to step to: S stops.
+    @Test func withTwoPicturesSStops() {
+        #expect(makeSelect("/s/1.jpg", "/s/2.jpg", in: ["/s/1.jpg", "/s/2.jpg"]) == nil)
     }
 
     // A candidate not among the pictures (gone from the list) has nothing to step from.

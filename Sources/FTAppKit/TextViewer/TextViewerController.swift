@@ -170,6 +170,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onCompareBegun: () -> Void = {}
     /// Whether there is another picture to compare the one shown with.
     var canCompare: () -> Bool = { false }
+    /// Whether Make Select has a picture after the candidate to step to; S beeps and its items are dimmed where not.
+    var canMakeSelect: () -> Bool = { true }
     /// Whether two pictures or more are selected, which Compare begins with from whatever shows.
     var selectsTwoPictures: () -> Bool = { false }
     /// Make Select or Swap asked for in Compare: the window finds the pictures, and shows them

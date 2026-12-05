@@ -1104,6 +1104,8 @@ final class ClosureMenuItem: NSMenuItem {
     private let run: () -> Void
     /// The key the item shows while its menu is open, where the menu gives keys only then.
     var shownKey: MenuKeyEquivalent?
+    /// Whether the item can be chosen, asked as a menu that enables its own items opens; nil, always.
+    var available: (() -> Bool)?
 
     init(title: String, run: @escaping () -> Void) {
         self.run = run
@@ -1114,6 +1116,10 @@ final class ClosureMenuItem: NSMenuItem {
     required init(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     @objc private func fire() { run() }
+}
+
+extension ClosureMenuItem: NSMenuItemValidation {
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool { available?() ?? true }
 }
 
 /// Over the text when another app changed the file while it has edits.

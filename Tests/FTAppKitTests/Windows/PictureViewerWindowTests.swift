@@ -476,7 +476,7 @@ extension ExplorerWindowlessTests {
 
         // S makes the candidate the select and the picture after it the candidate, the old select leaving Compare;
         // ⇧S swaps the two. The selection is the two, the candidate leading, and the turn, zoom and place go on as they
-        // were. With no picture after the new select, Compare ends on it.
+        // were. With no picture after the candidate, S stops and nothing moves.
         @Test func makeSelectAndSwapMoveComparesPictures() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -528,13 +528,36 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { main.path == viewer.path && main.drawn != nil && candidate.drawn != nil })
             #expect(main.imageView.rotation.quarters == 1 && candidate.imageView.rotation.quarters == 1)
 
-            // The candidate stepped to the last picture: S makes it the select, and with no picture after it Compare
-            // ends there, the pictures before it not taken again.
+            // The candidate stepped to the last picture: S stops there, as → does, the two left as they are, and its
+            // button and right-click item are dimmed, as Next File's are at the last file; ⇧S makes the last the
+            // select.
+            // The bar's button, out of the bar by default and so hidden, takes its state all the same.
+            let header = try #require(identified("textViewer.header", in: viewer.view).first)
+            let button = try #require(
+                header.subviews.first { $0.accessibilityIdentifier() == "textViewer.item.makeSelect" } as? NSButton)
+            func makeSelectItem() -> NSMenuItem? {
+                let panel = viewer.pictures.candidate.panel
+                let point = panel.convert(NSPoint(x: panel.bounds.midX, y: panel.bounds.midY), to: nil)
+                return viewer.fileContextMenu(at: point)?.items.first { $0.title == "Make Select" }
+            }
+            #expect(button.isEnabled && makeSelectItem()?.isEnabled == true)
             try arrow(right: true, in: tab)
             #expect(await waitUntil { name(viewer.comparePath) == "4.jpg" })
+            #expect(
+                !viewer.pictureCommandApplies(.viewerMakeSelect) && viewer.pictureCommandApplies(.viewerSwapCompare))
+            #expect(await waitUntil { !button.isEnabled })
+            #expect(makeSelectItem()?.isEnabled == false)
             try press("s", 1, in: tab)
-            #expect(!viewer.isComparing && name(viewer.path) == "4.jpg")
-            #expect(tab.activePane.content.selection.paths == [real(harness, "4.jpg")])
+            #expect(viewer.isComparing && name(viewer.path) == "3.jpg" && name(viewer.comparePath) == "4.jpg")
+            #expect(tab.activePane.content.selection.paths == [real(harness, "3.jpg"), real(harness, "4.jpg")])
+            try press("S", 1, [.shift], in: tab)
+            #expect(viewer.isComparing && name(viewer.path) == "4.jpg" && name(viewer.comparePath) == "3.jpg")
+            // After the candidate only the select: still nowhere to go. ← to the picture before, and it can again.
+            #expect(await waitUntil { !button.isEnabled })
+            try arrow(right: false, in: tab)
+            #expect(await waitUntil { name(viewer.comparePath) == "2.jpg" })
+            #expect(await waitUntil { button.isEnabled })
+            #expect(viewer.pictureCommandApplies(.viewerMakeSelect))
 
             // No file is a step of Back: the history is the folder's.
             #expect(tab.activePane.navigationHistory.current.map { samePath($0, real(harness, "4.jpg")) } != true)
@@ -659,8 +682,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.lastStatus?.contains(alone) == true }, "\(viewer.lastStatus ?? "")")
         }
 
-        // With two pictures, Make Select leaves no other: Compare ends on the new select. Swap keeps both.
-        @Test func makeSelectWithTwoPicturesEndsCompareOnTheNewSelect() async throws {
+        // With two pictures, Make Select has no other to step to: it stops, Compare kept. Swap changes the two round.
+        @Test func makeSelectWithTwoPicturesStops() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tab(harness, last: "2.jpg") {
@@ -674,9 +697,8 @@ extension ExplorerWindowlessTests {
             try press("S", 1, [.shift], in: tab)
             #expect(viewer.isComparing && viewer.path == two && viewer.comparePath == one)
             try press("s", 1, in: tab)
-            #expect(!viewer.isComparing && viewer.path == one)
-            #expect(tab.activePane.content.selection.paths == [one])
-            #expect(await waitUntil { viewer.pictures.main.drawn != nil && viewer.pictures.main.path == one })
+            #expect(viewer.isComparing && viewer.path == two && viewer.comparePath == one)
+            #expect(tab.activePane.content.selection.paths == [one, two])
         }
 
         // A right-click in Compare has Make Select on the candidate and Swap on either picture, with their keys.
@@ -2040,7 +2062,7 @@ extension ExplorerWindowlessTests {
         @Test func compareGoesOnCountingAsTheCandidateSteps() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
-            // A fourth picture, for Make Select to step on to: from the last, Compare ends.
+            // A fourth picture, for Make Select to step on to: from the last, it stops.
             let tab = try await tab(harness, last: "4.jpg") {
                 for name in ["1.jpg", "2.jpg", "3.jpg", "4.jpg"] {
                     try TestPictures.writeJPEG(

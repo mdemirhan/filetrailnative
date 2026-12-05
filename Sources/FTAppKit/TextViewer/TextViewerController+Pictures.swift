@@ -35,6 +35,7 @@ extension TextViewerController {
         // first, and the picture after it the candidate.
         if command == .viewerCompare, !pictures.isComparing, selectsTwoPictures() { return true }
         guard !pictures.stage.isHidden else { return false }
+        if command == .viewerMakeSelect, pictures.isComparing, !canMakeSelect() { return false }
         return pictures.applies(command, canCompare: command == .viewerCompare && canCompare())
     }
 
