@@ -74,7 +74,9 @@ extension TextViewerController {
 
     /// Whether `view` is in Quick Look's preview or the player, which make menus of their own.
     func makesItsOwnMenu(at view: NSView) -> Bool {
-        [quickLook, mediaView].contains { !$0.isHidden && view.isDescendant(of: $0) }
+        ([quickLook, mediaViewIfMade] as [NSView?]).contains { part in
+            part.map { !$0.isHidden && view.isDescendant(of: $0) } == true
+        }
     }
 
     /// Compare's candidate, for a point of the window over its picture.

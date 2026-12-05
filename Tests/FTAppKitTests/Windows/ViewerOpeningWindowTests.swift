@@ -240,6 +240,43 @@ extension ExplorerWindowlessTests {
             #expect(reads.count == 1)
         }
 
+        // A viewer showing pictures makes none of the parts few files need: no PDF view, movie player, card, find bar or
+        // conflict bar. The first PDF, folder or find makes its part, shown in its place.
+        @Test func thePartsFewFilesNeedAreMadeWhenNeeded() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            var box = CGRect(x: 0, y: 0, width: 300, height: 400)
+            let context = try #require(CGContext(harness.folder.appending("d.pdf") as CFURL, mediaBox: &box, nil))
+            context.beginPDFPage(nil)
+            context.fill(CGRect(x: 10, y: 10, width: 50, height: 50))
+            context.endPDFPage()
+            context.closePDF()
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            let viewer = try #require(tab.viewerInView)
+            #expect(await waitUntil { viewer.showsPicture })
+            #expect(tab.stepFile(by: 1, beeps: false))
+            #expect(await waitUntil { viewer.path == real(harness, "p2.jpg") && viewer.showsPicture })
+            #expect(viewer.pdfViewIfMade == nil && viewer.mediaViewIfMade == nil && viewer.cardIfMade == nil)
+            #expect(viewer.findBarIfMade == nil)
+
+            pane.content.select(paths: [real(harness, "d.pdf")])
+            #expect(await waitUntil { viewer.pdfViewIfMade?.document != nil })
+            let pdf = try #require(viewer.pdfViewIfMade)
+            #expect(!pdf.isHidden && pdf.superview != nil && pdf.frame.width > 0)
+            viewer.showFind()
+            let find = try #require(viewer.findBarIfMade)
+            #expect(!find.isHidden && find.superview === viewer.view)
+
+            pane.content.select(paths: [real(harness, "Alpha")])
+            #expect(await waitUntil { viewer.shownCard == .folder })
+            let card = try #require(viewer.cardIfMade)
+            #expect(!card.isHidden && card.superview != nil)
+            #expect(pdf.isHidden && pdf.document == nil, "the PDF before let go")
+        }
+
         // Compare from the list on one picture begins once the Viewer view is up, with the picture after it.
         @Test func compareFromTheListBeginsOnceTheViewerIsUp() async throws {
             let harness = try ExplorerHarness.windowless()

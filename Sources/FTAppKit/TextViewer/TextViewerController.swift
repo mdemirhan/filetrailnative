@@ -215,7 +215,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// The tags the bar shows after the file's name, as they read.
     var tagsShown: String { header.tagsShown }
     private let body = ViewerBodyView()
-    private let conflictBar = ViewerConflictBar()
+    /// The bar that says the file changed on disk or went while edited, made the first time it is needed.
+    private var conflictBarIfMade: ViewerConflictBar?
     let scrollView = NSScrollView()
     let textView: ViewerTextView
     private var ruler: LineNumberRuler!
@@ -249,7 +250,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     let quickLook = QuickLookHost()
     private let message = ViewerMessageView()
     /// A file whose content the viewer doesn't show: its card (`ViewerContent`).
-    let card = ViewerCardView()
+    /// The card of a folder, an app or a file the viewer shows as one, made the first time one shows.
+    private(set) var cardIfMade: ViewerCardView?
     /// The card's button: what it names is run on the file, by the window (`MainWindowController.runCardAction`).
     var onCardAction: (ViewerCard, String) -> Void = { _, _ in }
     /// Why the card's button can't run now (an operation running for Extract); nil when it can.
@@ -259,10 +261,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     let pictures = ViewerPictures()
     /// The picture shown, the select in Compare.
     var imageView: ViewerImageView { pictures.main.imageView }
-    let pdfView = ViewerPDFView()
-    let mediaView = ViewerMediaView()
+    /// A PDF's view and a movie's or a sound's, made the first time one shows: most files never need them.
+    private(set) var pdfViewIfMade: ViewerPDFView?
+    private(set) var mediaViewIfMade: ViewerMediaView?
     /// Finds text in a PDF; the text's own find bar finds in the text.
-    let findBar = ViewerFindBar()
+    /// The find bar over a PDF, a document or the Preview, made the first time it opens.
+    private(set) var findBarIfMade: ViewerFindBar?
     /// What the body shows now.
     private var shownBody = Body.message
     /// The zoom chosen last for each kind of file, which the next one of the kind opens at: a step through a folder of
@@ -299,6 +303,78 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     isolated deinit {
         stopWatching?()
     }
+
+    // MARK: Parts made when first needed
+
+    /// The parts few files need are made the first time one does, hidden, wired and in their place, as if made with
+    /// the viewer: a viewer made for pictures holds no PDF view, movie player, card, find bar or conflict bar.
+    /// Whatever only looks at them or hides them goes through their `…IfMade`, so as not to make them.
+    var pdfView: ViewerPDFView {
+        if let made = pdfViewIfMade { return made }
+        let made = ViewerPDFView()
+        made.setAccessibilityIdentifier("textViewer.pdf")
+        made.onChange = { [weak self] in self?.zoomChanged() }
+        made.onFindChange = { [weak self] in self?.findChanged() }
+        made.onMenu = { [weak self] own in self?.fileContextMenu(adding: own) ?? own }
+        pdfViewIfMade = made
+        placeInBody(made)
+        return made
+    }
+
+    var mediaView: ViewerMediaView {
+        if let made = mediaViewIfMade { return made }
+        let made = ViewerMediaView()
+        mediaViewIfMade = made
+        placeInBody(made)
+        return made
+    }
+
+    var card: ViewerCardView {
+        if let made = cardIfMade { return made }
+        let made = ViewerCardView()
+        made.onAction = { [weak self] in self?.pressedCardButton() }
+        made.background = pictureBackground
+        cardIfMade = made
+        placeInBody(made)
+        return made
+    }
+
+    var findBar: ViewerFindBar {
+        if let made = findBarIfMade { return made }
+        let made = ViewerFindBar()
+        made.isHidden = true
+        made.onChange = { [weak self] text in self?.finder?.find(text) }
+        made.onStep = { [weak self] forward in self?.finder?.stepMatch(forward: forward) }
+        made.onClose = { [weak self] in self?.closeFind() }
+        // The bars' look, dark over a dark background behind pictures.
+        made.appearance = chromeDark == true ? NSAppearance(named: .darkAqua) : nil
+        findBarIfMade = made
+        view.addSubview(made, positioned: .below, relativeTo: body)
+        view.needsLayout = true
+        return made
+    }
+
+    private var conflictBar: ViewerConflictBar {
+        if let made = conflictBarIfMade { return made }
+        let made = ViewerConflictBar()
+        made.isHidden = true
+        made.onKeepMine = { [weak self] in self?.keepMine() }
+        made.onUseDisk = { [weak self] in self?.useFileOnDisk() }
+        conflictBarIfMade = made
+        view.addSubview(made, positioned: .below, relativeTo: body)
+        view.needsLayout = true
+        return made
+    }
+
+    /// `part`, made now, in the body with the others, hidden until `showBody` shows it.
+    private func placeInBody(_ part: NSView) {
+        part.isHidden = true
+        part.frame = body.bounds
+        body.addSubview(part)
+    }
+
+    /// Whether the find bar shows: none made is none shown.
+    private var findBarShows: Bool { findBarIfMade?.isHidden == false }
 
     override func loadView() {
         let root = ViewerRootView()
@@ -379,19 +455,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         body.addSubview(previewScroll)
         body.addSubview(message)
         body.addSubview(pictures.stage)
-        body.addSubview(pdfView)
-        body.addSubview(mediaView)
-        mediaView.isHidden = true
         body.addSubview(quickLook)
         quickLook.isHidden = true
-        body.addSubview(card)
-        card.isHidden = true
-        card.onAction = { [weak self] in self?.pressedCardButton() }
-        pdfView.isHidden = true
-        pdfView.setAccessibilityIdentifier("textViewer.pdf")
-        pdfView.onChange = { [weak self] in self?.zoomChanged() }
-        pdfView.onFindChange = { [weak self] in self?.findChanged() }
-        pdfView.onMenu = { [weak self] own in self?.fileContextMenu(adding: own) ?? own }
         body.onMenu = { [weak self] event in self?.fileContextMenu(at: event.locationInWindow) }
         quickLook.pageFind.onFindChange = { [weak self] in self?.findChanged() }
         quickLook.textFind.onFindChange = { [weak self] in self?.findChanged() }
@@ -419,18 +484,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         filmstrip.onShown = { [weak self] range in self?.onFilmstripShown(range) }
         filmstrip.isHidden = true
         pictures.settings = settings
-        findBar.isHidden = true
-        findBar.onChange = { [weak self] text in self?.finder?.find(text) }
-        findBar.onStep = { [weak self] forward in self?.finder?.stepMatch(forward: forward) }
-        findBar.onClose = { [weak self] in self?.closeFind() }
         root.addSubview(header)
-        root.addSubview(conflictBar)
-        root.addSubview(findBar)
         root.addSubview(body)
         root.addSubview(filmstrip)
-        conflictBar.isHidden = true
-        conflictBar.onKeepMine = { [weak self] in self?.keepMine() }
-        conflictBar.onUseDisk = { [weak self] in self?.useFileOnDisk() }
 
         header.onAction = { [weak self] action in self?.perform(action) }
         root.onKey = { [weak self] event in self?.handleKey(event) ?? false }
@@ -457,11 +513,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// Whether `point`, in the window's coordinates, is over the card shown (not the bar or the strip).
     func cardContains(windowPoint point: NSPoint) -> Bool {
-        !card.isHidden && card.bounds.contains(card.convert(point, from: nil))
+        cardIfMade.map { !$0.isHidden && $0.bounds.contains($0.convert(point, from: nil)) } ?? false
     }
 
     /// A drag of files over the folder whose card shows, and what a drop would do: the card marks it; nil for none.
-    func showCardDrop(_ state: DropTargetState?) { card.dropState = shownCard == .folder ? state : nil }
+    func showCardDrop(_ state: DropTargetState?) { cardIfMade?.dropState = shownCard == .folder ? state : nil }
 
     /// The title of the message shown in place of a file ("No Files Here"); nil while a file shows, or while the
     /// message gives way to the pane's.
@@ -509,7 +565,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// from the viewer.
     var keyboardInPages: Bool {
         guard let responder = view.window?.firstResponder as? NSView else { return false }
-        return [pdfView, quickLook, pictures.stage, mediaView].contains { responder.isDescendant(of: $0) }
+        let parts: [NSView?] = [pdfViewIfMade, quickLook, pictures.stage, mediaViewIfMade]
+        return parts.contains { $0.map(responder.isDescendant(of:)) == true }
     }
 
     /// Whether Copy copies what is selected in the file shown rather than the file: the keyboard in text being read or
@@ -519,7 +576,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var copiesWhatIsSelected: Bool {
         guard let responder = view.window?.firstResponder as? NSView else { return false }
         if keyboardInReadText, let text = responder as? NSTextView { return text.selectedRange().length > 0 }
-        if responder.isDescendant(of: pdfView) { return pdfView.currentSelection?.string?.isEmpty == false }
+        if let pdfView = pdfViewIfMade, responder.isDescendant(of: pdfView) {
+            return pdfView.currentSelection?.string?.isEmpty == false
+        }
         return responder.isDescendant(of: quickLook)
     }
 
@@ -528,7 +587,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var selectsAllItsOwn: Bool {
         guard let responder = view.window?.firstResponder as? NSView else { return false }
         if keyboardInReadText { return true }
-        return [pdfView, quickLook].contains { responder.isDescendant(of: $0) }
+        let parts: [NSView?] = [pdfViewIfMade, quickLook]
+        return parts.contains { $0.map(responder.isDescendant(of:)) == true }
     }
 
     /// Whether the keyboard is in the text, or Markdown's Preview, being read, not edited: its own Select All and Copy
@@ -543,14 +603,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var keyboardView: NSView {
         if !scrollView.isHidden { return textView }
         if !previewScroll.isHidden { return previewView }
-        if !pdfView.isHidden { return pdfView }
+        if let pdfView = pdfViewIfMade, !pdfView.isHidden { return pdfView }
         if !pictures.stage.isHidden {
             // With several shown, the lead's where it is a picture, else the viewer's own: the picture shown alone
             // before is hidden behind them.
             if pictures.showsSeveral { return pictures.leadSlot?.imageView.keyboardView ?? view }
             return imageView.keyboardView
         }
-        if !mediaView.isHidden { return mediaView }
+        if let mediaView = mediaViewIfMade, !mediaView.isHidden { return mediaView }
         if !quickLook.isHidden, let preview = quickLook.keyboardView { return preview }
         return view
     }
@@ -584,7 +644,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             _ = quickLook.setZoom(scale)
         }
         // The find bar stays open from one document to the next, and looks again; a file it can't look in closes it.
-        if !findBar.isHidden {
+        if findBarShows {
             if let finder {
                 prepareFindBar()
                 finder.find(findBar.field.stringValue)
@@ -603,7 +663,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             textView.page(pages)
         } else if !previewScroll.isHidden {
             previewView.page(pages)
-        } else if !pdfView.isHidden {
+        } else if let pdfView = pdfViewIfMade, !pdfView.isHidden {
             pdfView.scroll(pages: pages)
         } else if !pictures.stage.isHidden {
             // Pictures shown together move by a drag only.
@@ -991,9 +1051,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         endCompareQuietly()
         leaveSeveral()
         // Both find bars closed and empty: the viewer's own (a PDF, a document, the Preview) and the system's over text.
-        if !findBar.isHidden { closeFind() }
-        findBar.field.stringValue = ""
-        findBar.show(match: nil, of: 0, searching: false)
+        if findBarShows { closeFind() }
+        findBarIfMade?.field.stringValue = ""
+        findBarIfMade?.show(match: nil, of: 0, searching: false)
         if scrollView.isFindBarVisible {
             let item = NSMenuItem()
             item.tag = Int(NSTextFinder.Action.hideFindInterface.rawValue)
@@ -1029,7 +1089,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         showsPreview = true
         messageGivenWay = false
         keyboardAwaitsQuickLook = false
-        card.dropState = nil
+        cardIfMade?.dropState = nil
         lastStepForward = true
         positionIsOfSelection = false
         position = nil
@@ -1077,7 +1137,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         loadNumber += 1
         stopWatching?()
         stopWatching = nil
-        conflictBar.isHidden = true
+        conflictBarIfMade?.isHidden = true
         gone = nil
         // The mouse held on the picture before lets go first, so the zoom kept for this file is the one from
         // before the hold, not its 100%.
@@ -1212,7 +1272,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 pdfView.show(pdf, keepingPlace: again)
                 if !again { pdfView.apply(kept) }
                 // The find bar stays open from one PDF to the next, and looks again.
-                if !findBar.isHidden { pdfView.find(findBar.field.stringValue) }
+                if let findBar = findBarIfMade, !findBar.isHidden { pdfView.find(findBar.field.stringValue) }
             } else if file.plays {
                 showBody(.media)
                 mediaView.show(DiskPath(file.path).url(isDirectory: false))
@@ -1301,20 +1361,25 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         scrollView.isHidden = shown != .text
         previewScroll.isHidden = shown != .preview
         message.isHidden = shown != .message || messageGivenWay
-        card.isHidden = shown != .card
+        // The body shown is made if it wasn't (the first PDF, movie or card); the others, made or not, are hidden.
+        if shown == .card { card.isHidden = false } else { cardIfMade?.isHidden = true }
         shownBody = shown
         updateFilmstripShown()
         pictures.stage.isHidden = shown != .image
         if shown != .image, pictures.main.path != nil { pictures.clear() }
-        pdfView.isHidden = shown != .pdf
+        if shown == .pdf { pdfView.isHidden = false } else { pdfViewIfMade?.isHidden = true }
         if shown != before { stopFinding(in: before) }
-        if shown != .pdf { pdfView.document = nil }
-        mediaView.isHidden = shown != .media
-        if shown != .media { mediaView.show(nil) }
+        if shown != .pdf { pdfViewIfMade?.document = nil }
+        if shown == .media {
+            mediaView.isHidden = false
+        } else {
+            mediaViewIfMade?.isHidden = true
+            mediaViewIfMade?.show(nil)
+        }
         if shown == .preview { renderPreview() }
         // The find bar goes on into a PDF, a document or the Preview, each looking again once it shows (a PDF and a
         // document as they load); text has the system's own, and the rest have nothing to find.
-        if !findBar.isHidden {
+        if findBarShows {
             switch shown {
             case .pdf, .quickLook:
                 break
@@ -1600,7 +1665,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             knownModified = try ViewerFile.write(textView.string, as: format, to: path)
             savedText = NSString(string: textView.string)
             isDirty = false
-            conflictBar.isHidden = true
+            conflictBarIfMade?.isHidden = true
             // What is written is the file from now on: put in place of the one there, or back where one was.
             file?.identity = ViewerFileIdentity(path: path)
             gone = nil
@@ -1701,7 +1766,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             return true
         }
         let command = commandForKey(event)
-        let inFindBar = (view.window?.firstResponder as? NSView)?.isDescendant(of: findBar) == true
+        let inFindBar =
+            findBarIfMade.map { (view.window?.firstResponder as? NSView)?.isDescendant(of: $0) == true }
+            ?? false
         // The zoom keys the menu doesn't listen for (⌘=, ⌘+'s other key) would reach the window only through the view
         // with the keyboard, which keeps them: the text's too. Not the find bar's field, which types.
         if let command, let id = AppCommand(rawValue: command.rawValue), let zoom = ViewerZoom(id), hasKeyboard,
@@ -1884,7 +1951,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// A key let go: an arrow held down in a PDF or a picture eases to a stop.
     func arrowKeyUp(_ event: NSEvent) {
-        pdfView.arrowKeyUp(event)
+        pdfViewIfMade?.arrowKeyUp(event)
         imageView.arrowKeyUp(event)
         pictures.candidate.imageView.arrowKeyUp(event)
         textView.arrowKeyUp(event)
@@ -2009,7 +2076,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// The marks a finder left in what was shown go.
     private func stopFinding(in body: Body) {
         switch body {
-        case .pdf: pdfView.stopFinding()
+        case .pdf: pdfViewIfMade?.stopFinding()
         case .preview: previewFind.stopFinding()
         case .quickLook:
             quickLook.pageFind.stopFinding()
@@ -2020,7 +2087,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// The find bar over a PDF or a document, its text selected so typing replaces it.
     private func showDocumentFind() {
-        let reopened = findBar.isHidden
+        let reopened = !findBarShows
         findBar.isHidden = false
         prepareFindBar()
         layoutViews()
@@ -2043,8 +2110,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// Done or Esc in the find bar: the marks go, and the keyboard goes back to the pages.
     func closeFind() {
-        let hadKeyboard = (view.window?.firstResponder as? NSView)?.isDescendant(of: findBar) == true
-        findBar.isHidden = true
+        let hadKeyboard =
+            findBarIfMade.map { (view.window?.firstResponder as? NSView)?.isDescendant(of: $0) == true }
+            ?? false
+        findBarIfMade?.isHidden = true
         for body in [Body.pdf, .preview, .quickLook] { stopFinding(in: body) }
         layoutViews()
         if hadKeyboard, [.pdf, .preview, .quickLook].contains(shownBody) {
@@ -2054,7 +2123,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     private func findChanged() {
         let finder = finder
-        findBar.show(
+        findBarIfMade?.show(
             match: finder?.matchIndex, of: finder?.matchCount ?? 0, searching: finder?.isFinding ?? false)
     }
 
@@ -2078,7 +2147,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         // Nothing on disk to go back to: the edits go, and the viewer says the file went.
         isDirty = false
-        conflictBar.isHidden = true
+        conflictBarIfMade?.isHidden = true
         showMessage(.gone(gone, Self.goneTitle(gone, fileName ?? "")))
         refreshChrome()
     }
@@ -2272,7 +2341,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         file?.identity = ViewerFileIdentity(path: new)
         guard wasGone else { return }
         if isDirty {
-            conflictBar.isHidden = true
+            conflictBarIfMade?.isHidden = true
             view.needsLayout = true
         } else {
             reload()
@@ -2308,13 +2377,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     private func keepMine() {
-        conflictBar.isHidden = true
+        conflictBarIfMade?.isHidden = true
         view.needsLayout = true
     }
 
     /// The file's text in place of the edits, as one change Undo takes back.
     private func useFileOnDisk() {
-        conflictBar.isHidden = true
+        conflictBarIfMade?.isHidden = true
         view.needsLayout = true
         guard let path = filePath else { return }
         let number = loadNumber
@@ -2380,7 +2449,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewScroll.backgroundColor = NSColor(theme.background)
         message.theme = theme
         pictures.stage.background = pictureBackground.color
-        card.background = pictureBackground
+        cardIfMade?.background = pictureBackground
         updateFilmstripShown()
         updateChromeLook()
         coloring.theme = theme
@@ -2605,7 +2674,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         guard dark != chromeDark else { return }
         chromeDark = dark
         let look = dark ? NSAppearance(named: .darkAqua) : nil
-        for bar in [header, filmstrip, findBar] as [NSView] { bar.appearance = look }
+        for bar in [header, filmstrip, findBarIfMade].compactMap({ $0 }) as [NSView] { bar.appearance = look }
         onChromeLookChange(dark)
     }
 
@@ -2630,11 +2699,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let headerHeight = barsHidden ? 0 : ViewerHeaderView.height
         header.frame = NSRect(x: 0, y: 0, width: bounds.width, height: ViewerHeaderView.height)
         var top = headerHeight
-        if !conflictBar.isHidden {
+        if let conflictBar = conflictBarIfMade, !conflictBar.isHidden {
             conflictBar.frame = NSRect(x: 0, y: top, width: bounds.width, height: ViewerConflictBar.height)
             top += ViewerConflictBar.height
         }
-        if !findBar.isHidden {
+        if let findBar = findBarIfMade, !findBar.isHidden {
             findBar.frame = NSRect(x: 0, y: top, width: bounds.width, height: ViewerFindBar.height)
             top += ViewerFindBar.height
         }
@@ -2642,9 +2711,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let bodyHeight = max(0, bounds.height - top - strip)
         body.frame = NSRect(x: 0, y: top, width: bounds.width, height: bodyHeight)
         filmstrip.frame = NSRect(x: 0, y: top + bodyHeight, width: bounds.width, height: FilmstripView.height)
-        for child in [scrollView, previewScroll, message, quickLook, pdfView, pictures.stage, mediaView, card]
-            as [NSView]
-        {
+        let parts: [NSView?] = [
+            scrollView, previewScroll, message, quickLook, pdfViewIfMade, pictures.stage, mediaViewIfMade, cardIfMade,
+        ]
+        for child in parts.compactMap({ $0 }) {
             child.frame = body.bounds
         }
         scrollView.tile()
@@ -2771,7 +2841,7 @@ final class ViewerRootView: NSView {
             let picture = pictures.main.drawn.map { "\($0.image.width)x\($0.image.height)" } ?? "none"
             let views: [(String, NSView)] = [
                 ("text", scrollView), ("preview", previewScroll), ("message", message), ("stage", pictures.stage),
-                ("card", card), ("pdf", pdfView), ("quickLook", quickLook),
+                ("quickLook", quickLook),
             ]
             let shown = views.filter { !$0.1.isHidden }.map(\.0)
             return [
