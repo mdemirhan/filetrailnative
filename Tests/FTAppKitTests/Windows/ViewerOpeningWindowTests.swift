@@ -261,6 +261,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == real(harness, "p2.jpg") && viewer.showsPicture })
             #expect(viewer.pdfViewIfMade == nil && viewer.mediaViewIfMade == nil && viewer.cardIfMade == nil)
             #expect(viewer.findBarIfMade == nil)
+            #expect(Views.all(ViewerConflictBar.self, in: viewer.view).isEmpty, "no conflict bar either")
+            // Made later, a card takes the background behind pictures chosen meanwhile.
+            viewer.pictureBackground = .black
 
             pane.content.select(paths: [real(harness, "d.pdf")])
             #expect(await waitUntil { viewer.pdfViewIfMade?.document != nil })
@@ -274,6 +277,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.shownCard == .folder })
             let card = try #require(viewer.cardIfMade)
             #expect(!card.isHidden && card.superview != nil)
+            #expect(card.background == .black)
             #expect(pdf.isHidden && pdf.document == nil, "the PDF before let go")
         }
 

@@ -249,8 +249,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var previewText: NSAttributedString { previewView.attributedString() }
     let quickLook = QuickLookHost()
     private let message = ViewerMessageView()
-    /// A file whose content the viewer doesn't show: its card (`ViewerContent`).
-    /// The card of a folder, an app or a file the viewer shows as one, made the first time one shows.
+    /// A file whose content the viewer doesn't show: its card (`ViewerContent`), made the first time one shows.
     private(set) var cardIfMade: ViewerCardView?
     /// The card's button: what it names is run on the file, by the window (`MainWindowController.runCardAction`).
     var onCardAction: (ViewerCard, String) -> Void = { _, _ in }
@@ -264,8 +263,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// A PDF's view and a movie's or a sound's, made the first time one shows: most files never need them.
     private(set) var pdfViewIfMade: ViewerPDFView?
     private(set) var mediaViewIfMade: ViewerMediaView?
-    /// Finds text in a PDF; the text's own find bar finds in the text.
-    /// The find bar over a PDF, a document or the Preview, made the first time it opens.
+    /// The find bar over a PDF, a document or the Preview, made the first time it opens; the text's own find bar finds
+    /// in the text.
     private(set) var findBarIfMade: ViewerFindBar?
     /// What the body shows now.
     private var shownBody = Body.message
@@ -2839,11 +2838,12 @@ final class ViewerRootView: NSView {
         /// What the viewer draws now, in a line, for `ViewerOpeningProbe`.
         var probeState: String {
             let picture = pictures.main.drawn.map { "\($0.image.width)x\($0.image.height)" } ?? "none"
-            let views: [(String, NSView)] = [
+            // The parts made when first needed are read as made, so a probe makes none.
+            let views: [(String, NSView?)] = [
                 ("text", scrollView), ("preview", previewScroll), ("message", message), ("stage", pictures.stage),
-                ("quickLook", quickLook),
+                ("card", cardIfMade), ("pdf", pdfViewIfMade), ("media", mediaViewIfMade), ("quickLook", quickLook),
             ]
-            let shown = views.filter { !$0.1.isHidden }.map(\.0)
+            let shown = views.filter { $0.1?.isHidden == false }.map(\.0)
             return [
                 "body \(shownBody) visible [\(shown.joined(separator: ","))]",
                 "bodyBG \(ViewerOpeningProbe.hex(body.layer?.backgroundColor.flatMap(NSColor.init(cgColor:))))",

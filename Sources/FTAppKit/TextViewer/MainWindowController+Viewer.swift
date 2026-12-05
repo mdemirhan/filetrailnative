@@ -462,10 +462,12 @@ extension MainWindowController {
         viewer.canFollow = { [weak self] in self?.showsTwoPanes == true }
         // A picture in full screen has the screen to itself, the window's toolbar hidden, only in a pane alone.
         viewer.hasScreenToItself = { [weak self] in self?.showsTwoPanes == false }
-        viewer.onStateChange = { [weak self] in
-            self?.commandsChangedSoon()
-            self?.viewersChanged()
-            self?.infoController?.viewerMayHaveChanged()
+        viewer.onStateChange = { [weak self, weak pane, weak viewer] in
+            // A viewer put away, not the pane's now: nothing of the window's follows it (a theme changed meanwhile).
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return }
+            self.commandsChangedSoon()
+            self.viewersChanged()
+            self.infoController?.viewerMayHaveChanged()
         }
         viewer.onSettingsChange = { [weak self, weak pane] settings in
             // The picture tools are the pane's, and the app's as chosen last, or the folder's view's where it keeps
