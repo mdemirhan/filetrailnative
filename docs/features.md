@@ -282,7 +282,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **Drag and drop**: drag from the filmstrip to move or copy what is selected; drop files on the Viewer to put them in the folder shown, or on a folder in the filmstrip or a folder's card to put them in that folder.
 - **Filters in the Viewer**: the Filter Bar (`⇧⌘F`) narrows the filmstrip as it narrows a list, and a name typed in another view shows in the bar, with an ✕ to clear it and + to keep it as a filter.
   Letters in the Viewer are its tools, so typing doesn't filter there.
-- **Its own background and sidecars**: View ▸ Background Behind Pictures (Window, neutral grey, black) and Sidecar Files are the Viewer's own, kept with each pane, by a folder's view (the Viewer row of Folder View Options, in any view, which keeps Read or Edit and the picture tools too) and by a tab view (Look, on the Viewer page). A look with Space shows them too, whatever view it's over. The folder view's symbol stays at the right of the status bar in the Viewer, with its dot when a change made there waits for Save.
+- **Its own background and sidecars**: View ▸ Background Behind Pictures (Window, neutral grey, black) and Sidecar Files (folded into their pictures at first) are the Viewer's own, kept with each pane, by a folder's view (the Viewer row of Folder View Options, in any view, which keeps Read or Edit and the picture tools too) and by a tab view (Look, on the Viewer page). A look with Space shows them too, whatever view it's over. The folder view's symbol stays at the right of the status bar in the Viewer, with its dot when a change made there waits for Save.
 
 ### Two panes: Follow and Open in Other Pane
 

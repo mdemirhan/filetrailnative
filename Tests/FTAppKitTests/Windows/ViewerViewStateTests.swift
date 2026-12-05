@@ -224,8 +224,8 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.pictureBackground == gridBefore)
         }
 
-        // The Viewer view folds sidecars by its own choice (View ▸ Sidecar Files there): folded, the strip shows the
-        // picture alone and a write on it carries its sidecar, as the Previews view does.
+        // The Viewer view folds sidecars by its own choice (View ▸ Sidecar Files there), folded at first: the strip
+        // shows the picture alone and a write on it carries its sidecar, as the Previews view does folded.
         @Test func theViewerFoldsSidecarsByItsOwnChoice() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -235,7 +235,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "p1.xmp")) != nil })
             pane.content.select(paths: [real(harness, "p1.jpg")])
             tab.perform(.viewAsViewer)
-            #expect(pane.content.entryPaths.contains(real(harness, "p1.xmp")), "as files at first")
+            #expect(await waitUntil { !pane.content.entryPaths.contains(real(harness, "p1.xmp")) }, "folded at first")
+            #expect(pane.content.foldsSidecars && tab.preferences.viewerSidecars == .fold)
+            // Show as Files, then folded again.
+            tab.perform(.sidecarsAsFiles)
+            #expect(await waitUntil { pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
+            #expect(tab.preferences.viewerSidecars == .files)
             #expect(tab.canPerform(.sidecarsFolded))
             tab.perform(.sidecarsFolded)
             #expect(await waitUntil { !pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
@@ -261,37 +266,36 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "p1.xmp")) != nil })
             tab.perform(.viewAsPreviewGrid)
             tab.perform(.pictureBackgroundBlack)
-            tab.perform(.sidecarsFolded)
-            #expect(await waitUntil { !pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
+            #expect(pane.content.columnState.previewSidecars.grid == .files)
             pane.content.select(paths: [real(harness, "p1.jpg")])
             #expect(tab.viewFile())
             let viewer = try #require(tab.viewerInView)
             #expect(pane.viewerIsPassing && pane.content.mode == .viewer)
-            // The Viewer's own: Window, and sidecars as files, not Preview Grid's black and folded.
+            // The Viewer's own: Window, and sidecars folded, not Preview Grid's black and as files.
             #expect(pane.content.pictureBackground == .window && viewer.pictureBackground == .window)
-            #expect(await waitUntil { pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
-            #expect(!pane.content.foldsSidecars)
+            #expect(await waitUntil { !pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
+            #expect(pane.content.foldsSidecars)
             // Grey over the look is the Viewer's; Preview Grid's stays black.
             tab.perform(.pictureBackgroundNeutralGrey)
             #expect(viewer.pictureBackground == .neutralGrey && tab.preferences.viewerBackground == .neutralGrey)
             #expect(pane.content.columnState.previewLooks.grid.background == .black)
             // Sidecar Files over the look is the Viewer's too.
-            tab.perform(.sidecarsFolded)
-            #expect(await waitUntil { !pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
-            #expect(tab.preferences.viewerSidecars == .fold && pane.content.columnState.previewSidecars.grid == .fold)
             tab.perform(.sidecarsAsFiles)
             #expect(await waitUntil { pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
-            #expect(tab.preferences.viewerSidecars == .files && pane.content.columnState.previewSidecars.grid == .fold)
-            // Esc: Preview Grid as it was left, black and folded.
-            #expect(await tab.closeViewer(in: pane))
-            #expect(pane.content.mode == .previewGrid && pane.content.foldsSidecars)
-            #expect(pane.content.pictureBackground == .black)
+            #expect(tab.preferences.viewerSidecars == .files && pane.content.columnState.previewSidecars.grid == .files)
+            tab.perform(.sidecarsFolded)
             #expect(await waitUntil { !pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
+            #expect(tab.preferences.viewerSidecars == .fold && pane.content.columnState.previewSidecars.grid == .files)
+            // Esc: Preview Grid as it was left, black and as files.
+            #expect(await tab.closeViewer(in: pane))
+            #expect(pane.content.mode == .previewGrid && !pane.content.foldsSidecars)
+            #expect(pane.content.pictureBackground == .black)
+            #expect(await waitUntil { pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
             // ⌘6 chooses the Viewer: the same look as the look had.
             pane.content.select(paths: [real(harness, "p1.jpg")])
             tab.perform(.viewAsViewer)
             #expect(!pane.viewerIsPassing && pane.content.pictureBackground == .neutralGrey)
-            #expect(await waitUntil { pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
+            #expect(await waitUntil { !pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
         }
 
         // The status bar keeps the folder view's symbol at its right end while the Viewer shows a file, in a passing

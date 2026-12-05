@@ -32,7 +32,7 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
     public var pictureTools: PictureToolsShown?
 
     public init(
-        background: PictureBackground = .window, sidecars: SidecarMode = .files, editing: Bool? = nil,
+        background: PictureBackground = .window, sidecars: SidecarMode = .fold, editing: Bool? = nil,
         pictureTools: PictureToolsShown? = nil
     ) {
         self.background = background
@@ -46,7 +46,7 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             background: (try? container.decode(PictureBackground.self, forKey: .background)) ?? .window,
-            sidecars: (try? container.decode(SidecarMode.self, forKey: .sidecars)) ?? .files,
+            sidecars: (try? container.decode(SidecarMode.self, forKey: .sidecars)) ?? .fold,
             editing: try? container.decode(Bool.self, forKey: .editing),
             // Tool by tool, as a tab view reads them: one the app gains later is as it first is, the others kept.
             pictureTools: (try? container.decode(JSONNode.self, forKey: .pictureTools)).flatMap {

@@ -154,7 +154,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             searchPreviewLooks: .defaults,
             previewSidecars: .defaults,
             searchPreviewSidecars: .defaults,
-            viewerBackground: .window, viewerSidecars: .files,
+            viewerBackground: .window, viewerSidecars: .fold,
             notificationsEnabled: true,
             markClipboardItems: true, iconPreviewKindsOff: [], previewFormatBadges: false,
             autoCalculateFolderSizes: true, showAvailableSpace: false, folderTreeOpen: true, propertiesOpen: false,
