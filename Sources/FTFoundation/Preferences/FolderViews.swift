@@ -1,7 +1,7 @@
 import Foundation
 
 /// The settings a folder's view can keep (View ▸ Folder View), in the order Folder View Options lists them: the six
-/// of the view on screen, then the Viewer's own look, which shows over every view.
+/// of the view on screen, then the Viewer's own, which shows over every view.
 public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
     case view, groupBy, sort, foldersFirst, columns, size, viewer
 
@@ -19,15 +19,26 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
     }
 }
 
-/// The Viewer's own look, which a folder's view and a tab view keep: the background behind its pictures and how its
-/// strip shows sidecar files. A passing look over a preview view takes that view's instead.
-public struct ViewerLook: Codable, Equatable, Sendable {
+/// The Viewer's own, which a folder's view and a tab view keep: the background behind its pictures and how its strip
+/// shows sidecar files, which a passing look over a preview view takes from that view instead; and, kept by a folder's
+/// view with them, Read or Edit and the picture tools. A tab view keeps those two on rows of its own
+/// (`PaneKeeps.viewerEditing`, `PaneKeeps.pictureTools`), and leaves them out here.
+public struct ViewerKeeps: Codable, Equatable, Sendable {
     public var background: PictureBackground
     public var sidecars: SidecarMode
+    /// Whether a text opens to be edited; nil where the pane's own Read or Edit stays.
+    public var editing: Bool?
+    /// The picture tools shown; nil where the pane's own stay.
+    public var pictureTools: PictureToolsShown?
 
-    public init(background: PictureBackground = .window, sidecars: SidecarMode = .files) {
+    public init(
+        background: PictureBackground = .window, sidecars: SidecarMode = .files, editing: Bool? = nil,
+        pictureTools: PictureToolsShown? = nil
+    ) {
         self.background = background
         self.sidecars = sidecars
+        self.editing = editing
+        self.pictureTools = pictureTools
     }
 
     /// Each read on its own: one the app doesn't know is as it first is.
@@ -35,8 +46,16 @@ public struct ViewerLook: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             background: (try? container.decode(PictureBackground.self, forKey: .background)) ?? .window,
-            sidecars: (try? container.decode(SidecarMode.self, forKey: .sidecars)) ?? .files)
+            sidecars: (try? container.decode(SidecarMode.self, forKey: .sidecars)) ?? .files,
+            editing: try? container.decode(Bool.self, forKey: .editing),
+            // Tool by tool, as a tab view reads them: one the app gains later is as it first is, the others kept.
+            pictureTools: (try? container.decode(JSONNode.self, forKey: .pictureTools)).flatMap {
+                $0.object == nil ? nil : PictureToolsShown.sanitize($0)
+            })
     }
+
+    /// The look alone, as a tab view keeps it.
+    public var look: ViewerKeeps { ViewerKeeps(background: background, sidecars: sidecars) }
 }
 
 /// An order: the field and its direction, kept together.
@@ -420,13 +439,13 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
     public var foldersFirst: Bool?
     public var columns: FolderViewColumns?
     public var size: FolderViewSizes?
-    /// The Viewer's background and sidecars, whatever view the folder shows in.
-    public var viewer: ViewerLook?
+    /// The Viewer's background and sidecars, Read or Edit and picture tools, whatever view the folder shows in.
+    public var viewer: ViewerKeeps?
 
     public init(
         view: ExplorerViewMode? = nil, groupBy: GroupByPreference? = nil, groupReversed: Bool = false,
         sort: FolderViewSort? = nil, foldersFirst: Bool? = nil, columns: FolderViewColumns? = nil,
-        size: FolderViewSizes? = nil, viewer: ViewerLook? = nil
+        size: FolderViewSizes? = nil, viewer: ViewerKeeps? = nil
     ) {
         self.view = view
         // Folder is search results' own: a folder's view can't keep it.
@@ -457,7 +476,7 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
             foldersFirst: try? container.decode(Bool.self, forKey: .foldersFirst),
             columns: try? container.decode(FolderViewColumns.self, forKey: .columns),
             size: try? container.decode(FolderViewSizes.self, forKey: .size),
-            viewer: try? container.decode(ViewerLook.self, forKey: .viewer))
+            viewer: try? container.decode(ViewerKeeps.self, forKey: .viewer))
     }
 
     public var isEmpty: Bool { kept.isEmpty }

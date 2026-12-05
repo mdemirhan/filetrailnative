@@ -480,7 +480,15 @@ struct FolderViewsTests {
         // Every look of the Viewer's.
         for background in PictureBackground.allCases {
             for sidecars in SidecarMode.allCases {
-                add(FolderViewKeeps(viewer: ViewerLook(background: background, sidecars: sidecars)))
+                add(FolderViewKeeps(viewer: ViewerKeeps(background: background, sidecars: sidecars)))
+            }
+        }
+        // Read or Edit and each picture tool on its own, kept with the look.
+        for editing in [false, true] {
+            for row in PictureToolsShown.rows {
+                var tools = PictureToolsShown()
+                tools[keyPath: row.tool].toggle()
+                add(FolderViewKeeps(viewer: ViewerKeeps(editing: editing, pictureTools: tools)))
             }
         }
         // A view that keeps nothing and covers the folders inside is kept too.
@@ -508,9 +516,19 @@ struct FolderViewsTests {
             "keeps":{"viewer":{"background":"purple","sidecars":"fold"}}}]}
             """
         let read = try FolderViews.read(Data(unknown.utf8))
-        #expect(read.all.first?.keeps.viewer == ViewerLook(background: .window, sidecars: .fold))
+        #expect(read.all.first?.keeps.viewer == ViewerKeeps(background: .window, sidecars: .fold))
+        #expect(read.all.first?.keeps.viewer?.editing == nil && read.all.first?.keeps.viewer?.pictureTools == nil)
+        // Picture tools read tool by tool: one missing (a tool the app gained since) is as it first is.
+        let fewer = """
+            {"version":1,"views":[{"path":"/a","subfolders":false,
+            "keeps":{"viewer":{"background":"black","editing":true,"pictureTools":{"filmstrip":false}}}}]}
+            """
+        let tools = try #require(try FolderViews.read(Data(fewer.utf8)).all.first?.keeps.viewer)
+        var expected = PictureToolsShown()
+        expected.filmstrip = false
+        #expect(tools.editing == true && tools.pictureTools == expected)
         var keeps = FolderViewKeeps(view: .icons)
-        keeps.take(.viewer, from: FolderViewKeeps(viewer: ViewerLook(background: .black)))
+        keeps.take(.viewer, from: FolderViewKeeps(viewer: ViewerKeeps(background: .black)))
         #expect(keeps.kept == [.view, .viewer])
         #expect(keeps.differences(from: FolderViewKeeps(view: .icons)) == [.viewer])
     }

@@ -163,20 +163,37 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let pane = tab.activePane
-            let look = ViewerLook(background: .black, sidecars: .fold)
+            let look = ViewerKeeps(background: .black, sidecars: .fold)
             await apply(TabViewKeeps(pane: PaneKeeps(view: FolderViewKeeps(viewer: look))), to: tab)
             #expect(pane.viewSizes?.viewerBackground == .black && pane.viewSizes?.viewerSidecars == .fold)
             tab.perform(.viewAsViewer)
             #expect(pane.content.pictureBackground == .black && pane.content.foldsSidecars)
             let draft = TabViewDraft.Pane(state: pane.tabViewState, keeps: nil)
-            #expect(draft.values.viewer == look && !draft.kept.contains(.viewer))
+            #expect(draft.values.viewer?.look == look && !draft.kept.contains(.viewer))
             var kept = draft
             kept.keep(.viewer, true)
-            #expect(kept.keeps.view.viewer == look)
+            #expect(kept.keeps.view.viewer == look, "its look alone: Read or Edit and the tools are rows of their own")
             #expect(
                 SavedViewText.parts(TabViewKeeps(pane: kept.keeps)).contains {
                     $0.hasSuffix("Viewer's background and sidecars")
                 })
+        }
+
+        // A tab view that opens the Viewer, keeping no Read or Edit, in a folder whose view keeps Edit: the text opens
+        // in Edit, the folder's, and the pane's own Read or Edit is left as it was.
+        @Test func aTabViewOpeningTheViewerLeavesThePanesOwnReadOrEdit() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            let own = pane.ownViewerDefaults.editing
+            pane.setFolderViewValue(.viewer) { $0.viewer = ViewerKeeps(editing: !own) }
+            tab.perform(.updateFolderView)
+            pane.content.select(paths: [harness.folder.appending("note.txt").path])
+            await apply(TabViewKeeps(panes: 1, pane: PaneKeeps(opensViewer: true)), to: tab)
+            #expect(await waitUntil { pane.viewer?.isEditing == !own })
+            #expect(pane.ownViewerDefaults.editing == own && pane.viewerDefaults.editing == !own)
+            #expect(pane.tabViewState.viewerDefaults.editing == own, "a tab view sees the pane's own")
+            await harness.close()
         }
 
         // A tab view that opens the Viewer over Preview Grid shows the Look it keeps: the look it makes is the tab
@@ -187,7 +204,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             pane.content.select(paths: [harness.folder.appending("note.txt").path])
             let keeps = PaneKeeps(
-                view: FolderViewKeeps(view: .previewGrid, viewer: ViewerLook(background: .black)), opensViewer: true)
+                view: FolderViewKeeps(view: .previewGrid, viewer: ViewerKeeps(background: .black)), opensViewer: true)
             await apply(TabViewKeeps(panes: 1, pane: keeps), to: tab)
             #expect(await waitUntil { pane.viewer != nil })
             #expect(pane.viewerIsPassing && pane.viewMode == .previewGrid)

@@ -241,7 +241,7 @@ extension MainWindowController {
         let closed = closedSecondPane.map { closed in
             PaneState(
                 folder: closed.start.path, settings: activePane.tabViewState.settings,
-                viewerDefaults: activePane.viewerDefaults)
+                viewerDefaults: activePane.ownViewerDefaults)
         }
         return TabState(
             panes: panes.map(\.tabViewState), active: activePaneIndex, split: workspace.paneSplit,

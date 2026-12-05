@@ -286,8 +286,10 @@ extension MainWindowController {
         guard pane.viewer == nil else {
             // On its own selection now, read or edited as the tab view says (its edits asked about before).
             viewerOfView(in: pane)?.follows = false
-            if let viewer = viewerOfView(in: pane), viewer.isEditing != setting.editing, !viewer.isDirty {
-                viewer.setEditing(setting.editing)
+            // The folder's view keeping the Viewer's Read or Edit has the last word, as over the pane's own.
+            let editing = pane.folderViewer?.editing ?? setting.editing
+            if let viewer = viewerOfView(in: pane), viewer.isEditing != editing, !viewer.isDirty {
+                viewer.setEditing(editing)
             }
             return
         }
@@ -437,11 +439,15 @@ extension MainWindowController {
             self?.infoController?.viewerMayHaveChanged()
         }
         viewer.onSettingsChange = { [weak self, weak pane] settings in
-            // The picture tools are the pane's, and the app's as chosen last; Read or Edit is the pane's too
-            // (`onEditingChosen`). The viewer's look is the app's.
+            // The picture tools are the pane's, and the app's as chosen last, or the folder's view's where it keeps
+            // the Viewer's; Read or Edit the same (`onEditingChosen`). The viewer's look is the app's.
             guard let self else { return }
             if let pane, settings.pictureTools != pane.viewerSettings(self.preferences).pictureTools {
-                pane.changeOwnSettings { $0.pictureTools = settings.pictureTools }
+                if pane.folderViewKeeps(.viewer) {
+                    pane.changeShownFolderView { $0.viewer?.pictureTools = settings.pictureTools }
+                } else {
+                    pane.changeOwnSettings { $0.pictureTools = settings.pictureTools }
+                }
                 self.group?.tabChanged(self)
             }
             self.updatePreferences {
@@ -454,7 +460,11 @@ extension MainWindowController {
         }
         viewer.onEditingChosen = { [weak self, weak pane] editing in
             guard let pane else { return }
-            pane.changeOwnSettings { $0.viewerEditing = editing }
+            if pane.folderViewKeeps(.viewer) {
+                pane.changeShownFolderView { $0.viewer?.editing = editing }
+            } else {
+                pane.changeOwnSettings { $0.viewerEditing = editing }
+            }
             if let self { self.group?.tabChanged(self) }
         }
         viewer.onOpenInEditor = { [weak self] path in self?.openInTextEditor(path) }

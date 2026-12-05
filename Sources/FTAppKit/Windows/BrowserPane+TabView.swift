@@ -5,18 +5,43 @@ import FTFoundation
 extension BrowserPane {
     // MARK: The viewer's own
 
-    /// How a viewer in this pane starts: its own Follow and Read or Edit, or, before it has its own, the app's.
+    /// How a viewer in this pane starts: its own Follow and Read or Edit, or, before it has its own, the app's; the
+    /// Read or Edit of the folder's view where it keeps the Viewer's.
     var viewerDefaults: PaneViewer {
+        var defaults = ownViewerDefaults
+        if let editing = folderViewer?.editing { defaults.editing = editing }
+        return defaults
+    }
+
+    /// The pane's own Follow and Read or Edit, whatever the folder's view keeps: what a tab view sees and keeps of the
+    /// pane, and what it writes back to it.
+    var ownViewerDefaults: PaneViewer {
         guard let own = viewSizes ?? tab.map({ PaneViewSizes($0.preferences) }) else { return PaneViewer() }
         return PaneViewer(follows: own.viewerFollows, editing: own.viewerEditing)
     }
 
     /// The viewer's settings in this pane: the app's look, with its own picture tools, or, before it has its own,
-    /// the app's.
-    func viewerSettings(_ preferences: AppPreferences) -> TextViewerSettings {
+    /// the app's; the folder's view's where it keeps the Viewer's, unless `own`.
+    func viewerSettings(_ preferences: AppPreferences, own: Bool = false) -> TextViewerSettings {
         var settings = preferences.textViewerSettings
         if let own = viewSizes { settings.pictureTools = own.pictureTools }
+        if !own, let tools = folderViewer?.pictureTools { settings.pictureTools = tools }
         return settings
+    }
+
+    /// A viewer open in the pane shows the picture tools and Read or Edit that now apply (`viewerSettings`,
+    /// `viewerDefaults`): the folder's view keeping the Viewer's, or no longer, or another folder's. A text with edits
+    /// not saved stays as it is, the next opening as now applies.
+    func syncViewerSettings() {
+        guard let viewer, let tab else { return }
+        let settings = viewerSettings(tab.preferences)
+        if viewer.settings.pictureTools != settings.pictureTools {
+            viewer.settings.pictureTools = settings.pictureTools
+        }
+        let editing = viewerDefaults.editing
+        guard viewer.opensForEditing != editing else { return }
+        viewer.opensForEditing = editing
+        if !viewer.isDirty { viewer.setEditing(editing, focus: false) }
     }
 
     /// A tab view's Follow, Read or Edit and picture tools for this pane: its own from then on, and the app's Read or
@@ -28,8 +53,8 @@ extension BrowserPane {
         }
         if let editing = keeps.viewerEditing {
             changeOwnSettings { $0.viewerEditing = editing }
-            // The Viewer view open in it opens the next text that way.
-            viewer?.opensForEditing = editing
+            // The Viewer view open in it opens the next text that way, or as the folder's view keeps it.
+            viewer?.opensForEditing = viewerDefaults.editing
         }
         if let follows = keeps.viewerFollows { setViewSize { $0.viewerFollows = follows } }
     }
@@ -38,7 +63,8 @@ extension BrowserPane {
 
     /// The pane as a tab view sees it: its folder and its settings as on screen, the folder's view laid over what the
     /// pane carries, its sizes and columns included. Tab View Options starts from these,
-    /// so a setting checked there keeps what the folder shows.
+    /// so a setting checked there keeps what the folder shows. The viewer's Read or Edit and picture tools are the
+    /// pane's own, which a tab view keeps and gives back, whatever the folder's view keeps of the Viewer.
     var tabViewState: PaneState {
         let settings = shownKeeps
         // A Viewer view following the other pane's selection; one on its own selection is the folder's, for a tab
@@ -49,9 +75,9 @@ extension BrowserPane {
         }
         return PaneState(
             folder: folderLetGo ? nil : folderPath, settings: settings, viewer: viewer,
-            viewerInPlace: self.viewer != nil && viewer == nil && viewerIsPassing, viewerDefaults: viewerDefaults,
+            viewerInPlace: self.viewer != nil && viewer == nil && viewerIsPassing, viewerDefaults: ownViewerDefaults,
             searchResults: searchResultsState, filters: content.keptFilters,
-            pictureTools: tab.map { viewerSettings($0.preferences).pictureTools } ?? PictureToolsShown())
+            pictureTools: tab.map { viewerSettings($0.preferences, own: true).pictureTools } ?? PictureToolsShown())
     }
 
     /// How the pane shows search results now, whether they show or not.

@@ -869,7 +869,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let once = editingWhenShown
         editingWhenShown = nil
         let savedEditing = once.flatMap { saved in path.flatMap { samePath($0, saved.path) ? saved.editing : nil } }
-        let editing = editing ?? savedEditing ?? opensForEditing
+        // Otherwise the pane's Read or Edit as it is once the file is read: a folder's view arriving meanwhile has its say.
+        let chosen = editing ?? savedEditing
         if !keepsSurvey, pictures.survey != nil { leaveSurveyPictures(forget: true) }
         textView.stopGliding()
         previewView.stopGliding()
@@ -927,7 +928,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             }
             guard case .text = file.content else { return }
             // Read or Edit, as chosen last.
-            if editing { self.setEditing(true, focus: focus) }
+            if chosen ?? self.opensForEditing { self.setEditing(true, focus: focus) }
         }
     }
 

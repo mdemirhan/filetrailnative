@@ -74,6 +74,8 @@ public struct TabViewDraft: Equatable, Sendable {
             for setting in FolderViewSetting.allCases where kept.contains(setting) && setting != .size {
                 view.take(setting, from: values)
             }
+            // Its Viewer's look alone: Read or Edit and the picture tools are rows of their own.
+            view.viewer = view.viewer?.look
             let sizes = values.size.map { ViewSizesKeeps($0, only: sizesKept) }
             return PaneKeeps(
                 folder: keepsFolder ? folder : nil, view: view, sizes: sizes,

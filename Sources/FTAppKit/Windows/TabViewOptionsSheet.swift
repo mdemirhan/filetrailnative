@@ -307,7 +307,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
     ) { [weak self] index in
         self?.changePane { pane in
             pane.set(.viewer) { keeps in
-                var look = keeps.viewer ?? ViewerLook()
+                var look = keeps.viewer ?? ViewerKeeps()
                 look.background = PictureBackground.allCases[index]
                 keeps.viewer = look
             }
@@ -318,7 +318,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
     ) { [weak self] index in
         self?.changePane { pane in
             pane.set(.viewer) { keeps in
-                var look = keeps.viewer ?? ViewerLook()
+                var look = keeps.viewer ?? ViewerKeeps()
                 look.sidecars = SidecarMode.allCases[index]
                 keeps.viewer = look
             }
@@ -427,10 +427,9 @@ final class TabViewOptionsSheet: SavedViewSheet {
     // MARK: A pane's Viewer
 
     /// The picture tools, kept all together: each one on or off, in the order of the bar, Navigator last.
-    private static let pictureTools: [(title: String, tool: WritableKeyPath<PictureToolsShown, Bool>)] = [
-        ("Filmstrip", \.filmstrip), ("Histogram", \.histogram), ("Exposure Warnings", \.exposureWarnings),
-        ("Focus Peaking", \.focusPeaking), ("Info over Picture", \.info), ("Navigator", \.navigator),
-    ]
+    static var pictureTools: [(title: String, tool: WritableKeyPath<PictureToolsShown, Bool>)] {
+        PictureToolsShown.rows
+    }
     private lazy var pictureToolsDetail = note("")
     private lazy var pictureToolsRow = keepRow("Picture Tools", pictureToolsDetail) { [weak self] on in
         self?.changePane { $0.keepsPictureTools = on }
@@ -781,7 +780,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
 
     /// The Viewer's look: its background and sidecars, dimmed with its lines while it isn't kept.
     private func refreshViewerLook(_ pane: TabViewDraft.Pane) {
-        let look = pane.values.viewer ?? ViewerLook()
+        let look = pane.values.viewer ?? ViewerKeeps()
         viewerBackgroundPopUp.selectItem(at: PictureBackground.allCases.firstIndex(of: look.background) ?? 0)
         viewerSidecarsPopUp.selectItem(at: SidecarMode.allCases.firstIndex(of: look.sidecars) ?? 0)
         let kept = pane.kept.contains(.viewer)

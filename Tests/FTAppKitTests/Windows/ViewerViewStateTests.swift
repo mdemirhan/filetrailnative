@@ -306,7 +306,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
             let pane = tab.activePane
-            pane.setFolderViewValue(.viewer) { $0.viewer = ViewerLook(background: .black, sidecars: .files) }
+            pane.setFolderViewValue(.viewer) { $0.viewer = ViewerKeeps(background: .black, sidecars: .files) }
             tab.perform(.updateFolderView)
             #expect(pane.folderView?.saved.viewer?.background == .black)
             #expect(pane.folderView?.saved.view == nil, "the view itself not kept")
@@ -336,6 +336,140 @@ extension ExplorerWindowlessTests {
             #expect(pane.folderView?.saved.viewer?.background == .black)
             #expect(pane.viewSizes?.viewerBackground == .window && tab.preferences.viewerBackground == .window)
             #expect(pane.content.pictureBackground == .black, "the folder's look shows")
+        }
+
+        // A folder's view keeps the Viewer's Read or Edit and picture tools with its look: a text opens as it says, the
+        // tools show, a choice made in the viewer is the view's, waiting for Save, and the pane's own and the app's
+        // stay as they were; no longer kept, the pane's own come back.
+        @Test func aFolderViewKeepsTheViewersReadOrEditAndPictureTools() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let appEdits = tab.preferences.textViewerSettings.opensForEditing
+            let appTools = tab.preferences.textViewerSettings.pictureTools
+            var tools = PictureToolsShown()
+            tools.histogram = true
+            tools.filmstrip = false
+            pane.setFolderViewValue(.viewer) {
+                $0.viewer = ViewerKeeps(editing: !appEdits, pictureTools: tools)
+            }
+            tab.perform(.updateFolderView)
+            #expect(pane.folderView?.saved.viewer?.editing == !appEdits)
+            pane.content.select(paths: [real(harness, "t.txt")])
+            tab.perform(.viewAsViewer)
+            let viewer = try #require(tab.viewerInView)
+            #expect(viewer.opensForEditing == !appEdits && viewer.settings.pictureTools == tools)
+            #expect(await waitUntil { viewer.isText && viewer.isEditing == !appEdits })
+            // Chosen in the viewer: the folder's view's, the pane's own and the app's as they were.
+            viewer.setEditing(appEdits, chosen: true)
+            #expect(pane.folderView?.shown.viewer?.editing == appEdits && pane.folderView?.hasUnsavedChanges == true)
+            var more = viewer.settings
+            more.pictureTools.info = true
+            viewer.settings = more
+            viewer.onSettingsChange(more)
+            #expect(pane.folderView?.shown.viewer?.pictureTools?.info == true)
+            #expect(tab.preferences.textViewerSettings.opensForEditing == appEdits)
+            #expect(tab.preferences.textViewerSettings.pictureTools == appTools)
+            // Revert: the saved Read or Edit and tools again, on the text shown.
+            pane.revertFolderView()
+            #expect(viewer.isEditing == !appEdits && viewer.settings.pictureTools == tools)
+            // No longer kept: the pane's own.
+            pane.setFolderViewKeeps(.viewer, false)
+            #expect(viewer.isEditing == appEdits && viewer.settings.pictureTools == appTools)
+            // A text with edits not saved stays in Edit when the folder's view says Read; the next opens in Read.
+            pane.setFolderViewKeeps(.viewer, true)
+            pane.setFolderViewValue(.viewer) { $0.viewer?.editing = true }
+            #expect(await waitUntil { viewer.isEditing })
+            viewer.textView.insertText("y", replacementRange: NSRange(location: 0, length: 0))
+            #expect(await waitUntil { viewer.isDirty })
+            pane.setFolderViewValue(.viewer) { $0.viewer?.editing = false }
+            #expect(viewer.isEditing && viewer.isDirty && !viewer.opensForEditing)
+        }
+
+        // Remember View in a folder where a picture tool was turned by hand: the folder keeps it, and the pane's own
+        // and the app's go back to what they were as the pane came in.
+        @Test func rememberViewKeepsAToolTurnedHereAndPutsThePanesBack() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let before = tab.preferences.textViewerSettings.pictureTools
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            let viewer = try #require(tab.viewerInView)
+            var turned = viewer.settings
+            turned.pictureTools.histogram.toggle()
+            viewer.settings = turned
+            viewer.onSettingsChange(turned)
+            #expect(pane.viewSizes?.pictureTools == turned.pictureTools)
+            #expect(tab.preferences.textViewerSettings.pictureTools == turned.pictureTools)
+            tab.perform(.rememberFolderView)
+            #expect(pane.folderView?.saved.viewer?.pictureTools == turned.pictureTools)
+            #expect(pane.viewSizes?.pictureTools == before && tab.preferences.textViewerSettings.pictureTools == before)
+            #expect(viewer.settings.pictureTools == turned.pictureTools, "the folder's show")
+        }
+
+        // Folder View Options over a passing look shows the folder's view under it, which Save keeps and Esc goes back
+        // to: over Preview Grid, its size, captions, background and sidecars; and the Viewer's own lines, Read or Edit
+        // and Picture Tools among them.
+        @Test func folderViewOptionsOverALookShowTheViewUnderIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            tab.perform(.viewAsPreviewGrid)
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            #expect(pane.viewerIsPassing)
+            let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
+            tab.folderViewPopover = popover
+            defer { tab.folderViewPopover = nil }
+            func control<T: NSView>(_ id: String, as type: T.Type) -> T? {
+                func find(_ view: NSView) -> NSView? {
+                    if view.accessibilityIdentifier() == id { return view }
+                    return view.subviews.lazy.compactMap(find).first
+                }
+                return find(popover.contentView) as? T
+            }
+            #expect(control("folderViewPopover.size", as: NSView.self) != nil)
+            #expect(control("folderViewPopover.previewBackground", as: NSPopUpButton.self) != nil)
+            #expect(control("folderViewPopover.previewSidecars", as: NSPopUpButton.self) != nil)
+            for id in ["viewerBackground", "viewerSidecars", "viewerEditing"] {
+                #expect(control("folderViewPopover.\(id)", as: NSPopUpButton.self)?.isEnabled == false, "\(id)")
+            }
+            let tools = try #require(control("folderViewPopover.pictureTools", as: NSPopUpButton.self))
+            #expect(tools.pullsDown && tools.numberOfItems == PictureToolsShown.rows.count + 1)
+            // Kept, a tool chosen there turns on and shows in the viewer; Read or Edit is the folder's too.
+            try #require(control("folderViewPopover.keep.viewer", as: NSButton.self)).performClick(nil)
+            let pullDown = try #require(control("folderViewPopover.pictureTools", as: NSPopUpButton.self))
+            #expect(pullDown.isEnabled)
+            let histogram = try #require(PictureToolsShown.rows.firstIndex { $0.title == "Histogram" })
+            let wasOn = pane.folderView?.shown.viewer?.pictureTools?.histogram == true
+            pullDown.selectItem(at: histogram + 1)
+            _ = pullDown.target?.perform(pullDown.action, with: pullDown)
+            #expect(pane.folderView?.shown.viewer?.pictureTools?.histogram == !wasOn)
+            #expect(tab.viewerInView?.settings.pictureTools.histogram == !wasOn)
+            let editing = try #require(control("folderViewPopover.viewerEditing", as: NSPopUpButton.self))
+            editing.selectItem(at: 1)
+            _ = editing.target?.perform(editing.action, with: editing)
+            #expect(pane.folderView?.shown.viewer?.editing == true && pane.viewerDefaults.editing)
+            #expect(pane.viewerIsPassing, "the look stays")
+            // One tool shown, its name the pull-down's title: every tool is still an item of its own, ticked as it is,
+            // and the one chosen is the one that turns.
+            var one = PictureToolsShown()
+            one.filmstrip = false
+            one.navigator = true
+            pane.setFolderViewValue(.viewer) { $0.viewer?.pictureTools = one }
+            let single = try #require(control("folderViewPopover.pictureTools", as: NSPopUpButton.self))
+            #expect(single.numberOfItems == PictureToolsShown.rows.count + 1 && single.title == "Navigator")
+            for (index, row) in PictureToolsShown.rows.enumerated() {
+                #expect(single.item(at: index + 1)?.state == (row.title == "Navigator" ? .on : .off), "\(row.title)")
+            }
+            single.selectItem(at: histogram + 1)
+            _ = single.target?.perform(single.action, with: single)
+            let after = pane.folderView?.shown.viewer?.pictureTools
+            #expect(after?.histogram == true && after?.navigator == true && after?.filmstrip == false)
         }
 
         // A name typed in the list shows in the Viewer view's filter bar as an item, nothing typed into it: no Fuzzy and

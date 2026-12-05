@@ -316,30 +316,33 @@ final class FolderViewPopover {
 
         let current = pane.shownKeeps
         let keeps = view?.shown ?? FolderViewKeeps()
+        // The folder's view: under a passing look, the view Esc goes back to, whose look a look over a preview view
+        // shows, and which Save keeps.
+        let mode = pane.carriedMode
         var rows: [NSView] = []
-        for setting in Self.settings(for: pane.shownMode) {
+        for setting in Self.settings(for: mode) {
             let control = valueControl(setting, pane: pane, current: current)
             let note =
                 view.flatMap { view in
                     view.unsaved.contains(setting)
-                        ? FolderViewText.saved(setting, of: view, mode: pane.shownMode) : nil
+                        ? FolderViewText.saved(setting, of: view, mode: mode) : nil
                 }
             let row = keepRow(setting, control, pane: pane, kept: keeps, changed: note)
             // The Viewer view has no size of its own (the file's zoom isn't the folder's): its row's place is left
             // empty, so the popover keeps its height from view to view.
-            if setting == .size, pane.shownMode == .viewer {
+            if setting == .size, mode == .viewer {
                 let blank = NSView()
                 blank.heightAnchor.constraint(equalToConstant: row.fittingSize.height).isActive = true
                 rows.append(blank)
                 continue
             }
-            // The Viewer's background and sidecars, on lines of their own under its row.
+            // The Viewer's background, sidecars, Read or Edit and picture tools, on lines of their own under its row.
             if setting == .viewer, let look = current.viewer {
                 rows.append(lineGroup([row] + viewerLines(look, pane: pane, kept: keeps.keeps(.viewer))))
                 continue
             }
             // A preview view's captions, background and sidecars, kept with its size, on lines of their own under it.
-            if setting == .size, let layout = pane.shownMode.previewsLayout, let sizes = current.size {
+            if setting == .size, let layout = mode.previewsLayout, let sizes = current.size {
                 rows.append(lineGroup([row] + previewLines(sizes, layout, pane: pane, kept: keeps.keeps(.size))))
             } else {
                 rows.append(row)
@@ -407,7 +410,7 @@ final class FolderViewPopover {
     /// The settings a view has rows for: always six, so the popover keeps its height as the view changes but for
     /// the preview views' three lines under the size (captions, background and sidecars). Group By comes before Sort
     /// By, as in Finder's View Options. The fifth is the List's columns in the List, and the size in the others; the
-    /// sixth the Viewer's look, in every view, as the Viewer opens over each.
+    /// sixth the Viewer's, in every view, as the Viewer opens over each.
     static func settings(for mode: ExplorerViewMode) -> [FolderViewSetting] {
         [.view, .groupBy, .sort, .foldersFirst, mode == .details ? .columns : .size, .viewer]
     }
@@ -417,7 +420,7 @@ final class FolderViewPopover {
     private func keepRow(
         _ setting: FolderViewSetting, _ control: NSView?, pane: BrowserPane, kept: FolderViewKeeps, changed: String?
     ) -> NSView {
-        let keep = ClosureButton(checkboxWithTitle: title(of: setting, pane.shownMode)) { [weak pane] box in
+        let keep = ClosureButton(checkboxWithTitle: title(of: setting, pane.carriedMode)) { [weak pane] box in
             pane?.setFolderViewKeeps(setting, box.state == .on)
         }
         keep.state = kept.keeps(setting) ? .on : .off
@@ -511,7 +514,7 @@ final class FolderViewPopover {
     ) -> NSView? {
         switch setting {
         case .viewer:
-            // Its background and sidecars are on lines of their own under it.
+            // Its background, sidecars, Read or Edit and picture tools are on lines of their own under it.
             return nil
         case .view:
             // The six views with the toolbar's symbols; a preview view's count is the size row's.
@@ -591,7 +594,7 @@ final class FolderViewPopover {
         case .columns:
             return nil
         case .size:
-            let mode = pane.shownMode
+            let mode = pane.carriedMode
             guard let size = current.size, mode != .details, mode != .viewer else { return nil }
             // A preview view's own: each has its own.
             let layout = mode.previewsLayout ?? .grid
@@ -690,9 +693,10 @@ final class FolderViewPopover {
         ]
     }
 
-    /// The lines under the Viewer's row, kept with it: the background behind its pictures and how its strip shows
-    /// sidecar files, dimmed while it isn't kept.
-    private func viewerLines(_ look: ViewerLook, pane: BrowserPane, kept: Bool) -> [NSView] {
+    /// The lines under the Viewer's row, kept with it: the background behind its pictures, how its strip shows
+    /// sidecar files, whether a text opens to be read or edited, and the picture tools shown, dimmed while it isn't
+    /// kept. Follow is how two panes go together, not the folder's: a tab view keeps it.
+    private func viewerLines(_ look: ViewerKeeps, pane: BrowserPane, kept: Bool) -> [NSView] {
         let backgrounds = PictureBackground.allCases
         let background = popUp(
             backgrounds.map(\.title), selected: backgrounds.firstIndex(of: look.background) ?? 0,
@@ -708,9 +712,43 @@ final class FolderViewPopover {
             pane?.setFolderViewValue(.viewer) { $0.viewer?.sidecars = modes[index] }
         }
         sidecars.setAccessibilityIdentifier("folderViewPopover.viewerSidecars")
-        background.isEnabled = kept
-        sidecars.isEnabled = kept
-        return [lineRow("Background", background, kept: kept), lineRow("Sidecar Files", sidecars, kept: kept)]
+        let editing = popUp(["Read", "Edit"], selected: look.editing == true ? 1 : 0, width: Self.popUpWidth) {
+            [weak pane] index in
+            pane?.setFolderViewValue(.viewer) { $0.viewer?.editing = index == 1 }
+        }
+        editing.setAccessibilityIdentifier("folderViewPopover.viewerEditing")
+        let tools = pictureToolsPullDown(look.pictureTools ?? PictureToolsShown()) { [weak pane] shown in
+            pane?.setFolderViewValue(.viewer) { $0.viewer?.pictureTools = shown }
+        }
+        for control in [background, sidecars, editing, tools] { control.isEnabled = kept }
+        return [
+            lineRow("Background", background, kept: kept), lineRow("Sidecar Files", sidecars, kept: kept),
+            lineRow("Read or Edit", editing, kept: kept), lineRow("Picture Tools", tools, kept: kept),
+        ]
+    }
+
+    /// The picture tools in one pull-down, as the Picture menu ticks them: its title names those shown, and a tool
+    /// chosen turns on or off.
+    private func pictureToolsPullDown(
+        _ shown: PictureToolsShown, _ change: @escaping (PictureToolsShown) -> Void
+    ) -> ClosurePopUp {
+        let tools = PictureToolsShown.rows
+        let on = tools.filter { shown[keyPath: $0.tool] }.map(\.title)
+        let title =
+            on.isEmpty ? "None" : on.count == tools.count ? "All" : on.joined(separator: ", ")
+        let pullDown = ClosurePopUp(pullDownTitle: title, items: tools.map(\.title)) { index in
+            var next = shown
+            next[keyPath: tools[index].tool].toggle()
+            change(next)
+        }
+        for (index, tool) in tools.enumerated() {
+            pullDown.item(at: index + 1)?.state = shown[keyPath: tool.tool] ? .on : .off
+        }
+        pullDown.toolTip = on.isEmpty ? "No picture tools shown" : on.joined(separator: ", ")
+        pullDown.setAccessibilityIdentifier("folderViewPopover.pictureTools")
+        pullDown.translatesAutoresizingMaskIntoConstraints = false
+        pullDown.widthAnchor.constraint(equalToConstant: Self.popUpWidth).isActive = true
+        return pullDown
     }
 
     /// A setting's row with the lines under it, as one group of the card.
@@ -803,6 +841,20 @@ final class ClosurePopUp: NSPopUpButton {
         self.init(frame: .zero, pullsDown: false)
         addItems(withTitles: titles)
         run = action
+        target = self
+        self.action = #selector(fire)
+    }
+
+    /// A pull-down: `title` on the button, then `items`, the action given an item's place among them.
+    convenience init(pullDownTitle title: String, items: [String], action: @escaping (Int) -> Void) {
+        self.init(frame: .zero, pullsDown: true)
+        // Added to the menu itself: the button's own adding drops an item of the same title, and the title may be an
+        // item's (one tool shown).
+        for title in [title] + items { menu?.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: "")) }
+        run = { index in
+            guard index >= 1, index <= items.count else { return }
+            action(index - 1)
+        }
         target = self
         self.action = #selector(fire)
     }

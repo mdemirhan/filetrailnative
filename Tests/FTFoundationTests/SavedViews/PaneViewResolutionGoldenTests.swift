@@ -23,7 +23,7 @@ struct PaneViewResolutionGoldenTests {
         size: FolderViewSizes(
             iconSize: AppPreferenceLimits.iconSizeDefault,
             compactListWidth: AppPreferenceLimits.compactListWidthDefault, previewSizes: .defaults),
-        viewer: ViewerLook())
+        viewer: ViewerKeeps())
 
     /// Each setting as "value · source": the folder's view's value where it decides the setting, else the pane's.
     static func output(onScreen: FolderViewOnScreen?) -> [String: String] {

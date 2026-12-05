@@ -59,6 +59,15 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
 
     public init() {}
 
+    /// Each tool a pane shows or not, with its name, in the order of the bar, Navigator last: as Tab View Options and
+    /// Folder View Options list them.
+    public static var rows: [(title: String, tool: WritableKeyPath<PictureToolsShown, Bool>)] {
+        [
+            ("Filmstrip", \.filmstrip), ("Histogram", \.histogram), ("Exposure Warnings", \.exposureWarnings),
+            ("Focus Peaking", \.focusPeaking), ("Info over Picture", \.info), ("Navigator", \.navigator),
+        ]
+    }
+
     public subscript(tool: PictureTool) -> Bool {
         get {
             switch tool {

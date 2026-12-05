@@ -200,6 +200,8 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
             if pane.viewerIsPassing { pane.viewBeforeViewer = pane.carriedMode }
             // A look over the results takes the look of the folder's view before the folder is folded again.
             pane.syncViewerLook()
+            // The folder's Read or Edit and tools, for the file the folder's selection shows.
+            pane.syncViewerSettings()
             content.endSearch()
             content.contentShell.searchHeader = nil
             // The folder's view, where one covers it, shows again.

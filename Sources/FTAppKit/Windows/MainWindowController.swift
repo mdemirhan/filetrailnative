@@ -2248,7 +2248,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// (`PreferenceAreas`): the tree is not built again for a column's width, in this tab or in any other.
     func preferencesChanged(_ change: PreferencesChange) {
         let areas = PreferenceAreas.touched(by: change, inWindow: windowID)
-        if areas.contains(.columns) {
+        // The viewer's Read or Edit and tools (`.textViewerSettings`, of the commands' area) are noted as the columns
+        // and sizes are, for a folder's view that keeps the Viewer's.
+        if areas.contains(.columns) || change.changed?.contains(.textViewerSettings) != false {
             for pane in panes { pane.sharedSettingsChanged() }
         }
         if areas.contains(.sidebar) { sidebar.applyPreferences() }

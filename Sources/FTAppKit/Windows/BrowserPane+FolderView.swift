@@ -51,6 +51,9 @@ struct SharedSettingChanges: Equatable {
     /// The Viewer's own background and sidecar choice.
     var viewerBackground: Change<PictureBackground>?
     var viewerSidecars: Change<SidecarMode>?
+    /// Read or Edit and the picture tools, the app's as chosen last.
+    var viewerEditing: Change<Bool>?
+    var pictureTools: Change<PictureToolsShown>?
 
     /// The value before the first change stays; one changed back to it is no change.
     private static func noted<Value: Equatable>(_ change: Change<Value>?, _ before: Value, _ after: Value)
@@ -81,6 +84,10 @@ struct SharedSettingChanges: Equatable {
         previewSidecars = Self.noted(previewSidecars, before.previewSidecars, after.previewSidecars)
         viewerBackground = Self.noted(viewerBackground, before.viewerBackground, after.viewerBackground)
         viewerSidecars = Self.noted(viewerSidecars, before.viewerSidecars, after.viewerSidecars)
+        viewerEditing = Self.noted(
+            viewerEditing, before.textViewerSettings.opensForEditing, after.textViewerSettings.opensForEditing)
+        pictureTools = Self.noted(
+            pictureTools, before.textViewerSettings.pictureTools, after.textViewerSettings.pictureTools)
     }
 
     /// `now` with the columns the pane changed as they were before, where they are still as it left them.
@@ -113,14 +120,21 @@ struct SharedSettingChanges: Equatable {
         return next
     }
 
-    /// `now` with the Viewer's look as it was before the pane changed it, where it is still as the pane left it.
-    func viewerLookPutBack(in now: AppPreferences) -> AppPreferences {
+    /// `now` with the Viewer's look, Read or Edit and picture tools as they were before the pane changed them, where
+    /// they are still as the pane left them.
+    func viewerPutBack(in now: AppPreferences) -> AppPreferences {
         var next = now
         if let viewerBackground, now.viewerBackground == viewerBackground.after {
             next.viewerBackground = viewerBackground.before
         }
         if let viewerSidecars, now.viewerSidecars == viewerSidecars.after {
             next.viewerSidecars = viewerSidecars.before
+        }
+        if let viewerEditing, now.textViewerSettings.opensForEditing == viewerEditing.after {
+            next.textViewerSettings.opensForEditing = viewerEditing.before
+        }
+        if let pictureTools, now.textViewerSettings.pictureTools == pictureTools.after {
+            next.textViewerSettings.pictureTools = pictureTools.before
         }
         return next
     }
@@ -138,6 +152,10 @@ struct SharedSettingChanges: Equatable {
         if let previewSidecars, now.previewSidecars != previewSidecars.after { self.previewSidecars = nil }
         if let viewerBackground, now.viewerBackground != viewerBackground.after { self.viewerBackground = nil }
         if let viewerSidecars, now.viewerSidecars != viewerSidecars.after { self.viewerSidecars = nil }
+        if let viewerEditing, now.textViewerSettings.opensForEditing != viewerEditing.after {
+            self.viewerEditing = nil
+        }
+        if let pictureTools, now.textViewerSettings.pictureTools != pictureTools.after { self.pictureTools = nil }
     }
 
     mutating func forgetColumns() {
@@ -154,9 +172,11 @@ struct SharedSettingChanges: Equatable {
         previewSidecars = nil
     }
 
-    mutating func forgetViewerLook() {
+    mutating func forgetViewer() {
         viewerBackground = nil
         viewerSidecars = nil
+        viewerEditing = nil
+        pictureTools = nil
     }
 }
 
@@ -219,6 +239,7 @@ extension BrowserPane {
         // Viewer on screen (chosen) is drawn as it now is.
         syncViewerLook()
         content.settleViewerLook()
+        syncViewerSettings()
         let bar = content.contentShell.pathBarRow
         if searchStore?.showsResults == true || folderLetGo {
             bar.folderViewMark = nil
@@ -280,11 +301,17 @@ extension BrowserPane {
             shown.previewSidecars = sizes.previewSidecars
         }
         // The Viewer's own look over the folder; search results have the pane's.
-        if searchStore?.showsResults != true, let look = folderViewShown(.viewer)?.viewer {
+        if let look = folderViewer {
             shown.viewerBackground = look.background
             shown.viewerSidecars = look.sidecars
         }
         return shown
+    }
+
+    /// What the folder's view keeps of the Viewer, as on screen; nil where it keeps none, or while search results
+    /// show, which have the pane's.
+    var folderViewer: ViewerKeeps? {
+        searchStore?.showsResults == true ? nil : folderViewShown(.viewer)?.viewer
     }
 
     /// The seven settings as on screen now.
@@ -303,7 +330,9 @@ extension BrowserPane {
                 iconSize: preferences.iconSize, compactListWidth: preferences.compactListWidth,
                 previewSizes: preferences.previewPointSizes, previewLooks: preferences.previewLooks,
                 previewSidecars: preferences.previewSidecars),
-            viewer: ViewerLook(background: preferences.viewerBackground, sidecars: preferences.viewerSidecars))
+            viewer: ViewerKeeps(
+                background: preferences.viewerBackground, sidecars: preferences.viewerSidecars,
+                editing: viewerDefaults.editing, pictureTools: viewerSettings(tab.preferences).pictureTools))
     }
 
     /// Whether the folder's view keeps `setting`, so a change of it is a change of the view, unsaved until Update.
@@ -442,17 +471,25 @@ extension BrowserPane {
                     setViewSize {
                         $0.viewerBackground = sizes.viewerBackground
                         $0.viewerSidecars = sizes.viewerSidecars
+                        $0.viewerEditing = sizes.viewerEditing
+                        $0.pictureTools = sizes.pictureTools
                     }
                 }
                 let now = tab.preferences
-                let back = arrival.shared.viewerLookPutBack(in: now)
+                let back = arrival.shared.viewerPutBack(in: now)
                 if back != now {
                     tab.updatePreferences {
                         if back.viewerBackground != now.viewerBackground { $0.viewerBackground = back.viewerBackground }
                         if back.viewerSidecars != now.viewerSidecars { $0.viewerSidecars = back.viewerSidecars }
+                        if back.textViewerSettings.opensForEditing != now.textViewerSettings.opensForEditing {
+                            $0.textViewerSettings.opensForEditing = back.textViewerSettings.opensForEditing
+                        }
+                        if back.textViewerSettings.pictureTools != now.textViewerSettings.pictureTools {
+                            $0.textViewerSettings.pictureTools = back.textViewerSettings.pictureTools
+                        }
                     }
                 }
-                settingsOnArrival?.shared.forgetViewerLook()
+                settingsOnArrival?.shared.forgetViewer()
             case .columns:
                 if let sizes = arrival.viewSizes {
                     setViewSize {
@@ -613,13 +650,21 @@ enum FolderViewText {
             guard let size = keeps.size else { return "" }
             return sizeParts(size).map { "\($0.name) \($0.value)" }.joined(separator: ", ")
         case .viewer:
-            return keeps.viewer.map(viewerLook) ?? ""
+            return keeps.viewer.map(viewer) ?? ""
         }
     }
 
-    /// The Viewer's look as the menus and tooltips say it: its background, and its sidecar files where they are folded.
-    static func viewerLook(_ look: ViewerLook) -> String {
-        look.background.title + (look.sidecars == .fold ? ", sidecars folded" : "")
+    /// The Viewer's as the menus and tooltips say it: its background, its sidecar files where they are folded, Read
+    /// or Edit, and the picture tools shown.
+    static func viewer(_ keeps: ViewerKeeps) -> String {
+        var parts = [keeps.background.title]
+        if keeps.sidecars == .fold { parts.append("sidecars folded") }
+        if let editing = keeps.editing { parts.append(editing ? "Edit" : "Read") }
+        if let tools = keeps.pictureTools {
+            let on = PictureToolsShown.rows.filter { tools[keyPath: $0.tool] }.map(\.title)
+            parts.append(on.isEmpty ? "no picture tools" : on.joined(separator: ", "))
+        }
+        return parts.joined(separator: ", ")
     }
 
     /// The sizes a folder's size keeps, each named, each preview view's with its captions, its background where it

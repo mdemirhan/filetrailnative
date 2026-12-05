@@ -154,7 +154,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 ## A folder's own view
 
 - **A folder can keep its own view** (2026-11-19).
-  Layout ▸ Remember View for This Folder keeps seven settings: the view, the order, Folders First, the List's columns, the size, the grouping, and the Viewer's look (its background and sidecar choice, 2026-12-05).
+  Layout ▸ Remember View for This Folder keeps seven settings: the view, the order, Folders First, the List's columns, the size, the grouping, and the Viewer's (its background and sidecar choice, Read or Edit and picture tools, 2026-12-05).
   A pane still carries its own settings from folder to folder;
   a folder's view is laid over them while the pane shows that folder, and leaving puts back what the pane carried, so a photo folder kept in Previews doesn't bring Previews into Downloads.
   A setting the folder's view doesn't keep follows the pane.
@@ -185,7 +185,11 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Folders First is a pop-up.
     Dropped: an earlier layout with a subtitle saying whose view it was, a slider, arrows, a switch, grey cards and controls stretched to one width (unclear words, a cheap look).
     In the Viewer view the Size row's place is left empty, so the popover keeps its height: the Viewer has no size of its own, as the file's zoom isn't the folder's (2026-12-05).
-    **A Viewer row, in every view, keeps the Viewer's background and sidecar choice** (the owner, 2026-12-05), with Background and Sidecar Files lines under it as a preview view's size has, so a folder kept in the List can keep a black Viewer for Space without the Viewer being its view (in a preview view, Space shows that view's look, and the row is for ⌘6) ("The Viewer has its own background behind pictures and sidecar choice").
+    **A Viewer row, in every view, keeps the Viewer's background and sidecar choice, Read or Edit and picture tools** (the owner, 2026-12-05: "viewer specific options such as background, sidecar files, and many other options shown in the tab view options"), with Background, Sidecar Files, Read or Edit and Picture Tools lines under it as a preview view's size has, so a folder kept in the List can keep a black Viewer, or notes that open to be edited, without the Viewer being its view (in a preview view, Space shows that view's look, and the row's look is for ⌘6) ("The Viewer has its own background behind pictures and sidecar choice").
+    The picture tools are one pull-down, ticked as the Picture menu ticks them, its title naming those shown, so the row stays four lines (decided while building it; Tab View Options has a line for each tool).
+    A Read or Edit or a tool chosen in the Viewer in a folder whose view keeps them is that view's, unsaved until Save, as its look is; one chosen there shows on the text or picture shown, but a text with edits not saved stays as it is.
+    Follow isn't a folder's: it says how two panes go together, and a tab view keeps it (decided while building it; the owner may overrule).
+    **Over a passing look the rows are the folder's view under it** (recommended and built, 2026-12-05, the owner having asked for it): the view Esc goes back to and Save keeps, so over Preview Grid the size, captions, background and sidecar lines are Preview Grid's, whose look the look shows.
 - **A setting a folder starts to keep is given back to the pane** (2026-11-19).
   What is changed in a folder before it is customized is the pane's, and would be carried to every folder after it;
   so once the folder keeps a setting, the pane goes back to the value it carried in.
@@ -586,7 +590,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Follow starts on;
     turned on or off by hand it is the pane's from then on, and Open in Other Pane links the other pane's Viewer view or not as that pane's says.
     A Viewer view entered by ⌘6, Space or a double-click starts unlinked, showing its own pane's selection, whatever the setting; only Open in Other Pane, a saved session and a tab view link it (2026-12-05: Space shows this pane's selection by its nature).
-    A tab view can set both for a pane.
+    A tab view can set both for a pane, and a folder's view its Read or Edit, over the pane's while it shows that folder (2026-12-05, "A folder's own view").
     The picture tools follow the same rule (2026-11-30, "Where the tools are" below).
     Replaced Read or Edit for the whole app and a viewer beside the list always following when opened.
   - **Follow links a Viewer view to the other pane** (the owner, 2026-12-04: "the viewer beside the list becomes the Viewer view of the other pane, which can follow this pane's selection": one kind of viewer).
@@ -694,6 +698,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       a tool turned on or off in a pane is that pane's from then on, and the app's, so the next new pane starts with it (each tool on its own: one turned in another pane meanwhile stays as it was turned there).
       They are kept with the pane in a saved tab and at quit and come back at launch, a pane opened from it takes them (Duplicate Tab, Two Panes on the active pane's folder, Open in Other Pane), and Swap Panes moves them with their panes.
       A tab view sets them where its Picture Tools row is checked (the owner, 2026-11-30), all five together, as the pane's and the app's from then on, a viewer open in the pane showing them at once; unchecked, a viewer it opens shows its pane's tools, as any viewer does. Replaced: a tab view never setting them.
+      A folder's view that keeps the Viewer's keeps them too, shown over the pane's while it shows that folder, a tool turned there being the view's, unsaved until Save (2026-12-05, "A folder's own view").
       Show Next File After a Tag Key, what a RAW shows and the text's look stay the app's; the background behind pictures is the pane's preview view's.
       Replaced: the tools remembered for the whole app, with the viewer's look (2026-11-29), so turning the histogram on in one pane turned it on in every pane and every window.
       Left out of the bar when it is narrow, after Source or Preview and the RAW's badge, before the place among the folder's files.
